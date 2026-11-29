@@ -57,7 +57,8 @@ Settings (all optional; the command line wins, then the environment, then the da
 | `tone=1`, `tone_port=out34` | start with the test tone on that jack (`main`, `out34`, `out56`, `out78`, `phones`): a jack check without touching anything |
 | `seq=1` | start with the sequencer running |
 | `audio_period=128` | the audio period in frames (default 256 at 44.1 kHz) |
-| `audio_outputs=12` | output channels to open: 10 (default) is MAIN to PHONES; 12 adds the analog filter's send |
+| `audio_outputs=10` | output channels to open: every one by default (12: MAIN to PHONES and the analog filter's send); 10 leaves the send closed |
+| `audio_inputs=0` | input channels to open: every one by default (4: LINE IN and the filter's return); 0 opens none |
 | `midi=0`, `audio=0` | no MIDI ports / no audio |
 | `stat=10` | seconds between the `STAT` log lines (frame rate, DSP load, xruns); 0 = none |
 | `render=soft` | the software renderer instead of GLES2 (it is also the fallback when the GPU driver cannot start) |

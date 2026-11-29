@@ -55,7 +55,7 @@ public:
     hal::AudioStats stats() const noexcept override;
     bool lost() const noexcept override { return lost_.load(std::memory_order_relaxed); }
     hal::AnalogLoop* analogLoop() noexcept override;
-    std::string describe() const;
+    std::string describe() const override;
 
     struct Pcm; // opaque: snd_pcm_t
 
@@ -63,6 +63,7 @@ private:
     CodecGroup(hal::AudioDeviceInfo info, const CodecOptions& options, const base::threads::ThreadMap& map);
     void run() noexcept;
     bool writeMain() noexcept;
+    bool restartMain(int error) noexcept;
     void writeAux(Pcm& pcm, const std::int32_t* bytes) noexcept;
     void readCapture(Pcm& pcm, std::int32_t* bytes, int firstInput) noexcept;
     void prefill() noexcept;
@@ -81,6 +82,8 @@ private:
     base::os::Thread thread_;
     std::atomic<bool> quit_ {false}, lost_ {false};
     std::atomic<std::uint64_t> periods_ {0}, xruns_ {0}, auxDrops_ {0}, captureGaps_ {0};
+    std::atomic<std::uint64_t> errors_ {0};
+    std::atomic<int> lastError_ {0};
     std::atomic<std::uint32_t> loadPermille_ {0};
     std::string note_;
 };

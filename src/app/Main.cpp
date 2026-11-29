@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <optional>
 #include <span>
@@ -164,9 +165,11 @@ int run(hal::PlatformSettings settings)
         request.rate = 44100.0;
         request.periodFrames = static_cast<int>(getNumber(settings, "audio_period", 256));
         request.periods = static_cast<int>(getNumber(settings, "audio_periods", 3));
-        request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", 0));
-        // MAIN, OUT 3-4, 5-6, 7-8, PHONES; 12 adds the analog filter's send.
-        request.outputChannels = static_cast<int>(getNumber(settings, "audio_outputs", 10));
+        // Every stream of the codec group by default (−1), as freesp16 opens them: MAIN, OUT 3-8, PHONES and the
+        // analog filter's send; LINE IN and the filter's return (the synth plays nothing into the send and reads no
+        // input). audio_outputs=10 / audio_inputs=0 open fewer.
+        request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", -1));
+        request.outputChannels = static_cast<int>(getNumber(settings, "audio_outputs", -1));
         auto opened = platform.audio().open(request);
         if (! opened)
             APP_LOG_WARN("audio", "AUDIO unavailable: %s (%s)", opened.error().message.c_str(),
@@ -179,6 +182,7 @@ int run(hal::PlatformSettings settings)
             const auto& f = audio->format();
             APP_LOG_INFO("audio", "AUDIO ok %s: %.0f Hz, %d frames x %d, out %d, in %d", audio->info().name.c_str(),
                          f.rate, f.periodFrames, f.periods, f.outputChannels, f.inputChannels);
+            APP_LOG_INFO("audio", "AUDIO streams: %s", audio->describe().c_str());
             // The analog filter board sits in MAIN's path: put it in THRU with the limiter on, as freesp16 does. Left
             // alone, its select line can be in "filter in the loop" (the line is active low), and MAIN then plays
             // only what returns through FILTER SEND, which the demo leaves closed: silence.
@@ -238,6 +242,7 @@ int run(hal::PlatformSettings settings)
     auto next = base::os::monotonicNs();
     double lastStat = start, lastMidiScan = start, fpsFrom = start;
     long frames = 0, fpsFrames = 0;
+    bool audioLostLogged = false;
     float fps = 0;
     int signal = 0;
     std::vector<midi::InMessage> midiIn;
@@ -313,7 +318,21 @@ int run(hal::PlatformSettings settings)
         base::Log::instance().drainRealtime();
 
         if (++frames == 1 || frames == 60)
-            APP_LOG_INFO("app", "FRAME %ld ok (%.0f ms after start)", frames, nowMs() - start);
+        {
+            const auto st = audio ? audio->stats() : hal::AudioStats {};
+            APP_LOG_INFO("app", "FRAME %ld ok (%.0f ms after start); audio periods=%llu xruns=%llu errors=%llu", frames,
+                         nowMs() - start, static_cast<unsigned long long>(st.periods),
+                         static_cast<unsigned long long>(st.xruns), static_cast<unsigned long long>(st.errors));
+        }
+        if (audio && audio->lost() && ! audioLostLogged)
+        {
+            const auto st = audio->stats();
+            APP_LOG_ERROR("audio", "AUDIO lost after %llu periods: %s (xruns=%llu errors=%llu); no sound until a restart",
+                          static_cast<unsigned long long>(st.periods),
+                          st.lastError != 0 ? std::strerror(-st.lastError) : "no error code",
+                          static_cast<unsigned long long>(st.xruns), static_cast<unsigned long long>(st.errors));
+            audioLostLogged = true;
+        }
         ++fpsFrames;
         if (nowMs() - fpsFrom >= 1000.0)
         {
@@ -324,10 +343,17 @@ int run(hal::PlatformSettings settings)
         if (statMs > 0 && now - lastStat >= statMs)
         {
             const auto st = audio ? audio->stats() : hal::AudioStats {};
-            APP_LOG_INFO("app", "STAT fps=%.0f dsp=%.1f%% dsp_max=%.1f%% xruns=%llu voices=%d midi_in=%d midi_out=%d",
+            APP_LOG_INFO("app",
+                         "STAT fps=%.0f dsp=%.1f%% dsp_max=%.1f%% voices=%d midi_in=%d midi_out=%d | audio periods=%llu "
+                         "xruns=%llu errors=%llu last_error=%s aux_drops=%llu capture_gaps=%llu%s",
                          static_cast<double>(fps), static_cast<double>(synth.loadAverage() * 100),
-                         static_cast<double>(synth.takeLoadMax() * 100), static_cast<unsigned long long>(st.xruns),
-                         synth.activeVoices(), midi ? midi->inputCount() : 0, midi ? midi->outputCount() : 0);
+                         static_cast<double>(synth.takeLoadMax() * 100), synth.activeVoices(),
+                         midi ? midi->inputCount() : 0, midi ? midi->outputCount() : 0,
+                         static_cast<unsigned long long>(st.periods), static_cast<unsigned long long>(st.xruns),
+                         static_cast<unsigned long long>(st.errors),
+                         st.lastError != 0 ? std::strerror(-st.lastError) : "none",
+                         static_cast<unsigned long long>(st.auxDrops), static_cast<unsigned long long>(st.captureGaps),
+                         audio && audio->lost() ? " LOST" : "");
             lastStat = now;
         }
         if (const int sig = termination.consume(); sig != 0)

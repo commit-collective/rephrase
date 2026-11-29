@@ -18,6 +18,7 @@ namespace platform::imx6
 struct CodecGroup::Pcm
 {
     snd_pcm_t* pcm = nullptr;
+    snd_pcm_uframes_t period = 0, buffer = 0; // what the driver granted
     ~Pcm()
     {
         if (pcm != nullptr)
@@ -67,6 +68,8 @@ base::Result<std::unique_ptr<CodecGroup::Pcm>> openPcm(const std::string& name, 
         e = snd_pcm_hw_params(p->pcm, hw);
     if (e < 0)
         return R::failure("The internal audio device refuses the format", alsaError(name, "hw_params", e));
+    snd_pcm_hw_params_get_period_size(hw, &p->period, nullptr);
+    snd_pcm_hw_params_get_buffer_size(hw, &p->buffer);
     snd_pcm_sw_params_t* sw = nullptr;
     snd_pcm_sw_params_alloca(&sw);
     snd_pcm_sw_params_current(p->pcm, sw);
@@ -108,8 +111,11 @@ base::Result<std::unique_ptr<CodecGroup>> CodecGroup::open(hal::AudioDeviceInfo 
     if (! main)
         return main.error();
     d->main_ = std::move(main.value());
-    d->format_ = {44100.0, static_cast<int>(period), static_cast<int>(periods), 0, 2 * io::kTdmPairs,
+    // The periods the driver granted (the buffer may come out another size than asked).
+    const auto granted = d->main_->period > 0 ? d->main_->buffer / d->main_->period : periods;
+    d->format_ = {44100.0, static_cast<int>(period), static_cast<int>(granted), 0, 2 * io::kTdmPairs,
                   hal::SampleFormat::S16};
+    d->note_ += "MAIN buffer " + std::to_string(d->main_->buffer) + " frames; ";
     if (! options.phonesPcm.empty() && wants(request.outputChannels, io::kPhonesFirst))
     {
         if (auto p = openPcm(options.phonesPcm, SND_PCM_STREAM_PLAYBACK, SND_PCM_FORMAT_S24_LE, 2, 44100, period,
@@ -117,6 +123,8 @@ base::Result<std::unique_ptr<CodecGroup>> CodecGroup::open(hal::AudioDeviceInfo 
         {
             d->phones_ = std::move(p.value());
             d->linked_ = snd_pcm_link(d->main_->pcm, d->phones_->pcm) == 0; // one start for both, best effort
+            d->note_ += "PHONES buffer " + std::to_string(d->phones_->buffer) + " frames" +
+                        (d->linked_ ? " (linked); " : " (not linked); ");
             d->format_.outputChannels += 2;
         }
         else
@@ -243,23 +251,47 @@ bool CodecGroup::writeMain() noexcept
             done += static_cast<snd_pcm_uframes_t>(n);
             continue;
         }
-        if (n == -EINTR)
+        if (n == -EINTR || n == -EAGAIN)
             continue;
+        lastError_.store(static_cast<int>(n), std::memory_order_relaxed);
         if (n == -EPIPE || n == -ESTRPIPE)
-        {
             xruns_.fetch_add(1, std::memory_order_relaxed);
-            if (snd_pcm_recover(main_->pcm, static_cast<int>(n), 1) < 0)
-                return false;
+        else
+            errors_.fetch_add(1, std::memory_order_relaxed);
+        if (! restartMain(static_cast<int>(n)))
+            return false;
+    }
+    return true;
+}
+
+bool CodecGroup::restartMain(int error) noexcept
+{
+    // An xrun is recovered (prepare); any other error (a DMA timeout, -EIO; a stream left in a bad state) gets the
+    // stream stopped and prepared again, a few times, before the device counts as lost. The streams then restart on
+    // the prefilled period.
+    for (int attempt = 0; attempt < 50 && ! quit_.load(std::memory_order_acquire); ++attempt)
+    {
+        int r = snd_pcm_recover(main_->pcm, error, 1);
+        if (r < 0)
+        {
+            snd_pcm_drop(main_->pcm);
+            r = snd_pcm_prepare(main_->pcm);
+        }
+        if (r == 0)
+        {
             if (phones_ && ! linked_)
                 snd_pcm_prepare(phones_->pcm);
             if (send_)
                 snd_pcm_prepare(send_->pcm);
             prefill();
-            continue;
+            return true;
         }
-        return false; // the codec is gone (driver error)
+        error = r;
+        lastError_.store(r, std::memory_order_relaxed);
+        errors_.fetch_add(1, std::memory_order_relaxed);
+        base::os::sleepForNs(20'000'000);
     }
-    return true;
+    return false;
 }
 
 void CodecGroup::writeAux(Pcm& p, const std::int32_t* bytes) noexcept
@@ -355,6 +387,10 @@ hal::AudioStats CodecGroup::stats() const noexcept
     hal::AudioStats s;
     s.periods = periods_.load(std::memory_order_relaxed);
     s.xruns = xruns_.load(std::memory_order_relaxed);
+    s.auxDrops = auxDrops_.load(std::memory_order_relaxed);
+    s.captureGaps = captureGaps_.load(std::memory_order_relaxed);
+    s.errors = errors_.load(std::memory_order_relaxed);
+    s.lastError = lastError_.load(std::memory_order_relaxed);
     s.outputLatencyFrames = static_cast<std::int64_t>(format_.periodFrames) * format_.periods;
     s.inputLatencyFrames = lineIn_ ? format_.periodFrames : 0;
     s.load = static_cast<float>(loadPermille_.load(std::memory_order_relaxed)) / 1000.0f;

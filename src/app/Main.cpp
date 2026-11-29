@@ -1,0 +1,376 @@
+// The app: start the unit's hardware, then one loop per display frame (60 Hz).
+//
+//   1. the settings (command line, <PREFIX>_<KEY> variables, <data>/<name>.conf) and the platform (hal::createPlatform:
+//      the SP-16's i.MX6 board)
+//   2. the synth on the codecs, the panel (its reader thread plays the synth), the strip, MIDI, the display
+//   3. every frame: control, strip and touch events → the demo, MIDI → the demo, the demo's model → the screen's
+//      DrawList → the renderer (GLES2, or the software fallback), the lamps
+//   4. quit on SHIFT + BACK, ↩ on the screen or SIGTERM / SIGINT (the boot menu stops apps that way): exit code 0
+//      brings the boot menu back. POWER: the boot menu's standby handoff (exit code 76: the menu switches the unit off)
+#include "app/Demo.h"
+#include "app/Gui.h"
+#include "app/Settings.h"
+#include "app/StandbyHandoff.h"
+#include "app/StripInput.h"
+#include "base/Log.h"
+#include "base/os/Process.h"
+#include "base/os/Signals.h"
+#include "base/os/Time.h"
+#include "base/threads/Spawn.h"
+#include "engine/Synth.h"
+#include "gui/screens/demo/DemoScreen.h"
+#include "gui/theme/Theme.h"
+#include "hal/Platform.h"
+#include "midi/Ports.h"
+#include "surface/LampRules.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace app
+{
+namespace
+{
+double nowMs() noexcept { return static_cast<double>(base::os::monotonicNs()) / 1e6; }
+
+base::LogLevel levelFrom(const std::string& name)
+{
+    if (name == "debug")
+        return base::LogLevel::Debug;
+    if (name == "warn")
+        return base::LogLevel::Warn;
+    if (name == "error")
+        return base::LogLevel::Error;
+    return base::LogLevel::Info;
+}
+
+std::string upper(std::string_view s)
+{
+    std::string out(s);
+    for (char& c : out)
+        if (c >= 'a' && c <= 'z')
+            c = static_cast<char>(c - 'a' + 'A');
+    return out;
+}
+
+void logLines(const std::vector<std::string>& lines)
+{
+    for (const auto& l : lines)
+        APP_LOG_INFO("midi", "%s", l.c_str());
+}
+
+// The display surface: GLES2 unless render=soft, the software renderer when GLES2 cannot start.
+std::unique_ptr<hal::RenderSurface> openSurface(hal::Display& display, Gui& gui, bool soft)
+{
+    if (! soft)
+    {
+        auto s = display.createSurface(hal::RenderBackend::Gles2);
+        std::string error;
+        if (s && gui.open(*s.value(), error))
+            return std::move(s.value());
+        APP_LOG_WARN("display", "GLES2: %s — using the software renderer",
+                     s ? error.c_str() : (s.error().message + " (" + s.error().detail + ")").c_str());
+    }
+    auto s = display.createSurface(hal::RenderBackend::Soft);
+    if (! s)
+    {
+        APP_LOG_ERROR("display", "no surface: %s (%s)", s.error().message.c_str(), s.error().detail.c_str());
+        return nullptr;
+    }
+    std::string error;
+    if (! gui.open(*s.value(), error))
+    {
+        APP_LOG_ERROR("display", "software renderer: %s", error.c_str());
+        return nullptr;
+    }
+    return std::move(s.value());
+}
+
+int run(hal::PlatformSettings settings)
+{
+    if (settings.contains("help"))
+    {
+        std::fputs(usage(), stdout);
+        return 0;
+    }
+    // <PREFIX>_<KEY> variables (the boot menu's prefix for the app's id when it started us), under the command line.
+    const auto appId = base::os::environment("BOOTMENU_APP_ID");
+    const auto prefix = environmentPrefix(appId && ! appId->empty() ? *appId : APP_NAME);
+    mergeEnvironment(base::os::environmentWithPrefix(prefix), prefix, settings);
+
+    // Before any thread exists: termination signals become a pollable handle for the frame loop.
+    base::os::TerminationRequests termination;
+    auto& log = base::Log::instance();
+    log.setLevel(levelFrom(get(settings, "log_level", "info")));
+    static const char* crashContext = "start-up";
+    base::os::installCrashReporter(2, &crashContext);
+    const double start = nowMs();
+
+    // 1. The platform, then its data folder's settings file (under the command line and the environment).
+    auto created = hal::createPlatform(settings);
+    if (! created)
+    {
+        APP_LOG_ERROR("app", "%s (%s)", created.error().message.c_str(), created.error().detail.c_str());
+        return 1;
+    }
+    auto& platform = *created.value();
+    const auto paths = platform.storage().paths();
+    const std::string settingsFile = paths.data.empty() ? std::string {} : paths.data + "/" APP_NAME ".conf";
+    if (! settingsFile.empty())
+        if (auto r = mergeConfigFile(settingsFile, settings); ! r)
+            APP_LOG_WARN("app", "settings file %s: %s", settingsFile.c_str(), r.error().message.c_str());
+    if (get(settings, "log_file") == "1" && ! paths.logs.empty())
+        log.openFile(paths.logs + "/" APP_NAME ".log");
+    log.setLevel(levelFrom(get(settings, "log_level", "info")));
+    APP_LOG_INFO("app", "START %s %s (%s) pid=%lld", APP_DISPLAY_NAME, APP_VERSION, APP_ID,
+                 static_cast<long long>(base::os::processId()));
+    APP_LOG_INFO("app", "PLATFORM %s", platform.describe().c_str());
+    APP_LOG_INFO("app", "SETTINGS file=%s prefix=%s", settingsFile.c_str(), prefix.c_str());
+
+    // System tuning (CPU governor, IRQ affinity, real-time limits), then every thread is spawned with the fitted map.
+    auto& map = platform.threadMap();
+    map = platform.tuning().threadMap();
+    const auto tuning = platform.tuning().apply(map);
+    for (std::string_view text = tuning.text; ! text.empty();)
+    {
+        const auto nl = text.find('\n');
+        const auto line = text.substr(0, nl);
+        APP_LOG_INFO("tuning", "%.*s", static_cast<int>(line.size()), line.data());
+        text = nl == std::string_view::npos ? std::string_view {} : text.substr(nl + 1);
+    }
+
+    (void) base::threads::adopt(map, base::threads::Role::Ui, "app-main");
+
+    // 2. The parts.
+    engine::Synth synth;
+    synth.toneOn = get(settings, "tone", "0") == "1";
+    synth.seqRunning = get(settings, "seq", "0") == "1";
+    static const char* const jacks[] = {"main", "out34", "out56", "out78", "phones"};
+    for (int i = 0; i < 5; ++i)
+        if (get(settings, "tone_port", "main") == jacks[i])
+            synth.tonePort = i;
+
+    std::unique_ptr<hal::AudioDevice> audio;
+    if (get(settings, "audio", "1") == "1")
+    {
+        hal::AudioRequest request;
+        request.id = "default";
+        request.rate = 44100.0;
+        request.periodFrames = static_cast<int>(getNumber(settings, "audio_period", 256));
+        request.periods = static_cast<int>(getNumber(settings, "audio_periods", 3));
+        request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", 0));
+        // MAIN, OUT 3-4, 5-6, 7-8, PHONES; 12 adds the analog filter's send.
+        request.outputChannels = static_cast<int>(getNumber(settings, "audio_outputs", 10));
+        auto opened = platform.audio().open(request);
+        if (! opened)
+            APP_LOG_WARN("audio", "AUDIO unavailable: %s (%s)", opened.error().message.c_str(),
+                         opened.error().detail.c_str());
+        else if (auto r = opened.value()->start(synth); ! r)
+            APP_LOG_WARN("audio", "AUDIO start failed: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
+        else
+        {
+            audio = std::move(opened.value());
+            const auto& f = audio->format();
+            APP_LOG_INFO("audio", "AUDIO ok %s: %.0f Hz, %d frames x %d, out %d, in %d", audio->info().name.c_str(),
+                         f.rate, f.periodFrames, f.periods, f.outputChannels, f.inputChannels);
+        }
+    }
+
+    if (auto* panel = platform.panel())
+    {
+        const auto r = panel->start(&synth); // pad hits go straight to the synth from the panel's reader thread
+        APP_LOG_INFO("input", "INPUT panel %s%s", r ? "ok" : "FAILED ", r ? "" : r.error().message.c_str());
+    }
+    if (auto* strip = platform.strip())
+    {
+        const auto r = strip->start();
+        APP_LOG_INFO("input", "INPUT strip %s%s", r ? "ok" : "FAILED ", r ? "" : r.error().message.c_str());
+    }
+
+    std::optional<midi::Ports> midi;
+    if (get(settings, "midi", "1") == "1")
+    {
+        midi.emplace(platform.midi(), map, synth);
+        std::vector<std::string> lines;
+        midi->refresh(lines);
+        logLines(lines);
+    }
+
+    gui::demo::DemoScreen screen(upper(APP_DISPLAY_NAME));
+    Demo demo(synth, midi ? &*midi : nullptr, screen, "IMX6");
+    Gui gui;
+    std::unique_ptr<hal::RenderSurface> surface;
+    if (auto* display = platform.display())
+        surface = openSurface(*display, gui, get(settings, "render") == "soft");
+    if (! surface)
+    {
+        APP_LOG_ERROR("app", "FATAL no display");
+        return 2;
+    }
+    APP_LOG_INFO("display", "DISPLAY %s", gui.describe().c_str());
+    demo.setStatus("IMX6 \xC2\xB7 " + upper(gui.rendererName()));
+    crashContext = "running";
+
+    StandbyHandoff standby(base::os::environment(StandbyHandoff::kVariable).value_or(""));
+    StripInput stripInput;
+    gui::FocusState focus;
+    surface::LampFrame lampFrame;
+
+    // 3. The frame loop: 60 Hz, paced by the clock (the GLES2 swap also waits for vsync).
+    const double statMs = 1000.0 * getNumber(settings, "stat", 10);
+    const double runMs = 1000.0 * getNumber(settings, "run_seconds", 0);
+    const auto frameNs = static_cast<std::int64_t>(1e9 / 60.0);
+    auto next = base::os::monotonicNs();
+    double lastStat = start, lastMidiScan = start, fpsFrom = start;
+    long frames = 0, fpsFrames = 0;
+    float fps = 0;
+    int signal = 0;
+    std::vector<midi::InMessage> midiIn;
+    while (! demo.quitRequested())
+    {
+        const double now = nowMs();
+        if (auto* panel = platform.panel())
+            for (hal::ControlEvent e; panel->pop(e);)
+            {
+                APP_LOG_DEBUG("input", "%s %s %d", hal::kindName(e.kind).data(), hal::nameOf(e.control).data(), e.value);
+                if (e.control == hal::Control::Power && e.kind == hal::ControlEvent::Kind::Press)
+                {
+                    APP_LOG_INFO("app", "POWER key: standby");
+                    standby.request();
+                    continue;
+                }
+                demo.control(e, now);
+            }
+        if (auto* strip = platform.strip())
+            for (hal::StripEvent s; strip->pop(s);)
+                if (hal::ControlEvent e; stripInput.translate(s, e))
+                    demo.control(e, now);
+        if (auto* touch = platform.touch())
+            for (hal::TouchEvent t; touch->pop(t);)
+                demo.touch(t, now);
+        if (midi)
+        {
+            if (now - lastMidiScan >= 1000.0) // MIDI hot-plug
+            {
+                std::vector<std::string> lines;
+                midi->refresh(lines);
+                logLines(lines);
+                lastMidiScan = now;
+            }
+            midiIn.clear();
+            midi->poll(midiIn);
+            for (const auto& m : midiIn)
+                demo.midiIn(m, now);
+        }
+
+        // A standby: written and checked, then quit for the boot menu; refused, the unit stays on and says why.
+        if (standby.takeRequest())
+        {
+            const auto persist = [&]() -> base::Result<void>
+            {
+                platform.storage().syncAll(); // the demo keeps nothing but the log and the touch calibration
+                return {};
+            };
+            if (const auto r = standby.prepare(persist); r)
+                break;
+            else
+            {
+                APP_LOG_WARN("app", "standby refused: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
+                demo.notify(upper(r.error().message));
+            }
+        }
+
+        demo.frame(now, fps);
+        if (! gui.frame([&](gui::DrawList& dl)
+                        {
+                            const gui::UiContext ctx {gui::theme::palette(), gui.measure(), now, focus};
+                            screen.build(dl, demo.view(), ctx);
+                        }))
+        {
+            APP_LOG_ERROR("app", "FATAL the display surface is gone");
+            break;
+        }
+        if (auto* panel = platform.panel())
+        {
+            demo.lamps(lampFrame);
+            surface::apply(lampFrame, now, surface::LampBrightness::Normal, *panel);
+        }
+        base::Log::instance().drainRealtime();
+
+        if (++frames == 1 || frames == 60)
+            APP_LOG_INFO("app", "FRAME %ld ok (%.0f ms after start)", frames, nowMs() - start);
+        ++fpsFrames;
+        if (nowMs() - fpsFrom >= 1000.0)
+        {
+            fps = static_cast<float>(1000.0 * static_cast<double>(fpsFrames) / (nowMs() - fpsFrom));
+            fpsFrom = nowMs();
+            fpsFrames = 0;
+        }
+        if (statMs > 0 && now - lastStat >= statMs)
+        {
+            const auto st = audio ? audio->stats() : hal::AudioStats {};
+            APP_LOG_INFO("app", "STAT fps=%.0f dsp=%.1f%% dsp_max=%.1f%% xruns=%llu voices=%d midi_in=%d midi_out=%d",
+                         static_cast<double>(fps), static_cast<double>(synth.loadAverage() * 100),
+                         static_cast<double>(synth.takeLoadMax() * 100), static_cast<unsigned long long>(st.xruns),
+                         synth.activeVoices(), midi ? midi->inputCount() : 0, midi ? midi->outputCount() : 0);
+            lastStat = now;
+        }
+        if (const int sig = termination.consume(); sig != 0)
+        {
+            signal = sig;
+            break;
+        }
+        if (runMs > 0 && now - start >= runMs)
+            break;
+        next += frameNs;
+        const auto t = base::os::monotonicNs();
+        if (t - next > 4 * frameNs)
+            next = t; // fell behind: do not run a burst of frames
+        base::os::sleepUntilNs(next);
+    }
+
+    // 4. Shut down: lamps off, then audio, MIDI, inputs. The boot menu switches the unit off only on the receipt and
+    // exit status 76 (a signal since then: a plain quit).
+    crashContext = "shutdown";
+    const bool powerOff = standby.ready() && signal == 0;
+    if (powerOff)
+        platform.power().muteOutputs(true); // silent before anything stops: no click when the power goes
+    APP_LOG_INFO("app", "STOP after %.1f s, %ld frames (%s)", (nowMs() - start) / 1000.0, frames,
+                 powerOff ? "standby" : signal != 0 ? "signal" : "quit");
+    if (auto* panel = platform.panel())
+        surface::apply(surface::LampFrame {}, nowMs(), surface::LampBrightness::Normal, *panel);
+    if (audio)
+        audio->stop();
+    if (midi)
+        midi->stop();
+    if (auto* strip = platform.strip())
+        strip->stop();
+    if (auto* panel = platform.panel())
+        panel->stop();
+    gui.close(); // the renderer before its surface
+    surface.reset();
+    if (auto* display = platform.display())
+        display->restore();
+    platform.tuning().restore();
+    log.sync();
+    return powerOff ? StandbyHandoff::kExitCode : 0;
+}
+} // namespace
+} // namespace app
+
+int main(int argc, char** argv)
+{
+    auto settings = app::parseCommandLine(std::span<const char* const>(argv + 1, static_cast<std::size_t>(argc - 1)));
+    if (! settings)
+    {
+        std::fprintf(stderr, APP_NAME ": %s: %s\n%s", settings.error().message.c_str(), settings.error().detail.c_str(),
+                     app::usage());
+        return 2;
+    }
+    return app::run(std::move(settings.value()));
+}

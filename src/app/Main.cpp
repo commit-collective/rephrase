@@ -67,6 +67,7 @@ void logLines(const std::vector<std::string>& lines)
 // The display surface: GLES2 unless render=soft, the software renderer when GLES2 cannot start.
 std::unique_ptr<hal::RenderSurface> openSurface(hal::Display& display, Gui& gui, bool soft)
 {
+    APP_LOG_INFO("display", "opening the screen (%s)", soft ? "software renderer" : "GLES2");
     if (! soft)
     {
         auto s = display.createSurface(hal::RenderBackend::Gles2);
@@ -178,6 +179,15 @@ int run(hal::PlatformSettings settings)
             const auto& f = audio->format();
             APP_LOG_INFO("audio", "AUDIO ok %s: %.0f Hz, %d frames x %d, out %d, in %d", audio->info().name.c_str(),
                          f.rate, f.periodFrames, f.periods, f.outputChannels, f.inputChannels);
+            // The analog filter board sits in MAIN's path: put it in THRU with the limiter on, as freesp16 does. Left
+            // alone, its select line can be in "filter in the loop" (the line is active low), and MAIN then plays
+            // only what returns through FILTER SEND, which the demo leaves closed: silence.
+            if (auto* loop = audio->analogLoop())
+            {
+                loop->setLimiter(true);
+                loop->setRouting(false);
+                APP_LOG_INFO("audio", "analog filter board: THRU, limiter on");
+            }
         }
     }
 

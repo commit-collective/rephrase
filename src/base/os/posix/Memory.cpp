@@ -16,7 +16,7 @@ std::size_t pageSize() noexcept
     return size;
 }
 
-bool lockAllMemory() noexcept { return ::mlockall(MCL_CURRENT | MCL_FUTURE) == 0; }
+bool lockAllMemory() noexcept { return ::mlockall(MCL_CURRENT) == 0; }
 
 bool lockMemory(const void* address, std::size_t bytes) noexcept { return ::mlock(address, bytes) == 0; }
 

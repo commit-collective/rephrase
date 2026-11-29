@@ -2,7 +2,6 @@
 #include "platform/imx6/display/Imx6Display.h"
 
 #include "base/Log.h"
-#include "base/os/DynLib.h"
 #include "platform/imx6/io/ScreenMath.h"
 #include "platform/imx6/Settings.h"
 #include "platform/imx6/display/EglSurface.h"
@@ -34,21 +33,6 @@ int readInt(const std::string& path, int fallback)
     if (in >> v)
         return v;
     return fallback;
-}
-
-// The -fb flavour's window system: a display per frame buffer, a window on it.
-struct FbApi
-{
-    base::os::DynLib gal, egl; // the -fb flavour, kept loaded (makeEglSurface opens the same libraries again)
-    void* (*getDisplayByIndex)(int) = nullptr;
-    void (*getDisplayGeometry)(void*, int*, int*) = nullptr;
-    void* (*createWindow)(void*, int, int, int, int) = nullptr;
-};
-
-FbApi& fbApi()
-{
-    static FbApi api;
-    return api;
 }
 
 // The soft surface: the GUI's XRGB8888 back buffer, converted into the mapped RGB565 frame buffer on present().
@@ -132,34 +116,34 @@ base::Result<std::unique_ptr<hal::RenderSurface>> Imx6Display::createSurface(hal
 base::Result<std::unique_ptr<hal::RenderSurface>> Imx6Display::createGles2()
 {
     using R = base::Result<std::unique_ptr<hal::RenderSurface>>;
-    // Two pages when the frame buffer has room: eglSwapBuffers pans between them instead of copying.
+    // Two pages (vsynced flips) only when video memory already has room; a value set in the environment wins. Always
+    // set, as the boot menu does: the driver's own default is not relied upon.
     fb_var_screeninfo var {};
-    if (fb_ >= 0 && ::ioctl(fb_, FBIOGET_VSCREENINFO, &var) == 0 && var.yres_virtual >= 2 * var.yres)
-        ::setenv("FB_MULTI_BUFFER", "2", 0);
-    auto& api = fbApi();
-    if (! api.egl.loaded())
-    {
-        auto gal = base::os::DynLib::open(kVivanteFb.gal);
-        if (! gal)
-            return R::failure("The graphics driver is missing", gal.error().detail);
-        api.gal = std::move(gal.value());
-        auto egl = base::os::DynLib::open(kVivanteFb.egl);
-        if (! egl)
-            return R::failure("The graphics driver is missing", egl.error().detail);
-        api.egl = std::move(egl.value());
-        api.getDisplayByIndex = api.egl.function<void* (*)(int)>("fbGetDisplayByIndex");
-        api.getDisplayGeometry = api.egl.function<void (*)(void*, int*, int*)>("fbGetDisplayGeometry");
-        api.createWindow = api.egl.function<void* (*)(void*, int, int, int, int)>("fbCreateWindow");
-    }
-    if (api.getDisplayByIndex == nullptr || api.createWindow == nullptr)
+    fb_fix_screeninfo fix {};
+    const bool two = fb_ >= 0 && ::ioctl(fb_, FBIOGET_VSCREENINFO, &var) == 0 &&
+                     ::ioctl(fb_, FBIOGET_FSCREENINFO, &fix) == 0 && var.yres_virtual >= 2 * var.yres &&
+                     fix.smem_len >= 2u * fix.line_length * var.yres;
+    ::setenv("FB_MULTI_BUFFER", two ? "2" : "1", 0);
+    APP_LOG_INFO("display", "GLES2: fb %ux%u %ubpp virtual %ux%u, FB_MULTI_BUFFER=%s", var.xres, var.yres,
+                 var.bits_per_pixel, var.xres_virtual, var.yres_virtual, std::getenv("FB_MULTI_BUFFER"));
+    if (auto r = gl::loadDriver(kVivanteFb); ! r)
+        return r.error();
+    using GetDisplayByIndex = void* (*)(int);
+    using GetDisplayGeometry = void (*)(void*, int*, int*);
+    using CreateWindow = void* (*)(void*, int, int, int, int);
+    const auto getDisplayByIndex = reinterpret_cast<GetDisplayByIndex>(gl::eglSymbol("fbGetDisplayByIndex"));
+    const auto getDisplayGeometry = reinterpret_cast<GetDisplayGeometry>(gl::eglSymbol("fbGetDisplayGeometry"));
+    const auto createWindow = reinterpret_cast<CreateWindow>(gl::eglSymbol("fbCreateWindow"));
+    if (getDisplayByIndex == nullptr || createWindow == nullptr)
         return R::failure("The graphics driver has no frame buffer windows", kVivanteFb.egl);
-    void* display = api.getDisplayByIndex(0);
+    void* display = getDisplayByIndex(0);
     int w = size_.width, h = size_.height;
-    if (display != nullptr && api.getDisplayGeometry != nullptr)
-        api.getDisplayGeometry(display, &w, &h);
-    void* window = display != nullptr ? api.createWindow(display, 0, 0, w, h) : nullptr;
+    if (display != nullptr && getDisplayGeometry != nullptr)
+        getDisplayGeometry(display, &w, &h);
+    void* window = display != nullptr ? createWindow(display, 0, 0, w, h) : nullptr;
     if (window == nullptr)
         return R::failure("Cannot open the frame buffer for GLES2", fbDevice_);
+    APP_LOG_INFO("display", "GLES2: frame buffer window %dx%d", w, h);
     gl::EglTarget target;
     target.nativeDisplay = display;
     target.nativeWindow = reinterpret_cast<std::uintptr_t>(window);
@@ -168,7 +152,7 @@ base::Result<std::unique_ptr<hal::RenderSurface>> Imx6Display::createGles2()
     target.rgb565 = true;
     auto s = gl::makeEglSurface(target, kVivanteFb);
     if (s)
-        note_ = std::string("GLES2 ") + kVivanteFb.flavour + (std::getenv("FB_MULTI_BUFFER") ? ", 2 pages" : "");
+        note_ = std::string("GLES2 ") + kVivanteFb.flavour + (two ? ", 2 pages" : "");
     return s;
 }
 

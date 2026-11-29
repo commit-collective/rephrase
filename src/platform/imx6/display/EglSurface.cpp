@@ -1,5 +1,6 @@
 #include "platform/imx6/display/EglSurface.h"
 
+#include "base/Log.h"
 #include "base/os/DynLib.h"
 
 #include <EGL/egl.h>
@@ -31,6 +32,8 @@ Driver& driver()
     return d;
 }
 
+} // namespace
+
 base::Result<void> loadDriver(const GlDriver& want)
 {
     auto& d = driver();
@@ -46,7 +49,7 @@ base::Result<void> loadDriver(const GlDriver& want)
     {
         if (name == nullptr)
             continue;
-        auto lib = base::os::DynLib::open(name);
+        auto lib = base::os::DynLib::open(name, true, true); // stay loaded, RTLD_GLOBAL
         if (! lib)
         {
             d.libraries.clear();
@@ -57,11 +60,25 @@ base::Result<void> loadDriver(const GlDriver& want)
     d.egl = &d.libraries[d.libraries.size() - 2];
     d.gles = &d.libraries.back();
     d.flavour = want.flavour;
+    APP_LOG_INFO("display", "GPU driver loaded: %s, %s, %s", want.gal != nullptr ? want.gal : "-", want.egl, want.gles);
     return {};
 }
 
+namespace
+{
 const base::os::DynLib& eglLib() { return *static_cast<base::os::DynLib*>(driver().egl); }
 const base::os::DynLib& glesLib() { return *static_cast<base::os::DynLib*>(driver().gles); }
+} // namespace
+
+void* eglSymbol(const char* name) noexcept
+{
+    auto& d = driver();
+    std::lock_guard g(d.lock);
+    return d.egl != nullptr ? static_cast<base::os::DynLib*>(d.egl)->symbol(name) : nullptr;
+}
+
+namespace
+{
 
 template <typename T, typename V>
 T nativeCast(V v) noexcept
@@ -140,6 +157,7 @@ public:
         EGLint major = 0, minor = 0;
         if (display_ == EGL_NO_DISPLAY || ! egl_.initialize(display_, &major, &minor))
             return R::failure("Cannot start EGL", eglError(egl_, "eglInitialize"));
+        APP_LOG_INFO("display", "EGL %d.%d initialised", static_cast<int>(major), static_cast<int>(minor));
         egl_.bindApi(EGL_OPENGL_ES_API);
         const EGLint rb = target_.rgb565 ? 5 : 8, g = target_.rgb565 ? 6 : 8;
         const EGLint attribs[] = {EGL_SURFACE_TYPE, EGL_WINDOW_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
@@ -160,6 +178,7 @@ public:
         if (! makeCurrent())
             return R::failure("Cannot use the GLES2 context", eglError(egl_, "eglMakeCurrent"));
         egl_.swapInterval(display_, 1); // vsync: eglSwapBuffers paces the UI loop at 60 Hz
+        APP_LOG_INFO("display", "GLES2 context current");
 
         const auto& gles = glesLib();
 #define APP_GLES_LOAD(member, name, ret, params)                                                                       \

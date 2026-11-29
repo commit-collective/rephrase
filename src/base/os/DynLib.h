@@ -20,7 +20,8 @@ public:
 
     // `path` may be a file name searched the system's way ("libEGL.so") or a path. `stayLoaded`: close() and the
     // destructor drop the handle but never unmap the library (for libraries whose global state must outlive us).
-    static Result<DynLib> open(const std::string& path, bool stayLoaded = false);
+    // `global`: its symbols also resolve the libraries loaded after it (RTLD_GLOBAL; the GPU driver needs that).
+    static Result<DynLib> open(const std::string& path, bool stayLoaded = false, bool global = false);
 
     bool loaded() const noexcept { return handle_ != nullptr; }
     void* symbol(const char* name) const noexcept;

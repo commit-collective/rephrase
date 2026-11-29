@@ -79,7 +79,7 @@ hal::TuningReport Imx6Tuning::apply(base::threads::ThreadMap& map)
                   (refused > 0 ? ", " + std::to_string(refused) + " refused" : "") + "\n";
     }
     if (settingBool(settings_, "lock_memory", true))
-        r.text += base::os::lockAllMemory() ? "memory locked\n" : "memory lock refused\n";
+        r.text += base::os::lockAllMemory() ? "memory locked (the pages mapped at start-up)\n" : "memory lock refused\n";
     return r;
 }
 

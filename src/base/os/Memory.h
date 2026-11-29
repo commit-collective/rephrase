@@ -5,7 +5,10 @@
 
 namespace base::os
 {
-// Locks all current and future pages (mlockall). False when refused (RLIMIT_MEMLOCK); then lock() the arenas.
+// Locks every page mapped now: the program, its libraries, the heap so far (mlockall MCL_CURRENT). Not MCL_FUTURE:
+// that would fault in and pin every later mapping too, and the Vivante GPU driver reserves large areas in
+// eglInitialize, which then never returns on the unit. The unit has no swap, so pages touched later stay resident.
+// False when refused (RLIMIT_MEMLOCK); then lock() the arenas.
 bool lockAllMemory() noexcept;
 bool lockMemory(const void* address, std::size_t bytes) noexcept;
 // Touches every page of [address, address + bytes) so it is mapped now.

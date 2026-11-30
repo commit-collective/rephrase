@@ -32,7 +32,7 @@ enum class InputPort : std::uint8_t
 
 struct BoardProfile
 {
-    std::string_view id;          // "sp16" or "djs1000"
+    std::string_view id; // "sp16" or "djs1000"
     std::string_view name;
     std::uint32_t outputs = 0;    // bit per OutputPort present
     std::uint32_t inputs = 0;     // bit per InputPort present

@@ -145,7 +145,9 @@ void Demo::tap(const gui::demo::Target& t)
         setScale(scale_);
         break;
     case T::Tone: synth_.toneOn = ! synth_.toneOn.load(); break;
-    case T::Jack: synth_.stepTonePort(1, true); break;
+    case T::Jack:
+        synth_.stepTonePort(1, true);
+        break;
     case T::Sequencer: synth_.seqRunning = ! synth_.seqRunning.load(); break;
     case T::Scale: setScale(t.index); break;
     case T::Pad:
@@ -242,7 +244,9 @@ void Demo::control(const hal::ControlEvent& e, double nowMs)
                 quit_ = true;
             break;
         case C::PadModeTrack:
-        case C::PadModeHotSlice: setScale(0); break;
+        case C::PadModeHotSlice:
+            setScale(0);
+            break;
         case C::PadModeMute: setScale(1); break;
         case C::PadModeSlice: setScale(2); break;
         case C::PadModeScale: setScale(3); break;

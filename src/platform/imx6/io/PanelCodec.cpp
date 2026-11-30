@@ -96,12 +96,22 @@ void PanelDecoder::decode(const std::uint8_t* f, std::int64_t t, EventBatch& out
     const auto src = hal::kSourcePanel;
     auto event = [&](Kind k, Control c, int v) { out.push({k, c, static_cast<std::int16_t>(v), src, t}); };
 
+    const bool djs = config_.djs1000;
+    const auto word = [djs](const std::uint8_t* p) -> std::uint16_t {
+        return djs ? static_cast<std::uint16_t>(p[0] | p[1] << 8) : be16(p);
+    };
+    const auto& buttons = djs ? djs1000::kButtonGrid : kButtonGrid;
+    const auto& counters = djs ? djs1000::kCounters : kCounters;
+    const auto& analog = djs ? djs1000::kAnalog : kAnalog;
+    const int pressureOffset = djs ? djs1000::kPadPressureOffset : kPadPressureOffset;
+    const int contactOffset = djs ? djs1000::kPadContactOffset : kPadContactOffset;
+
     // Pads first: their hits are the latency-critical part.
     const auto& cal = config_.pads;
     for (int i = 0; i < base::kPads; ++i)
     {
         const auto ui = static_cast<std::size_t>(i);
-        const int pressure = be16(f + kPadPressureOffset + 2 * i), contact = be16(f + kPadContactOffset + 2 * i);
+        const int pressure = word(f + pressureOffset + 2 * i), contact = word(f + contactOffset + 2 * i);
         const auto pad = base::PadIndex {i};
         if (! padDown_[ui])
         {
@@ -129,14 +139,14 @@ void PanelDecoder::decode(const std::uint8_t* f, std::int64_t t, EventBatch& out
     }
 
     // Buttons: only the changed bits.
-    for (std::size_t b = 1; b <= 5; ++b)
+    for (std::size_t b = 1; b <= (djs ? 6u : 5u); ++b)
     {
         unsigned changed = static_cast<unsigned>(f[b] ^ buttons_[b]);
         while (changed != 0)
         {
             const auto bit = static_cast<std::size_t>(__builtin_ctz(changed));
             changed &= changed - 1;
-            if (const auto c = kButtonGrid.at[b][bit]; c != Control::Count)
+            if (const auto c = buttons.at[b][bit]; c != Control::Count)
                 event((f[b] >> bit) & 1 ? Kind::Press : Kind::Release, c, 0);
         }
         buttons_[b] = f[b];
@@ -147,8 +157,8 @@ void PanelDecoder::decode(const std::uint8_t* f, std::int64_t t, EventBatch& out
     // Encoders and selector: cumulative int16 counters, the first frame is the reference.
     for (std::size_t i = 0; i < std::size(kCounters); ++i)
     {
-        const auto& k = kCounters[i];
-        const auto v = be16(f + k.offset);
+        const auto& k = counters[i];
+        const auto v = word(f + k.offset);
         if (haveFrame_)
             if (const auto d = static_cast<std::int16_t>(static_cast<std::uint16_t>(v - counters_[i])); d != 0)
                 event(Kind::Turn, k.control, d * k.sign);
@@ -158,8 +168,8 @@ void PanelDecoder::decode(const std::uint8_t* f, std::int64_t t, EventBatch& out
     // Analog pots: absolute 0…1023, clockwise = more.
     for (std::size_t i = 0; i < std::size(kAnalog); ++i)
     {
-        const auto& a = kAnalog[i];
-        const int raw = std::min<int>(be16(f + a.offset), kAnalogFullScale);
+        const auto& a = analog[i];
+        const int raw = std::min<int>(word(f + a.offset), kAnalogFullScale);
         int v = a.inverted ? kAnalogFullScale - raw : raw;
         if (v <= config_.analogEndZone)
             v = 0;
@@ -224,6 +234,19 @@ void TxFrame::setRgb(int channel, std::uint8_t r, std::uint8_t g, std::uint8_t b
 
 void TxFrame::setMono(int channel, bool lit, bool dim) noexcept
 {
+    if (djs_)
+    {
+        if (channel < 0 || static_cast<std::size_t>(channel) >= djs1000::kTwoBit.size())
+            return;
+        const auto lamp = djs1000::kTwoBit[static_cast<std::size_t>(channel)];
+        if (lamp.byte != 0)
+        {
+            auto& b = bytes_[lamp.byte];
+            const unsigned value = lit ? (dim ? 3u : 1u) : 0u;
+            b = static_cast<std::uint8_t>((b & ~(3u << lamp.shift)) | (value << lamp.shift));
+        }
+        return;
+    }
     if (channel < 0 || channel >= kMonoChannels)
         return;
     const auto& m = kMono[static_cast<std::size_t>(channel)];
@@ -236,9 +259,10 @@ void TxFrame::setMono(int channel, bool lit, bool dim) noexcept
 bool TxFrame::setLamp(Control c, hal::Rgb rgb, std::uint8_t level) noexcept
 {
     const auto ci = static_cast<std::size_t>(c);
-    if (ci >= hal::kControlCount || kLampIndex[ci] < 0)
+    const auto& index = djs_ ? djs1000::kLampIndex : kLampIndex;
+    if (ci >= hal::kControlCount || index[ci] < 0)
         return false;
-    const auto& role = kLamps[static_cast<std::size_t>(kLampIndex[ci])];
+    const auto& role = (djs_ ? djs1000::kLamps.data() : kLamps.data())[static_cast<std::size_t>(index[ci])];
     if (role.rgb)
     {
         // colour × level, scaled to the panel's full scale (0x4a): integer, rounded; a lit channel stays lit.
@@ -255,21 +279,32 @@ bool TxFrame::setLamp(Control c, hal::Rgb rgb, std::uint8_t level) noexcept
 
 void TxFrame::setStandby(bool on) noexcept
 {
-    auto& b = bytes_[kTxStandbyOffset];
-    b = static_cast<std::uint8_t>(on ? b | 1u : b & ~1u);
+    auto& b = bytes_[djs_ ? djs1000::kTxFlagsOffset : kTxStandbyOffset];
+    const unsigned mask = djs_ ? 2u : 1u;
+    b = static_cast<std::uint8_t>(on ? b | mask : b & ~mask);
 }
 
 void TxFrame::setHardMute(bool on) noexcept
 {
-    auto& b = bytes_[kTxHardMuteOffset];
+    auto& b = bytes_[djs_ ? djs1000::kTxFlagsOffset : kTxHardMuteOffset];
     b = static_cast<std::uint8_t>(on ? b | 1u : b & ~1u);
+}
+
+void TxFrame::setStartup(bool on) noexcept
+{
+    if (djs_)
+    {
+        auto& flags = bytes_[djs1000::kTxFlagsOffset];
+        flags = static_cast<std::uint8_t>(on ? flags | 4u : flags & ~4u);
+    }
 }
 
 void TxFrame::finish() noexcept
 {
     bytes_[0] = kTxHeader;
-    bytes_[kTxBrightnessOffset] = 4;
-    bytes_[kTxMarkerOffset] = kTxMarker;
+    bytes_[djs_ ? djs1000::kTxBrightnessOffset : kTxBrightnessOffset] = 4;
+    if (! djs_)
+        bytes_[kTxMarkerOffset] = kTxMarker;
     sealFrame(bytes_.data());
 }
 } // namespace platform::imx6::io

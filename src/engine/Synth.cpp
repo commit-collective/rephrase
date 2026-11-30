@@ -80,11 +80,42 @@ inline void raise(std::atomic<float>& peak, float value) noexcept
 }
 } // namespace
 
-Synth::Synth()
+Synth::Synth(const hal::BoardProfile& board)
 {
+    // The codec exposes only the pairs present on the board, in logical port order.
+    outputPair_.fill(-1);
+    for (int p = 0; p < kOutPorts; ++p)
+        if (board.has(static_cast<hal::OutputPort>(p)))
+            outputPair_[static_cast<std::size_t>(p)] = outputPairs_++;
     static constexpr std::uint8_t minorPentatonic[] = {0, 3, 5, 7, 10};
     for (int i = 0; i < 16; ++i) // pad 1 = C3, upwards in C minor pentatonic
         padNote[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(48 + 12 * (i / 5) + minorPentatonic[i % 5]);
+}
+
+void Synth::selectTonePort(int port) noexcept
+{
+    if (port >= 0 && port < kOutPorts && outputPair_[static_cast<std::size_t>(port)] >= 0)
+        tonePort = port;
+}
+
+void Synth::stepTonePort(int direction, bool wrap) noexcept
+{
+    // The jack button cycles through the external jacks. The encoder can also select FILTER SEND.
+    const int count = wrap ? static_cast<int>(hal::OutputPort::FilterSend) : kOutPorts;
+    int next = tonePort.load(std::memory_order_relaxed);
+    for (int i = 0; i < count; ++i)
+    {
+        next += direction;
+        if (wrap)
+            next = (next + count) % count;
+        if (next < 0 || next >= count)
+            return;
+        if (outputPair_[static_cast<std::size_t>(next)] >= 0)
+        {
+            tonePort = next;
+            return;
+        }
+    }
 }
 
 void Synth::prepare(const hal::AudioFormat& format)
@@ -277,12 +308,11 @@ void Synth::render(float* mix, int frames) noexcept
 void Synth::process(const hal::AudioIO& io) noexcept
 {
     const double t0 = monotonicSeconds();
-    // The device's logical channels in port order (platform/imx6/io/CodecMap.h): 0/1 MAIN, 2/3 OUT 3-4, 4/5 OUT 5-6,
-    // 6/7 OUT 7-8, 8/9 PHONES, 10/11 FILTER SEND; a request for fewer channels leaves the later ports out.
     const int numPorts = static_cast<int>(io.outputs.size()) / 2;
     for (int p = 0; p < kOutPorts; ++p)
     {
-        const bool present = p < numPorts && io.outputs[static_cast<std::size_t>(2 * p)] != nullptr;
+        const int pair = outputPair_[static_cast<std::size_t>(p)];
+        const bool present = pair >= 0 && pair < numPorts && io.outputs[static_cast<std::size_t>(2 * pair)] != nullptr;
         present_[static_cast<std::size_t>(p)].store(present, std::memory_order_relaxed);
     }
     for (Event e; events_.pop(e);)
@@ -350,10 +380,11 @@ void Synth::process(const hal::AudioIO& io) noexcept
             }
         for (int p = 0; p < kOutPorts; ++p)
         {
-            if (p >= numPorts || io.outputs[static_cast<std::size_t>(2 * p)] == nullptr)
+            const int pair = outputPair_[static_cast<std::size_t>(p)];
+            if (pair < 0 || pair >= numPorts || io.outputs[static_cast<std::size_t>(2 * pair)] == nullptr)
                 continue;
-            float* l = io.outputs[static_cast<std::size_t>(2 * p)] + done;
-            float* const rOut = io.outputs[static_cast<std::size_t>(2 * p + 1)];
+            float* l = io.outputs[static_cast<std::size_t>(2 * pair)] + done;
+            float* const rOut = io.outputs[static_cast<std::size_t>(2 * pair + 1)];
             float* r = rOut != nullptr ? rOut + done : nullptr;
             const bool synth = p == static_cast<int>(hal::OutputPort::Main) || p == static_cast<int>(hal::OutputPort::Phones);
             const bool toneL = tone && p == toneTo && side != 2, toneR = tone && p == toneTo && side != 1;
@@ -379,7 +410,7 @@ void Synth::process(const hal::AudioIO& io) noexcept
         scopeAt += static_cast<std::uint32_t>(n);
         done += n;
     }
-    for (std::size_t c = static_cast<std::size_t>(2 * std::min(numPorts, kOutPorts)); c < io.outputs.size(); ++c)
+    for (std::size_t c = static_cast<std::size_t>(2 * std::min(numPorts, outputPairs_)); c < io.outputs.size(); ++c)
         if (io.outputs[c] != nullptr)
             std::fill(io.outputs[c], io.outputs[c] + io.frames, 0.0f); // the callback writes every sample
     if (! tone)

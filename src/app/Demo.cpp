@@ -145,7 +145,7 @@ void Demo::tap(const gui::demo::Target& t)
         setScale(scale_);
         break;
     case T::Tone: synth_.toneOn = ! synth_.toneOn.load(); break;
-    case T::Jack: synth_.tonePort = (synth_.tonePort.load() + 1) % (engine::kOutPorts - 1); break; // MAIN … PHONES
+    case T::Jack: synth_.stepTonePort(1, true); break;
     case T::Sequencer: synth_.seqRunning = ! synth_.seqRunning.load(); break;
     case T::Scale: setScale(t.index); break;
     case T::Pad:
@@ -224,7 +224,7 @@ void Demo::control(const hal::ControlEvent& e, double nowMs)
         if (shift_)
             synth_.toneSide = (synth_.toneSide.load() + (e.value > 0 ? 1 : 2)) % 3;
         else
-            synth_.tonePort = std::clamp(synth_.tonePort.load() + (e.value > 0 ? 1 : -1), 0, engine::kOutPorts - 1);
+            synth_.stepTonePort(e.value > 0 ? 1 : -1, false);
     }
     else if (e.kind == K::Press)
     {
@@ -241,7 +241,8 @@ void Demo::control(const hal::ControlEvent& e, double nowMs)
             if (shift_)
                 quit_ = true;
             break;
-        case C::PadModeTrack: setScale(0); break;
+        case C::PadModeTrack:
+        case C::PadModeHotSlice: setScale(0); break;
         case C::PadModeMute: setScale(1); break;
         case C::PadModeSlice: setScale(2); break;
         case C::PadModeScale: setScale(3); break;
@@ -392,6 +393,7 @@ void Demo::lamps(surface::LampFrame& f) const
     const C modes[] = {C::PadModeTrack, C::PadModeMute, C::PadModeSlice, C::PadModeScale};
     for (int i = 0; i < 4; ++i)
         f[modes[i]] = lit(i == scale_);
+    f[C::PadModeHotSlice] = lit(scale_ == 0);
     for (int i = 0; i < 4; ++i)
         f[static_cast<C>(static_cast<int>(C::Bar1) + i)] = lit(i == bpmPreset_);
     f[C::Scene] = lit(octave_ < 0);

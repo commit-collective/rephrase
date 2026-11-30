@@ -12,7 +12,8 @@ namespace platform::imx6::io
 {
 PanelLink::PanelLink(const base::threads::ThreadMap& map, PanelLinkOptions options)
     : map_(map), options_(std::move(options)), device_("panel", options_.device, options_.ioctl, options_.adoptFd),
-      decoder_(options_.decoder), touchDecoder_(options_.touch)
+      decoder_(options_.decoder), touchDecoder_(options_.touch, options_.decoder.djs1000),
+      lamps_(options_.decoder.djs1000), staged_(options_.decoder.djs1000)
 {
     staged_.finish();
 }
@@ -24,7 +25,10 @@ base::Result<void> PanelLink::start(hal::TriggerSink* triggers)
     triggers_.store(triggers, std::memory_order_release);
     if (running())
         return {};
-    if (auto r = device_.open(kPanelSteps); ! r)
+    auto steps = std::to_array(kPanelSteps);
+    if (options_.decoder.djs1000)
+        steps.back().value = 2;
+    if (auto r = device_.open(steps, options_.decoder.djs1000); ! r)
         return r;
     int fds[2];
     if (::pipe2(fds, O_NONBLOCK | O_CLOEXEC) != 0)
@@ -34,6 +38,7 @@ base::Result<void> PanelLink::start(hal::TriggerSink* triggers)
     }
     wakeRead_ = fds[0];
     wakeWrite_ = fds[1];
+    answered_ = false;
     decoder_.reset();
     touchDecoder_.reset();
     queue_.releaseOwnership(); // a new reader thread produces (a restart)
@@ -104,8 +109,17 @@ bool PanelLink::enterStandby() noexcept
 void PanelLink::sendDue(std::int64_t& waitNs) noexcept
 {
     TxFrame frame;
-    if (! lamps_.take(base::os::monotonicNs(), frame, waitNs))
+    const bool audioMuted = options_.audioLive && ! options_.audioLive->load(std::memory_order_acquire);
+    const bool due = lamps_.take(base::os::monotonicNs(), frame, waitNs, audioMuted);
+    if (options_.audioLive && waitNs > LampSchedule::kMinGapNs)
+        waitNs = LampSchedule::kMinGapNs;
+    if (! due)
         return;
+    if (options_.decoder.djs1000)
+    {
+        frame.setStartup(! answered_);
+        frame.finish();
+    }
     if (device_.transmit(frame.data(), kFrameBytes))
         txFrames_.fetch_add(1, std::memory_order_relaxed);
     else
@@ -141,14 +155,23 @@ void PanelLink::run() noexcept
                 badCrc_.fetch_add(1, std::memory_order_relaxed);
             else
             {
+                answered_ = true;
                 const std::int64_t t = base::os::monotonicNs();
                 decoder_.setTriggers(triggers_.load(std::memory_order_acquire));
                 batch_.count = 0;
                 decoder_.decode(frame, t, batch_); // pad hits reach the TriggerSink inside
                 frames_.fetch_add(1, std::memory_order_relaxed);
                 for (int i = 0; i < batch_.count; ++i)
-                    if (! queue_.push(batch_.events[static_cast<std::size_t>(i)]))
+                {
+                    const auto& e = batch_.events[static_cast<std::size_t>(i)];
+                    if (options_.phonesLevel && e.control == Control::PhonesLevel)
+                    {
+                        const float level = static_cast<float>(e.value) / kAnalogFullScale;
+                        options_.phonesLevel->store(level * level, std::memory_order_relaxed);
+                    }
+                    if (! queue_.push(e))
                         dropped_.fetch_add(1, std::memory_order_relaxed);
+                }
                 if (touch_.calibration_.fresh())
                     touchDecoder_.setCalibration(touch_.calibration_.read());
                 if (hal::TouchEvent e; touchDecoder_.decode(frame, t, e) && ! touch_.queue_.push(e))
@@ -156,6 +179,13 @@ void PanelLink::run() noexcept
             }
         }
         sendDue(waitNs);
+    }
+    if (options_.decoder.djs1000 && ! lamps_.standby())
+    {
+        TxFrame muted(true);
+        muted.setHardMute(true);
+        muted.finish();
+        (void) device_.transmit(muted.data(), kFrameBytes);
     }
 }
 

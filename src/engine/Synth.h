@@ -38,7 +38,9 @@ public:
     static constexpr int kVoices = 16;
     static constexpr int kScopeSize = 2048; // power of two
 
-    Synth();
+    explicit Synth(const hal::BoardProfile& board);
+    void selectTonePort(int port) noexcept;
+    void stepTonePort(int direction, bool wrap) noexcept;
 
     // hal::AudioCallback
     void prepare(const hal::AudioFormat& format) override;
@@ -121,6 +123,8 @@ private:
     double seqCounter_ = 0;
     int seqStep_ = -1, seqGate_ = 0, seqPlaying_ = -1;
 
+    std::array<int, kOutPorts> outputPair_;
+    int outputPairs_ = 0;
     std::array<std::atomic<float>, kOutPorts * 2> peaks_ {};
     std::array<std::atomic<bool>, kOutPorts> present_ {};
     std::array<std::atomic<float>, kScopeSize> scope_ {};

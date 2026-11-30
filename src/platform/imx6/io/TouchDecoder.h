@@ -33,7 +33,7 @@ bool solveTouchCalibration(const int raw[3][2], const int screen[3][2], hal::Tou
 class TouchDecoder
 {
 public:
-    explicit TouchDecoder(TouchContact contact = {}) : contact_(contact) {}
+    explicit TouchDecoder(TouchContact contact = {}, bool djs = false) : contact_(contact), djs_(djs) {}
     void setCalibration(const hal::TouchCalibration& c) noexcept { calibration_ = c; }
     const hal::TouchCalibration& calibration() const noexcept { return calibration_; }
     // One RX frame (CRC checked). At most one event per frame; false = nothing to report.
@@ -43,6 +43,7 @@ public:
 
 private:
     TouchContact contact_;
+    bool djs_;
     hal::TouchCalibration calibration_ = factoryTouchCalibration();
     bool down_ = false;
     int candidate_ = 0, outside_ = 0, lastRawX_ = 0, lastRawY_ = 0, x_ = 0, y_ = 0;

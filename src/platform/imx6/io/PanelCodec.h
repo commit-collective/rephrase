@@ -76,6 +76,7 @@ struct DecoderConfig
     int analogDeadband = 4;
     int analogEndZone = 2;
     bool powerActiveLow = true; // the power key's bit reads 0 when pressed (the hardware); false for the emulator
+    bool djs1000 = false;
 };
 
 // RX frame → events. Stateful (counters are cumulative, buttons and pads report levels). Reader thread only.
@@ -102,7 +103,7 @@ private:
     hal::TriggerSink* triggers_ = nullptr;
     bool haveFrame_ = false;
     std::array<std::uint16_t, std::size(kCounters)> counters_ {};
-    std::array<std::uint8_t, 6> buttons_ {};
+    std::array<std::uint8_t, 7> buttons_ {};
     int powerLevel_ = -1;
     std::int64_t powerSinceNs_ = 0;
     bool powerUpSeen_ = false, powerDown_ = false;
@@ -115,14 +116,16 @@ private:
 class TxFrame
 {
 public:
-    TxFrame() noexcept { clear(); }
+    TxFrame(bool djs1000 = false) noexcept : djs_(djs1000) { clear(); }
+    bool djs1000() const noexcept { return djs_; }
+    void setStartup(bool on) noexcept;
     void clear() noexcept;
     void setRgb(int channel, std::uint8_t r, std::uint8_t g, std::uint8_t b) noexcept; // 0…kRgbFullScale each
     void setMono(int channel, bool lit, bool dim) noexcept;
     void setStandby(bool on) noexcept;
     void setHardMute(bool on) noexcept;
-    bool standby() const noexcept { return (bytes_[kTxStandbyOffset] & 1) != 0; }
-    bool hardMuted() const noexcept { return (bytes_[kTxHardMuteOffset] & 1) != 0; }
+    bool standby() const noexcept { return (bytes_[djs_ ? djs1000::kTxFlagsOffset : kTxStandbyOffset] & (djs_ ? 2 : 1)) != 0; }
+    bool hardMuted() const noexcept { return (bytes_[djs_ ? djs1000::kTxFlagsOffset : kTxHardMuteOffset] & 1) != 0; }
     // A logical lamp: colour × level (0 = off … 255 = full) scaled to the panel's full scale; mono lamps light for any
     // non-zero colour and level, dim below kMonoDimBelow where the channel has a dim flag. False: no such lamp.
     bool setLamp(Control c, hal::Rgb rgb, std::uint8_t level) noexcept;
@@ -134,6 +137,7 @@ public:
     static constexpr std::uint8_t kMonoDimBelow = 160;
 
 private:
+    bool djs_;
     std::array<std::uint8_t, kFrameBytes> bytes_ {};
 };
 } // namespace platform::imx6::io

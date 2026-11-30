@@ -29,6 +29,10 @@ class Imx6AnalogLoop;
 
 struct CodecOptions
 {
+    bool djs = false;
+    int phonesFirst() const noexcept { return djs ? 2 : 8; }
+    std::atomic<float>* phonesLevel = nullptr;
+    std::atomic<bool>* audioLive = nullptr;
     std::string mainPcm = boards::kMainPcm;
     std::string phonesPcm = boards::kPhonesPcm; // "" = no PHONES stream
     std::string lineInPcm = boards::kPhonesPcm; // "" = no LINE IN capture
@@ -76,7 +80,7 @@ private:
     std::unique_ptr<Pcm> main_, phones_, lineIn_, send_, return_;
     bool linked_ = false;
     std::vector<std::int16_t> tdm_;
-    std::vector<std::int32_t> phonesBytes_, lineBytes_, sendBytes_, returnBytes_;
+    std::vector<std::int32_t> mainBytes_, phonesBytes_, lineBytes_, sendBytes_, returnBytes_;
     PlanarBuffers buffers_;
     hal::AudioCallback* callback_ = nullptr;
     base::os::Thread thread_;

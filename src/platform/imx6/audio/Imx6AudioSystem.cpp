@@ -25,18 +25,22 @@ float gainSetting(const hal::PlatformSettings& s, const char* key)
 }
 } // namespace
 
-Imx6AudioSystem::Imx6AudioSystem(const base::threads::ThreadMap& map, const hal::PlatformSettings& settings)
+Imx6AudioSystem::Imx6AudioSystem(const base::threads::ThreadMap& map, const hal::PlatformSettings& settings, bool djs,
+                                 std::atomic<float>* phonesLevel, std::atomic<bool>* audioLive)
     : map_(map)
 {
-    codec_.mainPcm = pcmSetting(settings, "main_pcm", boards::kMainPcm);
+    codec_.djs = djs;
+    codec_.phonesLevel = djs ? phonesLevel : nullptr;
+    codec_.audioLive = djs ? audioLive : nullptr;
+    codec_.mainPcm = pcmSetting(settings, "main_pcm", djs ? boards::kDjsMainPcm : boards::kMainPcm);
     codec_.phonesPcm = pcmSetting(settings, "phones_pcm", boards::kPhonesPcm);
     codec_.lineInPcm = pcmSetting(settings, "line_in_pcm", boards::kPhonesPcm);
-    codec_.loopPcm = pcmSetting(settings, "filter_loop", boards::kLoopPcm);
+    codec_.loopPcm = djs ? "" : pcmSetting(settings, "filter_loop", boards::kLoopPcm);
     codec_.mainGain = gainSetting(settings, "main_gain");
     codec_.phonesGain = gainSetting(settings, "phones_gain");
-    if (const auto m = setting(settings, "audio_map"); ! m.empty())
+    if (const auto m = setting(settings, "audio_map"); ! djs && ! m.empty())
         mapNote_ = io::parseTdmMap(m, codec_.map) ? "audio_map " + m : "audio_map " + m + " IGNORED (bad syntax)";
-    if (settingBool(settings, "filter_board", true))
+    if (! djs && settingBool(settings, "filter_board", true))
     {
         loop_ = std::make_unique<Imx6AnalogLoop>();
         codec_.loop = loop_.get();
@@ -47,10 +51,12 @@ hal::AudioDeviceInfo Imx6AudioSystem::internal() const
 {
     hal::AudioDeviceInfo i;
     i.id = "default";
-    i.name = "Internal (MAIN, OUT 3-8, PHONES, LINE IN, FILTER LOOP)";
+    i.name = codec_.djs ? "Internal (MAIN, PHONES, LINE IN)" : "Internal (MAIN, OUT 3-8, PHONES, LINE IN, FILTER LOOP)";
     const bool phones = ! codec_.phonesPcm.empty(), lineIn = ! codec_.lineInPcm.empty(), loop = ! codec_.loopPcm.empty();
-    i.layouts = {{44100.0, lineIn ? (loop ? 4 : 2) : 0, 2 * io::kTdmPairs + (phones ? (loop ? 4 : 2) : 0),
+    i.layouts = {{44100.0, lineIn ? (loop ? 4 : 2) : 0, codec_.phonesFirst() + (phones ? (loop ? 4 : 2) : 0),
                   {hal::SampleFormat::S16, hal::SampleFormat::S24}}};
+    if (codec_.djs)
+        i.layouts.front().formats = {hal::SampleFormat::S24};
     return i;
 }
 

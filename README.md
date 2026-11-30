@@ -1,8 +1,8 @@
-# App template for the SP-16
+# App template for the SP-16 and DJS-1000
 
-A small, complete starting point for your own software on the Pioneer DJ TORAIZ SP-16, built on the architecture of
-[freesp16](https://github.com/freesp16) v2. The community [boot menu](https://github.com/freesp16/bootmenu) starts it
-from a USB stick. It drives all of the unit's hardware:
+A small starting point for your own software on the Pioneer DJ TORAIZ SP-16 and DJS-1000. It uses the
+[freesp16](https://github.com/freesp16) v2 architecture and the community [boot menu](https://github.com/freesp16/bootmenu)
+to run from a USB stick. The template gives apps access to these controls and devices.
 
 - the 16 pads (velocity and pressure), every key, the encoders, the knobs and the touch strip
 - the LCD touch screen and every LED
@@ -19,14 +19,16 @@ The demo:
   the GLES2 renderer draws the whole frame in one draw call. The live oscilloscope is part of the same frame.
 - **Pads:** a 16-voice synth (pressure gives vibrato, the strip bends the pitch). Each hit flashes its tile and LED and
   is sent as a MIDI note.
-- **Audio test:** a sine tone you can send to any jack (MAIN, OUT 3-4, 5-6, 7-8, PHONES), left, right or both, with a
-  meter for every output.
+- **Audio test:** a sine tone with left, right or stereo output and a meter for each jack. Both units have MAIN
+  and PHONES. The SP-16 also has OUT 3-4, 5-6 and 7-8.
 - **MIDI:** notes and pitch bend from DIN and USB play the synth. The status row shows each message that arrives.
 - **Sequencer:** 16 steps on the step keys, PLAY to start it.
 
-The template has one target, the SP-16's i.MX6 board. There is no desktop build.
+The same i.MX6 build runs on both units. The app picks the panel and audio routing for the detected model.
+The SP-16 has assignable outputs and the analog filter loop. The DJS-1000 has MAIN, PHONES and LINE IN,
+and its PHONES LEVEL knob controls the headphone gain.
 
-## Run it on the SP-16
+## Run it on either unit
 
 You need a FAT32 USB stick.
 
@@ -34,7 +36,7 @@ You need a FAT32 USB stick.
    and copy it to the root of the stick.
 2. Download `app-template` from this project's [latest release](../../releases/latest) (or build it, below) and copy it
    to the root of the stick, next to `autoexec.bin`.
-3. Plug the stick into the SP-16 while it is on. The boot menu appears and lists **App Template** with its icon. Turn
+3. Plug the stick into the unit while it is on. The boot menu appears and lists **App Template** with its icon. Turn
    SELECT to choose it and push SELECT to start it.
 
 **SHIFT + BACK**, or ↩ at the top left of the screen, quits back to the menu. **POWER** saves and hands the unit to the
@@ -55,10 +57,11 @@ Settings (all optional; the command line wins, then the environment, then the da
 | Key | |
 |---|---|
 | `tone=1`, `tone_port=out34` | start with the test tone on that jack (`main`, `out34`, `out56`, `out78`, `phones`): a jack check without touching anything |
+| `unit=djs1000` | override model detection via `--unit=djs1000` or `APP_TEMPLATE_UNIT=djs1000`. The boot menu normally identifies the unit |
 | `seq=1` | start with the sequencer running |
 | `audio_period=128` | the audio period in frames (default 256 at 44.1 kHz) |
-| `audio_outputs=10` | output channels to open: every one by default (12: MAIN to PHONES and the analog filter's send); 10 leaves the send closed |
-| `audio_inputs=0` | input channels to open: every one by default (4: LINE IN and the filter's return); 0 opens none |
+| `audio_outputs=10` | output channels to open. Defaults to all 12 on the SP-16 and all 4 on the DJS-1000. On the SP-16, 10 leaves the filter send closed |
+| `audio_inputs=0` | input channels to open. Defaults to all 4 on the SP-16 and LINE IN on the DJS-1000. Use 0 to open none |
 | `midi=0`, `audio=0` | no MIDI ports / no audio |
 | `stat=10` | seconds between the `STAT` log lines (frame rate, DSP load, xruns); 0 = none |
 | `render=soft` | the software renderer instead of GLES2 (it is also the fallback when the GPU driver cannot start) |
@@ -76,7 +79,7 @@ Settings (all optional; the command line wins, then the environment, then the da
 | PLAY / STOP | sequencer / everything off |
 | Step keys | the sequencer's 16 steps |
 | BAR 1–4 | tempo 90, 120, 140, 174 |
-| Pad-mode keys | pad scale: pentatonic, major, minor, chromatic |
+| Pad-mode keys | pad scale: TRACK (SP-16) or HOT SLICE (DJS-1000) for pentatonic, MUTE for major, SLICE for minor, SCALE for chromatic |
 | SCENE / PATTERN | octave down / up |
 | Touch strip | pitch bend |
 | Touch screen | the tiles play; tap the top bar's items |
@@ -128,7 +131,7 @@ The source tree follows freesp16 v2: every directory of `src/` is a layer and a 
 |---|---|
 | [`base/`](src/base) | types, results, the log, lock-free queues, threads and their roles, SIMD. `base/os/` is the only code that calls the operating system |
 | [`hal/`](src/hal) | the hardware interfaces: `Platform`, `AudioSystem` / `AudioDevice` / `AudioCallback`, `MidiSystem` / `MidiPort`, `Panel`, `TouchInput`, `Strip`, `TriggerSink`, `Display` / `RenderSurface` / `Gles2Api`, `Storage`, `Power`, `SystemTuning`, and the control vocabulary (`hal/Controls.h`) |
-| [`platform/imx6/`](src/platform/imx6) | the one implementation, the SP-16's i.MX6 board: the codecs (ALSA), the panel and strip links (SPI), the LCD touch, the frame buffer and the Vivante EGL driver, the unit's MIDI, the data folder, the CPU and IRQ tuning. `hal::createPlatform()` creates it |
+| [`platform/imx6/`](src/platform/imx6) | the i.MX6 platform shared by both units: the codecs (ALSA), the panel and strip links (SPI), the LCD touch, the frame buffer and the Vivante EGL driver, the unit's MIDI, the data folder, the CPU and IRQ tuning. `hal::createPlatform()` creates it |
 | [`midi/`](src/midi) | the MIDI byte-stream parser and the app's port set |
 | [`surface/`](src/surface) | the LEDs: lamp states (on, dim, blink, flash …), the LED colours, staged on the panel once per frame |
 | [`engine/`](src/engine) | the demo synth |
@@ -169,6 +172,6 @@ The Inter font is under the [SIL Open Font License 1.1](resources/fonts/INTER-LI
 subset is under the [Bitstream Vera licence](resources/fonts/DEJAVU-LICENSE.txt). The glyph atlas is a rendering of
 both fonts, under the same licences.
 
-This is an independent community project. It is not affiliated with or endorsed by Pioneer DJ or AlphaTheta. TORAIZ
-and SP-16 are trademarks of their owners and appear here only to name the hardware this runs on. No firmware is
+This is an independent community project. It is not affiliated with or endorsed by Pioneer DJ or AlphaTheta. TORAIZ,
+SP-16 and DJS-1000 are trademarks of their owners and appear here only to name the hardware this runs on. No firmware is
 included.

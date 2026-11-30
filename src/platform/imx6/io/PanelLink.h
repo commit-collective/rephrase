@@ -35,6 +35,8 @@ struct PanelLinkOptions
     IoctlFn ioctl = &systemIoctl;
     int adoptFd = -1; // tests: run over this descriptor instead of opening `device`
     DecoderConfig decoder {};
+    std::atomic<float>* phonesLevel = nullptr;
+    std::atomic<bool>* audioLive = nullptr;
     TouchContact touch {};
     // Called on the starting thread once the driver's timer runs (the unit pins the driver's kthread then). May be null.
     std::function<void()> afterStart;
@@ -102,6 +104,7 @@ private:
     LampSchedule lamps_;
     TxFrame staged_; // UI thread
     EventBatch batch_;
+    bool answered_ = false;
     base::rt::SpscQueue<hal::ControlEvent, 1024> queue_;
     std::atomic<hal::TriggerSink*> triggers_ {nullptr};
     int wakeRead_ = -1, wakeWrite_ = -1;

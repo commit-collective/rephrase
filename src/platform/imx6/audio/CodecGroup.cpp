@@ -106,17 +106,18 @@ base::Result<std::unique_ptr<CodecGroup>> CodecGroup::open(hal::AudioDeviceInfo 
     std::unique_ptr<CodecGroup> d(new CodecGroup(std::move(info), options, map));
     const auto period = static_cast<snd_pcm_uframes_t>(std::clamp(request.periodFrames, 64, 2048));
     const auto periods = static_cast<unsigned>(std::clamp(request.periods, 2, 8));
-    auto main = openPcm(options.mainPcm, SND_PCM_STREAM_PLAYBACK, SND_PCM_FORMAT_S16_LE, boards::kMainPcmChannels,
-                        44100, period, periods, true);
+    const auto mainFormat = options.djs ? SND_PCM_FORMAT_S24_LE : SND_PCM_FORMAT_S16_LE;
+    const int mainChannels = options.djs ? 2 : boards::kMainPcmChannels;
+    auto main = openPcm(options.mainPcm, SND_PCM_STREAM_PLAYBACK, mainFormat, mainChannels, 44100, period, periods, true);
     if (! main)
         return main.error();
     d->main_ = std::move(main.value());
     // The periods the driver granted (the buffer may come out another size than asked).
     const auto granted = d->main_->period > 0 ? d->main_->buffer / d->main_->period : periods;
-    d->format_ = {44100.0, static_cast<int>(period), static_cast<int>(granted), 0, 2 * io::kTdmPairs,
-                  hal::SampleFormat::S16};
+    d->format_ = {44100.0, static_cast<int>(period), static_cast<int>(granted), 0, options.phonesFirst(),
+                  options.djs ? hal::SampleFormat::S24 : hal::SampleFormat::S16};
     d->note_ += "MAIN buffer " + std::to_string(d->main_->buffer) + " frames; ";
-    if (! options.phonesPcm.empty() && wants(request.outputChannels, io::kPhonesFirst))
+    if (! options.phonesPcm.empty() && wants(request.outputChannels, options.phonesFirst()))
     {
         if (auto p = openPcm(options.phonesPcm, SND_PCM_STREAM_PLAYBACK, SND_PCM_FORMAT_S24_LE, 2, 44100, period,
                              periods, false))
@@ -165,10 +166,13 @@ base::Result<std::unique_ptr<CodecGroup>> CodecGroup::open(hal::AudioDeviceInfo 
             d->note_ += "FILTER RETURN unavailable (" + c.error().detail + "); ";
     }
     for (int c = 0; c < d->format_.outputChannels; ++c)
-        d->outputNames_.push_back({kOutputNames[c]});
+        d->outputNames_.push_back({kOutputNames[options.djs && c >= 2 ? io::kPhonesFirst + c - 2 : c]});
     for (int c = 0; c < d->format_.inputChannels; ++c)
         d->inputNames_.push_back({kInputNames[c]});
-    d->tdm_.assign(period * boards::kMainPcmChannels, 0);
+    if (options.djs)
+        d->mainBytes_.assign(period * 2, 0);
+    else
+        d->tdm_.assign(period * boards::kMainPcmChannels, 0);
     d->phonesBytes_.assign(period * 2, 0);
     d->lineBytes_.assign(period * 2, 0);
     d->sendBytes_.assign(period * 2, 0);
@@ -181,8 +185,9 @@ hal::AnalogLoop* CodecGroup::analogLoop() noexcept { return options_.loop; }
 
 std::string CodecGroup::describe() const
 {
-    return options_.mainPcm + " TDM16 S16 (MAIN " + std::to_string(options_.map[0].left) + "/" +
-           std::to_string(options_.map[0].right) + ")" + (phones_ ? ", PHONES " + options_.phonesPcm : "") +
+    const std::string layout = options_.djs ? " stereo S24 (MAIN)"
+        : " TDM16 S16 (MAIN " + std::to_string(options_.map[0].left) + "/" + std::to_string(options_.map[0].right) + ")";
+    return options_.mainPcm + layout + (phones_ ? ", PHONES " + options_.phonesPcm : "") +
            (linked_ ? " (linked)" : "") + (lineIn_ ? ", LINE IN " + options_.lineInPcm : "") +
            (send_ ? ", FILTER SEND" : "") + (return_ ? ", FILTER RETURN " + options_.loopPcm : "") +
            (note_.empty() ? "" : "; " + note_);
@@ -217,9 +222,13 @@ base::Result<void> CodecGroup::start(hal::AudioCallback& callback)
 
 void CodecGroup::stop()
 {
+    if (options_.audioLive)
+        options_.audioLive->store(false, std::memory_order_release);
     quit_.store(true, std::memory_order_release);
     if (thread_.joinable())
         thread_.join();
+    if (options_.audioLive)
+        options_.audioLive->store(false, std::memory_order_release);
     for (auto* p : {main_.get(), phones_.get(), lineIn_.get(), send_.get(), return_.get()})
         if (p != nullptr)
             snd_pcm_drop(p->pcm);
@@ -228,11 +237,12 @@ void CodecGroup::stop()
 void CodecGroup::prefill() noexcept
 {
     // One period of silence ahead of the first computed one (the write below then blocks one period at most).
+    std::fill(mainBytes_.begin(), mainBytes_.end(), 0);
     std::fill(tdm_.begin(), tdm_.end(), std::int16_t {0});
     std::fill(phonesBytes_.begin(), phonesBytes_.end(), 0);
     std::fill(sendBytes_.begin(), sendBytes_.end(), 0);
     const auto period = static_cast<snd_pcm_uframes_t>(format_.periodFrames);
-    (void) snd_pcm_writei(main_->pcm, tdm_.data(), period);
+    (void) snd_pcm_writei(main_->pcm, options_.djs ? static_cast<void*>(mainBytes_.data()) : static_cast<void*>(tdm_.data()), period);
     if (phones_)
         (void) snd_pcm_writei(phones_->pcm, phonesBytes_.data(), period);
     if (send_)
@@ -245,7 +255,9 @@ bool CodecGroup::writeMain() noexcept
     snd_pcm_uframes_t done = 0;
     while (done < period)
     {
-        const auto n = snd_pcm_writei(main_->pcm, tdm_.data() + done * boards::kMainPcmChannels, period - done);
+        const void* next = options_.djs ? static_cast<void*>(mainBytes_.data() + done * 2)
+                                        : static_cast<void*>(tdm_.data() + done * boards::kMainPcmChannels);
+        const auto n = snd_pcm_writei(main_->pcm, next, period - done);
         if (n >= 0)
         {
             done += static_cast<snd_pcm_uframes_t>(n);
@@ -351,13 +363,19 @@ void CodecGroup::run() noexcept
         const std::int64_t begin = base::os::monotonicNs();
         callback_->process(buffers_.io(index, wake));
         const std::int64_t spent = base::os::monotonicNs() - begin;
-        for (int c = 0; c < 2 * io::kTdmPairs; ++c)
-            logical[static_cast<std::size_t>(c)] = buffers_.output(c);
-        io::packTdm(logical, frames, options_.map, options_.mainGain, tdm_.data());
+        if (options_.djs)
+            io::packS24(buffers_.output(0), buffers_.output(1), frames, options_.mainGain, mainBytes_.data());
+        else
+        {
+            for (int c = 0; c < 2 * io::kTdmPairs; ++c)
+                logical[static_cast<std::size_t>(c)] = buffers_.output(c);
+            io::packTdm(logical, frames, options_.map, options_.mainGain, tdm_.data());
+        }
         if (phones_)
         {
-            io::packS24(buffers_.output(io::kPhonesFirst), buffers_.output(io::kPhonesFirst + 1), frames,
-                        options_.phonesGain, phonesBytes_.data());
+            const float level = options_.phonesLevel ? options_.phonesLevel->load(std::memory_order_relaxed) : 1.0f;
+            io::packS24(buffers_.output(options_.phonesFirst()), buffers_.output(options_.phonesFirst() + 1), frames,
+                        options_.phonesGain * level, phonesBytes_.data());
             writeAux(*phones_, phonesBytes_.data());
         }
         if (send_)
@@ -368,10 +386,14 @@ void CodecGroup::run() noexcept
         }
         if (! writeMain())
         {
+            if (options_.audioLive)
+                options_.audioLive->store(false, std::memory_order_release);
             lost_.store(true, std::memory_order_release);
             callback_->stopped();
             return;
         }
+        if (options_.audioLive && index == 0 && ! quit_.load(std::memory_order_acquire))
+            options_.audioLive->store(true, std::memory_order_release);
         const std::int64_t now = base::os::monotonicNs();
         const std::int64_t periodNs = static_cast<std::int64_t>(frames) * 1'000'000'000 / 44100;
         loadPermille_.store(static_cast<std::uint32_t>(std::clamp<std::int64_t>(spent * 1000 / periodNs, 0, 10000)),

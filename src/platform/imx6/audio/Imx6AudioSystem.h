@@ -16,7 +16,8 @@ namespace platform::imx6
 class Imx6AudioSystem final : public hal::AudioSystem
 {
 public:
-    Imx6AudioSystem(const base::threads::ThreadMap& map, const hal::PlatformSettings& settings);
+    Imx6AudioSystem(const base::threads::ThreadMap& map, const hal::PlatformSettings& settings, bool djs = false,
+                    std::atomic<float>* phonesLevel = nullptr, std::atomic<bool>* audioLive = nullptr);
     std::vector<hal::AudioDeviceInfo> list() override;
     base::Result<std::unique_ptr<hal::AudioDevice>> open(const hal::AudioRequest& request) override;
     std::string describe() const;

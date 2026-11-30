@@ -28,6 +28,12 @@ inline constexpr hal::BoardProfile kSp16 {
     480,
 };
 
+inline constexpr hal::BoardProfile kDjs1000 {
+    "djs1000", "DJS-1000", hal::bit(hal::OutputPort::Main) | hal::bit(hal::OutputPort::Phones),
+    hal::bit(hal::InputPort::LineIn), false, 800, 480,
+};
+
+inline constexpr const char* kDjsMainPcm = "hw:ak4452audio,1"; // stereo MAIN on the DJS-1000
 inline constexpr const char* kMainPcm = "hw:ak4458audio,0";
 inline constexpr const char* kPhonesPcm = "hw:ak4452audio,0"; // PHONES out + LINE IN
 inline constexpr const char* kLoopPcm = "hw:ak4452audio,1";   // the analog filter's send / return

@@ -120,6 +120,20 @@ enum class LampKind : std::uint8_t
     X(BarPosition2, "bar.position.2", LampOnly, Mono, 0, 0, true) \
     X(BarPosition3, "bar.position.3", LampOnly, Mono, 0, 0, true) \
     X(BarPosition4, "bar.position.4", LampOnly, Mono, 0, 0, true) \
+    X(ExtProject, "ext.project", Button, Mono, 0, 0, false) \
+    X(ExtNudgeUp, "ext.nudgeUp", Button, None, 0, 0, false) \
+    X(ExtNudgeDown, "ext.nudgeDown", Button, None, 0, 0, false) \
+    X(PadModeHotSlice, "padmode.hotslice", Button, Mono, 0, 1, false) \
+    X(TempoFader, "tempo", Absolute, None, 1023, 0, false) \
+    X(TempoRange, "tempo.range", Button, None, 0, 0, false) \
+    X(TempoReset, "tempo.reset", Button, Mono, 0, 0, false) \
+    X(Sync, "sync", Button, Mono, 0, 0, false) \
+    X(Master, "master", Button, Mono, 0, 0, false) \
+    X(FxOn, "fx.on", Button, Mono, 0, 0, false) \
+    X(FxSelect, "fx", Button, Mono, 0, 0, false) \
+    X(FxLevel, "fx.level", Absolute, None, 1023, 0, false) \
+    X(LiveSampling, "livesampling", Button, Mono, 0, 0, false) \
+    X(PhonesLevel, "phones.level", Absolute, None, 1023, 0, false)
 // clang-format on
 
 enum class Control : std::uint16_t

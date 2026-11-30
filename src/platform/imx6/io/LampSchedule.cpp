@@ -7,15 +7,15 @@ namespace platform::imx6::io
 {
 namespace
 {
-TxFrame dark()
+TxFrame dark(bool djs)
 {
-    TxFrame f;
+    TxFrame f(djs);
     f.finish();
     return f;
 }
 } // namespace
 
-LampSchedule::LampSchedule() : frames_(dark()), current_(dark()) {}
+LampSchedule::LampSchedule(bool djs) : frames_(dark(djs)), current_(dark(djs)) {}
 
 void LampSchedule::publish(const TxFrame& frame) noexcept
 {
@@ -38,8 +38,13 @@ void LampSchedule::enterStandby() noexcept
         flags_.fetch_add(1, std::memory_order_release);
 }
 
-bool LampSchedule::take(std::int64_t now, TxFrame& out, std::int64_t& waitNs) noexcept
+bool LampSchedule::take(std::int64_t now, TxFrame& out, std::int64_t& waitNs, bool audioMuted) noexcept
 {
+    if (audioMuted != audioMuted_)
+    {
+        audioMuted_ = audioMuted;
+        changed_ = true;
+    }
     if (frames_.fresh())
     {
         const TxFrame& f = frames_.read();
@@ -60,14 +65,14 @@ bool LampSchedule::take(std::int64_t now, TxFrame& out, std::int64_t& waitNs) no
     {
         if (standby())
         {
-            out = TxFrame {};
+            out = TxFrame(current_.djs1000());
             out.setStandby(true);
             out.setHardMute(true);
         }
         else
         {
             out = current_;
-            out.setHardMute(hardMuted());
+            out.setHardMute(hardMuted() || audioMuted_);
         }
         out.finish();
         changed_ = false;

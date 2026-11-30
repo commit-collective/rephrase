@@ -149,13 +149,13 @@ int run(hal::PlatformSettings settings)
     (void) base::threads::adopt(map, base::threads::Role::Ui, "app-main");
 
     // 2. The parts.
-    engine::Synth synth;
+    engine::Synth synth(platform.board());
     synth.toneOn = get(settings, "tone", "0") == "1";
     synth.seqRunning = get(settings, "seq", "0") == "1";
     static const char* const jacks[] = {"main", "out34", "out56", "out78", "phones"};
     for (int i = 0; i < 5; ++i)
         if (get(settings, "tone_port", "main") == jacks[i])
-            synth.tonePort = i;
+            synth.selectTonePort(i);
 
     std::unique_ptr<hal::AudioDevice> audio;
     if (get(settings, "audio", "1") == "1")

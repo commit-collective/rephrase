@@ -65,7 +65,7 @@ public:
     SpiDevice& operator= (const SpiDevice&) = delete;
 
     // Opens (or takes the adopted descriptor), timer off, `steps`, timer on.
-    base::Result<void> open(std::span<const SpiStep> steps);
+    base::Result<void> open(std::span<const SpiStep> steps, bool keepRunning = false);
     void close() noexcept; // timer off, close(2)
     int fd() const noexcept { return fd_; }
     bool isOpen() const noexcept { return fd_ >= 0; }
@@ -83,5 +83,6 @@ private:
     IoctlFn ioctl_;
     int adopted_ = -1;
     int fd_ = -1;
+    bool keepRunning_ = false;
 };
 } // namespace platform::imx6::io

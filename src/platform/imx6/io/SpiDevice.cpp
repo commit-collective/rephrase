@@ -44,7 +44,7 @@ bool SpiDevice::step(const SpiStep& s, std::string& error) noexcept
     return false;
 }
 
-base::Result<void> SpiDevice::open(std::span<const SpiStep> steps)
+base::Result<void> SpiDevice::open(std::span<const SpiStep> steps, bool keepRunning)
 {
     close();
     if (adopted_ >= 0)
@@ -56,6 +56,22 @@ base::Result<void> SpiDevice::open(std::span<const SpiStep> steps)
         fd_ = ::open(path_.c_str(), O_RDWR | O_CLOEXEC);
     if (fd_ < 0)
         return base::Result<void>::failure("The " + name_ + " is not available", path_ + ": " + std::strerror(errno));
+    if (keepRunning)
+    {
+        std::uint8_t timerOn = 0;
+        std::uint16_t bits = 0;
+        std::uint32_t bytes = 0, interval = 0;
+        if (ioctl_(fd_, 0x80017001UL, &timerOn) == 0 && timerOn &&
+            ioctl_(fd_, 0x80027003UL, &bits) == 0 && bits == 32 &&
+            ioctl_(fd_, 0x80047004UL, &bytes) == 0 && bytes == 128 &&
+            ioctl_(fd_, 0x80047002UL, &interval) == 0 && interval == 2)
+        {
+            std::uint8_t endian = 1;
+            (void) ioctl_(fd_, kReqSetEndian, &endian);
+            keepRunning_ = true;
+            return {};
+        }
+    }
     timer(false); // first: the driver refuses bits/bytes while it runs
     std::string error;
     for (const auto& s : steps)
@@ -72,6 +88,7 @@ base::Result<void> SpiDevice::open(std::span<const SpiStep> steps)
         return base::Result<void>::failure("The " + name_ + " cannot be started",
                                            name_ + ": timer on failed: " + std::strerror(err));
     }
+    keepRunning_ = keepRunning;
     return {};
 }
 
@@ -79,7 +96,9 @@ void SpiDevice::close() noexcept
 {
     if (fd_ < 0)
         return;
-    timer(false); // leave the device idle for whoever opens it next
+    if (! keepRunning_)
+        timer(false); // leave the device idle for whoever opens it next
+    keepRunning_ = false;
     ::close(fd_);
     fd_ = -1;
 }

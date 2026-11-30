@@ -65,7 +65,8 @@ void TouchDecoder::reset() noexcept
 
 bool TouchDecoder::decode(const std::uint8_t* f, std::int64_t t, hal::TouchEvent& out) noexcept
 {
-    const int rx = be16(f + kTouchXOffset), ry = be16(f + kTouchYOffset);
+    const int rx = djs_ ? (f[djs1000::kTouchXOffset] | f[djs1000::kTouchXOffset + 1] << 8) : be16(f + kTouchXOffset);
+    const int ry = djs_ ? (f[djs1000::kTouchYOffset] | f[djs1000::kTouchYOffset + 1] << 8) : be16(f + kTouchYOffset);
     const auto& r = contact_;
     const bool inside = rx >= r.minX && rx <= r.maxX && ry >= r.minY && ry <= r.maxY;
     const bool steady = std::max(std::abs(rx - lastRawX_), std::abs(ry - lastRawY_)) <= r.jumpMax;

@@ -133,8 +133,8 @@ const char* usage() noexcept
            "\n"
            "  audio=0               no audio\n"
            "  audio_period=<frames> 256 (default)\n"
-           "  audio_outputs=<n>     output channels to open (default all, 12; 10 = MAIN … PHONES, no FILTER SEND)\n"
-           "  audio_inputs=<n>      input channels to open (default all, 4: LINE IN, FILTER RETURN; 0 = none)\n"
+           "  audio_outputs=<n>     output channels to open (default all, 12 on SP-16 or 4 on DJS-1000)\n"
+           "  audio_inputs=<n>      input channels to open (default all, 4 on SP-16 or 2 on DJS-1000)\n"
            "  midi=0                no MIDI ports\n"
            "  tone=1                start with the test tone on\n"
            "  tone_port=<jack>      main | out34 | out56 | out78 | phones (the test tone's jack)\n"
@@ -144,6 +144,7 @@ const char* usage() noexcept
            "  run_seconds=<s>       quit after s seconds (smoke tests)\n"
            "  log_level=debug|info|warn|error\n"
            "  log_file=1            also log to <data>/logs/" APP_NAME ".log\n"
+           "  unit=sp16|djs1000    override the detected model (command line or environment)\n"
            "  platform: panel=0, strip=0, brightness=<0..1>, fb_device=<path>, data_dir=<dir>\n";
 }
 } // namespace app

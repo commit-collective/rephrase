@@ -18,6 +18,7 @@
 #include "platform/imx6/system/Imx6Storage.h"
 #include "platform/imx6/system/Imx6Tuning.h"
 
+#include <atomic>
 #include <memory>
 
 namespace platform::imx6
@@ -46,7 +47,7 @@ private:
 class Imx6Platform final : public hal::Platform
 {
 public:
-    explicit Imx6Platform(const hal::PlatformSettings& settings);
+    explicit Imx6Platform(const hal::PlatformSettings& settings, bool djs1000);
     ~Imx6Platform() override;
 
     std::string describe() const override;
@@ -65,6 +66,9 @@ public:
     hal::Strip* strip() noexcept override { return strip_.get(); }
 
 private:
+    bool djs_;
+    std::atomic<float> phonesLevel_ {0.25f};
+    std::atomic<bool> audioLive_ {false};
     hal::PlatformSettings settings_;
     base::threads::ThreadMap map_;
     hal::SystemClock clock_;

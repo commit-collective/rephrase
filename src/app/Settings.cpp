@@ -144,7 +144,7 @@ const char* usage() noexcept
            "  run_seconds=<s>       quit after s seconds (smoke tests)\n"
            "  log_level=debug|info|warn|error\n"
            "  log_file=1            also log to <data>/logs/" APP_NAME ".log\n"
-           "  unit=sp16|djs1000    override the detected model (command line or environment)\n"
+           "  unit=sp16|djs1000     override the detected model (command line or environment)\n"
            "  platform: panel=0, strip=0, brightness=<0..1>, fb_device=<path>, data_dir=<dir>\n";
 }
 } // namespace app

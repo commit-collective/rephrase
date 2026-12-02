@@ -1,0 +1,41 @@
+# rephrase
+
+A live-remixing instrument for DJs on the Pioneer DJ DJS-1000, and possibly the TORAIZ SP-16: catch a phrase from
+the set, work it out in the headphones, and bring it back or play a variation on the pads. It runs from a USB stick,
+started by the community boot menu, and writes nothing to the unit.
+
+## Where it comes from
+
+- It started as a copy of app-template v2 (github.com/freesp16/app-template), with its history, on the DJS-1000
+  support of its pull request #2.
+- `upstream` is app-template, to merge its hardware and platform fixes. `djs` is the fork that carries the DJS-1000
+  branch until it is merged upstream. Neither is pushed to from here.
+- The licence is the template's, AGPL-3.0-only. Code taken from freesp16 (same licence) keeps its notices and is
+  credited.
+- No Pioneer or AlphaTheta code, firmware or assets go in this repository. Facts about the hardware are fine.
+
+## Writing style
+
+Whatever is written for a person to read (replies, READMEs, docs, changelogs, release notes, code comments and commit
+messages) must read naturally, the way a person would say it.
+
+- No semicolons in prose (docs, comments, commit messages and replies). Use a period, a comma, or split the sentence in
+  two. Tables, lists of keys and code are not prose and keep whatever syntax they need.
+- Prefer short plain sentences over long chains of clauses.
+- When editing a text that has semicolons, rewrite them as part of the edit.
+
+## Commits
+
+- Commit completed changes locally. Do not push, tag or release without the owner's approval.
+- Commit subjects start with an action verb and stay under 50 characters. A body is optional for a self-explanatory
+  change. Otherwise use a blank line and body lines under 72 characters.
+- The subject is a plain verb and object: what changed. Each bullet is a short action on one line, one to three of
+  them. No reasons, colons or parentheses in a bullet. For example:
+
+  ```
+  Align arranger controls and status footer
+
+  - Align edit buttons with the table header
+  - Keep paging controls above a full-width status footer
+  ```
+- No emojis, attribution lines or Co-Authored-By trailers. Do not rewrite published history.

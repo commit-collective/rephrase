@@ -9,8 +9,7 @@
 
 namespace midi
 {
-Ports::Ports(hal::MidiSystem& system, const base::threads::ThreadMap& map, engine::Synth& synth)
-    : system_(system), map_(map), synth_(synth)
+Ports::Ports(hal::MidiSystem& system, const base::threads::ThreadMap& map) : system_(system), map_(map)
 {
 }
 
@@ -97,8 +96,8 @@ void Ports::refresh(std::vector<std::string>& log)
     }
 }
 
-// Reader thread: waits on the port and the quit event, parses, and sends channel messages on. SysEx and realtime
-// bytes (clock, active sensing) are not used by the demo.
+// Reader thread: waits on the port and the quit event, parses, and sends channel messages to the UI. SysEx and
+// realtime bytes (clock, active sensing) are not used yet.
 void Ports::read(Port& p) noexcept
 {
     base::os::Poller poller;
@@ -112,19 +111,6 @@ void Ports::read(Port& p) noexcept
     {
         if (m.kind != Message::Kind::Short || m.bytes.empty() || m.bytes[0] >= 0xF0)
             return;
-        const std::uint8_t status = m.bytes[0], type = status & 0xF0;
-        const std::uint8_t d0 = m.bytes.size() > 1 ? m.bytes[1] : 0, d1 = m.bytes.size() > 2 ? m.bytes[2] : 0;
-        switch (type)
-        {
-        case 0x90: (void) (d1 > 0 ? synth_.noteOn(d0, d1) : synth_.noteOff(d0)); break;
-        case 0x80: (void) synth_.noteOff(d0); break;
-        case 0xE0: (void) synth_.pitchBend(static_cast<float>((d1 << 7 | d0) - 8192) / 8192.0f * 2.0f); break;
-        case 0xB0:
-            if (d0 == 123 || d0 == 120) // all notes off / all sound off
-                (void) synth_.allNotesOff();
-            break;
-        default: break;
-        }
         InMessage in;
         in.size = static_cast<std::uint8_t>(std::min<std::size_t>(m.bytes.size(), 3));
         std::copy_n(m.bytes.begin(), in.size, in.bytes);

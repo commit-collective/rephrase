@@ -11,8 +11,8 @@ namespace base::threads
 {
 enum class Role : std::uint8_t
 {
-    Ui,     // the frame loop: input, the demo, drawing (GLES2 submit or the soft raster), lamps
-    Audio,  // the codecs' period loop; runs the synth
+    Ui,     // the frame loop: input, the screens, drawing (GLES2 submit or the soft raster), lamps
+    Audio,  // the codecs' period loop. Runs the engine
     MidiIn, // one per MIDI input: read, parse, play
     Panel,  // the unit's panel link (the pads' fast path)
     Strip,  // touch strip reader

@@ -2,8 +2,8 @@
 // devices on the USB-A port).
 //
 //   in        every port with an input gets a reader thread (Role::MidiIn) that waits on its input handle, parses
-//             the bytes (midi/Parser.h) and sends note on / off, pitch bend and all-notes-off straight to the synth;
-//             every channel message also goes to the UI's monitor (a lock-free queue drained by poll())
+//             the bytes (midi/Parser.h) and sends every channel message to the UI (a lock-free queue drained by
+//             poll())
 //   out       send() writes one message to every open output (UI thread; non-blocking)
 //   hot-plug  refresh() (UI thread: at start and whenever the platform's change count moves, i.e. a sound card came or
 //             went) opens new ports and drops vanished ones; the USB-B port is gone while the unit is in USB storage
@@ -14,7 +14,6 @@
 #include "base/os/Thread.h"
 #include "base/rt/MpscQueue.h"
 #include "base/threads/ThreadMap.h"
-#include "engine/Synth.h"
 #include "hal/Midi.h"
 
 #include <atomic>
@@ -36,7 +35,7 @@ struct InMessage
 class Ports
 {
 public:
-    Ports(hal::MidiSystem& system, const base::threads::ThreadMap& map, engine::Synth& synth);
+    Ports(hal::MidiSystem& system, const base::threads::ThreadMap& map);
     ~Ports();
     Ports(const Ports&) = delete;
     Ports& operator= (const Ports&) = delete;
@@ -66,7 +65,6 @@ private:
 
     hal::MidiSystem& system_;
     const base::threads::ThreadMap& map_;
-    engine::Synth& synth_;
     std::vector<std::unique_ptr<Port>> ports_;
     std::vector<std::string> names_;
     base::rt::MpscQueue<InMessage, 1024> toUi_; // reader threads → UI

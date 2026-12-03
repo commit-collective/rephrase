@@ -23,19 +23,31 @@ void sleepMs(long ms) noexcept
     {
     }
 }
-// The i.MX6's GPIO banks 4 and 5, from the SoC's reference manual: DR (the level written) at 0, PSR (the pad) at 8.
-constexpr long kGpio4 = 0x020A8000, kGpio5 = 0x020AC000;
 
-bool readBank(int fd, long base, int bit, unsigned& dr, unsigned& psr) noexcept
+// The registers behind the two lines, from the i.MX6 reference manual and the GPL board file: the GPIO bank's
+// DR (level written) at 0, GDIR (1 = output) at 4 and PSR (the pad's level) at 8, and the IOMUXC's mux control
+// (mode 5 = GPIO, bit 4 = input path forced on) and pad control of the pad that carries the line. Neither pad
+// has an input select in GPIO mode.
+constexpr long kIomuxc = 0x020E0000;
+
+struct LineRegs
+{
+    int line;
+    const char* pad;
+    long bank;
+    int bit;
+    long muxOffset, padOffset;
+};
+
+constexpr LineRegs kLines[] = {
+    {DjsOutput2::kMuteLine, "DISP0_DAT10", 0x020A8000, 31, 0x0198, 0x04AC},
+    {DjsOutput2::kSelectLine, "DISP0_DAT11", 0x020AC000, 5, 0x019C, 0x04B0},
+};
+
+const volatile std::uint32_t* mapPage(int fd, long base) noexcept
 {
     void* m = ::mmap(nullptr, 4096, PROT_READ, MAP_SHARED, fd, base);
-    if (m == MAP_FAILED)
-        return false;
-    const volatile std::uint32_t* r = static_cast<const volatile std::uint32_t*>(m);
-    dr = (r[0] >> bit) & 1u;
-    psr = (r[2] >> bit) & 1u;
-    ::munmap(m, 4096);
-    return true;
+    return m == MAP_FAILED ? nullptr : static_cast<const volatile std::uint32_t*>(m);
 }
 } // namespace
 
@@ -47,12 +59,22 @@ void DjsOutput2::logLevels(const char* when) noexcept
         APP_LOG_WARN("audio", "OUTPUT2 %s: cannot read the lines, /dev/mem: %s", when, std::strerror(errno));
         return;
     }
-    unsigned muteDr = 0, mutePsr = 0, selectDr = 0, selectPsr = 0;
-    if (readBank(fd, kGpio4, 31, muteDr, mutePsr) && readBank(fd, kGpio5, 5, selectDr, selectPsr))
-        APP_LOG_INFO("audio", "OUTPUT2 %s: line 127 dr=%u pad=%u, line 133 dr=%u pad=%u", when, muteDr, mutePsr,
-                     selectDr, selectPsr);
-    else
-        APP_LOG_WARN("audio", "OUTPUT2 %s: cannot map the GPIO registers: %s", when, std::strerror(errno));
+    const auto* iomuxc = mapPage(fd, kIomuxc);
+    for (const auto& l : kLines)
+    {
+        const auto* gpio = mapPage(fd, l.bank);
+        if (gpio == nullptr || iomuxc == nullptr)
+            APP_LOG_WARN("audio", "OUTPUT2 %s: cannot map the registers of line %d: %s", when, l.line,
+                         std::strerror(errno));
+        else
+            APP_LOG_INFO("audio", "OUTPUT2 %s: line %d (%s) gdir=%u dr=%u pad=%u mux=0x%02x pad_ctl=0x%05x", when,
+                         l.line, l.pad, (gpio[1] >> l.bit) & 1u, (gpio[0] >> l.bit) & 1u, (gpio[2] >> l.bit) & 1u,
+                         iomuxc[l.muxOffset / 4], iomuxc[l.padOffset / 4]);
+        if (gpio != nullptr)
+            ::munmap(const_cast<std::uint32_t*>(gpio), 4096);
+    }
+    if (iomuxc != nullptr)
+        ::munmap(const_cast<std::uint32_t*>(iomuxc), 4096);
     ::close(fd);
 }
 

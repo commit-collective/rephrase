@@ -51,7 +51,9 @@ Imx6AudioSystem::Imx6AudioSystem(const base::threads::ThreadMap& map, const hal:
         }
         APP_LOG_INFO("audio", "OUTPUT2 mode %s%s", output2.c_str(),
                      output2 == "keep" ? ": lines 127 and 133 left as found" : "");
-        if (output2 != "keep")
+        if (output2 == "keep")
+            DjsOutput2::logLevels("as found");
+        else
         {
             output2_ = std::make_unique<DjsOutput2>(output2 == "master");
             codec_.output2 = output2_.get();

@@ -275,7 +275,8 @@ base::Result<void> CodecGroup::start(hal::AudioCallback& callback)
         snd_pcm_prepare(send_->pcm);
     if (options_.djs && lineIn_ && ! lineLinked_)
         snd_pcm_prepare(lineIn_->pcm);
-    prefill();
+    if (const int r = prefill(); r < 0)
+        return base::Result<void>::failure("MAIN cannot start", snd_strerror(r));
     for (auto* c : {options_.djs ? nullptr : lineIn_.get(), return_.get()}) // the DJS's LINE IN started above
         if (c != nullptr)
         {
@@ -305,7 +306,7 @@ void CodecGroup::stop()
             snd_pcm_drop(p->pcm);
 }
 
-void CodecGroup::prefill() noexcept
+int CodecGroup::prefill() noexcept
 {
     // One period of silence ahead of the first computed one (the write below then blocks one period at most).
     std::fill(mainBytes_.begin(), mainBytes_.end(), 0);
@@ -317,17 +318,22 @@ void CodecGroup::prefill() noexcept
     {
         // The DJS-1000 starts as its own app does: both playback buffers full of silence, then one start for the
         // streams linked to MAIN, and the others just after.
+        // MAIN must take its whole buffer and start, or its blocking write would wait for ever. PHONES and LINE IN
+        // are best effort, their failures counted.
         for (snd_pcm_uframes_t done = 0; done + period <= main_->buffer; done += period)
-            (void) snd_pcm_writei(main_->pcm, mainBytes_.data(), period);
+            if (const auto n = snd_pcm_writei(main_->pcm, mainBytes_.data(), period);
+                n != static_cast<snd_pcm_sframes_t>(period))
+                return n < 0 ? static_cast<int>(n) : -EIO;
         if (phones_)
-            for (snd_pcm_uframes_t done = 0; done + period <= phones_->buffer; done += period)
-                (void) snd_pcm_writei(phones_->pcm, phonesBytes_.data(), period);
-        snd_pcm_start(main_->pcm);
-        if (phones_ && ! linked_)
-            snd_pcm_start(phones_->pcm);
-        if (lineIn_ && ! lineLinked_)
-            snd_pcm_start(lineIn_->pcm);
-        return;
+            fillSilence(*phones_);
+        if (const int r = snd_pcm_start(main_->pcm); r < 0)
+            return r;
+        if (phones_ && ! linked_ && snd_pcm_start(phones_->pcm) < 0)
+            errors_.fetch_add(1, std::memory_order_relaxed);
+        if (lineIn_ && ! lineLinked_ && snd_pcm_state(lineIn_->pcm) != SND_PCM_STATE_RUNNING &&
+            snd_pcm_start(lineIn_->pcm) < 0)
+            errors_.fetch_add(1, std::memory_order_relaxed);
+        return 0;
     }
     (void)snd_pcm_writei(
         main_->pcm, options_.djs ? static_cast<void*>(mainBytes_.data()) : static_cast<void*>(tdm_.data()), period);
@@ -335,6 +341,16 @@ void CodecGroup::prefill() noexcept
         (void) snd_pcm_writei(phones_->pcm, phonesBytes_.data(), period);
     if (send_)
         (void) snd_pcm_writei(send_->pcm, sendBytes_.data(), period);
+    return 0;
+}
+
+void CodecGroup::fillSilence(Pcm& p) noexcept
+{
+    const auto period = static_cast<snd_pcm_uframes_t>(format_.periodFrames);
+    std::fill(phonesBytes_.begin(), phonesBytes_.end(), 0);
+    for (snd_pcm_uframes_t done = 0; done + period <= p.buffer; done += period)
+        if (snd_pcm_writei(p.pcm, phonesBytes_.data(), period) != static_cast<snd_pcm_sframes_t>(period))
+            return;
 }
 
 bool CodecGroup::writeMain() noexcept
@@ -383,8 +399,9 @@ bool CodecGroup::restartMain(int error) noexcept
                 snd_pcm_prepare(phones_->pcm);
             if (send_)
                 snd_pcm_prepare(send_->pcm);
-            prefill();
-            return true;
+            r = prefill();
+            if (r == 0)
+                return true;
         }
         error = r;
         lastError_.store(r, std::memory_order_relaxed);
@@ -401,8 +418,26 @@ void CodecGroup::writeAux(Pcm& p, const std::int32_t* bytes) noexcept
     if (n == static_cast<snd_pcm_sframes_t>(period))
         return;
     auxDrops_.fetch_add(1, std::memory_order_relaxed); // full, short or an xrun: never wait for it
-    if (n == -EPIPE)
+    if (n != -EPIPE)
+        return;
+    if (! options_.djs)
+    {
         snd_pcm_prepare(p.pcm); // restarts at its threshold
+        return;
+    }
+    // On the DJS-1000 a stream never starts on its own. PHONES leaves MAIN's group (preparing a linked stream would
+    // prepare MAIN too), then restarts alone on a buffer of silence.
+    if (&p == phones_.get() && linked_)
+    {
+        snd_pcm_unlink(p.pcm);
+        linked_ = false;
+    }
+    if (snd_pcm_prepare(p.pcm) == 0)
+    {
+        fillSilence(p);
+        if (snd_pcm_start(p.pcm) < 0)
+            errors_.fetch_add(1, std::memory_order_relaxed);
+    }
 }
 
 void CodecGroup::readCapture(Pcm& p, std::int32_t* bytes, int firstInput) noexcept

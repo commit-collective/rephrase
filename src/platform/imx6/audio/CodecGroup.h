@@ -73,7 +73,8 @@ private:
     bool restartMain(int error) noexcept;
     void writeAux(Pcm& pcm, const std::int32_t* bytes) noexcept;
     void readCapture(Pcm& pcm, std::int32_t* bytes, int firstInput) noexcept;
-    void prefill() noexcept;
+    int prefill() noexcept; // 0, or a negative errno when MAIN cannot start
+    void fillSilence(Pcm& pcm) noexcept;
 
     hal::AudioDeviceInfo info_;
     CodecOptions options_;

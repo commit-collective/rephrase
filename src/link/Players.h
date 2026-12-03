@@ -1,0 +1,70 @@
+// What rephrase knows of the players on the link, from the packets it hears: plain code with the time passed in, so
+// it is tested on the host (tests/link_test.cpp). The link thread owns it (link/Link.h) and publishes its Snapshot.
+#pragma once
+
+#include "link/LoopTracker.h"
+#include "link/Packets.h"
+
+#include <array>
+#include <cstdint>
+
+namespace prolink
+{
+inline constexpr double kGoneMs = 5000; // a device not heard from for this long has left the link
+
+// A player as the UI sees it. Plain data: it crosses threads by copy.
+struct Player
+{
+    bool present = false;   // heard from in the last kGoneMs
+    bool hasStatus = false; // its status has come (a player sends it only to devices that announce themselves)
+    Name name {};
+    Address address {};
+    int state = kNoTrack;
+    bool hasTrack = false;
+    bool playing = false, onAir = false, master = false, sync = false;
+    double tempo = 0;   // what it plays at, BPM. 0 when unknown
+    double pitch = 0;   // percent
+    std::uint32_t beat = 0; // in the track, from 1. 0 when unknown
+    int barBeat = 0;    // 1 to 4, 0 when unknown
+    double barBeatMs = 0; // when the beat in the bar last changed (a beat packet is on the beat)
+    // Its loop: looping is the play state. The length in beats and the first beat are 0 when not known. A CDJ-3000
+    // says its length. Other players' loops are found from their beats (LoopTracker).
+    bool looping = false;
+    std::uint32_t loopBeats = 0, loopFirst = 0;
+    double heardMs = 0;
+};
+
+struct Snapshot
+{
+    std::array<Player, kMaxPlayer + 1> players {}; // by number, [0] unused
+    int devices = 0; // other devices on the link: mixers, computers
+};
+
+class Players
+{
+public:
+    // Packets from the address they came from. The link leaves out rephrase's own keep-alives.
+    void keepalive(const Keepalive& k, Address from, double nowMs) noexcept;
+    void status(const Status& s, Address from, double nowMs) noexcept;
+    void beat(const Beat& b, Address from, double nowMs) noexcept;
+    // Forgets what has not been heard from for kGoneMs.
+    void expire(double nowMs) noexcept;
+
+    const Snapshot& snapshot() const noexcept { return snapshot_; }
+    // A device other than `self` that announced `number` in the last kGoneMs.
+    bool numberInUse(int number, Address self, double nowMs) const noexcept;
+    int count() const noexcept; // the players present
+
+private:
+    Player* heard(int number, Address from, double nowMs) noexcept;
+
+    Snapshot snapshot_;
+    std::array<LoopTracker, kMaxPlayer + 1> loops_ {};
+    struct Device
+    {
+        Address address {};
+        double heardMs = -1;
+    };
+    std::array<Device, 128> devices_ {}; // every number announced, players too
+};
+} // namespace prolink

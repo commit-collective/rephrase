@@ -12,6 +12,7 @@
 #include "app/Settings.h"
 #include "app/StandbyHandoff.h"
 #include "app/StripInput.h"
+#include "app/SystemMeter.h"
 #include "base/Log.h"
 #include "base/os/Process.h"
 #include "base/os/Signals.h"
@@ -291,6 +292,12 @@ int run(hal::PlatformSettings settings)
     float fps = 0;
     int signal = 0;
     std::vector<midi::InMessage> midiIn;
+    // The system meter: once a second, and in the log file once a minute.
+    SystemMeter meter;
+    const bool logSystem = get(settings, "log_file") == "1";
+    double lastMeter = start, lastSystemLog = start, lastXrunAt = -1e12;
+    std::uint64_t xrunsSeen = 0;
+    float minuteDspPeak = 0;
     while (! home.quitRequested())
     {
         const double now = nowMs();
@@ -382,6 +389,39 @@ int run(hal::PlatformSettings settings)
             fps = static_cast<float>(1000.0 * static_cast<double>(fpsFrames) / (nowMs() - fpsFrom));
             fpsFrom = nowMs();
             fpsFrames = 0;
+        }
+        if (now - lastMeter >= 1000.0)
+        {
+            const auto r = meter.read();
+            const auto load = engine.takeMeterLoad();
+            const auto st = audio ? audio->stats() : hal::AudioStats {};
+            if (st.xruns != xrunsSeen)
+                lastXrunAt = now;
+            xrunsSeen = st.xruns;
+            gui::home::SystemView v;
+            v.valid = r.valid;
+            v.cpu = r.cpu.total;
+            v.busiestCore = r.cpu.busiest;
+            v.ramUsedMb = static_cast<float>(r.ram.usedKb) / 1024.0f;
+            v.ramTotalMb = static_cast<float>(r.ram.totalKb) / 1024.0f;
+            v.dsp = load.average;
+            v.dspPeak = load.peak;
+            v.xruns = st.xruns;
+            v.xrunLately = now - lastXrunAt < 60000.0;
+            home.setSystem(v);
+            minuteDspPeak = std::max(minuteDspPeak, load.peak);
+            if (logSystem && now - lastSystemLog >= 60000.0)
+            {
+                APP_LOG_INFO("app", "SYS cpu=%.0f%% core=%.0f%% (cpu%d) ram=%.0f MB of %.0f dsp=%.1f%% dsp_peak=%.1f%% "
+                             "(minute %.1f%%) xruns=%llu",
+                             static_cast<double>(v.cpu * 100), static_cast<double>(v.busiestCore * 100),
+                             r.cpu.busiestCore, static_cast<double>(v.ramUsedMb), static_cast<double>(v.ramTotalMb),
+                             static_cast<double>(v.dsp * 100), static_cast<double>(v.dspPeak * 100),
+                             static_cast<double>(minuteDspPeak * 100), static_cast<unsigned long long>(v.xruns));
+                lastSystemLog = now;
+                minuteDspPeak = 0;
+            }
+            lastMeter = now;
         }
         if (statMs > 0 && now - lastStat >= statMs)
         {

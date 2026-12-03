@@ -1,6 +1,6 @@
 #!/bin/sh
-# The host tests: the plain code that needs no unit (the Pro DJ Link packets and players, the takes), built with the
-# computer's own C++ compiler and run. CXX names another compiler.
+# The host tests: the plain code that needs no unit (the Pro DJ Link packets and players, the takes, the system
+# meter), built with the computer's own C++ compiler and run. CXX names another compiler.
 set -eu
 cd "$(dirname "$0")/.."
 out=build/host-tests
@@ -9,5 +9,7 @@ flags="-std=c++20 -O1 -g -Wall -Wextra -Wpedantic -Wshadow -Werror -fsanitize=ad
 ${CXX:-c++} $flags tests/link_test.cpp src/link/Packets.cpp src/link/LoopTracker.cpp src/link/Players.cpp \
     -o "$out/link_test"
 ${CXX:-c++} $flags tests/takes_test.cpp src/engine/BeatGrid.cpp src/engine/Takes.cpp -o "$out/takes_test"
+${CXX:-c++} $flags tests/system_meter_test.cpp src/app/SystemMeter.cpp -o "$out/system_meter_test"
 "$out/link_test"
 "$out/takes_test"
+"$out/system_meter_test"

@@ -88,6 +88,12 @@ public:
     float takeLineInPeak(int channel) noexcept { return peaks_[static_cast<std::size_t>(channel & 1)].exchange(0.0f); }
     float loadAverage() const noexcept { return loadAvg_.load(std::memory_order_relaxed); } // share of the period
     float takeLoadMax() noexcept { return loadMax_.exchange(0.0f); }
+    // The engine's share of each period since the last call, on average and at most, for the system meter. [UI]
+    struct Load
+    {
+        float average = 0, peak = 0;
+    };
+    Load takeMeterLoad() noexcept;
     // The next column of LINE IN's waveform, oldest first. False when none is waiting. [UI]
     bool popWaveColumn(WaveColumn& out) noexcept { return wave_.pop(out); }
 
@@ -111,7 +117,10 @@ private:
     WaveColumn column_ {};
     base::rt::SpscQueue<WaveColumn, 256> wave_; // 2.5 s of columns. The UI takes them every frame
     std::array<std::atomic<float>, 2> peaks_ {};
-    std::atomic<float> loadAvg_ {0}, loadMax_ {0};
+    std::atomic<float> loadAvg_ {0}, loadMax_ {0}, meterMax_ {0};
+    // The sum of the periods' loads in units of 1/10000 and their count. They wrap: the meter takes differences.
+    std::atomic<std::uint32_t> loadSum_ {0}, loadCount_ {0};
+    std::uint32_t meterSum_ = 0, meterCount_ = 0; // their values at the meter's last reading [UI]
 
     std::vector<float> ringStorage_; // sized in prepare(), never again
     CaptureRing ring_;

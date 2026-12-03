@@ -115,6 +115,34 @@ void lane(DrawList& dl, const tk::Palette& p, float top, const Wave& wave, int c
     }
 }
 
+// The system meter in the header, after the version: CPU in total and on the busiest core, the RAM in use, the
+// engine's share of each audio period on average and at most, and the xruns since start. Muted, amber or red when
+// worth noticing. Each figure has a slot of its own, so they do not shift as the numbers change.
+void systemMeter(DrawList& dl, const SystemView& s, float x, const UiContext& ctx)
+{
+    const auto& p = ctx.palette;
+    const auto level = [&](float v, float amber, float red) { return v >= red ? p.danger : v >= amber ? p.warn : p.muted; };
+    const auto field = [&](const char* text, const char* widest, std::uint32_t colour)
+    {
+        dl.text(x, kHeaderY, Align::Left, TextStyleId::Caption, colour, text);
+        x += ctx.measure(TextStyleId::Caption, widest) + tk::space[4];
+    };
+    char text[32];
+    if (s.valid)
+        std::snprintf(text, sizeof text, "CPU %.0f/%.0f%%", static_cast<double>(s.cpu * 100),
+                      static_cast<double>(s.busiestCore * 100));
+    else
+        std::snprintf(text, sizeof text, "CPU --");
+    field(text, "CPU 00/00%", level(std::max(s.cpu, s.busiestCore), 0.75f, 0.9f));
+    std::snprintf(text, sizeof text, "RAM %.0f MB", static_cast<double>(s.ramUsedMb));
+    field(text, "RAM 0000 MB", level(s.ramTotalMb > 0 ? s.ramUsedMb / s.ramTotalMb : 0, 0.8f, 0.9f));
+    std::snprintf(text, sizeof text, "DSP %.0f/%.0f%%", static_cast<double>(s.dsp * 100),
+                  static_cast<double>(s.dspPeak * 100));
+    field(text, "DSP 00/00%", level(s.dspPeak, 0.6f, 0.85f));
+    std::snprintf(text, sizeof text, "XRUN %llu", static_cast<unsigned long long>(s.xruns));
+    field(text, "XRUN 0", s.xrunLately ? p.warn : p.muted);
+}
+
 // rephrase's own place on the link, at the right of the header.
 void linkStatus(DrawList& dl, const LinkView& link, const tk::Palette& p)
 {
@@ -426,6 +454,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
     version += view.version;
     const float versionX = kLeft + ctx.measure(TextStyleId::Title, view.name) + tk::space[4];
     dl.text(versionX, kHeaderY, Align::Left, TextStyleId::ValueS, p.accent, version);
+    systemMeter(dl, view.system, versionX + ctx.measure(TextStyleId::ValueS, version) + tk::space[6], ctx);
     linkStatus(dl, view.link, p);
     dl.fill({kLeft, kHeaderRuleY, kRight - kLeft, static_cast<float>(tk::borderHairline)}, p.line);
 

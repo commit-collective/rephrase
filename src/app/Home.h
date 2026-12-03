@@ -57,6 +57,7 @@ public:
     bool quitRequested() const noexcept { return quit_; }
     void setStatus(std::string status) { view_.status = std::move(status); }
     void notify(std::string text) { view_.note = std::move(text); }
+    void setSystem(const gui::home::SystemView& s) { view_.system = s; }
 
 private:
     void pick(int steps);

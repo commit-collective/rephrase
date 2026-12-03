@@ -178,6 +178,23 @@ void Engine::process(const hal::AudioIO& io) noexcept
                                              io.frames);
         loadAvg_.store(loadAvg_.load(std::memory_order_relaxed) * 0.99f + load * 0.01f, std::memory_order_relaxed);
         raise(loadMax_, load);
+        raise(meterMax_, load);
+        loadSum_.store(loadSum_.load(std::memory_order_relaxed) + static_cast<std::uint32_t>(load * 10000.0f),
+                       std::memory_order_relaxed);
+        loadCount_.store(loadCount_.load(std::memory_order_relaxed) + 1, std::memory_order_release);
     }
+}
+
+Engine::Load Engine::takeMeterLoad() noexcept
+{
+    const auto count = loadCount_.load(std::memory_order_acquire);
+    const auto sum = loadSum_.load(std::memory_order_relaxed);
+    Load l;
+    if (count != meterCount_)
+        l.average = static_cast<float>(sum - meterSum_) / 10000.0f / static_cast<float>(count - meterCount_);
+    l.peak = meterMax_.exchange(0.0f);
+    meterSum_ = sum;
+    meterCount_ = count;
+    return l;
 }
 } // namespace engine

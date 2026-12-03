@@ -557,7 +557,7 @@ void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx)
         case K::Plays:
         {
             const float alpha = c.silent ? 0.35f : 1.0f;
-            dl.fill({x0, y, x1 - x0, kClipH}, ::gui::theme::withOpacity(p.surface, alpha));
+            dl.fill({x0, y, x1 - x0, kClipH}, ::gui::theme::withOpacity(colour, 0.22f * alpha));
             // Its waveform: each pixel the part of the round it plays there
             const auto* overview = &view.takes.cells[static_cast<std::size_t>(c.pad - 1)].overview;
             for (float x = x0; x < x1; x += 1)

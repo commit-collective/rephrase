@@ -101,13 +101,15 @@ struct TakesView
     int offsetMs = 0;        // KNOB 3: where takes are cut
 };
 
-// The system meter in the top bar, read once a second.
+// The system meter in the footer, read once a second.
 struct SystemView
 {
     bool valid = false;
     float cpu = 0, busiestCore = 0; // shares of the time, 0 to 1
-    float ramUsedMb = 0, ramTotalMb = 0;
+    float ramUsedMb = 0, ramTotalMb = 0, ramPeakMb = 0;
     float dsp = 0, dspPeak = 0;     // the engine's share of each period over the last second, on average and at most
+    float frameMs = 0, frameMaxMs = 0; // a frame's drawing time over the last second, on average and at most
+    float fps = 0;
     std::uint64_t xruns = 0;        // since start
     bool xrunLately = false;        // one in the last minute
 };
@@ -121,7 +123,7 @@ struct HomeView
     Wave wave;                         // LINE IN's last 4 seconds
     TakesView takes;
     SystemView system;
-    std::string status;                // the unit and the renderer: "DJS-1000 · GLES2"
-    std::string note;                  // a message for the DJ, shown in the status row until replaced
+    std::string status;                // the renderer: "DJS-1000 · GLES2"
+    std::string note;                  // a message for the DJ, shown in the header until replaced
 };
 } // namespace gui::home

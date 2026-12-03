@@ -31,6 +31,8 @@ public:
     // Builds the frame with `build` and draws it (an unchanged frame is skipped by the renderer). False: the surface
     // is lost.
     bool frame(const std::function<void(gui::DrawList&)>& build);
+    // The last frame's drawing time in ms: building it, drawing it, and the soft renderer's copy to the screen.
+    double lastFrameMs() const noexcept { return frameMs_; }
     void close() noexcept { renderer_.reset(); } // before the surface goes
 
 private:
@@ -40,5 +42,6 @@ private:
     gui::DrawList dl_;
     std::unique_ptr<gui::Renderer> renderer_;
     Presenter* presenter_ = nullptr; // owned by renderer_ (soft only)
+    double frameMs_ = 0;
 };
 } // namespace app

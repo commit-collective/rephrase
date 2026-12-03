@@ -26,9 +26,9 @@ constexpr float kBeatsLeft = 300, kBeatSize = 28, kBeatGap = 6, kBeatsTop = 134;
 constexpr float kBadgeW = 88, kBadgeH = 22, kBadgeGap = 5, kBadgesTop = 122;
 constexpr float kBadgesLeft = kRight - 3 * kBadgeW - 2 * kBadgeGap;
 
-// The knobs' settings, each over its knob: the six knobs sit evenly under the screen.
+// The knobs' settings, one to a knob's width from the margin: the six knobs sit evenly under the screen.
 constexpr float kKnobsY = 232;
-float knobX(int knob) { return std::round(800.0f * static_cast<float>(2 * knob - 1) / 12.0f); }
+float knobX(int knob) { return kLeft + std::round(800.0f * static_cast<float>(knob - 1) / 6.0f); }
 
 // LINE IN: a lane of waveform for each side, its meter beside it, the meter's scale under the right one.
 constexpr float kRuleY = 252, kCaptionY = 272;
@@ -115,37 +115,49 @@ void lane(DrawList& dl, const tk::Palette& p, float top, const Wave& wave, int c
     }
 }
 
-// The system meter in the header, after the version: CPU in total and on the busiest core, the RAM in use, the
-// engine's share of each audio period on average and at most, and the xruns since start. Muted, amber or red when
-// worth noticing. Each figure has a slot of its own, so they do not shift as the numbers change.
+// The system meter in the footer: small bars like LINE IN's, each with a short label. The bar is grey and its line
+// white while all is well, amber then red when high. CPU: all cores, the line the busiest. DSP: the average share of
+// each audio period, the line the worst period of the last second. RAM: in use, the line the most since start.
+// FRAME: a frame's drawing time against 16.7 ms, the line the slowest of the last second, then the frame rate.
+constexpr float kMeterW = 44, kMeterH = 8;
+
+void meter(DrawList& dl, const tk::Palette& p, float& x, const UiContext& ctx, const char* label, float bar, float line,
+           float amber, float red)
+{
+    const auto level = [&](float v, std::uint32_t fine) { return v >= red ? p.danger : v >= amber ? p.warn : fine; };
+    dl.text(x, kFooterY, Align::Left, TextStyleId::Caption, p.muted, label);
+    x += ctx.measure(TextStyleId::Caption, label) + tk::space[2];
+    const float top = kFooterY - kMeterH * 0.5f;
+    dl.fill({x, top, kMeterW, kMeterH}, p.unlit);
+    dl.fill({x, top, kMeterW * std::clamp(bar, 0.0f, 1.0f), kMeterH}, level(bar, p.muted));
+    const float at = std::min(x + kMeterW * std::clamp(line, 0.0f, 1.0f), x + kMeterW - 2);
+    dl.fill({at, top - 2, 2, kMeterH + 4}, level(line, p.text));
+    x += kMeterW + tk::space[4];
+}
+
 void systemMeter(DrawList& dl, const SystemView& s, float x, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
-    const auto level = [&](float v, float amber, float red) { return v >= red ? p.danger : v >= amber ? p.warn : p.muted; };
-    const auto field = [&](const char* text, const char* widest, std::uint32_t colour)
-    {
-        dl.text(x, kHeaderY, Align::Left, TextStyleId::Caption, colour, text);
-        x += ctx.measure(TextStyleId::Caption, widest) + tk::space[4];
-    };
-    char text[32];
-    if (s.valid)
-        std::snprintf(text, sizeof text, "CPU %.0f/%.0f%%", static_cast<double>(s.cpu * 100),
-                      static_cast<double>(s.busiestCore * 100));
-    else
-        std::snprintf(text, sizeof text, "CPU --");
-    field(text, "CPU 00/00%", level(std::max(s.cpu, s.busiestCore), 0.75f, 0.9f));
-    std::snprintf(text, sizeof text, "RAM %.0f MB", static_cast<double>(s.ramUsedMb));
-    field(text, "RAM 0000 MB", level(s.ramTotalMb > 0 ? s.ramUsedMb / s.ramTotalMb : 0, 0.8f, 0.9f));
-    std::snprintf(text, sizeof text, "DSP %.0f/%.0f%%", static_cast<double>(s.dsp * 100),
-                  static_cast<double>(s.dspPeak * 100));
-    field(text, "DSP 00/00%", level(s.dspPeak, 0.6f, 0.85f));
+    meter(dl, p, x, ctx, "CPU", s.cpu, s.busiestCore, 0.75f, 0.9f);
+    meter(dl, p, x, ctx, "DSP", s.dsp, s.dspPeak, 0.6f, 0.85f);
+    const float total = s.ramTotalMb > 0 ? s.ramTotalMb : 1;
+    meter(dl, p, x, ctx, "RAM", s.ramUsedMb / total, s.ramPeakMb / total, 0.8f, 0.9f);
+    constexpr float kFrameMs = 1000.0f / 60.0f;
+    x -= tk::space[4] - tk::space[2];
+    meter(dl, p, x, ctx, "FRAME", s.frameMs / kFrameMs, s.frameMaxMs / kFrameMs, 0.75f, 1.0f);
+    x -= tk::space[4] - tk::space[2];
+    char text[24];
+    std::snprintf(text, sizeof text, "%.0f FPS", static_cast<double>(s.fps));
+    dl.text(x, kFooterY, Align::Left, TextStyleId::Caption, s.fps > 0 && s.fps < 55 ? p.warn : p.muted, text);
+    x += ctx.measure(TextStyleId::Caption, "00 FPS") + tk::space[4];
     std::snprintf(text, sizeof text, "XRUN %llu", static_cast<unsigned long long>(s.xruns));
-    field(text, "XRUN 0", s.xrunLately ? p.warn : p.muted);
+    dl.text(x, kFooterY, Align::Left, TextStyleId::Caption, s.xrunLately ? p.warn : p.muted, text);
 }
 
-// rephrase's own place on the link, at the right of the header.
-void linkStatus(DrawList& dl, const LinkView& link, const tk::Palette& p)
+// rephrase's own place on the link, at the right of the header. Returns where its text starts.
+float linkStatus(DrawList& dl, const LinkView& link, const UiContext& ctx)
 {
+    const auto& p = ctx.palette;
     using Phase = LinkView::Phase;
     char text[96];
     switch (link.phase)
@@ -161,6 +173,7 @@ void linkStatus(DrawList& dl, const LinkView& link, const tk::Palette& p)
     }
     const bool warn = link.phase == Phase::NoNetwork || link.phase == Phase::NoNumber;
     dl.text(kRight, kHeaderY, Align::Right, TextStyleId::Caption, warn ? p.warn : p.muted, text);
+    return kRight - ctx.measure(TextStyleId::Caption, text);
 }
 
 void chip(DrawList& dl, const tk::Palette& p, float x, float w, std::string_view label, std::uint32_t colour,
@@ -349,7 +362,7 @@ void knobs(DrawList& dl, const TakesView& t, const tk::Palette& p)
     const auto setting = [&](int knob, const char* name, const char* value, std::uint32_t colour)
     {
         std::snprintf(text, sizeof text, "%s %s", name, value);
-        dl.text(knobX(knob), kKnobsY, Align::Centre, TextStyleId::Caption, colour, text);
+        dl.text(knobX(knob), kKnobsY, Align::Left, TextStyleId::Caption, colour, text);
     };
     if (t.loopBeats != 0)
     {
@@ -454,8 +467,11 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
     version += view.version;
     const float versionX = kLeft + ctx.measure(TextStyleId::Title, view.name) + tk::space[4];
     dl.text(versionX, kHeaderY, Align::Left, TextStyleId::ValueS, p.accent, version);
-    systemMeter(dl, view.system, versionX + ctx.measure(TextStyleId::ValueS, version) + tk::space[6], ctx);
-    linkStatus(dl, view.link, p);
+    const float linkX = linkStatus(dl, view.link, ctx);
+    // A message for the DJ, between the version and the link.
+    if (! view.note.empty())
+        dl.text(std::round((versionX + ctx.measure(TextStyleId::ValueS, version) + linkX) * 0.5f), kHeaderY,
+                Align::Centre, TextStyleId::Caption, p.warn, view.note);
     dl.fill({kLeft, kHeaderRuleY, kRight - kLeft, static_cast<float>(tk::borderHairline)}, p.line);
 
     chips(dl, view.link, p);
@@ -466,8 +482,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
 
     dl.fill({kLeft, kFooterRuleY, kRight - kLeft, static_cast<float>(tk::borderHairline)}, p.line);
     dl.text(kLeft, kFooterY, Align::Left, TextStyleId::Caption, p.muted, view.status);
-    if (! view.note.empty())
-        dl.text(tk::canvasWidth * 0.5f, kFooterY, Align::Centre, TextStyleId::Caption, p.warn, view.note);
-    dl.text(kRight, kFooterY, Align::Right, TextStyleId::Caption, p.muted, "SHIFT + BACK QUITS");
+    systemMeter(dl, view.system, kLeft + ctx.measure(TextStyleId::Caption, view.status) + tk::space[6], ctx);
+    dl.text(kRight, kFooterY, Align::Right, TextStyleId::Caption, p.muted, "SHIFT+BACK QUITS");
 }
 } // namespace gui::home

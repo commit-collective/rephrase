@@ -1,5 +1,6 @@
 #include "app/Gui.h"
 
+#include "base/os/Time.h"
 #include "gui/render/GlesRenderer.h"
 
 #include <algorithm>
@@ -100,9 +101,14 @@ bool Gui::frame(const std::function<void(gui::DrawList&)>& build)
 {
     if (! renderer_)
         return false;
+    const auto t0 = base::os::monotonicNs();
     dl_.clear();
     build(dl_);
+    const double buildMs = static_cast<double>(base::os::monotonicNs() - t0) / 1e6;
     gui::FrameTiming timing;
-    return renderer_->render(dl_, timing);
+    const bool ok = renderer_->render(dl_, timing);
+    // The GLES2 swap waits for the screen, so only the soft renderer's present counts.
+    frameMs_ = buildMs + timing.rasterMs + (presenter_ != nullptr ? std::max(0.0, timing.presentMs) : 0.0);
+    return ok;
 }
 } // namespace app

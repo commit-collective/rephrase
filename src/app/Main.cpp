@@ -273,7 +273,7 @@ int run(hal::PlatformSettings settings)
         return 2;
     }
     APP_LOG_INFO("display", "DISPLAY %s", gui.describe().c_str());
-    home.setStatus(upper(platform.board().name) + " \xC2\xB7 " + upper(gui.rendererName()));
+    home.setStatus(upper(gui.rendererName()));
     crashContext = "running";
 
     StandbyHandoff standby(base::os::environment(StandbyHandoff::kVariable).value_or(""));
@@ -297,7 +297,9 @@ int run(hal::PlatformSettings settings)
     const bool logSystem = get(settings, "log_file") == "1";
     double lastMeter = start, lastSystemLog = start, lastXrunAt = -1e12;
     std::uint64_t xrunsSeen = 0;
-    float minuteDspPeak = 0;
+    float minuteDspPeak = 0, ramPeakMb = 0;
+    double frameSumMs = 0, frameMaxMs = 0;
+    int frameCount = 0;
     while (! home.quitRequested())
     {
         const double now = nowMs();
@@ -360,6 +362,9 @@ int run(hal::PlatformSettings settings)
             APP_LOG_ERROR("app", "FATAL the display surface is gone");
             break;
         }
+        frameSumMs += gui.lastFrameMs();
+        frameMaxMs = std::max(frameMaxMs, gui.lastFrameMs());
+        ++frameCount;
         if (auto* panel = platform.panel())
         {
             home.lamps(lampFrame);
@@ -404,6 +409,13 @@ int run(hal::PlatformSettings settings)
             v.busiestCore = r.cpu.busiest;
             v.ramUsedMb = static_cast<float>(r.ram.usedKb) / 1024.0f;
             v.ramTotalMb = static_cast<float>(r.ram.totalKb) / 1024.0f;
+            ramPeakMb = std::max(ramPeakMb, v.ramUsedMb);
+            v.ramPeakMb = ramPeakMb;
+            v.frameMs = frameCount > 0 ? static_cast<float>(frameSumMs / frameCount) : 0.0f;
+            v.frameMaxMs = static_cast<float>(frameMaxMs);
+            v.fps = fps;
+            frameSumMs = frameMaxMs = 0;
+            frameCount = 0;
             v.dsp = load.average;
             v.dspPeak = load.peak;
             v.xruns = st.xruns;
@@ -412,12 +424,15 @@ int run(hal::PlatformSettings settings)
             minuteDspPeak = std::max(minuteDspPeak, load.peak);
             if (logSystem && now - lastSystemLog >= 60000.0)
             {
-                APP_LOG_INFO("app", "SYS cpu=%.0f%% core=%.0f%% (cpu%d) ram=%.0f MB of %.0f dsp=%.1f%% dsp_peak=%.1f%% "
-                             "(minute %.1f%%) xruns=%llu",
+                APP_LOG_INFO("app",
+                             "SYS cpu=%.0f%% core=%.0f%% (cpu%d) ram=%.0f MB of %.0f (peak %.0f) dsp=%.1f%% "
+                             "dsp_peak=%.1f%% (minute %.1f%%) frame=%.1f ms frame_max=%.1f ms fps=%.0f xruns=%llu",
                              static_cast<double>(v.cpu * 100), static_cast<double>(v.busiestCore * 100),
                              r.cpu.busiestCore, static_cast<double>(v.ramUsedMb), static_cast<double>(v.ramTotalMb),
-                             static_cast<double>(v.dsp * 100), static_cast<double>(v.dspPeak * 100),
-                             static_cast<double>(minuteDspPeak * 100), static_cast<unsigned long long>(v.xruns));
+                             static_cast<double>(v.ramPeakMb), static_cast<double>(v.dsp * 100),
+                             static_cast<double>(v.dspPeak * 100), static_cast<double>(minuteDspPeak * 100),
+                             static_cast<double>(v.frameMs), static_cast<double>(v.frameMaxMs),
+                             static_cast<double>(v.fps), static_cast<unsigned long long>(v.xruns));
                 lastSystemLog = now;
                 minuteDspPeak = 0;
             }

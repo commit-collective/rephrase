@@ -164,6 +164,8 @@ float linkStatus(DrawList& dl, const LinkView& link, const UiContext& ctx)
     {
     case Phase::Off: std::snprintf(text, sizeof text, "PRO DJ LINK OFF"); break;
     case Phase::NoNetwork: std::snprintf(text, sizeof text, "PRO DJ LINK \xC2\xB7 NO NETWORK"); break;
+    case Phase::NoCable: std::snprintf(text, sizeof text, "PRO DJ LINK \xC2\xB7 NO CABLE"); break;
+    case Phase::Addressing: std::snprintf(text, sizeof text, "PRO DJ LINK \xC2\xB7 ADDRESS..."); break;
     case Phase::Listening: std::snprintf(text, sizeof text, "PRO DJ LINK \xC2\xB7 LISTENING"); break;
     case Phase::NoNumber: std::snprintf(text, sizeof text, "PRO DJ LINK \xC2\xB7 NO FREE NUMBER"); break;
     case Phase::On:
@@ -171,7 +173,7 @@ float linkStatus(DrawList& dl, const LinkView& link, const UiContext& ctx)
                       link.address[0], link.address[1], link.address[2], link.address[3]);
         break;
     }
-    const bool warn = link.phase == Phase::NoNetwork || link.phase == Phase::NoNumber;
+    const bool warn = link.phase == Phase::NoNetwork || link.phase == Phase::NoNumber || link.phase == Phase::NoCable;
     dl.text(kRight, kHeaderY, Align::Right, TextStyleId::Caption, warn ? p.warn : p.muted, text);
     return kRight - ctx.measure(TextStyleId::Caption, text);
 }
@@ -230,6 +232,10 @@ void followed(DrawList& dl, const LinkView& link, const UiContext& ctx)
         why = "PRO DJ LINK IS OFF";
     else if (link.phase == Phase::NoNetwork)
         why = "NO NETWORK: WAITING FOR AN ADDRESS";
+    else if (link.phase == Phase::NoCable)
+        why = "NO CABLE IN THE LINK PORT";
+    else if (link.phase == Phase::Addressing)
+        why = "GETTING AN ADDRESS ON THE LINK PORT";
     else if (link.followed == 0)
         why = link.playerCount == 0 ? "NO PLAYER ON THE LINK" : "AUTO FOLLOWS THE TEMPO MASTER: THERE IS NONE";
     else if (! link.present)

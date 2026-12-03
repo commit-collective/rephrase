@@ -37,7 +37,9 @@ struct LinkView
     enum class Phase : std::uint8_t
     {
         Off,       // link=0, or its ports could not be had
-        NoNetwork, // the network has no address
+        NoNetwork,  // the network has no address
+        NoCable,    // the LINK port is not connected
+        Addressing, // the network is getting an address
         Listening, // the first 2 s, before it announces itself
         On,        // on the link as `number`
         NoNumber,  // no number free to announce itself with

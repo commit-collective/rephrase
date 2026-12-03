@@ -249,6 +249,8 @@ int run(hal::PlatformSettings settings)
         ls.address = get(settings, "link_address");
         ls.broadcast = get(settings, "link_broadcast");
         ls.number = std::clamp(static_cast<int>(getNumber(settings, "link_number", ls.number)), 7, 15);
+        ls.setup = get(settings, "link_setup", "1") == "1";
+        ls.switchPort = platform.board().id == "djs1000";
         link = std::make_unique<prolink::Link>(ls);
         if (auto r = link->start(map); ! r)
         {

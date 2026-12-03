@@ -9,6 +9,12 @@ its beat in the bar and in the track, whether it plays, is on air or is the temp
 **SELECT** to pick the deck: AUTO follows the tempo master, or pick a player by its number. rephrase announces
 itself as a device numbered 7 or above, so it takes no player number and no mixer channel. It sends nothing else.
 
+rephrase sets up the LINK port itself, whether the unit's own software ran before it or not. With the cable in, it
+keeps a 169.254 address the unit already has. Otherwise it asks DHCP for one and, if no server answers within a few
+seconds, takes a link-local address made from the unit's MAC. It sets up again when the cable is pulled and put back.
+The top right of the screen says **NO CABLE**, **ADDRESS...** while it sets up, then the address. `link_setup=0` in
+`rephrase.conf` leaves the network as it finds it.
+
 Put the deck you want to sample on LINE IN. Its sound is not played through, or it would be heard twice. Each of
 the 16 pads holds a take of it, cut on the followed deck's beats:
 

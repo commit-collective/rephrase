@@ -265,6 +265,8 @@ void Home::readLink(double nowMs)
     {
     case LP::Off: v.phase = Phase::Off; break;
     case LP::NoNetwork: v.phase = Phase::NoNetwork; break;
+    case LP::NoCable: v.phase = Phase::NoCable; break;
+    case LP::Addressing: v.phase = Phase::Addressing; break;
     case LP::Listening: v.phase = Phase::Listening; break;
     case LP::On: v.phase = Phase::On; break;
     case LP::NoNumber: v.phase = Phase::NoNumber; break;

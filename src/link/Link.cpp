@@ -1,11 +1,13 @@
 #include "link/Link.h"
 
 #include "base/Log.h"
-#include "base/os/Poller.h"
+#include "base/os/Net.h"
 #include "base/os/Time.h"
 #include "base/threads/Spawn.h"
 
 #include <array>
+#include <cerrno>
+#include <cstring>
 
 namespace prolink
 {
@@ -36,6 +38,126 @@ base::os::UdpSocket listen(base::os::Ipv4 address, std::uint16_t port)
     }
     return std::move(s.value());
 }
+
+base::os::Ipv4 ipv4(Address a) noexcept { return {a}; }
+
+// The system under NetSetup: base/os on the link's interface.
+class SystemPort final : public NetPort
+{
+public:
+    SystemPort(std::string name, bool switchPort) : name_(std::move(name)), switch_(switchPort) {}
+
+    int cable() override
+    {
+        if (switch_)
+        {
+            int error = 0;
+            const int link = base::os::switchLink(name_, error);
+            if (link >= 0)
+            {
+                source(1, "NET reads the cable from the switch's link bit");
+                return link;
+            }
+            if (error != EINVAL) // EINVAL: the interface is down. Other errors: not the DJS-1000's driver
+            {
+                APP_LOG_WARN("link", "NET the switch's link bit cannot be read (%s): reads the carrier",
+                             std::strerror(error));
+                switch_ = false;
+            }
+        }
+        source(2, "NET reads the cable from the kernel's carrier");
+        return base::os::carrier(name_);
+    }
+
+    std::optional<Info> info() override
+    {
+        const auto s = base::os::interfaceState(name_);
+        if (! s)
+            return std::nullopt;
+        return Info {s->up, s->address.b, s->netmask.b, s->broadcast.b};
+    }
+
+    bool mayConfigure() override { return report(base::os::mayConfigure(name_)); }
+    bool bringUp() override { return report(base::os::bringUp(name_)); }
+    bool clearAddress() override { return report(base::os::clearAddress(name_)); }
+
+    bool setAddress(Address address, Address netmask, Address broadcast) override
+    {
+        return report(base::os::setAddress(name_, ipv4(address), ipv4(netmask), ipv4(broadcast)));
+    }
+
+    bool dhcpOpen() override
+    {
+        auto s = base::os::UdpSocket::open({}, dhcp::kClientPort, true, true);
+        if (! s)
+            return report(base::Result<void>::failure(s.error().message, s.error().detail));
+        if (! s.value().bindToDevice(name_))
+            return report(base::Result<void>::failure("Cannot bind the DHCP socket", std::strerror(errno)));
+        dhcp_ = std::move(s.value());
+        return true;
+    }
+
+    void dhcpClose() override { dhcp_ = {}; }
+
+    bool dhcpSend(std::span<const std::uint8_t> packet) override
+    {
+        return dhcp_.send(packet, {{255, 255, 255, 255}}, dhcp::kServerPort);
+    }
+
+    int dhcpReceive(std::span<std::uint8_t> buffer) override
+    {
+        base::os::Ipv4 from;
+        std::uint16_t port = 0;
+        for (;;)
+        {
+            const int n = dhcp_.receive(buffer, from, port);
+            if (n < 0 || port == dhcp::kServerPort)
+                return n;
+        }
+    }
+
+    bool arpOpen() override
+    {
+        auto s = base::os::ArpSocket::open(name_);
+        if (! s)
+            return report(base::Result<void>::failure(s.error().message, s.error().detail));
+        arp_ = std::move(s.value());
+        return true;
+    }
+
+    void arpClose() override { arp_ = {}; }
+    bool arpSend(std::span<const std::uint8_t> packet) override { return arp_.send(packet); }
+    int arpReceive(std::span<std::uint8_t> buffer) override { return arp_.receive(buffer); }
+
+    void log(bool warn, const char* text) override
+    {
+        if (warn)
+            APP_LOG_WARN("link", "%s", text);
+        else
+            APP_LOG_INFO("link", "%s", text);
+    }
+
+private:
+    void source(int which, const char* text)
+    {
+        if (source_ != which)
+            APP_LOG_INFO("link", "%s", text);
+        source_ = which;
+    }
+
+    bool report(const base::Result<void>& r)
+    {
+        if (! r)
+            APP_LOG_WARN("link", "NET %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
+        return static_cast<bool>(r);
+    }
+
+    std::string name_;
+    bool switch_;
+    int source_ = 0;
+    base::os::UdpSocket dhcp_;
+    base::os::ArpSocket arp_;
+};
 } // namespace
 
 Link::Link(LinkSettings settings) : settings_(std::move(settings)) {}
@@ -64,32 +186,11 @@ void Link::stop() noexcept
     thread_.join();
 }
 
-bool Link::resolve(double now)
+bool Link::openOn(base::os::Ipv4 address, base::os::Ipv4 broadcast, base::os::Ipv4 netmask)
 {
-    triedMs_ = now;
-    base::os::Interface info;
-    if (! settings_.address.empty())
-    {
-        const auto address = base::os::Ipv4::parse(settings_.address);
-        if (! address)
-        {
-            APP_LOG_WARN("link", "link_address %s is not an IPv4 address", settings_.address.c_str());
-            return false;
-        }
-        info.address = *address;
-        const auto broadcast = base::os::Ipv4::parse(settings_.broadcast);
-        info.broadcast = broadcast ? *broadcast
-                       : info.address.loopback() ? base::os::Ipv4 {{127, 255, 255, 255}}
-                                                 : base::os::Ipv4 {{255, 255, 255, 255}};
-    }
-    else if (auto found = base::os::interfaceInfo(settings_.interface))
-        info = *found;
-    else
-        return false;
-    if (info.broadcast.empty())
-        info.broadcast = {{255, 255, 255, 255}};
-
-    auto out = base::os::UdpSocket::open(info.address, 0, false, true);
+    if (broadcast.empty())
+        broadcast = {{255, 255, 255, 255}};
+    auto out = base::os::UdpSocket::open(address, 0, false, true);
     if (! out)
     {
         APP_LOG_WARN("link", "%s (%s)", out.error().message.c_str(), out.error().detail.c_str());
@@ -98,15 +199,110 @@ bool Link::resolve(double now)
     out_ = std::move(out.value());
     // A player sends its status to the address of a device that announces itself. A socket of its own there gets it
     // even when other programs listen on the port too.
-    statusOwn_ = listen(info.address, kStatusPort);
-    own_ = info.address;
-    broadcast_ = info.broadcast;
-    mac_ = info.mac;
-    state_.address = own_.b;
-    state_.phase = LinkState::Phase::Listening;
-    resolvedMs_ = now;
-    APP_LOG_INFO("link", "LINK on %s, broadcast %s: listening", own_.text().c_str(), broadcast_.text().c_str());
+    statusOwn_ = listen(address, kStatusPort);
+    if (statusOwn_.valid())
+        (void) poller_.add(statusOwn_.nativeHandle(), base::os::kReadable, kStatusOwn);
+    own_ = address;
+    broadcast_ = broadcast;
+    netmask_ = netmask;
+    if (const auto s = base::os::interfaceState(settings_.interface))
+        mac_ = s->mac;
     return true;
+}
+
+void Link::closeOwn() noexcept
+{
+    if (statusOwn_.valid())
+        (void) poller_.remove(statusOwn_.nativeHandle());
+    statusOwn_ = {};
+    out_ = {};
+    own_ = {};
+}
+
+// Where rephrase is on the network: the address it was given, else what NetSetup has for the interface.
+void Link::network(double now)
+{
+    using Phase = LinkState::Phase;
+    bool ready = false;
+    if (! settings_.address.empty())
+    {
+        if (! out_.valid() && (triedMs_ < 0 || now - triedMs_ >= kRetryMs))
+        {
+            triedMs_ = now;
+            const auto address = base::os::Ipv4::parse(settings_.address);
+            if (! address)
+            {
+                if (! missing_)
+                    APP_LOG_WARN("link", "link_address %s is not an IPv4 address", settings_.address.c_str());
+                missing_ = true;
+            }
+            else
+            {
+                const auto broadcast = base::os::Ipv4::parse(settings_.broadcast);
+                (void) openOn(*address,
+                              broadcast              ? *broadcast
+                              : address->loopback() ? base::os::Ipv4 {{127, 255, 255, 255}}
+                                                     : base::os::Ipv4 {{255, 255, 255, 255}},
+                              {});
+            }
+        }
+        ready = out_.valid();
+        if (! ready)
+            state_.phase = Phase::NoNetwork;
+    }
+    else
+    {
+        if (! setup_)
+        {
+            const auto s = base::os::interfaceState(settings_.interface);
+            if (! s)
+            {
+                if (! missing_)
+                    APP_LOG_WARN("link", "NET no interface %s yet", settings_.interface.c_str());
+                missing_ = true;
+                state_.phase = Phase::NoNetwork;
+                return;
+            }
+            port_ = std::make_unique<SystemPort>(settings_.interface, settings_.switchPort);
+            const bool manage = settings_.setup && settings_.interface != "lo";
+            if (! manage)
+                APP_LOG_INFO("link", "NET reads %s's address and changes nothing", settings_.interface.c_str());
+            setup_.emplace(*port_, s->mac, manage);
+        }
+        setup_->tick(now, peerMs_, peer_);
+        if (setup_->generation() != generation_)
+        {
+            generation_ = setup_->generation();
+            closeOwn();
+            state_.phase = Phase::NoNetwork; // listens afresh on the new address
+            const auto address = ipv4(setup_->address());
+            if (! address.empty() && ! openOn(address, ipv4(setup_->broadcast()), ipv4(setup_->netmask())))
+                triedMs_ = now;
+        }
+        else if (! out_.valid() && setup_->state() == NetSetup::State::Ready && now - triedMs_ >= kRetryMs)
+        {
+            triedMs_ = now;
+            (void) openOn(ipv4(setup_->address()), ipv4(setup_->broadcast()), ipv4(setup_->netmask()));
+        }
+        using S = NetSetup::State;
+        switch (setup_->state())
+        {
+        case S::Ready: ready = out_.valid(); break;
+        case S::NoCable: state_.phase = Phase::NoCable; break;
+        case S::Addressing: state_.phase = Phase::Addressing; break;
+        case S::NoAddress: state_.phase = Phase::NoNetwork; break;
+        }
+        if (setup_->state() == S::Ready && ! ready)
+            state_.phase = Phase::NoNetwork;
+    }
+    if (ready && state_.phase != Phase::Listening && state_.phase != Phase::On && state_.phase != Phase::NoNumber)
+    {
+        state_.phase = Phase::Listening;
+        state_.number = 0;
+        resolvedMs_ = now;
+        APP_LOG_INFO("link", "LINK on %s, broadcast %s: listening", own_.text().c_str(), broadcast_.text().c_str());
+    }
+    state_.address = own_.b;
 }
 
 void Link::receive(base::os::UdpSocket& socket, std::uint16_t port, double now)
@@ -120,10 +316,15 @@ void Link::receive(base::os::UdpSocket& socket, std::uint16_t port, double now)
         if (n < 0)
             return;
         const std::span<const std::uint8_t> p(buffer.data(), static_cast<std::size_t>(n));
+        if (from == own_ && ! own_.empty()) // its own packets, come back
+            continue;
+        if (! own_.empty() && ! netmask_.empty() && sameNetwork(from.b, own_.b, netmask_.b))
+        {
+            peerMs_ = now;
+            peer_ = from.b;
+        }
         if (port == kAnnouncePort)
         {
-            if (from == own_ && ! own_.empty()) // its own keep-alive, come back
-                continue;
             if (const auto k = parseKeepalive(p))
                 players_.keepalive(*k, from.b, now);
         }
@@ -170,25 +371,21 @@ void Link::announce(double now)
 
 void Link::run()
 {
-    base::os::Poller poller;
-    (void) poller.add(stop_.nativeHandle(), base::os::kReadable, kStop);
+    (void) poller_.add(stop_.nativeHandle(), base::os::kReadable, kStop);
     if (announceIn_.valid())
-        (void) poller.add(announceIn_.nativeHandle(), base::os::kReadable, kAnnounce);
+        (void) poller_.add(announceIn_.nativeHandle(), base::os::kReadable, kAnnounce);
     if (beatIn_.valid())
-        (void) poller.add(beatIn_.nativeHandle(), base::os::kReadable, kBeat);
+        (void) poller_.add(beatIn_.nativeHandle(), base::os::kReadable, kBeat);
     if (statusIn_.valid())
-        (void) poller.add(statusIn_.nativeHandle(), base::os::kReadable, kStatus);
+        (void) poller_.add(statusIn_.nativeHandle(), base::os::kReadable, kStatus);
     state_.phase = LinkState::Phase::NoNetwork;
     std::array<bool, kMaxPlayer + 1> present {};
     std::array<base::os::PollReady, 8> ready;
     for (;;)
     {
-        double now = nowMs();
-        if (state_.phase == LinkState::Phase::NoNetwork && (triedMs_ < 0 || now - triedMs_ >= kRetryMs) &&
-            resolve(now) && statusOwn_.valid())
-            (void) poller.add(statusOwn_.nativeHandle(), base::os::kReadable, kStatusOwn);
-        const int n = poller.wait(ready, kWaitNs);
-        now = nowMs();
+        network(nowMs());
+        const int n = poller_.wait(ready, kWaitNs);
+        const double now = nowMs();
         for (int i = 0; i < n; ++i)
             switch (ready[static_cast<std::size_t>(i)].tag)
             {
@@ -210,7 +407,8 @@ void Link::run()
                 break;
             }
         players_.expire(now);
-        if (state_.phase != LinkState::Phase::NoNetwork)
+        using Phase = LinkState::Phase;
+        if (state_.phase == Phase::Listening || state_.phase == Phase::On || state_.phase == Phase::NoNumber)
             announce(now);
 
         const auto& snapshot = players_.snapshot();

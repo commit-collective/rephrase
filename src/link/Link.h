@@ -10,17 +10,22 @@
 // matters once rephrase reads tracks, not now.
 //
 // Its own thread (Role::Link, never real-time) owns the sockets and the Players table, and publishes a Snapshot after
-// every batch of packets. The UI reads the newest through a triple buffer: neither side waits.
+// every batch of packets. The UI reads the newest through a triple buffer: neither side waits. The same thread sets
+// up the interface's address (link/NetSetup.h) and moves the link to a new address when it changes.
 #pragma once
 
 #include "base/os/Event.h"
 #include "base/os/Thread.h"
 #include "base/os/Udp.h"
 #include "base/rt/TripleBuffer.h"
+#include "base/os/Poller.h"
 #include "base/threads/ThreadMap.h"
+#include "link/NetSetup.h"
 #include "link/Players.h"
 
 #include <atomic>
+#include <memory>
+#include <optional>
 #include <string>
 
 namespace prolink
@@ -32,6 +37,8 @@ struct LinkSettings
     std::string broadcast;          // and this broadcast address (default: the interface's, 127.255.255.255 on lo)
     int number = 7;                 // the first number it tries
     std::string name = "rephrase";  // what the other devices list it as
+    bool setup = true;              // sets up the interface's address itself (NetSetup), else only reads it
+    bool switchPort = false;        // the cable is read from the DJS-1000's switch (base/os/Net.h)
 };
 
 // What the link thread is doing, for the screen.
@@ -39,8 +46,10 @@ struct LinkState
 {
     enum class Phase : std::uint8_t
     {
-        Off,       // not started, or no socket
-        NoNetwork, // the interface has no address yet
+        Off,        // not started, or no socket
+        NoNetwork,  // the interface has no address, and none is coming
+        NoCable,    // the LINK port is not connected
+        Addressing, // the interface is getting an address
         Listening, // the first 2 s
         On,        // announcing itself as `number`
         NoNumber,  // every number from 7 to 15 is taken
@@ -72,7 +81,9 @@ public:
 
 private:
     void run();
-    bool resolve(double nowMs);
+    void network(double nowMs);
+    bool openOn(base::os::Ipv4 address, base::os::Ipv4 broadcast, base::os::Ipv4 netmask);
+    void closeOwn() noexcept;
     void receive(base::os::UdpSocket& socket, std::uint16_t port, double nowMs);
     void announce(double nowMs);
 
@@ -82,11 +93,17 @@ private:
     base::rt::TripleBuffer<LinkSnapshot> published_;
 
     // The link thread's own.
+    base::os::Poller poller_;
+    std::unique_ptr<NetPort> port_;
+    std::optional<NetSetup> setup_;
+    unsigned generation_ = 0;
     Players players_;
     LinkState state_;
-    base::os::Ipv4 own_, broadcast_;
+    base::os::Ipv4 own_, broadcast_, netmask_;
     Mac mac_ {};
     base::os::UdpSocket announceIn_, beatIn_, statusIn_, statusOwn_, out_;
-    double resolvedMs_ = -1, triedMs_ = -1, lastKeepaliveMs_ = -1;
+    double resolvedMs_ = -1, triedMs_ = -1, lastKeepaliveMs_ = -1, peerMs_ = -1;
+    Address peer_ {};
+    bool missing_ = false;
 };
 } // namespace prolink

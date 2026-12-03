@@ -210,11 +210,13 @@ void NetSetup::say(bool warn, const char* format, ...) noexcept
 
 void NetSetup::use(Address address, Address netmask, Address broadcast) noexcept
 {
-    if (address != address_)
-        ++generation_;
+    if (empty(broadcast) && ! empty(address))
+        broadcast = broadcastOf(address, netmask);
+    if (address != address_ || netmask != netmask_ || broadcast != broadcast_)
+        ++generation_; // the link reopens its sockets on what changed
     address_ = address;
     netmask_ = netmask;
-    broadcast_ = empty(broadcast) && ! empty(address) ? broadcastOf(address, netmask) : broadcast;
+    broadcast_ = broadcast;
 }
 
 void NetSetup::stop() noexcept
@@ -286,7 +288,8 @@ void NetSetup::check(double now)
         break;
     case Step::Held:
     case Step::Probation:
-        if (seen_.address != address_)
+        if (seen_.address != address_ || seen_.netmask != netmask_ ||
+            (! empty(seen_.broadcast) && seen_.broadcast != broadcast_))
         {
             say(true, "NET the address changed to %s from outside", Text(seen_.address).s);
             stop();
@@ -344,7 +347,11 @@ void NetSetup::setUp(double now)
     {
         say(false, "NET brings the interface up");
         if (! port_.bringUp())
+        {
             say(true, "NET could not bring the interface up");
+            wait(now);
+            return;
+        }
     }
     if (! empty(seen_.address))
     {
@@ -462,8 +469,8 @@ void NetSetup::startLinkLocal(double now)
         arpOpen_ = true;
     if (! arpOpen_)
     {
-        say(true, "NET cannot probe: takes %s unchecked", Text(candidate_).s);
-        assign(now);
+        say(true, "NET cannot probe %s", Text(candidate_).s);
+        wait(now);
         return;
     }
     say(false, "NET probes %s", Text(candidate_).s);
@@ -493,7 +500,11 @@ void NetSetup::probeTick(double now)
     if (sends_ < kProbes && (stepMs_ < 0 || now - stepMs_ >= kProbeGapMs))
     {
         if (! port_.arpSend(arp::make(mac_, {}, candidate_)))
+        {
             say(true, "NET could not send an ARP probe");
+            wait(now);
+            return;
+        }
         ++sends_;
         stepMs_ = now;
     }

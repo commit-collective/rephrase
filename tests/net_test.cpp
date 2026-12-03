@@ -62,6 +62,7 @@ public:
     std::deque<Bytes> dhcpIn, arpIn;
     std::vector<std::string> lines;
     bool dhcpIsOpen = false, arpIsOpen = false;
+    bool upFails = false, arpOpenFails = false, arpSendFails = false;
 
     int cable() override { return cableIs; }
     std::optional<Info> info() override
@@ -73,6 +74,8 @@ public:
     bool mayConfigure() override { return may; }
     bool bringUp() override
     {
+        if (upFails)
+            return false;
         is.up = true;
         return true;
     }
@@ -107,10 +110,12 @@ public:
         return true;
     }
     int dhcpReceive(std::span<std::uint8_t> buffer) override { return pop(dhcpIn, buffer); }
-    bool arpOpen() override { return arpIsOpen = true; }
+    bool arpOpen() override { return arpIsOpen = ! arpOpenFails; }
     void arpClose() override { arpIsOpen = false; }
     bool arpSend(std::span<const std::uint8_t> p) override
     {
+        if (arpSendFails)
+            return false;
         Address sender, target;
         std::memcpy(sender.data(), &p[14], 4);
         std::memcpy(target.data(), &p[24], 4);
@@ -328,6 +333,48 @@ void testFollows()
         CHECK(s.state() == State::NoAddress);
     }
 }
+// A failed step (the interface will not come up, ARP cannot open or send) waits and tries again, and never takes an
+// address unchecked.
+void testRetries()
+{
+    {
+        FakePort port;
+        port.is.up = false;
+        port.upFails = true;
+        NetSetup s(port, kMac, true);
+        run(s, 0, 2000);
+        CHECK(s.state() == State::NoAddress && port.discovers == 0);
+        port.upFails = false;
+        run(s, 2100, 19000);
+        CHECK(s.state() == State::Ready && port.is.up);
+    }
+    for (int what = 0; what < 2; ++what)
+    {
+        FakePort port;
+        (what == 0 ? port.arpOpenFails : port.arpSendFails) = true;
+        NetSetup s(port, kMac, true);
+        run(s, 0, 9000);
+        CHECK(s.state() != State::Ready && port.sets == 0 && port.probes == 0);
+        port.arpOpenFails = port.arpSendFails = false;
+        run(s, 9100, 30000);
+        CHECK(s.state() == State::Ready && port.probes == 3);
+    }
+}
+
+// A held address whose netmask changes from outside is looked at again as found (a link-local address is kept as
+// it now is), and the link sees a new generation.
+void testHeldMaskChange()
+{
+    FakePort port;
+    NetSetup s(port, kMac, true);
+    run(s, 0, 7000);
+    CHECK(s.state() == State::Ready);
+    const auto before = s.generation();
+    port.is.netmask = {255, 255, 255, 0};
+    run(s, 7100, 10000);
+    CHECK(s.generation() != before);
+    CHECK(s.state() == State::Ready && (s.address() == Address {169, 254, 0x12, 0x34}));
+}
 } // namespace
 
 int main()
@@ -342,6 +389,8 @@ int main()
     testCable();
     testCableUnknown();
     testFollows();
+    testRetries();
+    testHeldMaskChange();
     if (failures != 0)
     {
         std::printf("net_test: %d failed\n", failures);

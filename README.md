@@ -4,14 +4,29 @@ A live-remixing instrument for DJs, on the Pioneer DJ DJS-1000. Catch a phrase f
 headphones, then bring it back or play a variation on the pads. It runs from a USB stick, started by the community
 [boot menu](https://github.com/freesp16/bootmenu), and writes nothing to the unit.
 
-It is early. For now the app starts and shows its home screen, with the waveform and the level of LINE IN, so the
-audio path is proved. It sends silence to MAIN and PHONES: a deck on LINE IN is not played through, or it would be
-heard twice. The pads and lamps stay off.
+It is early. It follows the decks on Pro DJ Link: which players are there, and for the one it follows its tempo,
+its beat in the bar and in the track, whether it plays, is on air or is the tempo master, and its loop. Turn
+**SELECT** to pick the deck: AUTO follows the tempo master, or pick a player by its number. rephrase announces
+itself as a device numbered 7 or above, so it takes no player number and no mixer channel. It sends nothing else.
 
-It also follows the decks on Pro DJ Link: which players are there, and for the one it follows its tempo, its beat
-in the bar and in the track, whether it plays, is on air or is the tempo master, and its loop. Turn **SELECT** to
-pick the deck: AUTO follows the tempo master, or pick a player by its number. rephrase announces itself as a
-device numbered 7 or above, so it takes no player number and no mixer channel. It sends nothing else yet.
+Put the deck you want to sample on LINE IN. Its sound is not played through, or it would be heard twice. Each of
+the 16 pads holds a take of it, cut on the followed deck's beats:
+
+| Control | |
+|---|---|
+| an empty pad | arms a take. It starts on the deck's next boundary and blinks white until then |
+| the pad again | cancels the take while it waits or records |
+| **SHIFT** + an empty pad | a retro take: the beats that ended on the deck's last boundary, at once |
+| a pad with a take | sends it to MAIN on its next line, or takes it off. Again before the line undoes it |
+| **SHIFT** + a pad with a take | clears it |
+| knob 1 | a take's length when the deck has no loop: 1, 2 or 4 beats, 2, 4 or 8 bars. A deck's loop of 2 to 32 beats sets it |
+| knob 2 | the boundaries: each beat, 2 beats, the bar, 2 bars or 4 bars |
+| knob 3 | where takes are cut, in ms, later when positive (**SHIFT**: 10 ms a step). It makes up for the delay between the link and the audio |
+
+A new take loops in the headphones only. Its start follows the deck's bars: if the deck pauses it loops on, and when
+the deck plays again it moves back in line at the next bar. It is not stretched, so the screen says **TEMPO** when
+the deck's tempo moves away from the take's. The pads are white blinking while armed, red recording, cyan in the
+headphones and green on air. A change waiting for its line blinks fast in the colour it goes to.
 
 ## Run it
 

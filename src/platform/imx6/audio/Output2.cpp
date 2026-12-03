@@ -80,7 +80,12 @@ void DjsOutput2::logLevels(const char* when) noexcept
 
 bool DjsOutput2::write(int fd, int line, unsigned char level, const char* what) noexcept
 {
-    if (::lseek(fd, line, SEEK_SET) != line || ::write(fd, &level, 1) != 1)
+    ssize_t n = -1;
+    if (::lseek(fd, line, SEEK_SET) == line)
+        do
+            n = ::write(fd, &level, 1);
+        while (n < 0 && errno == EINTR);
+    if (n != 1)
     {
         APP_LOG_WARN("audio", "OUTPUT2 %s: write to %s line %d failed: %s", what, gpioPath_.c_str(), line,
                      std::strerror(errno));
@@ -107,10 +112,9 @@ void DjsOutput2::apply() noexcept
     if (write(fd, kMuteLine, 1, "mute"))
     {
         sleepMs(50);
-        const bool selected = write(fd, kSelectLine, master ? 1 : 0, master ? "select MASTER" : "select INPUT THRU");
+        (void) write(fd, kSelectLine, master ? 1 : 0, master ? "select MASTER" : "select INPUT THRU");
         sleepMs(500);
-        if (selected)
-            (void) write(fd, kMuteLine, 0, "unmute");
+        (void) write(fd, kMuteLine, 0, "unmute"); // even if the select failed, so OUTPUT 2 is never left muted
     }
     ::close(fd);
     logLevels("after");

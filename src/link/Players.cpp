@@ -16,6 +16,7 @@ Player* Players::heard(int number, Address from, double nowMs) noexcept
     {
         p = {};
         loops_[static_cast<std::size_t>(number)].forget();
+        counted_[static_cast<std::size_t>(number)] = {};
     }
     p.present = true;
     p.address = from;
@@ -51,6 +52,7 @@ void Players::status(const Status& s, Address from, double nowMs) noexcept
     p->tempo = s.tempo();
     p->pitch = pitchPercent(s.pitch);
     p->beat = s.beat;
+    counted_[static_cast<std::size_t>(s.number)] = {s.beat, s.barBeat};
     if (s.barBeat != 0 && s.barBeat != p->barBeat)
     {
         p->barBeat = s.barBeat;
@@ -83,6 +85,18 @@ void Players::beat(const Beat& b, Address from, double nowMs) noexcept
         return;
     p->barBeat = b.barBeat;
     p->barBeatMs = nowMs;
+    p->beatMs = nowMs;
+    p->beatBar = b.barBeat;
+    // The beat in the track: the status's when it already counted this beat, the next one when it is a beat behind.
+    // Past the end of a loop of known place, its first beat.
+    const auto& c = counted_[static_cast<std::size_t>(b.number)];
+    std::uint32_t track = 0;
+    if (c.beat != 0 && c.barBeat != 0)
+        track = c.barBeat == b.barBeat ? c.beat : c.barBeat % 4 + 1 == b.barBeat ? c.beat + 1 : 0;
+    if (track != 0 && p->loopBeats != 0 && p->loopFirst != 0 && c.beat < p->loopFirst + p->loopBeats &&
+        track >= p->loopFirst + p->loopBeats)
+        track = p->loopFirst + (track - p->loopFirst) % p->loopBeats;
+    p->beatTrack = track;
     if (! p->hasStatus && b.bpm100 > 0) // the tempo from its beats until its status comes
         p->tempo = b.bpm100 / 100.0 * b.pitch / kPitchNormal;
 }
@@ -96,6 +110,7 @@ void Players::expire(double nowMs) noexcept
         {
             p = {};
             loops_[n].forget();
+            counted_[n] = {};
         }
     }
     int devices = 0;

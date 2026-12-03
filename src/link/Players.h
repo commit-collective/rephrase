@@ -27,6 +27,11 @@ struct Player
     std::uint32_t beat = 0; // in the track, from 1. 0 when unknown
     int barBeat = 0;    // 1 to 4, 0 when unknown
     double barBeatMs = 0; // when the beat in the bar last changed (a beat packet is on the beat)
+    // The last beat packet: when it came, its beat in the bar, and its beat in the track from the statuses around it
+    // (0 when they do not say). The takes are timed from it.
+    double beatMs = 0;
+    int beatBar = 0;
+    std::uint32_t beatTrack = 0;
     // Its loop: looping is the play state. The length in beats and the first beat are 0 when not known. A CDJ-3000
     // says its length. Other players' loops are found from their beats (LoopTracker).
     bool looping = false;
@@ -60,6 +65,12 @@ private:
 
     Snapshot snapshot_;
     std::array<LoopTracker, kMaxPlayer + 1> loops_ {};
+    struct Counted // a player's last status's beat in the track and in the bar
+    {
+        std::uint32_t beat = 0;
+        int barBeat = 0;
+    };
+    std::array<Counted, kMaxPlayer + 1> counted_ {};
     struct Device
     {
         Address address {};

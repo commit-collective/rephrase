@@ -209,6 +209,21 @@ void players()
 
     table.beat(*prolink::parseBeat(beat(2, 2, 12800)), a2, 150);
     CHECK(table.snapshot().players[2].barBeat == 2);
+    // The beat packet came before the status of its beat: the status's beat and one.
+    CHECK(near(p.beatMs, 150) && p.beatBar == 2 && p.beatTrack == 134);
+    d.beat = 134;
+    d.barBeat = 2;
+    table.status(*prolink::parseStatus(status(d)), a2, 160);
+    table.beat(*prolink::parseBeat(beat(2, 3, 12800)), a2, 620);
+    CHECK(p.beatTrack == 135);
+    d.beat = 135;
+    d.barBeat = 3;
+    table.status(*prolink::parseStatus(status(d)), a2, 630);
+    table.beat(*prolink::parseBeat(beat(2, 3, 12800)), a2, 640); // after its status: the same beat
+    CHECK(p.beatTrack == 135);
+    table.beat(*prolink::parseBeat(beat(2, 1, 12800)), a2, 650); // a jump: not known
+    CHECK(p.beatTrack == 0);
+    d.barBeat = 1;
 
     // A loop of 4, as Deckbench's deck in a loop reports it: play state 4 and its beat going round.
     d.state = prolink::kLooping;

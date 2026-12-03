@@ -38,6 +38,13 @@ void Home::frame(double nowMs)
     const float dtS = lastFrameMs_ < 0 ? 0.0f : static_cast<float>((nowMs - lastFrameMs_) / 1000.0);
     lastFrameMs_ = nowMs;
     view_.lineIn = engine_.hasLineIn();
+    auto& wave = view_.wave;
+    for (engine::WaveColumn c; engine_.popWaveColumn(c);)
+    {
+        for (std::size_t ch = 0; ch < 2; ++ch)
+            wave.columns[ch][static_cast<std::size_t>(wave.next)] = {c.lo[ch], c.hi[ch]};
+        wave.next = (wave.next + 1) % gui::home::kWaveColumns;
+    }
     // Instant attack, a fall of 20 dB per meter-release. The peak holds for peak-hold, then follows the level.
     const float fallDb = dtS * 20.0f * 1000.0f / static_cast<float>(tk::motionMeterReleaseMs);
     for (int ch = 0; ch < 2; ++ch)

@@ -1,5 +1,6 @@
-// The home screen: "rephrase" and its version, and a meter of LINE IN that shows audio arrives. Black, white text,
-// thin lines and square corners, colour only for the version and for levels near clipping.
+// The home screen: "rephrase" and its version, and LINE IN's last 4 seconds as a waveform with its meter beside it,
+// which shows audio arrives. Black, white text, thin lines and square corners, colour only for the version and for
+// levels near clipping.
 #pragma once
 
 #include "gui/core/Widget.h"

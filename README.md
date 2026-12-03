@@ -4,9 +4,9 @@ A live-remixing instrument for DJs, on the Pioneer DJ DJS-1000. Catch a phrase f
 headphones, then bring it back or play a variation on the pads. It runs from a USB stick, started by the community
 [boot menu](https://github.com/freesp16/bootmenu), and writes nothing to the unit.
 
-It is early. For now the app starts, shows its home screen and measures LINE IN, so the audio path is proved. It sends
-silence to MAIN and PHONES: a deck on LINE IN is not played through, or it would be heard twice. The pads and lamps
-stay off.
+It is early. For now the app starts and shows its home screen, with the waveform and the level of LINE IN, so the
+audio path is proved. It sends silence to MAIN and PHONES: a deck on LINE IN is not played through, or it would be
+heard twice. The pads and lamps stay off.
 
 ## Run it
 

@@ -1,6 +1,7 @@
-// The home screen: "rephrase" and its version, and LINE IN's last 4 seconds as a waveform with its meter beside it,
-// which shows audio arrives. Black, white text, thin lines and square corners, colour only for the version and for
-// levels near clipping.
+// The home screen: "rephrase" and its version, the players on Pro DJ Link and the one it follows, and LINE IN's last
+// 4 seconds as a waveform with its meter beside it, which shows audio arrives. Black, white text, thin lines and square
+// corners. Colour only where it means something: the version, the followed player's frame, on air, master, sync,
+// beat 1 and levels near clipping.
 #pragma once
 
 #include "gui/core/Widget.h"

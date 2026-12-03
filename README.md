@@ -8,6 +8,11 @@ It is early. For now the app starts and shows its home screen, with the waveform
 audio path is proved. It sends silence to MAIN and PHONES: a deck on LINE IN is not played through, or it would be
 heard twice. The pads and lamps stay off.
 
+It also follows the decks on Pro DJ Link: which players are there, and for the one it follows its tempo, its beat
+in the bar and in the track, whether it plays, is on air or is the tempo master, and its loop. Turn **SELECT** to
+pick the deck: AUTO follows the tempo master, or pick a player by its number. rephrase announces itself as a
+device numbered 7 or above, so it takes no player number and no mixer channel. It sends nothing else yet.
+
 ## Run it
 
 You need a FAT32 USB stick.
@@ -53,7 +58,11 @@ REPHRASE_TOOLCHAIN=~/armel/cross.cmake scripts/build-unit.sh
 
 The code is in layers, each a static library under `src/`: `base` (types, threads, queues, the log), `hal` (the
 hardware interfaces), `platform/imx6` (the unit: codecs, panel, touch strip, screen, MIDI), `midi`, `surface` (the
-lamps), `engine` (the audio), `gui` (the GLES2 renderer, the software fallback, the theme and the screens) and `app`.
+lamps), `engine` (the audio), `link` (Pro DJ Link, on a thread of its own), `gui` (the GLES2 renderer, the software
+fallback, the theme and the screens) and `app`.
+
+`scripts/host-tests.sh` builds and runs the tests of the plain code, such as the Pro DJ Link packets, with the
+computer's own C++ compiler.
 
 The look is the Commit Collective's: white on black, Space Grotesk for text, JetBrains Mono for labels and values, and
 violet for rephrase. The colours and type styles are in [`resources/design/tokens.json`](resources/design/tokens.json),
@@ -65,6 +74,11 @@ which the build turns into a C++ header. Text is drawn from a glyph atlas made o
 rephrase started as a copy of [app-template](https://github.com/freesp16/app-template), the freesp16 project's
 starting point for apps on the SP-16 and DJS-1000, with its history. Its platform layer, renderer and build come from
 there and from [freesp16](https://github.com/freesp16). Thanks to their authors.
+
+What rephrase knows of Pro DJ Link comes from Deep Symmetry's public analysis of the protocol, as
+[Deckbench](https://github.com/commit-collective/deckbench) and
+[djs1000-mods](https://github.com/commit-collective/djs1000-mods) use it. Its loop finder is adapted from the
+djs1000-mods link client, under the MIT licence ([its notice](licenses/djs1000-mods-MIT.txt)).
 
 rephrase is free software under the **GNU Affero General Public License v3.0 only** (AGPL-3.0-only,
 [LICENSE](LICENSE)), the licence of the code it is built from.

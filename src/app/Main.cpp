@@ -2,7 +2,7 @@
 //
 //   1. the settings (command line, <PREFIX>_<KEY> variables, <data>/<name>.conf) and the platform (hal::createPlatform:
 //      the SP-16's i.MX6 board)
-//   2. the engine on the codecs (silence out, LINE IN measured), the panel, the strip, MIDI, the display
+//   2. the engine on the codecs (silence out, LINE IN measured), the panel, the strip, MIDI, Pro DJ Link, the display
 //   3. every frame: control and strip events → the home screen, its model → the screen's DrawList → the renderer
 //      (GLES2, or the software fallback), the lamps (off)
 //   4. quit on SHIFT + BACK or SIGTERM / SIGINT (the boot menu stops apps that way): exit code 0
@@ -21,6 +21,7 @@
 #include "gui/screens/home/HomeScreen.h"
 #include "gui/theme/Theme.h"
 #include "hal/Platform.h"
+#include "link/Link.h"
 #include "midi/Ports.h"
 #include "surface/LampRules.h"
 
@@ -222,8 +223,25 @@ int run(hal::PlatformSettings settings)
         logLines(lines);
     }
 
+    // Pro DJ Link on its own thread: rephrase follows the players and announces itself outside their numbers.
+    std::unique_ptr<prolink::Link> link;
+    if (get(settings, "link", "1") == "1")
+    {
+        prolink::LinkSettings ls;
+        ls.interface = get(settings, "link_interface", ls.interface);
+        ls.address = get(settings, "link_address");
+        ls.broadcast = get(settings, "link_broadcast");
+        ls.number = std::clamp(static_cast<int>(getNumber(settings, "link_number", ls.number)), 7, 15);
+        link = std::make_unique<prolink::Link>(ls);
+        if (auto r = link->start(map); ! r)
+        {
+            APP_LOG_WARN("link", "LINK unavailable: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
+            link.reset();
+        }
+    }
+
     gui::home::HomeScreen screen;
-    Home home(engine);
+    Home home(engine, link.get());
     Gui gui;
     std::unique_ptr<hal::RenderSurface> surface;
     if (auto* display = platform.display())
@@ -387,6 +405,8 @@ int run(hal::PlatformSettings settings)
         surface::apply(surface::LampFrame {}, nowMs(), surface::LampBrightness::Normal, *panel);
     if (audio)
         audio->stop();
+    if (link)
+        link->stop();
     if (midi)
         midi->stop();
     if (auto* strip = platform.strip())

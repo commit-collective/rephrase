@@ -1,6 +1,8 @@
-// The home screen's behaviour: the LINE IN meter's ballistics, quitting, and the lamps, which stay off. UI thread.
+// The home screen's behaviour: the player it follows on Pro DJ Link, the LINE IN meter's ballistics, quitting, and the
+// lamps, which stay off. UI thread.
 //
-//   SHIFT + BACK  quit to the boot menu. POWER (handled by Main) is the boot menu's standby
+//   SELECT (turn)  the player to follow: AUTO (the tempo master), then each player on the link by number
+//   SHIFT + BACK   quit to the boot menu. POWER (handled by Main) is the boot menu's standby
 #pragma once
 
 #include "gui/screens/home/HomeView.h"
@@ -15,15 +17,21 @@ namespace engine
 class Engine;
 }
 
+namespace prolink
+{
+class Link;
+}
+
 namespace app
 {
 class Home
 {
 public:
-    explicit Home(engine::Engine& engine);
+    // `link` is null when the app is not on Pro DJ Link.
+    Home(engine::Engine& engine, prolink::Link* link);
 
     void control(const hal::ControlEvent& e, double nowMs);
-    void frame(double nowMs); // once per frame: reads the engine's peaks into the view
+    void frame(double nowMs); // once per frame: reads the engine's peaks and the link into the view
     void lamps(surface::LampFrame& f) const { f = {}; }
 
     const gui::home::HomeView& view() const noexcept { return view_; }
@@ -32,10 +40,15 @@ public:
     void notify(std::string text) { view_.note = std::move(text); }
 
 private:
+    void pick(int steps);
+    void readLink();
+
     engine::Engine& engine_;
+    prolink::Link* link_;
     gui::home::HomeView view_;
     std::array<double, 2> peakAt_ {};
     double lastFrameMs_ = -1;
+    int picked_ = 0; // the player picked with SELECT, 0 for AUTO
     bool shift_ = false, quit_ = false;
 };
 } // namespace app

@@ -1,8 +1,9 @@
-// What the home screen shows: the app's name and version, the LINE IN meter and the status row. The app fills it once
-// per frame (app/Home), and the screen reads only this.
+// What the home screen shows: the app's name and version, the players on Pro DJ Link and the one it follows, LINE IN's
+// waveform and meter, and the status row. The app fills it once per frame (app/Home), and the screen reads only this.
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -30,9 +31,47 @@ struct Wave
     int next = 0;
 };
 
+// Pro DJ Link: rephrase's own place on it, the players, and the player it follows.
+struct LinkView
+{
+    enum class Phase : std::uint8_t
+    {
+        Off,       // link=0, or its ports could not be had
+        NoNetwork, // the network has no address
+        Listening, // the first 2 s, before it announces itself
+        On,        // on the link as `number`
+        NoNumber,  // no number free to announce itself with
+    };
+    Phase phase = Phase::Off;
+    int number = 0;
+    std::array<std::uint8_t, 4> address {};
+
+    struct Chip
+    {
+        int number = 0;
+        bool master = false, onAir = false, playing = false;
+    };
+    std::array<Chip, 6> players {}; // the players on the link, by number
+    int playerCount = 0;
+    int devices = 0; // other devices: mixers, computers
+
+    bool autoPick = true; // follows the tempo master
+    int followed = 0;     // the player it follows, 0 for none
+
+    // The followed player.
+    std::array<char, 21> model {};
+    bool present = false, hasStatus = false, hasTrack = false;
+    bool playing = false, onAir = false, master = false, sync = false, looping = false;
+    double tempo = 0, pitch = 0; // BPM (0 unknown), percent
+    std::uint32_t beat = 0;      // in the track, 0 unknown
+    int barBeat = 0;             // 1 to 4, 0 unknown
+    std::uint32_t loopBeats = 0, loopFirst = 0; // 0 when not known
+};
+
 struct HomeView
 {
     std::string_view name, version;
+    LinkView link;
     bool lineIn = false;               // the device opened LINE IN
     std::array<Level, 2> lineInLevel;  // left, right
     Wave wave;                         // LINE IN's last 4 seconds

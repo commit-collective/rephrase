@@ -1,4 +1,5 @@
-// The system meter's parsing: /proc/stat's CPU lines and /proc/meminfo, with and without MemAvailable.
+// The system meter's parsing: /proc/stat's CPU lines, /proc/meminfo with and without MemAvailable, and a
+// thread's stat.
 #include "app/SystemMeter.h"
 
 #include <cstdio>
@@ -51,6 +52,20 @@ int main()
                                             "Buffers:           20000 kB\nCached:           400000 kB\n"
                                             "SwapCached:            0 kB\nSReclaimable:      30000 kB\n");
     CHECK(oldKernel.totalKb == 1000000 && oldKernel.usedKb == 450000);
+
+    // A thread's stat: its name may hold spaces and parentheses. utime 300, stime 50.
+    const auto audio = app::parseThreadStat("812 (audio) S 1 812 812 0 -1 4194624 10 0 0 0 300 50 0 0 -51 0 9 0\n");
+    CHECK(audio && audio->tid == 812 && audio->name == "audio" && audio->ticks == 350);
+    const auto odd = app::parseThreadStat("9 (a (b) c) R 1 9 9 0 -1 0 0 0 0 0 7 3 0 0 20 0 1 0\n");
+    CHECK(odd && odd->name == "a (b) c" && odd->ticks == 10);
+    CHECK(! app::parseThreadStat("garbage"));
+    CHECK(! app::parseThreadStat("5 (short) S 1 2"));
+    const std::vector<app::ThreadTimes> t0 {{1, "app-main", 1000}, {2, "audio", 500}};
+    const std::vector<app::ThreadTimes> t1 {{1, "app-main", 1300}, {2, "audio", 6500}, {3, "link", 60}};
+    const auto use = app::threadUse(t0, t1, 6000.0); // a minute at 100 ticks a second
+    CHECK(use.size() == 3 && use[0].name == "audio" && near(use[0].share, 1.0f));
+    CHECK(use[1].name == "app-main" && near(use[1].share, 0.05f) && use[2].tid == 3 && near(use[2].share, 0.01f));
+    CHECK(app::ThreadMeter::describe(use) == "audio[2]=100.0% app-main[1]=5.0% link[3]=1.0%");
 
     if (failures != 0)
         return EXIT_FAILURE;

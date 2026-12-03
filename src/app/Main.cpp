@@ -294,9 +294,12 @@ int run(hal::PlatformSettings settings)
     float fps = 0;
     int signal = 0;
     std::vector<midi::InMessage> midiIn;
-    // The system meter: once a second, and in the log file once a minute.
+    // The system meter: once a second, and in the log file once a minute with each thread's share of a core.
     SystemMeter meter;
     const bool logSystem = get(settings, "log_file") == "1";
+    ThreadMeter threadMeter;
+    if (logSystem)
+        (void) threadMeter.read(start);
     double lastMeter = start, lastSystemLog = start, lastXrunAt = -1e12;
     std::uint64_t xrunsSeen = 0;
     float minuteDspPeak = 0, ramPeakMb = 0;
@@ -435,6 +438,8 @@ int run(hal::PlatformSettings settings)
                              static_cast<double>(v.dspPeak * 100), static_cast<double>(minuteDspPeak * 100),
                              static_cast<double>(v.frameMs), static_cast<double>(v.frameMaxMs),
                              static_cast<double>(v.fps), static_cast<unsigned long long>(v.xruns));
+                const auto threads = threadMeter.read(now);
+                APP_LOG_INFO("app", "THREADS %s", ThreadMeter::describe(threads).c_str());
                 lastSystemLog = now;
                 minuteDspPeak = 0;
             }

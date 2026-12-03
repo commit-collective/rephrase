@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <charconv>
 #include <cstdio>
+#include <dirent.h>
+#include <unistd.h>
 
 namespace app
 {
@@ -134,6 +136,96 @@ RamUse parseRamUse(std::string_view procMeminfo)
     if (! hasAvailable)
         available = freeKb + buffers + cached + reclaimable;
     return {total > available ? total - available : 0, total};
+}
+
+std::optional<ThreadTimes> parseThreadStat(std::string_view stat)
+{
+    // "<tid> (<name>) <state> ..." with utime and stime the 14th and 15th fields. The name may hold spaces and
+    // parentheses, so it ends at the last ')'.
+    const auto open = stat.find('('), close = stat.rfind(')');
+    if (open == std::string_view::npos || close == std::string_view::npos || close < open)
+        return std::nullopt;
+    ThreadTimes t;
+    if (std::from_chars(stat.data(), stat.data() + open, t.tid).ec != std::errc {})
+        return std::nullopt;
+    t.name = std::string(stat.substr(open + 1, close - open - 1));
+    const char* p = stat.data() + close + 1;
+    const char* end = stat.data() + stat.size();
+    std::uint64_t utime = 0, stime = 0;
+    for (int field = 3; field <= 15; ++field)
+    {
+        while (p < end && *p == ' ')
+            ++p;
+        const char* start = p;
+        while (p < end && *p != ' ')
+            ++p;
+        if (start == p)
+            return std::nullopt;
+        if (field == 14 && std::from_chars(start, p, utime).ec != std::errc {})
+            return std::nullopt;
+        if (field == 15 && std::from_chars(start, p, stime).ec != std::errc {})
+            return std::nullopt;
+    }
+    t.ticks = utime + stime;
+    return t;
+}
+
+std::vector<ThreadUse> threadUse(const std::vector<ThreadTimes>& before, const std::vector<ThreadTimes>& after,
+                                 double ticks)
+{
+    std::vector<ThreadUse> out;
+    if (ticks <= 0)
+        return out;
+    for (const auto& a : after)
+    {
+        std::uint64_t from = 0;
+        for (const auto& b : before)
+            if (b.tid == a.tid)
+                from = b.ticks;
+        const auto used = a.ticks > from ? a.ticks - from : 0;
+        out.push_back({a.tid, a.name, static_cast<float>(static_cast<double>(used) / ticks)});
+    }
+    std::stable_sort(out.begin(), out.end(), [](const ThreadUse& x, const ThreadUse& y) { return x.share > y.share; });
+    return out;
+}
+
+std::vector<ThreadUse> ThreadMeter::read(double nowMs)
+{
+    std::vector<ThreadTimes> now;
+    if (DIR* d = ::opendir("/proc/self/task"))
+    {
+        while (const dirent* e = ::readdir(d))
+        {
+            if (e->d_name[0] < '0' || e->d_name[0] > '9')
+                continue;
+            char path[300];
+            std::snprintf(path, sizeof path, "/proc/self/task/%s/stat", e->d_name);
+            std::string_view text;
+            if (readFile(path, buffer_, text))
+                if (auto t = parseThreadStat(text))
+                    now.push_back(std::move(*t));
+        }
+        ::closedir(d);
+    }
+    std::vector<ThreadUse> use;
+    if (lastMs_ >= 0)
+        use = threadUse(last_, now, (nowMs - lastMs_) / 1000.0 * static_cast<double>(::sysconf(_SC_CLK_TCK)));
+    last_ = std::move(now);
+    lastMs_ = nowMs;
+    return use;
+}
+
+std::string ThreadMeter::describe(const std::vector<ThreadUse>& use)
+{
+    std::string s;
+    for (const auto& u : use)
+    {
+        char part[64];
+        std::snprintf(part, sizeof part, "%s%s[%d]=%.1f%%", s.empty() ? "" : " ", u.name.c_str(), u.tid,
+                      static_cast<double>(u.share * 100));
+        s += part;
+    }
+    return s;
 }
 
 SystemMeter::Reading SystemMeter::read()

@@ -152,7 +152,7 @@ ThreadMap unitThreadMap()
     m[Role::MidiIn] = fifo(75, c2);
     m[Role::Panel] = fifo(72, c2);
     m[Role::Strip] = fifo(65, c2);
-    (void) c3; // core 3: free for the app's own work
+    m[Role::Link] = normal(0, c3); // core 3: the app's own work
     return m;
 }
 } // namespace base::threads

@@ -16,13 +16,14 @@ enum class Role : std::uint8_t
     MidiIn, // one per MIDI input: read, parse, play
     Panel,  // the unit's panel link (the pads' fast path)
     Strip,  // touch strip reader
+    Link,   // Pro DJ Link: the sockets and the decks' state. Never real-time
     Count
 };
 
 inline constexpr std::size_t kRoleCount = static_cast<std::size_t>(Role::Count);
 
 inline constexpr std::array<std::string_view, kRoleCount> kRoleNames {
-    "ui", "audio", "midi_in", "panel", "strip"};
+    "ui", "audio", "midi_in", "panel", "strip", "link"};
 
 constexpr std::string_view roleName(Role r) noexcept { return kRoleNames[static_cast<std::size_t>(r)]; }
 

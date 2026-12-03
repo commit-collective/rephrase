@@ -1,18 +1,26 @@
-// The audio engine. For now it plays nothing: every output gets silence, and LINE IN is only measured, so the screen
-// can show that audio arrives. A deck on LINE IN is never passed through, or it would be heard twice.
+// The audio engine. LINE IN goes into a ring all the time and is measured for the screen. Takes are cut from the ring
+// and loop: in PHONES, and on MAIN once sent there (engine/Takes.h). A deck on LINE IN is never passed through, or it
+// would be heard twice.
 //
 // It is the audio device's hal::AudioCallback (the CodecGroup calls process() once per period on its real-time
-// thread). The peaks and load figures are atomics the UI reads once per frame. The waveform's columns, the lowest and
-// highest sample of each 10 ms of LINE IN, go to the UI through a lock-free queue. process() never allocates, locks
-// or does I/O.
+// thread). The UI sends it commands through a lock-free queue: a pad, the followed deck's last beat, the settings. It
+// sends back what happened to the takes through another, and their state through a triple buffer. The peaks and
+// load figures are atomics the UI reads once per frame. process() never allocates, locks or does I/O.
+//
+// Time. The deck's beats come with the monotonic clock's time. process() keeps a map from that clock to LINE IN's
+// frames, from when each period wakes: it follows the earliest wake-ups closely and later ones slowly, so a late
+// wake-up hardly moves it. A beat then lands on the frame the input delivers it at, the input's latency later.
 #pragma once
 
 #include "base/rt/SpscQueue.h"
+#include "base/rt/TripleBuffer.h"
+#include "engine/Takes.h"
 #include "hal/Audio.h"
 
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <vector>
 
 namespace engine
 {
@@ -23,12 +31,53 @@ struct WaveColumn
 };
 
 inline constexpr int kWaveColumnsPerSecond = 100;
+inline constexpr double kSlowestBpm = 70.0; // a take of 32 beats fits at this tempo and above
+inline constexpr double kRingMarginSeconds = 4.0;
+inline constexpr double kGraceMs = 60.0; // a pad hit this late after a boundary still takes it
+
+// From the UI to the audio thread.
+struct TakeCommand
+{
+    enum class Kind : std::uint8_t
+    {
+        Arm,      // slot, buffer, capacity
+        Retro,    // slot, buffer, capacity: the beats that just played
+        Cancel,   // slot
+        Main,     // slot: to MAIN or off it at the next line
+        Clear,    // slot
+        Grid,     // the followed deck
+        Settings, // length, grid, offset
+    };
+    Kind kind = Kind::Grid;
+    int slot = 0;
+    float* buffer = nullptr;
+    std::uint32_t capacity = 0; // frames
+    // Grid: whether the deck plays and beats, its last beat (when, place in the bar and in the track), tempo, loop.
+    bool valid = false;
+    std::int64_t beatNs = 0;
+    int barBeat = 0;
+    std::uint32_t trackBeat = 0;
+    double bpm = 0;
+    std::uint32_t loopBeats = 0, loopFirst = 0;
+    // Settings.
+    int lengthBeats = 4, gridBeats = 4;
+    double offsetMs = 0;
+};
+
+struct TakesSnapshot
+{
+    std::array<TakeInfo, kTakes> takes {};
+};
 
 class Engine final : public hal::AudioCallback
 {
 public:
-    // The device's input channels that carry LINE IN left and right (-1 = none). Set before start. [message]
+    // The device's channels: LINE IN left and right, MAIN and PHONES left and right (-1 = none). Set before start.
+    // [message]
     void setLineIn(int left, int right) noexcept;
+    void setOutputs(int mainLeft, int mainRight, int phonesLeft, int phonesRight) noexcept;
+    // The input's latency and the round trip (input and output), in frames, as the device reports them. [message]
+    void setLatency(int inputFrames, int roundTripFrames) noexcept;
     bool hasLineIn() const noexcept { return lineIn_[0] >= 0; }
 
     // hal::AudioCallback
@@ -42,8 +91,20 @@ public:
     // The next column of LINE IN's waveform, oldest first. False when none is waiting. [UI]
     bool popWaveColumn(WaveColumn& out) noexcept { return wave_.pop(out); }
 
+    // The takes. [UI]
+    double rate() const noexcept { return sampleRate_; }
+    std::uint32_t takeCapacity() const noexcept; // frames a take's buffer holds: 32 beats at kSlowestBpm
+    bool send(const TakeCommand& c) noexcept { return commands_.push(c); }
+    bool popTakeEvent(TakeEvent& out) noexcept { return events_.pop(out); }
+    const TakesSnapshot& takes() const noexcept { return snapshot_.read(); }
+
 private:
+    void command(const TakeCommand& c, std::uint64_t now) noexcept;
+    double frameAt(std::int64_t ns) const noexcept;
+
     std::array<int, 2> lineIn_ {-1, -1};
+    std::array<int, 4> outputs_ {-1, -1, -1, -1}; // MAIN L, R, PHONES L, R
+    int inputLatency_ = 0, roundTrip_ = 0;
     double sampleRate_ = 44100.0;
     int waveFrames_ = 441; // frames in one column
     int waveFilled_ = 0;   // frames already in column_
@@ -51,5 +112,15 @@ private:
     base::rt::SpscQueue<WaveColumn, 256> wave_; // 2.5 s of columns. The UI takes them every frame
     std::array<std::atomic<float>, 2> peaks_ {};
     std::atomic<float> loadAvg_ {0}, loadMax_ {0};
+
+    std::vector<float> ringStorage_; // sized in prepare(), never again
+    CaptureRing ring_;
+    TakeBank bank_;
+    TakeSettings settings_;
+    base::rt::SpscQueue<TakeCommand, 64> commands_;
+    base::rt::SpscQueue<TakeEvent, 64> events_;
+    base::rt::TripleBuffer<TakesSnapshot> snapshot_;
+    bool clockSet_ = false;
+    double clockNs_ = 0; // the monotonic time of frame 0
 };
 } // namespace engine

@@ -1,5 +1,6 @@
 #include "engine/Engine.h"
 
+#include "base/os/Memory.h"
 #include "base/os/Time.h"
 
 #include <algorithm>
@@ -14,11 +15,32 @@ void raise(std::atomic<float>& peak, float value) noexcept
     if (value > peak.load(std::memory_order_relaxed))
         peak.store(value, std::memory_order_relaxed);
 }
+
+// How the frame clock follows the wake-ups: an earlier one pulls it half way, a later one a little.
+constexpr double kEarlierPull = 0.5, kLaterPull = 0.002;
+constexpr double kClockJumpNs = 50e6; // further than this (an xrun, a stall): start again from this period
 } // namespace
 
 void Engine::setLineIn(int left, int right) noexcept
 {
     lineIn_ = {left, right < 0 ? left : right};
+}
+
+void Engine::setOutputs(int mainLeft, int mainRight, int phonesLeft, int phonesRight) noexcept
+{
+    outputs_ = {mainLeft, mainRight, phonesLeft, phonesRight};
+}
+
+void Engine::setLatency(int inputFrames, int roundTripFrames) noexcept
+{
+    inputLatency_ = std::max(0, inputFrames);
+    roundTrip_ = std::max(0, roundTripFrames);
+}
+
+std::uint32_t Engine::takeCapacity() const noexcept
+{
+    return static_cast<std::uint32_t>(std::ceil(kLongestTake * framesPerBeat(kSlowestBpm, sampleRate_))) +
+           kSeamFrames;
 }
 
 void Engine::prepare(const hal::AudioFormat& format)
@@ -27,6 +49,51 @@ void Engine::prepare(const hal::AudioFormat& format)
     waveFrames_ = std::max(1, static_cast<int>(sampleRate_ / kWaveColumnsPerSecond + 0.5));
     waveFilled_ = 0;
     column_ = {};
+    // The ring: a take of 32 beats at the slowest tempo, and some seconds more, so a take can be cut after the fact.
+    const auto frames = static_cast<std::size_t>(takeCapacity() + kRingMarginSeconds * sampleRate_);
+    ringStorage_.assign(2 * frames, 0.0f);
+    base::os::prefault(ringStorage_.data(), ringStorage_.size() * sizeof(float));
+    ring_.attach(ringStorage_.data(), frames);
+    settings_.rate = sampleRate_;
+    settings_.roundTripFrames = roundTrip_;
+    settings_.graceFrames = static_cast<int>(kGraceMs * sampleRate_ / 1000.0);
+    bank_.setSettings(settings_);
+    clockSet_ = false;
+}
+
+double Engine::frameAt(std::int64_t ns) const noexcept
+{
+    return (static_cast<double>(ns) - clockNs_) * sampleRate_ * 1e-9;
+}
+
+void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
+{
+    using K = TakeCommand::Kind;
+    switch (c.kind)
+    {
+    case K::Arm: (void) bank_.arm(c.slot, c.buffer, c.capacity, now); break;
+    case K::Retro: (void) bank_.retro(c.slot, c.buffer, c.capacity, ring_); break;
+    case K::Cancel: bank_.cancel(c.slot); break;
+    case K::Main: bank_.toggleMain(c.slot); break;
+    case K::Clear: bank_.clear(c.slot); break;
+    case K::Grid:
+    {
+        Grid g;
+        g.framesPerBeat = framesPerBeat(c.bpm, sampleRate_);
+        g.valid = c.valid && clockSet_ && g.framesPerBeat > 0 && c.barBeat >= 1 && c.barBeat <= 4;
+        g.anchor = {frameAt(c.beatNs) + inputLatency_, c.barBeat, c.trackBeat};
+        g.loopBeats = c.loopBeats;
+        g.loopFirst = c.loopFirst;
+        bank_.setGrid(g);
+        break;
+    }
+    case K::Settings:
+        settings_.lengthBeats = std::clamp(c.lengthBeats, 1, kLongestTake);
+        settings_.gridBeats = std::clamp(c.gridBeats, 1, 16);
+        settings_.offsetFrames = static_cast<int>(std::lround(c.offsetMs * sampleRate_ / 1000.0));
+        bank_.setSettings(settings_);
+        break;
+    }
 }
 
 void Engine::process(const hal::AudioIO& io) noexcept
@@ -39,6 +106,19 @@ void Engine::process(const hal::AudioIO& io) noexcept
         if (ch >= 0 && ch < static_cast<int>(io.inputs.size()))
             in[c] = io.inputs[static_cast<std::size_t>(ch)];
     }
+    // The frame clock: this period's first frame was read when it woke.
+    const std::uint64_t first = ring_.written();
+    if (io.wakeNs != 0)
+    {
+        const double at = static_cast<double>(io.wakeNs) - static_cast<double>(first) * 1e9 / sampleRate_;
+        if (! clockSet_ || std::fabs(at - clockNs_) > kClockJumpNs)
+            clockNs_ = at;
+        else
+            clockNs_ += (at < clockNs_ ? kEarlierPull : kLaterPull) * (at - clockNs_);
+        clockSet_ = true;
+    }
+    ring_.write(in[0], in[1], static_cast<std::size_t>(std::max(io.frames, 0)));
+
     if (in[0] != nullptr || in[1] != nullptr)
     {
         // The period in runs that end where a column ends. Each run widens the column's range and the meter's peak.
@@ -73,9 +153,25 @@ void Engine::process(const hal::AudioIO& io) noexcept
             if (in[c] != nullptr)
                 raise(peaks_[c], peak[c]);
     }
-    for (float* out : io.outputs) // the callback writes every sample: silence everywhere
+
+    for (float* out : io.outputs) // the callback writes every sample: silence, then the takes on top
         if (out != nullptr)
             std::fill(out, out + io.frames, 0.0f);
+    std::array<float*, 4> out {};
+    for (std::size_t k = 0; k < out.size(); ++k)
+        if (outputs_[k] >= 0 && outputs_[k] < static_cast<int>(io.outputs.size()))
+            out[k] = io.outputs[static_cast<std::size_t>(outputs_[k])];
+
+    for (TakeCommand c; commands_.pop(c);)
+        command(c, first);
+    bank_.process(ring_, first, io.frames, out[0], out[1], out[2], out[3]);
+    for (TakeEvent e; bank_.popEvent(e);)
+        (void) events_.push(e); // full only when the UI stalls
+    auto& s = snapshot_.write();
+    for (int i = 0; i < kTakes; ++i)
+        s.takes[static_cast<std::size_t>(i)] = bank_.info(i);
+    snapshot_.publish();
+
     if (io.frames > 0)
     {
         const auto load = static_cast<float>(static_cast<double>(base::os::monotonicNs() - t0) * 1e-9 * sampleRate_ /

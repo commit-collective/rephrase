@@ -2,9 +2,9 @@
 //
 //   1. the settings (command line, <PREFIX>_<KEY> variables, <data>/<name>.conf) and the platform (hal::createPlatform:
 //      the SP-16's i.MX6 board)
-//   2. the engine on the codecs (silence out, LINE IN measured), the panel, the strip, MIDI, Pro DJ Link, the display
+//   2. the engine on the codecs (LINE IN kept and measured, the takes out), the panel, the strip, MIDI, Pro DJ Link, the display
 //   3. every frame: control and strip events → the home screen, its model → the screen's DrawList → the renderer
-//      (GLES2, or the software fallback), the lamps (off)
+//      (GLES2, or the software fallback), the lamps
 //   4. quit on SHIFT + BACK or SIGTERM / SIGINT (the boot menu stops apps that way): exit code 0
 //      brings the boot menu back. POWER: the boot menu's standby handoff (exit code 76: the menu switches the unit off)
 #include "app/Gui.h"
@@ -26,6 +26,8 @@
 #include "surface/LampRules.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -161,8 +163,8 @@ int run(hal::PlatformSettings settings)
         request.periodFrames = static_cast<int>(getNumber(settings, "audio_period", 256));
         request.periods = static_cast<int>(getNumber(settings, "audio_periods", 3));
         // Every stream of the codec group by default (−1), as freesp16 opens them: MAIN, OUT 3-8, PHONES and the
-        // analog filter's send. LINE IN and the filter's return. The engine sends silence everywhere and only
-        // measures LINE IN. audio_outputs=10 / audio_inputs=0 open fewer.
+        // analog filter's send. LINE IN and the filter's return. The engine plays the takes on MAIN and PHONES and
+        // silence elsewhere. audio_outputs=10 / audio_inputs=0 open fewer.
         request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", -1));
         request.outputChannels = static_cast<int>(getNumber(settings, "audio_outputs", -1));
         auto opened = platform.audio().open(request);
@@ -178,6 +180,20 @@ int run(hal::PlatformSettings settings)
                     right = static_cast<int>(i);
             }
             engine.setLineIn(left, right);
+            const auto outputs = opened.value()->outputs();
+            std::array<int, 4> out {-1, -1, -1, -1};
+            static constexpr const char* kOut[] = {"MAIN L", "MAIN R", "PHONES L", "PHONES R"};
+            for (std::size_t i = 0; i < outputs.size(); ++i)
+                for (std::size_t k = 0; k < out.size(); ++k)
+                    if (outputs[i].name == kOut[k])
+                        out[k] = static_cast<int>(i);
+            engine.setOutputs(out[0], out[1], out[2], out[3]);
+            // A take plays ahead by the round trip, so what leaves the unit is in time with the deck.
+            const auto st = opened.value()->stats();
+            engine.setLatency(static_cast<int>(st.inputLatencyFrames),
+                              static_cast<int>(st.inputLatencyFrames + st.outputLatencyFrames));
+            APP_LOG_INFO("audio", "AUDIO latency in %lld frames, out %lld frames",
+                         static_cast<long long>(st.inputLatencyFrames), static_cast<long long>(st.outputLatencyFrames));
         }
         if (! opened)
             APP_LOG_WARN("audio", "AUDIO unavailable: %s (%s)", opened.error().message.c_str(),
@@ -205,7 +221,7 @@ int run(hal::PlatformSettings settings)
 
     if (auto* panel = platform.panel())
     {
-        const auto r = panel->start(nullptr); // no engine takes pad hits yet
+        const auto r = panel->start(nullptr); // the pads reach the takes through the frame loop
         APP_LOG_INFO("input", "INPUT panel %s%s", r ? "ok" : "FAILED ", r ? "" : r.error().message.c_str());
     }
     if (auto* strip = platform.strip())
@@ -241,7 +257,11 @@ int run(hal::PlatformSettings settings)
     }
 
     gui::home::HomeScreen screen;
-    Home home(engine, link.get());
+    TakeDefaults takeDefaults;
+    takeDefaults.lengthBeats = static_cast<int>(getNumber(settings, "take_length", takeDefaults.lengthBeats));
+    takeDefaults.gridBeats = static_cast<int>(getNumber(settings, "take_grid", takeDefaults.gridBeats));
+    takeDefaults.offsetMs = static_cast<int>(std::lround(getNumber(settings, "take_offset_ms", 0)));
+    Home home(engine, link.get(), takeDefaults);
     Gui gui;
     std::unique_ptr<hal::RenderSurface> surface;
     if (auto* display = platform.display())

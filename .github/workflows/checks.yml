@@ -1,4 +1,4 @@
-name: CI
+name: checks
 
 on:
   push:
@@ -11,10 +11,10 @@ permissions:
 
 jobs:
   unit:
-    name: Build for the SP-16 (i.MX6, armel)
+    name: Build for the unit (i.MX6, armel)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: docker/setup-buildx-action@v3
       - name: Toolchain image (cached)
         uses: docker/build-push-action@v6
@@ -25,7 +25,7 @@ jobs:
           cache-from: type=gha,scope=toolchain
           cache-to: type=gha,mode=max,scope=toolchain
       - run: scripts/build-unit.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: rephrase
           path: out/rephrase

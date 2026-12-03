@@ -1,5 +1,3 @@
-// Adapted from follow_loop() in runtime/prolink.c of djs1000-mods, Copyright (c) 2026 The djs1000-mods authors,
-// MIT OR Apache-2.0, used here under the MIT licence (licenses/djs1000-mods-MIT.txt).
 #include "link/LoopTracker.h"
 
 namespace prolink

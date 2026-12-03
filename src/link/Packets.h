@@ -1,8 +1,8 @@
 // The Pro DJ Link packets rephrase reads and sends, as plain data: no sockets, no clock, so they are tested on the
 // host (tests/link_test.cpp).
 //
-// The layouts are those of Deep Symmetry's public analysis of the protocol (djl-analysis), as Deckbench and the
-// djs1000-mods link client use them. Every packet starts with the magic "Qspt1WmJOL" and its type at 0x0a.
+// The layouts are those of Deep Symmetry's public analysis of the protocol (djl-analysis), as Deckbench uses
+// them. Every packet starts with the magic "Qspt1WmJOL" and its type at 0x0a.
 //
 //   UDP 50000  keep-alive (type 0x06, 0x36 bytes): the name at 0x0c, the device number at 0x24, the MAC at 0x26, the
 //              address at 0x2c, the devices it knows at 0x30, the kind at 0x34. Every device, every 1.5 to 2 s

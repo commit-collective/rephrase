@@ -1,9 +1,6 @@
 // Finds a player's loop from the beat in the track its statuses give, for the players that do not say where their
 // loop is (all but the CDJ-3000).
 //
-// Adapted from follow_loop() in runtime/prolink.c of djs1000-mods, Copyright (c) 2026 The djs1000-mods authors,
-// MIT OR Apache-2.0, used here under the MIT licence (licenses/djs1000-mods-MIT.txt).
-//
 // A playing player's beat only goes up, but in a loop it goes back to the loop's first beat each time round. Going back
 // by 3, 7, 15 or 31 beats (a loop of 4, 8, 16 or 32) is taken as a loop at once. Any other length, 2 beats too since a
 // jog turned back goes back by one, needs two rounds over the same beats. A loop whose end is just after a beat shows

@@ -76,9 +76,7 @@ starting point for apps on the SP-16 and DJS-1000, with its history. Its platfor
 there and from [freesp16](https://github.com/freesp16). Thanks to their authors.
 
 What rephrase knows of Pro DJ Link comes from Deep Symmetry's public analysis of the protocol, as
-[Deckbench](https://github.com/commit-collective/deckbench) and
-[djs1000-mods](https://github.com/commit-collective/djs1000-mods) use it. Its loop finder is adapted from the
-djs1000-mods link client, under the MIT licence ([its notice](licenses/djs1000-mods-MIT.txt)).
+[Deckbench](https://github.com/commit-collective/deckbench) uses it.
 
 rephrase is free software under the **GNU Affero General Public License v3.0 only** (AGPL-3.0-only,
 [LICENSE](LICENSE)), the licence of the code it is built from.

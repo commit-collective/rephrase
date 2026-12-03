@@ -53,10 +53,17 @@ void TakeBank::setTransport(Transport t) noexcept
 
 void TakeBank::play() noexcept
 {
-    if (transport_ == Transport::Stopped)
-        setTransport(grid_.valid ? Transport::Starting : Transport::Playing);
-    else
-        setTransport(Transport::Stopped); // PLAY again pauses at once: for synced takes the same as STOP
+    if (transport_ != Transport::Stopped)
+    {
+        setTransport(Transport::Stopped); // PLAY again pauses at once, the same as STOP
+        return;
+    }
+    startFrom_ = static_cast<double>(now_) + settings_.roundTripFrames; // the next period's first place
+    startPacket_ = master_.packetNs;
+    for (auto& t : takes_)
+        if (t.state == TakeState::Playing && t.toMain && ! t.clearing)
+            launch(t, startFrom_);
+    setTransport(master_.valid ? Transport::Starting : Transport::Playing);
 }
 
 void TakeBank::stop() noexcept
@@ -64,18 +71,51 @@ void TakeBank::stop() noexcept
     setTransport(Transport::Stopped);
 }
 
+double TakeBank::nextBar(double frame, std::int64_t packetNs) const noexcept
+{
+    if (! master_.valid)
+        return frame;
+    Grid m = master_;
+    m.loopBeats = m.loopFirst = 0; // the bars, whatever the master loops
+    // An anchor already there when asked is a beat gone by: the same packet sent again, its frame estimated a little
+    // later, is not a bar to come.
+    const bool gone = packetNs != 0 && m.packetNs == packetNs;
+    const auto b = nextStart(m, gone ? std::max(frame, m.anchor.frame + m.framesPerBeat * 0.5) : frame, 4);
+    return b ? b->frame : frame;
+}
+
+void TakeBank::launch(Take& t, double from) noexcept
+{
+    t.launch = true;
+    t.launchFrom = from;
+    t.launchPacket = master_.packetNs;
+}
+
+float TakeBank::startBeats() const noexcept
+{
+    if (transport_ != Transport::Starting || master_.framesPerBeat <= 0)
+        return -1;
+    const double at = static_cast<double>(now_) + settings_.roundTripFrames;
+    return static_cast<float>(std::max(0.0, (nextBar(startFrom_, startPacket_) - at) / master_.framesPerBeat));
+}
+
 void TakeBank::setGrid(const Grid& g) noexcept
+{
+    if (g.valid && ! grid_.valid)
+        playingSince_ = g.anchor.frame;
+    grid_ = g;
+}
+
+void TakeBank::setMasterGrid(const Grid& g) noexcept
 {
     // A new bar: the packet of another downbeat, more than a quarter of a beat from the last one. The same packet
     // sent again is not one: its arrival time says so, where the frame clock's latest estimate could have moved.
-    const bool timed = g.packetNs != 0 && grid_.packetNs != 0 && g.framesPerBeat > 0;
-    const double apartBeats = timed ? std::fabs(static_cast<double>(g.packetNs - grid_.packetNs)) * 1e-9 * settings_.rate /
-                                          g.framesPerBeat
-                                    : std::fabs(g.anchor.frame - grid_.anchor.frame) /
+    const bool timed = g.packetNs != 0 && master_.packetNs != 0 && g.framesPerBeat > 0;
+    const double apartBeats = timed ? std::fabs(static_cast<double>(g.packetNs - master_.packetNs)) * 1e-9 *
+                                          settings_.rate / g.framesPerBeat
+                                    : std::fabs(g.anchor.frame - master_.anchor.frame) /
                                           (g.framesPerBeat > 0 ? g.framesPerBeat : 1.0);
-    const bool newBar = g.valid && g.anchor.barBeat == 1 && (! grid_.valid || apartBeats > 0.25);
-    if (g.valid && ! grid_.valid)
-        playingSince_ = g.anchor.frame;
+    const bool newBar = g.valid && g.anchor.barBeat == 1 && (! master_.valid || apartBeats > 0.25);
     // A move needs two bars in a row that agree: the beats stopping, or a bar missed, starts over.
     const bool missed = newBar && lastBar_ >= 0 && g.anchor.frame - lastBar_ > g.framesPerBeat * 4.5;
     if (! g.valid || missed)
@@ -83,9 +123,7 @@ void TakeBank::setGrid(const Grid& g) noexcept
             t.moveSeen = false;
     if (! g.valid)
         lastBar_ = -1;
-    grid_ = g;
-    if (transport_ == Transport::Starting && (newBar || ! g.valid))
-        setTransport(Transport::Playing); // on the bar, or at once when the beats stop
+    master_ = g;
     if (! newBar)
         return;
     lastBar_ = g.anchor.frame;
@@ -93,12 +131,13 @@ void TakeBank::setGrid(const Grid& g) noexcept
     for (std::size_t i = 0; i < takes_.size(); ++i)
     {
         auto& t = takes_[i];
-        if (t.state != TakeState::Playing || t.clearing || t.length == 0)
+        if (t.state != TakeState::Playing || t.clearing || t.launch || t.length == 0)
             continue;
+        // Launched on a bar: a bar of the master falls on a bar of the take, the one nearest to where it plays
         const auto n = static_cast<std::int64_t>(t.length);
         const double near = static_cast<double>(mod(cut - t.origin, n)) / t.framesPerBeat;
-        const int beat = takeBeatOf(g.anchor, t.start, t.beats, near);
-        const std::int64_t target = cut - std::llround(beat * t.framesPerBeat);
+        const auto beat = t.beats <= 4 ? 0 : mod(std::llround(near / 4.0) * 4, t.beats);
+        const std::int64_t target = cut - std::llround(static_cast<double>(beat) * t.framesPerBeat);
         std::int64_t delta = mod(target - t.origin, n);
         if (delta > n / 2)
             delta -= n;
@@ -153,8 +192,35 @@ void TakeBank::toggleMain(int slot) noexcept
     auto& t = takes_[index(slot)];
     if (t.state != TakeState::Playing || t.clearing)
         return;
-    t.pending = ! t.pending;
-    t.untilSwitch = -1;
+    const double here = static_cast<double>(now_) + settings_.roundTripFrames;
+    if (t.pending) // undone
+    {
+        if (t.toMain) // the cue's launch, unless PLAY waits to launch it
+        {
+            t.launch = transport_ == Transport::Starting;
+            t.launchFrom = startFrom_;
+            t.launchPacket = startPacket_;
+        }
+        t.pending = false;
+        t.untilSwitch = -1;
+    }
+    else if (t.toMain) // off air: cued again from its top on the next bar
+    {
+        t.pending = true;
+        launch(t, here);
+    }
+    else if (transport_ == Transport::Playing) // to MAIN in its phase, on its next line
+    {
+        t.pending = true;
+        t.untilSwitch = -1;
+    }
+    else // stopped, it waits for PLAY. Starting, it launches with the others
+    {
+        t.toMain = true;
+        push(TakeEvent::Kind::OnAir, slot, 1);
+        if (transport_ == Transport::Starting)
+            launch(t, startFrom_);
+    }
 }
 
 void TakeBank::clear(int slot) noexcept
@@ -274,6 +340,8 @@ void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept
     t.jumpLeft = 0;
     t.untilSwitch = -1;
     t.moveSeen = false;
+    t.launched = false; // cued: silent until it launches
+    launch(t, static_cast<double>(now_) + settings_.roundTripFrames);
     push(TakeEvent::Kind::Finished, slot, t.beats);
 }
 
@@ -285,7 +353,7 @@ std::int64_t TakeBank::framesToNextLine(const Take& t, std::uint64_t outFrame) c
     std::int64_t first = -1;
     for (int k = 0; k < t.beats; ++k)
     {
-        if ((t.start.barBeat - 1 + k) % cycle != 0)
+        if (k % cycle != 0) // launched on a bar: its first beat is on one
             continue;
         const std::int64_t line = std::llround(k * t.framesPerBeat);
         if (first < 0)
@@ -302,11 +370,34 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     const auto n = static_cast<std::int64_t>(t.length);
     const auto base = static_cast<std::int64_t>(first) + settings_.roundTripFrames;
     std::int64_t p = mod(base - t.origin, n), q = mod(base - t.oldOrigin, n);
-    if (t.pending && t.untilSwitch < 0)
+    const bool toLine = t.pending && ! t.toMain; // to MAIN on its line. Off it goes with the launch
+    if (toLine && t.untilSwitch < 0)
         t.untilSwitch = framesToNextLine(t, first);
+    const std::int64_t launchAt = t.launch ? std::llround(nextBar(t.launchFrom, t.launchPacket)) : 0;
     const float* buf = t.buffer;
     for (int i = 0; i < frames; ++i)
     {
+        const std::int64_t f = base + i;
+        bool launched = false;
+        if (t.launch && f >= launchAt)
+        {
+            if (t.phones > 0 || t.main > 0) // heard: a short crossfade into the top
+            {
+                if (t.jumpLeft == 0)
+                    t.oldOrigin = t.origin;
+                t.jumpLeft = kJumpFrames;
+                q = mod(f - t.oldOrigin, n);
+            }
+            t.origin = launchAt + settings_.offsetFrames;
+            p = mod(f - t.origin, n);
+            t.launch = false;
+            t.launched = launched = true;
+            if (t.pending && t.toMain) // the cue: off air from here
+            {
+                t.toMain = t.pending = false;
+                push(TakeEvent::Kind::OnAir, slot, 0);
+            }
+        }
         float l = buf[2 * p], r = buf[2 * p + 1];
         if (t.jumpLeft > 0)
         {
@@ -315,17 +406,26 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             r = r * (1 - w) + buf[2 * q + 1] * w;
             --t.jumpLeft;
         }
-        if (t.pending && t.untilSwitch-- == 0)
+        if (toLine && t.pending && t.untilSwitch-- == 0)
         {
             t.toMain = ! t.toMain;
             t.pending = false;
             t.untilSwitch = -1;
             push(TakeEvent::Kind::OnAir, slot, t.toMain ? 1 : 0);
         }
-        // Stopped, a take on air is silent everywhere. One held off air still plays in the headphones, to prepare it.
-        const bool silent = t.clearing || (t.toMain && transport_ != Transport::Playing);
-        t.phones = toward(t.phones, silent ? 0.0f : 1.0f);
-        t.main = toward(t.main, t.clearing || ! t.toMain || transport_ != Transport::Playing ? 0.0f : 1.0f);
+        // Stopped, a take on air is silent everywhere. A cued one plays in the headphones once launched.
+        const bool live = transport_ == Transport::Playing ||
+                          (transport_ == Transport::Starting && static_cast<double>(f) >= startAt_);
+        const bool off = t.clearing || ! t.launched;
+        const float phones = off || (t.toMain && ! live) ? 0.0f : 1.0f;
+        const float main = off || ! t.toMain || ! live ? 0.0f : 1.0f;
+        if (launched && t.phones == 0 && t.main == 0) // from silence: on the bar at once
+        {
+            t.phones = phones;
+            t.main = main;
+        }
+        t.phones = toward(t.phones, phones);
+        t.main = toward(t.main, main);
         if (phonesL != nullptr)
             phonesL[i] += l * t.phones;
         if (phonesR != nullptr)
@@ -348,6 +448,7 @@ void TakeBank::process(const CaptureRing& ring, std::uint64_t first, int frames,
 {
     const std::uint64_t end = first + static_cast<std::uint64_t>(std::max(frames, 0));
     now_ = end;
+    startAt_ = transport_ == Transport::Starting ? nextBar(startFrom_, startPacket_) : 0;
     for (std::size_t i = 0; i < takes_.size(); ++i)
     {
         auto& t = takes_[i];
@@ -368,6 +469,8 @@ void TakeBank::process(const CaptureRing& ring, std::uint64_t first, int frames,
         else if (t.state == TakeState::Playing)
             render(t, slot, first, frames, mainL, mainR, phonesL, phonesR);
     }
+    if (transport_ == Transport::Starting && static_cast<double>(end) + settings_.roundTripFrames >= startAt_)
+        setTransport(Transport::Playing);
 }
 
 TakeInfo TakeBank::info(int slot) const noexcept
@@ -393,6 +496,12 @@ TakeInfo TakeBank::info(int slot) const noexcept
     case TakeState::Playing:
         i.onMain = t.toMain;
         i.pending = t.pending;
+        if (t.launch && master_.framesPerBeat > 0)
+            i.launchBeats = static_cast<float>(std::max(
+                0.0, (nextBar(t.launchFrom, t.launchPacket) - static_cast<double>(now_) - settings_.roundTripFrames) /
+                         master_.framesPerBeat));
+        else if (t.launch)
+            i.launchBeats = 0;
         i.progress = static_cast<float>(
             static_cast<double>(mod(static_cast<std::int64_t>(now_) + settings_.roundTripFrames - t.origin,
                                     static_cast<std::int64_t>(t.length))) /

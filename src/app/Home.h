@@ -2,16 +2,18 @@
 // ballistics, quitting, and the lamps. UI thread.
 //
 //   SELECT (turn)    the player to follow: AUTO (the tempo master), then each player on the link by number
-//   a pad            empty: arm a take, which starts on the deck's next boundary. Armed or recording: cancel it.
-//                    Playing: send it to MAIN at its next line, or take it off. Again before the line: undone
+//   a pad            empty: arm a take, which starts on the input deck's next boundary. Once whole it is cued: it
+//                    launches in the headphones from its top on the master's next bar. Armed or recording: cancel it.
+//                    Cued: send it to MAIN at its next line, in its phase (at once while stopped). On air: take it
+//                    off, cued again from its top on the master's next bar. Again before then: undone
 //   SHIFT + a pad    empty: a retro take of the beats that just played. Holding a take: clear it
 //   KNOB 1           INPUT: the deck the input follows, 1 to 4. Fires input.select for the MIDI mapping
 //   KNOB 2           a take's length when the deck has no loop: 1, 2, 4, 8, 16 or 32 beats
 //   KNOB 3           the boundaries: every beat, 2 beats, the bar, 2 bars or 4 bars
 //   KNOB 4           where takes are cut, in ms (SHIFT: 10 ms a step), later when positive
-//   PLAY             start on the followed deck's next bar (at once without beats), always synced, never MASTER.
-//                    Again: stop at once
-//   STOP             stop: takes on air are silent, takes held off air still play in the headphones
+//   PLAY             launch the takes on air from their top on the master's next bar (at once without its beats),
+//                    always synced, never MASTER. Again: stop at once
+//   STOP             stop: takes on air are silent, cued takes still play in the headphones
 //   SHIFT + BACK     quit to the boot menu. POWER (handled by Main) is the boot menu's standby
 //
 // Pad lamps: off empty, white blinking armed, red recording, cyan in the headphones, green on air. A change waiting
@@ -37,7 +39,8 @@ struct TakeEvent;
 namespace prolink
 {
 class Link;
-}
+struct Player;
+} // namespace prolink
 
 namespace app
 {
@@ -95,7 +98,7 @@ private:
     bool shift_ = false, quit_ = false;
     std::vector<Action> actions_;
 
-    // The followed deck's last beat, as the link thread heard it.
+    // A deck's last beat, as the link thread heard it.
     struct Beats
     {
         bool valid = false;
@@ -106,8 +109,14 @@ private:
         std::uint32_t loopBeats = 0, loopFirst = 0;
         bool operator== (const Beats&) const noexcept = default;
     };
-    Beats beats_, sent_;
-    bool sentOnce_ = false;
+    static Beats beatsOf(const prolink::Player& p, double nowMs);
+    Beats beats_, masterBeats_; // the input deck's and the master's
+    struct Sent
+    {
+        Beats beats;
+        bool once = false;
+    };
+    Sent sentInput_, sentMaster_;
     std::array<std::vector<float>, 16> buffers_; // a take's frames, made the first time its pad is used
     std::array<bool, 16> hitsToLog_ {};          // a take just finished: log where its hits fall
 };

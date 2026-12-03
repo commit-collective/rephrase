@@ -140,11 +140,21 @@ struct Bench
     std::uint64_t at = 0;
     double deckZero = 10000; // the frame of beat 1 (barBeat 1) of the track
     bool playing = true;
-    bool resend = false; // each packet comes twice, the second with its frame estimated 0.4 beat later
+    bool resend = false; // each downbeat's packet comes twice, the second with its frame estimated 0.4 beat later
     std::vector<float> mainL, phonesL;
-    engine::Grid resent(const engine::Grid& g)
+    // The deck is the input and the master. With masterShift, the master is another deck in sync, its bars that many
+    // beats later.
+    int masterShift = 0;
+    void send(const engine::Grid& g)
     {
         bank.setGrid(g);
+        auto m = g;
+        m.anchor.barBeat = (g.anchor.barBeat - 1 + 4 - masterShift) % 4 + 1;
+        bank.setMasterGrid(m);
+    }
+    engine::Grid resent(const engine::Grid& g)
+    {
+        send(g);
         auto again = g;
         again.anchor.frame += 0.4 * kFpb;
         return again;
@@ -181,7 +191,7 @@ struct Bench
         g.anchor.barBeat = static_cast<int>(static_cast<long>(beat) % 4) + 1;
         g.anchor.trackBeat = static_cast<std::uint32_t>(beat) + 1;
         g.packetNs = static_cast<std::int64_t>(g.anchor.frame * 1e9 / 44100.0) + 1;
-        bank.setGrid(resend ? resent(g) : g);
+        send(resend && g.anchor.barBeat == 1 ? resent(g) : g);
         bank.process(ring, at, periodFrames, ml.data(), mr.data(), pl.data(), pr.data());
         mainL.insert(mainL.end(), ml.begin(), ml.end());
         phonesL.insert(phonesL.end(), pl.begin(), pl.end());
@@ -223,10 +233,12 @@ void armAndLoop()
     const float* t = b.bank.frames(0);
     CHECK(near(t[0], 1.0f) && near(t[2 * 22050], 0.5f) && near(t[2 * 44100], 0.5f));
     CHECK(t[2 * 1] == 0.0f && t[2 * 22049] == 0.0f);
-    // It plays in the headphones only, in time with the deck: each downbeat of the deck is a downbeat of the take.
+    // Cued: it launches in the headphones only, from its top on the next bar, in time with the deck.
+    CHECK(near(b.bank.info(0).launchBeats, 4, 0.1));
     b.runUntil(10000 + 20 * 22050 + 2000);
     const auto downbeat = static_cast<std::size_t>(10000 + 16 * 22050);
-    CHECK(near(b.phonesL[downbeat], 1.0f, 1e-3) && near(b.phonesL[downbeat - 22050], 0.5f, 1e-3));
+    CHECK(near(b.phonesL[downbeat], 1.0f, 1e-3) && near(b.phonesL[downbeat + 22050], 0.5f, 1e-3));
+    CHECK(b.phonesL[downbeat - 22050] == 0.0f);
     CHECK(b.phonesL[downbeat + 1] == 0.0f);
     CHECK(b.mainL[downbeat] == 0.0f);
     CHECK(b.events().empty()); // in line: no move
@@ -370,14 +382,14 @@ void staysThroughBadPackets()
     g.valid = true;
     g.framesPerBeat = Bench::kFpb;
     g.anchor = {10000 + 8 * 22050 + 3, 1, 10}; // beat 9 of the track, counted as 10
-    b.bank.setGrid(g);
+    b.send(g);
     b.bank.process(b.ring, b.at, 0, nullptr, nullptr, nullptr, nullptr);
     for (int bar = 3; bar <= 8; ++bar)
     {
         b.runUntil(static_cast<std::uint64_t>(10000 + 4 * bar * 22050 - 600));
         g.anchor = {10000 + 4.0 * bar * 22050 + (bar % 2 == 0 ? 265 : -265), 1,
                     static_cast<std::uint32_t>(4 * bar + 1)};
-        b.bank.setGrid(g);
+        b.send(g);
         b.bank.process(b.ring, b.at, 0, nullptr, nullptr, nullptr, nullptr);
     }
     for (const auto& e : b.events())
@@ -457,6 +469,37 @@ void transport()
     CHECK(ev.size() >= 3 && ev[0].kind == engine::TakeEvent::Kind::Transport && ev[2].value == 2);
 }
 
+// Cut on the input deck's bar, launched on the master's: a master whose bars fall on the input's beat 3.
+void playsOnTheMastersBars()
+{
+    Bench b;
+    b.masterShift = 2;
+    b.runUntil(10000 + 3 * 22050);
+    b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+    b.runUntil(10000 + 8.5 * 22050);
+    const float* t = b.bank.frames(0);
+    CHECK(b.bank.info(0).state == engine::TakeState::Playing && near(t[0], 1.0f)); // cut on the input's bar at 4
+    CHECK(near(b.bank.info(0).launchBeats, 1.5, 0.1));                             // the master's bar at 10
+    b.runUntil(10000 + 12.5 * 22050);
+    const auto bar = static_cast<std::size_t>(10000 + 10 * 22050);
+    CHECK(b.phonesL[bar - 22050] == 0.0f && near(b.phonesL[bar], 1.0f, 1e-3) && near(b.phonesL[bar + 22050], 0.5f, 1e-3));
+    // On air in its phase, at its next line: the master's bar at 14
+    b.bank.toggleMain(0);
+    b.runUntil(10000 + 15.5 * 22050);
+    CHECK(b.bank.info(0).onMain && b.mainL[bar + 3 * 22050] == 0.0f && near(b.mainL[bar + 5 * 22050], 0.5f, 1e-3));
+    // Off air: cued again from its top on the next bar, at 18, and off MAIN then
+    b.events();
+    b.bank.toggleMain(0);
+    CHECK(b.bank.info(0).pending && b.bank.info(0).launchBeats > 2);
+    b.runUntil(10000 + 18.5 * 22050);
+    CHECK(! b.bank.info(0).onMain && ! b.bank.info(0).pending);
+    const auto ev = b.events();
+    CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::OnAir && ev[0].value == 0);
+    const auto next = static_cast<std::size_t>(bar + 8 * 22050);
+    CHECK(near(b.mainL[next - 22050], 0.5f, 1e-3) && b.mainL[next + 22050] == 0.0f);
+    CHECK(near(b.phonesL[next], 1.0f, 1e-3));
+}
+
 // PLAY on the first beat of a bar, while the downbeat's packet comes again with its frame estimated anew: it waits
 // for the next bar all the same.
 void playWaitsForTheNextBar()
@@ -469,7 +512,7 @@ void playWaitsForTheNextBar()
     CHECK(b.bank.transport() == engine::Transport::Starting);
     b.runUntil(10000 + 15.9 * 22050);
     CHECK(b.bank.transport() == engine::Transport::Starting);
-    b.runUntil(10000 + 16.2 * 22050);
+    b.runUntil(10000 + 16.5 * 22050); // the packets put the bar 0.4 beat late
     CHECK(b.bank.transport() == engine::Transport::Playing);
 }
 
@@ -479,7 +522,7 @@ void movesOnlyOnBarsInARow()
     Bench b;
     b.runUntil(10000 + 3 * 22050);
     b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
-    b.runUntil(10000 + 9 * 22050);
+    b.runUntil(10000 + 13 * 22050); // launched on the bar at 12
     b.playing = false;
     b.runUntil(10000 + 14 * 22050);
     b.deckZero += 3000;
@@ -501,7 +544,7 @@ void followsTheBar()
     Bench b;
     b.runUntil(10000 + 3 * 22050);
     b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
-    b.runUntil(10000 + 9 * 22050);
+    b.runUntil(10000 + 13 * 22050); // launched on the bar at 12
     CHECK(b.bank.info(0).state == engine::TakeState::Playing);
     b.events();
     // The deck pauses: the take loops on. It starts again 3000 frames later than where its beats were.
@@ -554,6 +597,7 @@ int main()
     movesOnlyOnBarsInARow();
     transport();
     playWaitsForTheNextBar();
+    playsOnTheMastersBars();
     staysThroughBadPackets();
     for (const int period : {64, 256})
         for (const bool retroTake : {false, true})

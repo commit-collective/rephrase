@@ -259,24 +259,26 @@ void Home::sendSettings()
 }
 
 // The followed deck's last beat to the engine, when it changed.
+// The input deck's beats, where takes are cut, and the master's, where they play.
 void Home::sendGrid()
 {
-    if (sentOnce_ && beats_ == sent_)
-        return;
-    engine::TakeCommand c;
-    c.kind = engine::TakeCommand::Kind::Grid;
-    c.valid = beats_.valid;
-    c.beatNs = static_cast<std::int64_t>(beats_.beatMs * 1e6);
-    c.barBeat = beats_.barBeat;
-    c.trackBeat = beats_.trackBeat;
-    c.bpm = beats_.bpm;
-    c.loopBeats = beats_.loopBeats;
-    c.loopFirst = beats_.loopFirst;
-    if (engine_.send(c))
-    {
-        sent_ = beats_;
-        sentOnce_ = true;
-    }
+    const auto send = [this](engine::TakeCommand::Kind kind, const Beats& b, Sent& sent) {
+        if (sent.once && b == sent.beats)
+            return;
+        engine::TakeCommand c;
+        c.kind = kind;
+        c.valid = b.valid;
+        c.beatNs = static_cast<std::int64_t>(b.beatMs * 1e6);
+        c.barBeat = b.barBeat;
+        c.trackBeat = b.trackBeat;
+        c.bpm = b.bpm;
+        c.loopBeats = b.loopBeats;
+        c.loopFirst = b.loopFirst;
+        if (engine_.send(c))
+            sent = {b, true};
+    };
+    send(engine::TakeCommand::Kind::Grid, beats_, sentInput_);
+    send(engine::TakeCommand::Kind::MasterGrid, masterBeats_, sentMaster_);
 }
 
 // AUTO, then the players on the link by number. A picked player that left stays in the list until another is picked.
@@ -402,7 +404,13 @@ void Home::readLink(double nowMs)
     v.loopBeats = p.loopBeats;
     v.loopFirst = p.loopFirst;
 
-    // Its beats count while it plays a track and the last one is recent (two beats and a little).
+    beats_ = beatsOf(p, nowMs);
+    masterBeats_ = beatsOf(s.link.players[static_cast<std::size_t>(master)], nowMs);
+}
+
+// A player's beats count while it plays a track and the last one is recent (two beats and a little).
+Home::Beats Home::beatsOf(const prolink::Player& p, double nowMs)
+{
     Beats b;
     const double beatMs = p.tempo > 0 ? 60000.0 / p.tempo : 0;
     b.valid = p.present && p.hasTrack && p.playing && p.tempo > 0 && p.beatMs > 0 && p.beatBar >= 1 &&
@@ -416,7 +424,7 @@ void Home::readLink(double nowMs)
         b.loopBeats = p.looping ? p.loopBeats : 0;
         b.loopFirst = p.looping ? p.loopFirst : 0;
     }
-    beats_ = b;
+    return b;
 }
 
 void Home::event(const engine::TakeEvent& e)

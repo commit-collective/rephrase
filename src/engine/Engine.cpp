@@ -79,6 +79,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
     case K::Play: bank_.play(); break;
     case K::Stop: bank_.stop(); break;
     case K::Grid:
+    case K::MasterGrid:
     {
         Grid g;
         g.framesPerBeat = framesPerBeat(c.bpm, sampleRate_);
@@ -87,7 +88,10 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         g.loopBeats = c.loopBeats;
         g.loopFirst = c.loopFirst;
         g.packetNs = c.beatNs;
-        bank_.setGrid(g);
+        if (c.kind == K::Grid)
+            bank_.setGrid(g);
+        else
+            bank_.setMasterGrid(g);
         break;
     }
     case K::Settings:

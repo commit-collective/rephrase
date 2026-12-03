@@ -16,17 +16,19 @@ The top right of the screen says **NO CABLE**, **ADDRESS...** while it sets up, 
 `rephrase.conf` leaves the network as it finds it.
 
 Put the deck you want to sample on LINE IN. Its sound is not played through, or it would be heard twice. Each of
-the 16 pads holds a take of it, cut on the followed deck's beats:
+the 16 pads holds a take of it, cut on the input deck's beats. The takes play on the master deck's bars, as a CDJ
+would. rephrase takes the decks to be synced.
 
 | Control | |
 |---|---|
-| an empty pad | arms a take. It starts on the deck's next boundary and blinks white until then |
+| an empty pad | arms a take. It starts on the input deck's next boundary and blinks white until then |
 | the pad again | cancels the take while it waits or records |
 | **SHIFT** + an empty pad | a retro take: the beats that ended on the deck's last boundary, at once |
-| a pad with a take | sends it to MAIN on its next line, or takes it off. Again before the line undoes it |
+| a cued pad | sends the take to MAIN on its next line, in its phase. Stopped, it waits on air for PLAY |
+| a pad on air | takes it off MAIN and cues it again from its top on the master's next bar. Again before then undoes it |
 | **SHIFT** + a pad with a take | clears it |
-| **PLAY** | starts the takes on air on the followed deck's next bar. rephrase is always synced and never takes MASTER. Pressed again it stops at once |
-| **STOP** | stops: the takes on air go silent. Takes held off air still play in the headphones, to prepare them |
+| **PLAY** | launches every take on air from its top on the master's next bar. rephrase is always synced and never takes MASTER. Pressed again it stops at once |
+| **STOP** | stops, the same as PLAY again: the takes on air go silent. Cued takes still play in the headphones, to prepare them |
 | knob 1 | INPUT: the deck that LINE IN follows, 1 to 4. It also fires `input.select` for the MIDI mapping |
 | knob 2 | a take's length when the deck has no loop: 1, 2 or 4 beats, 2, 4 or 8 bars. A deck's loop of 2 to 32 beats sets it |
 | knob 3 | the boundaries: each beat, 2 beats, the bar, 2 bars or 4 bars |
@@ -37,8 +39,9 @@ rephrase starts stopped. The bottom row of the screen shows what each knob does.
 Actions such as `input.select` can send MIDI. The mapping is a text file, `rephrase-data/rephrase/midi-map.txt` on
 the stick. `resources/midi/midi-map.example.txt` shows the format with an input selector that picks a mixer channel.
 
-A new take loops in the headphones only. Its start follows the deck's bars: if the deck pauses it loops on, and when
-the deck plays again it moves back in line at the next bar. It is not stretched, so the screen says **TEMPO** when
+A new take is cued: it launches in the headphones only, from its top on the master's next bar. It follows the
+master's bars from then on: if the master pauses it loops on, and when the master plays again it moves back in line
+at the next bar. It is not stretched, so the screen says **TEMPO** when
 the deck's tempo moves away from the take's. The pads are white blinking while armed, red recording, cyan in the
 headphones and green on air. A change waiting for its line blinks fast in the colour it goes to.
 

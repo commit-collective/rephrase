@@ -45,10 +45,11 @@ struct TakeCommand
         Cancel,   // slot
         Main,     // slot: to MAIN or off it at the next line
         Clear,    // slot
-        Grid,     // the followed deck
+        Grid,     // the input deck: where takes are cut
+        MasterGrid, // the master: where takes play
         Settings, // length, grid, offset
-        Play,     // the transport: on the next bar
-        Stop,     // the transport: MAIN silent
+        Play,     // the transport: launches the takes on air on the master's next bar, or stops
+        Stop,     // the transport: the takes on air silent
     };
     Kind kind = Kind::Grid;
     int slot = 0;

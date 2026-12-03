@@ -30,26 +30,25 @@ constexpr float kBadgesLeft = kRight - 3 * kBadgeW - 2 * kBadgeGap;
 constexpr float kKnobsY = 232;
 float knobX(int knob) { return kLeft + std::round(800.0f * static_cast<float>(knob - 1) / 6.0f); }
 
-// LINE IN: a lane of waveform for each side, its meter beside it, the meter's scale under the right one.
+// LINE IN: one lane of waveform mirrored on its centre line, L above and R below, and one meter beside it with L and R
+// flush inside it, its scale under it.
 constexpr float kRuleY = 252, kCaptionY = 272;
-constexpr float kLaneTop = 292, kLaneH = 56, kLaneGap = 10;
+constexpr float kLaneTop = 292, kLaneH = 122;
 constexpr float kColumnW = 1;   // one pixel of the screen
 constexpr int kWaveShown = 250; // the last 2.5 s
 constexpr float kWaveLeft = kLeft + 30, kWaveRight = kWaveLeft + kColumnW * kWaveShown;
-constexpr float kBarLeft = kWaveRight + 20, kBarRight = 465, kBarH = 18;
+constexpr float kBarLeft = kWaveRight + 20, kBarRight = 465, kBarH = 24; // both sides, half each
 constexpr float kReadoutRight = 515;
 
 // The takes: the pads as they lie, pad 1 at the bottom left.
 constexpr float kTakesLeft = 540, kTakesTop = 288, kCellGap = 4;
 constexpr float kCellW = (kRight - kTakesLeft - 3 * kCellGap) / 4, kCellH = 32;
-constexpr float kScaleY = kLaneTop + kLaneH + kLaneGap + kLaneH * 0.5f + kBarH * 0.5f + 16;
+constexpr float kScaleY = kLaneTop + kLaneH * 0.5f + kBarH * 0.5f + 16;
 
 // The meter's range, and where amber and red start.
 constexpr float kFloorDb = -60, kWarnDb = -6, kClipDb = -1;
 constexpr float kClipLinear = 0.891f; // -1 dBFS
 constexpr float kScaleMarks[] = {-60, -48, -36, -24, -12, 0};
-
-float laneTop(int ch) { return kLaneTop + static_cast<float>(ch) * (kLaneH + kLaneGap); }
 
 float xOf(float db)
 {
@@ -62,24 +61,32 @@ std::uint32_t zoneColour(const tk::Palette& p, float db)
     return db >= kClipDb ? p.danger : db >= kWarnDb ? p.warn : p.text;
 }
 
-void bar(DrawList& dl, const tk::Palette& p, float top, const Level& level)
+// One side's half of the meter, `h` high from `top`.
+void barHalf(DrawList& dl, const tk::Palette& p, float top, float h, const Level& level)
 {
-    dl.fill({kBarLeft, top, kBarRight - kBarLeft, kBarH}, p.unlit);
     if (level.db > kFloorDb)
     {
         // White up to -6 dB, amber up to -1 dB, red above.
         const float x = xOf(level.db), xWarn = xOf(kWarnDb), xClip = xOf(kClipDb);
-        dl.fill({kBarLeft, top, std::min(x, xWarn) - kBarLeft, kBarH}, p.text);
+        dl.fill({kBarLeft, top, std::min(x, xWarn) - kBarLeft, h}, p.text);
         if (x > xWarn)
-            dl.fill({xWarn, top, std::min(x, xClip) - xWarn, kBarH}, p.warn);
+            dl.fill({xWarn, top, std::min(x, xClip) - xWarn, h}, p.warn);
         if (x > xClip)
-            dl.fill({xClip, top, x - xClip, kBarH}, p.danger);
+            dl.fill({xClip, top, x - xClip, h}, p.danger);
     }
     if (level.peakDb > kFloorDb)
     {
         const float x = std::min(xOf(level.peakDb), kBarRight - tk::borderFocus);
-        dl.fill({x, top, static_cast<float>(tk::borderFocus), kBarH}, zoneColour(p, level.peakDb));
+        dl.fill({x, top, static_cast<float>(tk::borderFocus), h}, zoneColour(p, level.peakDb));
     }
+}
+
+// The meter: one bar, L in its upper half and R in its lower half, flush.
+void bar(DrawList& dl, const tk::Palette& p, float top, const std::array<Level, 2>& levels)
+{
+    dl.fill({kBarLeft, top, kBarRight - kBarLeft, kBarH}, p.unlit);
+    barHalf(dl, p, top, kBarH * 0.5f, levels[0]);
+    barHalf(dl, p, top + kBarH * 0.5f, kBarH * 0.5f, levels[1]);
 }
 
 void readout(DrawList& dl, const tk::Palette& p, float centreY, float db)
@@ -92,26 +99,25 @@ void readout(DrawList& dl, const tk::Palette& p, float centreY, float db)
     dl.text(kReadoutRight, centreY, Align::Right, TextStyleId::ValueS, db >= kWarnDb ? zoneColour(p, db) : p.text, text);
 }
 
-// One side's last 2.5 seconds, oldest on the left: a column of one pixel from the lowest sample to the highest, at
-// least a pixel high, so silence is a line. Red where it reaches -1 dBFS.
-void lane(DrawList& dl, const tk::Palette& p, float top, const Wave& wave, int ch)
+// The last 2.5 seconds, oldest on the left, mirrored on the centre line: each column of one pixel rises with L's
+// loudest sample and falls with R's, so silence is a line. Red where a side reaches -1 dBFS.
+void lane(DrawList& dl, const tk::Palette& p, const Wave& wave)
 {
-    dl.fill({kWaveLeft, top, kWaveRight - kWaveLeft, kLaneH}, p.unlit);
-    const float mid = top + kLaneH * 0.5f, half = kLaneH * 0.5f;
-    const auto& columns = wave.columns[static_cast<std::size_t>(ch)];
+    dl.fill({kWaveLeft, kLaneTop, kWaveRight - kWaveLeft, kLaneH}, p.unlit);
+    const float mid = kLaneTop + kLaneH * 0.5f, half = kLaneH * 0.5f;
     for (int i = 0; i < kWaveShown; ++i)
     {
-        const auto& c = columns[static_cast<std::size_t>((wave.next + kWaveColumns - kWaveShown + i) % kWaveColumns)];
-        const float hi = std::clamp(c.hi, -1.0f, 1.0f), lo = std::clamp(c.lo, -1.0f, 1.0f);
-        float y0 = mid - std::max(hi, lo) * half, y1 = mid - lo * half;
-        if (y1 - y0 < kColumnW)
+        const auto at = static_cast<std::size_t>((wave.next + kWaveColumns - kWaveShown + i) % kWaveColumns);
+        float peak[2];
+        for (std::size_t ch = 0; ch < 2; ++ch)
         {
-            const float centre = (y0 + y1) * 0.5f;
-            y0 = centre - kColumnW * 0.5f;
-            y1 = centre + kColumnW * 0.5f;
+            const auto& c = wave.columns[ch][at];
+            peak[ch] = std::min(1.0f, std::max(std::fabs(c.hi), std::fabs(c.lo)));
         }
-        const bool clip = std::max(hi, -lo) >= kClipLinear;
-        dl.fill({kWaveLeft + static_cast<float>(i) * kColumnW, y0, kColumnW, y1 - y0}, clip ? p.danger : p.text);
+        const float x = kWaveLeft + static_cast<float>(i) * kColumnW;
+        const float up = std::max(peak[0] * half, kColumnW * 0.5f), down = std::max(peak[1] * half, kColumnW * 0.5f);
+        dl.fill({x, mid - up, kColumnW, up}, peak[0] >= kClipLinear ? p.danger : p.text);
+        dl.fill({x, mid, kColumnW, down}, peak[1] >= kClipLinear ? p.danger : p.text);
     }
 }
 
@@ -327,17 +333,13 @@ void lineIn(DrawList& dl, const HomeView& view, const tk::Palette& p)
     }
     dl.text(kWaveRight, kCaptionY, Align::Right, TextStyleId::Caption, p.muted, "LAST 2.5 S");
     dl.text(kReadoutRight, kCaptionY, Align::Right, TextStyleId::Caption, p.muted, "DBFS");
-    static constexpr const char* kSides[] = {"L", "R"};
-    for (int ch = 0; ch < 2; ++ch)
-    {
-        const float top = laneTop(ch), mid = top + kLaneH * 0.5f;
-        const auto& level = view.lineInLevel[static_cast<std::size_t>(ch)];
-        dl.text(kLeft, mid, Align::Left, TextStyleId::Label, p.muted, kSides[ch]);
-        lane(dl, p, top, view.wave, ch);
-        bar(dl, p, mid - kBarH * 0.5f, level);
-        readout(dl, p, mid, level.peakDb);
-    }
-    const float tickTop = laneTop(1) + kLaneH * 0.5f + kBarH * 0.5f + tk::space[1];
+    const float mid = kLaneTop + kLaneH * 0.5f;
+    dl.text(kLeft, mid - kLaneH * 0.25f, Align::Left, TextStyleId::Label, p.muted, "L");
+    dl.text(kLeft, mid + kLaneH * 0.25f, Align::Left, TextStyleId::Label, p.muted, "R");
+    lane(dl, p, view.wave);
+    bar(dl, p, mid - kBarH * 0.5f, view.lineInLevel);
+    readout(dl, p, mid, std::max(view.lineInLevel[0].peakDb, view.lineInLevel[1].peakDb));
+    const float tickTop = mid + kBarH * 0.5f + tk::space[1];
     for (const float mark : kScaleMarks)
     {
         const float x = xOf(mark);

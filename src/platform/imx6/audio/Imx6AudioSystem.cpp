@@ -1,6 +1,7 @@
 // The unit's audio device (see Imx6AudioSystem.h).
 #include "platform/imx6/audio/Imx6AudioSystem.h"
 
+#include "base/Log.h"
 #include "platform/imx6/io/CodecMap.h"
 #include "platform/imx6/Settings.h"
 
@@ -40,6 +41,14 @@ Imx6AudioSystem::Imx6AudioSystem(const base::threads::ThreadMap& map, const hal:
     codec_.phonesGain = gainSetting(settings, "phones_gain");
     if (const auto m = setting(settings, "audio_map"); ! djs && ! m.empty())
         mapNote_ = io::parseTdmMap(m, codec_.map) ? "audio_map " + m : "audio_map " + m + " IGNORED (bad syntax)";
+    if (djs)
+    {
+        const auto output2 = setting(settings, "output2", "master");
+        if (output2 != "master" && output2 != "thru")
+            APP_LOG_WARN("audio", "output2=%s is neither master nor thru: takes master", output2.c_str());
+        output2_ = std::make_unique<DjsOutput2>(output2 != "thru");
+        codec_.output2 = output2_.get();
+    }
     if (! djs && settingBool(settings, "filter_board", true))
     {
         loop_ = std::make_unique<Imx6AnalogLoop>();

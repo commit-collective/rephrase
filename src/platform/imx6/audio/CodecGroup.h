@@ -26,6 +26,7 @@
 namespace platform::imx6
 {
 class Imx6AnalogLoop;
+class DjsOutput2;
 
 struct CodecOptions
 {
@@ -40,6 +41,7 @@ struct CodecOptions
     boards::TdmMap map = boards::kTdmMap;
     float mainGain = 0.5f, phonesGain = 0.5f;
     Imx6AnalogLoop* loop = nullptr; // the filter board's controls (may be null)
+    DjsOutput2* output2 = nullptr;  // the DJS-1000's OUTPUT 2 switch, set once the streams run (may be null)
 };
 
 class CodecGroup final : public hal::AudioDevice

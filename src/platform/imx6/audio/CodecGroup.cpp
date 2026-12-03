@@ -4,6 +4,7 @@
 #include "base/os/Time.h"
 #include "base/threads/Spawn.h"
 #include "platform/imx6/audio/AnalogLoop.h"
+#include "platform/imx6/audio/Output2.h"
 #include "platform/imx6/io/CodecMap.h"
 
 #include <alsa/asoundlib.h>
@@ -219,6 +220,8 @@ base::Result<void> CodecGroup::start(hal::AudioCallback& callback)
     if (! t)
         return base::Result<void>::failure("The audio thread cannot start", t.error().detail);
     thread_ = std::move(t.value());
+    if (options_.output2 != nullptr)
+        options_.output2->apply(); // on this thread, with the streams running
     return {};
 }
 

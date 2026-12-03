@@ -12,6 +12,7 @@ app_module(platform
         audio/AnalogLoop.cpp
         audio/CodecGroup.cpp
         audio/Imx6AudioSystem.cpp
+        audio/Output2.cpp
         display/EglSurface.cpp
         display/Imx6Display.cpp
         midi/Imx6MidiSystem.cpp

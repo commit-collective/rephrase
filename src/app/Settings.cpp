@@ -135,6 +135,7 @@ const char* usage() noexcept
            "  audio_period=<frames> 256 (default)\n"
            "  audio_outputs=<n>     output channels to open (default all, 12 on SP-16 or 4 on DJS-1000)\n"
            "  audio_inputs=<n>      input channels to open (default all, 4 on SP-16 or 2 on DJS-1000)\n"
+           "  output2=master|thru   DJS-1000: OUTPUT 2 plays MAIN (default) or LINE IN passed through\n"
            "  midi=0                no MIDI ports\n"
            "  link=0                not on Pro DJ Link\n"
            "  link_interface=<if>   the network of Pro DJ Link (default eth0)\n"

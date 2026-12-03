@@ -92,20 +92,25 @@ bool DjsOutput2::write(int fd, int line, unsigned char level, const char* what) 
 
 void DjsOutput2::apply() noexcept
 {
+    static constexpr const char* kNames[] = {"master", "thru", "keep"};
+    APP_LOG_INFO("audio", "OUTPUT2 mode %s", kNames[static_cast<int>(mode_)]);
     logLevels("as found");
+    if (mode_ == Mode::Keep)
+        return;
+    const bool master = mode_ == Mode::Master;
     const int fd = ::open(gpioPath_.c_str(), O_WRONLY | O_CLOEXEC);
     if (fd < 0)
     {
         APP_LOG_WARN("audio", "OUTPUT2 cannot open %s: %s", gpioPath_.c_str(), std::strerror(errno));
         return;
     }
-    if (write(fd, kMuteLine, 0, "mute"))
+    if (write(fd, kMuteLine, 1, "mute"))
     {
         sleepMs(50);
-        const bool selected = write(fd, kSelectLine, master_ ? 1 : 0, master_ ? "select MASTER" : "select INPUT THRU");
+        const bool selected = write(fd, kSelectLine, master ? 1 : 0, master ? "select MASTER" : "select INPUT THRU");
         sleepMs(500);
         if (selected)
-            (void) write(fd, kMuteLine, 1, "unmute");
+            (void) write(fd, kMuteLine, 0, "unmute");
     }
     ::close(fd);
     logLevels("after");

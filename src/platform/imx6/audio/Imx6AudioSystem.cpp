@@ -49,15 +49,11 @@ Imx6AudioSystem::Imx6AudioSystem(const base::threads::ThreadMap& map, const hal:
             APP_LOG_WARN("audio", "output2=%s is not master, thru or keep: takes master", output2.c_str());
             output2 = "master";
         }
-        APP_LOG_INFO("audio", "OUTPUT2 mode %s%s", output2.c_str(),
-                     output2 == "keep" ? ": lines 127 and 133 left as found" : "");
-        if (output2 == "keep")
-            DjsOutput2::logLevels("as found");
-        else
-        {
-            output2_ = std::make_unique<DjsOutput2>(output2 == "master");
-            codec_.output2 = output2_.get();
-        }
+        // Logged when audio starts (DjsOutput2::apply), once the log file is open.
+        output2_ = std::make_unique<DjsOutput2>(output2 == "keep"   ? DjsOutput2::Mode::Keep
+                                                : output2 == "thru" ? DjsOutput2::Mode::Thru
+                                                                    : DjsOutput2::Mode::Master);
+        codec_.output2 = output2_.get();
     }
     if (! djs && settingBool(settings, "filter_board", true))
     {

@@ -25,9 +25,17 @@ the 16 pads holds a take of it, cut on the followed deck's beats:
 | **SHIFT** + an empty pad | a retro take: the beats that ended on the deck's last boundary, at once |
 | a pad with a take | sends it to MAIN on its next line, or takes it off. Again before the line undoes it |
 | **SHIFT** + a pad with a take | clears it |
-| knob 1 | a take's length when the deck has no loop: 1, 2 or 4 beats, 2, 4 or 8 bars. A deck's loop of 2 to 32 beats sets it |
-| knob 2 | the boundaries: each beat, 2 beats, the bar, 2 bars or 4 bars |
-| knob 3 | where takes are cut, in ms, later when positive (**SHIFT**: 10 ms a step). It makes up for the delay between the link and the audio |
+| **PLAY** | starts what rephrase sends to MAIN on the followed deck's next bar. rephrase is always synced and never takes MASTER |
+| **STOP** | silences what rephrase sends to MAIN. The pads still play takes in the headphones |
+| knob 1 | INPUT: the deck that LINE IN follows, 1 to 4. It also fires `input.select` for the MIDI mapping |
+| knob 2 | a take's length when the deck has no loop: 1, 2 or 4 beats, 2, 4 or 8 bars. A deck's loop of 2 to 32 beats sets it |
+| knob 3 | the boundaries: each beat, 2 beats, the bar, 2 bars or 4 bars |
+| knob 4 | where takes are cut, in ms, later when positive (**SHIFT**: 10 ms a step). It makes up for the delay between the link and the audio |
+
+rephrase starts stopped. The bottom row of the screen shows what each knob does.
+
+Actions such as `input.select` can send MIDI. The mapping is a text file, `rephrase-data/rephrase/midi-map.txt` on
+the stick. `resources/midi/midi-map.example.txt` shows the format with an input selector that picks a mixer channel.
 
 A new take loops in the headphones only. Its start follows the deck's bars: if the deck pauses it loops on, and when
 the deck plays again it moves back in line at the next bar. It is not stretched, so the screen says **TEMPO** when

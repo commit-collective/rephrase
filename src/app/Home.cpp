@@ -190,10 +190,15 @@ void Home::turn(int knob, int steps)
 {
     auto& t = view_.takes;
     if (knob == 1)
+    {
+        selectInput(steps);
+        return;
+    }
+    if (knob == 2)
         t.lengthBeats = step(kLengths, t.lengthBeats, steps);
-    else if (knob == 2)
-        t.gridBeats = step(kGrids, t.gridBeats, steps);
     else if (knob == 3)
+        t.gridBeats = step(kGrids, t.gridBeats, steps);
+    else if (knob == 4)
         t.offsetMs = std::clamp(t.offsetMs + steps * (shift_ ? 10 : 1), -kMaxOffsetMs, kMaxOffsetMs);
     else
         return;
@@ -223,12 +228,22 @@ void Home::fillEncoders()
     const auto& t = view_.takes;
     auto& e = view_.encoders;
     char text[24];
+    if (picked_ == 0)
+    {
+        if (view_.link.followed != 0)
+            std::snprintf(text, sizeof text, "AUTO %d", view_.link.followed);
+        else
+            std::snprintf(text, sizeof text, "AUTO");
+    }
+    else
+        std::snprintf(text, sizeof text, "DECK %d", picked_);
+    e[0] = {"INPUT", text, picked_ == 0};
     if (t.loopBeats != 0)
         std::snprintf(text, sizeof text, "LOOP %d", t.loopBeats);
-    e[0] = {"LENGTH", t.loopBeats != 0 ? text : beatsName(t.lengthBeats), false};
-    e[1] = {"GRID", beatsName(t.gridBeats), false};
+    e[1] = {"LENGTH", t.loopBeats != 0 ? text : beatsName(t.lengthBeats), false};
+    e[2] = {"GRID", beatsName(t.gridBeats), false};
     std::snprintf(text, sizeof text, "%+d MS", t.offsetMs);
-    e[2] = {"OFFSET", text, t.offsetMs == 0};
+    e[3] = {"OFFSET", text, t.offsetMs == 0};
 }
 
 void Home::sendSettings()
@@ -284,7 +299,30 @@ void Home::pick(int steps)
         choices[static_cast<std::size_t>(count++)] = picked_;
     while (choices[static_cast<std::size_t>(at)] != picked_)
         ++at;
-    picked_ = choices[static_cast<std::size_t>(std::clamp(at + steps, 0, count - 1))];
+    setInput(choices[static_cast<std::size_t>(std::clamp(at + steps, 0, count - 1))]);
+}
+
+// KNOB 1: the deck the input follows, 1 to 4. The first turn from AUTO takes the deck AUTO follows.
+void Home::selectInput(int steps)
+{
+    if (picked_ >= 1 && picked_ <= 4)
+        setInput(std::clamp(picked_ + steps, 1, 4));
+    else
+        setInput(view_.link.followed >= 1 && view_.link.followed <= 4 ? view_.link.followed : 1);
+}
+
+// The deck the input follows (0: AUTO). A deck of 1 to 4 fires input.select for the MIDI mapping.
+void Home::setInput(int number)
+{
+    if (number == picked_)
+        return;
+    picked_ = number;
+    if (number == 0)
+        APP_LOG_INFO("takes", "INPUT follows the tempo master");
+    else
+        APP_LOG_INFO("takes", "INPUT deck %d", number);
+    if (number >= 1 && number <= 4)
+        actions_.push_back({"input.select", number});
     readLink(lastFrameMs_);
 }
 

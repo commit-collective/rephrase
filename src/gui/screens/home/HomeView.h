@@ -108,10 +108,10 @@ struct TakesView
     std::array<TakeCell, 16> cells {}; // pad 1 first
     int focus = -1;          // the armed or recording take, else -1
     float deckTempo = 0;     // the followed deck's
-    int lengthBeats = 4;     // KNOB 1: a take's length when the deck has no loop
+    int lengthBeats = 4;     // KNOB 2: a take's length when the deck has no loop
     int loopBeats = 0;       // the deck's loop when a take takes its length, else 0
-    int gridBeats = 4;       // KNOB 2: the boundaries
-    int offsetMs = 0;        // KNOB 3: where takes are cut
+    int gridBeats = 4;       // KNOB 3: the boundaries
+    int offsetMs = 0;        // KNOB 4: where takes are cut
 };
 
 // rephrase's own transport, a synced CDJ's: PLAY starts on the master's next bar.

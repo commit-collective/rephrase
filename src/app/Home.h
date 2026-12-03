@@ -5,9 +5,10 @@
 //   a pad            empty: arm a take, which starts on the deck's next boundary. Armed or recording: cancel it.
 //                    Playing: send it to MAIN at its next line, or take it off. Again before the line: undone
 //   SHIFT + a pad    empty: a retro take of the beats that just played. Holding a take: clear it
-//   KNOB 1           a take's length when the deck has no loop: 1, 2, 4, 8, 16 or 32 beats
-//   KNOB 2           the boundaries: every beat, 2 beats, the bar, 2 bars or 4 bars
-//   KNOB 3           where takes are cut, in ms (SHIFT: 10 ms a step), later when positive
+//   KNOB 1           INPUT: the deck the input follows, 1 to 4. Fires input.select for the MIDI mapping
+//   KNOB 2           a take's length when the deck has no loop: 1, 2, 4, 8, 16 or 32 beats
+//   KNOB 3           the boundaries: every beat, 2 beats, the bar, 2 bars or 4 bars
+//   KNOB 4           where takes are cut, in ms (SHIFT: 10 ms a step), later when positive
 //   PLAY             start on the followed deck's next bar (at once without beats), always synced, never MASTER
 //   STOP             silence what rephrase sends to MAIN. The pads still cue takes in the headphones
 //   SHIFT + BACK     quit to the boot menu. POWER (handled by Main) is the boot menu's standby
@@ -72,6 +73,8 @@ public:
 
 private:
     void pick(int steps);
+    void selectInput(int steps);
+    void setInput(int number);
     void readLink(double nowMs);
     void pad(int slot);
     void turn(int knob, int steps);

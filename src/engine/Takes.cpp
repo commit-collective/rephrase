@@ -45,7 +45,10 @@ bool TakeBank::popEvent(TakeEvent& out) noexcept
 
 void TakeBank::setGrid(const Grid& g) noexcept
 {
-    const bool newBar = g.valid && g.anchor.barBeat == 1 && (! grid_.valid || g.anchor.frame != grid_.anchor.frame);
+    // A new bar: the packet of another downbeat. The same packet sent again (with the frame clock's latest estimate)
+    // is not one.
+    const bool newBar = g.valid && g.anchor.barBeat == 1 &&
+                        (! grid_.valid || std::fabs(g.anchor.frame - grid_.anchor.frame) > g.framesPerBeat * 0.25);
     if (g.valid && ! grid_.valid)
         playingSince_ = g.anchor.frame;
     grid_ = g;
@@ -65,7 +68,17 @@ void TakeBank::setGrid(const Grid& g) noexcept
         if (delta > n / 2)
             delta -= n;
         if (std::abs(delta) <= kDriftFrames)
+        {
+            t.moveSeen = false;
             continue;
+        }
+        if (! t.moveSeen || std::abs(delta - t.move) > kDriftFrames)
+        {
+            t.moveSeen = true; // moved only when the next bar agrees
+            t.move = delta;
+            continue;
+        }
+        t.moveSeen = false;
         if (t.jumpLeft == 0)
             t.oldOrigin = t.origin;
         t.origin += delta;
@@ -222,6 +235,7 @@ void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept
     t.toMain = t.pending = t.clearing = false;
     t.jumpLeft = 0;
     t.untilSwitch = -1;
+    t.moveSeen = false;
     push(TakeEvent::Kind::Finished, slot, t.beats);
 }
 

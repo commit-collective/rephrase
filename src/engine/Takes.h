@@ -12,8 +12,10 @@
 //   Armed or Recording → Empty (the pad again: cancelled, never heard)
 //   Playing → Empty (cleared: it fades out)
 // A take plays in the headphones from the moment it is whole. Sending it to MAIN, or taking it off, waits for its
-// next line of the grid (a beat, two, or the bar). Each bar of the deck moves its start back in line when it has
-// drifted by more than kDriftFrames, with a short crossfade. While the deck is paused, it loops on its own.
+// next line of the grid (a beat, two, or the bar). It moves back in line with a short crossfade when two bars of the
+// deck in a row find it off by the same amount, more than kDriftFrames. One bar alone moves nothing: a beat packet
+// that comes late, or a beat count that is briefly wrong, would throw it off. While the deck is paused, it loops on
+// its own.
 #pragma once
 
 #include "engine/BeatGrid.h"
@@ -131,6 +133,8 @@ private:
         bool pending = false;
         std::int64_t untilSwitch = -1; // frames until the pending change, -1 until counted
         bool clearing = false;
+        bool moveSeen = false;        // the last bar found it off by `move`
+        std::int64_t move = 0;
     };
 
     static std::size_t index(int slot) noexcept { return static_cast<std::size_t>(slot) % kTakes; }

@@ -126,11 +126,11 @@ void grid()
 }
 
 // A deck at 120 BPM (22050 frames a beat): a click of 1 on each downbeat, 0.5 on the other beats, the packets on the
-// beats. Periods of 256 frames.
+// beats. Periods of 256 frames unless a test picks others.
 struct Bench
 {
     static constexpr double kFpb = 22050;
-    static constexpr int kPeriod = 256;
+    int periodFrames = 256;
     std::vector<float> storage = std::vector<float>(2 * 44100 * 40);
     engine::CaptureRing ring;
     engine::TakeBank bank;
@@ -155,12 +155,13 @@ struct Bench
     }
     void period()
     {
-        float l[kPeriod], r[kPeriod], ml[kPeriod] {}, mr[kPeriod] {}, pl[kPeriod] {}, pr[kPeriod] {};
-        for (int i = 0; i < kPeriod; ++i)
-            l[i] = r[i] = click(at + static_cast<std::uint64_t>(i));
-        ring.write(l, r, kPeriod);
+        const auto n = static_cast<std::size_t>(periodFrames);
+        std::vector<float> l(n), r(n), ml(n), mr(n), pl(n), pr(n);
+        for (std::size_t i = 0; i < n; ++i)
+            l[i] = r[i] = click(at + i);
+        ring.write(l.data(), r.data(), n);
         // The packet of each beat that began by the end of this period.
-        const double beat = std::floor((static_cast<double>(at + kPeriod) - deckZero) / kFpb);
+        const double beat = std::floor((static_cast<double>(at + n) - deckZero) / kFpb);
         engine::Grid g;
         g.valid = playing && beat >= 0;
         g.framesPerBeat = kFpb;
@@ -168,10 +169,10 @@ struct Bench
         g.anchor.barBeat = static_cast<int>(static_cast<long>(beat) % 4) + 1;
         g.anchor.trackBeat = static_cast<std::uint32_t>(beat) + 1;
         bank.setGrid(g);
-        bank.process(ring, at, kPeriod, ml, mr, pl, pr);
-        mainL.insert(mainL.end(), ml, ml + kPeriod);
-        phonesL.insert(phonesL.end(), pl, pl + kPeriod);
-        at += kPeriod;
+        bank.process(ring, at, periodFrames, ml.data(), mr.data(), pl.data(), pr.data());
+        mainL.insert(mainL.end(), ml.begin(), ml.end());
+        phonesL.insert(phonesL.end(), pl.begin(), pl.end());
+        at += n;
     }
     void runUntil(std::uint64_t frame)
     {
@@ -314,6 +315,62 @@ void retro()
     CHECK(b.bank.retro(1, b.take.data(), 44100 * 20, b.ring));
 }
 
+// The first round after a cut sits on the deck's grid at once, armed or retro, with the unit's latencies (in 256
+// frames, out 768) and an offset: the deck's downbeat leaves the outputs a round trip before it reaches LINE IN again,
+// and the next bar finds nothing to move.
+void firstRoundOnTheGrid(int periodFrames, bool retroTake)
+{
+    Bench b;
+    b.periodFrames = periodFrames;
+    engine::TakeSettings s;
+    s.roundTripFrames = 256 + 768;
+    s.offsetFrames = 300;
+    b.bank.setSettings(s);
+    b.runUntil(10000 + 9 * 22050 + 700);
+    if (retroTake)
+        CHECK(b.bank.retro(0, b.take.data(), 44100 * 20, b.ring));
+    else
+        CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+    b.runUntil(10000 + 25 * 22050 + 4000);
+    CHECK(b.bank.info(0).state == engine::TakeState::Playing);
+    // The round trip: an output frame is heard when LINE IN reaches frame + roundTrip. The cut is 300 frames late, so
+    // the take's downbeat click is 300 frames before the end of its round.
+    for (int bar = 5; bar <= 6; ++bar)
+    {
+        const auto heard = static_cast<std::size_t>(10000 + 4 * bar * 22050 - s.roundTripFrames);
+        CHECK(near(b.phonesL[heard], 1.0f, 1e-3) && near(b.phonesL[heard + 22050], 0.5f, 1e-3));
+    }
+    for (const auto& e : b.events())
+        CHECK(e.kind != engine::TakeEvent::Kind::Realigned);
+}
+
+// A deck's packets as they come on the unit: the downbeat that ends a take sent again with a beat count one off, and
+// later downbeats up to 6 ms early or late. The take stays where it was cut: nothing moves.
+void staysThroughBadPackets()
+{
+    Bench b;
+    b.runUntil(10000 + 3 * 22050);
+    b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+    b.runUntil(10000 + 8 * 22050 + 2000);
+    CHECK(b.bank.info(0).state == engine::TakeState::Playing);
+    engine::Grid g;
+    g.valid = true;
+    g.framesPerBeat = Bench::kFpb;
+    g.anchor = {10000 + 8 * 22050 + 3, 1, 10}; // beat 9 of the track, counted as 10
+    b.bank.setGrid(g);
+    b.bank.process(b.ring, b.at, 0, nullptr, nullptr, nullptr, nullptr);
+    for (int bar = 3; bar <= 8; ++bar)
+    {
+        b.runUntil(static_cast<std::uint64_t>(10000 + 4 * bar * 22050 - 600));
+        g.anchor = {10000 + 4.0 * bar * 22050 + (bar % 2 == 0 ? 265 : -265), 1,
+                    static_cast<std::uint32_t>(4 * bar + 1)};
+        b.bank.setGrid(g);
+        b.bank.process(b.ring, b.at, 0, nullptr, nullptr, nullptr, nullptr);
+    }
+    for (const auto& e : b.events())
+        CHECK(e.kind != engine::TakeEvent::Kind::Realigned);
+}
+
 void loopFromTheDeck()
 {
     Bench b;
@@ -354,11 +411,14 @@ void followsTheBar()
     b.runUntil(10000 + 14 * 22050);
     b.deckZero += 3000;
     b.playing = true;
-    b.runUntil(10000 + 21 * 22050);
+    // The first bar after it starts again finds the take off, the second agrees and moves it.
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 19 * 22050));
+    CHECK(b.events().empty());
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 23 * 22050 + 100));
     const auto ev = b.events();
     CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Realigned && near(ev[0].value, 3000, 1));
-    const auto downbeat = static_cast<std::size_t>(b.deckZero + 20 * 22050);
-    CHECK(near(b.phonesL[downbeat], 1.0f, 1e-3) && near(b.phonesL[downbeat - 22050], 0.5f, 1e-3));
+    const auto beat = static_cast<std::size_t>(b.deckZero + 21 * 22050);
+    CHECK(near(b.phonesL[beat], 0.5f, 1e-3) && near(b.phonesL[beat + 22050], 0.5f, 1e-3));
 
     // To MAIN at the next bar, then off it at the bar after the next press.
     b.bank.toggleMain(0);
@@ -393,6 +453,10 @@ int main()
     retro();
     loopFromTheDeck();
     followsTheBar();
+    staysThroughBadPackets();
+    for (const int period : {64, 256})
+        for (const bool retroTake : {false, true})
+            firstRoundOnTheGrid(period, retroTake);
     if (failures != 0)
     {
         std::printf("%d failed\n", failures);

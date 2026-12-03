@@ -22,7 +22,11 @@ constexpr float kFooterRuleY = 438, kEncNameY = 450, kEncValueY = 467;
 constexpr float kTileTop = 60, kTileH = 76, kTileGap = 8, kTilePad = 6, kNumSize = 26;
 constexpr float kTileW = (kRight - kLeft - 4 * kTileGap) / 5;
 float tileX(int i) { return std::round(kLeft + static_cast<float>(i) * (kTileW + kTileGap)); }
-constexpr float kNoteY = 152; // a message for the DJ, under the decks
+// The input deck's title, with a message for the DJ at its right, then the timeline: the input's waveform over the
+// bars, and the takes' clips on rows under it.
+constexpr float kTitleY = 151;
+constexpr float kTimeTop = 166, kTimeWaveH = 46, kClipTop = kTimeTop + kTimeWaveH + 2, kClipH = 10, kClipGap = 1;
+constexpr float kTimeBottom = kClipTop + kTimelineRows * (kClipH + kClipGap) - kClipGap;
 
 // The encoder strip at the bottom, one to a knob's width from the margin: the six knobs sit evenly under the screen.
 float knobX(int knob) { return kLeft + std::round(800.0f * static_cast<float>(knob - 1) / 6.0f); }
@@ -427,6 +431,151 @@ void takes(DrawList& dl, const TakesView& t, const UiContext& ctx)
              kTakesTop + static_cast<float>(row) * (kCellH + kCellGap), ctx);
     }
 }
+// Cut to fit `width`, with an ellipsis, on a code point's boundary.
+std::string fitted(const UiContext& ctx, TextStyleId style, std::string text, float width)
+{
+    if (ctx.measure(style, text) <= width)
+        return text;
+    while (! text.empty())
+    {
+        do
+            text.pop_back();
+        while (! text.empty() && (static_cast<unsigned char>(text.back()) & 0xC0) == 0x80);
+        if (! text.empty() && (static_cast<unsigned char>(text.back()) & 0x80) != 0)
+            text.pop_back(); // the lead byte of the code point just cut
+        if (ctx.measure(style, text + "...") <= width)
+            return text + "...";
+    }
+    return text;
+}
+
+// The input deck and its track, as the drive it is on names it. The note for the DJ at the right.
+void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx)
+{
+    using T = LinkView::Title;
+    const auto& p = ctx.palette;
+    const auto& link = view.link;
+    float right = kRight;
+    if (! view.note.empty())
+    {
+        dl.text(kRight, kTitleY, Align::Right, TextStyleId::Caption, p.warn, view.note);
+        right -= ctx.measure(TextStyleId::Caption, view.note) + tk::space[5];
+    }
+    char text[64];
+    if (link.followed == 0)
+        std::snprintf(text, sizeof text, "NO INPUT DECK");
+    else
+        std::snprintf(text, sizeof text, "DECK %d", link.followed);
+    dl.text(kLeft, kTitleY, Align::Left, TextStyleId::Caption, p.muted, text);
+    const float x = kLeft + ctx.measure(TextStyleId::Caption, "DECK 0") + tk::space[4];
+    if (link.followed == 0)
+        return;
+    if (link.titleState == T::Found)
+    {
+        const std::string title = fitted(ctx, TextStyleId::Label, link.title.empty() ? "UNTITLED" : link.title,
+                                         (right - x) * (link.artist.empty() ? 1.0f : 0.65f));
+        dl.text(x, kTitleY, Align::Left, TextStyleId::Label, p.text, title);
+        if (link.artist.empty())
+            return;
+        const float ax = x + ctx.measure(TextStyleId::Label, title) + tk::space[4];
+        dl.text(ax, kTitleY, Align::Left, TextStyleId::Label, p.muted, fitted(ctx, TextStyleId::Label, link.artist, right - ax));
+        return;
+    }
+    static constexpr const char* kSlots[] = {"", "", "SD", "USB"};
+    const char* slot = link.trackSlot >= 2 && link.trackSlot <= 3 ? kSlots[link.trackSlot] : "DRIVE";
+    if (link.trackId == 0)
+        std::snprintf(text, sizeof text, link.hasTrack ? "A TRACK WITHOUT A REKORDBOX ID" : "NO TRACK");
+    else if (link.titleState == T::Reading)
+        std::snprintf(text, sizeof text, "READING THE TITLE FROM DECK %d %s", link.trackSource, slot);
+    else
+        std::snprintf(text, sizeof text, "TRACK %u ON DECK %d %s", static_cast<unsigned>(link.trackId),
+                      link.trackSource, slot);
+    dl.text(x, kTitleY, Align::Left, TextStyleId::Label, p.muted, text);
+}
+
+// The timeline, as Deckbench draws a deck's strip: every other bar a little lighter, the downbeats in red and the
+// beats in grey, the past dimmer, the input's waveform mirrored on its centre line, and now as a white line with a
+// marker. Under it the takes, a row each: green on air, cyan in the headphones, white while cut.
+void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx)
+{
+    const auto& p = ctx.palette;
+    const auto& t = view.timeline;
+    const float span = t.backBeats + t.aheadBeats, perBeat = kTimelinePx / span;
+    const float nowX = kLeft + static_cast<float>(t.nowPx);
+    const auto xOf = [&](float beats) { return nowX + beats * perBeat; };
+    dl.fill({kLeft, kTimeTop, kTimelinePx, kTimeBottom - kTimeTop}, p.unlit);
+
+    if (t.beats)
+    {
+        // The bars: the first downbeat at or before the left edge, then every 4 beats.
+        float bar = -t.phase - 4.0f * std::ceil((t.backBeats - t.phase) / 4.0f);
+        for (; bar <= t.aheadBeats; bar += 4)
+        {
+            const bool lighter = static_cast<int>(std::lround((bar + t.phase) / 4.0f)) % 2 != 0;
+            const float x0 = std::max(xOf(bar), kLeft), x1 = std::min(xOf(bar + 4), kRight);
+            if (lighter && x1 > x0)
+                dl.fill({x0, kTimeTop, x1 - x0, kTimeBottom - kTimeTop}, ::gui::theme::withOpacity(p.lineStrong, 0.18f));
+            for (int k = 0; k < 4; ++k)
+            {
+                const float x = xOf(bar + static_cast<float>(k));
+                if (x < kLeft || x > kRight - 1)
+                    continue;
+                const float dim = bar + static_cast<float>(k) < 0 ? 0.45f : 1.0f;
+                if (k == 0)
+                    dl.fill({x - 1, kTimeTop, 2, kTimeBottom - kTimeTop}, ::gui::theme::withOpacity(p.danger, dim));
+                else
+                    dl.fill({x, kTimeTop + kTimeWaveH * 0.5f, 1, kTimeWaveH * 0.5f}, ::gui::theme::withOpacity(p.muted, dim));
+            }
+        }
+    }
+
+    const float mid = kTimeTop + kTimeWaveH * 0.5f, half = kTimeWaveH * 0.5f * 0.9f;
+    const std::uint32_t ink = ::gui::theme::withOpacity(p.text, 0.7f);
+    for (int px = 0; px < t.nowPx; ++px)
+    {
+        const float h = std::max(t.past[static_cast<std::size_t>(px)] * half, 0.5f);
+        dl.fill({kLeft + static_cast<float>(px), mid - h, 1, 2 * h}, ink);
+    }
+
+    using K = TimelineView::Clip::Kind;
+    for (int i = 0; i < t.clipCount; ++i)
+    {
+        const auto& c = t.clips[static_cast<std::size_t>(i)];
+        const float x0 = std::max(xOf(c.from), kLeft), x1 = std::min(xOf(c.to), kRight);
+        if (x1 - x0 < 1)
+            continue;
+        const float y = kClipTop + static_cast<float>(c.row) * (kClipH + kClipGap);
+        const std::uint32_t colour = c.kind == K::Plays || c.kind == K::Cut ? (c.onMain ? p.on : p.cue) : p.text;
+        switch (c.kind)
+        {
+        case K::Cut: // where it was cut: its outline, over the waveform it came from
+            dl.stroke({x0, y, x1 - x0, kClipH}, ::gui::theme::withOpacity(colour, 0.7f), 1);
+            dl.fill({x0, kTimeTop, x1 - x0, kTimeWaveH}, ::gui::theme::withOpacity(colour, 0.12f));
+            break;
+        case K::Recording: dl.fill({x0, y, x1 - x0, kClipH}, p.text); break;
+        case K::Coming: dl.stroke({x0, y, x1 - x0, kClipH}, p.text, 1); break;
+        case K::Plays:
+        {
+            const float alpha = c.silent ? 0.35f : 1.0f;
+            dl.fill({x0, y, x1 - x0, kClipH}, ::gui::theme::withOpacity(p.surface, alpha));
+            // Its waveform: each pixel the part of the round it plays there
+            const auto* overview = &view.takes.cells[static_cast<std::size_t>(c.pad - 1)].overview;
+            for (float x = x0; x < x1; x += 1)
+            {
+                const float at = ((x - nowX) / perBeat - c.roundStart) / std::max(c.roundBeats, 0.001f);
+                const auto k = static_cast<std::size_t>(std::clamp(at, 0.0f, 0.999f) * TakeCell::kOverview);
+                const float h = std::max((*overview)[k] * (kClipH * 0.5f - 1), 0.5f);
+                dl.fill({x, y + kClipH * 0.5f - h, 1, 2 * h}, ::gui::theme::withOpacity(colour, alpha));
+            }
+            dl.fill({x0, y, 1, kClipH}, ::gui::theme::withOpacity(colour, alpha)); // the round's start
+            break;
+        }
+        }
+    }
+
+    dl.fill({nowX - 1, kTimeTop, 2, kTimeBottom - kTimeTop}, p.text);
+    dl.fill({nowX - 4, kTimeTop, 8, 3}, p.text);
+}
 } // namespace
 
 void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx) const
@@ -447,8 +596,8 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
     dl.fill({kLeft, kHeaderRuleY, kRight - kLeft, static_cast<float>(tk::borderHairline)}, p.line);
 
     decks(dl, view, ctx);
-    if (! view.note.empty()) // a message for the DJ, until replaced
-        dl.text(kLeft, kNoteY, Align::Left, TextStyleId::Caption, p.warn, view.note);
+    titleRow(dl, view, ctx);
+    timeline(dl, view, ctx);
     lineIn(dl, view, p);
     takes(dl, view.takes, ctx);
 

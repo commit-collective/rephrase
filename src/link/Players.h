@@ -21,6 +21,9 @@ struct Player
     Address address {};
     int state = kNoTrack;
     bool hasTrack = false;
+    // Its track: the rekordbox id (0 for none), the player whose drive has it and the slot (link/Titles.h)
+    std::uint32_t trackId = 0;
+    int trackSource = 0, trackSlot = 0;
     bool playing = false, onAir = false, master = false, sync = false;
     double tempo = 0;   // what it plays at, BPM. 0 when unknown
     double pitch = 0;   // percent

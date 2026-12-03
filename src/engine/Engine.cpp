@@ -177,6 +177,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
     auto& s = snapshot_.write();
     for (int i = 0; i < kTakes; ++i)
         s.takes[static_cast<std::size_t>(i)] = bank_.info(i);
+    s.startBeats = bank_.startBeats();
     snapshot_.publish();
 
     if (io.frames > 0)

@@ -20,6 +20,7 @@
 // for its line blinks fast in the colour it goes to.
 #pragma once
 
+#include "app/Timeline.h"
 #include "gui/screens/home/HomeView.h"
 #include "hal/Controls.h"
 #include "surface/LampRules.h"
@@ -44,18 +45,19 @@ struct Player;
 
 namespace app
 {
-struct TakeDefaults
+struct HomeSettings
 {
     int lengthBeats = 4;
     int gridBeats = 4;
     int offsetMs = 0;
+    int timelineBackBars = 4, timelineAheadBars = 4; // the timeline's span around now
 };
 
 class Home
 {
 public:
     // `link` is null when the app is not on Pro DJ Link.
-    Home(engine::Engine& engine, prolink::Link* link, TakeDefaults defaults);
+    Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults);
 
     void control(const hal::ControlEvent& e, double nowMs);
     void frame(double nowMs); // once per frame: reads the engine and the link into the view, sends the deck's beats
@@ -85,7 +87,9 @@ private:
     void sendSettings();
     void fillEncoders();
     void sendGrid();
-    void readTakes();
+    void readTakes(double nowMs);
+    void readTitle();
+    void overview(int slot, std::uint32_t frames);
     void event(const engine::TakeEvent& e);
     float* buffer(int slot);
 
@@ -119,5 +123,9 @@ private:
     Sent sentInput_, sentMaster_;
     std::array<std::vector<float>, 16> buffers_; // a take's frames, made the first time its pad is used
     std::array<bool, 16> hitsToLog_ {};          // a take just finished: log where its hits fall
+    std::array<bool, 16> overviewDone_ {};       // its overview is drawn from its frames
+    std::array<CutMarks, 16> cuts_ {};           // where each take was cut, for the timeline
+    PeakHistory history_;                        // LINE IN's loudness, for the timeline
+    int backBars_ = 4, aheadBars_ = 4;
 };
 } // namespace app

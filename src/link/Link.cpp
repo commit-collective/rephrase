@@ -175,11 +175,14 @@ base::Result<void> Link::start(const base::threads::ThreadMap& map)
     if (! t)
         return base::Result<void>::failure(t.error().message, t.error().detail);
     thread_ = std::move(t.value());
+    if (auto titles = titles_.start(map); ! titles)
+        APP_LOG_WARN("link", "TITLES unavailable: %s", titles.error().message.c_str());
     return {};
 }
 
 void Link::stop() noexcept
 {
+    titles_.stop();
     if (! thread_.joinable())
         return;
     stop_.signal();

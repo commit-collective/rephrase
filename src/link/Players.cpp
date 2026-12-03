@@ -45,6 +45,9 @@ void Players::status(const Status& s, Address from, double nowMs) noexcept
     p->hasStatus = true;
     p->state = s.state;
     p->hasTrack = s.trackId != 0;
+    p->trackId = s.trackId;
+    p->trackSource = s.source;
+    p->trackSlot = s.slot;
     p->playing = (s.flags & kPlaying) != 0;
     p->onAir = (s.flags & kOnAir) != 0;
     p->master = (s.flags & kMaster) != 0;

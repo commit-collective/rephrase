@@ -1,0 +1,153 @@
+#include "app/Timeline.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace app
+{
+void PeakHistory::push(float peak) noexcept
+{
+    columns_[static_cast<std::size_t>(next_)] = peak;
+    next_ = (next_ + 1) % kColumns;
+    held_ = std::min(held_ + 1, kColumns);
+}
+
+float PeakHistory::loudest(int newer, int older) const noexcept
+{
+    newer = std::max(newer, 0);
+    older = std::min(older, held_ - 1);
+    float m = 0;
+    for (int ago = newer; ago <= older; ++ago)
+        m = std::max(m, columns_[static_cast<std::size_t>((next_ - 1 - ago + 2 * kColumns) % kColumns)]);
+    return m;
+}
+
+namespace
+{
+using gui::home::TakeCell;
+using gui::home::TimelineView;
+using Clip = TimelineView::Clip;
+} // namespace
+
+void fillTimeline(TimelineView& v, const TimelineInput& in)
+{
+    const bool beats = in.master.valid && in.master.bpm > 0 && in.master.barBeat >= 1;
+    const double bpm = beats ? in.master.bpm : 120.0;
+    const double beatMs = 60000.0 / bpm;
+    v.beats = beats;
+    v.backBeats = static_cast<float>(4 * std::max(in.backBars, 1));
+    v.aheadBeats = static_cast<float>(4 * std::max(in.aheadBars, 1));
+    const double span = v.backBeats + v.aheadBeats, perBeat = gui::home::kTimelinePx / span;
+    v.nowPx = static_cast<int>(std::lround(static_cast<double>(v.backBeats) * perBeat));
+    v.phase = 0;
+    if (beats)
+    {
+        const double since = std::max(0.0, (in.nowMs - in.master.beatMs) / beatMs);
+        v.phase = static_cast<float>(std::fmod(in.master.barBeat - 1 + since, 4.0));
+    }
+
+    // The past: each pixel the loudest of the columns it covers.
+    v.past.fill(0);
+    if (in.history != nullptr)
+        for (int px = 0; px < v.nowPx; ++px)
+        {
+            const double olderMs = (v.nowPx - px) / perBeat * beatMs, newerMs = (v.nowPx - px - 1) / perBeat * beatMs;
+            const auto newer = static_cast<int>(std::floor(newerMs / PeakHistory::kColumnMs));
+            const auto older = std::max(newer, static_cast<int>(std::ceil(olderMs / PeakHistory::kColumnMs)) - 1);
+            v.past[static_cast<std::size_t>(px)] = in.history->loudest(newer, older);
+        }
+
+    // The clips, a row for each take shown: what records first, then what is on air, then the cued takes.
+    v.clipCount = 0;
+    if (in.takes == nullptr)
+        return;
+    const auto rank = [](const TakeCell& c) {
+        switch (c.state)
+        {
+        case TakeCell::State::Empty: return 9;
+        case TakeCell::State::Armed: return c.waiting ? 9 : 0;
+        case TakeCell::State::Recording: return 0;
+        case TakeCell::State::Playing: return c.onMain ? 1 : 2;
+        }
+        return 9;
+    };
+    std::vector<int> shown;
+    for (int r = 0; r <= 2 && static_cast<int>(shown.size()) < gui::home::kTimelineRows; ++r)
+        for (int i = 0; i < 16 && static_cast<int>(shown.size()) < gui::home::kTimelineRows; ++i)
+            if (rank(in.takes->cells[static_cast<std::size_t>(i)]) == r)
+                shown.push_back(i);
+
+    const auto toBeats = [&](double ms) { return static_cast<float>((ms - in.nowMs) / beatMs); };
+    const auto add = [&](Clip c) {
+        c.from = std::max(c.from, -v.backBeats);
+        c.to = std::min(c.to, v.aheadBeats);
+        if (c.to > c.from && v.clipCount < TimelineView::kMaxClips)
+            v.clips[static_cast<std::size_t>(v.clipCount++)] = c;
+    };
+    using K = Clip::Kind;
+    for (std::size_t row = 0; row < shown.size(); ++row)
+    {
+        const int i = shown[row];
+        const auto& c = in.takes->cells[static_cast<std::size_t>(i)];
+        const auto& cut = in.cuts[static_cast<std::size_t>(i)];
+        Clip base;
+        base.pad = i + 1;
+        base.row = static_cast<int>(row);
+        base.onMain = c.onMain;
+        const float length = static_cast<float>(c.beats > 0 ? c.beats : in.takes->lengthBeats);
+        switch (c.state)
+        {
+        case TakeCell::State::Empty: break;
+        case TakeCell::State::Armed:
+        {
+            Clip a = base;
+            a.kind = K::Coming;
+            a.from = c.waitBeats;
+            a.to = c.waitBeats + length;
+            add(a);
+            break;
+        }
+        case TakeCell::State::Recording:
+        {
+            Clip r = base;
+            r.kind = K::Recording;
+            r.from = cut.startMs >= 0 ? toBeats(cut.startMs) : -c.progress * length;
+            r.to = 0;
+            add(r);
+            Clip rest = base;
+            rest.kind = K::Coming;
+            rest.from = 0;
+            rest.to = (1 - c.progress) * length;
+            add(rest);
+            break;
+        }
+        case TakeCell::State::Playing:
+        {
+            if (cut.startMs >= 0 && cut.endMs >= 0)
+            {
+                Clip k = base;
+                k.kind = K::Cut;
+                k.from = toBeats(cut.startMs);
+                k.to = toBeats(cut.endMs);
+                add(k);
+            }
+            // Its rounds: from its launch when it waits for one, else from the start of the round it plays
+            float start = c.launchBeats >= 0 ? c.launchBeats : -c.progress * length;
+            const bool silent = c.onMain && in.transport.state == gui::home::TransportView::State::Stopped;
+            for (int n = 0; start < v.aheadBeats && n < 64; ++n, start += length)
+            {
+                Clip p = base;
+                p.kind = K::Plays;
+                p.roundStart = start;
+                p.roundBeats = length;
+                p.from = std::max(start, 0.0f);
+                p.to = start + length;
+                p.silent = silent;
+                add(p);
+            }
+            break;
+        }
+        }
+    }
+}
+} // namespace app

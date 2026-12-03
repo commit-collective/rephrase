@@ -1,0 +1,135 @@
+// The timeline's contents: the master's bars around now, the input's loudness in the past, the takes as clips.
+#include "app/Timeline.h"
+
+#include <cmath>
+#include <cstdio>
+
+namespace
+{
+int failures = 0;
+#define CHECK(x)                                                                                                       \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (! (x))                                                                                                     \
+        {                                                                                                              \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x);                                                   \
+            ++failures;                                                                                                \
+        }                                                                                                              \
+    } while (0)
+
+bool near(double a, double b, double within = 1e-3) { return std::fabs(a - b) <= within; }
+
+using gui::home::TakeCell;
+using Clip = gui::home::TimelineView::Clip;
+
+void history()
+{
+    app::PeakHistory h;
+    CHECK(h.loudest(0, 10) == 0.0f);
+    for (int i = 0; i < 10; ++i)
+        h.push(static_cast<float>(i) / 10); // the newest is 0.9
+    CHECK(near(h.loudest(0, 0), 0.9f) && near(h.loudest(5, 7), 0.4f));
+    CHECK(near(h.loudest(9, 50), 0.0f)); // older than what is held
+}
+
+void barsAndPast()
+{
+    app::PeakHistory h;
+    for (int i = 0; i < 1000; ++i)
+        h.push(i == 899 ? 1.0f : 0.1f); // loud one second ago
+    gui::home::TimelineView v;
+    app::TimelineInput in;
+    in.nowMs = 10000;
+    in.master = {true, 9750, 3, 120}; // beat 3 came a quarter of a second ago: now is beat 3.5 of the bar
+    in.history = &h;
+    app::fillTimeline(v, in);
+    CHECK(v.beats && near(v.phase, 2.5f));
+    CHECK(near(v.backBeats, 16) && near(v.aheadBeats, 16) && v.nowPx == 360);
+    // A second is two beats, 45 pixels before now.
+    CHECK(near(v.past[314], 1.0f) || near(v.past[315], 1.0f));
+    CHECK(near(v.past[200], 0.1f) && near(v.past[340], 0.1f) && near(v.past[359], 0.1f));
+
+    in.backBars = 2;
+    in.aheadBars = 6;
+    in.master.valid = false; // the scale of 120 BPM, no bars
+    app::fillTimeline(v, in);
+    CHECK(! v.beats && v.nowPx == 180 && near(v.phase, 0));
+}
+
+void clips()
+{
+    gui::home::TakesView takes;
+    auto& air = takes.cells[4]; // pad 5: on air, a quarter through its 4 beats
+    air.state = TakeCell::State::Playing;
+    air.onMain = true;
+    air.beats = 4;
+    air.progress = 0.25f;
+    auto& cued = takes.cells[1]; // pad 2: cued, launches in 2 beats
+    cued.state = TakeCell::State::Playing;
+    cued.beats = 8;
+    cued.launchBeats = 2;
+    auto& rec = takes.cells[9]; // pad 10: recording, half of 4 beats
+    rec.state = TakeCell::State::Recording;
+    rec.beats = 4;
+    rec.progress = 0.5f;
+    auto& more = takes.cells[12]; // pad 13: cued, no row left for it
+    more.state = TakeCell::State::Playing;
+    more.beats = 4;
+
+    gui::home::TimelineView v;
+    app::TimelineInput in;
+    in.nowMs = 10000;
+    in.master = {true, 10000, 1, 120};
+    in.takes = &takes;
+    in.transport.state = gui::home::TransportView::State::Playing;
+    in.cuts[4] = {10000 - 6000, 10000 - 4000}; // cut 12 to 8 beats ago
+    app::fillTimeline(v, in);
+
+    int rows[3] = {0, 0, 0}, plays5 = 0, plays2 = 0;
+    for (int k = 0; k < v.clipCount; ++k)
+    {
+        const auto& c = v.clips[static_cast<std::size_t>(k)];
+        CHECK(c.pad != 13);
+        CHECK(c.from >= -16 && c.to <= 16 && c.from < c.to);
+        ++rows[c.row];
+        if (c.pad == 10)
+            CHECK(c.row == 0 && ((c.kind == Clip::Kind::Recording && near(c.from, -2) && near(c.to, 0)) ||
+                                 (c.kind == Clip::Kind::Coming && near(c.from, 0) && near(c.to, 2))));
+        if (c.pad == 5)
+        {
+            CHECK(c.row == 1 && c.onMain && ! c.silent);
+            if (c.kind == Clip::Kind::Cut)
+                CHECK(near(c.from, -12) && near(c.to, -8));
+            else if (c.kind == Clip::Kind::Plays && plays5++ == 0)
+                CHECK(near(c.roundStart, -1) && near(c.from, 0) && near(c.to, 3));
+        }
+        if (c.pad == 2)
+        {
+            CHECK(c.row == 2 && c.kind == Clip::Kind::Plays);
+            if (plays2++ == 0)
+                CHECK(near(c.from, 2) && near(c.to, 10) && near(c.roundBeats, 8));
+        }
+    }
+    CHECK(rows[0] == 2 && plays5 == 5 && plays2 == 2);
+
+    // Stopped, the take on air waits silent.
+    in.transport.state = gui::home::TransportView::State::Stopped;
+    app::fillTimeline(v, in);
+    for (int k = 0; k < v.clipCount; ++k)
+    {
+        const auto& c = v.clips[static_cast<std::size_t>(k)];
+        if (c.kind == Clip::Kind::Plays)
+            CHECK(c.silent == (c.pad == 5));
+    }
+}
+} // namespace
+
+int main()
+{
+    history();
+    barsAndPast();
+    clips();
+    if (failures == 0)
+        std::printf("timeline: all passed\n");
+    return failures == 0 ? 0 : 1;
+}

@@ -285,11 +285,15 @@ int run(hal::PlatformSettings settings)
     }
 
     gui::home::HomeScreen screen;
-    TakeDefaults takeDefaults;
-    takeDefaults.lengthBeats = static_cast<int>(getNumber(settings, "take_length", takeDefaults.lengthBeats));
-    takeDefaults.gridBeats = static_cast<int>(getNumber(settings, "take_grid", takeDefaults.gridBeats));
-    takeDefaults.offsetMs = static_cast<int>(std::lround(getNumber(settings, "take_offset_ms", 0)));
-    Home home(engine, link.get(), takeDefaults);
+    HomeSettings homeSettings;
+    homeSettings.lengthBeats = static_cast<int>(getNumber(settings, "take_length", homeSettings.lengthBeats));
+    homeSettings.gridBeats = static_cast<int>(getNumber(settings, "take_grid", homeSettings.gridBeats));
+    homeSettings.offsetMs = static_cast<int>(std::lround(getNumber(settings, "take_offset_ms", 0)));
+    homeSettings.timelineBackBars =
+        static_cast<int>(getNumber(settings, "timeline_back", homeSettings.timelineBackBars));
+    homeSettings.timelineAheadBars =
+        static_cast<int>(getNumber(settings, "timeline_ahead", homeSettings.timelineAheadBars));
+    Home home(engine, link.get(), homeSettings);
     Gui gui;
     std::unique_ptr<hal::RenderSurface> surface;
     if (auto* display = platform.display())

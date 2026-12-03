@@ -22,6 +22,7 @@
 #include "base/threads/ThreadMap.h"
 #include "link/NetSetup.h"
 #include "link/Players.h"
+#include "link/Titles.h"
 
 #include <atomic>
 #include <memory>
@@ -78,6 +79,8 @@ public:
 
     // The newest snapshot. UI thread only.
     const LinkSnapshot& read() const noexcept { return published_.read(); }
+    // The tracks' titles, read from the decks' drives. UI thread.
+    Titles& titles() noexcept { return titles_; }
 
 private:
     void run();
@@ -91,6 +94,7 @@ private:
     base::os::Event stop_;
     base::os::Thread thread_;
     base::rt::TripleBuffer<LinkSnapshot> published_;
+    Titles titles_;
 
     // The link thread's own.
     base::os::Poller poller_;

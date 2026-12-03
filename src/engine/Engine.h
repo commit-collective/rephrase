@@ -70,6 +70,7 @@ struct TakeCommand
 struct TakesSnapshot
 {
     std::array<TakeInfo, kTakes> takes {};
+    float startBeats = -1; // the transport: beats until it plays, -1 when it does not wait to
 };
 
 class Engine final : public hal::AudioCallback

@@ -107,7 +107,7 @@ void logHits(int slot, const float* frames, std::uint32_t n, int beats, double r
 }
 } // namespace
 
-Home::Home(engine::Engine& engine, prolink::Link* link, TakeDefaults defaults) : engine_(engine), link_(link)
+Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) : engine_(engine), link_(link)
 {
     view_.name = APP_DISPLAY_NAME;
     view_.version = APP_VERSION;
@@ -115,6 +115,8 @@ Home::Home(engine::Engine& engine, prolink::Link* link, TakeDefaults defaults) :
     t.lengthBeats = step(kLengths, defaults.lengthBeats, 0);
     t.gridBeats = step(kGrids, defaults.gridBeats, 0);
     t.offsetMs = std::clamp(defaults.offsetMs, -kMaxOffsetMs, kMaxOffsetMs);
+    backBars_ = std::clamp(defaults.timelineBackBars, 1, 16);
+    aheadBars_ = std::clamp(defaults.timelineAheadBars, 1, 16);
     sendSettings();
 }
 
@@ -468,10 +470,11 @@ void Home::event(const engine::TakeEvent& e)
     }
 }
 
-void Home::readTakes()
+void Home::readTakes(double nowMs)
 {
     auto& t = view_.takes;
     const auto& s = engine_.takes();
+    view_.transport.startBeats = s.startBeats;
     t.focus = -1;
     t.deckTempo = static_cast<float>(view_.link.tempo);
     t.loopBeats = engine::takeBeats(beats_.loopBeats, 0);
@@ -487,6 +490,20 @@ void Home::readTakes()
         c.bpm = in.bpm;
         c.progress = in.progress;
         c.waitBeats = in.waitBeats;
+        c.launchBeats = in.launchBeats;
+        // Where it was cut, on this clock: from where it records, and its length once whole
+        auto& cut = cuts_[static_cast<std::size_t>(i)];
+        const double beatMs = in.bpm > 0 ? 60000.0 / static_cast<double>(in.bpm) : 0;
+        if (in.state == engine::TakeState::Recording && cut.startMs < 0)
+            cut.startMs = nowMs - static_cast<double>(in.progress) * in.beats * beatMs;
+        else if (in.state == engine::TakeState::Playing && cut.endMs < 0)
+            cut.endMs = cut.startMs >= 0 ? cut.startMs + in.beats * beatMs : -1;
+        else if (in.state == engine::TakeState::Empty || in.state == engine::TakeState::Armed)
+            cut = {};
+        if (in.state != engine::TakeState::Playing)
+            overviewDone_[static_cast<std::size_t>(i)] = false;
+        else if (! overviewDone_[static_cast<std::size_t>(i)] && in.frames != 0)
+            overview(i, in.frames);
         c.tempoOff = in.state == engine::TakeState::Playing && in.bpm > 0 && t.deckTempo > 0 &&
                      std::fabs(t.deckTempo / in.bpm - 1.0f) * 100.0f > gui::home::kTempoOffPercent;
         // The take's frames stay as they are until it is armed again.
@@ -497,6 +514,65 @@ void Home::readTakes()
         }
         if (t.focus < 0 && (in.state == engine::TakeState::Armed || in.state == engine::TakeState::Recording))
             t.focus = i;
+    }
+}
+
+// The loudest sample of each part of a whole take, for its clips on the timeline.
+void Home::overview(int slot, std::uint32_t frames)
+{
+    const auto& buffer = buffers_[static_cast<std::size_t>(slot)];
+    auto& o = view_.takes.cells[static_cast<std::size_t>(slot)].overview;
+    if (buffer.size() < 2 * static_cast<std::size_t>(frames))
+        return;
+    for (std::size_t k = 0; k < o.size(); ++k)
+    {
+        const std::size_t from = frames * k / o.size(), to = frames * (k + 1) / o.size();
+        float m = 0;
+        for (std::size_t f = from; f < to; ++f)
+            m = std::max({m, std::fabs(buffer[2 * f]), std::fabs(buffer[2 * f + 1])});
+        o[k] = std::min(m, 1.0f);
+    }
+    overviewDone_[static_cast<std::size_t>(slot)] = true;
+}
+
+// The input deck's title and artist, read from the drive its track is on.
+void Home::readTitle()
+{
+    using T = gui::home::LinkView::Title;
+    auto& v = view_.link;
+    if (link_ == nullptr)
+        return;
+    const auto& s = link_->read();
+    const auto& p = s.link.players[static_cast<std::size_t>(v.followed)];
+    const bool known = p.present && p.trackId != 0 && p.trackSource >= 1 && p.trackSource <= prolink::kMaxPlayer;
+    v.trackId = known ? p.trackId : 0;
+    v.trackSource = known ? p.trackSource : 0;
+    v.trackSlot = known ? p.trackSlot : 0;
+    prolink::TrackKey key;
+    if (known)
+    {
+        const auto& source = s.link.players[static_cast<std::size_t>(p.trackSource)];
+        if (source.present)
+            key = {source.address, p.trackSlot, p.trackId};
+    }
+    auto& titles = link_->titles();
+    titles.want(base::os::Ipv4 {s.state.address}, key);
+    const auto a = titles.answer();
+    v.title.clear();
+    v.artist.clear();
+    v.titleState = T::None;
+    if (! (a.key == key) || key.id == 0)
+        return;
+    switch (a.state)
+    {
+    case prolink::TitleAnswer::State::None: break;
+    case prolink::TitleAnswer::State::Reading: v.titleState = T::Reading; break;
+    case prolink::TitleAnswer::State::Found:
+        v.titleState = T::Found;
+        v.title = a.text.title;
+        v.artist = a.text.artist;
+        break;
+    case prolink::TitleAnswer::State::Failed: v.titleState = T::Failed; break;
     }
 }
 
@@ -534,7 +610,8 @@ void Home::frame(double nowMs)
     sendGrid();
     for (engine::TakeEvent e; engine_.popTakeEvent(e);)
         event(e);
-    readTakes();
+    readTakes(nowMs);
+    readTitle();
     fillEncoders();
 
     namespace tk = gui::tokens;
@@ -547,7 +624,21 @@ void Home::frame(double nowMs)
         for (std::size_t ch = 0; ch < 2; ++ch)
             wave.columns[ch][static_cast<std::size_t>(wave.next)] = {c.lo[ch], c.hi[ch]};
         wave.next = (wave.next + 1) % gui::home::kWaveColumns;
+        float peak = 0;
+        for (std::size_t ch = 0; ch < 2; ++ch)
+            peak = std::max({peak, std::fabs(c.lo[ch]), std::fabs(c.hi[ch])});
+        history_.push(std::min(peak, 1.0f));
     }
+    TimelineInput in;
+    in.nowMs = nowMs;
+    in.master = {masterBeats_.valid, masterBeats_.beatMs, masterBeats_.barBeat, masterBeats_.bpm};
+    in.backBars = backBars_;
+    in.aheadBars = aheadBars_;
+    in.history = &history_;
+    in.takes = &view_.takes;
+    in.transport = view_.transport;
+    in.cuts = cuts_;
+    fillTimeline(view_.timeline, in);
     // Instant attack, a fall of 20 dB per meter-release. The peak holds for peak-hold, then follows the level.
     const float fallDb = dtS * 20.0f * 1000.0f / static_cast<float>(tk::motionMeterReleaseMs);
     for (int ch = 0; ch < 2; ++ch)

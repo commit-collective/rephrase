@@ -79,6 +79,18 @@ struct LinkView
     std::uint32_t beat = 0;      // in the track, 0 unknown
     int barBeat = 0;             // 1 to 4, 0 unknown
     std::uint32_t loopBeats = 0, loopFirst = 0; // 0 when not known
+    // Its track, as the drive it is on names it (link/Titles.h).
+    enum class Title : std::uint8_t
+    {
+        None,    // no track, or not a rekordbox one
+        Reading, // the drive's database is being read
+        Found,
+        Failed,
+    };
+    Title titleState = Title::None;
+    std::string title, artist;
+    std::uint32_t trackId = 0;
+    int trackSource = 0, trackSlot = 0; // the player whose drive has it, and its slot (2 SD, 3 USB)
 };
 
 // A pad's take.
@@ -99,6 +111,10 @@ struct TakeCell
     float bpm = 0;
     float progress = 0;     // recording: the share cut. Playing: where it plays
     float waitBeats = 0;    // armed: beats until it starts
+    float launchBeats = -1; // playing: beats until it launches from its top, -1 when it does not wait to
+    // Playing: the loudest sample of each of kOverview parts of one round, for its clips on the timeline
+    static constexpr int kOverview = 96;
+    std::array<float, kOverview> overview {};
 };
 
 inline constexpr float kTempoOffPercent = 0.5f;
@@ -119,11 +135,44 @@ struct TransportView
 {
     enum class State : std::uint8_t
     {
-        Stopped,  // takes play only in the headphones
+        Stopped,  // takes on air are silent, cued takes play in the headphones
         Starting, // PLAY pressed, waits for the master's next bar
         Playing,
     };
     State state = State::Stopped;
+    float startBeats = -1; // Starting: beats until it plays
+};
+
+// Where rephrase stands among the decks: the master's bars across, now fixed, the input's waveform in the past, and
+// the takes as clips, where they were cut and where they play next. Places are in beats from now (app/Timeline.h).
+inline constexpr int kTimelinePx = 720; // its width on the screen
+inline constexpr int kTimelineRows = 3; // the clips' rows
+struct TimelineView
+{
+    bool beats = false;       // the master's grid is known. Else the scale is 120 BPM and there are no bars
+    float backBeats = 16, aheadBeats = 16;
+    float phase = 0;          // now, in beats from the master's last downbeat: 0 to 4
+    int nowPx = 0;            // where now is, from the left
+    std::array<float, kTimelinePx> past {}; // the input's loudest sample on each pixel left of now, 0 to 1
+    struct Clip
+    {
+        enum class Kind : std::uint8_t
+        {
+            Cut,       // where it was cut
+            Recording, // being cut, up to now
+            Coming,    // what is left to cut, or an armed take's place
+            Plays,     // a round it plays
+        };
+        Kind kind = Kind::Plays;
+        int pad = 0, row = 0;
+        float from = 0, to = 0;           // beats from now
+        float roundStart = 0, roundBeats = 0; // Plays: where its round starts and its length, for the waveform
+        bool onMain = false;
+        bool silent = false;  // on air while the transport is stopped
+    };
+    static constexpr int kMaxClips = 64;
+    std::array<Clip, kMaxClips> clips {};
+    int clipCount = 0;
 };
 
 // An encoder under the screen: its name and value when it does something on the page, empty otherwise.
@@ -155,9 +204,10 @@ struct HomeView
     Wave wave;                         // LINE IN's last 4 seconds
     TakesView takes;
     TransportView transport;
+    TimelineView timeline;
     std::array<EncoderView, 6> encoders; // knob 1 first
     SystemView system;
     std::string status;                // the renderer: "DJS-1000 · GLES2"
-    std::string note;                  // a message for the DJ, shown in the header until replaced
+    std::string note;                  // a message for the DJ, shown beside the title until replaced
 };
 } // namespace gui::home

@@ -1,0 +1,54 @@
+// The timeline's contents (gui::home::TimelineView): where the master's bars fall around now, the input's loudness in
+// the past, and the takes as clips. Plain code with the time passed in, tested on the host (tests/timeline_test.cpp).
+#pragma once
+
+#include "gui/screens/home/HomeView.h"
+
+#include <array>
+#include <vector>
+
+namespace app
+{
+// The input's loudness: a column every 10 ms (engine::kWaveColumnsPerSecond), the newest last.
+class PeakHistory
+{
+public:
+    static constexpr int kColumns = 6000; // a minute: 16 bars at 64 BPM
+    static constexpr double kColumnMs = 10;
+    void push(float peak) noexcept;
+    // The loudest of the columns from `newer` to `older` columns ago, 0 for what is not held.
+    float loudest(int newer, int older) const noexcept;
+
+private:
+    std::array<float, kColumns> columns_ {};
+    int next_ = 0, held_ = 0;
+};
+
+// The master's last beat, on the UI's clock.
+struct MasterClock
+{
+    bool valid = false;
+    double beatMs = 0; // when its last beat came
+    int barBeat = 0;   // that beat's place in the bar, 1 to 4
+    double bpm = 0;
+};
+
+// Where a take was cut, on the UI's clock. -1 when not known.
+struct CutMarks
+{
+    double startMs = -1, endMs = -1;
+};
+
+struct TimelineInput
+{
+    double nowMs = 0;
+    MasterClock master;
+    int backBars = 4, aheadBars = 4;
+    const PeakHistory* history = nullptr;
+    const gui::home::TakesView* takes = nullptr;
+    gui::home::TransportView transport;
+    std::array<CutMarks, 16> cuts {};
+};
+
+void fillTimeline(gui::home::TimelineView& v, const TimelineInput& in);
+} // namespace app

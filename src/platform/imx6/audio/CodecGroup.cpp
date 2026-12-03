@@ -81,6 +81,26 @@ base::Result<std::unique_ptr<CodecGroup::Pcm>> openPcm(const std::string& name, 
     return p;
 }
 
+// The DJS-1000's software parameters, the unit's own app's and the diagnostic's: a stream never starts on its own
+// (all start together, CodecGroup::start), never stops on an underrun, and a playback plays silence where data is
+// missing.
+void setStartTogether(snd_pcm_t* pcm, bool playback) noexcept
+{
+    snd_pcm_sw_params_t* sw = nullptr;
+    snd_pcm_sw_params_alloca(&sw);
+    snd_pcm_sw_params_current(pcm, sw);
+    snd_pcm_uframes_t boundary = 0;
+    snd_pcm_sw_params_get_boundary(sw, &boundary);
+    snd_pcm_sw_params_set_start_threshold(pcm, sw, boundary);
+    snd_pcm_sw_params_set_stop_threshold(pcm, sw, boundary);
+    if (playback)
+    {
+        snd_pcm_sw_params_set_silence_threshold(pcm, sw, 0);
+        snd_pcm_sw_params_set_silence_size(pcm, sw, boundary);
+    }
+    snd_pcm_sw_params(pcm, sw);
+}
+
 const char* const kOutputNames[] = {"MAIN L", "MAIN R",   "OUT 3",         "OUT 4",        "OUT 5", "OUT 6",
                                     "OUT 7",  "OUT 8",    "PHONES L",      "PHONES R",     "FILTER SEND L",
                                     "FILTER SEND R"};
@@ -114,6 +134,8 @@ base::Result<std::unique_ptr<CodecGroup>> CodecGroup::open(hal::AudioDeviceInfo 
     if (! main)
         return main.error();
     d->main_ = std::move(main.value());
+    if (options.djs)
+        setStartTogether(d->main_->pcm, true);
     // The periods the driver granted (the buffer may come out another size than asked).
     const auto granted = d->main_->period > 0 ? d->main_->buffer / d->main_->period : periods;
     d->format_ = {44100.0, static_cast<int>(period), static_cast<int>(granted),
@@ -125,6 +147,8 @@ base::Result<std::unique_ptr<CodecGroup>> CodecGroup::open(hal::AudioDeviceInfo 
                              periods, false))
         {
             d->phones_ = std::move(p.value());
+            if (options.djs)
+                setStartTogether(d->phones_->pcm, true);
             d->linked_ = snd_pcm_link(d->main_->pcm, d->phones_->pcm) == 0; // one start for both, best effort
             d->note_ += "PHONES buffer " + std::to_string(d->phones_->buffer) + " frames" +
                         (d->linked_ ? " (linked); " : " (not linked); ");
@@ -140,6 +164,12 @@ base::Result<std::unique_ptr<CodecGroup>> CodecGroup::open(hal::AudioDeviceInfo 
         {
             d->lineIn_ = std::move(c.value());
             d->format_.inputChannels = 2;
+            if (options.djs) // on the DJS-1000 it starts with the others and never stops on an overrun
+            {
+                setStartTogether(d->lineIn_->pcm, false);
+                d->lineLinked_ = snd_pcm_link(d->main_->pcm, d->lineIn_->pcm) == 0;
+                d->note_ += d->lineLinked_ ? "LINE IN linked; " : "LINE IN not linked; ";
+            }
         }
         else
             d->note_ += "LINE IN unavailable (" + c.error().detail + "); ";
@@ -209,8 +239,10 @@ base::Result<void> CodecGroup::start(hal::AudioCallback& callback)
         snd_pcm_prepare(phones_->pcm);
     if (send_)
         snd_pcm_prepare(send_->pcm);
+    if (options_.djs && lineIn_ && ! lineLinked_)
+        snd_pcm_prepare(lineIn_->pcm);
     prefill();
-    for (auto* c : {lineIn_.get(), return_.get()})
+    for (auto* c : {options_.djs ? nullptr : lineIn_.get(), return_.get()}) // the DJS's LINE IN started above
         if (c != nullptr)
         {
             snd_pcm_prepare(c->pcm);
@@ -247,6 +279,22 @@ void CodecGroup::prefill() noexcept
     std::fill(phonesBytes_.begin(), phonesBytes_.end(), 0);
     std::fill(sendBytes_.begin(), sendBytes_.end(), 0);
     const auto period = static_cast<snd_pcm_uframes_t>(format_.periodFrames);
+    if (options_.djs)
+    {
+        // The DJS-1000 starts as its own app does: both playback buffers full of silence, then one start for the
+        // streams linked to MAIN, and the others just after.
+        for (snd_pcm_uframes_t done = 0; done + period <= main_->buffer; done += period)
+            (void) snd_pcm_writei(main_->pcm, mainBytes_.data(), period);
+        if (phones_)
+            for (snd_pcm_uframes_t done = 0; done + period <= phones_->buffer; done += period)
+                (void) snd_pcm_writei(phones_->pcm, phonesBytes_.data(), period);
+        snd_pcm_start(main_->pcm);
+        if (phones_ && ! linked_)
+            snd_pcm_start(phones_->pcm);
+        if (lineIn_ && ! lineLinked_)
+            snd_pcm_start(lineIn_->pcm);
+        return;
+    }
     (void)snd_pcm_writei(
         main_->pcm, options_.djs ? static_cast<void*>(mainBytes_.data()) : static_cast<void*>(tdm_.data()), period);
     if (phones_)
@@ -331,6 +379,11 @@ void CodecGroup::readCapture(Pcm& p, std::int32_t* bytes, int firstInput) noexce
     if (avail < 0) // an overrun (or the device is gone): restart the capture
     {
         captureGaps_.fetch_add(1, std::memory_order_relaxed);
+        if (&p == lineIn_.get() && lineLinked_) // alone, or MAIN would be prepared with it
+        {
+            snd_pcm_unlink(pcm);
+            lineLinked_ = false;
+        }
         snd_pcm_prepare(pcm);
         snd_pcm_start(pcm);
         avail = 0;
@@ -354,6 +407,8 @@ void CodecGroup::run() noexcept
     const int frames = format_.periodFrames;
     std::array<const float*, 2 * io::kTdmPairs> logical {};
     std::uint64_t index = 0;
+    // The panel releases its mute once audio runs: on the DJS-1000 about a second later, as its own app does.
+    const std::uint64_t liveAt = options_.djs ? static_cast<std::uint64_t>(44100 / frames) : 0;
     std::int64_t wake = base::os::monotonicNs();
     while (! quit_.load(std::memory_order_acquire))
     {
@@ -398,7 +453,7 @@ void CodecGroup::run() noexcept
             callback_->stopped();
             return;
         }
-        if (options_.audioLive && index == 0 && ! quit_.load(std::memory_order_acquire))
+        if (options_.audioLive && index == liveAt && ! quit_.load(std::memory_order_acquire))
             options_.audioLive->store(true, std::memory_order_release);
         const std::int64_t now = base::os::monotonicNs();
         const std::int64_t periodNs = static_cast<std::int64_t>(frames) * 1'000'000'000 / 44100;

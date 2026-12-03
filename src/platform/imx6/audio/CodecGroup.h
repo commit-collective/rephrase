@@ -80,7 +80,7 @@ private:
     hal::AudioFormat format_;
     std::vector<hal::ChannelInfo> inputNames_, outputNames_;
     std::unique_ptr<Pcm> main_, phones_, lineIn_, send_, return_;
-    bool linked_ = false;
+    bool linked_ = false, lineLinked_ = false; // PHONES and LINE IN start with MAIN
     std::vector<std::int16_t> tdm_;
     std::vector<std::int32_t> mainBytes_, phonesBytes_, lineBytes_, sendBytes_, returnBytes_;
     PlanarBuffers buffers_;

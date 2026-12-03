@@ -27,5 +27,5 @@ jobs:
       - run: scripts/build-unit.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: app-template
-          path: out/app-template
+          name: rephrase
+          path: out/rephrase

@@ -1,4 +1,4 @@
-# engine: the demo synth (hal::AudioCallback on the codecs, hal::TriggerSink for the panel's pads).
+# engine: the audio engine (hal::AudioCallback on the codecs).
 app_module(engine
-    SOURCES Synth.cpp
+    SOURCES Engine.cpp
     DEPS app::hal app::base)

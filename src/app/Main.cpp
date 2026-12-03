@@ -2,13 +2,13 @@
 //
 //   1. the settings (command line, <PREFIX>_<KEY> variables, <data>/<name>.conf) and the platform (hal::createPlatform:
 //      the SP-16's i.MX6 board)
-//   2. the synth on the codecs, the panel (its reader thread plays the synth), the strip, MIDI, the display
-//   3. every frame: control, strip and touch events → the demo, MIDI → the demo, the demo's model → the screen's
-//      DrawList → the renderer (GLES2, or the software fallback), the lamps
-//   4. quit on SHIFT + BACK, ↩ on the screen or SIGTERM / SIGINT (the boot menu stops apps that way): exit code 0
+//   2. the engine on the codecs (silence out, LINE IN measured), the panel, the strip, MIDI, the display
+//   3. every frame: control and strip events → the home screen, its model → the screen's DrawList → the renderer
+//      (GLES2, or the software fallback), the lamps (off)
+//   4. quit on SHIFT + BACK or SIGTERM / SIGINT (the boot menu stops apps that way): exit code 0
 //      brings the boot menu back. POWER: the boot menu's standby handoff (exit code 76: the menu switches the unit off)
-#include "app/Demo.h"
 #include "app/Gui.h"
+#include "app/Home.h"
 #include "app/Settings.h"
 #include "app/StandbyHandoff.h"
 #include "app/StripInput.h"
@@ -17,8 +17,8 @@
 #include "base/os/Signals.h"
 #include "base/os/Time.h"
 #include "base/threads/Spawn.h"
-#include "engine/Synth.h"
-#include "gui/screens/demo/DemoScreen.h"
+#include "engine/Engine.h"
+#include "gui/screens/home/HomeScreen.h"
 #include "gui/theme/Theme.h"
 #include "hal/Platform.h"
 #include "midi/Ports.h"
@@ -149,13 +149,7 @@ int run(hal::PlatformSettings settings)
     (void) base::threads::adopt(map, base::threads::Role::Ui, "app-main");
 
     // 2. The parts.
-    engine::Synth synth(platform.board());
-    synth.toneOn = get(settings, "tone", "0") == "1";
-    synth.seqRunning = get(settings, "seq", "0") == "1";
-    static const char* const jacks[] = {"main", "out34", "out56", "out78", "phones"};
-    for (int i = 0; i < 5; ++i)
-        if (get(settings, "tone_port", "main") == jacks[i])
-            synth.selectTonePort(i);
+    engine::Engine engine;
 
     std::unique_ptr<hal::AudioDevice> audio;
     if (get(settings, "audio", "1") == "1")
@@ -166,15 +160,28 @@ int run(hal::PlatformSettings settings)
         request.periodFrames = static_cast<int>(getNumber(settings, "audio_period", 256));
         request.periods = static_cast<int>(getNumber(settings, "audio_periods", 3));
         // Every stream of the codec group by default (−1), as freesp16 opens them: MAIN, OUT 3-8, PHONES and the
-        // analog filter's send; LINE IN and the filter's return (the synth plays nothing into the send and reads no
-        // input). audio_outputs=10 / audio_inputs=0 open fewer.
+        // analog filter's send. LINE IN and the filter's return. The engine sends silence everywhere and only
+        // measures LINE IN. audio_outputs=10 / audio_inputs=0 open fewer.
         request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", -1));
         request.outputChannels = static_cast<int>(getNumber(settings, "audio_outputs", -1));
         auto opened = platform.audio().open(request);
+        if (opened)
+        {
+            const auto inputs = opened.value()->inputs();
+            int left = -1, right = -1;
+            for (std::size_t i = 0; i < inputs.size(); ++i)
+            {
+                if (inputs[i].name == "LINE IN L")
+                    left = static_cast<int>(i);
+                else if (inputs[i].name == "LINE IN R")
+                    right = static_cast<int>(i);
+            }
+            engine.setLineIn(left, right);
+        }
         if (! opened)
             APP_LOG_WARN("audio", "AUDIO unavailable: %s (%s)", opened.error().message.c_str(),
                          opened.error().detail.c_str());
-        else if (auto r = opened.value()->start(synth); ! r)
+        else if (auto r = opened.value()->start(engine); ! r)
             APP_LOG_WARN("audio", "AUDIO start failed: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
         else
         {
@@ -185,7 +192,7 @@ int run(hal::PlatformSettings settings)
             APP_LOG_INFO("audio", "AUDIO streams: %s", audio->describe().c_str());
             // The analog filter board sits in MAIN's path: put it in THRU with the limiter on, as freesp16 does. Left
             // alone, its select line can be in "filter in the loop" (the line is active low), and MAIN then plays
-            // only what returns through FILTER SEND, which the demo leaves closed: silence.
+            // only what returns through FILTER SEND, which the app leaves silent.
             if (auto* loop = audio->analogLoop())
             {
                 loop->setLimiter(true);
@@ -197,7 +204,7 @@ int run(hal::PlatformSettings settings)
 
     if (auto* panel = platform.panel())
     {
-        const auto r = panel->start(&synth); // pad hits go straight to the synth from the panel's reader thread
+        const auto r = panel->start(nullptr); // no engine takes pad hits yet
         APP_LOG_INFO("input", "INPUT panel %s%s", r ? "ok" : "FAILED ", r ? "" : r.error().message.c_str());
     }
     if (auto* strip = platform.strip())
@@ -209,14 +216,14 @@ int run(hal::PlatformSettings settings)
     std::optional<midi::Ports> midi;
     if (get(settings, "midi", "1") == "1")
     {
-        midi.emplace(platform.midi(), map, synth);
+        midi.emplace(platform.midi(), map);
         std::vector<std::string> lines;
         midi->refresh(lines);
         logLines(lines);
     }
 
-    gui::demo::DemoScreen screen(upper(APP_DISPLAY_NAME));
-    Demo demo(synth, midi ? &*midi : nullptr, screen, "IMX6");
+    gui::home::HomeScreen screen;
+    Home home(engine);
     Gui gui;
     std::unique_ptr<hal::RenderSurface> surface;
     if (auto* display = platform.display())
@@ -227,7 +234,7 @@ int run(hal::PlatformSettings settings)
         return 2;
     }
     APP_LOG_INFO("display", "DISPLAY %s", gui.describe().c_str());
-    demo.setStatus("IMX6 \xC2\xB7 " + upper(gui.rendererName()));
+    home.setStatus(upper(platform.board().name) + " \xC2\xB7 " + upper(gui.rendererName()));
     crashContext = "running";
 
     StandbyHandoff standby(base::os::environment(StandbyHandoff::kVariable).value_or(""));
@@ -246,7 +253,7 @@ int run(hal::PlatformSettings settings)
     float fps = 0;
     int signal = 0;
     std::vector<midi::InMessage> midiIn;
-    while (! demo.quitRequested())
+    while (! home.quitRequested())
     {
         const double now = nowMs();
         if (auto* panel = platform.panel())
@@ -259,15 +266,15 @@ int run(hal::PlatformSettings settings)
                     standby.request();
                     continue;
                 }
-                demo.control(e, now);
+                home.control(e, now);
             }
         if (auto* strip = platform.strip())
             for (hal::StripEvent s; strip->pop(s);)
                 if (hal::ControlEvent e; stripInput.translate(s, e))
-                    demo.control(e, now);
+                    home.control(e, now);
         if (auto* touch = platform.touch())
             for (hal::TouchEvent t; touch->pop(t);)
-                demo.touch(t, now);
+                (void) t; // the home screen takes no touch yet
         if (midi)
         {
             if (now - lastMidiScan >= 1000.0) // MIDI hot-plug
@@ -278,9 +285,7 @@ int run(hal::PlatformSettings settings)
                 lastMidiScan = now;
             }
             midiIn.clear();
-            midi->poll(midiIn);
-            for (const auto& m : midiIn)
-                demo.midiIn(m, now);
+            midi->poll(midiIn); // nothing uses MIDI in yet
         }
 
         // A standby: written and checked, then quit for the boot menu; refused, the unit stays on and says why.
@@ -288,7 +293,7 @@ int run(hal::PlatformSettings settings)
         {
             const auto persist = [&]() -> base::Result<void>
             {
-                platform.storage().syncAll(); // the demo keeps nothing but the log and the touch calibration
+                platform.storage().syncAll(); // the app keeps nothing but the log and the touch calibration
                 return {};
             };
             if (const auto r = standby.prepare(persist); r)
@@ -296,15 +301,15 @@ int run(hal::PlatformSettings settings)
             else
             {
                 APP_LOG_WARN("app", "standby refused: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
-                demo.notify(upper(r.error().message));
+                home.notify(upper(r.error().message));
             }
         }
 
-        demo.frame(now, fps);
+        home.frame(now);
         if (! gui.frame([&](gui::DrawList& dl)
                         {
                             const gui::UiContext ctx {gui::theme::palette(), gui.measure(), now, focus};
-                            screen.build(dl, demo.view(), ctx);
+                            screen.build(dl, home.view(), ctx);
                         }))
         {
             APP_LOG_ERROR("app", "FATAL the display surface is gone");
@@ -312,7 +317,7 @@ int run(hal::PlatformSettings settings)
         }
         if (auto* panel = platform.panel())
         {
-            demo.lamps(lampFrame);
+            home.lamps(lampFrame);
             surface::apply(lampFrame, now, surface::LampBrightness::Normal, *panel);
         }
         base::Log::instance().drainRealtime();
@@ -344,10 +349,10 @@ int run(hal::PlatformSettings settings)
         {
             const auto st = audio ? audio->stats() : hal::AudioStats {};
             APP_LOG_INFO("app",
-                         "STAT fps=%.0f dsp=%.1f%% dsp_max=%.1f%% voices=%d midi_in=%d midi_out=%d | audio periods=%llu "
+                         "STAT fps=%.0f dsp=%.1f%% dsp_max=%.1f%% midi_in=%d midi_out=%d | audio periods=%llu "
                          "xruns=%llu errors=%llu last_error=%s aux_drops=%llu capture_gaps=%llu%s",
-                         static_cast<double>(fps), static_cast<double>(synth.loadAverage() * 100),
-                         static_cast<double>(synth.takeLoadMax() * 100), synth.activeVoices(),
+                         static_cast<double>(fps), static_cast<double>(engine.loadAverage() * 100),
+                         static_cast<double>(engine.takeLoadMax() * 100),
                          midi ? midi->inputCount() : 0, midi ? midi->outputCount() : 0,
                          static_cast<unsigned long long>(st.periods), static_cast<unsigned long long>(st.xruns),
                          static_cast<unsigned long long>(st.errors),

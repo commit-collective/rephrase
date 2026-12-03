@@ -9,7 +9,7 @@ set(APP_DISPLAY_NAME "rephrase")
 set(APP_ID "cc.rephrase")
 set(APP_VERSION "0.1.0")
 
-# The SP-16 app template, on the freesp16 v2 architecture: one target, the TORAIZ SP-16's i.MX6 board (armel,
+# rephrase, on the freesp16 v2 architecture: one target, the i.MX6 board of the DJS-1000 and the SP-16 (armel,
 # glibc 2.13), built in the toolchain container (toolchain/cross.cmake, scripts/build-unit.sh).
 project(${APP_NAME} VERSION ${APP_VERSION} LANGUAGES C CXX)
 

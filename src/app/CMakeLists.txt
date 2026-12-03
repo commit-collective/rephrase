@@ -1,4 +1,4 @@
-# app: the program — settings, the platform, the frame loop, the demo's behaviour, the boot menu's standby handoff —
+# app: the program — settings, the platform, the frame loop, the home screen's behaviour, the boot menu's standby handoff —
 # and the app-info note the boot menu reads (name, version, id, icon) without running it.
 set(APP_INFO_SOURCE ${CMAKE_BINARY_DIR}/generated/AppInfo.cpp)
 set(APP_ICON ${PROJECT_SOURCE_DIR}/resources/icons/app-icon.png)
@@ -11,8 +11,8 @@ add_custom_command(
     VERBATIM)
 
 add_executable(${APP_NAME}
-    Demo.cpp
     Gui.cpp
+    Home.cpp
     Main.cpp
     Settings.cpp
     StandbyHandoff.cpp

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 namespace platform::imx6
@@ -99,6 +100,39 @@ void setStartTogether(snd_pcm_t* pcm, bool playback) noexcept
         snd_pcm_sw_params_set_silence_size(pcm, sw, boundary);
     }
     snd_pcm_sw_params(pcm, sw);
+}
+
+const char* stateName(snd_pcm_state_t s) noexcept
+{
+    switch (s)
+    {
+    case SND_PCM_STATE_OPEN: return "OPEN";
+    case SND_PCM_STATE_SETUP: return "SETUP";
+    case SND_PCM_STATE_PREPARED: return "PREPARED";
+    case SND_PCM_STATE_RUNNING: return "RUNNING";
+    case SND_PCM_STATE_XRUN: return "XRUN";
+    case SND_PCM_STATE_DRAINING: return "DRAINING";
+    case SND_PCM_STATE_PAUSED: return "PAUSED";
+    case SND_PCM_STATE_SUSPENDED: return "SUSPENDED";
+    case SND_PCM_STATE_DISCONNECTED: return "DISCONNECTED";
+    default: return "?";
+    }
+}
+
+float peakOf(const float* a, const float* b, int frames, float gain) noexcept
+{
+    float p = 0;
+    for (const float* x : {a, b})
+        if (x != nullptr)
+            for (int i = 0; i < frames; ++i)
+                p = std::max(p, std::fabs(x[i]));
+    return std::min(1.0f, p * gain);
+}
+
+void raisePeak(std::atomic<float>& peak, float p) noexcept
+{
+    if (p > peak.load(std::memory_order_relaxed))
+        peak.store(p, std::memory_order_relaxed);
 }
 
 const char* const kOutputNames[] = {"MAIN L", "MAIN R",   "OUT 3",         "OUT 4",        "OUT 5", "OUT 6",
@@ -424,6 +458,7 @@ void CodecGroup::run() noexcept
         const std::int64_t begin = base::os::monotonicNs();
         callback_->process(buffers_.io(index, wake));
         const std::int64_t spent = base::os::monotonicNs() - begin;
+        raisePeak(mainPeak_, peakOf(buffers_.output(0), buffers_.output(1), frames, options_.mainGain));
         if (options_.djs)
             io::packS24(buffers_.output(0), buffers_.output(1), frames, options_.mainGain, mainBytes_.data());
         else
@@ -435,6 +470,9 @@ void CodecGroup::run() noexcept
         if (phones_)
         {
             const float level = options_.phonesLevel ? options_.phonesLevel->load(std::memory_order_relaxed) : 1.0f;
+            raisePeak(phonesPeak_, peakOf(buffers_.output(options_.phonesFirst()),
+                                          buffers_.output(options_.phonesFirst() + 1), frames,
+                                          options_.phonesGain * level));
             io::packS24(buffers_.output(options_.phonesFirst()), buffers_.output(options_.phonesFirst() + 1), frames,
                         options_.phonesGain * level, phonesBytes_.data());
             writeAux(*phones_, phonesBytes_.data());
@@ -463,6 +501,33 @@ void CodecGroup::run() noexcept
         ++index;
         periods_.fetch_add(1, std::memory_order_relaxed);
     }
+}
+
+std::string CodecGroup::watch() noexcept
+{
+    // The peaks are reset here. The state and delay come from the driver (hw devices answer from any thread).
+    auto stream = [](const char* name, Pcm* p, std::atomic<float>* peak) {
+        std::string s = name;
+        if (peak != nullptr)
+        {
+            const float v = peak->exchange(0.0f, std::memory_order_relaxed);
+            char db[32];
+            if (v > 0)
+                std::snprintf(db, sizeof db, " peak=%.1f dB", 20.0 * std::log10(static_cast<double>(v)));
+            else
+                std::snprintf(db, sizeof db, " peak=silent");
+            s += db;
+        }
+        if (p == nullptr)
+            return s + " closed";
+        snd_pcm_sframes_t delay = 0;
+        const int r = snd_pcm_delay(p->pcm, &delay);
+        s += std::string(" ") + stateName(snd_pcm_state(p->pcm));
+        s += r == 0 ? " delay=" + std::to_string(delay) : " delay=error " + std::to_string(r);
+        return s;
+    };
+    return stream("MAIN", main_.get(), &mainPeak_) + ", " + stream("PHONES", phones_.get(), &phonesPeak_) + ", " +
+           stream("LINE IN", lineIn_.get(), nullptr);
 }
 
 hal::AudioStats CodecGroup::stats() const noexcept

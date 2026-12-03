@@ -114,6 +114,8 @@ public:
     virtual bool lost() const noexcept = 0;                                   // [any] a fatal error
     virtual AnalogLoop* analogLoop() noexcept { return nullptr; }             // the unit's filter loop
     virtual std::string describe() const { return {}; }                        // [any] the streams, for the log
+    // [message] For the log once a minute: the peak handed to each output since the last call, and the streams' state.
+    virtual std::string watch() noexcept { return {}; }
 };
 
 class AudioSystem

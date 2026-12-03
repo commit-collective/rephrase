@@ -62,6 +62,7 @@ public:
     bool lost() const noexcept override { return lost_.load(std::memory_order_relaxed); }
     hal::AnalogLoop* analogLoop() noexcept override;
     std::string describe() const override;
+    std::string watch() noexcept override;
 
     struct Pcm; // opaque: snd_pcm_t
 
@@ -91,6 +92,7 @@ private:
     std::atomic<std::uint64_t> errors_ {0};
     std::atomic<int> lastError_ {0};
     std::atomic<std::uint32_t> loadPermille_ {0};
+    std::atomic<float> mainPeak_ {0}, phonesPeak_ {0}; // since the last watch(), 1 = full scale
     std::string note_;
 };
 } // namespace platform::imx6

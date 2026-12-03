@@ -302,7 +302,7 @@ int run(hal::PlatformSettings settings)
     ThreadMeter threadMeter;
     if (logSystem)
         (void) threadMeter.read(start);
-    double lastMeter = start, lastSystemLog = start, lastXrunAt = -1e12;
+    double lastMeter = start, lastSystemLog = start, lastAudioLog = start, lastXrunAt = -1e12;
     std::uint64_t xrunsSeen = 0;
     float minuteDspPeak = 0, ramPeakMb = 0;
     double frameSumMs = 0, frameMaxMs = 0;
@@ -444,6 +444,11 @@ int run(hal::PlatformSettings settings)
                 APP_LOG_INFO("app", "THREADS %s", ThreadMeter::describe(threads).c_str());
                 lastSystemLog = now;
                 minuteDspPeak = 0;
+            }
+            if (audio && now - lastAudioLog >= 60000.0) // always, so the log tells where the sound stops
+            {
+                APP_LOG_INFO("audio", "AUDIO minute %s", audio->watch().c_str());
+                lastAudioLog = now;
             }
             lastMeter = now;
         }

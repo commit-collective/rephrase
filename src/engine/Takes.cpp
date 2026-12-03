@@ -113,28 +113,72 @@ void TakeBank::clear(int slot) noexcept
         cancel(slot);
 }
 
-void TakeBank::startTake(Take& t, int slot, const Beat& b, const CaptureRing& ring) noexcept
+// The take's length in beats, halved until it fits its buffer. 0 when not even a beat fits.
+int TakeBank::fittingBeats(const Take& t) const noexcept
 {
     int beats = takeBeats(grid_.loopBeats, settings_.lengthBeats);
-    const double fpb = grid_.framesPerBeat;
-    auto frames = [&] { return static_cast<std::uint32_t>(std::llround(beats * fpb)); };
-    while (beats > 1 && frames() + kSeamFrames > t.capacity)
+    auto frames = [&] { return std::llround(beats * grid_.framesPerBeat) + kSeamFrames; };
+    while (beats > 1 && frames() > static_cast<std::int64_t>(t.capacity))
         beats /= 2;
-    if (frames() + kSeamFrames > t.capacity)
+    return frames() > static_cast<std::int64_t>(t.capacity) ? 0 : beats;
+}
+
+void TakeBank::begin(Take& t, int slot, const Beat& start, std::int64_t startFrame, int beats) noexcept
+{
+    t.state = TakeState::Recording;
+    t.start = start;
+    t.beats = beats;
+    t.framesPerBeat = grid_.framesPerBeat;
+    t.length = static_cast<std::uint32_t>(std::llround(beats * grid_.framesPerBeat));
+    t.copied = 0;
+    t.startFrame = startFrame;
+    push(TakeEvent::Kind::Started, slot, start.barBeat);
+}
+
+void TakeBank::startTake(Take& t, int slot, const Beat& b, const CaptureRing& ring) noexcept
+{
+    const int beats = fittingBeats(t);
+    if (beats == 0)
     {
         t.state = TakeState::Empty;
         push(TakeEvent::Kind::Lost, slot);
         return;
     }
-    t.state = TakeState::Recording;
-    t.start = b;
-    t.beats = beats;
-    t.framesPerBeat = fpb;
-    t.length = frames();
-    t.copied = 0;
-    t.startFrame = std::max<std::int64_t>(std::llround(b.frame) + settings_.offsetFrames,
-                                          static_cast<std::int64_t>(ring.oldest()));
-    push(TakeEvent::Kind::Started, slot, b.barBeat);
+    begin(t, slot, b,
+          std::max<std::int64_t>(std::llround(b.frame) + settings_.offsetFrames,
+                                 static_cast<std::int64_t>(ring.oldest())),
+          beats);
+}
+
+bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring) noexcept
+{
+    auto& t = takes_[index(slot)];
+    if (t.state != TakeState::Empty || buffer == nullptr || capacityFrames == 0)
+        return false;
+    // The last boundary whose cut is already in the ring.
+    const double now = static_cast<double>(ring.written()) - settings_.offsetFrames;
+    const auto end = lastStart(grid_, now, settings_.gridBeats);
+    if (! end)
+    {
+        push(TakeEvent::Kind::Refused, slot, 0);
+        return false;
+    }
+    Take next {};
+    next.buffer = buffer;
+    next.capacity = capacityFrames;
+    const int beats = fittingBeats(next);
+    const auto k = std::llround((end->frame - grid_.anchor.frame) / grid_.framesPerBeat);
+    const Beat start = grid_.beatAt(k - beats);
+    const std::int64_t startFrame = std::llround(start.frame) + settings_.offsetFrames;
+    if (beats == 0 || startFrame < static_cast<std::int64_t>(ring.oldest()))
+    {
+        push(TakeEvent::Kind::Refused, slot, 1);
+        return false;
+    }
+    t = next;
+    begin(t, slot, start, startFrame, beats);
+    copy(t, slot, ring);
+    return true;
 }
 
 void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept
@@ -271,6 +315,7 @@ TakeInfo TakeBank::info(int slot) const noexcept
     TakeInfo i;
     i.state = t.state;
     i.beats = t.beats;
+    i.frames = t.length;
     i.bpm = t.framesPerBeat > 0 ? static_cast<float>(settings_.rate * 60.0 / t.framesPerBeat) : 0.0f;
     switch (t.state)
     {

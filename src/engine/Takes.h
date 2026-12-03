@@ -8,6 +8,7 @@
 //
 // A take's life:
 //   Empty → Armed (a pad) → Recording (the deck's next boundary, moved by the offset) → Playing (the take is whole)
+//   Empty → Recording (a retro take: the beats that ended on the deck's last boundary, copied from the ring at once)
 //   Armed or Recording → Empty (the pad again: cancelled, never heard)
 //   Playing → Empty (cleared: it fades out)
 // A take plays in the headphones from the moment it is whole. Sending it to MAIN, or taking it off, waits for its
@@ -56,6 +57,7 @@ struct TakeInfo
     bool pending = false; // going to or off MAIN at its next line
     bool waiting = false; // armed, but the deck gives no beats: it does not play, or is not followed
     int beats = 0;
+    std::uint32_t frames = 0; // one round
     float bpm = 0;        // the tempo it was cut at
     float progress = 0;   // recording: the share cut. Playing: where it plays
     float waitBeats = 0;  // armed: beats until it starts
@@ -69,6 +71,7 @@ struct TakeEvent
         Finished,  // value: its length in beats
         Cancelled,
         Lost,      // the ring no longer held its frames
+        Refused,   // a retro take: value 0 when the deck gives no beats, 1 when the ring does not reach back far enough
         Realigned, // value: how far it moved, in frames
         OnAir,     // value: 1 on MAIN, 0 off
     };
@@ -87,6 +90,9 @@ public:
 
     // Arms an empty slot. `buffer` holds 2 * capacity floats. `now` is the frame the pad was hit at.
     bool arm(int slot, float* buffer, std::uint32_t capacityFrames, std::uint64_t now) noexcept;
+    // Cuts an empty slot's take from what already played: the take's length of beats that ended on the deck's last
+    // boundary. Refused (an event) without the deck's beats, or when the ring does not hold them all.
+    bool retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring) noexcept;
     void cancel(int slot) noexcept;     // an armed or recording take: dropped
     void toggleMain(int slot) noexcept; // a playing take: to MAIN or off it at its next line, or the change undone
     void clear(int slot) noexcept;      // any take: gone, a playing one after a fade
@@ -127,6 +133,8 @@ private:
 
     static std::size_t index(int slot) noexcept { return static_cast<std::size_t>(slot) % kTakes; }
     void push(TakeEvent::Kind kind, int slot, double value = 0) noexcept;
+    int fittingBeats(const Take& t) const noexcept;
+    void begin(Take& t, int slot, const Beat& start, std::int64_t startFrame, int beats) noexcept;
     void startTake(Take& t, int slot, const Beat& b, const CaptureRing& ring) noexcept;
     void copy(Take& t, int slot, const CaptureRing& ring) noexcept;
     void render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,

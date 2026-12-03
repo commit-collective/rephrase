@@ -86,6 +86,13 @@ void grid()
     CHECK(s && s->trackBeat == 41 && near(s->frame, 11000));
     s = engine::nextStart(g, 5001, 16);
     CHECK(s && s->trackBeat == 49);
+    // A retro take ends on the last boundary at or before a frame.
+    s = engine::lastStart(g, 6999, 4);
+    CHECK(s && near(s->frame, 3000) && s->trackBeat == 33);
+    s = engine::lastStart(g, 7000, 4);
+    CHECK(s && near(s->frame, 7000));
+    s = engine::lastStart(g, 6999, 1);
+    CHECK(s && near(s->frame, 6000));
     // Without the track's beat, every bar.
     g.anchor.trackBeat = 0;
     s = engine::nextStart(g, 5001, 16);
@@ -261,6 +268,40 @@ void offsetAndGrace()
     CHECK(near(t[2 * (4 * 22050 - 100)], 1.0f) && t[0] == 0.0f);
 }
 
+void retro()
+{
+    Bench quiet; // no beats from the deck
+    quiet.playing = false;
+    quiet.runUntil(100000);
+    CHECK(! quiet.bank.retro(0, quiet.take.data(), 44100 * 20, quiet.ring));
+    auto ev = quiet.events();
+    CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Refused && ev[0].value == 0);
+
+    Bench b;
+    b.runUntil(10000 + 3 * 22050); // the ring does not reach a bar back from the last downbeat
+    CHECK(! b.bank.retro(0, b.take.data(), 44100 * 20, b.ring));
+    ev = b.events();
+    CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Refused && ev[0].value == 1);
+    CHECK(b.bank.info(0).state == engine::TakeState::Empty);
+
+    // In beat 2 of bar 3: the bar that ended on the last downbeat, beats 4 to 7.
+    b.runUntil(10000 + 9 * 22050 + 500);
+    CHECK(b.bank.retro(0, b.take.data(), 44100 * 20, b.ring));
+    ev = b.events();
+    CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Started && ev[0].value == 1);
+    for (int i = 0; i < 8; ++i)
+        b.period();
+    CHECK(b.bank.info(0).state == engine::TakeState::Playing && b.bank.info(0).beats == 4);
+    const float* t = b.bank.frames(0);
+    CHECK(near(t[0], 1.0f) && near(t[2 * 22050], 0.5f) && near(t[2 * 3 * 22050], 0.5f));
+    CHECK(t[2 * 22049] == 0.0f && t[2 * 22051] == 0.0f);
+    // And plays in time with the deck at once.
+    b.runUntil(10000 + 13 * 22050);
+    const auto downbeat = static_cast<std::size_t>(10000 + 12 * 22050);
+    CHECK(near(b.phonesL[downbeat], 1.0f, 1e-3) && near(b.phonesL[downbeat + 22050], 0.5f, 1e-3));
+    CHECK(! b.bank.retro(0, b.take.data(), 44100 * 20, b.ring)); // not empty
+}
+
 void loopFromTheDeck()
 {
     Bench b;
@@ -337,6 +378,7 @@ int main()
     cancel();
     waitsForTheDeck();
     offsetAndGrace();
+    retro();
     loopFromTheDeck();
     followsTheBar();
     if (failures != 0)

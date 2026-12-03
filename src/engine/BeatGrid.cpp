@@ -73,6 +73,17 @@ std::optional<Beat> nextStart(const Grid& g, double frame, int gridBeats) noexce
     return std::nullopt;
 }
 
+std::optional<Beat> lastStart(const Grid& g, double frame, int gridBeats) noexcept
+{
+    if (! g.valid || g.framesPerBeat <= 0)
+        return std::nullopt;
+    const auto k0 = static_cast<std::int64_t>(std::floor((frame - g.anchor.frame) / g.framesPerBeat + 1e-6));
+    for (std::int64_t k = k0; k > k0 - 64; --k)
+        if (const Beat b = g.beatAt(k); startsTake(b, gridBeats, g.loopBeats, g.loopFirst))
+            return b;
+    return std::nullopt;
+}
+
 int takeBeatOf(const Beat& deck, const Beat& start, int beats, double nearBeat) noexcept
 {
     if (beats <= 0)

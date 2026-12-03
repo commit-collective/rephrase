@@ -44,6 +44,9 @@ bool startsTake(const Beat& b, int gridBeats, std::uint32_t loopBeats, std::uint
 // The first beat at or after `frame` that may start a take, within 64 beats. None when the grid is not valid.
 std::optional<Beat> nextStart(const Grid& g, double frame, int gridBeats) noexcept;
 
+// The last beat at or before `frame` that may start a take, within 64 beats: where a retro take ends.
+std::optional<Beat> lastStart(const Grid& g, double frame, int gridBeats) noexcept;
+
 // The beat of a take that a beat of the deck falls on: a take of `beats` that started on `start`. From the track's
 // beat numbers when both are known. Else the take's beat nearest to `nearBeat` (where it plays now, 0 to beats) that
 // has the same place in the bar.

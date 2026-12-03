@@ -1,5 +1,5 @@
 // What the home screen shows: the app's name and version, the players on Pro DJ Link and the one it follows, LINE IN's
-// waveform and meter, and the status row. The app fills it once per frame (app/Home), and the screen reads only this.
+// waveform and meter, the takes on the pads and the knobs' settings, and the status row. The app fills it once per frame (app/Home), and the screen reads only this.
 #pragma once
 
 #include <array>
@@ -68,6 +68,39 @@ struct LinkView
     std::uint32_t loopBeats = 0, loopFirst = 0; // 0 when not known
 };
 
+// A pad's take.
+struct TakeCell
+{
+    enum class State : std::uint8_t
+    {
+        Empty,
+        Armed,
+        Recording,
+        Playing,
+    };
+    State state = State::Empty;
+    bool onMain = false, pending = false; // on air, and a change of that waiting for its line
+    bool waiting = false;   // armed, but the deck gives no beats
+    bool tempoOff = false;  // the deck's tempo is off the take's by more than kTempoOffPercent
+    int beats = 0;
+    float bpm = 0;
+    float progress = 0;     // recording: the share cut. Playing: where it plays
+    float waitBeats = 0;    // armed: beats until it starts
+};
+
+inline constexpr float kTempoOffPercent = 0.5f;
+
+struct TakesView
+{
+    std::array<TakeCell, 16> cells {}; // pad 1 first
+    int focus = -1;          // the armed or recording take, else -1
+    float deckTempo = 0;     // the followed deck's
+    int lengthBeats = 4;     // KNOB 1: a take's length when the deck has no loop
+    int loopBeats = 0;       // the deck's loop when a take takes its length, else 0
+    int gridBeats = 4;       // KNOB 2: the boundaries
+    int offsetMs = 0;        // KNOB 3: where takes are cut
+};
+
 struct HomeView
 {
     std::string_view name, version;
@@ -75,6 +108,7 @@ struct HomeView
     bool lineIn = false;               // the device opened LINE IN
     std::array<Level, 2> lineInLevel;  // left, right
     Wave wave;                         // LINE IN's last 4 seconds
+    TakesView takes;
     std::string status;                // the unit and the renderer: "DJS-1000 · GLES2"
     std::string note;                  // a message for the DJ, shown in the status row until replaced
 };

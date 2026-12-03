@@ -25,12 +25,22 @@ constexpr float kDeckY = 176, kTempoY = 236, kPitchY = 292, kPlaceY = 292, kLoop
 constexpr float kBeatsLeft = 480, kBeatSize = 44, kBeatGap = 10, kBeatsTop = 214;
 constexpr float kBadgesLeft = 780, kBadgeW = 140, kBadgeH = 36, kBadgeGap = 8, kBadgesTop = 196;
 
+// The knobs' settings, each over its knob: the six knobs sit evenly under the screen.
+constexpr float kKnobsY = 372;
+constexpr float knobX(int knob) { return 1280.0f * static_cast<float>(2 * knob - 1) / 12.0f; }
+
 // LINE IN: a lane of waveform for each side, its meter beside it, the meter's scale under the right one.
 constexpr float kRuleY = 404, kCaptionY = 436;
 constexpr float kLaneTop = 468, kLaneH = 88, kLaneGap = 16;
 constexpr float kColumnW = 1.6f; // one pixel of the 800 x 480 screen
-constexpr float kWaveLeft = kLeft + 48, kWaveRight = kWaveLeft + kColumnW * kWaveColumns;
-constexpr float kBarLeft = kWaveRight + 48, kBarRight = kRight - 136, kBarH = 28;
+constexpr int kWaveShown = 250;  // the last 2.5 s
+constexpr float kWaveLeft = kLeft + 48, kWaveRight = kWaveLeft + kColumnW * kWaveShown;
+constexpr float kBarLeft = kWaveRight + 32, kBarRight = 744, kBarH = 28;
+constexpr float kReadoutRight = 824;
+
+// The takes: the pads as they lie, pad 1 at the bottom left.
+constexpr float kTakesLeft = 864, kTakesTop = 460, kCellGap = 8;
+constexpr float kCellW = (kRight - kTakesLeft - 3 * kCellGap) / 4, kCellH = 50;
 constexpr float kScaleY = kLaneTop + kLaneH + kLaneGap + kLaneH * 0.5f + kBarH * 0.5f + 26;
 
 // The meter's range, and where amber and red start.
@@ -78,19 +88,19 @@ void readout(DrawList& dl, const tk::Palette& p, float centreY, float db)
         std::snprintf(text, sizeof text, "-inf");
     else
         std::snprintf(text, sizeof text, "%.1f", static_cast<double>(db));
-    dl.text(kRight, centreY, Align::Right, TextStyleId::ValueS, db >= kWarnDb ? zoneColour(p, db) : p.text, text);
+    dl.text(kReadoutRight, centreY, Align::Right, TextStyleId::ValueS, db >= kWarnDb ? zoneColour(p, db) : p.text, text);
 }
 
-// One side's last 4 seconds, oldest on the left: a column of one pixel from the lowest sample to the highest, at
+// One side's last 2.5 seconds, oldest on the left: a column of one pixel from the lowest sample to the highest, at
 // least a pixel high, so silence is a line. Red where it reaches -1 dBFS.
 void lane(DrawList& dl, const tk::Palette& p, float top, const Wave& wave, int ch)
 {
     dl.fill({kWaveLeft, top, kWaveRight - kWaveLeft, kLaneH}, p.unlit);
     const float mid = top + kLaneH * 0.5f, half = kLaneH * 0.5f;
     const auto& columns = wave.columns[static_cast<std::size_t>(ch)];
-    for (int i = 0; i < kWaveColumns; ++i)
+    for (int i = 0; i < kWaveShown; ++i)
     {
-        const auto& c = columns[static_cast<std::size_t>((wave.next + i) % kWaveColumns)];
+        const auto& c = columns[static_cast<std::size_t>((wave.next + kWaveColumns - kWaveShown + i) % kWaveColumns)];
         const float hi = std::clamp(c.hi, -1.0f, 1.0f), lo = std::clamp(c.lo, -1.0f, 1.0f);
         float y0 = mid - std::max(hi, lo) * half, y1 = mid - lo * half;
         if (y1 - y0 < kColumnW)
@@ -212,13 +222,19 @@ void followed(DrawList& dl, const LinkView& link, const UiContext& ctx)
     std::snprintf(text, sizeof text, "%+.2f %%", link.pitch);
     dl.text(kLeft, kPitchY, Align::Left, TextStyleId::ValueS, p.muted, text);
 
-    // The beat in the bar: beat 1 red, the others white, grey while it is paused.
+    // The beat in the bar: beat 1 white, the others grey, only a frame while it is paused.
     for (int b = 1; b <= 4; ++b)
     {
         const float x = kBeatsLeft + static_cast<float>(b - 1) * (kBeatSize + kBeatGap);
         const RectF r {x, kBeatsTop, kBeatSize, kBeatSize};
         const bool lit = b == link.barBeat;
-        dl.fill(r, ! lit ? p.unlit : ! link.playing ? p.lineStrong : b == 1 ? p.first : p.text);
+        if (lit && ! link.playing)
+        {
+            dl.fill(r, p.unlit);
+            dl.stroke(r, b == 1 ? p.text : p.lineStrong, static_cast<float>(tk::borderFocus));
+        }
+        else
+            dl.fill(r, ! lit ? p.unlit : b == 1 ? p.text : p.muted);
     }
     // Its place: the bar and beat in the bar, and the beat in the track.
     if (link.beat != 0 && link.barBeat != 0 && link.beat >= static_cast<std::uint32_t>(link.barBeat))
@@ -261,8 +277,8 @@ void lineIn(DrawList& dl, const HomeView& view, const tk::Palette& p)
                 "NO LINE IN: THE AUDIO INPUT DID NOT OPEN");
         return;
     }
-    dl.text(kWaveRight, kCaptionY, Align::Right, TextStyleId::Caption, p.muted, "LAST 4 S");
-    dl.text(kRight, kCaptionY, Align::Right, TextStyleId::Caption, p.muted, "DBFS");
+    dl.text(kWaveRight, kCaptionY, Align::Right, TextStyleId::Caption, p.muted, "LAST 2.5 S");
+    dl.text(kReadoutRight, kCaptionY, Align::Right, TextStyleId::Caption, p.muted, "DBFS");
     static constexpr const char* kSides[] = {"L", "R"};
     for (int ch = 0; ch < 2; ++ch)
     {
@@ -283,6 +299,120 @@ void lineIn(DrawList& dl, const HomeView& view, const tk::Palette& p)
         dl.text(x, kScaleY, Align::Centre, TextStyleId::Caption, p.muted, text);
     }
 }
+const char* beatsName(int beats)
+{
+    switch (beats)
+    {
+    case 1: return "1 BEAT";
+    case 2: return "2 BEATS";
+    case 4: return "1 BAR";
+    case 8: return "2 BARS";
+    case 16: return "4 BARS";
+    case 32: return "8 BARS";
+    }
+    return "?";
+}
+
+// The knobs' settings over their knobs: the take's length (the deck's loop when it has one), the grid, the offset.
+void knobs(DrawList& dl, const TakesView& t, const tk::Palette& p)
+{
+    char text[48];
+    const auto setting = [&](int knob, const char* name, const char* value, std::uint32_t colour)
+    {
+        std::snprintf(text, sizeof text, "%s %s", name, value);
+        dl.text(knobX(knob), kKnobsY, Align::Centre, TextStyleId::Caption, colour, text);
+    };
+    if (t.loopBeats != 0)
+    {
+        char loop[24];
+        std::snprintf(loop, sizeof loop, "LOOP %d", t.loopBeats);
+        setting(1, "LENGTH", loop, p.text);
+    }
+    else
+        setting(1, "LENGTH", beatsName(t.lengthBeats), p.text);
+    setting(2, "GRID", beatsName(t.gridBeats), p.text);
+    char offset[16];
+    std::snprintf(offset, sizeof offset, "%+d MS", t.offsetMs);
+    setting(3, "OFFSET", offset, t.offsetMs != 0 ? p.text : p.muted);
+}
+
+// What the armed or recording take does, over the pads. Else what a pad does.
+void takeLine(DrawList& dl, const TakesView& t, const tk::Palette& p)
+{
+    using S = TakeCell::State;
+    char text[64];
+    dl.text(kTakesLeft, kCaptionY, Align::Left, TextStyleId::Label, p.muted, "TAKES");
+    if (t.focus < 0)
+    {
+        dl.text(kRight, kCaptionY, Align::Right, TextStyleId::Caption, p.muted, "PAD ARMS \xC2\xB7 SHIFT: RETRO");
+        return;
+    }
+    const auto& c = t.cells[static_cast<std::size_t>(t.focus)];
+    if (c.state == S::Armed && c.waiting)
+        std::snprintf(text, sizeof text, "%d \xC2\xB7 WAITING FOR BEATS", t.focus + 1);
+    else if (c.state == S::Armed)
+        std::snprintf(text, sizeof text, "%d \xC2\xB7 IN %.1f BEATS", t.focus + 1, static_cast<double>(c.waitBeats));
+    else
+        std::snprintf(text, sizeof text, "%d \xC2\xB7 REC %.1f / %d", t.focus + 1,
+                      static_cast<double>(c.progress * static_cast<float>(c.beats)), c.beats);
+    dl.text(kRight, kCaptionY, Align::Right, TextStyleId::Caption, p.text, text);
+}
+
+// One pad's take: its number, its length, its state, and a bar of its progress at the bottom. On air is green, in
+// the headphones cyan, recording white with its progress, armed a blinking frame. A take off the deck's tempo says it.
+void cell(DrawList& dl, const TakeCell& c, int pad, float x, float y, const UiContext& ctx)
+{
+    using S = TakeCell::State;
+    const auto& p = ctx.palette;
+    const RectF r {x, y, kCellW, kCellH};
+    const std::uint32_t colour = c.state == S::Playing ? (c.onMain ? p.on : p.cue) : p.text;
+    const bool blinkFast = ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs);
+    char text[16];
+    switch (c.state)
+    {
+    case S::Empty: dl.stroke(r, p.line, static_cast<float>(tk::borderHairline)); break;
+    case S::Armed:
+        dl.stroke(r, ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkSlowMs) ? p.text : p.line,
+                  static_cast<float>(tk::borderFocus));
+        break;
+    case S::Recording:
+        dl.fill(r, p.surface);
+        dl.stroke(r, p.text, static_cast<float>(tk::borderFocus));
+        dl.fill({x, y + kCellH - 6, kCellW * std::clamp(c.progress, 0.0f, 1.0f), 6}, p.text);
+        break;
+    case S::Playing:
+        dl.fill(r, p.surface);
+        // A change waiting for its line blinks in the colour it goes to.
+        dl.stroke(r, c.pending && blinkFast ? (c.onMain ? p.cue : p.on) : colour, static_cast<float>(tk::borderFocus));
+        dl.fill({x + kCellW * std::clamp(c.progress, 0.0f, 1.0f) - 1, y + kCellH - 6, 3, 6}, colour);
+        break;
+    }
+    std::snprintf(text, sizeof text, "%d", pad);
+    dl.text(x + tk::space[2], y + 16, Align::Left, TextStyleId::Caption, c.state == S::Empty ? p.muted : colour,
+            text);
+    if (c.state == S::Empty)
+        return;
+    if (c.beats > 0)
+    {
+        std::snprintf(text, sizeof text, "%d", c.beats);
+        dl.text(x + kCellW - tk::space[2], y + 16, Align::Right, TextStyleId::Caption, colour, text);
+    }
+    if (c.tempoOff)
+        dl.text(x + kCellW * 0.5f, y + 34, Align::Centre, TextStyleId::Caption, p.warn, "TEMPO");
+    else if (c.state == S::Playing && c.onMain)
+        dl.text(x + kCellW * 0.5f, y + 34, Align::Centre, TextStyleId::Caption, p.on, "AIR");
+}
+
+void takes(DrawList& dl, const TakesView& t, const UiContext& ctx)
+{
+    takeLine(dl, t, ctx.palette);
+    for (int i = 0; i < 16; ++i)
+    {
+        const int col = i % 4, row = 3 - i / 4;
+        cell(dl, t.cells[static_cast<std::size_t>(i)], i + 1, kTakesLeft + static_cast<float>(col) * (kCellW + kCellGap),
+             kTakesTop + static_cast<float>(row) * (kCellH + kCellGap), ctx);
+    }
+}
 } // namespace
 
 void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx) const
@@ -300,7 +430,9 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
 
     chips(dl, view.link, p);
     followed(dl, view.link, ctx);
+    knobs(dl, view.takes, p);
     lineIn(dl, view, p);
+    takes(dl, view.takes, ctx);
 
     dl.fill({kLeft, kFooterRuleY, kRight - kLeft, static_cast<float>(tk::borderHairline)}, p.line);
     dl.text(kLeft, kFooterY, Align::Left, TextStyleId::Caption, p.muted, view.status);

@@ -1,11 +1,13 @@
 #include "app/Home.h"
 
+#include "base/Log.h"
 #include "engine/Engine.h"
 #include "gui/theme/Theme.h"
 #include "link/Link.h"
 
 #include <algorithm>
 #include <cmath>
+#include <new>
 
 namespace app
 {
@@ -15,12 +17,104 @@ float toDb(float linear) noexcept
 {
     return linear > 1e-6f ? 20.0f * std::log10(linear) : gui::home::kSilentDb;
 }
+
+constexpr int kLengths[] = {1, 2, 4, 8, 16, 32};
+constexpr int kGrids[] = {1, 2, 4, 8, 16};
+constexpr int kMaxOffsetMs = 500;
+constexpr std::uint32_t kCue = 0x00C8E0; // the pads' cyan: in the headphones
+
+template <std::size_t N>
+int step(const int (&values)[N], int now, int steps)
+{
+    int at = 0;
+    while (at + 1 < static_cast<int>(N) && values[at] < now)
+        ++at;
+    return values[std::clamp(at + steps, 0, static_cast<int>(N) - 1)];
+}
+
+const char* eventName(engine::TakeEvent::Kind k) noexcept
+{
+    using K = engine::TakeEvent::Kind;
+    switch (k)
+    {
+    case K::Started: return "started";
+    case K::Finished: return "finished";
+    case K::Cancelled: return "cancelled";
+    case K::Lost: return "lost";
+    case K::Realigned: return "moved back in line";
+    case K::OnAir: return "on air";
+    case K::Refused: return "refused";
+    }
+    return "?";
+}
+
+// Where a whole take's hits fall against its beats, to check the cut: for each beat, the first sample within an
+// eighth of a beat round it (round the end too, the take loops) that reaches a quarter of the take's peak. The
+// downbeat's, and the median of all, later when positive. A take cut on time has them near 0.
+void logHits(int slot, const float* frames, std::uint32_t n, int beats, double rate)
+{
+    if (frames == nullptr || n == 0 || beats <= 0)
+        return;
+    const auto level = [&](std::int64_t i)
+    {
+        const auto at = static_cast<std::size_t>(((i % n) + n) % n);
+        return std::max(std::fabs(frames[2 * at]), std::fabs(frames[2 * at + 1]));
+    };
+    float peak = 0;
+    for (std::uint32_t i = 0; i < n; ++i)
+        peak = std::max(peak, level(i));
+    if (peak < 1e-3f)
+    {
+        APP_LOG_INFO("takes", "TAKE %d is silent", slot + 1);
+        return;
+    }
+    const double perBeat = static_cast<double>(n) / beats;
+    const auto reach = static_cast<std::int64_t>(perBeat / 8);
+    std::vector<double> off;
+    double downbeat = 0;
+    bool found = false;
+    for (int k = 0; k < beats; ++k)
+    {
+        const auto centre = static_cast<std::int64_t>(std::llround(k * perBeat));
+        for (std::int64_t i = centre - reach; i <= centre + reach; ++i)
+            if (level(i) >= 0.25f * peak)
+            {
+                off.push_back(static_cast<double>(i - centre));
+                if (k == 0)
+                {
+                    downbeat = static_cast<double>(i - centre);
+                    found = true;
+                }
+                break;
+            }
+    }
+    double median = 0;
+    if (! off.empty())
+    {
+        std::sort(off.begin(), off.end());
+        median = off[off.size() / 2];
+    }
+    // The loudest sample within half a beat of the start: where the downbeat is when it is far off.
+    std::int64_t loudest = 0;
+    const auto half = static_cast<std::int64_t>(perBeat / 2);
+    for (std::int64_t i = -half; i < half; ++i)
+        if (level(i) > level(loudest))
+            loudest = i;
+    APP_LOG_INFO("takes", "TAKE %d hits: downbeat %s%+.1f ms, %zu of %d beats, median %+.1f ms, loudest %+.1f ms",
+                 slot + 1, found ? "" : "none ", downbeat * 1000.0 / rate, off.size(), beats, median * 1000.0 / rate,
+                 static_cast<double>(loudest) * 1000.0 / rate);
+}
 } // namespace
 
-Home::Home(engine::Engine& engine, prolink::Link* link) : engine_(engine), link_(link)
+Home::Home(engine::Engine& engine, prolink::Link* link, TakeDefaults defaults) : engine_(engine), link_(link)
 {
     view_.name = APP_DISPLAY_NAME;
     view_.version = APP_VERSION;
+    auto& t = view_.takes;
+    t.lengthBeats = step(kLengths, defaults.lengthBeats, 0);
+    t.gridBeats = step(kGrids, defaults.gridBeats, 0);
+    t.offsetMs = std::clamp(defaults.offsetMs, -kMaxOffsetMs, kMaxOffsetMs);
+    sendSettings();
 }
 
 void Home::control(const hal::ControlEvent& e, double nowMs)
@@ -33,6 +127,100 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         quit_ = true;
     else if (e.control == hal::Control::Selector && e.kind == K::Turn && link_ != nullptr)
         pick(e.value);
+    else if (hal::isPad(e.control) && e.kind == K::Press)
+        pad(hal::indexOf(e.control) - 1);
+    else if (hal::isKnob(e.control) && e.kind == K::Turn)
+        turn(hal::indexOf(e.control), e.value);
+}
+
+float* Home::buffer(int slot)
+{
+    auto& b = buffers_[static_cast<std::size_t>(slot)];
+    if (b.empty())
+    {
+        try
+        {
+            b.assign(2 * static_cast<std::size_t>(engine_.takeCapacity()), 0.0f); // zeroed: every page is mapped
+        }
+        catch (const std::bad_alloc&)
+        {
+            return nullptr;
+        }
+    }
+    return b.data();
+}
+
+void Home::pad(int slot)
+{
+    if (slot < 0 || slot >= engine::kTakes)
+        return;
+    using S = engine::TakeState;
+    using C = engine::TakeCommand::Kind;
+    const auto state = engine_.takes().takes[static_cast<std::size_t>(slot)].state;
+    engine::TakeCommand c;
+    c.slot = slot;
+    if (state == S::Empty)
+    {
+        c.buffer = buffer(slot);
+        if (c.buffer == nullptr)
+        {
+            notify("NO MEMORY LEFT FOR A TAKE");
+            return;
+        }
+        c.kind = shift_ ? C::Retro : C::Arm;
+        c.capacity = engine_.takeCapacity();
+    }
+    else if (shift_)
+        c.kind = C::Clear;
+    else
+        c.kind = state == S::Playing ? C::Main : C::Cancel;
+    if (! engine_.send(c))
+        notify("TOO MANY PRESSES AT ONCE");
+}
+
+void Home::turn(int knob, int steps)
+{
+    auto& t = view_.takes;
+    if (knob == 1)
+        t.lengthBeats = step(kLengths, t.lengthBeats, steps);
+    else if (knob == 2)
+        t.gridBeats = step(kGrids, t.gridBeats, steps);
+    else if (knob == 3)
+        t.offsetMs = std::clamp(t.offsetMs + steps * (shift_ ? 10 : 1), -kMaxOffsetMs, kMaxOffsetMs);
+    else
+        return;
+    sendSettings();
+}
+
+void Home::sendSettings()
+{
+    engine::TakeCommand c;
+    c.kind = engine::TakeCommand::Kind::Settings;
+    c.lengthBeats = view_.takes.lengthBeats;
+    c.gridBeats = view_.takes.gridBeats;
+    c.offsetMs = view_.takes.offsetMs;
+    (void) engine_.send(c); // the queue holds 64: full only if the audio stopped
+}
+
+// The followed deck's last beat to the engine, when it changed.
+void Home::sendGrid()
+{
+    if (sentOnce_ && beats_ == sent_)
+        return;
+    engine::TakeCommand c;
+    c.kind = engine::TakeCommand::Kind::Grid;
+    c.valid = beats_.valid;
+    c.beatNs = static_cast<std::int64_t>(beats_.beatMs * 1e6);
+    c.barBeat = beats_.barBeat;
+    c.trackBeat = beats_.trackBeat;
+    c.bpm = beats_.bpm;
+    c.loopBeats = beats_.loopBeats;
+    c.loopFirst = beats_.loopFirst;
+    if (engine_.send(c))
+    {
+        sent_ = beats_;
+        sentOnce_ = true;
+    }
 }
 
 // AUTO, then the players on the link by number. A picked player that left stays in the list until another is picked.
@@ -58,16 +246,17 @@ void Home::pick(int steps)
     while (choices[static_cast<std::size_t>(at)] != picked_)
         ++at;
     picked_ = choices[static_cast<std::size_t>(std::clamp(at + steps, 0, count - 1))];
-    readLink();
+    readLink(lastFrameMs_);
 }
 
-void Home::readLink()
+void Home::readLink(double nowMs)
 {
     using Phase = gui::home::LinkView::Phase;
     auto& v = view_.link;
     if (link_ == nullptr)
     {
         v = {};
+        beats_ = {};
         return;
     }
     const auto& s = link_->read();
@@ -114,11 +303,121 @@ void Home::readLink()
     v.barBeat = p.barBeat;
     v.loopBeats = p.loopBeats;
     v.loopFirst = p.loopFirst;
+
+    // Its beats count while it plays a track and the last one is recent (two beats and a little).
+    Beats b;
+    const double beatMs = p.tempo > 0 ? 60000.0 / p.tempo : 0;
+    b.valid = p.present && p.hasTrack && p.playing && p.tempo > 0 && p.beatMs > 0 && p.beatBar >= 1 &&
+              nowMs - p.beatMs < 2 * beatMs + 100;
+    if (b.valid)
+    {
+        b.beatMs = p.beatMs;
+        b.barBeat = p.beatBar;
+        b.trackBeat = p.beatTrack;
+        b.bpm = p.tempo;
+        b.loopBeats = p.looping ? p.loopBeats : 0;
+        b.loopFirst = p.looping ? p.loopFirst : 0;
+    }
+    beats_ = b;
+}
+
+void Home::event(const engine::TakeEvent& e)
+{
+    using K = engine::TakeEvent::Kind;
+    const int pad = e.slot + 1;
+    switch (e.kind)
+    {
+    case K::Refused:
+    {
+        static constexpr const char* kWhy[] = {"THE DECK GIVES NO BEATS", "NOT ENOUGH AUDIO YET",
+                                               "THE DECK HAS NOT PLAYED THAT LONG"};
+        const auto why = static_cast<std::size_t>(std::clamp(static_cast<int>(e.value), 0, 2));
+        notify(std::string("NO RETRO TAKE: ") + kWhy[why]);
+        APP_LOG_INFO("takes", "TAKE %d refused: %s", pad, kWhy[why]);
+    }
+        break;
+    case K::Realigned:
+        APP_LOG_INFO("takes", "TAKE %d %s by %+.1f ms", pad, eventName(e.kind), e.value * 1000.0 / engine_.rate());
+        break;
+    case K::Finished:
+    {
+        const auto& i = engine_.takes().takes[static_cast<std::size_t>(e.slot)];
+        APP_LOG_INFO("takes", "TAKE %d finished: %d beats at %.2f BPM", pad, static_cast<int>(e.value),
+                     static_cast<double>(i.bpm));
+        hitsToLog_[static_cast<std::size_t>(e.slot)] = true; // once the snapshot shows it whole
+        break;
+    }
+    default:
+        APP_LOG_INFO("takes", "TAKE %d %s (%.0f)", pad, eventName(e.kind), e.value);
+        break;
+    }
+}
+
+void Home::readTakes()
+{
+    auto& t = view_.takes;
+    const auto& s = engine_.takes();
+    t.focus = -1;
+    t.deckTempo = static_cast<float>(view_.link.tempo);
+    t.loopBeats = engine::takeBeats(beats_.loopBeats, 0);
+    for (int i = 0; i < engine::kTakes; ++i)
+    {
+        const auto& in = s.takes[static_cast<std::size_t>(i)];
+        auto& c = t.cells[static_cast<std::size_t>(i)];
+        c.state = static_cast<gui::home::TakeCell::State>(in.state);
+        c.onMain = in.onMain;
+        c.pending = in.pending;
+        c.waiting = in.waiting;
+        c.beats = in.beats;
+        c.bpm = in.bpm;
+        c.progress = in.progress;
+        c.waitBeats = in.waitBeats;
+        c.tempoOff = in.state == engine::TakeState::Playing && in.bpm > 0 && t.deckTempo > 0 &&
+                     std::fabs(t.deckTempo / in.bpm - 1.0f) * 100.0f > gui::home::kTempoOffPercent;
+        // The take's frames stay as they are until it is armed again.
+        if (hitsToLog_[static_cast<std::size_t>(i)] && in.state == engine::TakeState::Playing && in.frames != 0)
+        {
+            logHits(i, buffers_[static_cast<std::size_t>(i)].data(), in.frames, in.beats, engine_.rate());
+            hitsToLog_[static_cast<std::size_t>(i)] = false;
+        }
+        if (t.focus < 0 && (in.state == engine::TakeState::Armed || in.state == engine::TakeState::Recording))
+            t.focus = i;
+    }
+}
+
+void Home::lamps(surface::LampFrame& f) const
+{
+    f = {};
+    using S = gui::home::TakeCell::State;
+    using M = surface::LampMode;
+    namespace lc = surface::lampcolour;
+    for (int i = 0; i < engine::kTakes; ++i)
+    {
+        const auto& c = view_.takes.cells[static_cast<std::size_t>(i)];
+        auto& lamp = f[hal::pad(i + 1)];
+        switch (c.state)
+        {
+        case S::Empty: break;
+        case S::Armed: lamp = {M::BlinkSlow, lc::white}; break;
+        case S::Recording: lamp = {M::On, lc::red}; break;
+        case S::Playing:
+            if (c.pending)
+                lamp = {M::BlinkFast, c.onMain ? kCue : lc::green};
+            else
+                lamp = {M::On, c.onMain ? lc::green : kCue};
+            break;
+        }
+    }
 }
 
 void Home::frame(double nowMs)
 {
-    readLink();
+    readLink(nowMs);
+    sendGrid();
+    for (engine::TakeEvent e; engine_.popTakeEvent(e);)
+        event(e);
+    readTakes();
+
     namespace tk = gui::tokens;
     const float dtS = lastFrameMs_ < 0 ? 0.0f : static_cast<float>((nowMs - lastFrameMs_) / 1000.0);
     lastFrameMs_ = nowMs;

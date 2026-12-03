@@ -13,7 +13,7 @@ import re
 import sys
 
 COLOUR_KEYS = ["bg", "surface", "line", "line-strong", "unlit", "text", "muted", "accent", "on-accent", "on", "sync",
-               "master", "first", "warn", "danger"]
+               "master", "cue", "warn", "danger"]
 TEXT_STYLES = ["caption", "label", "body", "body-strong", "title", "value-s", "value", "value-l", "display"]
 FAMILIES = ["sans", "mono"]
 BORDERS = ["hairline", "focus"]

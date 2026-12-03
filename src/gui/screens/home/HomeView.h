@@ -55,6 +55,17 @@ struct LinkView
     };
     std::array<Chip, 6> players {}; // the players on the link, by number
     int playerCount = 0;
+
+    // Decks 1 to 4 for the header, [0] deck 1, whether on the link or not.
+    struct Deck
+    {
+        bool present = false, hasStatus = false;
+        bool playing = false, master = false, onAir = false, sync = false;
+        double tempo = 0; // BPM, 0 unknown
+        int barBeat = 0;  // 1 to 4, 0 unknown
+        std::array<char, 21> model {};
+    };
+    std::array<Deck, 4> decks {};
     int devices = 0; // other devices: mixers, computers
 
     bool autoPick = true; // follows the tempo master
@@ -103,7 +114,26 @@ struct TakesView
     int offsetMs = 0;        // KNOB 3: where takes are cut
 };
 
-// The system meter in the footer, read once a second.
+// rephrase's own transport, a synced CDJ's: PLAY starts on the master's next bar.
+struct TransportView
+{
+    enum class State : std::uint8_t
+    {
+        Stopped,  // takes play only in the headphones
+        Starting, // PLAY pressed, waits for the master's next bar
+        Playing,
+    };
+    State state = State::Playing;
+};
+
+// An encoder under the screen: its name and value when it does something on the page, empty otherwise.
+struct EncoderView
+{
+    std::string name, value;
+    bool dim = false; // a value at its default
+};
+
+// The system meter in the header, read once a second.
 struct SystemView
 {
     bool valid = false;
@@ -124,6 +154,8 @@ struct HomeView
     std::array<Level, 2> lineInLevel;  // left, right
     Wave wave;                         // LINE IN's last 4 seconds
     TakesView takes;
+    TransportView transport;
+    std::array<EncoderView, 6> encoders; // knob 1 first
     SystemView system;
     std::string status;                // the renderer: "DJS-1000 · GLES2"
     std::string note;                  // a message for the DJ, shown in the header until replaced

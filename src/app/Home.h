@@ -65,6 +65,7 @@ private:
     void pad(int slot);
     void turn(int knob, int steps);
     void sendSettings();
+    void fillEncoders();
     void sendGrid();
     void readTakes();
     void event(const engine::TakeEvent& e);

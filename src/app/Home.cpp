@@ -192,6 +192,37 @@ void Home::turn(int knob, int steps)
     sendSettings();
 }
 
+namespace
+{
+const char* beatsName(int beats)
+{
+    switch (beats)
+    {
+    case 1: return "1 BEAT";
+    case 2: return "2 BEATS";
+    case 4: return "1 BAR";
+    case 8: return "2 BARS";
+    case 16: return "4 BARS";
+    case 32: return "8 BARS";
+    }
+    return "?";
+}
+} // namespace
+
+// The encoder strip: what each knob does on the page and its value.
+void Home::fillEncoders()
+{
+    const auto& t = view_.takes;
+    auto& e = view_.encoders;
+    char text[24];
+    if (t.loopBeats != 0)
+        std::snprintf(text, sizeof text, "LOOP %d", t.loopBeats);
+    e[0] = {"LENGTH", t.loopBeats != 0 ? text : beatsName(t.lengthBeats), false};
+    e[1] = {"GRID", beatsName(t.gridBeats), false};
+    std::snprintf(text, sizeof text, "%+d MS", t.offsetMs);
+    e[2] = {"OFFSET", text, t.offsetMs == 0};
+}
+
 void Home::sendSettings()
 {
     engine::TakeCommand c;
@@ -285,6 +316,23 @@ void Home::readLink(double nowMs)
         v.players[static_cast<std::size_t>(v.playerCount++)] = {n, p.master, p.onAir, p.playing};
         if (p.master && master == 0)
             master = n;
+    }
+    for (int n = 1; n <= 4; ++n)
+    {
+        const auto& p = s.link.players[static_cast<std::size_t>(n)];
+        auto& d = v.decks[static_cast<std::size_t>(n - 1)];
+        d = {};
+        if (! p.present)
+            continue;
+        d.present = true;
+        d.hasStatus = p.hasStatus;
+        d.playing = p.playing;
+        d.master = p.master;
+        d.onAir = p.onAir;
+        d.sync = p.sync;
+        d.tempo = p.tempo;
+        d.barBeat = p.barBeat;
+        d.model = p.name;
     }
     v.autoPick = picked_ == 0;
     v.followed = v.autoPick ? master : picked_;
@@ -419,6 +467,7 @@ void Home::frame(double nowMs)
     for (engine::TakeEvent e; engine_.popTakeEvent(e);)
         event(e);
     readTakes();
+    fillEncoders();
 
     namespace tk = gui::tokens;
     const float dtS = lastFrameMs_ < 0 ? 0.0f : static_cast<float>((nowMs - lastFrameMs_) / 1000.0);

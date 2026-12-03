@@ -14,20 +14,17 @@ namespace tk = ::gui::tokens;
 
 // The layout on the 800 x 480 lpx canvas, one lpx a pixel of the screen. Edges sit on whole pixels.
 constexpr float kLeft = 40, kRight = 760;
-constexpr float kHeaderY = 30, kHeaderRuleY = 52;
-constexpr float kFooterRuleY = 438, kFooterY = 456;
+constexpr float kHeaderY = 26, kHeaderRuleY = 52;
+constexpr float kLinkY = 14, kMetersY = 40; // the header's right corner: rephrase on the link, the system meter
+constexpr float kFooterRuleY = 438, kEncNameY = 450, kEncValueY = 467;
 
-// Pro DJ Link: a chip for AUTO and each player, then the followed player in three columns: its tempo, its beat in
-// the bar and its place, and what it is doing.
-constexpr float kChipTop = 64, kChipH = 26, kChipW = 35, kAutoW = 55, kChipGap = 5;
-constexpr float kChipsLeft = kLeft + 70;
-constexpr float kDeckY = 110, kTempoY = 148, kPitchY = 182, kPlaceY = 182, kLoopY = 212;
-constexpr float kBeatsLeft = 300, kBeatSize = 28, kBeatGap = 6, kBeatsTop = 134;
-constexpr float kBadgeW = 88, kBadgeH = 22, kBadgeGap = 5, kBadgesTop = 122;
-constexpr float kBadgesLeft = kRight - 3 * kBadgeW - 2 * kBadgeGap;
+// The decks as Deckbench shows them, 1 to 4, then rephrase's own tile.
+constexpr float kTileTop = 60, kTileH = 76, kTileGap = 8, kTilePad = 6, kNumSize = 26;
+constexpr float kTileW = (kRight - kLeft - 4 * kTileGap) / 5;
+float tileX(int i) { return std::round(kLeft + static_cast<float>(i) * (kTileW + kTileGap)); }
+constexpr float kNoteY = 152; // a message for the DJ, under the decks
 
-// The knobs' settings, one to a knob's width from the margin: the six knobs sit evenly under the screen.
-constexpr float kKnobsY = 232;
+// The encoder strip at the bottom, one to a knob's width from the margin: the six knobs sit evenly under the screen.
 float knobX(int knob) { return kLeft + std::round(800.0f * static_cast<float>(knob - 1) / 6.0f); }
 
 // LINE IN: one lane of waveform mirrored on its centre line, L above and R below, and one meter beside it with L and R
@@ -121,27 +118,32 @@ void lane(DrawList& dl, const tk::Palette& p, const Wave& wave)
     }
 }
 
-// The system meter in the footer: small bars like LINE IN's, each with a short label. The bar is grey and its line
-// white while all is well, amber then red when high. CPU: all cores, the line the busiest. DSP: the average share of
-// each audio period, the line the worst period of the last second. RAM: in use, the line the most since start.
-// FRAME: a frame's drawing time against 16.7 ms, the line the slowest of the last second, then the frame rate.
-constexpr float kMeterW = 44, kMeterH = 8;
+// The system meter in the header's corner: small bars, each with a short label. The bar is grey and its line white
+// while all is well, amber then red when high. CPU: all cores, the line the busiest. DSP: the average share of each
+// audio period, the line the worst period of the last second. RAM: in use, the line the most since start. FRAME: a
+// frame's drawing time against 16.7 ms, the line the slowest of the last second. Then the frame rate and the xruns.
+// Without a draw list it only measures.
+constexpr float kMeterW = 26, kMeterH = 8;
 
-void meter(DrawList& dl, const tk::Palette& p, float& x, const UiContext& ctx, const char* label, float bar, float line,
-           float amber, float red)
+void meter(DrawList* dl, const tk::Palette& p, float& x, const UiContext& ctx, const char* label, float bar,
+           float line, float amber, float red)
 {
     const auto level = [&](float v, std::uint32_t fine) { return v >= red ? p.danger : v >= amber ? p.warn : fine; };
-    dl.text(x, kFooterY, Align::Left, TextStyleId::Caption, p.muted, label);
-    x += ctx.measure(TextStyleId::Caption, label) + tk::space[2];
-    const float top = kFooterY - kMeterH * 0.5f;
-    dl.fill({x, top, kMeterW, kMeterH}, p.unlit);
-    dl.fill({x, top, kMeterW * std::clamp(bar, 0.0f, 1.0f), kMeterH}, level(bar, p.muted));
-    const float at = std::min(x + kMeterW * std::clamp(line, 0.0f, 1.0f), x + kMeterW - 2);
-    dl.fill({at, top - 2, 2, kMeterH + 4}, level(line, p.text));
-    x += kMeterW + tk::space[4];
+    if (dl != nullptr)
+        dl->text(x, kMetersY, Align::Left, TextStyleId::Caption, p.muted, label);
+    x += ctx.measure(TextStyleId::Caption, label) + tk::space[1];
+    const float top = kMetersY - kMeterH * 0.5f;
+    if (dl != nullptr)
+    {
+        dl->fill({x, top, kMeterW, kMeterH}, p.unlit);
+        dl->fill({x, top, kMeterW * std::clamp(bar, 0.0f, 1.0f), kMeterH}, level(bar, p.muted));
+        const float at = std::min(x + kMeterW * std::clamp(line, 0.0f, 1.0f), x + kMeterW - 2);
+        dl->fill({at, top - 2, 2, kMeterH + 4}, level(line, p.text));
+    }
+    x += kMeterW + tk::space[2];
 }
 
-void systemMeter(DrawList& dl, const SystemView& s, float x, const UiContext& ctx)
+float systemMeter(DrawList* dl, const SystemView& s, float x, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
     meter(dl, p, x, ctx, "CPU", s.cpu, s.busiestCore, 0.75f, 0.9f);
@@ -149,16 +151,18 @@ void systemMeter(DrawList& dl, const SystemView& s, float x, const UiContext& ct
     const float total = s.ramTotalMb > 0 ? s.ramTotalMb : 1;
     meter(dl, p, x, ctx, "RAM", s.ramUsedMb / total, s.ramPeakMb / total, 0.8f, 0.9f);
     constexpr float kFrameMs = 1000.0f / 60.0f;
-    x -= tk::space[4] - tk::space[2];
-    meter(dl, p, x, ctx, "FRAME", s.frameMs / kFrameMs, s.frameMaxMs / kFrameMs, 0.75f, 1.0f);
-    x -= tk::space[4] - tk::space[2];
+    meter(dl, p, x, ctx, "FRM", s.frameMs / kFrameMs, s.frameMaxMs / kFrameMs, 0.75f, 1.0f);
     char text[24];
     std::snprintf(text, sizeof text, "%.0f FPS", static_cast<double>(s.fps));
-    dl.text(x, kFooterY, Align::Left, TextStyleId::Caption, s.fps > 0 && s.fps < 55 ? p.warn : p.muted, text);
-    x += ctx.measure(TextStyleId::Caption, "00 FPS") + tk::space[4];
+    if (dl != nullptr)
+        dl->text(x, kMetersY, Align::Left, TextStyleId::Caption, s.fps > 0 && s.fps < 55 ? p.warn : p.muted, text);
+    x += ctx.measure(TextStyleId::Caption, "00 FPS") + tk::space[2];
     std::snprintf(text, sizeof text, "XRUN %llu", static_cast<unsigned long long>(s.xruns));
-    dl.text(x, kFooterY, Align::Left, TextStyleId::Caption, s.xrunLately ? p.warn : p.muted, text);
+    if (dl != nullptr)
+        dl->text(x, kMetersY, Align::Left, TextStyleId::Caption, s.xrunLately ? p.warn : p.muted, text);
+    return x + ctx.measure(TextStyleId::Caption, text);
 }
+
 
 // rephrase's own place on the link, at the right of the header. Returns where its text starts.
 float linkStatus(DrawList& dl, const LinkView& link, const UiContext& ctx)
@@ -180,146 +184,126 @@ float linkStatus(DrawList& dl, const LinkView& link, const UiContext& ctx)
         break;
     }
     const bool warn = link.phase == Phase::NoNetwork || link.phase == Phase::NoNumber || link.phase == Phase::NoCable;
-    dl.text(kRight, kHeaderY, Align::Right, TextStyleId::Caption, warn ? p.warn : p.muted, text);
+    dl.text(kRight, kLinkY, Align::Right, TextStyleId::Caption, warn ? p.warn : p.muted, text);
     return kRight - ctx.measure(TextStyleId::Caption, text);
 }
 
-void chip(DrawList& dl, const tk::Palette& p, float x, float w, std::string_view label, std::uint32_t colour,
-          bool picked, bool onAir)
+// A tile's frame and its number box. The input deck is framed in violet.
+void tileFrame(DrawList& dl, const tk::Palette& p, float x, bool input)
 {
-    const RectF r {x, kChipTop, w, kChipH};
-    if (picked)
+    const RectF r {x, kTileTop, kTileW, kTileH};
+    if (input)
     {
         dl.fill(r, p.surface);
         dl.stroke(r, p.accent, static_cast<float>(tk::borderFocus));
     }
     else
         dl.stroke(r, p.line, static_cast<float>(tk::borderHairline));
-    if (onAir)
-        dl.fill({x + tk::space[2], kChipTop + kChipH - tk::space[2], w - 2 * tk::space[2], 2}, p.on);
-    dl.text(x + w * 0.5f, kChipTop + kChipH * 0.5f, Align::Centre, TextStyleId::Label, colour, label);
 }
 
-// AUTO and the players on the link. The picked one is framed in violet. A player's number is orange while it is the
-// tempo master, white while it plays, and a green line under it says it is on air.
-void chips(DrawList& dl, const LinkView& link, const tk::Palette& p)
+void numberBox(DrawList& dl, float x, std::string_view label, std::uint32_t fill,
+               std::uint32_t colour, bool filled)
 {
-    dl.text(kLeft, kChipTop + kChipH * 0.5f, Align::Left, TextStyleId::Label, p.muted, "FOLLOW");
-    chip(dl, p, kChipsLeft, kAutoW, "AUTO", link.autoPick ? p.text : p.muted, link.autoPick, false);
-    float x = kChipsLeft + kAutoW + kChipGap;
-    for (int i = 0; i < link.playerCount; ++i)
-    {
-        const auto& c = link.players[static_cast<std::size_t>(i)];
-        char label[4];
-        std::snprintf(label, sizeof label, "%d", c.number);
-        const auto colour = c.master ? p.master : c.playing ? p.text : p.muted;
-        chip(dl, p, x, kChipW, label, colour, ! link.autoPick && c.number == link.followed, c.onAir);
-        x += kChipW + kChipGap;
-    }
-    dl.text(kRight, kChipTop + kChipH * 0.5f, Align::Right, TextStyleId::Caption, p.muted, "TURN SELECT TO PICK");
-}
-
-void badge(DrawList& dl, const tk::Palette& p, float x, float y, float w, std::string_view label, bool lit,
-           std::uint32_t colour)
-{
-    dl.stroke({x, y, w, kBadgeH}, lit ? colour : p.line, static_cast<float>(tk::borderHairline));
-    dl.text(x + w * 0.5f, y + kBadgeH * 0.5f, Align::Centre, TextStyleId::Label, lit ? colour : p.muted, label);
-}
-
-// The followed player: who it is, its tempo and pitch, its beat in the bar and its place in the track, and what it
-// is doing. Or why there is none.
-void followed(DrawList& dl, const LinkView& link, const UiContext& ctx)
-{
-    using Phase = LinkView::Phase;
-    const auto& p = ctx.palette;
-    const char* why = nullptr;
-    char text[96];
-    if (link.phase == Phase::Off)
-        why = "PRO DJ LINK IS OFF";
-    else if (link.phase == Phase::NoNetwork)
-        why = "NO NETWORK: WAITING FOR AN ADDRESS";
-    else if (link.phase == Phase::NoCable)
-        why = "NO CABLE IN THE LINK PORT";
-    else if (link.phase == Phase::Addressing)
-        why = "GETTING AN ADDRESS ON THE LINK PORT";
-    else if (link.followed == 0)
-        why = link.playerCount == 0 ? "NO PLAYER ON THE LINK" : "AUTO FOLLOWS THE TEMPO MASTER: THERE IS NONE";
-    else if (! link.present)
-    {
-        std::snprintf(text, sizeof text, "PLAYER %d IS NOT ON THE LINK", link.followed);
-        why = text;
-    }
-    if (why != nullptr)
-    {
-        dl.text(kLeft, kTempoY, Align::Left, TextStyleId::Label, p.muted, why);
-        return;
-    }
-
-    std::snprintf(text, sizeof text, "%sPLAYER %d \xC2\xB7 %s", link.autoPick ? "AUTO \xC2\xB7 " : "", link.followed,
-                  link.model[0] != 0 ? link.model.data() : "?");
-    dl.text(kLeft, kDeckY, Align::Left, TextStyleId::Label, p.muted, text);
-    if (! link.hasStatus)
-    {
-        dl.text(kLeft, kTempoY, Align::Left, TextStyleId::Label, p.muted, "WAITING FOR ITS STATUS");
-        return;
-    }
-
-    // Tempo and pitch.
-    if (link.tempo > 0)
-        std::snprintf(text, sizeof text, "%.2f", link.tempo);
+    const RectF n {x + kTilePad, kTileTop + kTilePad, kNumSize, kNumSize};
+    if (filled)
+        dl.fill(n, fill);
     else
-        std::snprintf(text, sizeof text, "--.--");
-    dl.text(kLeft, kTempoY, Align::Left, TextStyleId::ValueL, link.hasTrack ? p.text : p.muted, text);
-    const float bpmX = kLeft + ctx.measure(TextStyleId::ValueL, text) + tk::space[3];
-    dl.text(bpmX, kTempoY + tk::space[2], Align::Left, TextStyleId::Caption, p.muted,
-            link.hasTrack ? "BPM" : "BPM \xC2\xB7 NO TRACK");
-    std::snprintf(text, sizeof text, "%+.2f %%", link.pitch);
-    dl.text(kLeft, kPitchY, Align::Left, TextStyleId::ValueS, p.muted, text);
+        dl.stroke(n, fill, static_cast<float>(tk::borderHairline));
+    dl.text(n.x + kNumSize * 0.5f, n.y + kNumSize * 0.5f, Align::Centre, TextStyleId::Label, colour, label);
+}
 
-    // The beat in the bar: beat 1 white, the others grey, only a frame while it is paused.
+// A deck: its number (filled orange while it is the tempo master, white while it plays), its model, its tempo, its
+// beat in the bar, MASTER or SYNC, and a green line at the bottom while it is on air. INPUT marks the deck the input
+// follows, AUTO when it follows the master.
+void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const LinkView::Deck& d, bool input,
+              bool autoPick)
+{
+    const auto& p = ctx.palette;
+    tileFrame(dl, p, x, input);
+    char text[24];
+    std::snprintf(text, sizeof text, "%d", number);
+    if (! d.present)
+        numberBox(dl, x, text, p.line, p.muted, false);
+    else if (d.master)
+        numberBox(dl, x, text, p.master, p.bg, true);
+    else if (d.playing)
+        numberBox(dl, x, text, p.text, p.bg, true);
+    else
+        numberBox(dl, x, text, p.lineStrong, p.text, false);
+    const float rowOne = kTileTop + kTilePad + kNumSize * 0.5f, right = x + kTileW - kTilePad;
+    dl.text(x + kTilePad * 2 + kNumSize, rowOne, Align::Left, TextStyleId::Caption, d.present ? p.text : p.muted,
+            d.present ? std::string_view(d.model.data()) : std::string_view("NO DECK"));
+    if (input)
+        dl.text(right, kTileTop + kTileH - 14, Align::Right, TextStyleId::Caption, p.accent, autoPick ? "AUTO" : "INPUT");
+    if (! d.present)
+        return;
+    const float rowTwo = kTileTop + 46;
+    if (d.hasStatus && d.tempo > 0)
+    {
+        std::snprintf(text, sizeof text, "%.1f", d.tempo);
+        dl.text(x + kTilePad, rowTwo, Align::Left, TextStyleId::ValueS, p.text, text);
+        dl.text(x + kTilePad + ctx.measure(TextStyleId::ValueS, text) + tk::space[1], rowTwo, Align::Left,
+                TextStyleId::Caption, p.muted, "BPM");
+    }
+    else
+        dl.text(x + kTilePad, rowTwo, Align::Left, TextStyleId::ValueS, p.muted, "--.-");
+    if (d.master)
+        dl.text(right, rowTwo, Align::Right, TextStyleId::Caption, p.master, "MASTER");
+    else if (d.sync)
+        dl.text(right, rowTwo, Align::Right, TextStyleId::Caption, p.sync, "SYNC");
+    // The beat in the bar: four small squares, beat 1 white, the others grey, lit while it plays.
+    constexpr float kSquare = 8, kSquareGap = 3;
     for (int b = 1; b <= 4; ++b)
     {
-        const float x = kBeatsLeft + static_cast<float>(b - 1) * (kBeatSize + kBeatGap);
-        const RectF r {x, kBeatsTop, kBeatSize, kBeatSize};
-        const bool lit = b == link.barBeat;
-        if (lit && ! link.playing)
-        {
-            dl.fill(r, p.unlit);
-            dl.stroke(r, b == 1 ? p.text : p.lineStrong, static_cast<float>(tk::borderFocus));
-        }
+        const RectF q {x + kTilePad + static_cast<float>(b - 1) * (kSquare + kSquareGap), kTileTop + kTileH - 18,
+                       kSquare, kSquare};
+        if (d.playing && d.barBeat == b)
+            dl.fill(q, b == 1 ? p.text : p.muted);
         else
-            dl.fill(r, ! lit ? p.unlit : b == 1 ? p.text : p.muted);
+            dl.stroke(q, p.line, static_cast<float>(tk::borderHairline));
     }
-    // Its place: the bar and beat in the bar, and the beat in the track.
-    if (link.beat != 0 && link.barBeat != 0 && link.beat >= static_cast<std::uint32_t>(link.barBeat))
-    {
-        const std::uint32_t bar = (link.beat - static_cast<std::uint32_t>(link.barBeat)) / 4 + 1;
-        std::snprintf(text, sizeof text, "BAR %u.%d  BEAT %u", bar, link.barBeat, link.beat);
-    }
-    else if (link.beat != 0)
-        std::snprintf(text, sizeof text, "BEAT %u", link.beat);
-    else
-        std::snprintf(text, sizeof text, "NO BEAT");
-    dl.text(kBeatsLeft, kPlaceY, Align::Left, TextStyleId::ValueS, link.beat != 0 ? p.text : p.muted, text);
-
-    // What it is doing.
-    const float col[] = {kBadgesLeft, kBadgesLeft + kBadgeW + kBadgeGap, kBadgesLeft + 2 * (kBadgeW + kBadgeGap)};
-    const float row2 = kBadgesTop + kBadgeH + kBadgeGap;
-    badge(dl, p, col[0], kBadgesTop, kBadgeW, link.playing ? "PLAYING" : "PAUSED", link.playing, p.on);
-    badge(dl, p, col[1], kBadgesTop, kBadgeW, "ON AIR", link.onAir, p.on);
-    badge(dl, p, col[2], kBadgesTop, kBadgeW, "MASTER", link.master, p.master);
-    badge(dl, p, col[0], row2, kBadgeW, "SYNC", link.sync, p.sync);
-    if (link.looping && link.loopBeats != 0)
-        std::snprintf(text, sizeof text, "LOOP %u BEAT%s", link.loopBeats, link.loopBeats == 1 ? "" : "S");
-    else
-        std::snprintf(text, sizeof text, "LOOP");
-    badge(dl, p, col[1], row2, 2 * kBadgeW + kBadgeGap, text, link.looping, p.text);
-    if (link.looping && link.loopFirst != 0)
-    {
-        std::snprintf(text, sizeof text, "BEATS %u TO %u", link.loopFirst, link.loopFirst + link.loopBeats - 1);
-        dl.text(col[1], kLoopY, Align::Left, TextStyleId::Caption, p.muted, text);
-    }
+    if (d.onAir)
+        dl.fill({x + 1, kTileTop + kTileH - 3, kTileW - 2, 3}, p.on);
 }
+
+// rephrase's own tile: its number on the link, its transport, and SYNC, which it always is.
+void ownTile(DrawList& dl, const HomeView& view, const UiContext& ctx, float x)
+{
+    const auto& p = ctx.palette;
+    tileFrame(dl, p, x, false);
+    char text[8];
+    if (view.link.phase == LinkView::Phase::On)
+        std::snprintf(text, sizeof text, "%d", view.link.number);
+    else
+        std::snprintf(text, sizeof text, "-");
+    using State = TransportView::State;
+    const State state = view.transport.state;
+    numberBox(dl, x, text, state == State::Playing ? p.text : p.lineStrong, state == State::Playing ? p.bg : p.text,
+              state == State::Playing);
+    dl.text(x + kTilePad * 2 + kNumSize, kTileTop + kTilePad + kNumSize * 0.5f, Align::Left, TextStyleId::Caption,
+            p.text, "REPHRASE");
+    const float rowTwo = kTileTop + 46;
+    switch (state)
+    {
+    case State::Playing: dl.text(x + kTilePad, rowTwo, Align::Left, TextStyleId::Label, p.on, "PLAYING"); break;
+    case State::Starting:
+        dl.text(x + kTilePad, rowTwo, Align::Left, TextStyleId::Label,
+                ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs) ? p.text : p.muted, "NEXT BAR");
+        break;
+    case State::Stopped: dl.text(x + kTilePad, rowTwo, Align::Left, TextStyleId::Label, p.muted, "STOPPED"); break;
+    }
+    dl.text(x + kTileW - kTilePad, kTileTop + kTileH - 14, Align::Right, TextStyleId::Caption, p.sync, "SYNC");
+}
+
+void decks(DrawList& dl, const HomeView& view, const UiContext& ctx)
+{
+    const auto& link = view.link;
+    for (int n = 1; n <= 4; ++n)
+        deckTile(dl, ctx, tileX(n - 1), n, link.decks[static_cast<std::size_t>(n - 1)], link.followed == n,
+                 link.autoPick);
+    ownTile(dl, view, ctx, tileX(4));
+}
+
 
 void lineIn(DrawList& dl, const HomeView& view, const tk::Palette& p)
 {
@@ -349,42 +333,19 @@ void lineIn(DrawList& dl, const HomeView& view, const tk::Palette& p)
         dl.text(x, kScaleY, Align::Centre, TextStyleId::Caption, p.muted, text);
     }
 }
-const char* beatsName(int beats)
+// The encoder strip: each knob's name and value over it, when it does something on the page.
+void encoders(DrawList& dl, const HomeView& view, const tk::Palette& p)
 {
-    switch (beats)
+    for (int k = 1; k <= 6; ++k)
     {
-    case 1: return "1 BEAT";
-    case 2: return "2 BEATS";
-    case 4: return "1 BAR";
-    case 8: return "2 BARS";
-    case 16: return "4 BARS";
-    case 32: return "8 BARS";
+        const auto& e = view.encoders[static_cast<std::size_t>(k - 1)];
+        if (e.name.empty())
+            continue;
+        dl.text(knobX(k), kEncNameY, Align::Left, TextStyleId::Caption, p.muted, e.name);
+        dl.text(knobX(k), kEncValueY, Align::Left, TextStyleId::Label, e.dim ? p.muted : p.text, e.value);
     }
-    return "?";
 }
 
-// The knobs' settings over their knobs: the take's length (the deck's loop when it has one), the grid, the offset.
-void knobs(DrawList& dl, const TakesView& t, const tk::Palette& p)
-{
-    char text[48];
-    const auto setting = [&](int knob, const char* name, const char* value, std::uint32_t colour)
-    {
-        std::snprintf(text, sizeof text, "%s %s", name, value);
-        dl.text(knobX(knob), kKnobsY, Align::Left, TextStyleId::Caption, colour, text);
-    };
-    if (t.loopBeats != 0)
-    {
-        char loop[24];
-        std::snprintf(loop, sizeof loop, "LOOP %d", t.loopBeats);
-        setting(1, "LENGTH", loop, p.text);
-    }
-    else
-        setting(1, "LENGTH", beatsName(t.lengthBeats), p.text);
-    setting(2, "GRID", beatsName(t.gridBeats), p.text);
-    char offset[16];
-    std::snprintf(offset, sizeof offset, "%+d MS", t.offsetMs);
-    setting(3, "OFFSET", offset, t.offsetMs != 0 ? p.text : p.muted);
-}
 
 // What the armed or recording take does, over the pads. Else what a pad does.
 void takeLine(DrawList& dl, const TakesView& t, const tk::Palette& p)
@@ -475,22 +436,20 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
     version += view.version;
     const float versionX = kLeft + ctx.measure(TextStyleId::Title, view.name) + tk::space[4];
     dl.text(versionX, kHeaderY, Align::Left, TextStyleId::ValueS, p.accent, version);
-    const float linkX = linkStatus(dl, view.link, ctx);
-    // A message for the DJ, between the version and the link.
-    if (! view.note.empty())
-        dl.text(std::round((versionX + ctx.measure(TextStyleId::ValueS, version) + linkX) * 0.5f), kHeaderY,
-                Align::Centre, TextStyleId::Caption, p.warn, view.note);
+    dl.text(versionX + ctx.measure(TextStyleId::ValueS, version) + tk::space[4], kHeaderY, Align::Left,
+            TextStyleId::Caption, p.muted, view.status);
+    (void) linkStatus(dl, view.link, ctx);
+    const float meterW = systemMeter(nullptr, view.system, 0, ctx);
+    (void) systemMeter(&dl, view.system, kRight - meterW, ctx);
     dl.fill({kLeft, kHeaderRuleY, kRight - kLeft, static_cast<float>(tk::borderHairline)}, p.line);
 
-    chips(dl, view.link, p);
-    followed(dl, view.link, ctx);
-    knobs(dl, view.takes, p);
+    decks(dl, view, ctx);
+    if (! view.note.empty()) // a message for the DJ, until replaced
+        dl.text(kLeft, kNoteY, Align::Left, TextStyleId::Caption, p.warn, view.note);
     lineIn(dl, view, p);
     takes(dl, view.takes, ctx);
 
     dl.fill({kLeft, kFooterRuleY, kRight - kLeft, static_cast<float>(tk::borderHairline)}, p.line);
-    dl.text(kLeft, kFooterY, Align::Left, TextStyleId::Caption, p.muted, view.status);
-    systemMeter(dl, view.system, kLeft + ctx.measure(TextStyleId::Caption, view.status) + tk::space[6], ctx);
-    dl.text(kRight, kFooterY, Align::Right, TextStyleId::Caption, p.muted, "SHIFT+BACK QUITS");
+    encoders(dl, view, p);
 }
 } // namespace gui::home

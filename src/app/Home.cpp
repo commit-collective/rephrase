@@ -133,7 +133,9 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         engine::TakeCommand c;
         c.kind = e.control == hal::Control::Play ? engine::TakeCommand::Kind::Play : engine::TakeCommand::Kind::Stop;
         (void) engine_.send(c);
-        actions_.push_back({e.control == hal::Control::Play ? "play" : "stop", 1});
+        // PLAY while playing or waiting for the bar stops, as the engine does
+        const bool stops = e.control == hal::Control::Stop || view_.transport.state != gui::home::TransportView::State::Stopped;
+        actions_.push_back({stops ? "stop" : "play", 1});
     }
     else if (hal::isPad(e.control) && e.kind == K::Press)
         pad(hal::indexOf(e.control) - 1);

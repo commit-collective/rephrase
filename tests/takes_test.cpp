@@ -1,0 +1,349 @@
+// Host tests of the takes (scripts/host-tests.sh): the capture ring, the boundary maths, a take's length, arming,
+// cancelling, the loop and its realignment, all on a click track made here.
+#include "engine/BeatGrid.h"
+#include "engine/CaptureRing.h"
+#include "engine/Takes.h"
+
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+namespace
+{
+int failures = 0;
+
+#define CHECK(x)                                                                                                       \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (! (x))                                                                                                     \
+        {                                                                                                              \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x);                                                   \
+            ++failures;                                                                                                \
+        }                                                                                                              \
+    } while (0)
+
+bool near(double a, double b, double within = 1e-6) { return std::fabs(a - b) <= within; }
+
+void ring()
+{
+    std::vector<float> storage(2 * 100);
+    engine::CaptureRing r;
+    r.attach(storage.data(), 100);
+    std::vector<float> l(70), rr(70);
+    for (int pass = 0; pass < 3; ++pass) // 210 frames: the first 110 are gone
+    {
+        for (int i = 0; i < 70; ++i)
+        {
+            l[static_cast<std::size_t>(i)] = static_cast<float>(pass * 70 + i);
+            rr[static_cast<std::size_t>(i)] = -static_cast<float>(pass * 70 + i);
+        }
+        r.write(l.data(), rr.data(), 70);
+    }
+    CHECK(r.written() == 210);
+    CHECK(r.oldest() == 110);
+    CHECK(! r.holds(109, 120));
+    CHECK(r.holds(110, 210));
+    CHECK(! r.holds(200, 211));
+    // A retro take: the last 50 frames, across the ring's end.
+    std::vector<float> out(2 * 50);
+    r.read(160, 50, out.data());
+    bool same = true;
+    for (int i = 0; i < 50; ++i)
+        same = same && out[2 * static_cast<std::size_t>(i)] == static_cast<float>(160 + i) &&
+               out[2 * static_cast<std::size_t>(i) + 1] == -static_cast<float>(160 + i);
+    CHECK(same);
+    r.write(nullptr, nullptr, 5); // no input: silence
+    r.read(210, 5, out.data());
+    CHECK(out[0] == 0.0f && out[9] == 0.0f);
+}
+
+void grid()
+{
+    CHECK(near(engine::framesPerBeat(120, 44100), 22050));
+    CHECK(engine::framesPerBeat(0, 44100) == 0);
+
+    engine::Grid g;
+    g.valid = true;
+    g.framesPerBeat = 1000;
+    g.anchor = {5000, 3, 35}; // beat 3 of bar 9 (beats 33 to 36)
+    const auto b = g.beatAt(2);
+    CHECK(near(b.frame, 7000) && b.barBeat == 1 && b.trackBeat == 37);
+    CHECK(g.beatAt(-3).barBeat == 4 && g.beatAt(-3).trackBeat == 32);
+
+    // The bar: the next downbeat, beat 37.
+    auto s = engine::nextStart(g, 5001, 4);
+    CHECK(s && near(s->frame, 7000) && s->trackBeat == 37);
+    // A boundary exactly on the frame is taken.
+    s = engine::nextStart(g, 7000, 4);
+    CHECK(s && near(s->frame, 7000));
+    // Every beat, every two beats.
+    s = engine::nextStart(g, 5001, 1);
+    CHECK(s && near(s->frame, 6000) && s->barBeat == 4);
+    s = engine::nextStart(g, 5001, 2);
+    CHECK(s && near(s->frame, 7000));
+    // Two bars: bars 0, 2, 4 of the track, so beat 41 (bar 10 is odd: skipped).
+    s = engine::nextStart(g, 5001, 8);
+    CHECK(s && s->trackBeat == 41 && near(s->frame, 11000));
+    s = engine::nextStart(g, 5001, 16);
+    CHECK(s && s->trackBeat == 49);
+    // Without the track's beat, every bar.
+    g.anchor.trackBeat = 0;
+    s = engine::nextStart(g, 5001, 16);
+    CHECK(s && near(s->frame, 7000));
+
+    // In a loop of 8 beats from 33, the loop's first beat, wrapping in the track.
+    g.anchor = {5000, 3, 35};
+    g.loopBeats = 8;
+    g.loopFirst = 33;
+    CHECK(g.beatAt(6).trackBeat == 33);
+    s = engine::nextStart(g, 5001, 4);
+    CHECK(s && s->trackBeat == 33 && near(s->frame, 11000));
+
+    g.valid = false;
+    CHECK(! engine::nextStart(g, 0, 4));
+
+    // A take's length from the loop.
+    CHECK(engine::takeBeats(8, 4) == 8);
+    CHECK(engine::takeBeats(32, 4) == 32);
+    CHECK(engine::takeBeats(3, 4) == 4);
+    CHECK(engine::takeBeats(64, 16) == 16);
+    CHECK(engine::takeBeats(0, 2) == 2);
+
+    // Which beat of a take a beat of the deck is.
+    const engine::Beat start {0, 1, 33};
+    CHECK(engine::takeBeatOf({0, 1, 41}, start, 8, 0) == 0);
+    CHECK(engine::takeBeatOf({0, 1, 37}, start, 8, 0) == 4);
+    CHECK(engine::takeBeatOf({0, 1, 0}, start, 8, 3.6) == 4); // by the bar, the nearest
+    CHECK(engine::takeBeatOf({0, 1, 0}, start, 8, 7.4) == 0); // round the end
+    CHECK(engine::takeBeatOf({0, 1, 0}, {0, 3, 0}, 8, 1.8) == 2);
+}
+
+// A deck at 120 BPM (22050 frames a beat): a click of 1 on each downbeat, 0.5 on the other beats, the packets on the
+// beats. Periods of 256 frames.
+struct Bench
+{
+    static constexpr double kFpb = 22050;
+    static constexpr int kPeriod = 256;
+    std::vector<float> storage = std::vector<float>(2 * 44100 * 40);
+    engine::CaptureRing ring;
+    engine::TakeBank bank;
+    std::vector<float> take = std::vector<float>(2 * 44100 * 20);
+    std::uint64_t at = 0;
+    double deckZero = 10000; // the frame of beat 1 (barBeat 1) of the track
+    bool playing = true;
+    std::vector<float> mainL, phonesL;
+
+    Bench()
+    {
+        ring.attach(storage.data(), 44100 * 40);
+        engine::TakeSettings s;
+        bank.setSettings(s);
+    }
+    float click(std::uint64_t f) const
+    {
+        const double k = (static_cast<double>(f) - deckZero) / kFpb;
+        if (k < 0 || std::fabs(k - std::round(k)) * kFpb > 0.5)
+            return 0.0f;
+        return static_cast<long>(std::llround(k)) % 4 == 0 ? 1.0f : 0.5f;
+    }
+    void period()
+    {
+        float l[kPeriod], r[kPeriod], ml[kPeriod] {}, mr[kPeriod] {}, pl[kPeriod] {}, pr[kPeriod] {};
+        for (int i = 0; i < kPeriod; ++i)
+            l[i] = r[i] = click(at + static_cast<std::uint64_t>(i));
+        ring.write(l, r, kPeriod);
+        // The packet of each beat that began by the end of this period.
+        const double beat = std::floor((static_cast<double>(at + kPeriod) - deckZero) / kFpb);
+        engine::Grid g;
+        g.valid = playing && beat >= 0;
+        g.framesPerBeat = kFpb;
+        g.anchor.frame = deckZero + beat * kFpb;
+        g.anchor.barBeat = static_cast<int>(static_cast<long>(beat) % 4) + 1;
+        g.anchor.trackBeat = static_cast<std::uint32_t>(beat) + 1;
+        bank.setGrid(g);
+        bank.process(ring, at, kPeriod, ml, mr, pl, pr);
+        mainL.insert(mainL.end(), ml, ml + kPeriod);
+        phonesL.insert(phonesL.end(), pl, pl + kPeriod);
+        at += kPeriod;
+    }
+    void runUntil(std::uint64_t frame)
+    {
+        while (at < frame)
+            period();
+    }
+    std::vector<engine::TakeEvent> events()
+    {
+        std::vector<engine::TakeEvent> out;
+        for (engine::TakeEvent e; bank.popEvent(e);)
+            out.push_back(e);
+        return out;
+    }
+};
+
+void armAndLoop()
+{
+    Bench b;
+    b.runUntil(10000 + 5 * 22050 + 300); // in beat 2 of bar 2
+    CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+    CHECK(! b.bank.arm(0, b.take.data(), 44100 * 20, b.at)); // armed already
+    CHECK(b.bank.info(0).state == engine::TakeState::Armed);
+    CHECK(near(b.bank.info(0).waitBeats, 3, 0.1));
+    b.runUntil(10000 + 8 * 22050 + 512);
+    CHECK(b.bank.info(0).state == engine::TakeState::Recording);
+    auto ev = b.events();
+    CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Started && ev[0].value == 1);
+    b.runUntil(10000 + 12 * 22050 + 1024); // 4 beats and the seam
+    CHECK(b.bank.info(0).state == engine::TakeState::Playing);
+    CHECK(b.bank.info(0).beats == 4);
+    CHECK(b.bank.length(0) == 4 * 22050);
+    ev = b.events();
+    CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Finished);
+    // It starts on the downbeat, the other beats where they were, and the seam brings the next downbeat in.
+    const float* t = b.bank.frames(0);
+    CHECK(near(t[0], 1.0f) && near(t[2 * 22050], 0.5f) && near(t[2 * 44100], 0.5f));
+    CHECK(t[2 * 1] == 0.0f && t[2 * 22049] == 0.0f);
+    // It plays in the headphones only, in time with the deck: each downbeat of the deck is a downbeat of the take.
+    b.runUntil(10000 + 20 * 22050 + 2000);
+    const auto downbeat = static_cast<std::size_t>(10000 + 16 * 22050);
+    CHECK(near(b.phonesL[downbeat], 1.0f, 1e-3) && near(b.phonesL[downbeat - 22050], 0.5f, 1e-3));
+    CHECK(b.phonesL[downbeat + 1] == 0.0f);
+    CHECK(b.mainL[downbeat] == 0.0f);
+    CHECK(b.events().empty()); // in line: no move
+}
+
+void cancel()
+{
+    Bench b;
+    b.runUntil(10000 + 2 * 22050);
+    b.bank.arm(3, b.take.data(), 44100 * 20, b.at);
+    b.bank.cancel(3); // armed
+    CHECK(b.bank.info(3).state == engine::TakeState::Empty);
+    b.bank.arm(3, b.take.data(), 44100 * 20, b.at);
+    b.runUntil(10000 + 5 * 22050);
+    CHECK(b.bank.info(3).state == engine::TakeState::Recording);
+    b.bank.cancel(3); // recording
+    CHECK(b.bank.info(3).state == engine::TakeState::Empty);
+    const auto ev = b.events();
+    CHECK(ev.size() == 3 && ev[0].kind == engine::TakeEvent::Kind::Cancelled &&
+          ev[2].kind == engine::TakeEvent::Kind::Cancelled);
+    b.runUntil(10000 + 12 * 22050);
+    CHECK(b.bank.info(3).state == engine::TakeState::Empty);
+    b.bank.toggleMain(3); // nothing to send
+    CHECK(! b.bank.info(3).pending);
+}
+
+void waitsForTheDeck()
+{
+    Bench b;
+    b.playing = false;
+    b.runUntil(30000);
+    b.bank.arm(1, b.take.data(), 44100 * 20, b.at);
+    b.runUntil(100000);
+    CHECK(b.bank.info(1).state == engine::TakeState::Armed && b.bank.info(1).waiting);
+    b.playing = true;
+    b.runUntil(10000 + 5 * 22050);
+    CHECK(b.bank.info(1).state == engine::TakeState::Recording);
+}
+
+void offsetAndGrace()
+{
+    Bench b;
+    engine::TakeSettings s;
+    s.offsetFrames = 100;
+    s.graceFrames = 2000;
+    b.bank.setSettings(s);
+    b.runUntil(10000 + 4 * 22050 + 1000); // 1000 frames after a downbeat: within the grace
+    b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+    b.runUntil(10000 + 9 * 22050);
+    CHECK(b.bank.info(0).state == engine::TakeState::Playing);
+    // Cut 100 frames late: the downbeat's click is 100 frames before the end of the round.
+    const float* t = b.bank.frames(0);
+    CHECK(near(t[2 * (4 * 22050 - 100)], 1.0f) && t[0] == 0.0f);
+}
+
+void loopFromTheDeck()
+{
+    Bench b;
+    b.runUntil(10000 + 2 * 22050);
+    engine::TakeSettings s;
+    s.lengthBeats = 2;
+    b.bank.setSettings(s);
+    b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+    b.runUntil(10000 + 3 * 22050);
+    // The grid with the deck's loop of 8: the take is 8 beats, whatever the chosen length.
+    engine::Grid g;
+    g.valid = true;
+    g.framesPerBeat = Bench::kFpb;
+    g.anchor = {10000 + 4 * 22050, 1, 5};
+    g.loopBeats = 8;
+    g.loopFirst = 5;
+    b.bank.setGrid(g);
+    b.bank.process(b.ring, b.at, 0, nullptr, nullptr, nullptr, nullptr);
+    CHECK(b.bank.info(0).state == engine::TakeState::Recording);
+    CHECK(b.bank.info(0).beats == 8);
+    // Too long for its buffer: halved until it fits.
+    b.bank.cancel(0);
+    b.bank.arm(0, b.take.data(), 22050 * 5, b.at);
+    b.bank.process(b.ring, b.at, 0, nullptr, nullptr, nullptr, nullptr);
+    CHECK(b.bank.info(0).beats == 4);
+}
+
+void followsTheBar()
+{
+    Bench b;
+    b.runUntil(10000 + 3 * 22050);
+    b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+    b.runUntil(10000 + 9 * 22050);
+    CHECK(b.bank.info(0).state == engine::TakeState::Playing);
+    b.events();
+    // The deck pauses: the take loops on. It starts again 3000 frames later than where its beats were.
+    b.playing = false;
+    b.runUntil(10000 + 14 * 22050);
+    b.deckZero += 3000;
+    b.playing = true;
+    b.runUntil(10000 + 21 * 22050);
+    const auto ev = b.events();
+    CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Realigned && near(ev[0].value, 3000, 1));
+    const auto downbeat = static_cast<std::size_t>(b.deckZero + 20 * 22050);
+    CHECK(near(b.phonesL[downbeat], 1.0f, 1e-3) && near(b.phonesL[downbeat - 22050], 0.5f, 1e-3));
+
+    // To MAIN at the next bar, then off it at the bar after the next press.
+    b.bank.toggleMain(0);
+    CHECK(b.bank.info(0).pending);
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 24 * 22050 + 600));
+    CHECK(b.bank.info(0).onMain && ! b.bank.info(0).pending);
+    const auto bar = static_cast<std::size_t>(b.deckZero + 24 * 22050);
+    CHECK(b.mainL[bar - 22050] == 0.0f);
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 28 * 22050 + 600));
+    CHECK(near(b.mainL[static_cast<std::size_t>(b.deckZero + 28 * 22050)], 1.0f, 1e-3));
+    b.bank.toggleMain(0);
+    b.bank.toggleMain(0); // undone before the line
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 33 * 22050));
+    CHECK(b.bank.info(0).onMain);
+    const auto air = b.events();
+    CHECK(air.size() == 1 && air[0].kind == engine::TakeEvent::Kind::OnAir && air[0].value == 1);
+
+    b.bank.clear(0);
+    b.runUntil(b.at + 1024);
+    CHECK(b.bank.info(0).state == engine::TakeState::Empty);
+}
+} // namespace
+
+int main()
+{
+    ring();
+    grid();
+    armAndLoop();
+    cancel();
+    waitsForTheDeck();
+    offsetAndGrace();
+    loopFromTheDeck();
+    followsTheBar();
+    if (failures != 0)
+    {
+        std::printf("%d failed\n", failures);
+        return 1;
+    }
+    std::printf("takes: all passed\n");
+    return 0;
+}

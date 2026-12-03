@@ -1,0 +1,99 @@
+#include "engine/BeatGrid.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+
+namespace engine
+{
+namespace
+{
+std::int64_t mod(std::int64_t a, std::int64_t m) noexcept
+{
+    const auto r = a % m;
+    return r < 0 ? r + m : r;
+}
+
+bool loopOfTakeLength(std::uint32_t beats) noexcept
+{
+    return beats == 2 || beats == 4 || beats == 8 || beats == 16 || beats == 32;
+}
+} // namespace
+
+Beat Grid::beatAt(std::int64_t k) const noexcept
+{
+    Beat b;
+    b.frame = anchor.frame + static_cast<double>(k) * framesPerBeat;
+    b.barBeat = static_cast<int>(mod(anchor.barBeat - 1 + k, 4)) + 1;
+    if (anchor.trackBeat == 0)
+        return b;
+    const auto at = static_cast<std::int64_t>(anchor.trackBeat);
+    const auto first = static_cast<std::int64_t>(loopFirst), length = static_cast<std::int64_t>(loopBeats);
+    if (length > 0 && first > 0 && at >= first && at < first + length)
+        b.trackBeat = static_cast<std::uint32_t>(first + mod(at - first + k, length));
+    else if (at + k >= 1)
+        b.trackBeat = static_cast<std::uint32_t>(at + k);
+    return b;
+}
+
+double framesPerBeat(double bpm, double rate) noexcept
+{
+    return bpm > 0 ? rate * 60.0 / bpm : 0.0;
+}
+
+int takeBeats(std::uint32_t loopBeats, int chosenBeats) noexcept
+{
+    return loopOfTakeLength(loopBeats) ? static_cast<int>(loopBeats) : chosenBeats;
+}
+
+bool startsTake(const Beat& b, int gridBeats, std::uint32_t loopBeats, std::uint32_t loopFirst) noexcept
+{
+    if (loopOfTakeLength(loopBeats) && loopFirst != 0 && b.trackBeat != 0)
+        return b.trackBeat == loopFirst;
+    if (b.barBeat < 1)
+        return false;
+    if (gridBeats <= 4)
+        return (b.barBeat - 1) % std::max(gridBeats, 1) == 0;
+    if (b.barBeat != 1)
+        return false;
+    if (b.trackBeat < static_cast<std::uint32_t>(b.barBeat))
+        return true; // the bar in the track is not known: every bar
+    const std::uint32_t bar = (b.trackBeat - static_cast<std::uint32_t>(b.barBeat)) / 4;
+    return bar % static_cast<std::uint32_t>(gridBeats / 4) == 0;
+}
+
+std::optional<Beat> nextStart(const Grid& g, double frame, int gridBeats) noexcept
+{
+    if (! g.valid || g.framesPerBeat <= 0)
+        return std::nullopt;
+    const auto k0 = static_cast<std::int64_t>(std::ceil((frame - g.anchor.frame) / g.framesPerBeat - 1e-6));
+    for (std::int64_t k = k0; k < k0 + 64; ++k)
+        if (const Beat b = g.beatAt(k); startsTake(b, gridBeats, g.loopBeats, g.loopFirst))
+            return b;
+    return std::nullopt;
+}
+
+int takeBeatOf(const Beat& deck, const Beat& start, int beats, double nearBeat) noexcept
+{
+    if (beats <= 0)
+        return 0;
+    if (deck.trackBeat != 0 && start.trackBeat != 0)
+        return static_cast<int>(mod(static_cast<std::int64_t>(deck.trackBeat) - start.trackBeat, beats));
+    const int cycle = std::min(4, beats);
+    int best = 0;
+    double bestDistance = 1e9;
+    for (int k = 0; k < beats; ++k)
+    {
+        if (mod(start.barBeat - 1 + k - (deck.barBeat - 1), cycle) != 0)
+            continue;
+        double d = std::fabs(k - nearBeat);
+        d = std::min(d, beats - d);
+        if (d < bestDistance)
+        {
+            bestDistance = d;
+            best = k;
+        }
+    }
+    return best;
+}
+} // namespace engine

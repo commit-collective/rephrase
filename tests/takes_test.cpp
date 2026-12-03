@@ -300,6 +300,18 @@ void retro()
     const auto downbeat = static_cast<std::size_t>(10000 + 12 * 22050);
     CHECK(near(b.phonesL[downbeat], 1.0f, 1e-3) && near(b.phonesL[downbeat + 22050], 0.5f, 1e-3));
     CHECK(! b.bank.retro(0, b.take.data(), 44100 * 20, b.ring)); // not empty
+
+    // The deck paused and started again: only what it played since.
+    b.playing = false;
+    b.runUntil(10000 + 18 * 22050);
+    b.playing = true;
+    b.runUntil(10000 + 21 * 22050);
+    b.events();
+    CHECK(! b.bank.retro(1, b.take.data(), 44100 * 20, b.ring));
+    ev = b.events();
+    CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Refused && ev[0].value == 2);
+    b.runUntil(10000 + 24 * 22050 + 300);
+    CHECK(b.bank.retro(1, b.take.data(), 44100 * 20, b.ring));
 }
 
 void loopFromTheDeck()

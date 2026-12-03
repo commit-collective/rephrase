@@ -46,6 +46,8 @@ bool TakeBank::popEvent(TakeEvent& out) noexcept
 void TakeBank::setGrid(const Grid& g) noexcept
 {
     const bool newBar = g.valid && g.anchor.barBeat == 1 && (! grid_.valid || g.anchor.frame != grid_.anchor.frame);
+    if (g.valid && ! grid_.valid)
+        playingSince_ = g.anchor.frame;
     grid_ = g;
     if (! newBar)
         return;
@@ -173,6 +175,11 @@ bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, cons
     if (beats == 0 || startFrame < static_cast<std::int64_t>(ring.oldest()))
     {
         push(TakeEvent::Kind::Refused, slot, 1);
+        return false;
+    }
+    if (start.frame < playingSince_ - grid_.framesPerBeat * 0.25)
+    {
+        push(TakeEvent::Kind::Refused, slot, 2);
         return false;
     }
     t = next;

@@ -71,7 +71,8 @@ struct TakeEvent
         Finished,  // value: its length in beats
         Cancelled,
         Lost,      // the ring no longer held its frames
-        Refused,   // a retro take: value 0 when the deck gives no beats, 1 when the ring does not reach back far enough
+        Refused,   // a retro take: value 0 when the deck gives no beats, 1 when the ring does not reach back far
+                   // enough, 2 when the deck has not played that long
         Realigned, // value: how far it moved, in frames
         OnAir,     // value: 1 on MAIN, 0 off
     };
@@ -91,7 +92,8 @@ public:
     // Arms an empty slot. `buffer` holds 2 * capacity floats. `now` is the frame the pad was hit at.
     bool arm(int slot, float* buffer, std::uint32_t capacityFrames, std::uint64_t now) noexcept;
     // Cuts an empty slot's take from what already played: the take's length of beats that ended on the deck's last
-    // boundary. Refused (an event) without the deck's beats, or when the ring does not hold them all.
+    // boundary. Refused (an event) without the deck's beats, when the ring does not hold them all, or when the deck
+    // has not played them all since it last started.
     bool retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring) noexcept;
     void cancel(int slot) noexcept;     // an armed or recording take: dropped
     void toggleMain(int slot) noexcept; // a playing take: to MAIN or off it at its next line, or the change undone
@@ -144,6 +146,7 @@ private:
 
     TakeSettings settings_;
     Grid grid_;
+    double playingSince_ = 0; // the first beat of the deck's current run of beats
     std::uint64_t now_ = 0; // the end of the last period
     std::array<Take, kTakes> takes_ {};
     std::array<TakeEvent, 64> events_ {};

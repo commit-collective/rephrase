@@ -151,6 +151,7 @@ private:
     TakeSettings settings_;
     Grid grid_;
     double playingSince_ = 0; // the first beat of the deck's current run of beats
+    double lastBar_ = -1;     // the frame of the last downbeat seen, -1 when the beats stopped
     std::uint64_t now_ = 0; // the end of the last period
     std::array<Take, kTakes> takes_ {};
     std::array<TakeEvent, 64> events_ {};

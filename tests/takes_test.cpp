@@ -398,6 +398,29 @@ void loopFromTheDeck()
     CHECK(b.bank.info(0).beats == 4);
 }
 
+// A bar that saw the take off and a bar after the deck paused do not agree: the move waits for the next bar.
+void movesOnlyOnBarsInARow()
+{
+    Bench b;
+    b.runUntil(10000 + 3 * 22050);
+    b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+    b.runUntil(10000 + 9 * 22050);
+    b.playing = false;
+    b.runUntil(10000 + 14 * 22050);
+    b.deckZero += 3000;
+    b.playing = true;
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 19 * 22050));
+    b.events();
+    b.playing = false;
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 27 * 22050));
+    b.playing = true;
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 31 * 22050));
+    CHECK(b.events().empty());
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 33 * 22050));
+    const auto ev = b.events();
+    CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Realigned && near(ev[0].value, 3000, 1));
+}
+
 void followsTheBar()
 {
     Bench b;
@@ -453,6 +476,7 @@ int main()
     retro();
     loopFromTheDeck();
     followsTheBar();
+    movesOnlyOnBarsInARow();
     staysThroughBadPackets();
     for (const int period : {64, 256})
         for (const bool retroTake : {false, true})

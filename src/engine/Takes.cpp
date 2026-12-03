@@ -51,9 +51,17 @@ void TakeBank::setGrid(const Grid& g) noexcept
                         (! grid_.valid || std::fabs(g.anchor.frame - grid_.anchor.frame) > g.framesPerBeat * 0.25);
     if (g.valid && ! grid_.valid)
         playingSince_ = g.anchor.frame;
+    // A move needs two bars in a row that agree: the beats stopping, or a bar missed, starts over.
+    const bool missed = newBar && lastBar_ >= 0 && g.anchor.frame - lastBar_ > g.framesPerBeat * 4.5;
+    if (! g.valid || missed)
+        for (auto& t : takes_)
+            t.moveSeen = false;
+    if (! g.valid)
+        lastBar_ = -1;
     grid_ = g;
     if (! newBar)
         return;
+    lastBar_ = g.anchor.frame;
     const std::int64_t cut = std::llround(g.anchor.frame) + settings_.offsetFrames;
     for (std::size_t i = 0; i < takes_.size(); ++i)
     {
@@ -72,7 +80,10 @@ void TakeBank::setGrid(const Grid& g) noexcept
             t.moveSeen = false;
             continue;
         }
-        if (! t.moveSeen || std::abs(delta - t.move) > kDriftFrames)
+        std::int64_t apart = mod(delta - t.move, n); // around the loop
+        if (apart > n / 2)
+            apart -= n;
+        if (! t.moveSeen || std::abs(apart) > kDriftFrames)
         {
             t.moveSeen = true; // moved only when the next bar agrees
             t.move = delta;

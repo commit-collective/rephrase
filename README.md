@@ -41,6 +41,14 @@ The first run builds the image from [`toolchain/Dockerfile`](toolchain/Dockerfil
 script writes `out/rephrase`, ready for the stick. It then checks that the program needs nothing newer than the unit's
 glibc 2.13, links no EGL or GLES library and carries the boot menu's app-info note.
 
+To build without Docker, with a cross toolchain already on the machine, point `REPHRASE_TOOLCHAIN` at its CMake
+toolchain file. CMake and Ninja must be on the `PATH`. `REPHRASE_PKG_CONFIG` can name the sysroot's pkg-config. The
+build goes to `build/unit-armel-local` and gets the same checks.
+
+```bash
+REPHRASE_TOOLCHAIN=~/armel/cross.cmake scripts/build-unit.sh
+```
+
 ## How it is made
 
 The code is in layers, each a static library under `src/`: `base` (types, threads, queues, the log), `hal` (the

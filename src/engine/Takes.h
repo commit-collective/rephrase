@@ -77,15 +77,29 @@ struct TakeEvent
                    // enough, 2 when the deck has not played that long
         Realigned, // value: how far it moved, in frames
         OnAir,     // value: 1 on MAIN, 0 off
+        Transport, // value: the transport's state (Transport)
     };
     Kind kind = Kind::Started;
     int slot = 0;
     double value = 0;
 };
 
+// rephrase's transport, a synced CDJ's: PLAY starts on the next bar of the deck the grid comes from (at once when
+// there are no beats). STOP silences what the takes send to MAIN. The takes run on, and still play in the headphones.
+enum class Transport : std::uint8_t
+{
+    Stopped,
+    Starting,
+    Playing,
+};
+
 class TakeBank
 {
 public:
+    void play() noexcept;
+    void stop() noexcept;
+    Transport transport() const noexcept { return transport_; }
+
     void setSettings(const TakeSettings& s) noexcept { settings_ = s; }
     const TakeSettings& settings() const noexcept { return settings_; }
     // The followed deck's beats. A new anchor on the first beat of a bar brings the playing takes back in line.
@@ -150,6 +164,8 @@ private:
 
     TakeSettings settings_;
     Grid grid_;
+    Transport transport_ = Transport::Stopped;
+    void setTransport(Transport t) noexcept;
     double playingSince_ = 0; // the first beat of the deck's current run of beats
     double lastBar_ = -1;     // the frame of the last downbeat seen, -1 when the beats stopped
     std::uint64_t now_ = 0; // the end of the last period

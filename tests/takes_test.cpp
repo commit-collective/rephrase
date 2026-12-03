@@ -6,6 +6,8 @@
 
 #include <cmath>
 #include <cstdio>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 namespace
@@ -145,6 +147,8 @@ struct Bench
         ring.attach(storage.data(), 44100 * 40);
         engine::TakeSettings s;
         bank.setSettings(s);
+        bank.play(); // no beats yet: plays at once
+        events();
     }
     float click(std::uint64_t f) const
     {
@@ -398,6 +402,45 @@ void loopFromTheDeck()
     CHECK(b.bank.info(0).beats == 4);
 }
 
+float loudest(const std::vector<float>& v, double from, double to)
+{
+    float m = 0;
+    for (auto i = static_cast<std::size_t>(from); i < static_cast<std::size_t>(to) && i < v.size(); ++i)
+        m = std::max(m, std::fabs(v[i]));
+    return m;
+}
+
+// STOP silences MAIN and keeps the headphones. PLAY waits for the next bar.
+void transport()
+{
+    Bench b;
+    b.runUntil(10000 + 3 * 22050);
+    b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+    b.runUntil(10000 + 9 * 22050);
+    b.bank.toggleMain(0);
+    const auto around = [](double beat) { return std::pair {10000 + (beat - 0.1) * 22050, 10000 + (beat + 0.1) * 22050}; };
+    b.runUntil(10000 + 13.5 * 22050);
+    auto [from, to] = around(13);
+    CHECK(loudest(b.mainL, from, to) > 0.4f);
+    b.events();
+    b.bank.stop();
+    b.runUntil(10000 + 14.5 * 22050);
+    std::tie(from, to) = around(14);
+    CHECK(loudest(b.mainL, from, to) == 0.0f);
+    CHECK(loudest(b.phonesL, from, to) > 0.4f);
+    b.bank.play(); // at beat 14.5: plays from the bar at 16
+    CHECK(b.bank.transport() == engine::Transport::Starting);
+    b.runUntil(10000 + 15.5 * 22050);
+    std::tie(from, to) = around(15);
+    CHECK(loudest(b.mainL, from, to) == 0.0f);
+    b.runUntil(10000 + 17.5 * 22050);
+    CHECK(b.bank.transport() == engine::Transport::Playing);
+    std::tie(from, to) = around(17);
+    CHECK(loudest(b.mainL, from, to) > 0.4f);
+    const auto ev = b.events();
+    CHECK(ev.size() == 3 && ev[0].kind == engine::TakeEvent::Kind::Transport && ev[2].value == 2);
+}
+
 // A bar that saw the take off and a bar after the deck paused do not agree: the move waits for the next bar.
 void movesOnlyOnBarsInARow()
 {
@@ -477,6 +520,7 @@ int main()
     loopFromTheDeck();
     followsTheBar();
     movesOnlyOnBarsInARow();
+    transport();
     staysThroughBadPackets();
     for (const int period : {64, 256})
         for (const bool retroTake : {false, true})

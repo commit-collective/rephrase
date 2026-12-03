@@ -123,7 +123,7 @@ struct TransportView
         Starting, // PLAY pressed, waits for the master's next bar
         Playing,
     };
-    State state = State::Playing;
+    State state = State::Stopped;
 };
 
 // An encoder under the screen: its name and value when it does something on the page, empty otherwise.

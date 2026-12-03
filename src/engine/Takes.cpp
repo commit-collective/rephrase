@@ -43,6 +43,25 @@ bool TakeBank::popEvent(TakeEvent& out) noexcept
     return true;
 }
 
+void TakeBank::setTransport(Transport t) noexcept
+{
+    if (t == transport_)
+        return;
+    transport_ = t;
+    push(TakeEvent::Kind::Transport, -1, static_cast<double>(t));
+}
+
+void TakeBank::play() noexcept
+{
+    if (transport_ == Transport::Stopped)
+        setTransport(grid_.valid ? Transport::Starting : Transport::Playing);
+}
+
+void TakeBank::stop() noexcept
+{
+    setTransport(Transport::Stopped);
+}
+
 void TakeBank::setGrid(const Grid& g) noexcept
 {
     // A new bar: the packet of another downbeat. The same packet sent again (with the frame clock's latest estimate)
@@ -59,6 +78,8 @@ void TakeBank::setGrid(const Grid& g) noexcept
     if (! g.valid)
         lastBar_ = -1;
     grid_ = g;
+    if (transport_ == Transport::Starting && (newBar || ! g.valid))
+        setTransport(Transport::Playing); // on the bar, or at once when the beats stop
     if (! newBar)
         return;
     lastBar_ = g.anchor.frame;
@@ -296,7 +317,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             push(TakeEvent::Kind::OnAir, slot, t.toMain ? 1 : 0);
         }
         t.phones = toward(t.phones, t.clearing ? 0.0f : 1.0f);
-        t.main = toward(t.main, t.clearing || ! t.toMain ? 0.0f : 1.0f);
+        t.main = toward(t.main, t.clearing || ! t.toMain || transport_ != Transport::Playing ? 0.0f : 1.0f);
         if (phonesL != nullptr)
             phonesL[i] += l * t.phones;
         if (phonesR != nullptr)

@@ -44,6 +44,7 @@ const char* eventName(engine::TakeEvent::Kind k) noexcept
     case K::Realigned: return "moved back in line";
     case K::OnAir: return "on air";
     case K::Refused: return "refused";
+    case K::Transport: return "transport";
     }
     return "?";
 }
@@ -127,6 +128,12 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         quit_ = true;
     else if (e.control == hal::Control::Selector && e.kind == K::Turn && link_ != nullptr)
         pick(e.value);
+    else if ((e.control == hal::Control::Play || e.control == hal::Control::Stop) && e.kind == K::Press)
+    {
+        engine::TakeCommand c;
+        c.kind = e.control == hal::Control::Play ? engine::TakeCommand::Kind::Play : engine::TakeCommand::Kind::Stop;
+        (void) engine_.send(c);
+    }
     else if (hal::isPad(e.control) && e.kind == K::Press)
         pad(hal::indexOf(e.control) - 1);
     else if (hal::isKnob(e.control) && e.kind == K::Turn)
@@ -377,6 +384,15 @@ void Home::event(const engine::TakeEvent& e)
     const int pad = e.slot + 1;
     switch (e.kind)
     {
+    case K::Transport:
+    {
+        using S = gui::home::TransportView::State;
+        static constexpr const char* kNames[] = {"stopped", "waits for the next bar", "plays"};
+        const auto at = static_cast<std::size_t>(std::clamp(static_cast<int>(e.value), 0, 2));
+        view_.transport.state = static_cast<S>(at);
+        APP_LOG_INFO("takes", "TRANSPORT %s", kNames[at]);
+        break;
+    }
     case K::Refused:
     {
         static constexpr const char* kWhy[] = {"THE DECK GIVES NO BEATS", "NOT ENOUGH AUDIO YET",
@@ -458,6 +474,9 @@ void Home::lamps(surface::LampFrame& f) const
             break;
         }
     }
+    using T = gui::home::TransportView::State;
+    const auto t = view_.transport.state;
+    f[hal::Control::Play] = {t == T::Playing ? M::On : t == T::Starting ? M::BlinkFast : M::Off, lc::white};
 }
 
 void Home::frame(double nowMs)

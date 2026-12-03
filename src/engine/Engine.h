@@ -47,6 +47,8 @@ struct TakeCommand
         Clear,    // slot
         Grid,     // the followed deck
         Settings, // length, grid, offset
+        Play,     // the transport: on the next bar
+        Stop,     // the transport: MAIN silent
     };
     Kind kind = Kind::Grid;
     int slot = 0;

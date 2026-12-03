@@ -1,5 +1,5 @@
 // Custom software rasteriser: the DrawList -> 0x00RRGGBB pixels. Scanline spans with analytic edge coverage
-// (fractional edges are common: the canvas scale on the 800 x 480 panel is 0.625), opaque spans as plain stores,
+// (rect edges are snapped to whole pixels, strokes are whole pixels wide), opaque spans as plain stores,
 // alpha blending two channels per multiply, text as alpha blits from the GlyphAtlas. No allocation per frame.
 // drawClipped() limits every span and blit to a clip rect (damage tracking): a pixel inside the clip gets exactly the
 // value a full draw gives it, so partial redraws are bit-identical. The blend loops are the integer kernels of
@@ -48,7 +48,7 @@ public:
         // frame never depends on the previous one (letterbox and uncovered pixels are black).
         const bool opaqueBase = ! cmds.empty() && cmds[0].op == DrawCmd::Op::Fill && cmds[0].radius <= 0 &&
                                 (cmds[0].argb >> 24) == 255 && cmds[0].rect.x <= 0 && cmds[0].rect.y <= 0 &&
-                                cmds[0].rect.right() >= 1280 && cmds[0].rect.bottom() >= 768;
+                                cmds[0].rect.right() >= 800 && cmds[0].rect.bottom() >= 480;
         if (! opaqueBase || t_.offsetX > 0 || t_.offsetY > 0)
             for (int y = clip_.y0; y < clip_.y1; ++y)
                 std::fill(px_ + static_cast<std::ptrdiff_t>(y) * stride_ + clip_.x0,
@@ -142,8 +142,8 @@ private:
 
     void fill(RectF rc, float radius, std::uint32_t argb) noexcept
     {
-        const float x0 = t_.offsetX + rc.x * t_.scale, x1 = x0 + rc.w * t_.scale;
-        const float y0 = t_.offsetY + rc.y * t_.scale, y1 = y0 + rc.h * t_.scale;
+        const auto b = t_.snap(rc);
+        const float x0 = b.x0, x1 = b.x1, y0 = b.y0, y1 = b.y1;
         const float r = std::min(radius * t_.scale, std::min(x1 - x0, y1 - y0) * 0.5f);
         const int ya = std::max(clip_.y0, static_cast<int>(y0)),
                   yb = std::min(clip_.y1, static_cast<int>(std::ceil(y1)));
@@ -158,10 +158,10 @@ private:
 
     void stroke(RectF rc, float radius, float width, std::uint32_t argb) noexcept
     {
-        const float hw = width * t_.scale * 0.5f;
-        const float x0 = t_.offsetX + rc.x * t_.scale, x1 = x0 + rc.w * t_.scale;
-        const float y0 = t_.offsetY + rc.y * t_.scale, y1 = y0 + rc.h * t_.scale;
-        const float ox0 = x0 - hw, ox1 = x1 + hw, oy0 = y0 - hw, oy1 = y1 + hw;
+        const float px = t_.strokePx(width), hw = px * 0.5f;
+        const auto o = t_.strokeOuter(rc, px);
+        const float ox0 = o.x0, ox1 = o.x1, oy0 = o.y0, oy1 = o.y1;
+        const float x0 = ox0 + hw, x1 = ox1 - hw, y0 = oy0 + hw, y1 = oy1 - hw;
         const float ix0 = x0 + hw, ix1 = x1 - hw, iy0 = y0 + hw, iy1 = y1 - hw;
         const float r = radius * t_.scale, ro = r + hw, ri = std::max(0.0f, r - hw);
         const int ya = std::max(clip_.y0, static_cast<int>(oy0)),

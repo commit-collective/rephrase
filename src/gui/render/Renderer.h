@@ -12,6 +12,7 @@
 #include "gui/render/DrawList.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -30,14 +31,35 @@ struct FrameTiming
     long damagedPixels = -1; // surface pixels redrawn this frame (0 = nothing changed, -1 = backend does not say)
 };
 
-// Canvas (1280 x 768 lpx) -> surface pixels: uniform scale, centred, letterbox filled by the caller's bg.
+// A rectangle in surface pixels, its edges on whole pixels.
+struct PixelBox
+{
+    float x0, y0, x1, y1;
+};
+
+// Canvas (800 x 480 lpx) -> surface pixels: uniform scale, centred, letterbox filled by the caller's bg.
 struct CanvasTransform
 {
     float scale = 1, offsetX = 0, offsetY = 0;
-    static CanvasTransform fit(int surfaceW, int surfaceH, int canvasW = 1280, int canvasH = 768) noexcept
+    static CanvasTransform fit(int surfaceW, int surfaceH, int canvasW = 800, int canvasH = 480) noexcept
     {
         const float s = std::min(static_cast<float>(surfaceW) / canvasW, static_cast<float>(surfaceH) / canvasH);
-        return {s, (surfaceW - canvasW * s) * 0.5f, (surfaceH - canvasH * s) * 0.5f};
+        return {s, std::round((surfaceW - canvasW * s) * 0.5f), std::round((surfaceH - canvasH * s) * 0.5f)};
+    }
+    // A fill's edges, rounded to whole surface pixels, so edges are sharp.
+    PixelBox snap(RectF r) const noexcept
+    {
+        return {std::round(offsetX + r.x * scale), std::round(offsetY + r.y * scale),
+                std::round(offsetX + r.right() * scale), std::round(offsetY + r.bottom() * scale)};
+    }
+    // A stroke's width: whole surface pixels, at least one.
+    float strokePx(float width) const noexcept { return std::max(1.0f, std::round(width * scale)); }
+    // The outer edge of a stroke `px` wide: one pixel lies inside the rect, the others are shared out evenly.
+    PixelBox strokeOuter(RectF r, float px) const noexcept
+    {
+        const float grow = std::floor(px * 0.5f);
+        const auto b = snap(r);
+        return {b.x0 - grow, b.y0 - grow, b.x1 + grow, b.y1 + grow};
     }
 };
 

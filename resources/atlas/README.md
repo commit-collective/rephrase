@@ -5,7 +5,7 @@ the unit.
 
 | file | scale | used for |
 |---|---|---|
-| `atlas-spacegrotesk-jetbrainsmono-0.625.bin` | 0.625 | the 800 × 480 LCD (the 1280 × 768 lpx canvas × 0.625) |
+| `atlas-spacegrotesk-jetbrainsmono-1.bin` | 1 | the 800 × 480 LCD (the 800 × 480 lpx canvas, one lpx a pixel) |
 
 The build embeds it in the program (`src/gui/render/EmbeddedAtlas.cpp`), so the app draws text wherever the boot menu
 starts it from.
@@ -28,5 +28,5 @@ The fonts, both under the SIL Open Font License 1.1 (the licence files are in `r
 | JetBrains Mono Medium | 2.304 | https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304 |
 
 `tools/gen/subset_fonts.py` cuts them down to the code points of `Charset.h`. Changing a font, a token text style or
-the charset means running `tools/gen/subset_fonts.py` and `tools/gen/gen_atlas.py --scale 0.625` again and
+the charset means running `tools/gen/subset_fonts.py` and `tools/gen/gen_atlas.py` again and
 committing the new files.

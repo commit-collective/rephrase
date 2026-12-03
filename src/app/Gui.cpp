@@ -10,7 +10,7 @@ namespace app
 {
 namespace
 {
-constexpr float kAtlasScale = 0.625f; // 1280 × 768 lpx on the 800 × 480 LCD
+constexpr float kAtlasScale = 1.0f; // the 800 × 480 lpx canvas on the 800 × 480 LCD
 }
 
 // The software renderer's pixels: an offscreen canvas-sized buffer (persistent, so damage tracking holds), copied
@@ -84,7 +84,7 @@ bool Gui::open(hal::RenderSurface& surface, std::string& error)
         renderer_ = gui::makeGlesRenderer(surface, atlas_, error);
         return renderer_ != nullptr;
     }
-    const int w = static_cast<int>(1280 * kAtlasScale + 0.5f), h = static_cast<int>(768 * kAtlasScale + 0.5f);
+    const int w = static_cast<int>(800 * kAtlasScale + 0.5f), h = static_cast<int>(480 * kAtlasScale + 0.5f);
     auto presenter = std::make_unique<Presenter>(surface, w, h);
     presenter_ = presenter.get();
     renderer_ = gui::makeCpuRenderer(gui::makeSoftRasterizer(atlas_), std::move(presenter), &atlas_);

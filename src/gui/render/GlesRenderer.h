@@ -7,8 +7,9 @@
 // are quads sampling the 8-bit atlas (an ALPHA texture). Client-side vertex arrays, no per-frame allocation after the
 // first frames.
 //
-// Scale: the canvas (1280 × 768 lpx) is drawn at the atlas's scale, centred in the surface; the letterbox takes the
+// Scale: the canvas (800 × 480 lpx) is drawn at the atlas's scale, centred in the surface. The letterbox takes the
 // canvas background (the first full-canvas fill). Glyphs are rasterised offline at that scale, so text stays exact.
+// Rect edges are snapped to whole pixels and strokes are whole pixels wide, so lines stay sharp.
 //
 // Damage: a frame in which nothing changed is neither drawn nor presented (gui/render/Damage.h). A changed frame is
 // redrawn in full: the surface does not report the back buffer's age, so partial redraws are not safe.

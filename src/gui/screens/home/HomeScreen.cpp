@@ -12,36 +12,37 @@ namespace
 {
 namespace tk = ::gui::tokens;
 
-// The layout on the 1280 x 768 lpx canvas.
-constexpr float kLeft = 64, kRight = 1216;
-constexpr float kHeaderY = 48, kHeaderRuleY = 84;
-constexpr float kFooterRuleY = 700, kFooterY = 730;
+// The layout on the 800 x 480 lpx canvas, one lpx a pixel of the screen. Edges sit on whole pixels.
+constexpr float kLeft = 40, kRight = 760;
+constexpr float kHeaderY = 30, kHeaderRuleY = 52;
+constexpr float kFooterRuleY = 438, kFooterY = 456;
 
 // Pro DJ Link: a chip for AUTO and each player, then the followed player in three columns: its tempo, its beat in
 // the bar and its place, and what it is doing.
-constexpr float kChipTop = 104, kChipH = 40, kChipW = 56, kAutoW = 88, kChipGap = 8;
-constexpr float kChipsLeft = kLeft + 112;
-constexpr float kDeckY = 176, kTempoY = 236, kPitchY = 292, kPlaceY = 292, kLoopY = 340;
-constexpr float kBeatsLeft = 480, kBeatSize = 44, kBeatGap = 10, kBeatsTop = 214;
-constexpr float kBadgesLeft = 780, kBadgeW = 140, kBadgeH = 36, kBadgeGap = 8, kBadgesTop = 196;
+constexpr float kChipTop = 64, kChipH = 26, kChipW = 35, kAutoW = 55, kChipGap = 5;
+constexpr float kChipsLeft = kLeft + 70;
+constexpr float kDeckY = 110, kTempoY = 148, kPitchY = 182, kPlaceY = 182, kLoopY = 212;
+constexpr float kBeatsLeft = 300, kBeatSize = 28, kBeatGap = 6, kBeatsTop = 134;
+constexpr float kBadgeW = 88, kBadgeH = 22, kBadgeGap = 5, kBadgesTop = 122;
+constexpr float kBadgesLeft = kRight - 3 * kBadgeW - 2 * kBadgeGap;
 
 // The knobs' settings, each over its knob: the six knobs sit evenly under the screen.
-constexpr float kKnobsY = 372;
-constexpr float knobX(int knob) { return 1280.0f * static_cast<float>(2 * knob - 1) / 12.0f; }
+constexpr float kKnobsY = 232;
+float knobX(int knob) { return std::round(800.0f * static_cast<float>(2 * knob - 1) / 12.0f); }
 
 // LINE IN: a lane of waveform for each side, its meter beside it, the meter's scale under the right one.
-constexpr float kRuleY = 404, kCaptionY = 436;
-constexpr float kLaneTop = 468, kLaneH = 88, kLaneGap = 16;
-constexpr float kColumnW = 1.6f; // one pixel of the 800 x 480 screen
-constexpr int kWaveShown = 250;  // the last 2.5 s
-constexpr float kWaveLeft = kLeft + 48, kWaveRight = kWaveLeft + kColumnW * kWaveShown;
-constexpr float kBarLeft = kWaveRight + 32, kBarRight = 744, kBarH = 28;
-constexpr float kReadoutRight = 824;
+constexpr float kRuleY = 252, kCaptionY = 272;
+constexpr float kLaneTop = 292, kLaneH = 56, kLaneGap = 10;
+constexpr float kColumnW = 1;   // one pixel of the screen
+constexpr int kWaveShown = 250; // the last 2.5 s
+constexpr float kWaveLeft = kLeft + 30, kWaveRight = kWaveLeft + kColumnW * kWaveShown;
+constexpr float kBarLeft = kWaveRight + 20, kBarRight = 465, kBarH = 18;
+constexpr float kReadoutRight = 515;
 
 // The takes: the pads as they lie, pad 1 at the bottom left.
-constexpr float kTakesLeft = 864, kTakesTop = 460, kCellGap = 8;
-constexpr float kCellW = (kRight - kTakesLeft - 3 * kCellGap) / 4, kCellH = 50;
-constexpr float kScaleY = kLaneTop + kLaneH + kLaneGap + kLaneH * 0.5f + kBarH * 0.5f + 26;
+constexpr float kTakesLeft = 540, kTakesTop = 288, kCellGap = 4;
+constexpr float kCellW = (kRight - kTakesLeft - 3 * kCellGap) / 4, kCellH = 32;
+constexpr float kScaleY = kLaneTop + kLaneH + kLaneGap + kLaneH * 0.5f + kBarH * 0.5f + 16;
 
 // The meter's range, and where amber and red start.
 constexpr float kFloorDb = -60, kWarnDb = -6, kClipDb = -1;
@@ -146,7 +147,7 @@ void chip(DrawList& dl, const tk::Palette& p, float x, float w, std::string_view
     else
         dl.stroke(r, p.line, static_cast<float>(tk::borderHairline));
     if (onAir)
-        dl.fill({x + tk::space[2], kChipTop + kChipH - tk::space[2], w - 2 * tk::space[2], 3}, p.on);
+        dl.fill({x + tk::space[2], kChipTop + kChipH - tk::space[2], w - 2 * tk::space[2], 2}, p.on);
     dl.text(x + w * 0.5f, kChipTop + kChipH * 0.5f, Align::Centre, TextStyleId::Label, colour, label);
 }
 
@@ -378,29 +379,29 @@ void cell(DrawList& dl, const TakeCell& c, int pad, float x, float y, const UiCo
     case S::Recording:
         dl.fill(r, p.surface);
         dl.stroke(r, p.text, static_cast<float>(tk::borderFocus));
-        dl.fill({x, y + kCellH - 6, kCellW * std::clamp(c.progress, 0.0f, 1.0f), 6}, p.text);
+        dl.fill({x, y + kCellH - 4, kCellW * std::clamp(c.progress, 0.0f, 1.0f), 4}, p.text);
         break;
     case S::Playing:
         dl.fill(r, p.surface);
         // A change waiting for its line blinks in the colour it goes to.
         dl.stroke(r, c.pending && blinkFast ? (c.onMain ? p.cue : p.on) : colour, static_cast<float>(tk::borderFocus));
-        dl.fill({x + kCellW * std::clamp(c.progress, 0.0f, 1.0f) - 1, y + kCellH - 6, 3, 6}, colour);
+        dl.fill({x + kCellW * std::clamp(c.progress, 0.0f, 1.0f) - 1, y + kCellH - 4, 2, 4}, colour);
         break;
     }
     std::snprintf(text, sizeof text, "%d", pad);
-    dl.text(x + tk::space[2], y + 16, Align::Left, TextStyleId::Caption, c.state == S::Empty ? p.muted : colour,
+    dl.text(x + tk::space[2], y + 10, Align::Left, TextStyleId::Caption, c.state == S::Empty ? p.muted : colour,
             text);
     if (c.state == S::Empty)
         return;
     if (c.beats > 0)
     {
         std::snprintf(text, sizeof text, "%d", c.beats);
-        dl.text(x + kCellW - tk::space[2], y + 16, Align::Right, TextStyleId::Caption, colour, text);
+        dl.text(x + kCellW - tk::space[2], y + 10, Align::Right, TextStyleId::Caption, colour, text);
     }
     if (c.tempoOff)
-        dl.text(x + kCellW * 0.5f, y + 34, Align::Centre, TextStyleId::Caption, p.warn, "TEMPO");
+        dl.text(x + kCellW * 0.5f, y + 22, Align::Centre, TextStyleId::Caption, p.warn, "TEMPO");
     else if (c.state == S::Playing && c.onMain)
-        dl.text(x + kCellW * 0.5f, y + 34, Align::Centre, TextStyleId::Caption, p.on, "AIR");
+        dl.text(x + kCellW * 0.5f, y + 22, Align::Centre, TextStyleId::Caption, p.on, "AIR");
 }
 
 void takes(DrawList& dl, const TakesView& t, const UiContext& ctx)

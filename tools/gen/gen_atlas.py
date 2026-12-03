@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes the offline glyph atlases of resources/atlas (gui/render/GlyphAtlas.h).
 
-    tools/gen/gen_atlas.py [--out resources/atlas] [--scale 0.625 --scale 1]
+    tools/gen/gen_atlas.py [--out resources/atlas] [--scale 1]
 
 Inputs: the text styles of resources/design/tokens.json (font.style.*: family, size, weight, tracking, tnum), the
 Space Grotesk and JetBrains Mono subsets of resources/fonts (tools/gen/subset_fonts.py writes them) and the code
@@ -248,7 +248,7 @@ def main():
     fonts = ROOT / "resources/fonts"
     faces = {k: Face(fonts / v) for k, v in FACES.items()}
     ranges, syms = charset()
-    for scale in a.scale or [0.625, 1.0]:
+    for scale in a.scale or [1.0]:
         name = f"atlas-{FONT_SET}-{scale:.4g}.bin"
         data = build(scale, styles, faces, ranges, syms)
         (Path(a.out) / name).write_bytes(data)

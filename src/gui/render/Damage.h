@@ -39,7 +39,7 @@ class DamageTracker
 {
 public:
     static constexpr int kMaxRects = 8;
-    static constexpr float kCanvasW = 1280, kCanvasH = 768;
+    static constexpr float kCanvasW = 800, kCanvasH = 480;
 
     void invalidate(RectF canvasRect) noexcept;
     void invalidateAll() noexcept;

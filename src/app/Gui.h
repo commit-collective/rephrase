@@ -1,5 +1,5 @@
 // The display side of the app (freesp16 v2 app/GuiHost, reduced to one screen): the glyph atlas built into the
-// program (0.625: the 800 × 480 LCD), the renderer for the surface the platform gave (GLES2 on the Vivante GC2000, or
+// program (scale 1: the 800 × 480 LCD), the renderer for the surface the platform gave (GLES2 on the Vivante GC2000, or
 // the software rasteriser into the soft surface's back buffer), and one DrawList per frame. UI thread.
 #pragma once
 

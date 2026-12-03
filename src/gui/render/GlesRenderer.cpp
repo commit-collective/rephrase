@@ -274,8 +274,9 @@ private:
         verts_.clear();
         // The canvas at the atlas's scale (glyph metrics are surface pixels at that scale), centred like the soft path.
         const float s = atlas_.scale();
-        const float ox = std::round((static_cast<float>(w_) - 1280.0f * s) * 0.5f); // lint-ok: the canvas size
-        const float oy = std::round((static_cast<float>(h_) - 768.0f * s) * 0.5f);  // lint-ok: the canvas size
+        const float ox = std::round((static_cast<float>(w_) - 800.0f * s) * 0.5f); // lint-ok: the canvas size
+        const float oy = std::round((static_cast<float>(h_) - 480.0f * s) * 0.5f); // lint-ok: the canvas size
+        const CanvasTransform t {s, ox, oy};
         const float aw = 1.0f / static_cast<float>(atlas_.width()), ah = 1.0f / static_cast<float>(atlas_.height());
         for (const auto& c : list.commands())
         {
@@ -306,10 +307,13 @@ private:
                 }
                 continue;
             }
-            const float x0 = ox + c.rect.x * s, y0 = oy + c.rect.y * s;
-            const float hw = c.rect.w * s * 0.5f, hh = c.rect.h * s * 0.5f;
+            // Edges on whole pixels. A stroke's centre line is half its whole-pixel width inside its outer edge.
+            const float sw = c.op == DrawCmd::Op::Stroke ? t.strokePx(c.strokeWidth) : 0.0f;
+            auto b = sw > 0 ? t.strokeOuter(c.rect, sw) : t.snap(c.rect);
+            b = {b.x0 + sw * 0.5f, b.y0 + sw * 0.5f, b.x1 - sw * 0.5f, b.y1 - sw * 0.5f};
+            const float x0 = b.x0, y0 = b.y0;
+            const float hw = (b.x1 - b.x0) * 0.5f, hh = (b.y1 - b.y0) * 0.5f;
             const float cx = x0 + hw, cy = y0 + hh;
-            const float sw = c.op == DrawCmd::Op::Stroke ? c.strokeWidth * s : 0.0f;
             const float r = std::min(c.radius * s, std::min(hw, hh));
             const float grow = sw * 0.5f + 1.0f; // room for the outline and the anti-aliased edge
             quad(x0 - grow, y0 - grow, x0 + 2 * hw + grow, y0 + 2 * hh + grow, -1, -1, -1, -1, cx, cy, hw, hh, r, sw,

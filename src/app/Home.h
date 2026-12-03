@@ -9,8 +9,9 @@
 //   KNOB 2           a take's length when the deck has no loop: 1, 2, 4, 8, 16 or 32 beats
 //   KNOB 3           the boundaries: every beat, 2 beats, the bar, 2 bars or 4 bars
 //   KNOB 4           where takes are cut, in ms (SHIFT: 10 ms a step), later when positive
-//   PLAY             start on the followed deck's next bar (at once without beats), always synced, never MASTER
-//   STOP             silence what rephrase sends to MAIN. The pads still cue takes in the headphones
+//   PLAY             start on the followed deck's next bar (at once without beats), always synced, never MASTER.
+//                    Again: stop at once
+//   STOP             stop: takes on air are silent, takes held off air still play in the headphones
 //   SHIFT + BACK     quit to the boot menu. POWER (handled by Main) is the boot menu's standby
 //
 // Pad lamps: off empty, white blinking armed, red recording, cyan in the headphones, green on air. A change waiting

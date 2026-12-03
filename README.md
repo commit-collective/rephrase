@@ -25,8 +25,8 @@ the 16 pads holds a take of it, cut on the followed deck's beats:
 | **SHIFT** + an empty pad | a retro take: the beats that ended on the deck's last boundary, at once |
 | a pad with a take | sends it to MAIN on its next line, or takes it off. Again before the line undoes it |
 | **SHIFT** + a pad with a take | clears it |
-| **PLAY** | starts what rephrase sends to MAIN on the followed deck's next bar. rephrase is always synced and never takes MASTER |
-| **STOP** | silences what rephrase sends to MAIN. The pads still play takes in the headphones |
+| **PLAY** | starts the takes on air on the followed deck's next bar. rephrase is always synced and never takes MASTER. Pressed again it stops at once |
+| **STOP** | stops: the takes on air go silent. Takes held off air still play in the headphones, to prepare them |
 | knob 1 | INPUT: the deck that LINE IN follows, 1 to 4. It also fires `input.select` for the MIDI mapping |
 | knob 2 | a take's length when the deck has no loop: 1, 2 or 4 beats, 2, 4 or 8 bars. A deck's loop of 2 to 32 beats sets it |
 | knob 3 | the boundaries: each beat, 2 beats, the bar, 2 bars or 4 bars |

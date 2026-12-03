@@ -436,7 +436,7 @@ void transport()
     b.runUntil(10000 + 14.5 * 22050);
     std::tie(from, to) = around(14);
     CHECK(loudest(b.mainL, from, to) == 0.0f);
-    CHECK(loudest(b.phonesL, from, to) > 0.4f);
+    CHECK(loudest(b.phonesL, from, to) == 0.0f); // on air: silent everywhere
     b.bank.play(); // at beat 14.5: plays from the bar at 16
     CHECK(b.bank.transport() == engine::Transport::Starting);
     b.runUntil(10000 + 15.5 * 22050);
@@ -445,9 +445,16 @@ void transport()
     b.runUntil(10000 + 17.5 * 22050);
     CHECK(b.bank.transport() == engine::Transport::Playing);
     std::tie(from, to) = around(17);
-    CHECK(loudest(b.mainL, from, to) > 0.4f);
+    CHECK(loudest(b.mainL, from, to) > 0.4f && loudest(b.phonesL, from, to) > 0.4f);
+    // PLAY again stops at once. A take held off air plays on in the headphones.
+    b.bank.play();
+    CHECK(b.bank.transport() == engine::Transport::Stopped);
+    b.bank.toggleMain(0);
+    b.runUntil(10000 + 22.5 * 22050);
+    std::tie(from, to) = around(22);
+    CHECK(loudest(b.mainL, from, to) == 0.0f && loudest(b.phonesL, from, to) > 0.4f);
     const auto ev = b.events();
-    CHECK(ev.size() == 3 && ev[0].kind == engine::TakeEvent::Kind::Transport && ev[2].value == 2);
+    CHECK(ev.size() >= 3 && ev[0].kind == engine::TakeEvent::Kind::Transport && ev[2].value == 2);
 }
 
 // PLAY on the first beat of a bar, while the downbeat's packet comes again with its frame estimated anew: it waits

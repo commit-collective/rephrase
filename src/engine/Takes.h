@@ -85,7 +85,8 @@ struct TakeEvent
 };
 
 // rephrase's transport, a synced CDJ's: PLAY starts on the next bar of the deck the grid comes from (at once when
-// there are no beats). STOP silences what the takes send to MAIN. The takes run on, and still play in the headphones.
+// there are no beats), and pressed again stops at once. STOP stops too. Stopped, the takes on air are silent and the
+// takes held off air still play in the headphones. The takes run on in time either way.
 enum class Transport : std::uint8_t
 {
     Stopped,
@@ -96,7 +97,8 @@ enum class Transport : std::uint8_t
 class TakeBank
 {
 public:
-    void play() noexcept;
+    void play() noexcept; // PLAY/PAUSE: starts, or stops at once
+
     void stop() noexcept;
     Transport transport() const noexcept { return transport_; }
 

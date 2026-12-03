@@ -55,6 +55,8 @@ void TakeBank::play() noexcept
 {
     if (transport_ == Transport::Stopped)
         setTransport(grid_.valid ? Transport::Starting : Transport::Playing);
+    else
+        setTransport(Transport::Stopped); // PLAY again pauses at once: for synced takes the same as STOP
 }
 
 void TakeBank::stop() noexcept
@@ -320,7 +322,9 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             t.untilSwitch = -1;
             push(TakeEvent::Kind::OnAir, slot, t.toMain ? 1 : 0);
         }
-        t.phones = toward(t.phones, t.clearing ? 0.0f : 1.0f);
+        // Stopped, a take on air is silent everywhere. One held off air still plays in the headphones, to prepare it.
+        const bool silent = t.clearing || (t.toMain && transport_ != Transport::Playing);
+        t.phones = toward(t.phones, silent ? 0.0f : 1.0f);
         t.main = toward(t.main, t.clearing || ! t.toMain || transport_ != Transport::Playing ? 0.0f : 1.0f);
         if (phonesL != nullptr)
             phonesL[i] += l * t.phones;

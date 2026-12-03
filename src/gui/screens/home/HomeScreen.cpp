@@ -27,30 +27,30 @@ constexpr float kNoteY = 152; // a message for the DJ, under the decks
 // The encoder strip at the bottom, one to a knob's width from the margin: the six knobs sit evenly under the screen.
 float knobX(int knob) { return kLeft + std::round(800.0f * static_cast<float>(knob - 1) / 6.0f); }
 
-// LINE IN: one lane of waveform mirrored on its centre line, L above and R below, and one meter beside it with L and R
-// flush inside it, its scale under it.
+// LINE IN: one lane of waveform mirrored on its centre line, L above and R below, and one vertical meter beside it
+// with L and R side by side and flush inside it, its scale at its right.
 constexpr float kRuleY = 252, kCaptionY = 272;
 constexpr float kLaneTop = 292, kLaneH = 122;
 constexpr float kColumnW = 1;   // one pixel of the screen
 constexpr int kWaveShown = 250; // the last 2.5 s
 constexpr float kWaveLeft = kLeft + 30, kWaveRight = kWaveLeft + kColumnW * kWaveShown;
-constexpr float kBarLeft = kWaveRight + 20, kBarRight = 465, kBarH = 24; // both sides, half each
+constexpr float kBarLeft = kWaveRight + 20, kSideW = 7, kBarRight = kBarLeft + 2 * kSideW; // L then R
+constexpr float kBarTop = kLaneTop, kBarBottom = kLaneTop + kLaneH;
 constexpr float kReadoutRight = 515;
 
 // The takes: the pads as they lie, pad 1 at the bottom left.
 constexpr float kTakesLeft = 540, kTakesTop = 288, kCellGap = 4;
 constexpr float kCellW = (kRight - kTakesLeft - 3 * kCellGap) / 4, kCellH = 32;
-constexpr float kScaleY = kLaneTop + kLaneH * 0.5f + kBarH * 0.5f + 16;
 
 // The meter's range, and where amber and red start.
 constexpr float kFloorDb = -60, kWarnDb = -6, kClipDb = -1;
 constexpr float kClipLinear = 0.891f; // -1 dBFS
 constexpr float kScaleMarks[] = {-60, -48, -36, -24, -12, 0};
 
-float xOf(float db)
+float yOf(float db)
 {
     const float t = std::clamp((db - kFloorDb) / -kFloorDb, 0.0f, 1.0f);
-    return kBarLeft + t * (kBarRight - kBarLeft);
+    return kBarBottom - t * (kBarBottom - kBarTop);
 }
 
 std::uint32_t zoneColour(const tk::Palette& p, float db)
@@ -58,32 +58,35 @@ std::uint32_t zoneColour(const tk::Palette& p, float db)
     return db >= kClipDb ? p.danger : db >= kWarnDb ? p.warn : p.text;
 }
 
-// One side's half of the meter, `h` high from `top`.
-void barHalf(DrawList& dl, const tk::Palette& p, float top, float h, const Level& level)
+// One side's column of the meter, from the bottom: white up to -6 dB, amber up to -1 dB, red above, and its peak.
+void column(DrawList& dl, const tk::Palette& p, float x, const Level& level)
 {
     if (level.db > kFloorDb)
     {
-        // White up to -6 dB, amber up to -1 dB, red above.
-        const float x = xOf(level.db), xWarn = xOf(kWarnDb), xClip = xOf(kClipDb);
-        dl.fill({kBarLeft, top, std::min(x, xWarn) - kBarLeft, h}, p.text);
-        if (x > xWarn)
-            dl.fill({xWarn, top, std::min(x, xClip) - xWarn, h}, p.warn);
-        if (x > xClip)
-            dl.fill({xClip, top, x - xClip, h}, p.danger);
+        const float y = yOf(level.db), yWarn = yOf(kWarnDb), yClip = yOf(kClipDb);
+        const float white = std::max(y, yWarn);
+        dl.fill({x, white, kSideW, kBarBottom - white}, p.text);
+        if (y < yWarn)
+        {
+            const float amber = std::max(y, yClip);
+            dl.fill({x, amber, kSideW, yWarn - amber}, p.warn);
+        }
+        if (y < yClip)
+            dl.fill({x, y, kSideW, yClip - y}, p.danger);
     }
     if (level.peakDb > kFloorDb)
     {
-        const float x = std::min(xOf(level.peakDb), kBarRight - tk::borderFocus);
-        dl.fill({x, top, static_cast<float>(tk::borderFocus), h}, zoneColour(p, level.peakDb));
+        const float y = std::max(yOf(level.peakDb), kBarTop);
+        dl.fill({x, y, kSideW, static_cast<float>(tk::borderFocus)}, zoneColour(p, level.peakDb));
     }
 }
 
-// The meter: one bar, L in its upper half and R in its lower half, flush.
-void bar(DrawList& dl, const tk::Palette& p, float top, const std::array<Level, 2>& levels)
+// The meter: one vertical bar, L and R side by side and flush inside it.
+void bar(DrawList& dl, const tk::Palette& p, const std::array<Level, 2>& levels)
 {
-    dl.fill({kBarLeft, top, kBarRight - kBarLeft, kBarH}, p.unlit);
-    barHalf(dl, p, top, kBarH * 0.5f, levels[0]);
-    barHalf(dl, p, top + kBarH * 0.5f, kBarH * 0.5f, levels[1]);
+    dl.fill({kBarLeft, kBarTop, kBarRight - kBarLeft, kBarBottom - kBarTop}, p.unlit);
+    column(dl, p, kBarLeft, levels[0]);
+    column(dl, p, kBarLeft + kSideW, levels[1]);
 }
 
 void readout(DrawList& dl, const tk::Palette& p, float centreY, float db)
@@ -321,16 +324,16 @@ void lineIn(DrawList& dl, const HomeView& view, const tk::Palette& p)
     dl.text(kLeft, mid - kLaneH * 0.25f, Align::Left, TextStyleId::Label, p.muted, "L");
     dl.text(kLeft, mid + kLaneH * 0.25f, Align::Left, TextStyleId::Label, p.muted, "R");
     lane(dl, p, view.wave);
-    bar(dl, p, mid - kBarH * 0.5f, view.lineInLevel);
+    bar(dl, p, view.lineInLevel);
     readout(dl, p, mid, std::max(view.lineInLevel[0].peakDb, view.lineInLevel[1].peakDb));
-    const float tickTop = mid + kBarH * 0.5f + tk::space[1];
+    const float tickLeft = kBarRight + tk::space[1];
     for (const float mark : kScaleMarks)
     {
-        const float x = xOf(mark);
-        dl.fill({x - 0.5f, tickTop, 1, static_cast<float>(tk::space[2])}, p.lineStrong);
+        const float y = yOf(mark);
+        dl.fill({tickLeft, y - 0.5f, static_cast<float>(tk::space[2]), 1}, p.lineStrong);
         char text[8];
         std::snprintf(text, sizeof text, "%d", static_cast<int>(mark));
-        dl.text(x, kScaleY, Align::Centre, TextStyleId::Caption, p.muted, text);
+        dl.text(tickLeft + tk::space[2] + tk::space[1], y, Align::Left, TextStyleId::Caption, p.muted, text);
     }
 }
 // The encoder strip: each knob's name and value over it, when it does something on the page.

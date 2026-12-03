@@ -13,6 +13,7 @@ started by the community boot menu, and writes nothing to the unit.
 - The licence is the template's, AGPL-3.0-only. Code taken from freesp16 (same licence) keeps its notices and is
   credited.
 - No Pioneer or AlphaTheta code, firmware or assets go in this repository. Facts about the hardware are fine.
+- Before building a piece, check freesp16 first: it may already have it, and its code can be reused with its notices.
 
 ## Writing style
 

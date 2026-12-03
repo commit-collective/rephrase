@@ -3,15 +3,15 @@
 
     tools/gen/gen_atlas.py [--out resources/atlas] [--scale 0.625 --scale 1]
 
-Inputs: the text styles of resources/design/tokens.json (font.style.*: size, weight, tracking, tnum), the Inter
-subsets and the DejaVu symbol subset of resources/fonts and the code points of src/gui/render/Charset.h. Output: v1's
-atlas cache format 3, the layout GlyphAtlas::loadBytes reads.
+Inputs: the text styles of resources/design/tokens.json (font.style.*: family, size, weight, tracking, tnum), the
+Space Grotesk and JetBrains Mono subsets of resources/fonts (tools/gen/subset_fonts.py writes them) and the code
+points of src/gui/render/Charset.h. Output: v1's atlas cache format 3, the layout GlyphAtlas::loadBytes reads.
 
-Rasterisation follows v1's atlas builder: one face per weight (Light ≤ 350, Regular
-< 450, Medium < 550, SemiBold), the em at style.size × scale px, the symbol font for code points Inter lacks, unhinted
-float advances plus tracking, tabular digits centred in the widest digit's cell, a 1 px margin around the ink, shelf
-packing tallest first. Glyphs are drawn 8× supersampled by FreeType (Pillow) and box-filtered down, which gives the
-plain area coverage of v1's path fill.
+Rasterisation follows v1's atlas builder: the style's family (sans is Space Grotesk, mono is JetBrains Mono) in the
+face nearest its weight, the em at style.size × scale px, the other family for code points the first one lacks,
+unhinted float advances plus tracking, tabular digits centred in the widest digit's cell, a 1 px margin around the
+ink, shelf packing tallest first. Glyphs are drawn 8× supersampled by FreeType (Pillow) and box-filtered down, which
+gives the plain area coverage of v1's path fill.
 """
 import argparse
 import json
@@ -27,9 +27,9 @@ STYLE_ORDER = ["caption", "label", "body", "body-strong", "title", "value-s", "v
 DIRECT_FIRST, DIRECT_LAST = 0x20, 0x17F
 SS = 8  # supersampling factor
 GENERATOR = b"gen_atlas.py 1"
-FACES = {"light": "Inter-Light.subset.ttf", "regular": "Inter-Regular.subset.ttf",
-         "medium": "Inter-Medium.subset.ttf", "semibold": "Inter-SemiBold.subset.ttf"}
-SYMBOLS = "DejaVuSans-Symbols.subset.ttf"
+FACES = {("sans", 500): "SpaceGrotesk-Medium.subset.ttf", ("sans", 700): "SpaceGrotesk-Bold.subset.ttf",
+         ("mono", 500): "JetBrainsMono-Medium.subset.ttf"}
+FONT_SET = "spacegrotesk-jetbrainsmono"  # GlyphAtlas::kFontSet
 
 
 def fnv(data: bytes, h: int = 0xCBF29CE484222325) -> int:
@@ -132,23 +132,28 @@ def rasterise(face: Face, ch: str, px: float, tracking: float):
 
 
 def charset():
-    src = (ROOT / "src/gui/render/Charset.h").read_text()
+    src = (ROOT / "src/gui/render/Charset.h").read_text(encoding="utf-8")
     ranges = [(int(a, 16), int(b, 16)) for a, b in
               re.findall(r"\{0x([0-9A-Fa-f]+),\s*0x([0-9A-Fa-f]+)\}", src.split("kRanges[]")[1].split(";")[0])]
     syms = sorted({int(x, 16) for x in re.findall(r"0x([0-9A-Fa-f]+)", src.split("kSymbols[]")[1].split(";")[0])})
     return ranges, syms
 
 
-def face_for_weight(w: int) -> str:
-    return "light" if w <= 350 else "regular" if w < 450 else "medium" if w < 550 else "semibold"
+def face_for(faces: dict, family: str, weight: int) -> Face:
+    """The face of `family` nearest `weight`."""
+    weights = [w for f, w in faces if f == family]
+    if not weights:
+        raise SystemExit(f"no face for the font family {family!r}")
+    return faces[(family, min(weights, key=lambda w: abs(w - weight)))]
 
 
-def build(scale: float, styles: list, faces: dict, symbols: Face, ranges, syms) -> bytes:
+def build(scale: float, styles: list, faces: dict, ranges, syms) -> bytes:
     pending = []  # (style, cp, img, left, top, advance, present)
     metrics = []
     for s, st in enumerate(styles):
         px = st["size"] * scale
-        face = faces[face_for_weight(st["weight"])]
+        face = face_for(faces, st["family"], st["weight"])
+        symbols = face_for(faces, "mono" if st["family"] == "sans" else "sans", st["weight"])
         metrics.append((face.ascender * px / face.upm, -face.descender * px / face.upm, px, face.x_height(px)))
         tracking = st.get("tracking", 0.0) * px
         extended = s not in (STYLE_ORDER.index("value-l"), STYLE_ORDER.index("display"))
@@ -213,7 +218,7 @@ def build(scale: float, styles: list, faces: dict, symbols: Face, ranges, syms) 
         direct[s] = [g if g is not None else q for g in direct[s]]
 
     key_src = bytearray(GENERATOR) + struct.pack("<f", scale)
-    for f in list(faces.values()) + [symbols]:
+    for f in faces.values():
         key_src += f.data
     key_src += json.dumps(styles, sort_keys=True).encode() + repr((ranges, syms)).encode()
 
@@ -238,15 +243,14 @@ def main():
     ap.add_argument("--tokens", default=str(ROOT / "resources/design/tokens.json"))
     ap.add_argument("--scale", type=float, action="append")
     a = ap.parse_args()
-    tokens = json.loads(Path(a.tokens).read_text())
+    tokens = json.loads(Path(a.tokens).read_text(encoding="utf-8"))
     styles = [tokens["font"]["style"][k] for k in STYLE_ORDER]
     fonts = ROOT / "resources/fonts"
     faces = {k: Face(fonts / v) for k, v in FACES.items()}
-    symbols = Face(fonts / SYMBOLS)
     ranges, syms = charset()
     for scale in a.scale or [0.625, 1.0]:
-        name = f"atlas-inter-4.1-{scale:.4g}.bin"
-        data = build(scale, styles, faces, symbols, ranges, syms)
+        name = f"atlas-{FONT_SET}-{scale:.4g}.bin"
+        data = build(scale, styles, faces, ranges, syms)
         (Path(a.out) / name).write_bytes(data)
         print(name, len(data), "bytes")
 

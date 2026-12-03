@@ -1,5 +1,5 @@
 // The code points every text style of the glyph atlas carries. One list for the atlas builder (resources/atlas) and
-// the font subsetter (resources/fonts/subset.py parses this file): printable ASCII, Latin-1 and Latin Extended-A
+// the font subsetter (tools/gen/subset_fonts.py parses this file): printable ASCII, Latin-1 and Latin Extended-A
 // (sample, project and track names, °, ×, µ, ±) and the symbols the spec's screens and mockups use
 // (07-ui-design/mockups/*.svg, screens/*.md, components/*.md, 03-ui/*.md) and the widgets draw as text.
 // A code point outside this set renders as the fallback glyph (U+FFFD-like box, see GlyphAtlas::find).

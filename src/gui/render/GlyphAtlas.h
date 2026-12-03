@@ -5,8 +5,8 @@
 //
 // The file format is v1's atlas cache (format 3): magic, format, endianness tag, provenance key, scale, size, the style
 // metrics, per style the direct table (U+0020…U+017F) and the sorted symbol list (gui/render/Charset.h), the pixels and
-// an FNV-1a checksum over everything before it. The atlases in resources/atlas were written by v1's builder (Inter
-// and the DejaVu symbol subset of resources/fonts), so v2 draws v1's glyph bitmaps pixel for pixel.
+// an FNV-1a checksum over everything before it. tools/gen/gen_atlas.py writes the atlases in resources/atlas from the
+// Space Grotesk and JetBrains Mono subsets of resources/fonts.
 // load() allocates (message thread); find/measure never do.
 #pragma once
 
@@ -52,7 +52,7 @@ public:
     // The atlas built into the program for `scale` (empty: none). The unit's build carries its 0.625 atlas, so it draws
     // text wherever it is started from (a boot menu runs it from a RAM disk, far from resources/).
     static std::span<const unsigned char> embedded(float scale) noexcept;
-    static std::string fileName(float scale); // "atlas-inter-4.1-0.625.bin"
+    static std::string fileName(float scale); // "atlas-spacegrotesk-jetbrainsmono-0.625.bin"
     // The scales resources/atlas carries, ascending.
     static constexpr float kScales[] = {0.625f, 1.0f};
 
@@ -69,11 +69,11 @@ public:
     // Provenance, for logs and tests.
     std::uint64_t key() const noexcept { return key_; } // the builder's key (fonts, styles, scale, its version)
     std::size_t glyphCount() const noexcept;
-    std::string describe() const; // "1024x512 inter-4.1 3573 glyphs, /path"
+    std::string describe() const; // "1024x1024 spacegrotesk-jetbrainsmono 3573 glyphs, /path"
 
     // Code points every style carries in a direct table; Charset.h's symbols follow in a sorted list.
     static constexpr char32_t kDirectFirst = 0x20, kDirectLast = 0x17F;
-    static constexpr std::string_view kFontSet = "inter-4.1";
+    static constexpr std::string_view kFontSet = "spacegrotesk-jetbrainsmono";
 
 private:
     struct StyleGlyphs

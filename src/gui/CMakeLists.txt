@@ -21,14 +21,12 @@ app_module(gui
         render/GlesRenderer.cpp
         render/GlyphAtlas.cpp
         render/SoftRasterizer.cpp
-        theme/Draw.cpp
-        theme/Glyphs.cpp
         ${APP_GUI_SCREENS}
     DEPS app::hal app::base)
 target_include_directories(app_gui PUBLIC ${APP_GUI_GENERATED})
 # The 0.625 atlas (the 800 × 480 LCD) inside the program (GlyphAtlas::embedded): the boot menu starts it from a RAM
 # disk, where no resources/ folder sits beside it.
-set(APP_EMBEDDED_ATLAS ${PROJECT_SOURCE_DIR}/resources/atlas/atlas-inter-4.1-0.625.bin)
+set(APP_EMBEDDED_ATLAS ${PROJECT_SOURCE_DIR}/resources/atlas/atlas-spacegrotesk-jetbrainsmono-0.625.bin)
 set_source_files_properties(render/EmbeddedAtlas.cpp PROPERTIES
     COMPILE_DEFINITIONS "APP_EMBED_ATLAS_0625=\"${APP_EMBEDDED_ATLAS}\""
     OBJECT_DEPENDS ${APP_EMBEDDED_ATLAS})

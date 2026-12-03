@@ -64,10 +64,14 @@ void TakeBank::stop() noexcept
 
 void TakeBank::setGrid(const Grid& g) noexcept
 {
-    // A new bar: the packet of another downbeat. The same packet sent again (with the frame clock's latest estimate)
-    // is not one.
-    const bool newBar = g.valid && g.anchor.barBeat == 1 &&
-                        (! grid_.valid || std::fabs(g.anchor.frame - grid_.anchor.frame) > g.framesPerBeat * 0.25);
+    // A new bar: the packet of another downbeat, more than a quarter of a beat from the last one. The same packet
+    // sent again is not one: its arrival time says so, where the frame clock's latest estimate could have moved.
+    const bool timed = g.packetNs != 0 && grid_.packetNs != 0 && g.framesPerBeat > 0;
+    const double apartBeats = timed ? std::fabs(static_cast<double>(g.packetNs - grid_.packetNs)) * 1e-9 * settings_.rate /
+                                          g.framesPerBeat
+                                    : std::fabs(g.anchor.frame - grid_.anchor.frame) /
+                                          (g.framesPerBeat > 0 ? g.framesPerBeat : 1.0);
+    const bool newBar = g.valid && g.anchor.barBeat == 1 && (! grid_.valid || apartBeats > 0.25);
     if (g.valid && ! grid_.valid)
         playingSince_ = g.anchor.frame;
     // A move needs two bars in a row that agree: the beats stopping, or a bar missed, starts over.

@@ -140,7 +140,15 @@ struct Bench
     std::uint64_t at = 0;
     double deckZero = 10000; // the frame of beat 1 (barBeat 1) of the track
     bool playing = true;
+    bool resend = false; // each packet comes twice, the second with its frame estimated 0.4 beat later
     std::vector<float> mainL, phonesL;
+    engine::Grid resent(const engine::Grid& g)
+    {
+        bank.setGrid(g);
+        auto again = g;
+        again.anchor.frame += 0.4 * kFpb;
+        return again;
+    }
 
     Bench()
     {
@@ -172,7 +180,8 @@ struct Bench
         g.anchor.frame = deckZero + beat * kFpb;
         g.anchor.barBeat = static_cast<int>(static_cast<long>(beat) % 4) + 1;
         g.anchor.trackBeat = static_cast<std::uint32_t>(beat) + 1;
-        bank.setGrid(g);
+        g.packetNs = static_cast<std::int64_t>(g.anchor.frame * 1e9 / 44100.0) + 1;
+        bank.setGrid(resend ? resent(g) : g);
         bank.process(ring, at, periodFrames, ml.data(), mr.data(), pl.data(), pr.data());
         mainL.insert(mainL.end(), ml.begin(), ml.end());
         phonesL.insert(phonesL.end(), pl.begin(), pl.end());
@@ -441,6 +450,22 @@ void transport()
     CHECK(ev.size() == 3 && ev[0].kind == engine::TakeEvent::Kind::Transport && ev[2].value == 2);
 }
 
+// PLAY on the first beat of a bar, while the downbeat's packet comes again with its frame estimated anew: it waits
+// for the next bar all the same.
+void playWaitsForTheNextBar()
+{
+    Bench b;
+    b.bank.stop();
+    b.resend = true;
+    b.runUntil(10000 + 12.3 * 22050);
+    b.bank.play();
+    CHECK(b.bank.transport() == engine::Transport::Starting);
+    b.runUntil(10000 + 15.9 * 22050);
+    CHECK(b.bank.transport() == engine::Transport::Starting);
+    b.runUntil(10000 + 16.2 * 22050);
+    CHECK(b.bank.transport() == engine::Transport::Playing);
+}
+
 // A bar that saw the take off and a bar after the deck paused do not agree: the move waits for the next bar.
 void movesOnlyOnBarsInARow()
 {
@@ -521,6 +546,7 @@ int main()
     followsTheBar();
     movesOnlyOnBarsInARow();
     transport();
+    playWaitsForTheNextBar();
     staysThroughBadPackets();
     for (const int period : {64, 256})
         for (const bool retroTake : {false, true})

@@ -86,6 +86,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         g.anchor = {frameAt(c.beatNs) + inputLatency_, c.barBeat, c.trackBeat};
         g.loopBeats = c.loopBeats;
         g.loopFirst = c.loopFirst;
+        g.packetNs = c.beatNs;
         bank_.setGrid(g);
         break;
     }

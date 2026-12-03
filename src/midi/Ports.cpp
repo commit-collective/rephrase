@@ -149,8 +149,14 @@ void Ports::poll(std::vector<InMessage>& out)
 
 void Ports::send(std::span<const std::uint8_t> message)
 {
+    send(message, {});
+}
+
+void Ports::send(std::span<const std::uint8_t> message, std::string_view portId)
+{
     for (auto& p : ports_)
-        if (p->info.output && ! p->gone.load(std::memory_order_relaxed) && p->port->write(message) < 0)
+        if (p->info.output && (portId.empty() || p->info.id == portId) && ! p->gone.load(std::memory_order_relaxed) &&
+            p->port->write(message) < 0)
             p->gone.store(true, std::memory_order_relaxed); // unplugged: the next refresh() drops it
 }
 } // namespace midi

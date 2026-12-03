@@ -139,6 +139,7 @@ const char* usage() noexcept
            "  output2=master|thru|keep  DJS-1000: OUTPUT 2 plays MAIN (default), LINE IN passed through,\n"
            "                        or stays as the unit left it (keep)\n"
            "  midi=0                no MIDI ports\n"
+           "  midi_map=<file>       the MIDI mapping, <data>/midi-map.txt by default\n"
            "  link=0                not on Pro DJ Link\n"
            "  link_interface=<if>   the network of Pro DJ Link (default eth0)\n"
            "  link_address=<ip>     an address of its own instead, as 127.0.0.46 beside Deckbench's decks\n"

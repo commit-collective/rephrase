@@ -1,0 +1,14 @@
+# A MIDI mapping for rephrase. Copy it to the stick as rephrase-data/rephrase/midi-map.txt (or name another file with
+# midi_map=<path> in rephrase.conf) and keep the lines for your own gear.
+#
+#   <action>  cc    channel=<1-16> controller=<0-127> value=<v>    [out=<port>]
+#   <action>  note  channel=<1-16> note=<0-127>       velocity=<v> [out=<port>]
+#   <action>  pc    channel=<1-16> program=<v>                     [out=<port>]
+#
+# <v> is a number, or arg (the action's number) with +N or -N. <port> is din, usb-b, or all (the default).
+#
+# Actions: input.select (arg: the deck, 1 to 4), play and stop (arg: 1).
+
+# An input selector that picks a mixer channel: control change 102 on channel 16, the deck's number minus one, on the
+# DIN output.
+input.select  cc  channel=16 controller=102 value=arg-1 out=din

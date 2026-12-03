@@ -133,6 +133,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         engine::TakeCommand c;
         c.kind = e.control == hal::Control::Play ? engine::TakeCommand::Kind::Play : engine::TakeCommand::Kind::Stop;
         (void) engine_.send(c);
+        actions_.push_back({e.control == hal::Control::Play ? "play" : "stop", 1});
     }
     else if (hal::isPad(e.control) && e.kind == K::Press)
         pad(hal::indexOf(e.control) - 1);

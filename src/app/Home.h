@@ -23,6 +23,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace engine
@@ -61,6 +62,14 @@ public:
     void notify(std::string text) { view_.note = std::move(text); }
     void setSystem(const gui::home::SystemView& s) { view_.system = s; }
 
+    // The actions fired since the last call, for the MIDI mapping (midi/MidiMap.h): a name and a number.
+    struct Action
+    {
+        std::string name;
+        int arg = 0;
+    };
+    std::vector<Action> takeActions() { return std::exchange(actions_, {}); }
+
 private:
     void pick(int steps);
     void readLink(double nowMs);
@@ -80,6 +89,7 @@ private:
     double lastFrameMs_ = -1;
     int picked_ = 0; // the player picked with SELECT, 0 for AUTO
     bool shift_ = false, quit_ = false;
+    std::vector<Action> actions_;
 
     // The followed deck's last beat, as the link thread heard it.
     struct Beats

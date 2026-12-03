@@ -21,6 +21,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace midi
@@ -44,6 +45,7 @@ public:
     void refresh(std::vector<std::string>& log);
     void poll(std::vector<InMessage>& out);              // UI thread: the input since the last call
     void send(std::span<const std::uint8_t> message);    // UI thread: to every output
+    void send(std::span<const std::uint8_t> message, std::string_view portId); // to that port's output, "" every one
     void stop();
 
     const std::vector<std::string>& names() const noexcept { return names_; } // every port seen, by index

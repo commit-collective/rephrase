@@ -23,6 +23,7 @@
 #include "gui/theme/Theme.h"
 #include "hal/Platform.h"
 #include "link/Link.h"
+#include "midi/MidiMap.h"
 #include "midi/Ports.h"
 #include "surface/LampRules.h"
 
@@ -241,6 +242,28 @@ int run(hal::PlatformSettings settings)
         midi->refresh(lines);
         logLines(lines);
     }
+    // The MIDI mapping: <data>/midi-map.txt on the stick, or the file midi_map names. None: the actions send nothing.
+    midi::MidiMap midiMap;
+    std::vector<midi::MappedMessage> mapped;
+    {
+        const std::string file =
+            get(settings, "midi_map", paths.data.empty() ? std::string {} : paths.data + "/midi-map.txt");
+        if (std::FILE* f = file.empty() ? nullptr : std::fopen(file.c_str(), "r"))
+        {
+            std::string text;
+            char chunk[1024];
+            for (std::size_t n; (n = std::fread(chunk, 1, sizeof chunk, f)) > 0 && text.size() < 65536;)
+                text.append(chunk, n);
+            std::fclose(f);
+            std::vector<std::string> errors;
+            midiMap.parse(text, errors);
+            for (const auto& e : errors)
+                APP_LOG_WARN("midi", "MIDI map %s, %s", file.c_str(), e.c_str());
+            APP_LOG_INFO("midi", "MIDI map %s: %zu mappings", file.c_str(), midiMap.size());
+        }
+        else
+            APP_LOG_INFO("midi", "MIDI map: none (%s)", file.empty() ? "no data folder" : file.c_str());
+    }
 
     // Pro DJ Link on its own thread: rephrase follows the players and announces itself outside their numbers.
     std::unique_ptr<prolink::Link> link;
@@ -340,6 +363,18 @@ int run(hal::PlatformSettings settings)
             }
             midiIn.clear();
             midi->poll(midiIn); // nothing uses MIDI in yet
+        }
+        for (const auto& a : home.takeActions())
+        {
+            mapped.clear();
+            midiMap.fire(a.name, a.arg, mapped);
+            for (const auto& m : mapped)
+            {
+                if (midi)
+                    midi->send({m.bytes.data(), m.size}, m.port);
+                APP_LOG_INFO("midi", "MIDI %s %d: %02X %02X %02X to %s", a.name.c_str(), a.arg, m.bytes[0], m.bytes[1],
+                             m.bytes[2], m.port.empty() ? "every output" : m.port.c_str());
+            }
         }
 
         // A standby: written and checked, then quit for the boot menu; refused, the unit stays on and says why.

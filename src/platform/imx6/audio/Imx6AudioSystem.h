@@ -2,7 +2,7 @@
 // OUT 3-4, 5-6, 7-8 on the AK4458, PHONES and LINE IN on the AK4452, the analog filter's send and return.
 //
 // Settings: main_pcm / phones_pcm / line_in_pcm / filter_loop (the send/return PCM, none = off),
-// audio_map=<port>:<L>/<R>,…, main_gain, phones_gain, filter_board=0 (no GPIO / DAC writes), output2=master|thru
+// audio_map=<port>:<L>/<R>,…, main_gain, phones_gain, filter_board=0 (no GPIO / DAC writes), output2=master|thru|keep
 // (the DJS-1000's OUTPUT 2, Output2.h).
 #pragma once
 

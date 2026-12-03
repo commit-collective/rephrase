@@ -43,11 +43,19 @@ Imx6AudioSystem::Imx6AudioSystem(const base::threads::ThreadMap& map, const hal:
         mapNote_ = io::parseTdmMap(m, codec_.map) ? "audio_map " + m : "audio_map " + m + " IGNORED (bad syntax)";
     if (djs)
     {
-        const auto output2 = setting(settings, "output2", "master");
-        if (output2 != "master" && output2 != "thru")
-            APP_LOG_WARN("audio", "output2=%s is neither master nor thru: takes master", output2.c_str());
-        output2_ = std::make_unique<DjsOutput2>(output2 != "thru");
-        codec_.output2 = output2_.get();
+        auto output2 = setting(settings, "output2", "master");
+        if (output2 != "master" && output2 != "thru" && output2 != "keep")
+        {
+            APP_LOG_WARN("audio", "output2=%s is not master, thru or keep: takes master", output2.c_str());
+            output2 = "master";
+        }
+        APP_LOG_INFO("audio", "OUTPUT2 mode %s%s", output2.c_str(),
+                     output2 == "keep" ? ": lines 127 and 133 left as found" : "");
+        if (output2 != "keep")
+        {
+            output2_ = std::make_unique<DjsOutput2>(output2 == "master");
+            codec_.output2 = output2_.get();
+        }
     }
     if (! djs && settingBool(settings, "filter_board", true))
     {

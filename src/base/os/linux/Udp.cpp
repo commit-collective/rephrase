@@ -159,4 +159,10 @@ bool UdpSocket::send(std::span<const std::uint8_t> data, Ipv4 to, std::uint16_t 
     return ::sendto(handle_, data.data(), data.size(), MSG_NOSIGNAL, reinterpret_cast<const sockaddr*>(&sa),
                     sizeof sa) == static_cast<ssize_t>(data.size());
 }
+
+bool UdpSocket::bindToDevice(const std::string& name) noexcept
+{
+    return ::setsockopt(handle_, SOL_SOCKET, SO_BINDTODEVICE, name.c_str(), static_cast<socklen_t>(name.size() + 1)) ==
+           0;
+}
 } // namespace base::os

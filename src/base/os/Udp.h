@@ -51,6 +51,9 @@ public:
     // One datagram into `buffer`: its size, or -1 when none is waiting.
     int receive(std::span<std::uint8_t> buffer, Ipv4& from, std::uint16_t& fromPort) noexcept;
     bool send(std::span<const std::uint8_t> data, Ipv4 to, std::uint16_t port) noexcept;
+    // Sends and receives only through the interface `name` (SO_BINDTODEVICE, needs root), as a DHCP client must
+    // before it has an address.
+    bool bindToDevice(const std::string& name) noexcept;
 
     bool valid() const noexcept { return handle_ >= 0; }
     int nativeHandle() const noexcept { return handle_; }

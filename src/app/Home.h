@@ -14,8 +14,8 @@
 //   KNOB 3           the boundaries: every beat, 2 beats, the bar, 2 bars or 4 bars
 //   KNOB 4           where takes are cut, in ms (SHIFT: 10 ms a step), later when positive
 //   PLAY             stopped: launch the takes on air from their top on the master's next bar (at once without its
-//                    beats), always synced, never MASTER. Playing: pause, the takes on air holding where they are.
-//                    Paused: go on from there at once
+//                    beats), always synced, never MASTER. Playing: pause, the takes on air muted but running on.
+//                    Paused: unmute them at once, where they are then
 //   STOP             stop: takes on air are silent, cued takes still play in the headphones. The next PLAY launches
 //                    from the top
 //   BAR 1 to 3       the layout: A one big timeline, B a lane for each deck, C big pads. So does a touch on the

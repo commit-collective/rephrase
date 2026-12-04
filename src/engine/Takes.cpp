@@ -53,29 +53,18 @@ void TakeBank::setTransport(Transport t) noexcept
 
 void TakeBank::play() noexcept
 {
-    const double here = static_cast<double>(now_) + settings_.roundTripFrames;
     if (transport_ == Transport::Starting) // not heard yet: back to stopped
     {
         setTransport(Transport::Stopped);
         return;
     }
-    if (transport_ == Transport::Playing)
+    if (transport_ == Transport::Playing) // muted: the takes run on, unheard
     {
-        pausedAt_ = here;
         setTransport(Transport::Paused);
         return;
     }
-    if (transport_ == Transport::Paused) // on from where they held, at once
+    if (transport_ == Transport::Paused) // heard again at once, where they are now
     {
-        const auto held = std::llround(here - pausedAt_);
-        for (auto& t : takes_)
-            if (t.state == TakeState::Playing && t.toMain && t.launched && ! t.launch && t.length > 0)
-            {
-                t.origin += held;
-                t.shift = mod(t.shift + held, static_cast<std::int64_t>(t.length));
-                t.untilSwitch = -1;
-                t.moveSeen = false;
-            }
         setTransport(Transport::Playing);
         return;
     }

@@ -27,7 +27,7 @@ would. Rephrase takes the decks to be synced.
 | a cued pad | sends the take to MAIN on its next line, in its phase. Stopped, it waits on air for PLAY |
 | a pad on air | takes it off MAIN and cues it again from its top on the master's next bar. Again before then undoes it |
 | **SHIFT** + a pad with a take, held for a second | deletes the take |
-| **PLAY** | stopped, launches every take on air from its top on the master's next bar. Rephrase is always synced and never takes MASTER. Playing, it pauses: the takes on air go silent and hold where they are. Paused, it goes on from there at once |
+| **PLAY** | stopped, launches every take on air from its top on the master's next bar. Rephrase is always synced and never takes MASTER. Playing, it pauses: the takes on air go silent but run on, on the master's bars. Paused, it brings them back at once, where they would be had it never paused |
 | **STOP** | stops: the takes on air go silent, and the next PLAY launches them from the top. Cued takes still play in the headphones, to prepare them |
 | knob 1 | INPUT: the deck that LINE IN follows, 1 to 4. It also fires `input.select` for the MIDI mapping |
 | knob 2 | LENGTH. It starts as **LOOP**: a deck's loop of 2 to 32 beats sets it, else the length shown. Turning it sets 1, 2 or 4 beats, 2, 4 or 8 bars by hand, over the loop. Turned down past 1 beat, it is **LOOP** again |

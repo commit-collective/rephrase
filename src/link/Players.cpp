@@ -86,6 +86,10 @@ void Players::beat(const Beat& b, Address from, double nowMs) noexcept
     auto* p = heard(b.number, from, nowMs);
     if (p == nullptr)
         return;
+    // The same beat again within a quarter beat: a repeat, which keeps the time of the first
+    const double quarterMs = p->tempo > 0 ? 15000.0 / p->tempo : 100.0;
+    if (b.barBeat == p->beatBar && p->beatMs > 0 && nowMs - p->beatMs < quarterMs)
+        return;
     p->barBeat = b.barBeat;
     p->barBeatMs = nowMs;
     p->beatMs = nowMs;

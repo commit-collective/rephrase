@@ -219,8 +219,8 @@ void players()
     d.beat = 135;
     d.barBeat = 3;
     table.status(*prolink::parseStatus(status(d)), a2, 630);
-    table.beat(*prolink::parseBeat(beat(2, 3, 12800)), a2, 640); // after its status: the same beat
-    CHECK(p.beatTrack == 135);
+    table.beat(*prolink::parseBeat(beat(2, 3, 12800)), a2, 640); // the same beat again: a repeat
+    CHECK(p.beatTrack == 135 && near(p.beatMs, 620));
     table.beat(*prolink::parseBeat(beat(2, 1, 12800)), a2, 650); // a jump: not known
     CHECK(p.beatTrack == 0);
     d.barBeat = 1;

@@ -266,7 +266,7 @@ int run(hal::PlatformSettings settings)
             APP_LOG_INFO("midi", "MIDI map: none (%s)", file.empty() ? "no data folder" : file.c_str());
     }
 
-    // Pro DJ Link on its own thread: rephrase follows the players and announces itself outside their numbers.
+    // Pro DJ Link on its own thread: Rephrase follows the players and announces itself outside their numbers.
     std::unique_ptr<prolink::Link> link;
     if (get(settings, "link", "1") == "1")
     {

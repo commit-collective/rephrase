@@ -17,10 +17,10 @@ namespace tk = ::gui::tokens;
 // The layout on the 800 x 480 lpx canvas, one lpx a pixel of the screen. Edges sit on whole pixels.
 constexpr float kLeft = 40, kRight = 760;
 constexpr float kHeaderY = 26, kHeaderRuleY = 52;
-constexpr float kLinkY = 14, kMetersY = 40; // the header's right corner: rephrase on the link, the system meter
+constexpr float kLinkY = 14, kMetersY = 40; // the header's right corner: Rephrase on the link, the system meter
 constexpr float kFooterRuleY = 438, kEncNameY = 450, kEncValueY = 467;
 
-// The decks as Deckbench shows them, 1 to 4, then rephrase's own tile.
+// The decks as Deckbench shows them, 1 to 4, then Rephrase's own tile.
 constexpr float kTileTop = 60, kTileH = 76, kTileGap = 8, kTilePad = 6, kNumSize = 26;
 constexpr float kTileW = (kRight - kLeft - 4 * kTileGap) / 5;
 float tileX(int i) { return std::round(kLeft + static_cast<float>(i) * (kTileW + kTileGap)); }
@@ -144,7 +144,7 @@ float systemMeter(DrawList* dl, const SystemView& s, float x, const UiContext& c
 }
 
 
-// rephrase's own place on the link, at the right of the header. Returns where its text starts.
+// Rephrase's own place on the link, at the right of the header. Returns where its text starts.
 float linkStatus(DrawList& dl, const LinkView& link, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
@@ -246,7 +246,7 @@ void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const Lin
         dl.fill({x + 1, kTileTop + kTileH - 3, kTileW - 2, 3}, p.on);
 }
 
-// rephrase's own tile: its number on the link, its transport, and SYNC, which it always is.
+// Rephrase's own tile: its number on the link, its transport, and SYNC, which it always is.
 void ownTile(DrawList& dl, const HomeView& view, const UiContext& ctx, float x)
 {
     const auto& p = ctx.palette;
@@ -658,7 +658,7 @@ void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
     playhead(dl, p, a, r.y, r.y + r.h);
 }
 
-// B: a lane for each deck on the link, its own bars on the master's time, then rephrase's takes in a lane of their
+// B: a lane for each deck on the link, its own bars on the master's time, then Rephrase's takes in a lane of their
 // own. Each lane shows its deck's track, and the input deck's lane LINE IN under it.
 void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
 {
@@ -817,7 +817,7 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
     }
 }
 
-// rephrase's transport, large, over the miniature pads in A and B: PLAYING, STOPPED or the beats until it plays, and
+// Rephrase's transport, large, over the miniature pads in A and B: PLAYING, STOPPED or the beats until it plays, and
 // the master's tempo.
 void transportBox(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
 {

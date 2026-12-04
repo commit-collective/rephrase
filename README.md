@@ -1,4 +1,4 @@
-# rephrase
+# Rephrase
 
 A live-remixing instrument for DJs, on the Pioneer DJ DJS-1000. Catch a phrase from the set, work it out in the
 headphones, then bring it back or play a variation on the pads. It runs from a USB stick, started by the community
@@ -6,10 +6,10 @@ headphones, then bring it back or play a variation on the pads. It runs from a U
 
 It is early. It follows the decks on Pro DJ Link: which players are there, and for the one it follows its tempo,
 its beat in the bar and in the track, whether it plays, is on air or is the tempo master, and its loop. Turn
-**SELECT** to pick the deck: AUTO follows the tempo master, or pick a player by its number. rephrase announces
+**SELECT** to pick the deck: AUTO follows the tempo master, or pick a player by its number. Rephrase announces
 itself as a device numbered 7 or above, so it takes no player number and no mixer channel. It sends nothing else.
 
-rephrase sets up the LINK port itself, whether the unit's own software ran before it or not. With the cable in, it
+Rephrase sets up the LINK port itself, whether the unit's own software ran before it or not. With the cable in, it
 keeps a 169.254 address the unit already has. Otherwise it asks DHCP for one and, if no server answers within a few
 seconds, takes a link-local address made from the unit's MAC. It sets up again when the cable is pulled and put back.
 The top right of the screen says **NO CABLE**, **ADDRESS...** while it sets up, then the address. `link_setup=0` in
@@ -17,7 +17,7 @@ The top right of the screen says **NO CABLE**, **ADDRESS...** while it sets up, 
 
 Put the deck you want to sample on LINE IN. Its sound is not played through, or it would be heard twice. Each of
 the 16 pads holds a take of it, cut on the input deck's beats. The takes play on the master deck's bars, as a CDJ
-would. rephrase takes the decks to be synced.
+would. Rephrase takes the decks to be synced.
 
 | Control | |
 |---|---|
@@ -27,18 +27,18 @@ would. rephrase takes the decks to be synced.
 | a cued pad | sends the take to MAIN on its next line, in its phase. Stopped, it waits on air for PLAY |
 | a pad on air | takes it off MAIN and cues it again from its top on the master's next bar. Again before then undoes it |
 | **SHIFT** + a pad with a take, held for a second | deletes the take |
-| **PLAY** | stopped, launches every take on air from its top on the master's next bar. rephrase is always synced and never takes MASTER. Playing, it pauses: the takes on air go silent and hold where they are. Paused, it goes on from there at once |
+| **PLAY** | stopped, launches every take on air from its top on the master's next bar. Rephrase is always synced and never takes MASTER. Playing, it pauses: the takes on air go silent and hold where they are. Paused, it goes on from there at once |
 | **STOP** | stops: the takes on air go silent, and the next PLAY launches them from the top. Cued takes still play in the headphones, to prepare them |
 | knob 1 | INPUT: the deck that LINE IN follows, 1 to 4. It also fires `input.select` for the MIDI mapping |
 | knob 2 | LENGTH. It starts as **LOOP**: a deck's loop of 2 to 32 beats sets it, else the length shown. Turning it sets 1, 2 or 4 beats, 2, 4 or 8 bars by hand, over the loop. Turned down past 1 beat, it is **LOOP** again |
 | knob 3 | the boundaries: each beat, 2 beats, the bar, 2 bars or 4 bars |
 | knob 4 | where takes are cut, in ms, later when positive (**SHIFT**: 10 ms a step). It makes up for the delay between the link and the audio |
 
-rephrase starts stopped. The bottom row of the screen shows what each knob does.
+Rephrase starts stopped. The bottom row of the screen shows what each knob does.
 
 The screen shows the input deck's title and artist, read from the drive its track is on, as a player reads them, and
 LINE IN's meter as a slim column at the left. Its middle has three layouts, picked with **BAR 1** to **BAR 3** or by
-touching **A B C** at the right edge of the screen. rephrase starts on the last one picked.
+touching **A B C** at the right edge of the screen. Rephrase starts on the last one picked.
 
 - **A**, one big timeline: the master's bars across, now fixed, the input deck's track and LINE IN's waveform, and
   the takes as clips where they were cut and where they play next.
@@ -55,7 +55,7 @@ a strip, the track is above the centre line and LINE IN below it.
 
 Each take is named when it is whole, from the template `take_name` in `rephrase.conf`, `{title} {bpm} {n}` by
 default. The fields are `{title}` (the input deck's track, `take` without one), `{bpm}`, `{len}` (such as `4beat`),
-`{n}` (the takes cut since rephrase started), `{deck}`, `{id}` (the track's rekordbox id) and `{drive}` (the player
+`{n}` (the takes cut since Rephrase started), `{deck}`, `{id}` (the track's rekordbox id) and `{drive}` (the player
 whose drive has it). Characters a file name cannot have become `-`. The timeline's clips carry their pad and name,
 the big pads their name, and the strip the name of the last pad pressed.
 
@@ -75,7 +75,7 @@ You need a FAT32 USB stick.
 1. Download `autoexec.bin` from the [boot menu's latest release](https://github.com/freesp16/bootmenu/releases/latest)
    and copy it to the root of the stick.
 2. Build `rephrase` (below) and copy it to the root of the stick, next to `autoexec.bin`.
-3. Plug the stick into the unit while it is on. The boot menu lists **rephrase**. Turn SELECT to choose it and push
+3. Plug the stick into the unit while it is on. The boot menu lists **Rephrase**. Turn SELECT to choose it and push
    SELECT to start it.
 
 **SHIFT + BACK** quits back to the menu. **POWER** hands the unit to the boot menu, which switches it off safely.
@@ -120,20 +120,20 @@ fallback, the theme and the screens) and `app`.
 computer's own C++ compiler.
 
 The look is the Commit Collective's: white on black, Space Grotesk for text, JetBrains Mono for labels and values, and
-violet for rephrase. The colours and type styles are in [`resources/design/tokens.json`](resources/design/tokens.json),
+violet for Rephrase. The colours and type styles are in [`resources/design/tokens.json`](resources/design/tokens.json),
 which the build turns into a C++ header. Text is drawn from a glyph atlas made offline by
 [`tools/gen/gen_atlas.py`](tools/gen/gen_atlas.py) ([`resources/atlas`](resources/atlas)).
 
 ## Licence and credit
 
-rephrase started as a copy of [app-template](https://github.com/freesp16/app-template), the freesp16 project's
+Rephrase started as a copy of [app-template](https://github.com/freesp16/app-template), the freesp16 project's
 starting point for apps on the SP-16 and DJS-1000, with its history. Its platform layer, renderer and build come from
 there and from [freesp16](https://github.com/freesp16). Thanks to their authors.
 
-What rephrase knows of Pro DJ Link comes from Deep Symmetry's public analysis of the protocol, as
+What Rephrase knows of Pro DJ Link comes from Deep Symmetry's public analysis of the protocol, as
 [Deckbench](https://github.com/commit-collective/deckbench) uses it.
 
-rephrase is free software under the **GNU Affero General Public License v3.0 only** (AGPL-3.0-only,
+Rephrase is free software under the **GNU Affero General Public License v3.0 only** (AGPL-3.0-only,
 [LICENSE](LICENSE)), the licence of the code it is built from.
 
 Space Grotesk and JetBrains Mono are under the SIL Open Font License 1.1

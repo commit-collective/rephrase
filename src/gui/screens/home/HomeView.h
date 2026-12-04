@@ -31,7 +31,7 @@ struct Wave
     int next = 0;
 };
 
-// Pro DJ Link: rephrase's own place on it, the players, and the player it follows.
+// Pro DJ Link: Rephrase's own place on it, the players, and the player it follows.
 struct LinkView
 {
     enum class Phase : std::uint8_t
@@ -133,7 +133,7 @@ struct TakesView
     int offsetMs = 0;        // KNOB 4: where takes are cut
 };
 
-// rephrase's own transport, a CDJ's: PLAY starts on the master's next bar, pauses, and goes on from the pause.
+// Rephrase's own transport, a CDJ's: PLAY starts on the master's next bar, pauses, and goes on from the pause.
 struct TransportView
 {
     enum class State : std::uint8_t
@@ -147,7 +147,7 @@ struct TransportView
     float startBeats = -1; // Starting: beats until it plays
 };
 
-// Where rephrase stands among the decks: the master's bars across, now fixed, the input's waveform in the past, and
+// Where Rephrase stands among the decks: the master's bars across, now fixed, the input's waveform in the past, and
 // the takes as clips, where they were cut and where they play next. Places are in beats from now (app/Timeline.h).
 inline constexpr int kTimelinePx = 720; // its widest on the screen
 inline constexpr int kTimelineRows = 16; // the clips' rows: one for each take, by pad
@@ -156,7 +156,7 @@ struct TimelineView
     bool beats = false;       // the master's grid is known. Else the scale is 120 BPM and there are no bars
     float backBeats = 16, aheadBeats = 16;
     float phase = 0;          // now, in beats from the master's last downbeat: 0 to 4
-    // The bar now is in, counted since rephrase started: a bar's shade is tied to its number, so it travels with it
+    // The bar now is in, counted since Rephrase started: a bar's shade is tied to its number, so it travels with it
     std::int64_t bar = 0;
     // The counts, by deck (the master at 0), and the phase each was last seen at. fillTimeline's own
     std::array<std::int64_t, 5> barCount {};

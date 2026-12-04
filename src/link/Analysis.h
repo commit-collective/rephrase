@@ -24,7 +24,7 @@ struct GridBeat
     std::uint8_t barBeat = 0; // 1 to 4
 };
 
-// What the analysis files say of a track, as far as rephrase draws it.
+// What the analysis files say of a track, as far as Rephrase draws it.
 struct TrackWave
 {
     std::vector<GridBeat> grid;

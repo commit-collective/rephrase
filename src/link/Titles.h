@@ -1,6 +1,6 @@
 // The title and artist of the track a deck plays, found as a player finds them: the status gives the player the track
 // is from, its slot and its rekordbox id, and that player's drive has the export.pdb with the text (link/Library.h).
-// rephrase is not a player, and the older decks' database server answers only players, so it reads the file over NFS
+// Rephrase is not a player, and the older decks' database server answers only players, so it reads the file over NFS
 // (link/Nfs.h). A file is read whole once and kept while its size and date stay the same.
 //
 // The same worker reads the waveforms of the decks' tracks: the track's row names its analysis files, which are read

@@ -1,6 +1,6 @@
-// The LINK port's address, set up by rephrase itself. The unit's own app does it as it runs, so rephrase finds eth0 in
+// The LINK port's address, set up by Rephrase itself. The unit's own app does it as it runs, so Rephrase finds eth0 in
 // whatever state it left it: no address, the unit's boot address, or a good 169.254 address. And nothing at all when
-// rephrase starts before the unit's app.
+// Rephrase starts before the unit's app.
 //
 // What it does, on the link thread (never the audio thread):
 // - It checks the LINK port once a second. On a DJS-1000 that port sits behind an Ethernet switch, and the kernel's

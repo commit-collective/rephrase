@@ -90,7 +90,7 @@ struct TakeEvent
     double value = 0;
 };
 
-// rephrase's transport, a CDJ's: stopped, PLAY launches the takes on air from their top on the master's next bar (at
+// Rephrase's transport, a CDJ's: stopped, PLAY launches the takes on air from their top on the master's next bar (at
 // once without its beats). Playing, PLAY pauses: the takes on air hold where they are, and PLAY again goes on from
 // there at once, with no wait for a bar. STOP stops, and the next PLAY launches from the top again. Stopped or paused,
 // the takes on air are silent everywhere, and the cued takes still play in the headphones.

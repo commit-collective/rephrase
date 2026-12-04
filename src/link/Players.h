@@ -1,4 +1,4 @@
-// What rephrase knows of the players on the link, from the packets it hears: plain code with the time passed in, so
+// What Rephrase knows of the players on the link, from the packets it hears: plain code with the time passed in, so
 // it is tested on the host (tests/link_test.cpp). The link thread owns it (link/Link.h) and publishes its Snapshot.
 #pragma once
 
@@ -51,7 +51,7 @@ struct Snapshot
 class Players
 {
 public:
-    // Packets from the address they came from. The link leaves out rephrase's own keep-alives.
+    // Packets from the address they came from. The link leaves out Rephrase's own keep-alives.
     void keepalive(const Keepalive& k, Address from, double nowMs) noexcept;
     void status(const Status& s, Address from, double nowMs) noexcept;
     void beat(const Beat& b, Address from, double nowMs) noexcept;

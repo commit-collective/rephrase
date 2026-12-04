@@ -1,4 +1,4 @@
-// The Pro DJ Link packets rephrase reads and sends, as plain data: no sockets, no clock, so they are tested on the
+// The Pro DJ Link packets Rephrase reads and sends, as plain data: no sockets, no clock, so they are tested on the
 // host (tests/link_test.cpp).
 //
 // The layouts are those of Deep Symmetry's public analysis of the protocol (djl-analysis), as Deckbench uses

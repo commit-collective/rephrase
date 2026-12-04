@@ -1,4 +1,4 @@
-# rephrase
+# Rephrase
 
 A live-remixing instrument for DJs on the Pioneer DJ DJS-1000, and possibly the TORAIZ SP-16: catch a phrase from
 the set, work it out in the headphones, and bring it back or play a variation on the pads. It runs from a USB stick,
@@ -8,12 +8,13 @@ started by the community boot menu, and writes nothing to the unit.
 
 - It started as a copy of app-template v2 (github.com/freesp16/app-template), with its history, on the DJS-1000
   support of its pull request #2.
-- `upstream` is app-template, to merge its hardware and platform fixes. `djs` is the fork that carries the DJS-1000
-  branch until it is merged upstream. Neither is pushed to from here.
+- `upstream` is app-template, and `djs` the fork that carries its DJS-1000 branch until it is merged upstream. The
+  history here was rewritten, so they no longer merge: their hardware and platform fixes come in by cherry-pick or
+  by diff. Neither is pushed to from here.
 - The licence is the template's, AGPL-3.0-only. Code taken from freesp16 (same licence) keeps its notices and is
   credited.
 - No Pioneer or AlphaTheta code, firmware or assets go in this repository. Facts about the hardware are fine.
-- Before building a piece, check how freesp16 solves the problem and take inspiration from it. Write rephrase's own
+- Before building a piece, check how freesp16 solves the problem and take inspiration from it. Write Rephrase's own
   code, and copy from freesp16 only a small piece that fits exactly, keeping its notices.
 
 ## Writing style

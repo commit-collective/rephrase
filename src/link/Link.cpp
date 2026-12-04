@@ -222,7 +222,7 @@ void Link::closeOwn() noexcept
     own_ = {};
 }
 
-// Where rephrase is on the network: the address it was given, else what NetSetup has for the interface.
+// Where Rephrase is on the network: the address it was given, else what NetSetup has for the interface.
 void Link::network(double now)
 {
     using Phase = LinkState::Phase;

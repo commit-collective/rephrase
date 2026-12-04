@@ -3,7 +3,7 @@
 //   {title}  the input deck's track title, "take" when it has none
 //   {bpm}    the tempo the take was cut at, a whole number: 128
 //   {len}    its length: 4beat
-//   {n}      the takes cut since rephrase started: 3
+//   {n}      the takes cut since Rephrase started: 3
 //   {deck}   the input deck's number
 //   {id}     the track's rekordbox id, 0 when not known
 //   {drive}  the player whose drive the track is on, 0 when not known

@@ -237,7 +237,7 @@ void players()
     CHECK(table.snapshot().players[2].looping);
     CHECK(table.snapshot().players[2].loopBeats == 4 && table.snapshot().players[2].loopFirst == 129);
 
-    // Numbers: 7 is free until another device announces it. rephrase's own address does not count.
+    // Numbers: 7 is free until another device announces it. Rephrase's own address does not count.
     CHECK(! table.numberInUse(7, own, t));
     const auto k7 = prolink::makeKeepalive("deckbench", 7, a3, {}, 2);
     table.keepalive(*prolink::parseKeepalive(k7), a3, t);

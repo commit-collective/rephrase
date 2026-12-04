@@ -1,13 +1,13 @@
-// rephrase on Pro DJ Link: it follows the players, and plays no part in the link yet (no tempo master, no sync
+// Rephrase on Pro DJ Link: it follows the players, and plays no part in the link yet (no tempo master, no sync
 // commands, no status of its own).
 //
 // How it announces itself. A player sends its status only to the devices that announce themselves with keep-alives,
-// while its keep-alives and beats are broadcast. So rephrase sends a keep-alive every 1.5 s and nothing else, as a
+// while its keep-alives and beats are broadcast. So Rephrase sends a keep-alive every 1.5 s and nothing else, as a
 // device numbered outside the players' 1 to 6: it takes no player number, so no channel of the mixer, and a deck
 // keeps its number. That is how Deckbench's observer and its presence watch real players (number 7). It listens for
 // 2 s first, and takes the first number from `number` up (7 to 15) that no other device announces. It moves on if
 // another device announces it later. A player's database answers only players 1 to 4 on the older decks, which
-// matters once rephrase reads tracks, not now.
+// matters once Rephrase reads tracks, not now.
 //
 // Its own thread (Role::Link, never real-time) owns the sockets and the Players table, and publishes a Snapshot after
 // every batch of packets. The UI reads the newest through a triple buffer: neither side waits. The same thread sets
@@ -37,7 +37,7 @@ struct LinkSettings
     std::string address;            // else this address (127.0.0.46 beside Deckbench's loopback decks)
     std::string broadcast;          // and this broadcast address (default: the interface's, 127.255.255.255 on lo)
     int number = 7;                 // the first number it tries
-    std::string name = "rephrase";  // what the other devices list it as
+    std::string name = "Rephrase";  // what the other devices list it as
     bool setup = true;              // sets up the interface's address itself (NetSetup), else only reads it
     bool switchPort = false;        // the cable is read from the DJS-1000's switch (base/os/Net.h)
 };

@@ -121,6 +121,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) :
     backBars_ = std::clamp(defaults.timelineBackBars, 1, 16);
     view_.layout = static_cast<gui::home::Layout>(std::clamp(defaults.layout, 0, gui::home::kLayouts - 1));
     aheadBars_ = std::clamp(defaults.timelineAheadBars, 1, 16);
+    view_.sampling = defaults.sampling;
     view_.inputMonitor = defaults.inputMonitor;
     engine_.setInputMonitor(view_.inputMonitor);
     sendSettings();
@@ -143,7 +144,12 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
              e.kind == K::Press)
         setLayout(static_cast<int>(e.control) - static_cast<int>(hal::Control::Bar1));
     else if (e.control == hal::Control::LiveSampling && e.kind == K::Press)
-        setInputMonitor(! view_.inputMonitor);
+    {
+        const ModeState s = samplingPress({view_.sampling, view_.inputMonitor}, shift_);
+        setSampling(s.sampling);
+        if (s.monitor != view_.inputMonitor)
+            setInputMonitor(s.monitor);
+    }
     else if ((e.control == hal::Control::Play || e.control == hal::Control::Stop) && e.kind == K::Press)
     {
         engine::TakeCommand c;
@@ -187,13 +193,15 @@ void Home::pad(int slot, double nowMs)
     c.slot = slot;
     if (state == S::Empty)
     {
+        if (emptyPad(view_.sampling, shift_) == EmptyPad::Nothing)
+            return;
         c.buffer = buffer(slot);
         if (c.buffer == nullptr)
         {
             notify("NO MEMORY LEFT FOR A TAKE");
             return;
         }
-        c.kind = shift_ ? C::Retro : C::Arm;
+        c.kind = emptyPad(view_.sampling, shift_) == EmptyPad::Retro ? C::Retro : C::Arm;
         c.capacity = engine_.takeCapacity();
     }
     else if (shift_) // SHIFT and the pad held for a second: deleted (frame)
@@ -213,6 +221,8 @@ void Home::pad(int slot, double nowMs)
 void Home::turn(int knob, int steps)
 {
     auto& t = view_.takes;
+    if (! view_.sampling)
+        return; // performing: the knobs are kept for the selected take's controls
     if (knob == 1)
     {
         selectInput(steps);
@@ -256,12 +266,32 @@ const char* beatsName(int beats)
 }
 } // namespace
 
-// The encoder strip: what each knob does on the page and its value.
+// The encoder strip: what each knob does on the page and its value. SAMPLING sets the takes to come, performing
+// shows the selected take.
 void Home::fillEncoders()
 {
     const auto& t = view_.takes;
     auto& e = view_.encoders;
     char text[24];
+    e = {};
+    if (! view_.sampling)
+    {
+        if (t.selected < 0 || t.cells[static_cast<std::size_t>(t.selected)].state == gui::home::TakeCell::State::Empty)
+            return;
+        const auto& cell = t.cells[static_cast<std::size_t>(t.selected)];
+        std::snprintf(text, sizeof text, "TAKE %d", t.selected + 1);
+        e[0] = {text, cell.name, false};
+        if (cell.beats > 0)
+        {
+            const char* name = beatsName(cell.beats);
+            if (name[0] == '?')
+                std::snprintf(text, sizeof text, "%d BEATS", cell.beats);
+            else
+                std::snprintf(text, sizeof text, "%s", name);
+            e[1] = {"LENGTH", text, false};
+        }
+        return;
+    }
     if (picked_ == 0)
     {
         if (view_.link.followed != 0)
@@ -284,7 +314,6 @@ void Home::fillEncoders()
     std::snprintf(text, sizeof text, "%+d MS", t.offsetMs);
     e[3] = {"OFFSET", text, t.offsetMs == 0};
     // The last pad pressed, when it holds a named take
-    e[4] = {};
     if (t.selected >= 0 && ! t.cells[static_cast<std::size_t>(t.selected)].name.empty())
     {
         std::snprintf(text, sizeof text, "TAKE %d", t.selected + 1);
@@ -605,6 +634,16 @@ void Home::setLayout(int index)
     APP_LOG_INFO("app", "LAYOUT %s", gui::home::kLayoutNames[index]);
 }
 
+// The mode: SAMPLING (recording) or performing (app/Modes.h).
+void Home::setSampling(bool on)
+{
+    if (on == view_.sampling)
+        return;
+    view_.sampling = on;
+    keptChanged_ = true;
+    APP_LOG_INFO("app", "MODE %s", on ? "SAMPLING" : "PERFORMING");
+}
+
 // The input monitor: LINE IN in PHONES with the cued takes. The engine never puts it on MAIN.
 void Home::setInputMonitor(bool on)
 {
@@ -757,7 +796,7 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::Bar1] = {layout == 0 ? M::On : M::Off, lc::white};
     f[hal::Control::Bar2] = {layout == 1 ? M::On : M::Off, lc::white};
     f[hal::Control::Bar3] = {layout == 2 ? M::On : M::Off, lc::white};
-    f[hal::Control::LiveSampling] = {view_.inputMonitor ? M::On : M::Off, lc::white};
+    f[hal::Control::LiveSampling] = {view_.sampling ? M::On : M::Off, lc::white};
 }
 
 void Home::frame(double nowMs)

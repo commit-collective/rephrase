@@ -273,6 +273,9 @@ inline bool inMeterAt(Layout layout, int x, int y) noexcept
     return Box {m.x - 8, m.y - 4, m.w + 13, m.h + 8}.holds(x, y);
 }
 
+// The share of layout A's timeline that the input's lane takes: more while SAMPLING, the takes' rows have the rest.
+inline constexpr float inputLaneShare(bool sampling) noexcept { return sampling ? 0.45f : 0.25f; }
+
 // Layout B's lanes: a lane for each deck on the link, then Rephrase's output at the bottom.
 inline constexpr Box kLanesBox {78, 86, 450, 344};
 inline constexpr float kLanesGap = 4;
@@ -329,6 +332,7 @@ struct HomeView
     std::array<Level, 2> lineInLevel;  // left, right
     std::array<Level, 2> mainLevel;    // left, right: what Rephrase plays on MAIN
     bool inputMonitor = false;         // LINE IN is in PHONES
+    bool sampling = false;             // the mode: SAMPLING (recording) or performing (app/Modes.h)
     Wave wave;                         // LINE IN's last 4 seconds
     TakesView takes;
     TransportView transport;

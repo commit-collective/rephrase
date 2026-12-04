@@ -102,7 +102,7 @@ void meters(DrawList& dl, const HomeView& view, const tk::Palette& p)
         const std::uint32_t back = in && ! view.lineIn ? withAlpha(p.warn, 0.4f)
                                    : in && view.inputMonitor ? withAlpha(p.cue, 0.45f)
                                                              : p.unlit;
-        dl.text(b.x + b.w / 2, b.y, Align::Centre, TextStyleId::Caption,
+        dl.text(b.x + b.w / 2, b.y + kMeterLabelH / 2 - 1, Align::Centre, TextStyleId::Caption,
                 in && view.inputMonitor ? p.cue : p.muted, in ? "IN" : "OUT");
         dl.fill({b.x, m.top, b.w, m.bottom - m.top}, back);
         const auto& level = in ? view.lineInLevel : view.mainLevel;
@@ -650,9 +650,10 @@ void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
     const auto& p = ctx.palette;
     const auto& t = view.timeline;
     const Axis a = axisOf(t, r);
-    // The input's lane at the top, a quarter of the height, then the takes' rows: the same bars and now
+    // The input's lane at the top, a quarter of the height or more while SAMPLING, then the takes' rows: the same
+    // bars and now
     constexpr float kGap = 6;
-    const float waveH = std::round(r.h * 0.25f);
+    const float waveH = std::round(r.h * inputLaneShare(view.sampling));
     const RectF wave {r.x, r.y, r.w, waveH}, rows {r.x, r.y + waveH + kGap, r.w, r.h - waveH - kGap};
     dl.fill(wave, p.unlit);
     dl.fill(rows, p.unlit);
@@ -905,6 +906,17 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
     (void) linkStatus(dl, view.link, ctx);
     const float meterW = systemMeter(nullptr, view.system, 0, ctx);
     (void) systemMeter(&dl, view.system, kRight - meterW, ctx);
+    // The mode, left of the system meter: REC on red while SAMPLING, else PERFORM
+    {
+        const char* mode = view.sampling ? "REC" : "PERFORM";
+        const float w = ctx.measure(TextStyleId::BodyStrong, mode) + 2 * tk::space[2];
+        const float x = kRight - meterW - tk::space[5] - w;
+        if (view.sampling)
+            dl.fill({x, kHeaderY - 11, w, 22}, p.danger);
+        else
+            dl.stroke({x, kHeaderY - 11, w, 22}, p.line, static_cast<float>(tk::borderHairline));
+        dl.text(x + w / 2, kHeaderY, Align::Centre, TextStyleId::BodyStrong, view.sampling ? p.text : p.muted, mode);
+    }
     dl.fill({kLeft, kHeaderRuleY, kRight - kLeft, static_cast<float>(tk::borderHairline)}, p.line);
 
     switch (view.layout)

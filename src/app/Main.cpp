@@ -302,6 +302,7 @@ int run(hal::PlatformSettings settings)
         const std::string name = get(kept, "home_layout", get(settings, "home_layout", "A"));
         homeSettings.layout = name == "B" || name == "b" ? 1 : name == "C" || name == "c" ? 2 : 0;
         homeSettings.inputMonitor = get(kept, "input_monitor", get(settings, "input_monitor", "0")) == "1";
+        homeSettings.sampling = get(kept, "sampling", "0") == "1";
     }
     homeSettings.takeName = get(settings, "take_name", std::string {app::kDefaultTakeName});
     homeSettings.timelineAheadBars =
@@ -373,8 +374,9 @@ int run(hal::PlatformSettings settings)
         if (home.takeKeptChange() && ! layoutFile.empty())
             if (std::FILE* f = std::fopen((layoutFile + ".new").c_str(), "w"))
             {
-                std::fprintf(f, "home_layout=%s\ninput_monitor=%d\n",
-                             gui::home::kLayoutNames[static_cast<int>(home.view().layout)], home.view().inputMonitor ? 1 : 0);
+                std::fprintf(f, "home_layout=%s\ninput_monitor=%d\nsampling=%d\n",
+                             gui::home::kLayoutNames[static_cast<int>(home.view().layout)], home.view().inputMonitor ? 1 : 0,
+                             home.view().sampling ? 1 : 0);
                 const bool written = std::fclose(f) == 0;
                 if (! written || std::rename((layoutFile + ".new").c_str(), layoutFile.c_str()) != 0)
                     APP_LOG_WARN("app", "LAYOUT not kept: %s", std::strerror(errno));

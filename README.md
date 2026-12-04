@@ -21,21 +21,23 @@ would. Rephrase takes the decks to be synced.
 
 | Control | |
 |---|---|
-| an empty pad | arms a take. It starts on the input deck's next boundary and blinks white until then |
+| an empty pad | in SAMPLING, arms a take. It starts on the input deck's next boundary and blinks white until then |
 | the pad again | cancels the take while it waits or records |
-| **SHIFT** + an empty pad | a retro take: the beats that ended on the deck's last boundary, at once |
+| **SHIFT** + an empty pad | in both modes, a retro take: the beats that ended on the deck's last boundary, at once |
 | a cued pad | sends the take to MAIN on its next line, in its phase. Stopped, it waits on air for PLAY |
 | a pad on air | takes it off MAIN and cues it again from its top on the master's next bar. Again before then undoes it |
 | **SHIFT** + a pad with a take, held for a second | deletes the take |
 | **PLAY** | stopped, launches every take on air from its top on the master's next bar. Rephrase is always synced and never takes MASTER. Playing, it pauses: the takes on air go silent but run on, on the master's bars. Paused, it brings them back at once, where they would be had it never paused |
 | **STOP** | stops: the takes on air go silent, and the next PLAY launches them from the top. Cued takes still play in the headphones, to prepare them |
-| **LIVE SAMPLING** | the input monitor: LINE IN in the headphones with the cued takes, never on MAIN. Touching the IN meter does the same. It starts off, then as last left, and the PHONES level sets it with the rest |
+| **LIVE SAMPLING** | the mode, SAMPLING or performing. Lit, SAMPLING records: the input monitor comes on, the knobs set the takes to come and an empty pad arms a take. Off, Rephrase performs: the monitor goes off, the knobs show the selected take and an empty pad does nothing. Rephrase starts performing and then as last left |
+| **SHIFT** + **LIVE SAMPLING** | the input monitor alone: LINE IN in the headphones with the cued takes, never on MAIN. Touching the IN meter does the same. The PHONES level sets it with the rest |
 | knob 1 | INPUT: the deck that LINE IN follows, 1 to 4, or MASTER below deck 1. It also fires `input.select` for the MIDI mapping, in MASTER with each new master. Touching a deck's tile, or its lane in layout B, picks it the same way |
 | knob 2 | LENGTH. It starts as **LOOP**: a deck's loop of 2 to 32 beats sets it, else the length shown. Turning it sets 1, 2 or 4 beats, 2, 4 or 8 bars by hand, over the loop. Turned down past 1 beat, it is **LOOP** again |
 | knob 3 | the boundaries: each beat, 2 beats, the bar, 2 bars or 4 bars |
 | knob 4 | where takes are cut, in ms, later when positive (**SHIFT**: 10 ms a step). It makes up for the delay between the link and the audio |
 
-Rephrase starts stopped. The bottom row of the screen shows what each knob does.
+Knobs 1 to 4 work in SAMPLING. Rephrase starts stopped. The bottom row of the screen shows what each knob does, and the
+header shows REC while SAMPLING.
 
 The screen shows the input deck's title and artist, read from the drive its track is on, as a player reads them, and
 two meters at the left, IN for LINE IN and OUT for what Rephrase plays on MAIN. IN lights up while LINE IN is in

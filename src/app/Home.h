@@ -2,15 +2,16 @@
 // ballistics, quitting, and the lamps. UI thread.
 //
 //   SELECT (turn)    the player to follow: MASTER (the tempo master), then each player on the link by number
-//   a pad            empty: arm a take, which starts on the input deck's next boundary. Once whole it is cued: it
+//   LIVE SAMPLING    the mode: SAMPLING (lit) records, performing plays (app/Modes.h). SHIFT: the input monitor alone
+//   a pad            empty, in SAMPLING: arm a take, which starts on the input deck's next boundary. Once whole it is cued: it
 //                    plays on in the headphones straight from its end. Armed or recording: cancel it.
 //                    Cued: send it to MAIN at its next line, in its phase (at once while stopped). On air: take it
 //                    off, cued again from its top on the master's next bar. Again before then: undone
-//   SHIFT + a pad    empty: a retro take of the beats that just played. Holding a take, held for a second: delete
+//   SHIFT + a pad    empty, in both modes: a retro take of the beats that just played. Holding a take, held for a second: delete
 //                    it. The DJS has no delete button of its own
+//   KNOBS 1 TO 4     in SAMPLING. Performing, the strip shows the selected take
 //   KNOB 1           INPUT: MASTER, then the deck the input follows, 1 to 4. Fires input.select for the MIDI mapping,
-//                    in MASTER with each new master. A touch on a
-//                    deck's tile, or its lane in layout B, does the same
+//                    in MASTER with each new master. A touch on a deck's tile, or its lane in layout B, does the same
 //   KNOB 2           LENGTH: LOOP learns it from the deck's loop, else 1, 2, 4, 8, 16 or 32 beats. Turning it sets it
 //                    by hand, over the loop. Turned down past 1 beat, it learns again
 //   KNOB 3           the boundaries: every beat, 2 beats, the bar, 2 bars or 4 bars
@@ -29,6 +30,7 @@
 #pragma once
 
 #include "app/InputPick.h"
+#include "app/Modes.h"
 #include "app/TakeName.h"
 #include "app/Timeline.h"
 #include "gui/screens/home/HomeView.h"
@@ -64,6 +66,7 @@ struct HomeSettings
     int timelineBackBars = 4, timelineAheadBars = 4; // the timeline's span around now
     int layout = 0; // A, B or C (gui::home::Layout)
     bool inputMonitor = false; // LINE IN in PHONES
+    bool sampling = false;     // the mode, performing on the first run (app/Modes.h)
     std::string takeName {kDefaultTakeName}; // the takes' names (app/TakeName.h)
 };
 
@@ -80,7 +83,7 @@ public:
     const gui::home::HomeView& view() const noexcept { return view_; }
     bool quitRequested() const noexcept { return quit_; }
     void touch(int x, int y);
-    // Whether the layout or the input monitor changed since the last call, for the settings to remember them.
+    // Whether the layout, the mode or the input monitor changed since the last call, for the settings to remember them.
     bool takeKeptChange() { return std::exchange(keptChanged_, false); }
     void setStatus(std::string status) { view_.status = std::move(status); }
     void notify(std::string text) { view_.note = std::move(text); }
@@ -108,6 +111,7 @@ private:
     void readTitle();
     void setLayout(int index);
     void setInputMonitor(bool on);
+    void setSampling(bool on);
     void overview(int slot, std::uint32_t frames);
     void event(const engine::TakeEvent& e);
     float* buffer(int slot);

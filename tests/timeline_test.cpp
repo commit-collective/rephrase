@@ -213,6 +213,8 @@ void deckTouch()
 {
     using gui::home::deckAt;
     using gui::home::Layout;
+    // SAMPLING gives the input's lane more of the timeline than performing
+    CHECK(gui::home::inputLaneShare(true) > gui::home::inputLaneShare(false));
     // The IN meter switches the input monitor in every layout, and OUT, beside it, does not
     for (const Layout l : {Layout::Timeline, Layout::Lanes, Layout::Pads})
     {

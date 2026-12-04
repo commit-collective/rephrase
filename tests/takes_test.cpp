@@ -419,6 +419,20 @@ void loopFromTheDeck()
     b.bank.process(b.ring, b.at, 0, nullptr, nullptr, nullptr, nullptr);
     CHECK(b.bank.info(0).state == engine::TakeState::Recording);
     CHECK(b.bank.info(0).beats == 8);
+    // Set by hand, the length wins over the loop, and the take starts on the grid's boundary
+    b.bank.cancel(0);
+    s.learnLength = false;
+    b.bank.setSettings(s);
+    b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+    b.bank.process(b.ring, b.at, 0, nullptr, nullptr, nullptr, nullptr);
+    CHECK(b.bank.info(0).state == engine::TakeState::Recording && b.bank.info(0).beats == 2);
+    // Learnt again: the loop's 8
+    b.bank.cancel(0);
+    s.learnLength = true;
+    b.bank.setSettings(s);
+    b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+    b.bank.process(b.ring, b.at, 0, nullptr, nullptr, nullptr, nullptr);
+    CHECK(b.bank.info(0).beats == 8);
     // Too long for its buffer: halved until it fits.
     b.bank.cancel(0);
     b.bank.arm(0, b.take.data(), 22050 * 5, b.at);

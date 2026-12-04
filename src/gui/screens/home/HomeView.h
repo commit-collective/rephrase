@@ -124,7 +124,8 @@ struct TakesView
     std::array<TakeCell, 16> cells {}; // pad 1 first
     int focus = -1;          // the armed or recording take, else -1
     float deckTempo = 0;     // the followed deck's
-    int lengthBeats = 4;     // KNOB 2: a take's length when the deck has no loop
+    int lengthBeats = 4;     // KNOB 2: a take's length when the deck has no loop, or always when set by hand
+    bool learnLength = true; // the deck's loop sets it
     int loopBeats = 0;       // the deck's loop when a take takes its length, else 0
     int gridBeats = 4;       // KNOB 3: the boundaries
     int offsetMs = 0;        // KNOB 4: where takes are cut

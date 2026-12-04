@@ -199,8 +199,18 @@ void Home::turn(int knob, int steps)
         selectInput(steps);
         return;
     }
-    if (knob == 2)
-        t.lengthBeats = step(kLengths, t.lengthBeats, steps);
+    if (knob == 2) // LENGTH wins over the deck's loop. Turned down past 1 beat, it learns from the loop again
+    {
+        if (t.learnLength)
+        {
+            t.learnLength = false;
+            t.lengthBeats = step(kLengths, t.loopBeats != 0 ? t.loopBeats : t.lengthBeats, steps);
+        }
+        else if (steps < 0 && t.lengthBeats == kLengths[0])
+            t.learnLength = true;
+        else
+            t.lengthBeats = step(kLengths, t.lengthBeats, steps);
+    }
     else if (knob == 3)
         t.gridBeats = step(kGrids, t.gridBeats, steps);
     else if (knob == 4)
@@ -243,9 +253,14 @@ void Home::fillEncoders()
     else
         std::snprintf(text, sizeof text, "DECK %d", picked_);
     e[0] = {"INPUT", text, picked_ == 0};
-    if (t.loopBeats != 0)
+    // LOOP when the deck's loop sets it, and the length it falls back on without one
+    if (t.learnLength && t.loopBeats != 0)
         std::snprintf(text, sizeof text, "LOOP %d", t.loopBeats);
-    e[1] = {"LENGTH", t.loopBeats != 0 ? text : beatsName(t.lengthBeats), false};
+    else if (t.learnLength)
+        std::snprintf(text, sizeof text, "LOOP OR %s", beatsName(t.lengthBeats));
+    else
+        std::snprintf(text, sizeof text, "%s", beatsName(t.lengthBeats));
+    e[1] = {"LENGTH", text, t.learnLength};
     e[2] = {"GRID", beatsName(t.gridBeats), false};
     std::snprintf(text, sizeof text, "%+d MS", t.offsetMs);
     e[3] = {"OFFSET", text, t.offsetMs == 0};
@@ -256,6 +271,7 @@ void Home::sendSettings()
     engine::TakeCommand c;
     c.kind = engine::TakeCommand::Kind::Settings;
     c.lengthBeats = view_.takes.lengthBeats;
+    c.learnLength = view_.takes.learnLength;
     c.gridBeats = view_.takes.gridBeats;
     c.offsetMs = view_.takes.offsetMs;
     (void) engine_.send(c); // the queue holds 64: full only if the audio stopped

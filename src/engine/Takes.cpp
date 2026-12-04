@@ -129,7 +129,17 @@ void TakeBank::setGrid(const Grid& g) noexcept
         playingSince_ = g.anchor.frame;
     if (g.deck != grid_.deck) // another deck: what LINE IN held before is not its
         playingSince_ = std::max(playingSince_, static_cast<double>(now_));
+    inputGrid_ = g;
     grid_ = g;
+    if (! settings_.learnLength) // set by hand: the deck's loop sets nothing
+        grid_.loopBeats = grid_.loopFirst = 0;
+}
+
+void TakeBank::setSettings(const TakeSettings& s) noexcept
+{
+    settings_ = s;
+    const Grid g = inputGrid_;
+    setGrid(g);
 }
 
 void TakeBank::setMasterGrid(const Grid& g) noexcept

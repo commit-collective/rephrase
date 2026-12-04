@@ -8,7 +8,8 @@
 //                    off, cued again from its top on the master's next bar. Again before then: undone
 //   SHIFT + a pad    empty: a retro take of the beats that just played. Holding a take: clear it
 //   KNOB 1           INPUT: the deck the input follows, 1 to 4. Fires input.select for the MIDI mapping
-//   KNOB 2           a take's length when the deck has no loop: 1, 2, 4, 8, 16 or 32 beats
+//   KNOB 2           LENGTH: LOOP learns it from the deck's loop, else 1, 2, 4, 8, 16 or 32 beats. Turning it sets it
+//                    by hand, over the loop. Turned down past 1 beat, it learns again
 //   KNOB 3           the boundaries: every beat, 2 beats, the bar, 2 bars or 4 bars
 //   KNOB 4           where takes are cut, in ms (SHIFT: 10 ms a step), later when positive
 //   PLAY             stopped: launch the takes on air from their top on the master's next bar (at once without its

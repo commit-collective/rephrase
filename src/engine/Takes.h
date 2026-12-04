@@ -47,7 +47,8 @@ enum class TakeState : std::uint8_t
 struct TakeSettings
 {
     double rate = 44100.0;
-    int lengthBeats = 4; // a take's length when the deck has no loop
+    int lengthBeats = 4; // a take's length when the deck has no loop, or always when not learnt
+    bool learnLength = true; // a deck's loop sets the length and where takes start
     int gridBeats = 4;   // the boundaries: 1, 2, 4 (the bar), 8 or 16 beats
     int offsetFrames = 0; // where takes are cut, later when positive
     int roundTripFrames = 0;
@@ -109,7 +110,7 @@ public:
     void stop() noexcept;
     Transport transport() const noexcept { return transport_; }
 
-    void setSettings(const TakeSettings& s) noexcept { settings_ = s; }
+    void setSettings(const TakeSettings& s) noexcept;
     const TakeSettings& settings() const noexcept { return settings_; }
     // The input deck's beats: where takes are cut.
     void setGrid(const Grid& g) noexcept;
@@ -188,6 +189,7 @@ private:
 
     TakeSettings settings_;
     Grid grid_, master_;
+    Grid inputGrid_; // the input deck's grid as it came: grid_ is it without the loop when the length is not learnt
     Transport transport_ = Transport::Stopped;
     double startFrom_ = 0; // Starting: it plays from the master's first bar at or after this
     std::int64_t startPacket_ = 0;

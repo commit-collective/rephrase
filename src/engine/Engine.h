@@ -65,6 +65,7 @@ struct TakeCommand
     int deck = 0; // the player
     // Settings.
     int lengthBeats = 4, gridBeats = 4;
+    bool learnLength = true;
     double offsetMs = 0;
 };
 

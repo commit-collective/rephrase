@@ -826,7 +826,7 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         if (c.beats > 0)
         {
             char beats[24];
-            std::snprintf(beats, sizeof beats, "%d BEATS", c.beats);
+            std::snprintf(beats, sizeof beats, "%s", beatsText(static_cast<float>(c.beats)).c_str());
             dl.text(cell.x + cell.w - 6, top, Align::Right, TextStyleId::Caption, colour, beats);
             nameRight -= ctx.measure(TextStyleId::Caption, beats) + tk::space[3];
         }
@@ -906,10 +906,11 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
     (void) linkStatus(dl, view.link, ctx);
     const float meterW = systemMeter(nullptr, view.system, 0, ctx);
     (void) systemMeter(&dl, view.system, kRight - meterW, ctx);
-    // The mode, left of the system meter: REC on red while SAMPLING, else PERFORM
+    // The mode, left of the system meter: REC on red while SAMPLING, else PERFORM, in a box that fits either
     {
         const char* mode = view.sampling ? "REC" : "PERFORM";
-        const float w = ctx.measure(TextStyleId::BodyStrong, mode) + 2 * tk::space[2];
+        const float w = std::max(ctx.measure(TextStyleId::BodyStrong, "REC"), ctx.measure(TextStyleId::BodyStrong, "PERFORM")) +
+                        2 * tk::space[2];
         const float x = kRight - meterW - tk::space[5] - w;
         if (view.sampling)
             dl.fill({x, kHeaderY - 11, w, 22}, p.danger);

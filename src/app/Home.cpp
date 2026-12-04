@@ -119,7 +119,9 @@ Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) :
     t.gridBeats = step(kGrids, defaults.gridBeats, 0);
     t.offsetMs = std::clamp(defaults.offsetMs, -kMaxOffsetMs, kMaxOffsetMs);
     backBars_ = std::clamp(defaults.timelineBackBars, 1, 16);
-    view_.layout = static_cast<gui::home::Layout>(std::clamp(defaults.layout, 0, gui::home::kLayouts - 1));
+    layouts_.sampling = std::clamp(defaults.layouts.sampling, 0, gui::home::kLayouts - 1);
+    layouts_.performing = std::clamp(defaults.layouts.performing, 0, gui::home::kLayouts - 1);
+    view_.layout = static_cast<gui::home::Layout>(layouts_.of(defaults.sampling));
     aheadBars_ = std::clamp(defaults.timelineAheadBars, 1, 16);
     view_.sampling = defaults.sampling;
     view_.inputMonitor = defaults.inputMonitor;
@@ -249,23 +251,6 @@ void Home::turn(int knob, int steps)
     sendSettings();
 }
 
-namespace
-{
-const char* beatsName(int beats)
-{
-    switch (beats)
-    {
-    case 1: return "1 BEAT";
-    case 2: return "2 BEATS";
-    case 4: return "1 BAR";
-    case 8: return "2 BARS";
-    case 16: return "4 BARS";
-    case 32: return "8 BARS";
-    }
-    return "?";
-}
-} // namespace
-
 // The encoder strip: what each knob does on the page and its value. SAMPLING sets the takes to come, performing
 // shows the selected take.
 void Home::fillEncoders()
@@ -282,35 +267,24 @@ void Home::fillEncoders()
         std::snprintf(text, sizeof text, "TAKE %d", t.selected + 1);
         e[0] = {text, cell.name, false};
         if (cell.beats > 0)
-        {
-            const char* name = beatsName(cell.beats);
-            if (name[0] == '?')
-                std::snprintf(text, sizeof text, "%d BEATS", cell.beats);
-            else
-                std::snprintf(text, sizeof text, "%s", name);
-            e[1] = {"LENGTH", text, false};
-        }
+            e[1] = {"LENGTH", gui::home::beatsText(static_cast<float>(cell.beats)), false};
         return;
     }
     if (picked_ == 0)
     {
-        if (view_.link.followed != 0)
-            std::snprintf(text, sizeof text, "MASTER %d", view_.link.followed);
-        else
-            std::snprintf(text, sizeof text, "MASTER");
+        std::snprintf(text, sizeof text, "MASTER"); // the header marks which deck
     }
     else
         std::snprintf(text, sizeof text, "DECK %d", picked_);
     e[0] = {"INPUT", text, picked_ == 0};
     // LOOP when the deck's loop sets it, and the length it falls back on without one
+    // The length the next take gets, in beats: LOOP when the deck's loop sets it
     if (t.learnLength && t.loopBeats != 0)
-        std::snprintf(text, sizeof text, "LOOP %d", t.loopBeats);
-    else if (t.learnLength)
-        std::snprintf(text, sizeof text, "LOOP OR %s", beatsName(t.lengthBeats));
+        std::snprintf(text, sizeof text, "LOOP %s", gui::home::beatsText(static_cast<float>(t.loopBeats)).c_str());
     else
-        std::snprintf(text, sizeof text, "%s", beatsName(t.lengthBeats));
+        std::snprintf(text, sizeof text, "%s", gui::home::beatsText(static_cast<float>(t.lengthBeats)).c_str());
     e[1] = {"LENGTH", text, t.learnLength};
-    e[2] = {"GRID", beatsName(t.gridBeats), false};
+    e[2] = {"GRID", gui::home::beatsText(static_cast<float>(t.gridBeats)), false};
     std::snprintf(text, sizeof text, "%+d MS", t.offsetMs);
     e[3] = {"OFFSET", text, t.offsetMs == 0};
     // The last pad pressed, when it holds a named take
@@ -630,6 +604,7 @@ void Home::setLayout(int index)
     if (index < 0 || index >= gui::home::kLayouts || index == static_cast<int>(view_.layout))
         return;
     view_.layout = static_cast<gui::home::Layout>(index);
+    layouts_.set(view_.sampling, index);
     keptChanged_ = true;
     APP_LOG_INFO("app", "LAYOUT %s", gui::home::kLayoutNames[index]);
 }
@@ -642,6 +617,7 @@ void Home::setSampling(bool on)
     view_.sampling = on;
     keptChanged_ = true;
     APP_LOG_INFO("app", "MODE %s", on ? "SAMPLING" : "PERFORMING");
+    setLayout(layouts_.of(on)); // each mode has its own
 }
 
 // The input monitor: LINE IN in PHONES with the cued takes. The engine never puts it on MAIN.

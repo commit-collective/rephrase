@@ -14,7 +14,7 @@
 //                    in MASTER with each new master. A touch on a deck's tile, or its lane in layout B, does the same
 //   KNOB 2           LENGTH: LOOP learns it from the deck's loop, else 1, 2, 4, 8, 16 or 32 beats. Turning it sets it
 //                    by hand, over the loop. Turned down past 1 beat, it learns again
-//   KNOB 3           the boundaries: every beat, 2 beats, the bar, 2 bars or 4 bars
+//   KNOB 3           GRID, the boundaries: every 1, 2, 4, 8 or 16 beats
 //   KNOB 4           where takes are cut, in ms (SHIFT: 10 ms a step), later when positive
 //   PLAY             stopped: launch the takes on air from their top on the master's next bar (at once without its
 //                    beats), always synced, never MASTER. Playing: pause, the takes on air muted but running on.
@@ -64,7 +64,7 @@ struct HomeSettings
     int gridBeats = 4;
     int offsetMs = 0;
     int timelineBackBars = 4, timelineAheadBars = 4; // the timeline's span around now
-    int layout = 0; // A, B or C (gui::home::Layout)
+    ModeLayouts layouts; // each mode's layout, A, B or C (gui::home::Layout)
     bool inputMonitor = false; // LINE IN in PHONES
     bool sampling = false;     // the mode, performing on the first run (app/Modes.h)
     std::string takeName {kDefaultTakeName}; // the takes' names (app/TakeName.h)
@@ -83,8 +83,9 @@ public:
     const gui::home::HomeView& view() const noexcept { return view_; }
     bool quitRequested() const noexcept { return quit_; }
     void touch(int x, int y);
-    // Whether the layout, the mode or the input monitor changed since the last call, for the settings to remember them.
+    // Whether a layout, the mode or the input monitor changed since the last call, for the settings to remember them.
     bool takeKeptChange() { return std::exchange(keptChanged_, false); }
+    const ModeLayouts& layouts() const noexcept { return layouts_; }
     void setStatus(std::string status) { view_.status = std::move(status); }
     void notify(std::string text) { view_.note = std::move(text); }
     void setSystem(const gui::home::SystemView& s) { view_.system = s; }
@@ -121,6 +122,7 @@ private:
     gui::home::HomeView view_;
     std::array<double, 4> peakAt_ {}; // IN left, right, OUT left, right
     double lastFrameMs_ = -1;
+    ModeLayouts layouts_;
     int picked_ = 0; // the player picked with SELECT, 0 for MASTER
     AutoSelect autoSelect_; // input.select in MASTER
     bool shift_ = false, quit_ = false;

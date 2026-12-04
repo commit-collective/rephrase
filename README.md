@@ -32,17 +32,18 @@ would. Rephrase takes the decks to be synced.
 | **LIVE SAMPLING** | the mode, SAMPLING or performing. Lit, SAMPLING records: the input monitor comes on, the knobs set the takes to come and an empty pad arms a take. Off, Rephrase performs: the monitor goes off, the knobs show the selected take and an empty pad does nothing. Rephrase starts performing and then as last left |
 | **SHIFT** + **LIVE SAMPLING** | the input monitor alone: LINE IN in the headphones with the cued takes, never on MAIN. Touching the IN meter does the same. The PHONES level sets it with the rest |
 | knob 1 | INPUT: the deck that LINE IN follows, 1 to 4, or MASTER below deck 1. It also fires `input.select` for the MIDI mapping, in MASTER with each new master. Touching a deck's tile, or its lane in layout B, picks it the same way |
-| knob 2 | LENGTH. It starts as **LOOP**: a deck's loop of 2 to 32 beats sets it, else the length shown. Turning it sets 1, 2 or 4 beats, 2, 4 or 8 bars by hand, over the loop. Turned down past 1 beat, it is **LOOP** again |
-| knob 3 | the boundaries: each beat, 2 beats, the bar, 2 bars or 4 bars |
+| knob 2 | LENGTH. It starts as **LOOP**: a deck's loop of 2 to 32 beats sets it, else the length shown. Turning it sets 1, 2, 4, 8, 16 or 32 beats by hand, over the loop. Turned down past 1 beat, it is **LOOP** again |
+| knob 3 | GRID, the boundaries: every 1, 2, 4, 8 or 16 beats |
 | knob 4 | where takes are cut, in ms, later when positive (**SHIFT**: 10 ms a step). It makes up for the delay between the link and the audio |
 
 Knobs 1 to 4 work in SAMPLING. Rephrase starts stopped. The bottom row of the screen shows what each knob does, and the
-header shows REC while SAMPLING.
+header shows REC while SAMPLING. Lengths are in beats, as a CDJ shows a loop. Each mode keeps its own layout: SAMPLING
+starts on A and performing on C.
 
 The screen shows the input deck's title and artist, read from the drive its track is on, as a player reads them, and
 two meters at the left, IN for LINE IN and OUT for what Rephrase plays on MAIN. IN lights up while LINE IN is in
 the headphones. Its middle has three layouts, picked with **BAR 1** to **BAR 3** or by
-touching **A B C** at the right edge of the screen. Rephrase starts on the last one picked.
+touching **A B C** at the right edge of the screen. Each mode starts on the last one picked in it.
 
 - **A**, one big timeline: the master's bars across, now fixed, the input deck's track and LINE IN's waveform, and
   the takes as clips where they were cut and where they play next.

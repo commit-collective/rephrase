@@ -235,6 +235,16 @@ enum class Layout : std::uint8_t
 };
 inline constexpr int kLayouts = 3;
 inline constexpr const char* kLayoutNames[kLayouts] = {"A", "B", "C"};
+
+// A length in beats as a CDJ shows a loop's: the number alone, 1/4, 1/2, 1, 2, 4 and so on.
+inline std::string beatsText(float beats)
+{
+    if (std::fabs(beats - 0.25f) < 1e-3f)
+        return "1/4";
+    if (std::fabs(beats - 0.5f) < 1e-3f)
+        return "1/2";
+    return std::to_string(std::lround(beats));
+}
 // The width the timeline is drawn at in each layout (app/Home fills it at that width).
 inline constexpr int kLayoutWidth[kLayouts] = {470, 470, 702};
 // Places on the screen that a touch finds, shared by the drawing (HomeScreen) and the touch (app/Home).

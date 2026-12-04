@@ -145,6 +145,18 @@ void clips()
             CHECK(c.silent == (c.pad == 5));
     }
 }
+// The A B C boxes at the bottom right, with a little slack for a finger
+void layoutBoxes()
+{
+    using gui::home::layoutAt;
+    CHECK(layoutAt(695, 459) == 0);
+    CHECK(layoutAt(721, 459) == 1);
+    CHECK(layoutAt(747, 459) == 2);
+    CHECK(layoutAt(747, 446) == 2);
+    CHECK(layoutAt(721, 430) == -1);
+    CHECK(layoutAt(600, 459) == -1);
+    CHECK(layoutAt(790, 459) == -1);
+}
 } // namespace
 
 int main()
@@ -152,6 +164,7 @@ int main()
     history();
     barsAndPast();
     clips();
+    layoutBoxes();
     if (failures == 0)
         std::printf("timeline: all passed\n");
     return failures == 0 ? 0 : 1;

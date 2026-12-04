@@ -499,6 +499,7 @@ void Home::event(const engine::TakeEvent& e)
 // A touch on the screen: the layout selector.
 void Home::touch(int x, int y)
 {
+    APP_LOG_DEBUG("app", "TOUCH %d %d", x, y);
     if (const int at = gui::home::layoutAt(x, y); at >= 0)
         setLayout(at);
 }

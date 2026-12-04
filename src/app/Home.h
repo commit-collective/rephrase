@@ -6,7 +6,8 @@
 //                    plays on in the headphones straight from its end. Armed or recording: cancel it.
 //                    Cued: send it to MAIN at its next line, in its phase (at once while stopped). On air: take it
 //                    off, cued again from its top on the master's next bar. Again before then: undone
-//   SHIFT + a pad    empty: a retro take of the beats that just played. Holding a take: clear it
+//   SHIFT + a pad    empty: a retro take of the beats that just played. Holding a take, held for a second: delete
+//                    it. The DJS has no delete button of its own
 //   KNOB 1           INPUT: the deck the input follows, 1 to 4. Fires input.select for the MIDI mapping
 //   KNOB 2           LENGTH: LOOP learns it from the deck's loop, else 1, 2, 4, 8, 16 or 32 beats. Turning it sets it
 //                    by hand, over the loop. Turned down past 1 beat, it learns again
@@ -92,7 +93,7 @@ private:
     void selectInput(int steps);
     void setInput(int number);
     void readLink(double nowMs);
-    void pad(int slot);
+    void pad(int slot, double nowMs);
     void turn(int knob, int steps);
     void sendSettings();
     void fillEncoders();
@@ -111,6 +112,7 @@ private:
     double lastFrameMs_ = -1;
     int picked_ = 0; // the player picked with SELECT, 0 for AUTO
     bool shift_ = false, quit_ = false;
+    std::array<double, 16> deleteHeld_ {}; // when SHIFT and each pad were pressed, -1 when not
     std::vector<Action> actions_;
 
     // A deck's last beat, as the link thread heard it.

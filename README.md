@@ -26,7 +26,7 @@ would. rephrase takes the decks to be synced.
 | **SHIFT** + an empty pad | a retro take: the beats that ended on the deck's last boundary, at once |
 | a cued pad | sends the take to MAIN on its next line, in its phase. Stopped, it waits on air for PLAY |
 | a pad on air | takes it off MAIN and cues it again from its top on the master's next bar. Again before then undoes it |
-| **SHIFT** + a pad with a take | clears it |
+| **SHIFT** + a pad with a take, held for a second | deletes the take |
 | **PLAY** | stopped, launches every take on air from its top on the master's next bar. rephrase is always synced and never takes MASTER. Playing, it pauses: the takes on air go silent and hold where they are. Paused, it goes on from there at once |
 | **STOP** | stops: the takes on air go silent, and the next PLAY launches them from the top. Cued takes still play in the headphones, to prepare them |
 | knob 1 | INPUT: the deck that LINE IN follows, 1 to 4. It also fires `input.select` for the MIDI mapping |

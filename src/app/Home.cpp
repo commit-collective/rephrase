@@ -21,6 +21,7 @@ float toDb(float linear) noexcept
 constexpr int kLengths[] = {1, 2, 4, 8, 16, 32};
 constexpr int kGrids[] = {1, 2, 4, 8, 16};
 constexpr int kMaxOffsetMs = 500;
+constexpr double kDeleteHoldMs = 1000;
 constexpr std::uint32_t kCue = 0x00C8E0; // the pads' cyan: in the headphones
 
 template <std::size_t N>
@@ -109,6 +110,7 @@ void logHits(int slot, const float* frames, std::uint32_t n, int beats, double r
 
 Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) : engine_(engine), link_(link)
 {
+    deleteHeld_.fill(-1);
     view_.name = APP_DISPLAY_NAME;
     view_.version = APP_VERSION;
     auto& t = view_.takes;
@@ -123,10 +125,13 @@ Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) :
 
 void Home::control(const hal::ControlEvent& e, double nowMs)
 {
-    (void) nowMs;
     using K = hal::ControlEvent::Kind;
     if (e.control == hal::Control::Shift && (e.kind == K::Press || e.kind == K::Release))
+    {
         shift_ = e.kind == K::Press;
+        if (! shift_)
+            deleteHeld_.fill(-1);
+    }
     else if (e.control == hal::Control::Back && e.kind == K::Press && shift_)
         quit_ = true;
     else if (e.control == hal::Control::Selector && e.kind == K::Turn && link_ != nullptr)
@@ -141,7 +146,9 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         (void) engine_.send(c);
     }
     else if (hal::isPad(e.control) && e.kind == K::Press)
-        pad(hal::indexOf(e.control) - 1);
+        pad(hal::indexOf(e.control) - 1, nowMs);
+    else if (hal::isPad(e.control) && e.kind == K::Release)
+        deleteHeld_[static_cast<std::size_t>((hal::indexOf(e.control) - 1) % engine::kTakes)] = -1;
     else if (hal::isKnob(e.control) && e.kind == K::Turn)
         turn(hal::indexOf(e.control), e.value);
 }
@@ -163,7 +170,7 @@ float* Home::buffer(int slot)
     return b.data();
 }
 
-void Home::pad(int slot)
+void Home::pad(int slot, double nowMs)
 {
     if (slot < 0 || slot >= engine::kTakes)
         return;
@@ -183,8 +190,14 @@ void Home::pad(int slot)
         c.kind = shift_ ? C::Retro : C::Arm;
         c.capacity = engine_.takeCapacity();
     }
-    else if (shift_)
-        c.kind = C::Clear;
+    else if (shift_) // SHIFT and the pad held for a second: deleted (frame)
+    {
+        deleteHeld_[static_cast<std::size_t>(slot)] = nowMs;
+        char text[40];
+        std::snprintf(text, sizeof text, "HOLD TO DELETE TAKE %d", slot + 1);
+        notify(text);
+        return;
+    }
     else
         c.kind = state == S::Playing ? C::Main : C::Cancel;
     if (! engine_.send(c))
@@ -704,6 +717,19 @@ void Home::frame(double nowMs)
     for (engine::TakeEvent e; engine_.popTakeEvent(e);)
         event(e);
     readTakes(nowMs);
+    for (int i = 0; i < engine::kTakes; ++i) // SHIFT and a pad held for kDeleteHoldMs
+    {
+        auto& held = deleteHeld_[static_cast<std::size_t>(i)];
+        if (held < 0 || nowMs - held < kDeleteHoldMs)
+            continue;
+        held = -1;
+        engine::TakeCommand c;
+        c.kind = engine::TakeCommand::Kind::Clear;
+        c.slot = i;
+        char text[32];
+        std::snprintf(text, sizeof text, engine_.send(c) ? "TAKE %d DELETED" : "TAKE %d NOT DELETED", i + 1);
+        notify(text);
+    }
     readTitle();
     fillEncoders();
 

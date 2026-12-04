@@ -1,6 +1,6 @@
 #!/bin/sh
 # The host tests: the plain code that needs no unit (the Pro DJ Link packets and players, the network set-up, the
-# takes, the system meter, the MIDI mapping, the track titles), built with the computer's own C++ compiler and run. CXX names another
+# takes, the system meter, the MIDI mapping, the track titles and waveforms), built with the computer's own C++ compiler and run. CXX names another
 # compiler.
 set -eu
 cd "$(dirname "$0")/.."
@@ -13,7 +13,8 @@ ${CXX:-c++} $flags tests/takes_test.cpp src/engine/BeatGrid.cpp src/engine/Takes
 ${CXX:-c++} $flags tests/system_meter_test.cpp src/app/SystemMeter.cpp -o "$out/system_meter_test"
 ${CXX:-c++} $flags tests/net_test.cpp src/link/NetSetup.cpp -o "$out/net_test"
 ${CXX:-c++} $flags tests/midi_map_test.cpp src/midi/MidiMap.cpp -o "$out/midi_map_test"
-${CXX:-c++} $flags tests/timeline_test.cpp src/app/Timeline.cpp -o "$out/timeline_test"
+${CXX:-c++} $flags tests/timeline_test.cpp src/app/Timeline.cpp src/link/Analysis.cpp -o "$out/timeline_test"
+${CXX:-c++} $flags tests/analysis_test.cpp src/link/Analysis.cpp -o "$out/analysis_test"
 ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp src/base/os/linux/Udp.cpp     -o "$out/titles_test"
 "$out/link_test"
 "$out/takes_test"
@@ -21,4 +22,5 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/net_test"
 "$out/midi_map_test"
 "$out/titles_test"
+"$out/analysis_test"
 "$out/timeline_test"

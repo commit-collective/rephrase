@@ -149,6 +149,7 @@ const char* usage() noexcept
            "  take_length=<beats>   a take's length when the deck has no loop: 1, 2, 4 (default), 8, 16 or 32\n"
            "  take_grid=<beats>     where takes start: 1, 2, 4 (the bar, default), 8 or 16 beats\n"
            "  take_offset_ms=<ms>   where takes are cut, later when positive (default 0)\n"
+           "  bench_analysis=<dir>  a folder with ANLZ0000.DAT and .EXT, for decks that serve no drive\n"
            "  home_layout=A|B|C     the layout at start, until one is picked (kept in config/layout.conf)\n"
            "  timeline_back=<bars>  the timeline's past, 1 to 16 bars (default 4)\n"
            "  timeline_ahead=<bars> the timeline's future, 1 to 16 bars (default 4)\n"

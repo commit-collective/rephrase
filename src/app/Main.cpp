@@ -278,6 +278,7 @@ int run(hal::PlatformSettings settings)
         ls.setup = get(settings, "link_setup", "1") == "1";
         ls.switchPort = platform.board().id == "djs1000";
         link = std::make_unique<prolink::Link>(ls);
+        link->titles().benchAnalysis = get(settings, "bench_analysis");
         if (auto r = link->start(map); ! r)
         {
             APP_LOG_WARN("link", "LINK unavailable: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());

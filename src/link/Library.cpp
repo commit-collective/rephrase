@@ -7,7 +7,7 @@ namespace prolink
 namespace
 {
 constexpr std::uint32_t kTracks = 0, kArtists = 2; // table types
-constexpr std::size_t kTitle = 17;                 // the track row's 18th string
+constexpr std::size_t kAnalysis = 14, kTitle = 17; // the track row's 15th and 18th strings
 constexpr std::size_t kRows = 0x28;                // where a data page's rows start
 constexpr std::size_t kLongest = 256;              // bytes of a name kept: a broken file can claim far more
 
@@ -150,6 +150,8 @@ std::optional<TrackText> findTrack(Bytes pdb, std::uint32_t id)
             return false;
         track.emplace();
         track->title = deviceString(page, start + u16(page, start + 0x5e + 2 * kTitle));
+        track->analysis = deviceString(page, start + u16(page, start + 0x5e + 2 * kAnalysis));
+        track->durationMs = u16(page, start + 0x54) * 1000;
         artist = u32(page, start + 0x44);
         return true;
     });

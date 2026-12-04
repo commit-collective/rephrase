@@ -62,17 +62,20 @@ Bytes longUtf16(const std::u16string& s)
     return b;
 }
 
-Bytes trackRow(std::uint32_t id, std::uint32_t artist, const Bytes& title)
+Bytes trackRow(std::uint32_t id, std::uint32_t artist, const Bytes& title, const std::string& analysis = {})
 {
     Bytes row(0x88);
     le16(row, 0, 0x24);
     le32(row, 0x44, artist);
     le32(row, 0x48, id);
-    const Bytes empty = shortAscii("");
+    le16(row, 0x54, 245);
+    const Bytes empty = shortAscii(""), path = shortAscii(analysis);
     for (std::size_t i = 0; i < 21; ++i)
         le16(row, 0x5e + 2 * i, 0x88);
-    le16(row, 0x5e + 2 * 17, static_cast<std::uint32_t>(0x88 + empty.size()));
+    le16(row, 0x5e + 2 * 14, static_cast<std::uint32_t>(0x88 + empty.size()));
+    le16(row, 0x5e + 2 * 17, static_cast<std::uint32_t>(0x88 + empty.size() + path.size()));
     row.insert(row.end(), empty.begin(), empty.end());
+    row.insert(row.end(), path.begin(), path.end());
     row.insert(row.end(), title.begin(), title.end());
     return row;
 }
@@ -121,7 +124,7 @@ Bytes makePdb()
     le32(pdb, 0x2c + 8, 2);
     le32(pdb, 0x2c + 12, 2);
     dataPage(pdb, 1, 0,
-             {trackRow(41, 7, shortAscii("Plain Title")), trackRow(4097, 8, longUtf16(u"Café 音"))});
+             {trackRow(41, 7, shortAscii("Plain Title"), "/PIONEER/USBANLZ/P016/0000875E/ANLZ0000.DAT"), trackRow(4097, 8, longUtf16(u"Café 音"))});
     dataPage(pdb, 2, 2, {artistRow(7, "Some Artist"), artistRow(8, "Other")});
     return pdb;
 }
@@ -146,6 +149,7 @@ void testLibrary()
     const Bytes pdb = makePdb();
     const auto a = prolink::findTrack(pdb, 41);
     CHECK(a && a->title == "Plain Title" && a->artist == "Some Artist");
+    CHECK(a && a->analysis == "/PIONEER/USBANLZ/P016/0000875E/ANLZ0000.DAT" && a->durationMs == 245000);
     const auto b = prolink::findTrack(pdb, 4097);
     CHECK(b && b->title == "Caf\xC3\xA9 \xE9\x9F\xB3" && b->artist == "Other");
     CHECK(! prolink::findTrack(pdb, 5));

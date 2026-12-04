@@ -1,0 +1,176 @@
+// The analysis files' reader (link/Analysis.h), on small files built here: a .DAT with a beat grid and a preview, an
+// .EXT with both details. Broken and cut files read as nothing, never out of bounds.
+#include "link/Analysis.h"
+
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+namespace
+{
+int failures = 0;
+#define CHECK(x)                                                    \
+    do                                                              \
+    {                                                               \
+        if (! (x))                                                  \
+        {                                                           \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); \
+            ++failures;                                             \
+        }                                                           \
+    } while (0)
+
+using Bytes = std::vector<std::uint8_t>;
+
+void put32(Bytes& b, std::uint32_t v)
+{
+    for (int s = 24; s >= 0; s -= 8)
+        b.push_back(static_cast<std::uint8_t>(v >> s));
+}
+void put16(Bytes& b, std::uint32_t v)
+{
+    b.push_back(static_cast<std::uint8_t>(v >> 8));
+    b.push_back(static_cast<std::uint8_t>(v));
+}
+
+// A section: its name, its header's words after the three common ones, its entries.
+Bytes tag(const char* name, const std::vector<std::uint32_t>& words, const Bytes& body)
+{
+    Bytes t(name, name + 4);
+    const auto header = static_cast<std::uint32_t>(12 + 4 * words.size());
+    put32(t, header);
+    put32(t, header + static_cast<std::uint32_t>(body.size()));
+    for (const auto w : words)
+        put32(t, w);
+    t.insert(t.end(), body.begin(), body.end());
+    return t;
+}
+
+Bytes file(const std::vector<Bytes>& tags)
+{
+    Bytes f {'P', 'M', 'A', 'I'};
+    put32(f, 28);
+    put32(f, 0); // its length, below
+    f.resize(28);
+    for (const auto& t : tags)
+        f.insert(f.end(), t.begin(), t.end());
+    const auto n = static_cast<std::uint32_t>(f.size());
+    for (int i = 0; i < 4; ++i)
+        f[8 + static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(n >> (24 - 8 * i));
+    return f;
+}
+
+// 120 BPM from 100 ms: a beat every 500 ms
+Bytes grid(std::uint32_t beats)
+{
+    Bytes body;
+    for (std::uint32_t i = 0; i < beats; ++i)
+    {
+        put16(body, i % 4 + 1);
+        put16(body, 12000);
+        put32(body, 100 + 500 * i);
+    }
+    return tag("PQTZ", {0, 0x80000, beats}, body);
+}
+
+Bytes dat()
+{
+    Bytes preview(400);
+    for (std::size_t i = 0; i < preview.size(); ++i)
+        preview[i] = static_cast<std::uint8_t>(0xE0 | i % 32); // the whiteness bits are not the height
+    return file({tag("PPTH", {}, Bytes(8)), grid(64), tag("PWAV", {400, 0x10000}, preview)});
+}
+
+Bytes ext()
+{
+    Bytes plain, colour;
+    for (std::size_t i = 0; i < 1500; ++i) // 10 s
+    {
+        plain.push_back(static_cast<std::uint8_t>(0xA0 | (i / 150) % 32));
+        put16(colour, 0xE003 | 7 << 2);
+    }
+    return file({tag("PWV5", {2, 1500, 0x960305}, colour), tag("PWV3", {1, 1500, 0x960000}, plain)});
+}
+
+void readsBoth()
+{
+    prolink::TrackWave w;
+    CHECK(prolink::readAnalysis(dat(), 200000, w));
+    CHECK(w.grid.size() == 64 && w.grid[5].timeMs == 2600 && w.grid[5].barBeat == 2 && w.grid[5].bpm100 == 12000);
+    CHECK(! w.detailed && w.heights.size() == 400 && w.heights[33] == 1 && std::fabs(w.perSecond - 2.0) < 1e-9);
+    CHECK(prolink::readAnalysis(ext(), 200000, w));
+    CHECK(w.detailed && w.heights.size() == 1500 && w.perSecond == 150 && w.heights[151] == 1 && w.heights[1499] == 9);
+    CHECK(w.grid.size() == 64); // kept from the .DAT
+    // The preview does not replace the detail
+    CHECK(prolink::readAnalysis(dat(), 200000, w) && w.detailed && w.heights.size() == 1500);
+    // Only the colour detail: its height
+    prolink::TrackWave c;
+    Bytes colour;
+    for (int i = 0; i < 10; ++i)
+        put16(colour, 0xE003 | 7 << 2);
+    CHECK(prolink::readAnalysis(file({tag("PWV5", {2, 10, 0}, colour)}), 0, c));
+    CHECK(c.detailed && c.heights.size() == 10 && c.heights[3] == 7);
+}
+
+void refusesBroken()
+{
+    prolink::TrackWave w;
+    CHECK(! prolink::readAnalysis(Bytes {}, 1000, w));
+    CHECK(! prolink::readAnalysis(Bytes {'P', 'M', 'A', 'X', 0, 0, 0, 28}, 1000, w));
+    // Cut anywhere: false or a part, never past the end
+    const Bytes d = dat(), e = ext();
+    for (std::size_t cut = 0; cut < d.size(); cut += 7)
+    {
+        prolink::TrackWave p;
+        (void) prolink::readAnalysis(std::span(d).first(cut), 1000, p);
+        CHECK(p.grid.size() <= 64 && p.heights.size() <= 400);
+    }
+    for (std::size_t cut = 0; cut < e.size(); cut += 13)
+    {
+        prolink::TrackWave p;
+        (void) prolink::readAnalysis(std::span(e).first(cut), 1000, p);
+        CHECK(p.heights.size() <= 1500);
+    }
+    // A section claiming more entries than it holds, or than ever needed
+    CHECK(! prolink::readAnalysis(file({tag("PWV3", {1, 2000, 0}, Bytes(100))}), 0, w));
+    CHECK(! prolink::readAnalysis(file({tag("PWV3", {1, 0xFFFFFFFF, 0}, Bytes(100))}), 0, w));
+    CHECK(! prolink::readAnalysis(file({tag("PQTZ", {0, 0, 0x20000000}, Bytes(16))}), 0, w));
+    CHECK(! prolink::readAnalysis(file({tag("PWV3", {2, 10, 0}, Bytes(20))}), 0, w)); // wrong entry size
+    // A grid whose times go back
+    Bytes back;
+    put16(back, 1);
+    put16(back, 12000);
+    put32(back, 900);
+    put16(back, 2);
+    put16(back, 12000);
+    put32(back, 400);
+    CHECK(! prolink::readAnalysis(file({tag("PQTZ", {0, 0, 2}, back)}), 0, w));
+    // A section shorter than its header
+    Bytes bad = file({grid(2)});
+    bad[28 + 11] = 8;
+    CHECK(! prolink::readAnalysis(bad, 0, w));
+}
+
+void places()
+{
+    prolink::TrackWave w;
+    CHECK(prolink::readAnalysis(dat(), 200000, w) && prolink::readAnalysis(ext(), 200000, w));
+    // Beat 5 is at 2100 ms. 200 ms after it at +5 %: 210 ms further
+    CHECK(std::fabs(prolink::positionMs(w, 5, 200, 5) - 2310) < 1e-6);
+    CHECK(prolink::positionMs(w, 0, 0, 0) < 0 && prolink::positionMs(w, 65, 0, 0) < 0);
+    // Second 3 of the detail is height 3, the loudest of a span is kept, outside the track is silent
+    CHECK(std::fabs(prolink::heightBetween(w, 3000, 3005) - 3.0f / 31) < 1e-6f);
+    CHECK(std::fabs(prolink::heightBetween(w, 2500, 5100) - 5.0f / 31) < 1e-6f);
+    CHECK(prolink::heightBetween(w, -500, -10) == 0 && prolink::heightBetween(w, 10000, 10400) == 0);
+}
+} // namespace
+
+int main()
+{
+    readsBoth();
+    refusesBroken();
+    places();
+    if (failures == 0)
+        std::printf("analysis: all passed\n");
+    return failures == 0 ? 0 : 1;
+}

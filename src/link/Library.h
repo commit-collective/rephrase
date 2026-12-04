@@ -15,9 +15,11 @@ namespace prolink
 struct TrackText
 {
     std::string title, artist; // UTF-8, empty when the file has none
+    std::string analysis;      // its analysis file on the drive, "/PIONEER/USBANLZ/.../ANLZ0000.DAT" (link/Analysis.h)
+    std::uint32_t durationMs = 0;
 };
 
-// The title and the artist of the track `id` (its rekordbox id, as a status gives it). Nothing when the file does not
+// The title, the artist and the analysis file of the track `id` (its rekordbox id, as a status gives it). Nothing when the file does not
 // read or has no such track.
 std::optional<TrackText> findTrack(std::span<const std::uint8_t> pdb, std::uint32_t id);
 

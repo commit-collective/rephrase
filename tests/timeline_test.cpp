@@ -189,6 +189,43 @@ void clips()
             CHECK(c.silent == (c.pad == 5));
     }
 }
+// MAIN's output in the past, as LINE IN's: what Rephrase played a beat ago shows a beat left of now
+void output()
+{
+    app::PeakHistory main;
+    for (int i = 0; i < 100; ++i) // a loud second, then half a second of silence
+        main.push(0.8f);
+    for (int i = 0; i < 50; ++i)
+        main.push(0);
+    gui::home::TimelineView v;
+    app::TimelineInput in;
+    in.nowMs = 10000;
+    in.master = {true, 10000, 1, 120};
+    in.output = &main;
+    app::fillTimeline(v, in);
+    const float perBeat = 720.0f / 32;
+    const auto at = [&](float beats) { return v.output[static_cast<std::size_t>(std::lround(static_cast<float>(v.nowPx) - beats * perBeat))]; };
+    CHECK(near(at(0.5f), 0) && near(at(2), 0.8f) && near(at(3.5f), 0) && near(v.past[static_cast<std::size_t>(v.nowPx - 30)], 0));
+}
+
+// A touch on a deck's tile in A and C, on its lane in B
+void deckTouch()
+{
+    using gui::home::deckAt;
+    using gui::home::Layout;
+    gui::home::TimelineView t;
+    CHECK(deckAt(Layout::Timeline, t, 100, 90) == 1 && deckAt(Layout::Pads, t, 400, 100) == 3);
+    CHECK(deckAt(Layout::Timeline, t, 700, 90) == 0); // Rephrase's own tile
+    CHECK(deckAt(Layout::Timeline, t, 100, 200) == 0);
+    t.laneCount = 2;
+    t.lanes[0].number = 2;
+    t.lanes[1].number = 4;
+    const auto second = gui::home::laneBox(1, 2);
+    CHECK(deckAt(Layout::Lanes, t, 300, static_cast<int>(second.y + 5)) == 4);
+    CHECK(deckAt(Layout::Lanes, t, 300, static_cast<int>(gui::home::laneBox(0, 2).y + 5)) == 2);
+    CHECK(deckAt(Layout::Lanes, t, 300, static_cast<int>(gui::home::outputLaneBox().y + 5)) == 0);
+}
+
 // The bars are counted as now passes them, so a bar keeps its shade as it scrolls by
 void barCount()
 {
@@ -227,6 +264,8 @@ int main()
     clips();
     layoutBoxes();
     barCount();
+    deckTouch();
+    output();
     if (failures == 0)
         std::printf("timeline: all passed\n");
     return failures == 0 ? 0 : 1;

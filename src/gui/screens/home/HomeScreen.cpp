@@ -21,9 +21,9 @@ constexpr float kLinkY = 14, kMetersY = 40; // the header's right corner: Rephra
 constexpr float kFooterRuleY = 438, kEncNameY = 450, kEncValueY = 467;
 
 // The decks as Deckbench shows them, 1 to 4, then Rephrase's own tile.
-constexpr float kTileTop = 60, kTileH = 76, kTileGap = 8, kTilePad = 6, kNumSize = 26;
-constexpr float kTileW = (kRight - kLeft - 4 * kTileGap) / 5;
-float tileX(int i) { return std::round(kLeft + static_cast<float>(i) * (kTileW + kTileGap)); }
+constexpr float kTileTop = kTilesTop, kTileH = kTilesHeight, kTilePad = 6, kNumSize = 26;
+constexpr float kTileW = kTilesWidth;
+float tileX(int i) { return tileBox(i).x; }
 // The encoder strip at the bottom, one to a knob's width from the margin: the six knobs sit evenly under the screen.
 // The centre of each knob under the screen, 1 to 6, in the screen's pixels: the DJS-1000's face to scale, as the
 // emulator's virtual deck draws it. The knobs sit 139 pixels apart, the first 54 from the screen's left edge.
@@ -658,26 +658,27 @@ void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
     playhead(dl, p, a, r.y, r.y + r.h);
 }
 
-// B: a lane for each deck on the link, its own bars on the master's time, then Rephrase's takes in a lane of their
-// own. Each lane shows its deck's track, and the input deck's lane LINE IN under it.
-void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
+// B: a lane for each deck on the link, its own bars on the master's time, then Rephrase's output in a lane of its own:
+// what it plays on MAIN. Each lane shows its deck's track, and the input deck's lane LINE IN under it. A touch on a
+// deck's lane makes it the input (app/Home).
+void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
     const auto& t = view.timeline;
+    const RectF r {kLanesBox.x, kLanesBox.y, kLanesBox.w, kLanesBox.h};
     const Axis a = axisOf(t, r);
-    constexpr float kGap = 4, kLabelH = 14;
-    const float takesH = std::clamp(r.h * 0.26f, 52.0f, 90.0f);
-    const float decksH = r.h - takesH - kGap;
+    constexpr float kLabelH = 14;
     const int n = t.laneCount;
-    const float laneH = n == 0 ? 0 : std::min(90.0f, (decksH - static_cast<float>(n - 1) * kGap) / static_cast<float>(n));
     if (n == 0)
-        dl.text(r.x + r.w * 0.5f, r.y + decksH * 0.5f, Align::Centre, TextStyleId::Label, p.muted, "NO DECKS ON THE LINK");
+        dl.text(r.x + r.w * 0.5f, r.y + (r.h - outputLaneHeight()) * 0.5f, Align::Centre, TextStyleId::Label, p.muted,
+                "NO DECKS ON THE LINK");
     char text[48];
     for (int i = 0; i < n; ++i)
     {
         const auto& l = t.lanes[static_cast<std::size_t>(i)];
         const auto& d = view.link.decks[static_cast<std::size_t>(l.number - 1)];
-        const RectF lane {r.x, r.y + static_cast<float>(i) * (laneH + kGap), r.w, laneH};
+        const Box b = laneBox(i, n);
+        const RectF lane {b.x, b.y, b.w, b.h};
         dl.fill(lane, p.unlit);
         const RectF body {lane.x, lane.y + kLabelH, lane.w, lane.h - kLabelH};
         if (l.beats)
@@ -706,12 +707,22 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF
         if (d.onAir)
             dl.fill({lane.x + 1, lane.y + lane.h - 2, lane.w - 2, 2}, p.on);
     }
-    const RectF takes {r.x, r.y + r.h - takesH, r.w, takesH};
-    dl.fill(takes, p.unlit);
+    // Rephrase's output: what it played on MAIN, up to now
+    const Box o = outputLaneBox();
+    const RectF out {o.x, o.y, o.w, o.h};
+    dl.fill(out, p.unlit);
+    const RectF body {out.x, out.y + kLabelH, out.w, out.h - kLabelH};
     if (t.beats)
-        beatGrid(dl, p, t, a, {takes.x, takes.y + kLabelH, takes.w, takes.h - kLabelH}, t.phase, t.bar);
-    dl.text(takes.x + 4, takes.y + kLabelH * 0.5f + 1, Align::Left, TextStyleId::Caption, p.text, "REPHRASE");
-    clipRows(dl, view, ctx, a, {takes.x, takes.y + kLabelH, takes.w, takes.h - kLabelH - 2}, {});
+        beatGrid(dl, p, t, a, body, t.phase, t.bar);
+    const std::uint32_t ink = withAlpha(p.on, 0.85f);
+    for (int px = 0; px < static_cast<int>(a.nowX - body.x); ++px)
+    {
+        const int at = static_cast<int>(static_cast<float>(px) * static_cast<float>(t.widthPx) / body.w);
+        if (at >= t.nowPx)
+            break;
+        waveColumn(dl, body.x + static_cast<float>(px), body, t.output[static_cast<std::size_t>(at)], Half::Both, ink);
+    }
+    dl.text(out.x + 4, out.y + kLabelH * 0.5f + 1, Align::Left, TextStyleId::Caption, p.text, "REPHRASE ON MAIN");
     playhead(dl, p, a, r.y, r.y + r.h);
 }
 
@@ -896,7 +907,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
     case Layout::Lanes:
         titleRow(dl, view, ctx, kLanesTop + 10);
         inputMeter(dl, view, p, kLanesTop + 26);
-        lanes(dl, view, ctx, {kContentLeft, kLanesTop + 26, kContentRight - kContentLeft, kContentBottom - kLanesTop - 26});
+        lanes(dl, view, ctx);
         transportBox(dl, view, ctx, {kTakesLeft, kLanesTop + 26, kRight - kTakesLeft, kCaptionY - kLanesTop - 42});
         takes(dl, view.takes, ctx);
         break;

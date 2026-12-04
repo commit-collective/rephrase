@@ -29,7 +29,7 @@ would. Rephrase takes the decks to be synced.
 | **SHIFT** + a pad with a take, held for a second | deletes the take |
 | **PLAY** | stopped, launches every take on air from its top on the master's next bar. Rephrase is always synced and never takes MASTER. Playing, it pauses: the takes on air go silent but run on, on the master's bars. Paused, it brings them back at once, where they would be had it never paused |
 | **STOP** | stops: the takes on air go silent, and the next PLAY launches them from the top. Cued takes still play in the headphones, to prepare them |
-| knob 1 | INPUT: the deck that LINE IN follows, 1 to 4. It also fires `input.select` for the MIDI mapping |
+| knob 1 | INPUT: the deck that LINE IN follows, 1 to 4. It also fires `input.select` for the MIDI mapping. Touching a deck's tile, or its lane in layout B, picks it the same way |
 | knob 2 | LENGTH. It starts as **LOOP**: a deck's loop of 2 to 32 beats sets it, else the length shown. Turning it sets 1, 2 or 4 beats, 2, 4 or 8 bars by hand, over the loop. Turned down past 1 beat, it is **LOOP** again |
 | knob 3 | the boundaries: each beat, 2 beats, the bar, 2 bars or 4 bars |
 | knob 4 | where takes are cut, in ms, later when positive (**SHIFT**: 10 ms a step). It makes up for the delay between the link and the audio |
@@ -43,7 +43,7 @@ touching **A B C** at the right edge of the screen. Rephrase starts on the last 
 - **A**, one big timeline: the master's bars across, now fixed, the input deck's track and LINE IN's waveform, and
   the takes as clips where they were cut and where they play next.
 - **B**, deck lanes: a lane for each deck on the link with its track, its bars at its own tempo on the master's time,
-  MASTER and INPUT marked, and the takes in a lane of their own at the bottom.
+  MASTER and INPUT marked, and what Rephrase plays on MAIN in a lane of its own at the bottom.
 - **C**, big pads: each pad with its take's waveform, length and state, under a strip of the master's bars with the
   input deck's track.
 

@@ -572,12 +572,14 @@ void Home::event(const engine::TakeEvent& e)
     }
 }
 
-// A touch on the screen: the layout selector.
+// A touch on the screen: the layout selector, or a deck to make the input, as knob 1 does.
 void Home::touch(int x, int y)
 {
     APP_LOG_DEBUG("app", "TOUCH %d %d", x, y);
     if (const int at = gui::home::layoutAt(x, y); at >= 0)
         setLayout(at);
+    else if (const int deck = gui::home::deckAt(view_.layout, view_.timeline, x, y); deck != 0)
+        setInput(deck);
 }
 
 void Home::setLayout(int index)
@@ -772,6 +774,8 @@ void Home::frame(double nowMs)
             peak = std::max({peak, std::fabs(c.lo[ch]), std::fabs(c.hi[ch])});
         history_.push(std::min(peak, 1.0f));
     }
+    for (float peak; engine_.popMainColumn(peak);)
+        mainHistory_.push(std::min(peak, 1.0f));
     TimelineInput in;
     in.nowMs = nowMs;
     in.master = {masterBeats_.valid, masterBeats_.beatMs, masterBeats_.barBeat, masterBeats_.bpm};
@@ -780,6 +784,7 @@ void Home::frame(double nowMs)
     in.backBars = backBars_;
     in.aheadBars = aheadBars_;
     in.history = &history_;
+    in.output = &mainHistory_;
     in.takes = &view_.takes;
     in.transport = view_.transport;
     in.cuts = cuts_;

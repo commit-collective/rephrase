@@ -8,7 +8,8 @@
 //                    off, cued again from its top on the master's next bar. Again before then: undone
 //   SHIFT + a pad    empty: a retro take of the beats that just played. Holding a take, held for a second: delete
 //                    it. The DJS has no delete button of its own
-//   KNOB 1           INPUT: the deck the input follows, 1 to 4. Fires input.select for the MIDI mapping
+//   KNOB 1           INPUT: the deck the input follows, 1 to 4. Fires input.select for the MIDI mapping. A touch on a
+//                    deck's tile, or its lane in layout B, does the same
 //   KNOB 2           LENGTH: LOOP learns it from the deck's loop, else 1, 2, 4, 8, 16 or 32 beats. Turning it sets it
 //                    by hand, over the loop. Turned down past 1 beat, it learns again
 //   KNOB 3           the boundaries: every beat, 2 beats, the bar, 2 bars or 4 bars
@@ -147,6 +148,7 @@ private:
     PeakHistory history_;                        // LINE IN's loudness, for the timeline
     int backBars_ = 4, aheadBars_ = 4;
     std::array<DeckClock, 4> deckClocks_ {};
+    PeakHistory mainHistory_; // what the takes played on MAIN
     std::array<std::shared_ptr<const prolink::TrackWave>, 4> waves_ {}; // what deckClocks_ points to
     bool layoutChanged_ = false;
 };

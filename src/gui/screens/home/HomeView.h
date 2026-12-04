@@ -2,7 +2,9 @@
 // waveform and meter, the takes on the pads and the knobs' settings, and the status row. The app fills it once per frame (app/Home), and the screen reads only this.
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -164,6 +166,7 @@ struct TimelineView
     int widthPx = kTimelinePx; // the width it is drawn at
     int nowPx = 0;            // where now is, from the left
     std::array<float, kTimelinePx> past {}; // the input's loudest sample on each pixel left of now, 0 to 1
+    std::array<float, kTimelinePx> output {}; // MAIN's, what Rephrase played, the same way
     // A lane for each deck on the link, as Deckbench draws them (layout B): its own beats on the master's.
     struct Lane
     {
@@ -234,6 +237,38 @@ inline constexpr int kLayouts = 3;
 inline constexpr const char* kLayoutNames[kLayouts] = {"A", "B", "C"};
 // The width the timeline is drawn at in each layout (app/Home fills it at that width).
 inline constexpr int kLayoutWidth[kLayouts] = {470, 470, 702};
+// Places on the screen that a touch finds, shared by the drawing (HomeScreen) and the touch (app/Home).
+struct Box
+{
+    float x = 0, y = 0, w = 0, h = 0;
+    bool holds(int px, int py) const noexcept
+    {
+        const auto fx = static_cast<float>(px), fy = static_cast<float>(py);
+        return fx >= x && fx < x + w && fy >= y && fy < y + h;
+    }
+};
+// The tiles under the header, in A and C: decks 1 to 4, then Rephrase's own (4).
+inline constexpr float kTilesLeft = 40, kTilesRight = 760, kTilesTop = 60, kTilesHeight = 76, kTilesGap = 8;
+inline constexpr float kTilesWidth = (kTilesRight - kTilesLeft - 4 * kTilesGap) / 5;
+inline Box tileBox(int i) noexcept
+{
+    return {std::round(kTilesLeft + static_cast<float>(i) * (kTilesWidth + kTilesGap)), kTilesTop, kTilesWidth, kTilesHeight};
+}
+// Layout B's lanes: a lane for each deck on the link, then Rephrase's output at the bottom.
+inline constexpr Box kLanesBox {58, 86, 470, 344};
+inline constexpr float kLanesGap = 4;
+inline float outputLaneHeight() noexcept { return std::clamp(kLanesBox.h * 0.26f, 52.0f, 90.0f); }
+inline Box laneBox(int i, int count) noexcept
+{
+    const float decks = kLanesBox.h - outputLaneHeight() - kLanesGap;
+    const float h = count <= 0 ? 0 : std::min(90.0f, (decks - static_cast<float>(count - 1) * kLanesGap) / static_cast<float>(count));
+    return {kLanesBox.x, kLanesBox.y + static_cast<float>(i) * (h + kLanesGap), kLanesBox.w, h};
+}
+inline Box outputLaneBox() noexcept
+{
+    return {kLanesBox.x, kLanesBox.y + kLanesBox.h - outputLaneHeight(), kLanesBox.w, outputLaneHeight()};
+}
+
 // The layout selector, in the screen's right margin above the encoder strip: three boxes, one over the other.
 inline constexpr float kLayoutBoxX = 772, kLayoutBoxY = 350, kLayoutBoxSize = 22, kLayoutBoxGap = 4;
 inline constexpr float layoutBoxTop(int i) noexcept { return kLayoutBoxY + static_cast<float>(i) * (kLayoutBoxSize + kLayoutBoxGap); }
@@ -248,6 +283,22 @@ inline int layoutAt(int x, int y) noexcept
         if (fy >= layoutBoxTop(i) - kSlack * 0.5f && fy <= layoutBoxTop(i) + kLayoutBoxSize + kSlack * 0.5f)
             return i;
     return -1;
+}
+
+// The deck under a touch, 1 to 4, or 0: its tile in A and C, its lane in B.
+inline int deckAt(Layout layout, const TimelineView& t, int x, int y) noexcept
+{
+    if (layout == Layout::Lanes)
+    {
+        for (int i = 0; i < t.laneCount; ++i)
+            if (laneBox(i, t.laneCount).holds(x, y))
+                return t.lanes[static_cast<std::size_t>(i)].number;
+        return 0;
+    }
+    for (int i = 0; i < 4; ++i)
+        if (tileBox(i).holds(x, y))
+            return i + 1;
+    return 0;
 }
 
 struct HomeView

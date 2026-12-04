@@ -102,6 +102,8 @@ public:
     Load takeMeterLoad() noexcept;
     // The next column of LINE IN's waveform, oldest first. False when none is waiting. [UI]
     bool popWaveColumn(WaveColumn& out) noexcept { return wave_.pop(out); }
+    // The loudest sample of MAIN, what the takes play there, over the same columns. [UI]
+    bool popMainColumn(float& out) noexcept { return mainWave_.pop(out); }
 
     // The takes. [UI]
     double rate() const noexcept { return sampleRate_; }
@@ -122,6 +124,9 @@ private:
     int waveFilled_ = 0;   // frames already in column_
     WaveColumn column_ {};
     base::rt::SpscQueue<WaveColumn, 256> wave_; // 2.5 s of columns. The UI takes them every frame
+    int mainFilled_ = 0;
+    float mainPeak_ = 0;
+    base::rt::SpscQueue<float, 256> mainWave_;
     std::array<std::atomic<float>, 2> peaks_ {};
     std::atomic<float> loadAvg_ {0}, loadMax_ {0}, meterMax_ {0};
     // The sum of the periods' loads in units of 1/10000 and their count. They wrap: the meter takes differences.

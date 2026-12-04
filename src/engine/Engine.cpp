@@ -49,6 +49,8 @@ void Engine::prepare(const hal::AudioFormat& format)
     waveFrames_ = std::max(1, static_cast<int>(sampleRate_ / kWaveColumnsPerSecond + 0.5));
     waveFilled_ = 0;
     column_ = {};
+    mainFilled_ = 0;
+    mainPeak_ = 0;
     // The ring: a take of 32 beats at the slowest tempo, and some seconds more, so a take can be cut after the fact.
     const auto frames = static_cast<std::size_t>(takeCapacity() + kRingMarginSeconds * sampleRate_);
     ringStorage_.assign(2 * frames, 0.0f);
@@ -174,6 +176,19 @@ void Engine::process(const hal::AudioIO& io) noexcept
     for (TakeCommand c; commands_.pop(c);)
         command(c, first);
     bank_.process(ring_, first, io.frames, out[0], out[1], out[2], out[3]);
+    // MAIN's columns, for the screen: the takes are all that Rephrase puts there
+    for (int i = 0; i < io.frames; ++i)
+    {
+        for (std::size_t c = 0; c < 2; ++c)
+            if (out[c] != nullptr)
+                mainPeak_ = std::max(mainPeak_, std::fabs(out[c][i]));
+        if (++mainFilled_ >= waveFrames_)
+        {
+            (void) mainWave_.push(mainPeak_); // full only when the UI stalls
+            mainPeak_ = 0;
+            mainFilled_ = 0;
+        }
+    }
     for (TakeEvent e; bank_.popEvent(e);)
         (void) events_.push(e); // full only when the UI stalls
     auto& s = snapshot_.write();

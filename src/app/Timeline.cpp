@@ -87,17 +87,21 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
         }
     }
 
-    // The past: each pixel the loudest of the columns it covers.
-    v.past.fill(0);
+    // The past, LINE IN's and MAIN's: each pixel the loudest of the columns it covers.
     v.nowPx = std::min(v.nowPx, v.widthPx);
-    if (in.history != nullptr)
-        for (int px = 0; px < v.nowPx; ++px)
-        {
-            const double olderMs = (v.nowPx - px) / perBeat * beatMs, newerMs = (v.nowPx - px - 1) / perBeat * beatMs;
-            const auto newer = static_cast<int>(std::floor(newerMs / PeakHistory::kColumnMs));
-            const auto older = std::max(newer, static_cast<int>(std::ceil(olderMs / PeakHistory::kColumnMs)) - 1);
-            v.past[static_cast<std::size_t>(px)] = in.history->loudest(newer, older);
-        }
+    const auto fillPast = [&](const PeakHistory* h, std::array<float, gui::home::kTimelinePx>& out) {
+        out.fill(0);
+        if (h != nullptr)
+            for (int px = 0; px < v.nowPx; ++px)
+            {
+                const double olderMs = (v.nowPx - px) / perBeat * beatMs, newerMs = (v.nowPx - px - 1) / perBeat * beatMs;
+                const auto newer = static_cast<int>(std::floor(newerMs / PeakHistory::kColumnMs));
+                const auto older = std::max(newer, static_cast<int>(std::ceil(olderMs / PeakHistory::kColumnMs)) - 1);
+                out[static_cast<std::size_t>(px)] = h->loudest(newer, older);
+            }
+    };
+    fillPast(in.history, v.past);
+    fillPast(in.output, v.output);
 
     // The clips, a row for each pad with a take, pad 1 at the top as on the pads. None is left out.
     v.clipCount = 0;

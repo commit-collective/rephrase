@@ -56,6 +56,7 @@ struct DeckClock
 struct TimelineInput
 {
     double nowMs = 0;
+    const PeakHistory* output = nullptr; // what Rephrase played on MAIN
     int widthPx = gui::home::kTimelinePx;
     MasterClock master;
     std::array<DeckClock, 4> decks {};

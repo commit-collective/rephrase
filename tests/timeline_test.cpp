@@ -101,16 +101,25 @@ void clips()
             if (c.kind == Clip::Kind::Cut)
                 CHECK(near(c.from, -12) && near(c.to, -8));
             else if (c.kind == Clip::Kind::Plays && plays5++ == 0)
-                CHECK(near(c.roundStart, -1) && near(c.from, 0) && near(c.to, 3));
+                CHECK(near(c.roundStart, -1) && near(c.roundBeats, 4) && near(c.from, 0) && near(c.to, 16));
         }
         if (c.pad == 2)
         {
             CHECK(c.row == 2 && c.kind == Clip::Kind::Plays);
             if (plays2++ == 0)
-                CHECK(near(c.from, 2) && near(c.to, 10) && near(c.roundBeats, 8));
+                CHECK(near(c.from, 2) && near(c.to, 16) && near(c.roundBeats, 8));
         }
     }
-    CHECK(rows[0] == 2 && plays5 == 5 && plays2 == 2);
+    CHECK(rows[0] == 2 && plays5 == 1 && plays2 == 1);
+    // A take of one beat across 16 bars ahead takes one clip, whatever the span
+    in.aheadBars = 16;
+    air.beats = 1;
+    app::fillTimeline(v, in);
+    CHECK(v.clipCount <= gui::home::TimelineView::kMaxClips);
+    int playing = 0;
+    for (int k = 0; k < v.clipCount; ++k)
+        playing += v.clips[static_cast<std::size_t>(k)].kind == Clip::Kind::Plays;
+    CHECK(playing == 2);
 
     // Stopped, the take on air waits silent.
     in.transport.state = gui::home::TransportView::State::Stopped;

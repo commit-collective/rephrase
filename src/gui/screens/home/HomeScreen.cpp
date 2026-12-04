@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <string>
+#include <vector>
 
 namespace gui::home
 {
@@ -431,22 +433,25 @@ void takes(DrawList& dl, const TakesView& t, const UiContext& ctx)
              kTakesTop + static_cast<float>(row) * (kCellH + kCellGap), ctx);
     }
 }
-// Cut to fit `width`, with an ellipsis, on a code point's boundary.
-std::string fitted(const UiContext& ctx, TextStyleId style, std::string text, float width)
+// Cut to fit `width`, with an ellipsis, on a code point's boundary: the longest start that fits, found by halving.
+std::string fitted(const UiContext& ctx, TextStyleId style, const std::string& text, float width)
 {
     if (ctx.measure(style, text) <= width)
         return text;
-    while (! text.empty())
+    std::vector<std::size_t> cuts; // where each code point starts
+    for (std::size_t i = 0; i < text.size(); ++i)
+        if ((static_cast<unsigned char>(text[i]) & 0xC0) != 0x80)
+            cuts.push_back(i);
+    std::size_t fits = 0, over = cuts.size(); // the first `fits` code points fit, the first `over` do not
+    while (over - fits > 1)
     {
-        do
-            text.pop_back();
-        while (! text.empty() && (static_cast<unsigned char>(text.back()) & 0xC0) == 0x80);
-        if (! text.empty() && (static_cast<unsigned char>(text.back()) & 0x80) != 0)
-            text.pop_back(); // the lead byte of the code point just cut
-        if (ctx.measure(style, text + "...") <= width)
-            return text + "...";
+        const std::size_t mid = (fits + over) / 2;
+        if (ctx.measure(style, text.substr(0, cuts[mid]) + "...") <= width)
+            fits = mid;
+        else
+            over = mid;
     }
-    return text;
+    return fits == 0 ? std::string("...") : text.substr(0, cuts[fits]) + "...";
 }
 
 // The input deck and its track, as the drive it is on names it. The note for the DJ at the right.
@@ -558,16 +563,22 @@ void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx)
         {
             const float alpha = c.silent ? 0.35f : 1.0f;
             dl.fill({x0, y, x1 - x0, kClipH}, ::gui::theme::withOpacity(colour, 0.22f * alpha));
-            // Its waveform: each pixel the part of the round it plays there
+            // Its waveform: each pixel the part of the round it plays there, and a mark where each round starts
             const auto* overview = &view.takes.cells[static_cast<std::size_t>(c.pad - 1)].overview;
+            const float round = std::max(c.roundBeats, 0.25f);
             for (float x = x0; x < x1; x += 1)
             {
-                const float at = ((x - nowX) / perBeat - c.roundStart) / std::max(c.roundBeats, 0.001f);
-                const auto k = static_cast<std::size_t>(std::clamp(at, 0.0f, 0.999f) * TakeCell::kOverview);
+                float at = std::fmod(((x - nowX) / perBeat - c.roundStart) / round, 1.0f);
+                if (at < 0)
+                    at += 1;
+                const auto k = std::min(static_cast<std::size_t>(at * TakeCell::kOverview),
+                                        static_cast<std::size_t>(TakeCell::kOverview - 1));
                 const float h = std::max((*overview)[k] * (kClipH * 0.5f - 1), 0.5f);
                 dl.fill({x, y + kClipH * 0.5f - h, 1, 2 * h}, ::gui::theme::withOpacity(colour, alpha));
             }
-            dl.fill({x0, y, 1, kClipH}, ::gui::theme::withOpacity(colour, alpha)); // the round's start
+            for (float b = c.roundStart; xOf(b) < x1; b += round)
+                if (xOf(b) >= x0)
+                    dl.fill({xOf(b), y, 1, kClipH}, ::gui::theme::withOpacity(colour, alpha));
             break;
         }
         }

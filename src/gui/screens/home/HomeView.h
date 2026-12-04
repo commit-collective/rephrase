@@ -161,16 +161,16 @@ struct TimelineView
             Cut,       // where it was cut
             Recording, // being cut, up to now
             Coming,    // what is left to cut, or an armed take's place
-            Plays,     // a round it plays
+            Plays,     // the rounds it plays, one after the other
         };
         Kind kind = Kind::Plays;
         int pad = 0, row = 0;
         float from = 0, to = 0;           // beats from now
-        float roundStart = 0, roundBeats = 0; // Plays: where its round starts and its length, for the waveform
+        float roundStart = 0, roundBeats = 0; // Plays: where a round starts and its length
         bool onMain = false;
         bool silent = false;  // on air while the transport is stopped
     };
-    static constexpr int kMaxClips = 64;
+    static constexpr int kMaxClips = 4 * kTimelineRows; // a row holds at most a cut, and what records or plays
     std::array<Clip, kMaxClips> clips {};
     int clipCount = 0;
 };

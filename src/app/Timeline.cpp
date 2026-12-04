@@ -131,20 +131,15 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
                 k.to = toBeats(cut.endMs);
                 add(k);
             }
-            // Its rounds: from its launch when it waits for one, else from the start of the round it plays
-            float start = c.launchBeats >= 0 ? c.launchBeats : -c.progress * length;
-            const bool silent = c.onMain && in.transport.state == gui::home::TransportView::State::Stopped;
-            for (int n = 0; start < v.aheadBeats && n < 64; ++n, start += length)
-            {
-                Clip p = base;
-                p.kind = K::Plays;
-                p.roundStart = start;
-                p.roundBeats = length;
-                p.from = std::max(start, 0.0f);
-                p.to = start + length;
-                p.silent = silent;
-                add(p);
-            }
+            // Its rounds, one clip for them all: from its launch when it waits for one, else from now
+            Clip p = base;
+            p.kind = K::Plays;
+            p.roundStart = c.launchBeats >= 0 ? c.launchBeats : -c.progress * length;
+            p.roundBeats = length;
+            p.from = std::max(p.roundStart, 0.0f);
+            p.to = v.aheadBeats;
+            p.silent = c.onMain && in.transport.state == gui::home::TransportView::State::Stopped;
+            add(p);
             break;
         }
         }

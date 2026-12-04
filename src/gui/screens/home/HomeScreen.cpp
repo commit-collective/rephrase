@@ -267,6 +267,7 @@ void ownTile(DrawList& dl, const HomeView& view, const UiContext& ctx, float x)
                 ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs) ? p.text : p.muted, "NEXT BAR");
         break;
     case State::Stopped: dl.text(x + kTilePad, rowTwo, Align::Left, TextStyleId::Label, p.muted, "STOPPED"); break;
+    case State::Paused: dl.text(x + kTilePad, rowTwo, Align::Left, TextStyleId::Label, p.warn, "PAUSED"); break;
     }
     dl.text(x + kTileW - kTilePad, kTileTop + kTileH - 14, Align::Right, TextStyleId::Caption, p.sync, "SYNC");
 }
@@ -789,6 +790,7 @@ void transportBox(DrawList& dl, const HomeView& view, const UiContext& ctx, cons
     {
     case State::Playing: dl.text(r.x, y, Align::Left, TextStyleId::Title, p.on, "PLAYING"); break;
     case State::Stopped: dl.text(r.x, y, Align::Left, TextStyleId::Title, p.muted, "STOPPED"); break;
+    case State::Paused: dl.text(r.x, y, Align::Left, TextStyleId::Title, p.warn, "PAUSED"); break;
     case State::Starting:
         std::snprintf(text, sizeof text, "IN %.1f", static_cast<double>(std::max(view.transport.startBeats, 0.0f)));
         dl.text(r.x, y, Align::Left, TextStyleId::Title, ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs) ? p.text : p.muted,

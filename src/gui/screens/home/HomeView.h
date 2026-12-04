@@ -130,7 +130,7 @@ struct TakesView
     int offsetMs = 0;        // KNOB 4: where takes are cut
 };
 
-// rephrase's own transport, a synced CDJ's: PLAY starts on the master's next bar.
+// rephrase's own transport, a CDJ's: PLAY starts on the master's next bar, pauses, and goes on from the pause.
 struct TransportView
 {
     enum class State : std::uint8_t
@@ -138,6 +138,7 @@ struct TransportView
         Stopped,  // takes on air are silent, cued takes play in the headphones
         Starting, // PLAY pressed, waits for the master's next bar
         Playing,
+        Paused,   // as stopped, the takes on air holding where they are
     };
     State state = State::Stopped;
     float startBeats = -1; // Starting: beats until it plays

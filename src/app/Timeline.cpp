@@ -168,7 +168,8 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
             p.roundBeats = length;
             p.from = std::max(p.roundStart, 0.0f);
             p.to = v.aheadBeats;
-            p.silent = c.onMain && in.transport.state == gui::home::TransportView::State::Stopped;
+            p.silent = c.onMain && (in.transport.state == gui::home::TransportView::State::Stopped ||
+                                    in.transport.state == gui::home::TransportView::State::Paused);
             add(p);
             break;
         }

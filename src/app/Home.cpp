@@ -483,14 +483,15 @@ void Home::event(const engine::TakeEvent& e)
     case K::Transport:
     {
         using S = gui::home::TransportView::State;
-        static constexpr const char* kNames[] = {"stopped", "waits for the next bar", "plays"};
-        const auto at = static_cast<std::size_t>(std::clamp(static_cast<int>(e.value), 0, 2));
-        // The MIDI mapping hears the transport as the engine applies each command
+        static constexpr const char* kNames[] = {"stopped", "waits for the next bar", "plays", "paused"};
+        const auto at = static_cast<std::size_t>(std::clamp(static_cast<int>(e.value), 0, 3));
+        // The MIDI mapping hears the transport as the engine applies each command. A pause is a stop to it
+        const auto running = [](S s) { return s == S::Starting || s == S::Playing; };
         const auto before = view_.transport.state;
         view_.transport.state = static_cast<S>(at);
-        if (before == S::Stopped && view_.transport.state != S::Stopped)
+        if (! running(before) && running(view_.transport.state))
             actions_.push_back({"play", 1});
-        else if (before != S::Stopped && view_.transport.state == S::Stopped)
+        else if (running(before) && ! running(view_.transport.state))
             actions_.push_back({"stop", 1});
         APP_LOG_INFO("takes", "TRANSPORT %s", kNames[at]);
         break;
@@ -669,7 +670,11 @@ void Home::lamps(surface::LampFrame& f) const
     }
     using T = gui::home::TransportView::State;
     const auto t = view_.transport.state;
-    f[hal::Control::Play] = {t == T::Playing ? M::On : t == T::Starting ? M::BlinkFast : M::Off, lc::white};
+    f[hal::Control::Play] = {t == T::Playing   ? M::On
+                             : t == T::Starting ? M::BlinkFast
+                             : t == T::Paused   ? M::BlinkSlow
+                                                : M::Off,
+                             lc::white};
     const int layout = static_cast<int>(view_.layout);
     f[hal::Control::Bar1] = {layout == 0 ? M::On : M::Off, lc::white};
     f[hal::Control::Bar2] = {layout == 1 ? M::On : M::Off, lc::white};

@@ -53,9 +53,30 @@ void TakeBank::setTransport(Transport t) noexcept
 
 void TakeBank::play() noexcept
 {
-    if (transport_ != Transport::Stopped)
+    const double here = static_cast<double>(now_) + settings_.roundTripFrames;
+    if (transport_ == Transport::Starting) // not heard yet: back to stopped
     {
-        setTransport(Transport::Stopped); // PLAY again pauses at once, the same as STOP
+        setTransport(Transport::Stopped);
+        return;
+    }
+    if (transport_ == Transport::Playing)
+    {
+        pausedAt_ = here;
+        setTransport(Transport::Paused);
+        return;
+    }
+    if (transport_ == Transport::Paused) // on from where they held, at once
+    {
+        const auto held = std::llround(here - pausedAt_);
+        for (auto& t : takes_)
+            if (t.state == TakeState::Playing && t.toMain && t.launched && ! t.launch && t.length > 0)
+            {
+                t.origin += held;
+                t.shift = mod(t.shift + held, static_cast<std::int64_t>(t.length));
+                t.untilSwitch = -1;
+                t.moveSeen = false;
+            }
+        setTransport(Transport::Playing);
         return;
     }
     startFrom_ = static_cast<double>(now_) + settings_.roundTripFrames; // the next period's first place
@@ -140,9 +161,10 @@ void TakeBank::setMasterGrid(const Grid& g) noexcept
             continue;
         // Launched on a bar: a bar of the master falls on a bar of the take, the one nearest to where it plays
         const auto n = static_cast<std::int64_t>(t.length);
-        const double near = static_cast<double>(mod(cut - t.origin, n)) / t.framesPerBeat;
+        const std::int64_t bar = cut + t.shift; // where its line falls, for a take paused or cut off the bar
+        const double near = static_cast<double>(mod(bar - t.origin, n)) / t.framesPerBeat;
         const auto beat = t.beats <= 4 ? 0 : mod(std::llround(near / 4.0) * 4, t.beats);
-        const std::int64_t target = cut - std::llround(static_cast<double>(beat) * t.framesPerBeat);
+        const std::int64_t target = bar - std::llround(static_cast<double>(beat) * t.framesPerBeat);
         std::int64_t delta = mod(target - t.origin, n);
         if (delta > n / 2)
             delta -= n;
@@ -399,6 +421,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
                 q = mod(f - t.oldOrigin, n);
             }
             t.origin = launchAt + settings_.offsetFrames;
+            t.shift = 0;
             p = mod(f - t.origin, n);
             t.launch = false;
             t.launched = launched = true;

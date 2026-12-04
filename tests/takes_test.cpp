@@ -461,8 +461,8 @@ void transport()
     CHECK(b.bank.transport() == engine::Transport::Playing);
     std::tie(from, to) = around(17);
     CHECK(loudest(b.mainL, from, to) > 0.4f && loudest(b.phonesL, from, to) > 0.4f);
-    // PLAY again stops at once. A take held off air plays on in the headphones.
-    b.bank.play();
+    // STOP at once. A take held off air plays on in the headphones.
+    b.bank.stop();
     CHECK(b.bank.transport() == engine::Transport::Stopped);
     b.bank.toggleMain(0);
     b.runUntil(10000 + 22.5 * 22050);
@@ -470,6 +470,38 @@ void transport()
     CHECK(loudest(b.mainL, from, to) == 0.0f && loudest(b.phonesL, from, to) > 0.4f);
     const auto ev = b.events();
     CHECK(ev.size() >= 3 && ev[0].kind == engine::TakeEvent::Kind::Transport && ev[2].value == 2);
+}
+
+// PLAY while playing pauses: the take on air goes silent and holds where it was. PLAY again goes on from there at
+// once, and the bars that follow keep it where it went on.
+void pause()
+{
+    Bench b;
+    b.runUntil(10000 + 3 * 22050);
+    b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+    b.runUntil(10000 + 9 * 22050);
+    b.bank.toggleMain(0);
+    b.runUntil(10000 + 13.5 * 22050); // beat 1.5 of the take's round
+    b.bank.play();
+    CHECK(b.bank.transport() == engine::Transport::Paused);
+    b.runUntil(10000 + 16.25 * 22050);
+    CHECK(loudest(b.mainL, 10000 + 13.6 * 22050, 10000 + 16.2 * 22050) == 0.0f);
+    b.bank.play(); // at 16.25 it goes on from beat 1.5 of its round: beat 2 comes half a beat later
+    CHECK(b.bank.transport() == engine::Transport::Playing);
+    b.runUntil(10000 + 30 * 22050);
+    const auto at = [](double beat) { return static_cast<std::size_t>(10000 + beat * 22050); };
+    const auto around = [&](double beat) { return loudest(b.mainL, 10000 + (beat - 0.05) * 22050, 10000 + (beat + 0.05) * 22050); };
+    CHECK(near(around(16.75), 0.5f, 1e-3) && near(around(18.75), 1.0f, 1e-3));
+    CHECK(near(around(26.75), 1.0f, 1e-3) && around(28) == 0.0f && around(16.5) == 0.0f);
+    for (const auto& e : b.events())
+        CHECK(e.kind != engine::TakeEvent::Kind::Realigned);
+    // STOP, then PLAY: from the top on the next bar
+    b.bank.stop();
+    b.runUntil(10000 + 30.5 * 22050);
+    b.bank.play();
+    CHECK(b.bank.transport() == engine::Transport::Starting);
+    b.runUntil(10000 + 34 * 22050);
+    CHECK(near(b.mainL[at(32)], 1.0f, 1e-3));
 }
 
 // Cut on the input deck's bar, launched on the master's: a master whose bars fall on the input's beat 3.
@@ -631,6 +663,7 @@ int main()
     followsTheBar();
     movesOnlyOnBarsInARow();
     transport();
+    pause();
     playWaitsForTheNextBar();
     playsOnTheMastersBars();
     onAirBeforeItsLaunch();

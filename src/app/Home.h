@@ -11,9 +11,11 @@
 //   KNOB 2           a take's length when the deck has no loop: 1, 2, 4, 8, 16 or 32 beats
 //   KNOB 3           the boundaries: every beat, 2 beats, the bar, 2 bars or 4 bars
 //   KNOB 4           where takes are cut, in ms (SHIFT: 10 ms a step), later when positive
-//   PLAY             launch the takes on air from their top on the master's next bar (at once without its beats),
-//                    always synced, never MASTER. Again: stop at once
-//   STOP             stop: takes on air are silent, cued takes still play in the headphones
+//   PLAY             stopped: launch the takes on air from their top on the master's next bar (at once without its
+//                    beats), always synced, never MASTER. Playing: pause, the takes on air holding where they are.
+//                    Paused: go on from there at once
+//   STOP             stop: takes on air are silent, cued takes still play in the headphones. The next PLAY launches
+//                    from the top
 //   BAR 1 to 3       the layout: A one big timeline, B a lane for each deck, C big pads. So does a touch on the
 //                    A B C boxes at the bottom right. The last one is remembered
 //   SHIFT + BACK     quit to the boot menu. POWER (handled by Main) is the boot menu's standby

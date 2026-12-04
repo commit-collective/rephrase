@@ -89,21 +89,22 @@ struct TakeEvent
     double value = 0;
 };
 
-// rephrase's transport, a synced CDJ's: PLAY launches the takes on air from their top on the master's next bar (at
-// once without its beats), and pressed again stops at once. STOP stops too: pausing and stopping are the same, since
-// PLAY always launches from the top. Stopped, the takes on air are silent everywhere, and the cued takes still play in
-// the headphones.
+// rephrase's transport, a CDJ's: stopped, PLAY launches the takes on air from their top on the master's next bar (at
+// once without its beats). Playing, PLAY pauses: the takes on air hold where they are, and PLAY again goes on from
+// there at once, with no wait for a bar. STOP stops, and the next PLAY launches from the top again. Stopped or paused,
+// the takes on air are silent everywhere, and the cued takes still play in the headphones.
 enum class Transport : std::uint8_t
 {
     Stopped,
     Starting,
     Playing,
+    Paused,
 };
 
 class TakeBank
 {
 public:
-    void play() noexcept; // PLAY/PAUSE: starts, or stops at once
+    void play() noexcept; // PLAY/PAUSE: starts, pauses or goes on
 
     void stop() noexcept;
     Transport transport() const noexcept { return transport_; }
@@ -167,6 +168,7 @@ private:
         bool clearing = false;
         bool moveSeen = false;        // the last bar found it off by `move`
         std::int64_t move = 0;
+        std::int64_t shift = 0;       // its top, after the master's bar that it is kept in line with: 0 launched
     };
 
     static std::size_t index(int slot) noexcept { return static_cast<std::size_t>(slot) % kTakes; }
@@ -190,6 +192,7 @@ private:
     double startFrom_ = 0; // Starting: it plays from the master's first bar at or after this
     std::int64_t startPacket_ = 0;
     double startAt_ = 0;   // that bar, for the period being rendered
+    double pausedAt_ = 0;  // Paused: the output frame it paused at
     void setTransport(Transport t) noexcept;
     double playingSince_ = 0; // the first beat of the deck's current run of beats
     double lastBar_ = -1;     // the frame of the master's last downbeat seen, -1 when its beats stopped

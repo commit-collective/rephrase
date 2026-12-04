@@ -1,5 +1,5 @@
-// Floating-point mode of the calling thread: denormals flushed to zero on every DSP thread (FPSCR.FZ, which also
-// makes VFP behave like NEON and avoids the Cortex-A9's slow denormal traps).
+// Floating-point mode of the calling thread: denormals flushed to zero on every DSP thread (FPSCR.FZ, with default NaN
+// FPSCR.DN), which makes VFP behave like NEON and avoids the Cortex-A9's slow denormal traps.
 #pragma once
 
 #include <cstdint>

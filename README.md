@@ -83,13 +83,18 @@ You need a FAT32 USB stick.
 3. Plug the stick into the unit while it is on. The boot menu lists **Rephrase**. Turn SELECT to choose it and push
    SELECT to start it.
 
+**HOME** held for a second opens the settings page: the browse knob picks a setting, knob 1 changes it, and touching
+a row picks it, then touching its value changes it. **HOME** or **BACK** leaves. The page writes its changes to
+`rephrase.conf` on the stick, so the file and the page are the same settings. A setting marked so is taken at the next
+start.
+
 **SHIFT + BACK** quits back to the menu. **POWER** hands the unit to the boot menu, which switches it off safely.
 Pulling the stick brings the official software back.
 
 | On the stick | |
 |---|---|
 | `rephrase` | the program. The menu reads its name, version and icon from the file itself |
-| `rephrase.conf` | optional settings, one `key=value` per line. `rephrase --help` lists them |
+| `rephrase.conf` | the settings, one `key=value` per line. The settings page writes it. `rephrase --help` lists them all |
 | `rephrase-data/rephrase/` | the app's data folder. `log_file=1` writes a log to `logs/` there |
 | `bootmenu.log` | the menu's log, with everything the app prints |
 

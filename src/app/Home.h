@@ -83,6 +83,10 @@ public:
     const gui::home::HomeView& view() const noexcept { return view_; }
     bool quitRequested() const noexcept { return quit_; }
     void touch(int x, int y);
+    // The settings page's changes that are taken at once
+    void setInputMonitor(bool on);
+    void setTakeName(std::string pattern) { takeName_ = std::move(pattern); }
+    void setTimelineSpan(int backBars, int aheadBars);
     // Whether a layout, the mode or the input monitor changed since the last call, for the settings to remember them.
     bool takeKeptChange() { return std::exchange(keptChanged_, false); }
     const ModeLayouts& layouts() const noexcept { return layouts_; }
@@ -111,7 +115,6 @@ private:
     void readTakes(double nowMs);
     void readTitle();
     void setLayout(int index);
-    void setInputMonitor(bool on);
     void setSampling(bool on);
     void overview(int slot, std::uint32_t frames);
     void event(const engine::TakeEvent& e);

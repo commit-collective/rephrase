@@ -10,6 +10,7 @@
 #include "app/Gui.h"
 #include "app/Home.h"
 #include "app/Settings.h"
+#include "app/SettingsPage.h"
 #include "app/StandbyHandoff.h"
 #include "app/StripInput.h"
 #include "app/SystemMeter.h"
@@ -20,6 +21,7 @@
 #include "base/threads/Spawn.h"
 #include "engine/Engine.h"
 #include "gui/screens/home/HomeScreen.h"
+#include "gui/screens/settings/SettingsScreen.h"
 #include "gui/theme/Theme.h"
 #include "hal/Platform.h"
 #include "link/Link.h"
@@ -32,6 +34,7 @@
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <optional>
@@ -247,8 +250,9 @@ int run(hal::PlatformSettings settings)
     midi::MidiMap midiMap;
     std::vector<midi::MappedMessage> mapped;
     {
-        const std::string file =
-            get(settings, "midi_map", paths.data.empty() ? std::string {} : paths.data + "/midi-map.txt");
+        std::string file = get(settings, "midi_map", "midi-map.txt");
+        if (file.find('/') == std::string::npos) // a name alone: in the data folder
+            file = paths.data.empty() ? std::string {} : paths.data + "/" + file;
         if (std::FILE* f = file.empty() ? nullptr : std::fopen(file.c_str(), "r"))
         {
             std::string text;
@@ -310,6 +314,13 @@ int run(hal::PlatformSettings settings)
     homeSettings.timelineAheadBars =
         static_cast<int>(getNumber(settings, "timeline_ahead", homeSettings.timelineAheadBars));
     Home home(engine, link.get(), homeSettings);
+    // The settings page writes the file the boot menu hands the settings from, <stick>/<id>.conf, else the data
+    // folder's
+    const auto stick = base::os::environment("BOOTMENU_STICK");
+    SettingsPage settingsPage(settings, stick && ! stick->empty()
+                                            ? *stick + "/" + (appId && ! appId->empty() ? *appId : std::string {APP_NAME}) + ".conf"
+                                            : settingsFile);
+    gui::settings::SettingsScreen settingsScreen;
     Gui gui;
     std::unique_ptr<hal::RenderSurface> surface;
     if (auto* display = platform.display())
@@ -363,16 +374,34 @@ int run(hal::PlatformSettings settings)
                     standby.request();
                     continue;
                 }
-                home.control(e, now);
+                if (! settingsPage.control(e, now))
+                    home.control(e, now);
             }
         if (auto* strip = platform.strip())
             for (hal::StripEvent s; strip->pop(s);)
-                if (hal::ControlEvent e; stripInput.translate(s, e))
+                if (hal::ControlEvent e; stripInput.translate(s, e) && ! settingsPage.isOpen())
                     home.control(e, now);
         if (auto* touch = platform.touch())
             for (hal::TouchEvent t; touch->pop(t);)
                 if (t.kind == hal::TouchEvent::Kind::Down)
-                    home.touch(t.x, t.y);
+                {
+                    if (settingsPage.isOpen())
+                        settingsPage.touch(t.x, t.y, now);
+                    else
+                        home.touch(t.x, t.y);
+                }
+        settingsPage.frame(now);
+        for (const auto& key : settingsPage.takeChanged())
+        {
+            const auto& v = settingsPage.value(key);
+            if (key == "input_monitor")
+                home.setInputMonitor(v == "1");
+            else if (key == "take_name")
+                home.setTakeName(v);
+            else if (key == "timeline_back" || key == "timeline_ahead")
+                home.setTimelineSpan(std::atoi(settingsPage.value("timeline_back").c_str()),
+                                     std::atoi(settingsPage.value("timeline_ahead").c_str()));
+        }
         if (home.takeKeptChange() && ! layoutFile.empty())
             if (std::FILE* f = std::fopen((layoutFile + ".new").c_str(), "w"))
             {
@@ -429,7 +458,10 @@ int run(hal::PlatformSettings settings)
         if (! gui.frame([&](gui::DrawList& dl)
                         {
                             const gui::UiContext ctx {gui::theme::palette(), gui.measure(), now, focus};
-                            screen.build(dl, home.view(), ctx);
+                            if (settingsPage.isOpen())
+                                settingsScreen.build(dl, settingsPage.view(), ctx);
+                            else
+                                screen.build(dl, home.view(), ctx);
                         }))
         {
             APP_LOG_ERROR("app", "FATAL the display surface is gone");

@@ -15,6 +15,8 @@ add_executable(${APP_NAME}
     Home.cpp
     Main.cpp
     Settings.cpp
+    SettingsList.cpp
+    SettingsPage.cpp
     StandbyHandoff.cpp
     SystemMeter.cpp
     TakeName.cpp

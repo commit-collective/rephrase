@@ -1,0 +1,53 @@
+#include "gui/screens/settings/SettingsScreen.h"
+
+#include "gui/theme/Theme.h"
+
+#include <algorithm>
+#include <string>
+
+namespace gui::settings
+{
+namespace tk = ::gui::tokens;
+
+void SettingsScreen::build(DrawList& dl, const SettingsView& view, const UiContext& ctx) const
+{
+    const auto& p = ctx.palette;
+    dl.fill({0, 0, static_cast<float>(tk::canvasWidth), static_cast<float>(tk::canvasHeight)}, p.bg);
+    dl.text(kRowsLeft, 26, Align::Left, TextStyleId::Title, p.text, "SETTINGS");
+    dl.text(kRowsRight, 26, Align::Right, TextStyleId::Caption, view.note.empty() ? p.muted : p.warn,
+            view.note.empty() ? "KEPT IN " + view.file : view.note);
+    dl.fill({kRowsLeft, 52, kRowsRight - kRowsLeft, static_cast<float>(tk::borderHairline)}, p.line);
+
+    const int count = static_cast<int>(view.rows.size());
+    for (int i = view.top; i < std::min(count, view.top + kVisibleRows); ++i)
+    {
+        const auto& r = view.rows[static_cast<std::size_t>(i)];
+        const float y = kRowsTop + static_cast<float>(i - view.top) * kRowH;
+        const bool focus = i == view.focus;
+        const RectF box {kRowsLeft, y + 2, kRowsRight - kRowsLeft, kRowH - 4};
+        if (focus)
+        {
+            dl.fill(box, p.unlit);
+            dl.stroke(box, p.accent, static_cast<float>(tk::borderFocus));
+        }
+        dl.text(kRowsLeft + 12, y + 15, Align::Left, TextStyleId::BodyStrong, focus ? p.text : p.muted, r.label);
+        dl.text(kRowsLeft + 12, y + 33, Align::Left, TextStyleId::Caption, p.muted, r.description);
+        dl.text(kRowsRight - 12, y + 15, Align::Right, TextStyleId::BodyStrong, focus ? p.accent : p.text, r.value);
+        if (r.atStart)
+            dl.text(kRowsRight - 12, y + 33, Align::Right, TextStyleId::Caption, r.changed ? p.warn : p.muted,
+                    r.changed ? "AT THE NEXT START" : "TAKEN AT START");
+    }
+    // Where the list stands, when it is longer than the screen
+    if (count > kVisibleRows)
+    {
+        const float h = kVisibleRows * kRowH, y0 = kRowsTop;
+        const float thumbH = h * static_cast<float>(kVisibleRows) / static_cast<float>(count);
+        const float thumbY = y0 + (h - thumbH) * static_cast<float>(view.top) / static_cast<float>(count - kVisibleRows);
+        dl.fill({kRowsRight + 6, y0, 3, h}, p.unlit);
+        dl.fill({kRowsRight + 6, thumbY, 3, thumbH}, p.muted);
+    }
+    dl.fill({kRowsLeft, 438, kRowsRight - kRowsLeft, static_cast<float>(tk::borderHairline)}, p.line);
+    dl.text(400, 458, Align::Centre, TextStyleId::Caption, p.muted,
+            "BROWSE: CHOOSE    KNOB 1 OR A TOUCH ON THE VALUE: CHANGE    HOME OR BACK: LEAVE");
+}
+} // namespace gui::settings

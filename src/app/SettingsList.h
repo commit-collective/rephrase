@@ -1,0 +1,47 @@
+// The settings page's list: each setting's key in rephrase.conf, its name, a line saying what it does, the values it
+// takes and when a change takes effect. The page and the file are one set of settings: the page shows what the file
+// and the command line say, and writes its changes back to the file under the same keys. Plain code, tested on the
+// host (tests/settings_list_test.cpp). A new setting is added to kSettings.
+#pragma once
+
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace app
+{
+struct SettingDef
+{
+    enum class Kind
+    {
+        Choice, // one of `choices` (the stored values), shown by `names` when given
+        Number, // a whole number from min to max
+        Text,   // one of `choices`, or any other value the file holds
+    };
+    const char* key;
+    const char* label;
+    const char* description;
+    Kind kind;
+    const char* fallback;       // the value when the file has none
+    bool atStart = false;       // taken at the next start, not at once
+    std::vector<std::string> choices {};
+    std::vector<std::string> names {};
+    int min = 0, max = 0;
+    const char* unit = "";      // after a number
+};
+
+// Every setting, in the page's order.
+std::span<const SettingDef> settingDefs();
+const SettingDef* findSetting(std::string_view key) noexcept;
+
+// The value `steps` away from `value`: a number moves and stops at its ends, a choice moves along the list and stops
+// at its ends. A text value not in its list steps to the list's first (up) or last (down).
+std::string stepSetting(const SettingDef& def, const std::string& value, int steps);
+// What the page shows for a value.
+std::string settingText(const SettingDef& def, const std::string& value);
+
+// `text` (a key=value file) with `key` set to `value`: its last line for the key is rewritten in place, else a line
+// is added at the end. Comments, blank lines and other keys are kept as they are.
+std::string setConfigLine(std::string_view text, std::string_view key, std::string_view value);
+} // namespace app

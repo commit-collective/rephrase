@@ -599,6 +599,12 @@ void Home::touch(int x, int y)
         setInput(deck);
 }
 
+void Home::setTimelineSpan(int backBars, int aheadBars)
+{
+    backBars_ = std::clamp(backBars, 1, 16);
+    aheadBars_ = std::clamp(aheadBars, 1, 16);
+}
+
 void Home::setLayout(int index)
 {
     if (index < 0 || index >= gui::home::kLayouts || index == static_cast<int>(view_.layout))

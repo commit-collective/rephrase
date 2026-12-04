@@ -595,6 +595,8 @@ void Home::touch(int x, int y)
         setLayout(at);
     else if (gui::home::inMeterAt(view_.layout, x, y))
         setInputMonitor(! view_.inputMonitor);
+    else if (const int take = gui::home::takeAt(view_.layout, view_.timeline, view_.sampling, x, y); take >= 0)
+        view_.takes.selected = take; // selected only: nothing is cued or switched
     else if (const int deck = gui::home::deckAt(view_.layout, view_.timeline, x, y); deck != 0)
         setInput(deck);
 }

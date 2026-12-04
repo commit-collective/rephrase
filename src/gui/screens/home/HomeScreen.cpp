@@ -392,9 +392,10 @@ void takes(DrawList& dl, const TakesView& t, const UiContext& ctx)
     takeLine(dl, t, ctx.palette);
     for (int i = 0; i < 16; ++i)
     {
-        const int col = i % 4, row = 3 - i / 4;
-        cell(dl, t.cells[static_cast<std::size_t>(i)], i + 1, kTakesLeft + static_cast<float>(col) * (kCellW + kCellGap),
-             kTakesTop + static_cast<float>(row) * (kCellH + kCellGap), ctx);
+        const Box b = miniPadBox(i);
+        cell(dl, t.cells[static_cast<std::size_t>(i)], i + 1, b.x, b.y, ctx);
+        if (i == t.selected && t.cells[static_cast<std::size_t>(i)].state != TakeCell::State::Empty)
+            dl.stroke({b.x - 2, b.y - 2, b.w + 4, b.h + 4}, ctx.palette.accent, static_cast<float>(tk::borderFocus));
     }
 }
 // Cut to fit `width`, with an ellipsis, on a code point's boundary: the longest start that fits, found by halving.
@@ -597,9 +598,7 @@ void clipRows(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ax
 {
     const auto& p = ctx.palette;
     const auto& t = view.timeline;
-    const int n = std::max(t.rowCount, 1);
-    const float kGap = rows.h / static_cast<float>(n) >= 6 ? 1.0f : 0.0f;
-    const float rowH = (rows.h - static_cast<float>(n - 1) * kGap) / static_cast<float>(n);
+    const Box rowsBox {rows.x, rows.y, rows.w, rows.h};
     using K = TimelineView::Clip::Kind;
     for (int i = 0; i < t.clipCount; ++i)
     {
@@ -607,7 +606,10 @@ void clipRows(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ax
         const float x0 = std::max(a.x(c.from), rows.x), x1 = std::min(a.x(c.to), rows.x + rows.w);
         if (x1 - x0 < 1)
             continue;
-        const float y = rows.y + static_cast<float>(c.row) * (rowH + kGap);
+        const Box row = rowBox(rowsBox, t.rowCount, c.row);
+        const float y = row.y, rowH = row.h;
+        if (c.pad == view.takes.selected) // the selected take's clips, outlined
+            dl.stroke({x0 - 1, y - 1, x1 - x0 + 2, rowH + 2}, p.accent, static_cast<float>(tk::borderFocus));
         const std::uint32_t colour = c.kind == K::Plays || c.kind == K::Cut ? (c.onMain ? p.on : p.cue) : p.text;
         switch (c.kind)
         {
@@ -762,15 +764,15 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
 {
     using S = TakeCell::State;
     const auto& p = ctx.palette;
-    constexpr float kGap = 6;
-    const float w = (r.w - 3 * kGap) / 4, h = (r.h - 3 * kGap) / 4;
     const bool blinkFast = ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs);
     char text[48];
     for (int i = 0; i < 16; ++i)
     {
         const auto& c = view.takes.cells[static_cast<std::size_t>(i)];
-        const RectF cell {std::round(r.x + static_cast<float>(i % 4) * (w + kGap)),
-                          std::round(r.y + static_cast<float>(3 - i / 4) * (h + kGap)), std::round(w), std::round(h)};
+        const Box b = bigPadBox({r.x, r.y, r.w, r.h}, i);
+        const RectF cell {b.x, b.y, b.w, b.h};
+        if (i == view.takes.selected && c.state != TakeCell::State::Empty) // the selected take, outlined
+            dl.stroke({cell.x - 3, cell.y - 3, cell.w + 6, cell.h + 6}, p.accent, static_cast<float>(tk::borderFocus));
         const std::uint32_t colour = c.state == S::Playing ? (c.onMain ? p.on : p.cue) : p.text;
         const float top = cell.y + 11, bottom = cell.y + cell.h - 10;
         std::string_view state;
@@ -926,7 +928,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         decks(dl, view, ctx);
         titleRow(dl, view, ctx, kBelowTiles + 5);
         meters(dl, view, p);
-        timeline(dl, view, ctx, {kContentLeft, kBelowTiles + 20, kContentRight - kContentLeft, kContentBottom - kBelowTiles - 20});
+        timeline(dl, view, ctx, {kTimelineBox.x, kTimelineBox.y, kTimelineBox.w, kTimelineBox.h});
         transportBox(dl, view, ctx, {kTakesLeft, kBelowTiles + 20, kRight - kTakesLeft, kCaptionY - kBelowTiles - 36});
         takes(dl, view.takes, ctx);
         break;
@@ -942,7 +944,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         titleRow(dl, view, ctx, kBelowTiles + 5);
         meters(dl, view, p);
         barStrip(dl, view, ctx, {kContentLeft, kBelowTiles + 18, kRight - kContentLeft, 36});
-        bigPads(dl, view, ctx, {kContentLeft, kBelowTiles + 60, kRight - kContentLeft, kContentBottom - kBelowTiles - 60});
+        bigPads(dl, view, ctx, {kBigPadsBox.x, kBigPadsBox.y, kBigPadsBox.w, kBigPadsBox.h});
         break;
     }
 

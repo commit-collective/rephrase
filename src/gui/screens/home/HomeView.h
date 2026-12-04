@@ -301,6 +301,68 @@ inline Box outputLaneBox() noexcept
     return {kLanesBox.x, kLanesBox.y + kLanesBox.h - outputLaneHeight(), kLanesBox.w, outputLaneHeight()};
 }
 
+// Layout A's timeline: the input's lane at the top (a share of the height, kLaneGap under it), then a row per take.
+inline constexpr Box kTimelineBox {78, 166, 450, 264};
+inline constexpr float kLaneGap = 6;
+inline Box timelineRowsBox(bool sampling) noexcept
+{
+    const float lane = std::round(kTimelineBox.h * inputLaneShare(sampling));
+    return {kTimelineBox.x, kTimelineBox.y + lane + kLaneGap, kTimelineBox.w, kTimelineBox.h - lane - kLaneGap};
+}
+// The rows share the box, a pixel apart when there is room.
+inline float rowGap(const Box& rows, int count) noexcept
+{
+    return rows.h / static_cast<float>(std::max(count, 1)) >= 6 ? 1.0f : 0.0f;
+}
+inline Box rowBox(const Box& rows, int count, int row) noexcept
+{
+    const int n = std::max(count, 1);
+    const float gap = rowGap(rows, n);
+    const float h = (rows.h - static_cast<float>(n - 1) * gap) / static_cast<float>(n);
+    return {rows.x, rows.y + static_cast<float>(row) * (h + gap), rows.w, h};
+}
+// Layout C's pads, four by four as on the panel (pad 1 bottom left), and the miniature pads of A and B.
+inline constexpr Box kBigPadsBox {78, 206, 682, 224};
+inline constexpr float kBigPadGap = 6;
+inline Box bigPadBox(const Box& r, int i) noexcept
+{
+    const float w = (r.w - 3 * kBigPadGap) / 4, h = (r.h - 3 * kBigPadGap) / 4;
+    return {std::round(r.x + static_cast<float>(i % 4) * (w + kBigPadGap)),
+            std::round(r.y + static_cast<float>(3 - i / 4) * (h + kBigPadGap)), std::round(w), std::round(h)};
+}
+inline constexpr float kMiniLeft = 540, kMiniTop = 288, kMiniGap = 4, kMiniH = 32;
+inline constexpr float kMiniW = (760 - kMiniLeft - 3 * kMiniGap) / 4;
+inline Box miniPadBox(int i) noexcept
+{
+    return {kMiniLeft + static_cast<float>(i % 4) * (kMiniW + kMiniGap),
+            kMiniTop + static_cast<float>(3 - i / 4) * (kMiniH + kMiniGap), kMiniW, kMiniH};
+}
+
+// The take under a touch, 0 to 15, or -1: its row on A's timeline, or its pad in C, or its miniature pad in A and B.
+inline int takeAt(Layout layout, const TimelineView& t, bool sampling, int x, int y) noexcept
+{
+    if (layout == Layout::Pads)
+    {
+        for (int i = 0; i < 16; ++i)
+            if (bigPadBox(kBigPadsBox, i).holds(x, y))
+                return i;
+        return -1;
+    }
+    for (int i = 0; i < 16; ++i)
+        if (miniPadBox(i).holds(x, y))
+            return i;
+    if (layout != Layout::Timeline)
+        return -1;
+    const Box rows = timelineRowsBox(sampling);
+    for (int i = 0; i < t.clipCount; ++i)
+    {
+        const auto& c = t.clips[static_cast<std::size_t>(i)];
+        if (rowBox(rows, t.rowCount, c.row).holds(x, y))
+            return c.pad;
+    }
+    return -1;
+}
+
 // The layout selector, in the screen's right margin above the encoder strip: three boxes, one over the other.
 inline constexpr float kLayoutBoxX = 772, kLayoutBoxY = 350, kLayoutBoxSize = 22, kLayoutBoxGap = 4;
 inline constexpr float layoutBoxTop(int i) noexcept { return kLayoutBoxY + static_cast<float>(i) * (kLayoutBoxSize + kLayoutBoxGap); }

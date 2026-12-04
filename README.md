@@ -27,6 +27,7 @@ would. Rephrase takes the decks to be synced.
 | a cued pad | sends the take to MAIN on its next line, in its phase. Stopped, it waits on air for PLAY |
 | a pad on air | takes it off MAIN and cues it again from its top on the master's next bar. Again before then undoes it |
 | **SHIFT** + a pad with a take, held for a second | deletes the take |
+| a touch on a take | selects it without cueing or switching it: its row on the timeline in A, its pad in C, or a miniature pad. Pressing a pad selects its take too. The selected take is outlined and the strip shows it |
 | **PLAY** | stopped, launches every take on air from its top on the master's next bar. Rephrase is always synced and never takes MASTER. Playing, it pauses: the takes on air go silent but run on, on the master's bars. Paused, it brings them back at once, where they would be had it never paused |
 | **STOP** | stops: the takes on air go silent, and the next PLAY launches them from the top. Cued takes still play in the headphones, to prepare them |
 | **LIVE SAMPLING** | the mode, SAMPLING or performing. Lit, SAMPLING records: the input monitor comes on, the knobs set the takes to come and an empty pad arms a take. Off, Rephrase performs: the monitor goes off, the knobs show the selected take and an empty pad does nothing. Rephrase starts performing and then as last left |

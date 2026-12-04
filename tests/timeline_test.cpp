@@ -213,6 +213,27 @@ void deckTouch()
 {
     using gui::home::deckAt;
     using gui::home::Layout;
+    // A touch selects a take: its row on A's timeline, its pad in C, its miniature pad in A and B
+    {
+        gui::home::TimelineView tv;
+        tv.rowCount = 2;
+        tv.clipCount = 2;
+        tv.clips[0].pad = 3;
+        tv.clips[0].row = 0;
+        tv.clips[1].pad = 9;
+        tv.clips[1].row = 1;
+        const auto rows = gui::home::timelineRowsBox(false);
+        const auto second = gui::home::rowBox(rows, 2, 1);
+        CHECK(gui::home::takeAt(Layout::Timeline, tv, false, 200, static_cast<int>(second.y + 2)) == 9);
+        CHECK(gui::home::takeAt(Layout::Timeline, tv, false, 200, static_cast<int>(rows.y + 2)) == 3);
+        CHECK(gui::home::takeAt(Layout::Timeline, tv, false, 200, 170) == -1); // the input's lane
+        CHECK(gui::home::takeAt(Layout::Lanes, tv, false, 200, static_cast<int>(second.y + 2)) == -1);
+        const auto pad1 = gui::home::bigPadBox(gui::home::kBigPadsBox, 0);
+        CHECK(pad1.y > gui::home::bigPadBox(gui::home::kBigPadsBox, 12).y); // pad 1 at the bottom
+        CHECK(gui::home::takeAt(Layout::Pads, tv, false, static_cast<int>(pad1.x + 5), static_cast<int>(pad1.y + 5)) == 0);
+        const auto mini = gui::home::miniPadBox(5);
+        CHECK(gui::home::takeAt(Layout::Lanes, tv, false, static_cast<int>(mini.x + 3), static_cast<int>(mini.y + 3)) == 5);
+    }
     // Lengths in beats, the number alone
     CHECK(gui::home::beatsText(0.25f) == "1/4" && gui::home::beatsText(0.5f) == "1/2" && gui::home::beatsText(1) == "1" &&
           gui::home::beatsText(32) == "32");

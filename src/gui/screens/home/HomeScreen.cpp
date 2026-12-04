@@ -463,9 +463,9 @@ Axis axisOf(const TimelineView& t, const RectF& r)
 }
 
 // The bars and beats of a deck whose bar is at `phase` now, as Deckbench draws a deck's strip: every other bar a
-// little lighter, the downbeats in red and the beats in grey from the middle down, the past dimmer. `bar` is the number
-// of the bar now is in: a shade goes with its bar as it scrolls by. `scale` is one of the deck's beats in the master's:
-// its bars at its own tempo.
+// little lighter, the downbeats in red and the beats in a dimmer grey, all full height, the past dimmer. `bar` is the
+// number of the bar now is in: a shade goes with its bar as it scrolls by. `scale` is one of the deck's beats in the
+// master's: its bars at its own tempo.
 void beatGrid(DrawList& dl, const tk::Palette& p, const TimelineView& t, const Axis& a, const RectF& r, float phase,
               std::int64_t barNow, float scale = 1)
 {
@@ -487,7 +487,7 @@ void beatGrid(DrawList& dl, const tk::Palette& p, const TimelineView& t, const A
             if (k == 0)
                 dl.fill({x - 1, r.y, 2, r.h}, withAlpha(p.danger, dim));
             else
-                dl.fill({x, r.y + r.h * 0.5f, 1, r.h * 0.5f}, withAlpha(p.muted, dim));
+                dl.fill({x, r.y, 1, r.h}, withAlpha(p.muted, 0.45f * dim));
         }
     }
 }

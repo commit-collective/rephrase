@@ -150,7 +150,7 @@ struct TransportView
 // Where rephrase stands among the decks: the master's bars across, now fixed, the input's waveform in the past, and
 // the takes as clips, where they were cut and where they play next. Places are in beats from now (app/Timeline.h).
 inline constexpr int kTimelinePx = 720; // its widest on the screen
-inline constexpr int kTimelineRows = 3; // the clips' rows
+inline constexpr int kTimelineRows = 16; // the clips' rows: one for each take, by pad
 struct TimelineView
 {
     bool beats = false;       // the master's grid is known. Else the scale is 120 BPM and there are no bars
@@ -197,7 +197,8 @@ struct TimelineView
         bool onMain = false;
         bool silent = false;  // on air while the transport is stopped
     };
-    static constexpr int kMaxClips = 4 * kTimelineRows; // a row holds at most a cut, and what records or plays
+    static constexpr int kMaxClips = 2 * kTimelineRows; // a row holds a cut and what plays, or what records and comes
+    int rowCount = 0; // the takes shown: every pad with a take
     std::array<Clip, kMaxClips> clips {};
     int clipCount = 0;
 };

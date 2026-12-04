@@ -575,15 +575,18 @@ void takeWave(DrawList& dl, const TakeCell& cell, const RectF& r, float roundFro
     }
 }
 
-// The takes' clips on their rows in `rows`: green on air, cyan in the headphones, white while cut. Where a take was
-// cut is also tinted over `cutBand`, the waveform it came from.
+// The takes' clips in `rows`, a row for each take by pad, stretched to fill it: green on air, cyan in the headphones,
+// white while cut. Where a take was cut is also tinted over `cutBand`, the waveform it came from. A row too thin for
+// a name keeps its pad's number.
+constexpr float kNamedRowH = 13;
 void clipRows(DrawList& dl, const HomeView& view, const UiContext& ctx, const Axis& a, const RectF& rows,
               const RectF& cutBand)
 {
     const auto& p = ctx.palette;
     const auto& t = view.timeline;
-    constexpr float kGap = 1;
-    const float rowH = (rows.h - (kTimelineRows - 1) * kGap) / kTimelineRows;
+    const int n = std::max(t.rowCount, 1);
+    const float kGap = rows.h / static_cast<float>(n) >= 6 ? 1.0f : 0.0f;
+    const float rowH = (rows.h - static_cast<float>(n - 1) * kGap) / static_cast<float>(n);
     using K = TimelineView::Clip::Kind;
     for (int i = 0; i < t.clipCount; ++i)
     {
@@ -615,12 +618,12 @@ void clipRows(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ax
             break;
         }
         }
-        // Its pad and its name, where the clip has room for them
-        if (x1 - x0 >= 16 && rowH >= 9)
+        // Its pad and, where the row has room, its name
+        if (x1 - x0 >= 12)
         {
             const auto& cell = view.takes.cells[static_cast<std::size_t>(c.pad - 1)];
             std::string label = std::to_string(c.pad);
-            if (! cell.name.empty())
+            if (! cell.name.empty() && rowH >= kNamedRowH)
                 label += "  " + cell.name;
             dl.text(x0 + 3, y + rowH * 0.5f, Align::Left, TextStyleId::Caption, c.kind == K::Recording ? p.bg : p.text,
                     fitted(ctx, TextStyleId::Caption, label, x1 - x0 - 6));
@@ -634,11 +637,17 @@ void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
     const auto& p = ctx.palette;
     const auto& t = view.timeline;
     const Axis a = axisOf(t, r);
-    const float rowsH = std::clamp(r.h * 0.3f, 33.0f, 72.0f);
-    const RectF wave {r.x, r.y, r.w, r.h - rowsH - 3}, rows {r.x, r.y + r.h - rowsH, r.w, rowsH};
-    dl.fill(r, p.unlit);
+    // The input's lane at the top, a quarter of the height, then the takes' rows: the same bars and now
+    constexpr float kGap = 6;
+    const float waveH = std::round(r.h * 0.25f);
+    const RectF wave {r.x, r.y, r.w, waveH}, rows {r.x, r.y + waveH + kGap, r.w, r.h - waveH - kGap};
+    dl.fill(wave, p.unlit);
+    dl.fill(rows, p.unlit);
     if (t.beats)
-        beatGrid(dl, p, t, a, r, t.phase, t.bar);
+    {
+        beatGrid(dl, p, t, a, wave, t.phase, t.bar);
+        beatGrid(dl, p, t, a, rows, t.phase, t.bar);
+    }
     // The input deck's track above the centre line, LINE IN below it. LINE IN alone takes both sides
     const auto* input = inputLane(t);
     const bool track = input != nullptr && input->hasWave;

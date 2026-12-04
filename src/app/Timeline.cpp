@@ -99,25 +99,16 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
             v.past[static_cast<std::size_t>(px)] = in.history->loudest(newer, older);
         }
 
-    // The clips, a row for each take shown: what records first, then what is on air, then the cued takes.
+    // The clips, a row for each pad with a take, pad 1 at the top as on the pads. None is left out.
     v.clipCount = 0;
+    v.rowCount = 0;
     if (in.takes == nullptr)
         return;
-    const auto rank = [](const TakeCell& c) {
-        switch (c.state)
-        {
-        case TakeCell::State::Empty: return 9;
-        case TakeCell::State::Armed: return c.waiting ? 9 : 0;
-        case TakeCell::State::Recording: return 0;
-        case TakeCell::State::Playing: return c.onMain ? 1 : 2;
-        }
-        return 9;
-    };
     std::vector<int> shown;
-    for (int r = 0; r <= 2 && static_cast<int>(shown.size()) < gui::home::kTimelineRows; ++r)
-        for (int i = 0; i < 16 && static_cast<int>(shown.size()) < gui::home::kTimelineRows; ++i)
-            if (rank(in.takes->cells[static_cast<std::size_t>(i)]) == r)
-                shown.push_back(i);
+    for (int i = 0; i < 16; ++i)
+        if (in.takes->cells[static_cast<std::size_t>(i)].state != TakeCell::State::Empty)
+            shown.push_back(i);
+    v.rowCount = static_cast<int>(shown.size());
 
     const auto toBeats = [&](double ms) { return static_cast<float>((ms - in.nowMs) / beatMs); };
     const auto add = [&](Clip c) {

@@ -113,7 +113,7 @@ void clips()
     rec.state = TakeCell::State::Recording;
     rec.beats = 4;
     rec.progress = 0.5f;
-    auto& more = takes.cells[12]; // pad 13: cued, no row left for it
+    auto& more = takes.cells[12]; // pad 13: cued, on the last row
     more.state = TakeCell::State::Playing;
     more.beats = 4;
 
@@ -126,15 +126,18 @@ void clips()
     in.cuts[4] = {10000 - 6000, 10000 - 4000}; // cut 12 to 8 beats ago
     app::fillTimeline(v, in);
 
-    int rows[3] = {0, 0, 0}, plays5 = 0, plays2 = 0;
+    // A row each, by pad: 2, 5, 10, 13
+    CHECK(v.rowCount == 4);
+    int rows[4] = {0, 0, 0, 0}, plays5 = 0, plays2 = 0;
     for (int k = 0; k < v.clipCount; ++k)
     {
         const auto& c = v.clips[static_cast<std::size_t>(k)];
-        CHECK(c.pad != 13);
         CHECK(c.from >= -16 && c.to <= 16 && c.from < c.to);
         ++rows[c.row];
+        if (c.pad == 13)
+            CHECK(c.row == 3);
         if (c.pad == 10)
-            CHECK(c.row == 0 && ((c.kind == Clip::Kind::Recording && near(c.from, -2) && near(c.to, 0)) ||
+            CHECK(c.row == 2 && ((c.kind == Clip::Kind::Recording && near(c.from, -2) && near(c.to, 0)) ||
                                  (c.kind == Clip::Kind::Coming && near(c.from, 0) && near(c.to, 2))));
         if (c.pad == 5)
         {
@@ -146,12 +149,12 @@ void clips()
         }
         if (c.pad == 2)
         {
-            CHECK(c.row == 2 && c.kind == Clip::Kind::Plays);
+            CHECK(c.row == 0 && c.kind == Clip::Kind::Plays);
             if (plays2++ == 0)
                 CHECK(near(c.from, 2) && near(c.to, 16) && near(c.roundBeats, 8));
         }
     }
-    CHECK(rows[0] == 2 && plays5 == 1 && plays2 == 1);
+    CHECK(rows[2] == 2 && rows[3] == 1 && plays5 == 1 && plays2 == 1);
     // A take of one beat across 16 bars ahead takes one clip, whatever the span
     in.aheadBars = 16;
     air.beats = 1;
@@ -160,7 +163,21 @@ void clips()
     int playing = 0;
     for (int k = 0; k < v.clipCount; ++k)
         playing += v.clips[static_cast<std::size_t>(k)].kind == Clip::Kind::Plays;
-    CHECK(playing == 2);
+    CHECK(playing == 3);
+    // Sixteen takes: sixteen rows, none left out
+    for (auto& cell : takes.cells)
+        if (cell.state == TakeCell::State::Empty)
+        {
+            cell.state = TakeCell::State::Playing;
+            cell.beats = 4;
+        }
+    app::fillTimeline(v, in);
+    CHECK(v.rowCount == 16 && v.clipCount <= gui::home::TimelineView::kMaxClips);
+    bool seen[16] {};
+    for (int k = 0; k < v.clipCount; ++k)
+        seen[v.clips[static_cast<std::size_t>(k)].pad - 1] = v.clips[static_cast<std::size_t>(k)].row == v.clips[static_cast<std::size_t>(k)].pad - 1;
+    for (bool s : seen)
+        CHECK(s);
 
     // Stopped, the take on air waits silent.
     in.transport.state = gui::home::TransportView::State::Stopped;

@@ -4,12 +4,15 @@
 #include "base/threads/Spawn.h"
 #include "link/Nfs.h"
 
+#include <algorithm>
+
 namespace prolink
 {
 namespace
 {
 constexpr std::size_t kLargestPdb = 64u << 20; // a library of tens of thousands of tracks
 constexpr std::size_t kDrivesKept = 6;
+constexpr std::chrono::seconds kFirstRetry {2};
 } // namespace
 
 Titles::~Titles() { stop(); }
@@ -41,7 +44,15 @@ void Titles::want(base::os::Ipv4 own, const TrackKey& key)
     {
         std::lock_guard lock(mutex_);
         if (key == wanted_ && own == own_)
+        {
+            // A failed one is asked again now and then: the drive may answer later
+            if (answer_.state != TitleAnswer::State::Failed || std::chrono::steady_clock::now() < retryAt_ || asked_)
+                return;
+            asked_ = true;
+            wake_.notify_all();
             return;
+        }
+        failures_ = 0;
         wanted_ = key;
         own_ = own;
         asked_ = true;
@@ -61,8 +72,14 @@ TitleAnswer Titles::answer() const
 void Titles::publish(TitleAnswer a)
 {
     std::lock_guard lock(mutex_);
-    if (a.key == wanted_) // else a newer track was asked for meanwhile
-        answer_ = std::move(a);
+    if (! (a.key == wanted_)) // a newer track was asked for meanwhile
+        return;
+    if (a.state == TitleAnswer::State::Failed)
+    {
+        failures_ = std::min(failures_ + 1, 6);
+        retryAt_ = std::chrono::steady_clock::now() + kFirstRetry * (1 << (failures_ - 1)); // 2 s to a minute
+    }
+    answer_ = std::move(a);
 }
 
 void Titles::run()

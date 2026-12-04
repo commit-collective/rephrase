@@ -1,5 +1,7 @@
 #include "link/Library.h"
 
+#include <algorithm>
+
 namespace prolink
 {
 namespace
@@ -7,6 +9,7 @@ namespace
 constexpr std::uint32_t kTracks = 0, kArtists = 2; // table types
 constexpr std::size_t kTitle = 17;                 // the track row's 18th string
 constexpr std::size_t kRows = 0x28;                // where a data page's rows start
+constexpr std::size_t kLongest = 256;              // bytes of a name kept: a broken file can claim far more
 
 using Bytes = std::span<const std::uint8_t>;
 
@@ -129,10 +132,12 @@ std::string deviceString(Bytes data, std::size_t at)
             if (c == 0)
                 break;
             appendUtf8(out, c >= 0xD800 && c < 0xE000 ? U'�' : c);
+            if (out.size() >= kLongest)
+                break;
         }
     }
     else
-        out.assign(reinterpret_cast<const char*>(text.data()), text.size());
+        out.assign(reinterpret_cast<const char*>(text.data()), std::min(text.size(), kLongest));
     return out;
 }
 

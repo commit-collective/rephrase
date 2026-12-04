@@ -13,6 +13,7 @@
 #include "link/Packets.h"
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <map>
@@ -58,7 +59,8 @@ public:
     base::Result<void> start(const base::threads::ThreadMap& map);
     void stop() noexcept;
 
-    // UI thread. Asks for a track, read from the address `own` (the link's). The same track again costs nothing.
+    // UI thread. Asks for a track, read from the address `own` (the link's). The same track again costs nothing, but
+    // after a failure it is read again, after 2 s, then twice as long each time up to a minute.
     void want(base::os::Ipv4 own, const TrackKey& key);
     TitleAnswer answer() const;
 
@@ -76,6 +78,8 @@ private:
     base::os::Ipv4 own_;
     TrackKey wanted_;
     TitleAnswer answer_;
+    int failures_ = 0; // in a row for this track
+    std::chrono::steady_clock::time_point retryAt_ {};
 
     struct Cached
     {

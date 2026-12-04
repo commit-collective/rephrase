@@ -119,9 +119,10 @@ base::Result<std::vector<NfsClient::Bytes>> NfsClient::calls(std::uint16_t port,
         (void) ::poll(&fd, 1, std::max(1, static_cast<int>(std::min(soonest - now, 100.0))));
         base::os::Ipv4 from;
         std::uint16_t fromPort = 0;
-        for (int n; (n = socket_.receive(buffer, from, fromPort)) >= 0;)
+        // A few at a time: a flood of datagrams does not keep it from its deadlines and from being cancelled.
+        for (int k = 0, n; k < 32 && (n = socket_.receive(buffer, from, fromPort)) >= 0; ++k)
         {
-            if (n < 24)
+            if (n < 24 || ! (from == player_) || fromPort != port) // only the player's service answers
                 continue;
             const auto it = waiting.find(rpc::get32(buffer));
             if (it == waiting.end())
@@ -255,7 +256,7 @@ base::Result<std::vector<std::uint8_t>> NfsClient::read(const File& file, std::s
                 return R::failure(errorText("Reading the file", got.size() >= 4 ? rpc::get32(got.data()) : 0));
             const std::uint32_t length = rpc::get32(got.data() + 72);
             const std::uint32_t want = std::min(kChunk, file.size - at);
-            if (length < want || got.size() < 76 + want)
+            if (length < want || length > got.size() - 76) // short, or less than it says
                 return R::failure("A read came back short");
             data.insert(data.end(), got.begin() + 76, got.begin() + 76 + want);
             at += want;

@@ -128,6 +128,21 @@ Bytes makePdb()
 
 void testLibrary()
 {
+    {
+        // A name far longer than any title is cut
+        Bytes huge(3 * kPage);
+        le32(huge, 4, kPage);
+        le32(huge, 8, 1);
+        le32(huge, 0x1c + 8, 1);
+        le32(huge, 0x1c + 12, 1);
+        Bytes title(4);
+        title[0] = 0x40;
+        le16(title, 1, 3000);
+        title.resize(3000, 'x');
+        dataPage(huge, 1, 0, {trackRow(1, 0, title)});
+        const auto t = prolink::findTrack(huge, 1);
+        CHECK(t && t->title.size() == 256);
+    }
     const Bytes pdb = makePdb();
     const auto a = prolink::findTrack(pdb, 41);
     CHECK(a && a->title == "Plain Title" && a->artist == "Some Artist");
@@ -149,6 +164,9 @@ struct FakePlayer
     std::uint16_t port = 0;
     Bytes file;
     std::atomic<bool> stop {false};
+    bool shortReads = false; // a read says it holds more than it does
+    bool otherPort = false;  // answers from another socket
+    int other = ::socket(AF_INET, SOCK_DGRAM, 0);
     int calls = 0;
     std::thread thread;
 
@@ -169,6 +187,7 @@ struct FakePlayer
         stop = true;
         thread.join();
         ::close(fd);
+        ::close(other);
     }
 
     static Bytes handle(std::uint8_t which)
@@ -246,14 +265,14 @@ struct FakePlayer
                 const std::size_t to = std::min<std::size_t>(from_ + count, file.size());
                 put32(out, 0);
                 attributes(out, static_cast<std::uint32_t>(file.size()));
-                put32(out, static_cast<std::uint32_t>(to - from_));
+                put32(out, static_cast<std::uint32_t>(to - from_ + (shortReads ? 8 : 0)));
                 out.insert(out.end(), file.begin() + static_cast<long>(from_), file.begin() + static_cast<long>(to));
                 while (out.size() % 4)
                     out.push_back(0);
             }
             else
                 put32(out, 1);
-            (void) ::sendto(fd, out.data(), out.size(), 0, reinterpret_cast<sockaddr*>(&from), len);
+            (void) ::sendto(otherPort ? other : fd, out.data(), out.size(), 0, reinterpret_cast<sockaddr*>(&from), len);
         }
     }
 };
@@ -280,6 +299,20 @@ void testNfs()
     }
     CHECK(! nfs.open(prolink::kSlotSd, "PIONEER/rekordbox/export.pdb"));
     CHECK(! nfs.open(prolink::kSlotUsb, "PIONEER/missing.pdb"));
+    player.shortReads = true;
+    if (f)
+        CHECK(! nfs.read(f.value(), 1 << 20));
+}
+
+// Answers from another port than the one called are not taken.
+void testStranger()
+{
+    FakePlayer player(makePdb());
+    player.otherPort = true;
+    prolink::NfsClient nfs({{127, 0, 0, 1}}, {{127, 0, 0, 1}}, player.port);
+    nfs.timeoutMs = 5;
+    nfs.tries = 2;
+    CHECK(! nfs.open(prolink::kSlotUsb, "PIONEER/rekordbox/export.pdb"));
 }
 
 void testSilentPlayer()
@@ -296,6 +329,7 @@ int main()
     testLibrary();
     testNfs();
     testSilentPlayer();
+    testStranger();
     if (failures == 0)
         std::printf("titles: all passed\n");
     return failures == 0 ? 0 : 1;

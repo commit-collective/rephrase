@@ -22,5 +22,6 @@ struct TrackText
 std::optional<TrackText> findTrack(std::span<const std::uint8_t> pdb, std::uint32_t id);
 
 // A DeviceSQL string at `at` in `data`, as UTF-8: short ASCII, long ASCII or long UTF-16LE. Empty when it does not read.
+// Cut after about 256 bytes.
 std::string deviceString(std::span<const std::uint8_t> data, std::size_t at);
 } // namespace prolink

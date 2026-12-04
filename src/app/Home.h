@@ -19,7 +19,7 @@
 //   STOP             stop: takes on air are silent, cued takes still play in the headphones. The next PLAY launches
 //                    from the top
 //   BAR 1 to 3       the layout: A one big timeline, B a lane for each deck, C big pads. So does a touch on the
-//                    A B C boxes at the bottom right. The last one is remembered
+//                    A B C boxes at the right edge of the screen. The last one is remembered
 //   SHIFT + BACK     quit to the boot menu. POWER (handled by Main) is the boot menu's standby
 //
 // Pad lamps: off empty, white blinking armed, red recording, cyan in the headphones, green on air. A change waiting

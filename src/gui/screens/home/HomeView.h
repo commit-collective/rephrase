@@ -233,20 +233,19 @@ inline constexpr int kLayouts = 3;
 inline constexpr const char* kLayoutNames[kLayouts] = {"A", "B", "C"};
 // The width the timeline is drawn at in each layout (app/Home fills it at that width).
 inline constexpr int kLayoutWidth[kLayouts] = {470, 470, 702};
-// The layout selector, at the right of the encoder strip: three boxes.
-inline constexpr float kLayoutBoxX = 684, kLayoutBoxY = 448, kLayoutBoxSize = 22, kLayoutBoxGap = 4;
+// The layout selector, in the screen's right margin above the encoder strip: three boxes, one over the other.
+inline constexpr float kLayoutBoxX = 772, kLayoutBoxY = 350, kLayoutBoxSize = 22, kLayoutBoxGap = 4;
+inline constexpr float layoutBoxTop(int i) noexcept { return kLayoutBoxY + static_cast<float>(i) * (kLayoutBoxSize + kLayoutBoxGap); }
 // The layout under a touch, or -1. A finger gets a few pixels round each box.
 inline int layoutAt(int x, int y) noexcept
 {
     constexpr float kSlack = 4;
-    if (static_cast<float>(y) < kLayoutBoxY - kSlack || static_cast<float>(y) > kLayoutBoxY + kLayoutBoxSize + kSlack)
+    const auto fx = static_cast<float>(x), fy = static_cast<float>(y);
+    if (fx < kLayoutBoxX - kSlack || fx > kLayoutBoxX + kLayoutBoxSize + kSlack)
         return -1;
     for (int i = 0; i < kLayouts; ++i)
-    {
-        const float left = kLayoutBoxX + static_cast<float>(i) * (kLayoutBoxSize + kLayoutBoxGap);
-        if (static_cast<float>(x) >= left - kSlack * 0.5f && static_cast<float>(x) <= left + kLayoutBoxSize + kSlack * 0.5f)
+        if (fy >= layoutBoxTop(i) - kSlack * 0.5f && fy <= layoutBoxTop(i) + kLayoutBoxSize + kSlack * 0.5f)
             return i;
-    }
     return -1;
 }
 

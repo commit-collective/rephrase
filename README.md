@@ -38,7 +38,7 @@ rephrase starts stopped. The bottom row of the screen shows what each knob does.
 
 The screen shows the input deck's title and artist, read from the drive its track is on, as a player reads them, and
 LINE IN's meter as a slim column at the left. Its middle has three layouts, picked with **BAR 1** to **BAR 3** or by
-touching **A B C** at the bottom right. rephrase starts on the last one picked.
+touching **A B C** at the right edge of the screen. rephrase starts on the last one picked.
 
 - **A**, one big timeline: the master's bars across, now fixed, the input deck's track and LINE IN's waveform, and
   the takes as clips where they were cut and where they play next.

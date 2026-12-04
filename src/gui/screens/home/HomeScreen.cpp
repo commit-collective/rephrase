@@ -25,7 +25,11 @@ constexpr float kTileTop = 60, kTileH = 76, kTileGap = 8, kTilePad = 6, kNumSize
 constexpr float kTileW = (kRight - kLeft - 4 * kTileGap) / 5;
 float tileX(int i) { return std::round(kLeft + static_cast<float>(i) * (kTileW + kTileGap)); }
 // The encoder strip at the bottom, one to a knob's width from the margin: the six knobs sit evenly under the screen.
-float knobX(int knob) { return kLeft + std::round(800.0f * static_cast<float>(knob - 1) / 6.0f); }
+// The centre of each knob under the screen, 1 to 6, in the screen's pixels: the DJS-1000's face to scale, as the
+// emulator's virtual deck draws it. The knobs sit 139 pixels apart, the first 54 from the screen's left edge.
+constexpr float kKnobX[6] = {54, 193, 333, 472, 611, 751};
+constexpr float kKnobPitch = 139;
+float knobX(int knob) { return kKnobX[static_cast<std::size_t>(std::clamp(knob, 1, 6) - 1)]; }
 
 // What the three layouts share. The input's meter is a slim column at the left edge, L and R side by side. In A and
 // B the content sits between it and the miniature pads, with the transport above the pads.
@@ -284,8 +288,8 @@ void decks(DrawList& dl, const HomeView& view, const UiContext& ctx)
 
 std::string fitted(const UiContext& ctx, TextStyleId style, const std::string& text, float width);
 
-// The encoder strip: each knob's name and value over it, when it does something on the page. A value is cut to the
-// next one, or to the layout selector.
+// The encoder strip: each knob's name and value centred over it, when it does something on the page. Each keeps to
+// its knob's share of the strip, and inside the screen.
 void encoders(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
@@ -294,10 +298,11 @@ void encoders(DrawList& dl, const HomeView& view, const UiContext& ctx)
         const auto& e = view.encoders[static_cast<std::size_t>(k - 1)];
         if (e.name.empty())
             continue;
-        const float right = std::min(k == 6 ? kRight : knobX(k + 1), kLayoutBoxX) - tk::space[3];
-        dl.text(knobX(k), kEncNameY, Align::Left, TextStyleId::Caption, p.muted, e.name);
-        dl.text(knobX(k), kEncValueY, Align::Left, TextStyleId::Label, e.dim ? p.muted : p.text,
-                fitted(ctx, TextStyleId::Label, e.value, right - knobX(k)));
+        const float x = knobX(k), edge = std::min(x, static_cast<float>(tk::canvasWidth) - x) - 4;
+        const float width = std::min(kKnobPitch - tk::space[3], 2 * edge);
+        dl.text(x, kEncNameY, Align::Centre, TextStyleId::Caption, p.muted, fitted(ctx, TextStyleId::Caption, e.name, width));
+        dl.text(x, kEncValueY, Align::Centre, TextStyleId::Label, e.dim ? p.muted : p.text,
+                fitted(ctx, TextStyleId::Label, e.value, width));
     }
 }
 
@@ -840,8 +845,7 @@ void layoutSelector(DrawList& dl, const HomeView& view, const UiContext& ctx)
     const auto& p = ctx.palette;
     for (int i = 0; i < kLayouts; ++i)
     {
-        const RectF box {kLayoutBoxX + static_cast<float>(i) * (kLayoutBoxSize + kLayoutBoxGap), kLayoutBoxY,
-                         kLayoutBoxSize, kLayoutBoxSize};
+        const RectF box {kLayoutBoxX, layoutBoxTop(i), kLayoutBoxSize, kLayoutBoxSize};
         const bool on = static_cast<int>(view.layout) == i;
         if (on)
             dl.fill(box, p.accent);

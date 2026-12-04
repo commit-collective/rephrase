@@ -189,17 +189,17 @@ void barCount()
     CHECK(at(4100, 4) == first + 1); // the deck went back a bar
 }
 
-// The A B C boxes at the bottom right, with a little slack for a finger
+// The A B C boxes in the right margin, with a little slack for a finger
 void layoutBoxes()
 {
     using gui::home::layoutAt;
-    CHECK(layoutAt(695, 459) == 0);
-    CHECK(layoutAt(721, 459) == 1);
-    CHECK(layoutAt(747, 459) == 2);
-    CHECK(layoutAt(747, 446) == 2);
-    CHECK(layoutAt(721, 430) == -1);
-    CHECK(layoutAt(600, 459) == -1);
-    CHECK(layoutAt(790, 459) == -1);
+    CHECK(layoutAt(783, 361) == 0);
+    CHECK(layoutAt(783, 387) == 1);
+    CHECK(layoutAt(783, 413) == 2);
+    CHECK(layoutAt(770, 426) == 2);
+    CHECK(layoutAt(783, 440) == -1);
+    CHECK(layoutAt(740, 387) == -1);
+    CHECK(layoutAt(783, 330) == -1);
 }
 } // namespace
 

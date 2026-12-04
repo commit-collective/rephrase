@@ -17,6 +17,7 @@ add_executable(${APP_NAME}
     Settings.cpp
     StandbyHandoff.cpp
     SystemMeter.cpp
+    TakeName.cpp
     Timeline.cpp
     ${APP_INFO_SOURCE})
 target_link_libraries(${APP_NAME} PRIVATE app::gui app::midi app::surface app::engine app::link app::platform app::hal app::base)

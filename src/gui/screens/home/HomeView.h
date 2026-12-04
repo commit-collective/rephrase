@@ -112,6 +112,7 @@ struct TakeCell
     float progress = 0;     // recording: the share cut. Playing: where it plays
     float waitBeats = 0;    // armed: beats until it starts
     float launchBeats = -1; // playing: beats until it launches from its top, -1 when it does not wait to
+    std::string name;       // playing: its name (app/TakeName.h)
     // Playing: the loudest sample of each of kOverview parts of one round, for its clips on the timeline
     static constexpr int kOverview = 96;
     std::array<float, kOverview> overview {};
@@ -123,6 +124,7 @@ struct TakesView
 {
     std::array<TakeCell, 16> cells {}; // pad 1 first
     int focus = -1;          // the armed or recording take, else -1
+    int selected = -1;       // the last pad pressed, its name shown in the strip
     float deckTempo = 0;     // the followed deck's
     int lengthBeats = 4;     // KNOB 2: a take's length when the deck has no loop, or always when set by hand
     bool learnLength = true; // the deck's loop sets it

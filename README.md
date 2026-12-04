@@ -53,6 +53,12 @@ a strip, the track is above the centre line and LINE IN below it.
 
 `timeline_back` and `timeline_ahead` in `rephrase.conf` set the span in bars, 4 each by default.
 
+Each take is named when it is whole, from the template `take_name` in `rephrase.conf`, `{title} {bpm} {n}` by
+default. The fields are `{title}` (the input deck's track, `take` without one), `{bpm}`, `{len}` (such as `4beat`),
+`{n}` (the takes cut since rephrase started), `{deck}`, `{id}` (the track's rekordbox id) and `{drive}` (the player
+whose drive has it). Characters a file name cannot have become `-`. The timeline's clips carry their pad and name,
+the big pads their name, and the strip the name of the last pad pressed.
+
 Actions such as `input.select` can send MIDI. The mapping is a text file, `rephrase-data/rephrase/midi-map.txt` on
 the stick. `resources/midi/midi-map.example.txt` shows the format with an input selector that picks a mixer channel.
 

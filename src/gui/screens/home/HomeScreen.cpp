@@ -282,16 +282,22 @@ void decks(DrawList& dl, const HomeView& view, const UiContext& ctx)
 }
 
 
-// The encoder strip: each knob's name and value over it, when it does something on the page.
-void encoders(DrawList& dl, const HomeView& view, const tk::Palette& p)
+std::string fitted(const UiContext& ctx, TextStyleId style, const std::string& text, float width);
+
+// The encoder strip: each knob's name and value over it, when it does something on the page. A value is cut to the
+// next one, or to the layout selector.
+void encoders(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
+    const auto& p = ctx.palette;
     for (int k = 1; k <= 6; ++k)
     {
         const auto& e = view.encoders[static_cast<std::size_t>(k - 1)];
         if (e.name.empty())
             continue;
+        const float right = std::min(k == 6 ? kRight : knobX(k + 1), kLayoutBoxX) - tk::space[3];
         dl.text(knobX(k), kEncNameY, Align::Left, TextStyleId::Caption, p.muted, e.name);
-        dl.text(knobX(k), kEncValueY, Align::Left, TextStyleId::Label, e.dim ? p.muted : p.text, e.value);
+        dl.text(knobX(k), kEncValueY, Align::Left, TextStyleId::Label, e.dim ? p.muted : p.text,
+                fitted(ctx, TextStyleId::Label, e.value, right - knobX(k)));
     }
 }
 
@@ -597,12 +603,22 @@ void clipRows(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ax
             const float round = std::max(c.roundBeats, 0.25f);
             dl.fill({x0, y, x1 - x0, rowH}, withAlpha(colour, 0.22f * alpha));
             takeWave(dl, view.takes.cells[static_cast<std::size_t>(c.pad - 1)], {x0, y, x1 - x0, rowH},
-                     a.x(c.roundStart), round * a.perBeat, withAlpha(colour, alpha));
+                     a.x(c.roundStart), round * a.perBeat, withAlpha(colour, alpha * 0.6f));
             for (float b = c.roundStart; a.x(b) < x1; b += round) // where each round starts
                 if (a.x(b) >= x0)
                     dl.fill({a.x(b), y, 1, rowH}, withAlpha(colour, alpha));
             break;
         }
+        }
+        // Its pad and its name, where the clip has room for them
+        if (x1 - x0 >= 16 && rowH >= 9)
+        {
+            const auto& cell = view.takes.cells[static_cast<std::size_t>(c.pad - 1)];
+            std::string label = std::to_string(c.pad);
+            if (! cell.name.empty())
+                label += "  " + cell.name;
+            dl.text(x0 + 3, y + rowH * 0.5f, Align::Left, TextStyleId::Caption, c.kind == K::Recording ? p.bg : p.text,
+                    fitted(ctx, TextStyleId::Caption, label, x1 - x0 - 6));
         }
     }
 }
@@ -767,11 +783,19 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         dl.text(cell.x + 6, top, Align::Left, TextStyleId::Label, c.state == S::Empty ? p.muted : colour, number);
         if (c.state == S::Empty)
             continue;
+        float nameRight = cell.x + cell.w - 6;
         if (c.beats > 0)
         {
             char beats[24];
             std::snprintf(beats, sizeof beats, "%d BEATS", c.beats);
             dl.text(cell.x + cell.w - 6, top, Align::Right, TextStyleId::Caption, colour, beats);
+            nameRight -= ctx.measure(TextStyleId::Caption, beats) + tk::space[3];
+        }
+        if (! c.name.empty())
+        {
+            const float nameX = cell.x + 6 + ctx.measure(TextStyleId::Label, number) + tk::space[3];
+            dl.text(nameX, top, Align::Left, TextStyleId::Caption, p.text,
+                    fitted(ctx, TextStyleId::Caption, c.name, nameRight - nameX));
         }
         dl.text(cell.x + 6, bottom, Align::Left, TextStyleId::Caption, colour, state);
         if (c.tempoOff)
@@ -873,7 +897,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
     }
 
     dl.fill({kLeft, kFooterRuleY, kRight - kLeft, static_cast<float>(tk::borderHairline)}, p.line);
-    encoders(dl, view, p);
+    encoders(dl, view, ctx);
     layoutSelector(dl, view, ctx);
 }
 } // namespace gui::home

@@ -302,6 +302,7 @@ int run(hal::PlatformSettings settings)
         const std::string name = get(kept, "home_layout", get(settings, "home_layout", "A"));
         homeSettings.layout = name == "B" || name == "b" ? 1 : name == "C" || name == "c" ? 2 : 0;
     }
+    homeSettings.takeName = get(settings, "take_name", std::string {app::kDefaultTakeName});
     homeSettings.timelineAheadBars =
         static_cast<int>(getNumber(settings, "timeline_ahead", homeSettings.timelineAheadBars));
     Home home(engine, link.get(), homeSettings);

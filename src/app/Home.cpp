@@ -111,6 +111,7 @@ void logHits(int slot, const float* frames, std::uint32_t n, int beats, double r
 Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) : engine_(engine), link_(link)
 {
     deleteHeld_.fill(-1);
+    takeName_ = defaults.takeName;
     view_.name = APP_DISPLAY_NAME;
     view_.version = APP_VERSION;
     auto& t = view_.takes;
@@ -174,6 +175,7 @@ void Home::pad(int slot, double nowMs)
 {
     if (slot < 0 || slot >= engine::kTakes)
         return;
+    view_.takes.selected = slot;
     using S = engine::TakeState;
     using C = engine::TakeCommand::Kind;
     const auto state = engine_.takes().takes[static_cast<std::size_t>(slot)].state;
@@ -277,6 +279,13 @@ void Home::fillEncoders()
     e[2] = {"GRID", beatsName(t.gridBeats), false};
     std::snprintf(text, sizeof text, "%+d MS", t.offsetMs);
     e[3] = {"OFFSET", text, t.offsetMs == 0};
+    // The last pad pressed, when it holds a named take
+    e[4] = {};
+    if (t.selected >= 0 && ! t.cells[static_cast<std::size_t>(t.selected)].name.empty())
+    {
+        std::snprintf(text, sizeof text, "TAKE %d", t.selected + 1);
+        e[4] = {text, t.cells[static_cast<std::size_t>(t.selected)].name, false};
+    }
 }
 
 void Home::sendSettings()
@@ -543,6 +552,18 @@ void Home::event(const engine::TakeEvent& e)
         APP_LOG_INFO("takes", "TAKE %d finished: %d beats at %.2f BPM", pad, static_cast<int>(e.value),
                      static_cast<double>(i.bpm));
         hitsToLog_[static_cast<std::size_t>(e.slot)] = true; // once the snapshot shows it whole
+        // Its name, from what the input deck plays now
+        const auto& link = view_.link;
+        app::TakeFields f;
+        f.title = link.titleState == gui::home::LinkView::Title::Found ? std::string_view {link.title} : std::string_view {};
+        f.bpm = i.bpm > 0 ? static_cast<double>(i.bpm) : link.tempo;
+        f.beats = static_cast<int>(e.value);
+        f.n = ++takesCut_;
+        f.deck = link.followed;
+        f.id = link.trackId;
+        f.drive = link.trackSource;
+        names_[static_cast<std::size_t>(e.slot)] = app::takeName(takeName_, f);
+        APP_LOG_INFO("takes", "TAKE %d named %s", pad, names_[static_cast<std::size_t>(e.slot)].c_str());
         break;
     }
     default:
@@ -581,6 +602,9 @@ void Home::readTakes(double nowMs)
         const auto& in = s.takes[static_cast<std::size_t>(i)];
         auto& c = t.cells[static_cast<std::size_t>(i)];
         c.state = static_cast<gui::home::TakeCell::State>(in.state);
+        if (in.state != engine::TakeState::Playing)
+            names_[static_cast<std::size_t>(i)].clear();
+        c.name = names_[static_cast<std::size_t>(i)];
         c.onMain = in.onMain;
         c.pending = in.pending;
         c.waiting = in.waiting;

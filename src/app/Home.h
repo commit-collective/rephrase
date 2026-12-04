@@ -26,6 +26,7 @@
 // for its line blinks fast in the colour it goes to.
 #pragma once
 
+#include "app/TakeName.h"
 #include "app/Timeline.h"
 #include "gui/screens/home/HomeView.h"
 #include "hal/Controls.h"
@@ -59,6 +60,7 @@ struct HomeSettings
     int offsetMs = 0;
     int timelineBackBars = 4, timelineAheadBars = 4; // the timeline's span around now
     int layout = 0; // A, B or C (gui::home::Layout)
+    std::string takeName {kDefaultTakeName}; // the takes' names (app/TakeName.h)
 };
 
 class Home
@@ -113,6 +115,9 @@ private:
     int picked_ = 0; // the player picked with SELECT, 0 for AUTO
     bool shift_ = false, quit_ = false;
     std::array<double, 16> deleteHeld_ {}; // when SHIFT and each pad were pressed, -1 when not
+    std::string takeName_;
+    std::array<std::string, 16> names_ {}; // each take's, given when it is whole
+    int takesCut_ = 0;
     std::vector<Action> actions_;
 
     // A deck's last beat, as the link thread heard it.

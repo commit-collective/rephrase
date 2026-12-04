@@ -236,12 +236,12 @@ void armAndLoop()
     const float* t = b.bank.frames(0);
     CHECK(near(t[0], 1.0f) && near(t[2 * 22050], 0.5f) && near(t[2 * 44100], 0.5f));
     CHECK(t[2 * 1] == 0.0f && t[2 * 22049] == 0.0f);
-    // Cued: it launches in the headphones only, from its top on the next bar, in time with the deck.
-    CHECK(near(b.bank.info(0).launchBeats, 4, 0.1));
+    // Cued: it plays on from its end at once, in the headphones only, in time with the deck.
+    CHECK(b.bank.info(0).launchBeats < 0);
     b.runUntil(10000 + 20 * 22050 + 2000);
     const auto downbeat = static_cast<std::size_t>(10000 + 16 * 22050);
     CHECK(near(b.phonesL[downbeat], 1.0f, 1e-3) && near(b.phonesL[downbeat + 22050], 0.5f, 1e-3));
-    CHECK(b.phonesL[downbeat - 22050] == 0.0f);
+    CHECK(near(b.phonesL[downbeat - 3 * 22050], 0.5f, 1e-3)); // beat 13: the first beat after its end
     CHECK(b.phonesL[downbeat + 1] == 0.0f);
     CHECK(b.mainL[downbeat] == 0.0f);
     CHECK(b.events().empty()); // in line: no move
@@ -514,40 +514,48 @@ void playsOnTheMastersBars()
     b.runUntil(10000 + 8.5 * 22050);
     const float* t = b.bank.frames(0);
     CHECK(b.bank.info(0).state == engine::TakeState::Playing && near(t[0], 1.0f)); // cut on the input's bar at 4
-    CHECK(near(b.bank.info(0).launchBeats, 1.5, 0.1));                             // the master's bar at 10
+    CHECK(b.bank.info(0).launchBeats < 0);
     b.runUntil(10000 + 12.5 * 22050);
-    const auto bar = static_cast<std::size_t>(10000 + 10 * 22050);
-    CHECK(b.phonesL[bar - 22050] == 0.0f && near(b.phonesL[bar], 1.0f, 1e-3) && near(b.phonesL[bar + 22050], 0.5f, 1e-3));
-    // On air in its phase, at its next line: the master's bar at 14
+    const auto at = [](double beat) { return static_cast<std::size_t>(10000 + beat * 22050); };
+    // It plays on from its end in the input's phase: its top at 8 and 12, between the master's bars
+    CHECK(near(b.phonesL[at(9)], 0.5f, 1e-3) && near(b.phonesL[at(12)], 1.0f, 1e-3) && near(b.phonesL[at(11)], 0.5f, 1e-3));
+    // On air in its phase, at its next line: its top at 16
     b.bank.toggleMain(0);
-    b.runUntil(10000 + 15.5 * 22050);
-    CHECK(b.bank.info(0).onMain && b.mainL[bar + 3 * 22050] == 0.0f && near(b.mainL[bar + 5 * 22050], 0.5f, 1e-3));
-    // Off air: cued again from its top on the next bar, at 18, and off MAIN then
+    b.runUntil(10000 + 17.5 * 22050);
+    CHECK(b.bank.info(0).onMain && b.mainL[at(15)] == 0.0f &&
+          near(b.mainL[at(17)], 0.5f, 1e-3));
+    // Off air: cued again from its top on the master's next bar, at 18, and off MAIN then
     b.events();
     b.bank.toggleMain(0);
-    CHECK(b.bank.info(0).pending && b.bank.info(0).launchBeats > 2);
-    b.runUntil(10000 + 18.5 * 22050);
+    CHECK(b.bank.info(0).pending && b.bank.info(0).launchBeats > 0);
+    b.runUntil(10000 + 22.5 * 22050);
     CHECK(! b.bank.info(0).onMain && ! b.bank.info(0).pending);
-    const auto ev = b.events();
-    CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::OnAir && ev[0].value == 0);
-    const auto next = static_cast<std::size_t>(bar + 8 * 22050);
-    CHECK(near(b.mainL[next - 22050], 0.5f, 1e-3) && b.mainL[next + 22050] == 0.0f);
-    CHECK(near(b.phonesL[next], 1.0f, 1e-3));
+    auto ev = b.events();
+    CHECK(! ev.empty() && ev[0].kind == engine::TakeEvent::Kind::OnAir && ev[0].value == 0);
+    CHECK(b.mainL[at(19)] == 0.0f);
+    CHECK(near(b.phonesL[at(22)], 1.0f, 1e-3) && near(b.phonesL[at(20)], 0.5f, 1e-3)); // its top at 18 and 22
+    // The master's bars keep it there: nothing moves
+    b.runUntil(10000 + 40 * 22050);
+    for (const auto& e : b.events())
+        CHECK(e.kind != engine::TakeEvent::Kind::Realigned);
 }
 
-// Sent to MAIN before its first launch, a take goes on air with it, on the master's bar.
-void onAirBeforeItsLaunch()
+// A take cut from a beat that is not a bar plays on from its end, a beat off the bar, and stays there.
+void playsOnFromItsEnd()
 {
     Bench b;
-    b.masterShift = 2;
-    b.runUntil(10000 + 3 * 22050);
-    b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
-    b.runUntil(10000 + 8.5 * 22050);
-    b.bank.toggleMain(0); // it launches at 10
-    CHECK(b.bank.info(0).onMain);
-    b.runUntil(10000 + 11.5 * 22050);
-    const auto bar = static_cast<std::size_t>(10000 + 10 * 22050);
-    CHECK(b.mainL[bar - 22050] == 0.0f && near(b.mainL[bar], 1.0f, 1e-3) && near(b.mainL[bar + 22050], 0.5f, 1e-3));
+    engine::TakeSettings s;
+    s.gridBeats = 1;
+    b.bank.setSettings(s);
+    b.runUntil(10000 + 4.5 * 22050);
+    b.bank.arm(0, b.take.data(), 44100 * 20, b.at); // from beat 5 to 9
+    b.runUntil(10000 + 30 * 22050);
+    const auto at = [](double beat) { return static_cast<std::size_t>(10000 + beat * 22050); };
+    CHECK(near(b.phonesL[at(10)], 0.5f, 1e-3) && near(b.phonesL[at(12)], 1.0f, 1e-3)); // the deck's downbeat at 8
+    CHECK(near(b.phonesL[at(25)], 0.5f, 1e-3) && near(b.phonesL[at(28)], 1.0f, 1e-3));
+    CHECK(b.mainL[at(12)] == 0.0f);
+    for (const auto& e : b.events())
+        CHECK(e.kind != engine::TakeEvent::Kind::Realigned);
 }
 
 // Another input deck: a retro take does not reach back into what LINE IN held before.
@@ -666,7 +674,7 @@ int main()
     pause();
     playWaitsForTheNextBar();
     playsOnTheMastersBars();
-    onAirBeforeItsLaunch();
+    playsOnFromItsEnd();
     retroAfterASwitch();
     staysThroughBadPackets();
     for (const int period : {64, 256})

@@ -12,9 +12,9 @@
 //   Armed or Recording → Empty (the pad again: cancelled, never heard)
 //   Playing → Empty (cleared: it fades out)
 // Two decks give beats: the input deck, whose boundaries the takes are cut on, and the master, whose bars they play
-// on. The decks are taken to be synced. A take launches from its top on the master's next bar, like a clip launched
-// with a bar's quantize: in the headphones once it is whole (cued), and again when the pad takes it off air. PLAY
-// launches every take on air the same way. Sending a cued take to MAIN while playing keeps its phase: it switches on
+// on. The decks are taken to be synced. Once whole, a take plays on in the headphones (cued) straight from its end, a
+// loop that starts where it ended. It launches from its top on the master's next bar, like a clip launched with a
+// bar's quantize, when the pad takes it off air, and PLAY launches every take on air the same way. Sending a cued take to MAIN while playing keeps its phase: it switches on
 // its next line (a beat, two, or the bar). A take moves back in line with a short crossfade when two of the master's
 // bars in a row find it off by the same amount, more than kDriftFrames. One bar alone moves nothing: a beat packet
 // that comes late, or a beat count that is briefly wrong, would throw it off. Without the master's beats, it loops on

@@ -3,7 +3,7 @@
 //
 //   SELECT (turn)    the player to follow: AUTO (the tempo master), then each player on the link by number
 //   a pad            empty: arm a take, which starts on the input deck's next boundary. Once whole it is cued: it
-//                    launches in the headphones from its top on the master's next bar. Armed or recording: cancel it.
+//                    plays on in the headphones straight from its end. Armed or recording: cancel it.
 //                    Cued: send it to MAIN at its next line, in its phase (at once while stopped). On air: take it
 //                    off, cued again from its top on the master's next bar. Again before then: undone
 //   SHIFT + a pad    empty: a retro take of the beats that just played. Holding a take: clear it

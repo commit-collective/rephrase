@@ -372,8 +372,19 @@ void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept
     t.jumpLeft = 0;
     t.untilSwitch = -1;
     t.moveSeen = false;
-    t.launched = false; // cued: silent until it launches
-    launch(t, static_cast<double>(now_) + settings_.roundTripFrames);
+    // Cued, it plays on from its end at once, in the headphones: a loop from where it ended, in the deck's phase.
+    // The master's bars keep it where its top fell among them, in whole beats.
+    t.launch = false;
+    t.launched = true;
+    t.shift = 0;
+    if (master_.valid && master_.framesPerBeat > 0)
+    {
+        const double bar = master_.anchor.frame - (master_.anchor.barBeat - 1) * master_.framesPerBeat;
+        const auto beats = mod(std::llround((static_cast<double>(t.startFrame - settings_.offsetFrames) - bar) /
+                                            master_.framesPerBeat),
+                               4);
+        t.shift = mod(std::llround(static_cast<double>(beats) * t.framesPerBeat), static_cast<std::int64_t>(t.length));
+    }
     push(TakeEvent::Kind::Finished, slot, t.beats);
 }
 

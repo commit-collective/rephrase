@@ -213,6 +213,14 @@ void deckTouch()
 {
     using gui::home::deckAt;
     using gui::home::Layout;
+    // The IN meter switches the input monitor in every layout, and OUT, beside it, does not
+    for (const Layout l : {Layout::Timeline, Layout::Lanes, Layout::Pads})
+    {
+        CHECK(gui::home::inMeterAt(l, 45, 300));
+        CHECK(! gui::home::inMeterAt(l, 64, 300));
+        CHECK(! gui::home::inMeterAt(l, 45, 60));
+        CHECK(gui::home::meterBox(l, 1).x >= gui::home::meterBox(l, 0).x + gui::home::kMeterW);
+    }
     gui::home::TimelineView t;
     CHECK(deckAt(Layout::Timeline, t, 100, 90) == 1 && deckAt(Layout::Pads, t, 400, 100) == 3);
     CHECK(deckAt(Layout::Timeline, t, 700, 90) == 0); // Rephrase's own tile

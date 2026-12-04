@@ -254,8 +254,27 @@ inline Box tileBox(int i) noexcept
 {
     return {std::round(kTilesLeft + static_cast<float>(i) * (kTilesWidth + kTilesGap)), kTilesTop, kTilesWidth, kTilesHeight};
 }
+// The meters at the left edge, a pair in every layout: IN (LINE IN) then OUT (MAIN, what Rephrase plays). Each is a
+// label over a column of two thin sides, L and R. They start under the title row and end with the content.
+inline constexpr float kMeterX = 40, kMeterW = 10, kMeterPitch = 20, kMeterLabelH = 14, kMeterBottom = 430;
+inline constexpr float kMetersRight = kMeterX + kMeterPitch + kMeterW; // the content starts a little right of it
+inline constexpr float meterTop(Layout layout) noexcept
+{
+    return layout == Layout::Lanes ? 86 : layout == Layout::Pads ? 164 : 166;
+}
+inline constexpr Box meterBox(Layout layout, int which) noexcept // 0 IN, 1 OUT, label included
+{
+    return {kMeterX + static_cast<float>(which) * kMeterPitch, meterTop(layout), kMeterW, kMeterBottom - meterTop(layout)};
+}
+// A touch on the IN meter, with a finger's width round it, but not into OUT.
+inline bool inMeterAt(Layout layout, int x, int y) noexcept
+{
+    const Box m = meterBox(layout, 0);
+    return Box {m.x - 8, m.y - 4, m.w + 13, m.h + 8}.holds(x, y);
+}
+
 // Layout B's lanes: a lane for each deck on the link, then Rephrase's output at the bottom.
-inline constexpr Box kLanesBox {58, 86, 470, 344};
+inline constexpr Box kLanesBox {78, 86, 450, 344};
 inline constexpr float kLanesGap = 4;
 inline float outputLaneHeight() noexcept { return std::clamp(kLanesBox.h * 0.26f, 52.0f, 90.0f); }
 inline Box laneBox(int i, int count) noexcept
@@ -308,6 +327,8 @@ struct HomeView
     LinkView link;
     bool lineIn = false;               // the device opened LINE IN
     std::array<Level, 2> lineInLevel;  // left, right
+    std::array<Level, 2> mainLevel;    // left, right: what Rephrase plays on MAIN
+    bool inputMonitor = false;         // LINE IN is in PHONES
     Wave wave;                         // LINE IN's last 4 seconds
     TakesView takes;
     TransportView transport;

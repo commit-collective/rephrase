@@ -121,6 +121,8 @@ Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) :
     backBars_ = std::clamp(defaults.timelineBackBars, 1, 16);
     view_.layout = static_cast<gui::home::Layout>(std::clamp(defaults.layout, 0, gui::home::kLayouts - 1));
     aheadBars_ = std::clamp(defaults.timelineAheadBars, 1, 16);
+    view_.inputMonitor = defaults.inputMonitor;
+    engine_.setInputMonitor(view_.inputMonitor);
     sendSettings();
 }
 
@@ -140,6 +142,8 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     else if ((e.control == hal::Control::Bar1 || e.control == hal::Control::Bar2 || e.control == hal::Control::Bar3) &&
              e.kind == K::Press)
         setLayout(static_cast<int>(e.control) - static_cast<int>(hal::Control::Bar1));
+    else if (e.control == hal::Control::LiveSampling && e.kind == K::Press)
+        setInputMonitor(! view_.inputMonitor);
     else if ((e.control == hal::Control::Play || e.control == hal::Control::Stop) && e.kind == K::Press)
     {
         engine::TakeCommand c;
@@ -572,12 +576,15 @@ void Home::event(const engine::TakeEvent& e)
     }
 }
 
-// A touch on the screen: the layout selector, or a deck to make the input, as knob 1 does.
+// A touch on the screen: the layout selector, the IN meter for the input monitor, or a deck to make the input, as
+// knob 1 does.
 void Home::touch(int x, int y)
 {
     APP_LOG_DEBUG("app", "TOUCH %d %d", x, y);
     if (const int at = gui::home::layoutAt(x, y); at >= 0)
         setLayout(at);
+    else if (gui::home::inMeterAt(view_.layout, x, y))
+        setInputMonitor(! view_.inputMonitor);
     else if (const int deck = gui::home::deckAt(view_.layout, view_.timeline, x, y); deck != 0)
         setInput(deck);
 }
@@ -587,8 +594,17 @@ void Home::setLayout(int index)
     if (index < 0 || index >= gui::home::kLayouts || index == static_cast<int>(view_.layout))
         return;
     view_.layout = static_cast<gui::home::Layout>(index);
-    layoutChanged_ = true;
+    keptChanged_ = true;
     APP_LOG_INFO("app", "LAYOUT %s", gui::home::kLayoutNames[index]);
+}
+
+// The input monitor: LINE IN in PHONES with the cued takes. The engine never puts it on MAIN.
+void Home::setInputMonitor(bool on)
+{
+    view_.inputMonitor = on;
+    engine_.setInputMonitor(on);
+    keptChanged_ = true;
+    APP_LOG_INFO("app", "MONITOR %s", on ? "on" : "off");
 }
 
 void Home::readTakes(double nowMs)
@@ -734,6 +750,7 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::Bar1] = {layout == 0 ? M::On : M::Off, lc::white};
     f[hal::Control::Bar2] = {layout == 1 ? M::On : M::Off, lc::white};
     f[hal::Control::Bar3] = {layout == 2 ? M::On : M::Off, lc::white};
+    f[hal::Control::LiveSampling] = {view_.inputMonitor ? M::On : M::Off, lc::white};
 }
 
 void Home::frame(double nowMs)
@@ -791,10 +808,10 @@ void Home::frame(double nowMs)
     fillTimeline(view_.timeline, in);
     // Instant attack, a fall of 20 dB per meter-release. The peak holds for peak-hold, then follows the level.
     const float fallDb = dtS * 20.0f * 1000.0f / static_cast<float>(tk::motionMeterReleaseMs);
-    for (int ch = 0; ch < 2; ++ch)
+    for (int ch = 0; ch < 4; ++ch) // IN left and right, then OUT
     {
-        auto& level = view_.lineInLevel[static_cast<std::size_t>(ch)];
-        const float now = toDb(engine_.takeLineInPeak(ch));
+        auto& level = ch < 2 ? view_.lineInLevel[static_cast<std::size_t>(ch)] : view_.mainLevel[static_cast<std::size_t>(ch - 2)];
+        const float now = toDb(ch < 2 ? engine_.takeLineInPeak(ch) : engine_.takeMainPeak(ch - 2));
         level.db = std::max(now, level.db - fallDb);
         if (level.db < -90.0f)
             level.db = gui::home::kSilentDb;

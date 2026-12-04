@@ -34,8 +34,8 @@ float knobX(int knob) { return kKnobX[static_cast<std::size_t>(std::clamp(knob, 
 // What the three layouts share. The input's meter is a slim column at the left edge, L and R side by side. In A and
 // B the content sits between it and the miniature pads, with the transport above the pads.
 constexpr float kCaptionY = 272;
-constexpr float kMeterLeft = kLeft, kSideW = 5;
-constexpr float kContentLeft = kLeft + 2 * kSideW + 8, kContentRight = 528;
+constexpr float kSideW = kMeterW / 2;
+constexpr float kContentLeft = kLanesBox.x, kContentRight = 528;
 constexpr float kContentBottom = 430;
 constexpr float kBelowTiles = 146;     // the first free line under the deck tiles
 constexpr float kLanesTop = 60;        // B has no tiles
@@ -90,12 +90,25 @@ void side(DrawList& dl, const tk::Palette& p, const Column& m, float x, const Le
 
 // LINE IN's meter: a slim column at the left edge, L and R side by side and flush inside it. Its scale is the
 // position: the top is 0 dBFS, the bottom -60.
-void inputMeter(DrawList& dl, const HomeView& view, const tk::Palette& p, float top)
+// IN and OUT, side by side. IN is lit in the headphones' cyan while LINE IN is monitored, and amber when LINE IN
+// could not be opened.
+void meters(DrawList& dl, const HomeView& view, const tk::Palette& p)
 {
-    const Column m {top, kContentBottom};
-    dl.fill({kMeterLeft, m.top, 2 * kSideW, m.bottom - m.top}, view.lineIn ? p.unlit : withAlpha(p.warn, 0.4f));
-    side(dl, p, m, kMeterLeft, view.lineInLevel[0]);
-    side(dl, p, m, kMeterLeft + kSideW, view.lineInLevel[1]);
+    for (int which = 0; which < 2; ++which)
+    {
+        const Box b = meterBox(view.layout, which);
+        const bool in = which == 0;
+        const Column m {b.y + kMeterLabelH, b.y + b.h};
+        const std::uint32_t back = in && ! view.lineIn ? withAlpha(p.warn, 0.4f)
+                                   : in && view.inputMonitor ? withAlpha(p.cue, 0.45f)
+                                                             : p.unlit;
+        dl.text(b.x + b.w / 2, b.y, Align::Centre, TextStyleId::Caption,
+                in && view.inputMonitor ? p.cue : p.muted, in ? "IN" : "OUT");
+        dl.fill({b.x, m.top, b.w, m.bottom - m.top}, back);
+        const auto& level = in ? view.lineInLevel : view.mainLevel;
+        side(dl, p, m, b.x, level[0]);
+        side(dl, p, m, b.x + kSideW, level[1]);
+    }
 }
 
 // The system meter in the header's corner: small bars, each with a short label. The bar is grey and its line white
@@ -899,14 +912,14 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
     case Layout::Timeline:
         decks(dl, view, ctx);
         titleRow(dl, view, ctx, kBelowTiles + 5);
-        inputMeter(dl, view, p, kBelowTiles + 20);
+        meters(dl, view, p);
         timeline(dl, view, ctx, {kContentLeft, kBelowTiles + 20, kContentRight - kContentLeft, kContentBottom - kBelowTiles - 20});
         transportBox(dl, view, ctx, {kTakesLeft, kBelowTiles + 20, kRight - kTakesLeft, kCaptionY - kBelowTiles - 36});
         takes(dl, view.takes, ctx);
         break;
     case Layout::Lanes:
         titleRow(dl, view, ctx, kLanesTop + 10);
-        inputMeter(dl, view, p, kLanesTop + 26);
+        meters(dl, view, p);
         lanes(dl, view, ctx);
         transportBox(dl, view, ctx, {kTakesLeft, kLanesTop + 26, kRight - kTakesLeft, kCaptionY - kLanesTop - 42});
         takes(dl, view.takes, ctx);
@@ -914,7 +927,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
     case Layout::Pads:
         decks(dl, view, ctx);
         titleRow(dl, view, ctx, kBelowTiles + 5);
-        inputMeter(dl, view, p, kBelowTiles + 18);
+        meters(dl, view, p);
         barStrip(dl, view, ctx, {kContentLeft, kBelowTiles + 18, kRight - kContentLeft, 36});
         bigPads(dl, view, ctx, {kContentLeft, kBelowTiles + 60, kRight - kContentLeft, kContentBottom - kBelowTiles - 60});
         break;

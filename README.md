@@ -29,6 +29,7 @@ would. Rephrase takes the decks to be synced.
 | **SHIFT** + a pad with a take, held for a second | deletes the take |
 | **PLAY** | stopped, launches every take on air from its top on the master's next bar. Rephrase is always synced and never takes MASTER. Playing, it pauses: the takes on air go silent but run on, on the master's bars. Paused, it brings them back at once, where they would be had it never paused |
 | **STOP** | stops: the takes on air go silent, and the next PLAY launches them from the top. Cued takes still play in the headphones, to prepare them |
+| **LIVE SAMPLING** | the input monitor: LINE IN in the headphones with the cued takes, never on MAIN. Touching the IN meter does the same. It starts off, then as last left, and the PHONES level sets it with the rest |
 | knob 1 | INPUT: the deck that LINE IN follows, 1 to 4. It also fires `input.select` for the MIDI mapping. Touching a deck's tile, or its lane in layout B, picks it the same way |
 | knob 2 | LENGTH. It starts as **LOOP**: a deck's loop of 2 to 32 beats sets it, else the length shown. Turning it sets 1, 2 or 4 beats, 2, 4 or 8 bars by hand, over the loop. Turned down past 1 beat, it is **LOOP** again |
 | knob 3 | the boundaries: each beat, 2 beats, the bar, 2 bars or 4 bars |
@@ -37,7 +38,8 @@ would. Rephrase takes the decks to be synced.
 Rephrase starts stopped. The bottom row of the screen shows what each knob does.
 
 The screen shows the input deck's title and artist, read from the drive its track is on, as a player reads them, and
-LINE IN's meter as a slim column at the left. Its middle has three layouts, picked with **BAR 1** to **BAR 3** or by
+two meters at the left, IN for LINE IN and OUT for what Rephrase plays on MAIN. IN lights up while LINE IN is in
+the headphones. Its middle has three layouts, picked with **BAR 1** to **BAR 3** or by
 touching **A B C** at the right edge of the screen. Rephrase starts on the last one picked.
 
 - **A**, one big timeline: the master's bars across, now fixed, the input deck's track and LINE IN's waveform, and

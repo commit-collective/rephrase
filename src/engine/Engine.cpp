@@ -2,6 +2,7 @@
 
 #include "base/os/Memory.h"
 #include "base/os/Time.h"
+#include "engine/Monitor.h"
 
 #include <algorithm>
 #include <cmath>
@@ -176,12 +177,17 @@ void Engine::process(const hal::AudioIO& io) noexcept
     for (TakeCommand c; commands_.pop(c);)
         command(c, first);
     bank_.process(ring_, first, io.frames, out[0], out[1], out[2], out[3]);
-    // MAIN's columns, for the screen: the takes are all that Rephrase puts there
+    monitorInto(in[0], in[1], out[2], out[3], io.frames, monitor_.load(std::memory_order_relaxed), monitorGain_);
+    // MAIN's columns and meter, for the screen: the takes are all that Rephrase puts there
+    std::array<float, 2> mainSide {};
     for (int i = 0; i < io.frames; ++i)
     {
         for (std::size_t c = 0; c < 2; ++c)
             if (out[c] != nullptr)
-                mainPeak_ = std::max(mainPeak_, std::fabs(out[c][i]));
+            {
+                mainSide[c] = std::max(mainSide[c], std::fabs(out[c][i]));
+                mainPeak_ = std::max(mainPeak_, mainSide[c]);
+            }
         if (++mainFilled_ >= waveFrames_)
         {
             (void) mainWave_.push(mainPeak_); // full only when the UI stalls
@@ -189,6 +195,8 @@ void Engine::process(const hal::AudioIO& io) noexcept
             mainFilled_ = 0;
         }
     }
+    for (std::size_t c = 0; c < 2; ++c)
+        raise(mainPeaks_[c], mainSide[c]);
     for (TakeEvent e; bank_.popEvent(e);)
         (void) events_.push(e); // full only when the UI stalls
     auto& s = snapshot_.write();

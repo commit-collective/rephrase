@@ -61,6 +61,7 @@ struct HomeSettings
     int offsetMs = 0;
     int timelineBackBars = 4, timelineAheadBars = 4; // the timeline's span around now
     int layout = 0; // A, B or C (gui::home::Layout)
+    bool inputMonitor = false; // LINE IN in PHONES
     std::string takeName {kDefaultTakeName}; // the takes' names (app/TakeName.h)
 };
 
@@ -77,8 +78,8 @@ public:
     const gui::home::HomeView& view() const noexcept { return view_; }
     bool quitRequested() const noexcept { return quit_; }
     void touch(int x, int y);
-    // The layout picked since the last call, for the settings to remember. -1 when it has not changed.
-    int takeLayoutChange() { return std::exchange(layoutChanged_, false) ? static_cast<int>(view_.layout) : -1; }
+    // Whether the layout or the input monitor changed since the last call, for the settings to remember them.
+    bool takeKeptChange() { return std::exchange(keptChanged_, false); }
     void setStatus(std::string status) { view_.status = std::move(status); }
     void notify(std::string text) { view_.note = std::move(text); }
     void setSystem(const gui::home::SystemView& s) { view_.system = s; }
@@ -104,6 +105,7 @@ private:
     void readTakes(double nowMs);
     void readTitle();
     void setLayout(int index);
+    void setInputMonitor(bool on);
     void overview(int slot, std::uint32_t frames);
     void event(const engine::TakeEvent& e);
     float* buffer(int slot);
@@ -111,7 +113,7 @@ private:
     engine::Engine& engine_;
     prolink::Link* link_;
     gui::home::HomeView view_;
-    std::array<double, 2> peakAt_ {};
+    std::array<double, 4> peakAt_ {}; // IN left, right, OUT left, right
     double lastFrameMs_ = -1;
     int picked_ = 0; // the player picked with SELECT, 0 for AUTO
     bool shift_ = false, quit_ = false;
@@ -150,6 +152,6 @@ private:
     std::array<DeckClock, 4> deckClocks_ {};
     PeakHistory mainHistory_; // what the takes played on MAIN
     std::array<std::shared_ptr<const prolink::TrackWave>, 4> waves_ {}; // what deckClocks_ points to
-    bool layoutChanged_ = false;
+    bool keptChanged_ = false;
 };
 } // namespace app

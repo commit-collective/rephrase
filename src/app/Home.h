@@ -1,14 +1,15 @@
 // The home screen's behaviour: the player it follows on Pro DJ Link, the takes on the pads, the LINE IN meter's
 // ballistics, quitting, and the lamps. UI thread.
 //
-//   SELECT (turn)    the player to follow: AUTO (the tempo master), then each player on the link by number
+//   SELECT (turn)    the player to follow: MASTER (the tempo master), then each player on the link by number
 //   a pad            empty: arm a take, which starts on the input deck's next boundary. Once whole it is cued: it
 //                    plays on in the headphones straight from its end. Armed or recording: cancel it.
 //                    Cued: send it to MAIN at its next line, in its phase (at once while stopped). On air: take it
 //                    off, cued again from its top on the master's next bar. Again before then: undone
 //   SHIFT + a pad    empty: a retro take of the beats that just played. Holding a take, held for a second: delete
 //                    it. The DJS has no delete button of its own
-//   KNOB 1           INPUT: the deck the input follows, 1 to 4. Fires input.select for the MIDI mapping. A touch on a
+//   KNOB 1           INPUT: MASTER, then the deck the input follows, 1 to 4. Fires input.select for the MIDI mapping,
+//                    in MASTER with each new master. A touch on a
 //                    deck's tile, or its lane in layout B, does the same
 //   KNOB 2           LENGTH: LOOP learns it from the deck's loop, else 1, 2, 4, 8, 16 or 32 beats. Turning it sets it
 //                    by hand, over the loop. Turned down past 1 beat, it learns again
@@ -27,6 +28,7 @@
 // for its line blinks fast in the colour it goes to.
 #pragma once
 
+#include "app/InputPick.h"
 #include "app/TakeName.h"
 #include "app/Timeline.h"
 #include "gui/screens/home/HomeView.h"
@@ -115,7 +117,8 @@ private:
     gui::home::HomeView view_;
     std::array<double, 4> peakAt_ {}; // IN left, right, OUT left, right
     double lastFrameMs_ = -1;
-    int picked_ = 0; // the player picked with SELECT, 0 for AUTO
+    int picked_ = 0; // the player picked with SELECT, 0 for MASTER
+    AutoSelect autoSelect_; // input.select in MASTER
     bool shift_ = false, quit_ = false;
     std::array<double, 16> deleteHeld_ {}; // when SHIFT and each pad were pressed, -1 when not
     std::string takeName_;

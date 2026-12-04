@@ -6,7 +6,7 @@ headphones, then bring it back or play a variation on the pads. It runs from a U
 
 It is early. It follows the decks on Pro DJ Link: which players are there, and for the one it follows its tempo,
 its beat in the bar and in the track, whether it plays, is on air or is the tempo master, and its loop. Turn
-**SELECT** to pick the deck: AUTO follows the tempo master, or pick a player by its number. Rephrase announces
+**SELECT** to pick the deck: MASTER follows the tempo master, or pick a player by its number. Rephrase announces
 itself as a device numbered 7 or above, so it takes no player number and no mixer channel. It sends nothing else.
 
 Rephrase sets up the LINK port itself, whether the unit's own software ran before it or not. With the cable in, it
@@ -30,7 +30,7 @@ would. Rephrase takes the decks to be synced.
 | **PLAY** | stopped, launches every take on air from its top on the master's next bar. Rephrase is always synced and never takes MASTER. Playing, it pauses: the takes on air go silent but run on, on the master's bars. Paused, it brings them back at once, where they would be had it never paused |
 | **STOP** | stops: the takes on air go silent, and the next PLAY launches them from the top. Cued takes still play in the headphones, to prepare them |
 | **LIVE SAMPLING** | the input monitor: LINE IN in the headphones with the cued takes, never on MAIN. Touching the IN meter does the same. It starts off, then as last left, and the PHONES level sets it with the rest |
-| knob 1 | INPUT: the deck that LINE IN follows, 1 to 4. It also fires `input.select` for the MIDI mapping. Touching a deck's tile, or its lane in layout B, picks it the same way |
+| knob 1 | INPUT: the deck that LINE IN follows, 1 to 4, or MASTER below deck 1. It also fires `input.select` for the MIDI mapping, in MASTER with each new master. Touching a deck's tile, or its lane in layout B, picks it the same way |
 | knob 2 | LENGTH. It starts as **LOOP**: a deck's loop of 2 to 32 beats sets it, else the length shown. Turning it sets 1, 2 or 4 beats, 2, 4 or 8 bars by hand, over the loop. Turned down past 1 beat, it is **LOOP** again |
 | knob 3 | the boundaries: each beat, 2 beats, the bar, 2 bars or 4 bars |
 | knob 4 | where takes are cut, in ms, later when positive (**SHIFT**: 10 ms a step). It makes up for the delay between the link and the audio |

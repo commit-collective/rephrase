@@ -265,9 +265,9 @@ void Home::fillEncoders()
     if (picked_ == 0)
     {
         if (view_.link.followed != 0)
-            std::snprintf(text, sizeof text, "AUTO %d", view_.link.followed);
+            std::snprintf(text, sizeof text, "MASTER %d", view_.link.followed);
         else
-            std::snprintf(text, sizeof text, "AUTO");
+            std::snprintf(text, sizeof text, "MASTER");
     }
     else
         std::snprintf(text, sizeof text, "DECK %d", picked_);
@@ -327,7 +327,7 @@ void Home::sendGrid()
     send(engine::TakeCommand::Kind::MasterGrid, masterBeats_, sentMaster_);
 }
 
-// AUTO, then the players on the link by number. A picked player that left stays in the list until another is picked.
+// MASTER, then the players on the link by number. A picked player that left stays in the list until another is picked.
 void Home::pick(int steps)
 {
     std::array<int, 8> choices {};
@@ -352,23 +352,24 @@ void Home::pick(int steps)
     setInput(choices[static_cast<std::size_t>(std::clamp(at + steps, 0, count - 1))]);
 }
 
-// KNOB 1: the deck the input follows, 1 to 4. The first turn from AUTO takes the deck AUTO follows.
+// KNOB 1: the deck the input follows, 1 to 4, and MASTER below deck 1 (app/InputPick.h).
 void Home::selectInput(int steps)
 {
-    if (picked_ >= 1 && picked_ <= 4)
-        setInput(std::clamp(picked_ + steps, 1, 4));
-    else
-        setInput(view_.link.followed >= 1 && view_.link.followed <= 4 ? view_.link.followed : 1);
+    setInput(knobInput(picked_, view_.link.followed, steps));
 }
 
-// The deck the input follows (0: AUTO). A deck of 1 to 4 fires input.select for the MIDI mapping.
+// The deck the input follows (0: MASTER). A deck of 1 to 4 fires input.select for the MIDI mapping. In MASTER,
+// readLink fires it with each new master.
 void Home::setInput(int number)
 {
     if (number == picked_)
         return;
     picked_ = number;
     if (number == 0)
-        APP_LOG_INFO("takes", "INPUT follows the tempo master");
+    {
+        autoSelect_.enter();
+        APP_LOG_INFO("takes", "INPUT MASTER: follows the tempo master");
+    }
     else
         APP_LOG_INFO("takes", "INPUT deck %d", number);
     if (number >= 1 && number <= 4)
@@ -433,6 +434,12 @@ void Home::readLink(double nowMs)
     }
     v.autoPick = picked_ == 0;
     v.followed = v.autoPick ? master : picked_;
+    if (v.autoPick)
+        if (const int deck = autoSelect_.follow(master); deck != 0)
+        {
+            APP_LOG_INFO("takes", "INPUT MASTER deck %d", deck);
+            actions_.push_back({"input.select", deck});
+        }
 
     const auto& p = s.link.players[static_cast<std::size_t>(v.followed)]; // [0] is never present
     v.present = p.present;

@@ -207,7 +207,7 @@ void numberBox(DrawList& dl, float x, std::string_view label, std::uint32_t fill
 
 // A deck: its number (filled orange while it is the tempo master, white while it plays), its model, its tempo, its
 // beat in the bar, MASTER or SYNC, and a green line at the bottom while it is on air. INPUT marks the deck the input
-// follows, AUTO when it follows the master.
+// follows, MASTER when it follows the master.
 void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const LinkView::Deck& d, bool input,
               bool autoPick)
 {
@@ -227,7 +227,7 @@ void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const Lin
     dl.text(x + kTilePad * 2 + kNumSize, rowOne, Align::Left, TextStyleId::Caption, d.present ? p.text : p.muted,
             d.present ? std::string_view(d.model.data()) : std::string_view("NO DECK"));
     if (input)
-        dl.text(right, kTileTop + kTileH - 14, Align::Right, TextStyleId::Caption, p.accent, autoPick ? "AUTO" : "INPUT");
+        dl.text(right, kTileTop + kTileH - 14, Align::Right, TextStyleId::Caption, p.accent, autoPick ? "MASTER" : "INPUT");
     if (! d.present)
         return;
     const float rowTwo = kTileTop + 46;
@@ -712,8 +712,8 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         if (l.input)
         {
             dl.text(tagRight, lane.y + kLabelH * 0.5f + 1, Align::Right, TextStyleId::Caption, p.accent,
-                    view.link.autoPick ? "INPUT AUTO" : "INPUT");
-            tagRight -= ctx.measure(TextStyleId::Caption, view.link.autoPick ? "INPUT AUTO" : "INPUT") + tk::space[3];
+                    view.link.autoPick ? "INPUT MASTER" : "INPUT");
+            tagRight -= ctx.measure(TextStyleId::Caption, view.link.autoPick ? "INPUT MASTER" : "INPUT") + tk::space[3];
         }
         if (d.master)
             dl.text(tagRight, lane.y + kLabelH * 0.5f + 1, Align::Right, TextStyleId::Caption, p.master, "MASTER");

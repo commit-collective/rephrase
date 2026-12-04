@@ -17,6 +17,7 @@ ${CXX:-c++} $flags tests/timeline_test.cpp src/app/Timeline.cpp src/link/Analysi
 ${CXX:-c++} $flags tests/take_name_test.cpp src/app/TakeName.cpp -o "$out/take_name_test"
 ${CXX:-c++} $flags tests/analysis_test.cpp src/link/Analysis.cpp -o "$out/analysis_test"
 ${CXX:-c++} $flags tests/monitor_test.cpp -o "$out/monitor_test"
+${CXX:-c++} $flags tests/input_pick_test.cpp -o "$out/input_pick_test"
 "$out/take_name_test"
 ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp src/base/os/linux/Udp.cpp     -o "$out/titles_test"
 "$out/link_test"
@@ -29,3 +30,4 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/take_name_test"
 "$out/timeline_test"
 "$out/monitor_test"
+"$out/input_pick_test"

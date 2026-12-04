@@ -153,6 +153,11 @@ struct TimelineView
     bool beats = false;       // the master's grid is known. Else the scale is 120 BPM and there are no bars
     float backBeats = 16, aheadBeats = 16;
     float phase = 0;          // now, in beats from the master's last downbeat: 0 to 4
+    // The bar now is in, counted since rephrase started: a bar's shade is tied to its number, so it travels with it
+    std::int64_t bar = 0;
+    // The counts, by deck (the master at 0), and the phase each was last seen at. fillTimeline's own
+    std::array<std::int64_t, 5> barCount {};
+    std::array<float, 5> lastPhase {};
     int widthPx = kTimelinePx; // the width it is drawn at
     int nowPx = 0;            // where now is, from the left
     std::array<float, kTimelinePx> past {}; // the input's loudest sample on each pixel left of now, 0 to 1
@@ -162,6 +167,7 @@ struct TimelineView
         int number = 0;
         bool beats = false;    // its beats come
         float phase = 0;       // now, in beats from its last downbeat
+        std::int64_t bar = 0;  // the bar now is in, as TimelineView::bar
         bool master = false, input = false, playing = false, onAir = false;
         double tempo = 0;
         float beatScale = 1;   // one of its beats, in the master's beats: its bars at its own tempo

@@ -452,17 +452,18 @@ Axis axisOf(const TimelineView& t, const RectF& r)
 }
 
 // The bars and beats of a deck whose bar is at `phase` now, as Deckbench draws a deck's strip: every other bar a
-// little lighter, the downbeats in red and the beats in grey from the middle down, the past dimmer. `scale` is one of
-// the deck's beats in the master's: its bars at its own tempo.
+// little lighter, the downbeats in red and the beats in grey from the middle down, the past dimmer. `bar` is the number
+// of the bar now is in: a shade goes with its bar as it scrolls by. `scale` is one of the deck's beats in the master's:
+// its bars at its own tempo.
 void beatGrid(DrawList& dl, const tk::Palette& p, const TimelineView& t, const Axis& a, const RectF& r, float phase,
-              float scale = 1)
+              std::int64_t barNow, float scale = 1)
 {
     const float right = r.x + r.w;
     scale = std::clamp(scale, 0.25f, 4.0f);
     float bar = -phase - 4.0f * std::ceil((t.backBeats / scale - phase) / 4.0f);
     for (; bar <= t.aheadBeats / scale; bar += 4)
     {
-        const bool lighter = static_cast<int>(std::lround((bar + phase) / 4.0f)) % 2 != 0;
+        const bool lighter = ((barNow + std::lround((bar + phase) / 4.0f)) & 1) != 0;
         const float x0 = std::max(a.x(bar * scale), r.x), x1 = std::min(a.x((bar + 4) * scale), right);
         if (lighter && x1 > x0)
             dl.fill({x0, r.y, x1 - x0, r.h}, withAlpha(p.lineStrong, 0.18f));
@@ -616,7 +617,7 @@ void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
     const RectF wave {r.x, r.y, r.w, r.h - rowsH - 3}, rows {r.x, r.y + r.h - rowsH, r.w, rowsH};
     dl.fill(r, p.unlit);
     if (t.beats)
-        beatGrid(dl, p, t, a, r, t.phase);
+        beatGrid(dl, p, t, a, r, t.phase, t.bar);
     // The input deck's track above the centre line, LINE IN below it. LINE IN alone takes both sides
     const auto* input = inputLane(t);
     const bool track = input != nullptr && input->hasWave;
@@ -650,7 +651,7 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF
         dl.fill(lane, p.unlit);
         const RectF body {lane.x, lane.y + kLabelH, lane.w, lane.h - kLabelH};
         if (l.beats)
-            beatGrid(dl, p, t, a, body, l.phase, l.beatScale);
+            beatGrid(dl, p, t, a, body, l.phase, l.bar, l.beatScale);
         trackWave(dl, p, t, l, a, body, l.input ? Half::Up : Half::Both);
         if (l.input)
         {
@@ -678,7 +679,7 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF
     const RectF takes {r.x, r.y + r.h - takesH, r.w, takesH};
     dl.fill(takes, p.unlit);
     if (t.beats)
-        beatGrid(dl, p, t, a, {takes.x, takes.y + kLabelH, takes.w, takes.h - kLabelH}, t.phase);
+        beatGrid(dl, p, t, a, {takes.x, takes.y + kLabelH, takes.w, takes.h - kLabelH}, t.phase, t.bar);
     dl.text(takes.x + 4, takes.y + kLabelH * 0.5f + 1, Align::Left, TextStyleId::Caption, p.text, "REPHRASE");
     clipRows(dl, view, ctx, a, {takes.x, takes.y + kLabelH, takes.w, takes.h - kLabelH - 2}, {});
     playhead(dl, p, a, r.y, r.y + r.h);
@@ -692,7 +693,7 @@ void barStrip(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
     const Axis a = axisOf(t, r);
     dl.fill(r, p.unlit);
     if (t.beats)
-        beatGrid(dl, p, t, a, r, t.phase);
+        beatGrid(dl, p, t, a, r, t.phase, t.bar);
     const auto* input = inputLane(t);
     const bool track = input != nullptr && input->hasWave;
     if (track)

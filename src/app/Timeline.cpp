@@ -45,7 +45,18 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
         const double since = std::max(0.0, (in.nowMs - c.beatMs) * c.bpm / 60000.0);
         return static_cast<float>(std::fmod(c.barBeat - 1 + since, 4.0));
     };
+    // A bar counted each time the phase wraps round: forward past 4, or back when the deck goes back
+    const auto count = [&](std::size_t i, float phase) {
+        const float last = v.lastPhase[i];
+        if (phase < last - 2)
+            ++v.barCount[i];
+        else if (phase > last + 2)
+            --v.barCount[i];
+        v.lastPhase[i] = phase;
+        return v.barCount[i];
+    };
     v.phase = beats ? phaseOf(in.master) : 0.0f;
+    v.bar = count(0, v.phase);
     v.laneCount = 0;
     for (const auto& d : in.decks)
     {
@@ -56,6 +67,7 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
         l.number = d.number;
         l.beats = d.clock.valid && d.clock.bpm > 0 && d.clock.barBeat >= 1;
         l.phase = l.beats ? phaseOf(d.clock) : 0.0f;
+        l.bar = count(static_cast<std::size_t>(std::clamp(d.number, 1, 4)), l.phase);
         l.master = d.master;
         l.input = d.input;
         l.playing = d.playing;

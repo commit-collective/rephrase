@@ -172,6 +172,23 @@ void clips()
             CHECK(c.silent == (c.pad == 5));
     }
 }
+// The bars are counted as now passes them, so a bar keeps its shade as it scrolls by
+void barCount()
+{
+    gui::home::TimelineView v;
+    app::TimelineInput in;
+    const auto at = [&](double ms, int barBeat) {
+        in.nowMs = ms;
+        in.master = {true, ms - 100, barBeat, 120};
+        app::fillTimeline(v, in);
+        return v.bar;
+    };
+    const auto first = at(1000, 3);
+    CHECK(at(1500, 4) == first && at(2000, 1) == first + 1 && at(2500, 2) == first + 1);
+    CHECK(at(3000, 3) == first + 1 && at(3500, 4) == first + 1 && at(4000, 1) == first + 2);
+    CHECK(at(4100, 4) == first + 1); // the deck went back a bar
+}
+
 // The A B C boxes at the bottom right, with a little slack for a finger
 void layoutBoxes()
 {
@@ -192,6 +209,7 @@ int main()
     barsAndPast();
     clips();
     layoutBoxes();
+    barCount();
     if (failures == 0)
         std::printf("timeline: all passed\n");
     return failures == 0 ? 0 : 1;

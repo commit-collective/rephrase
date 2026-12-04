@@ -36,10 +36,17 @@ would. rephrase takes the decks to be synced.
 
 rephrase starts stopped. The bottom row of the screen shows what each knob does.
 
-Under the decks, the screen shows the input deck's title and artist, read from the drive its track is on, as a player
-reads them. Under the title, a timeline: the master's bars across, now fixed, LINE IN's waveform in the past, and the
-takes as clips where they were cut and where they play next. `timeline_back` and `timeline_ahead` in `rephrase.conf`
-set its span in bars, 4 each by default.
+The screen shows the input deck's title and artist, read from the drive its track is on, as a player reads them, and
+LINE IN's meter as a slim column at the left. Its middle has three layouts, picked with **BAR 1** to **BAR 3** or by
+touching **A B C** at the bottom right. rephrase starts on the last one picked.
+
+- **A**, one big timeline: the master's bars across, now fixed, LINE IN's waveform in the past, and the takes as clips
+  where they were cut and where they play next.
+- **B**, deck lanes: a lane for each deck on the link, its own bars on the master's time, MASTER and INPUT marked, LINE
+  IN's waveform in the input deck's lane, and the takes in a lane of their own at the bottom.
+- **C**, big pads: each pad with its take's waveform, length and state, under a thin strip of the master's bars.
+
+`timeline_back` and `timeline_ahead` in `rephrase.conf` set the span in bars, 4 each by default.
 
 Actions such as `input.select` can send MIDI. The mapping is a text file, `rephrase-data/rephrase/midi-map.txt` on
 the stick. `resources/midi/midi-map.example.txt` shows the format with an input selector that picks a mixer channel.

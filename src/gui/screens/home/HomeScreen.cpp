@@ -24,25 +24,19 @@ constexpr float kFooterRuleY = 438, kEncNameY = 450, kEncValueY = 467;
 constexpr float kTileTop = 60, kTileH = 76, kTileGap = 8, kTilePad = 6, kNumSize = 26;
 constexpr float kTileW = (kRight - kLeft - 4 * kTileGap) / 5;
 float tileX(int i) { return std::round(kLeft + static_cast<float>(i) * (kTileW + kTileGap)); }
-// The input deck's title, with a message for the DJ at its right, then the timeline: the input's waveform over the
-// bars, and the takes' clips on rows under it.
-constexpr float kTitleY = 151;
-constexpr float kTimeTop = 166, kTimeWaveH = 46, kClipTop = kTimeTop + kTimeWaveH + 2, kClipH = 10, kClipGap = 1;
-constexpr float kTimeBottom = kClipTop + kTimelineRows * (kClipH + kClipGap) - kClipGap;
-
 // The encoder strip at the bottom, one to a knob's width from the margin: the six knobs sit evenly under the screen.
 float knobX(int knob) { return kLeft + std::round(800.0f * static_cast<float>(knob - 1) / 6.0f); }
 
-// LINE IN: one lane of waveform mirrored on its centre line, L above and R below, and one vertical meter beside it
-// with L and R side by side and flush inside it, its scale at its right.
-constexpr float kRuleY = 252, kCaptionY = 272;
-constexpr float kLaneTop = 292, kLaneH = 122;
-constexpr float kColumnW = 1;   // one pixel of the screen
-constexpr int kWaveShown = 250; // the last 2.5 s
-constexpr float kWaveLeft = kLeft + 30, kWaveRight = kWaveLeft + kColumnW * kWaveShown;
-constexpr float kBarLeft = kWaveRight + 20, kSideW = 7, kBarRight = kBarLeft + 2 * kSideW; // L then R
-constexpr float kBarTop = kLaneTop, kBarBottom = kLaneTop + kLaneH;
-constexpr float kReadoutRight = 515;
+// What the three layouts share. The input's meter is a slim column at the left edge, L and R side by side. In A and
+// B the content sits between it and the miniature pads, with the transport above the pads.
+constexpr float kCaptionY = 272;
+constexpr float kMeterLeft = kLeft, kSideW = 5;
+constexpr float kContentLeft = kLeft + 2 * kSideW + 8, kContentRight = 528;
+constexpr float kContentBottom = 430;
+constexpr float kBelowTiles = 146;     // the first free line under the deck tiles
+constexpr float kLanesTop = 60;        // B has no tiles
+
+std::uint32_t withAlpha(std::uint32_t c, float a) { return ::gui::theme::withOpacity(c, a); }
 
 // The takes: the pads as they lie, pad 1 at the bottom left.
 constexpr float kTakesLeft = 540, kTakesTop = 288, kCellGap = 4;
@@ -50,13 +44,16 @@ constexpr float kCellW = (kRight - kTakesLeft - 3 * kCellGap) / 4, kCellH = 32;
 
 // The meter's range, and where amber and red start.
 constexpr float kFloorDb = -60, kWarnDb = -6, kClipDb = -1;
-constexpr float kClipLinear = 0.891f; // -1 dBFS
-constexpr float kScaleMarks[] = {-60, -48, -36, -24, -12, 0};
 
-float yOf(float db)
+struct Column
+{
+    float top, bottom;
+};
+
+float yOf(const Column& m, float db)
 {
     const float t = std::clamp((db - kFloorDb) / -kFloorDb, 0.0f, 1.0f);
-    return kBarBottom - t * (kBarBottom - kBarTop);
+    return m.bottom - t * (m.bottom - m.top);
 }
 
 std::uint32_t zoneColour(const tk::Palette& p, float db)
@@ -65,13 +62,13 @@ std::uint32_t zoneColour(const tk::Palette& p, float db)
 }
 
 // One side's column of the meter, from the bottom: white up to -6 dB, amber up to -1 dB, red above, and its peak.
-void column(DrawList& dl, const tk::Palette& p, float x, const Level& level)
+void side(DrawList& dl, const tk::Palette& p, const Column& m, float x, const Level& level)
 {
     if (level.db > kFloorDb)
     {
-        const float y = yOf(level.db), yWarn = yOf(kWarnDb), yClip = yOf(kClipDb);
+        const float y = yOf(m, level.db), yWarn = yOf(m, kWarnDb), yClip = yOf(m, kClipDb);
         const float white = std::max(y, yWarn);
-        dl.fill({x, white, kSideW, kBarBottom - white}, p.text);
+        dl.fill({x, white, kSideW, m.bottom - white}, p.text);
         if (y < yWarn)
         {
             const float amber = std::max(y, yClip);
@@ -82,49 +79,19 @@ void column(DrawList& dl, const tk::Palette& p, float x, const Level& level)
     }
     if (level.peakDb > kFloorDb)
     {
-        const float y = std::max(yOf(level.peakDb), kBarTop);
+        const float y = std::max(yOf(m, level.peakDb), m.top);
         dl.fill({x, y, kSideW, static_cast<float>(tk::borderFocus)}, zoneColour(p, level.peakDb));
     }
 }
 
-// The meter: one vertical bar, L and R side by side and flush inside it.
-void bar(DrawList& dl, const tk::Palette& p, const std::array<Level, 2>& levels)
+// LINE IN's meter: a slim column at the left edge, L and R side by side and flush inside it. Its scale is the
+// position: the top is 0 dBFS, the bottom -60.
+void inputMeter(DrawList& dl, const HomeView& view, const tk::Palette& p, float top)
 {
-    dl.fill({kBarLeft, kBarTop, kBarRight - kBarLeft, kBarBottom - kBarTop}, p.unlit);
-    column(dl, p, kBarLeft, levels[0]);
-    column(dl, p, kBarLeft + kSideW, levels[1]);
-}
-
-void readout(DrawList& dl, const tk::Palette& p, float centreY, float db)
-{
-    char text[16];
-    if (db <= kFloorDb)
-        std::snprintf(text, sizeof text, "-inf");
-    else
-        std::snprintf(text, sizeof text, "%.1f", static_cast<double>(db));
-    dl.text(kReadoutRight, centreY, Align::Right, TextStyleId::ValueS, db >= kWarnDb ? zoneColour(p, db) : p.text, text);
-}
-
-// The last 2.5 seconds, oldest on the left, mirrored on the centre line: each column of one pixel rises with L's
-// loudest sample and falls with R's, so silence is a line. Red where a side reaches -1 dBFS.
-void lane(DrawList& dl, const tk::Palette& p, const Wave& wave)
-{
-    dl.fill({kWaveLeft, kLaneTop, kWaveRight - kWaveLeft, kLaneH}, p.unlit);
-    const float mid = kLaneTop + kLaneH * 0.5f, half = kLaneH * 0.5f;
-    for (int i = 0; i < kWaveShown; ++i)
-    {
-        const auto at = static_cast<std::size_t>((wave.next + kWaveColumns - kWaveShown + i) % kWaveColumns);
-        float peak[2];
-        for (std::size_t ch = 0; ch < 2; ++ch)
-        {
-            const auto& c = wave.columns[ch][at];
-            peak[ch] = std::min(1.0f, std::max(std::fabs(c.hi), std::fabs(c.lo)));
-        }
-        const float x = kWaveLeft + static_cast<float>(i) * kColumnW;
-        const float up = std::max(peak[0] * half, kColumnW * 0.5f), down = std::max(peak[1] * half, kColumnW * 0.5f);
-        dl.fill({x, mid - up, kColumnW, up}, peak[0] >= kClipLinear ? p.danger : p.text);
-        dl.fill({x, mid, kColumnW, down}, peak[1] >= kClipLinear ? p.danger : p.text);
-    }
+    const Column m {top, kContentBottom};
+    dl.fill({kMeterLeft, m.top, 2 * kSideW, m.bottom - m.top}, view.lineIn ? p.unlit : withAlpha(p.warn, 0.4f));
+    side(dl, p, m, kMeterLeft, view.lineInLevel[0]);
+    side(dl, p, m, kMeterLeft + kSideW, view.lineInLevel[1]);
 }
 
 // The system meter in the header's corner: small bars, each with a short label. The bar is grey and its line white
@@ -314,34 +281,6 @@ void decks(DrawList& dl, const HomeView& view, const UiContext& ctx)
 }
 
 
-void lineIn(DrawList& dl, const HomeView& view, const tk::Palette& p)
-{
-    dl.fill({kLeft, kRuleY, kRight - kLeft, static_cast<float>(tk::borderHairline)}, p.line);
-    dl.text(kLeft, kCaptionY, Align::Left, TextStyleId::Label, p.muted, "LINE IN");
-    if (! view.lineIn)
-    {
-        dl.text(kWaveLeft, kLaneTop + kLaneH * 0.5f, Align::Left, TextStyleId::Label, p.warn,
-                "NO LINE IN: THE AUDIO INPUT DID NOT OPEN");
-        return;
-    }
-    dl.text(kWaveRight, kCaptionY, Align::Right, TextStyleId::Caption, p.muted, "LAST 2.5 S");
-    dl.text(kReadoutRight, kCaptionY, Align::Right, TextStyleId::Caption, p.muted, "DBFS");
-    const float mid = kLaneTop + kLaneH * 0.5f;
-    dl.text(kLeft, mid - kLaneH * 0.25f, Align::Left, TextStyleId::Label, p.muted, "L");
-    dl.text(kLeft, mid + kLaneH * 0.25f, Align::Left, TextStyleId::Label, p.muted, "R");
-    lane(dl, p, view.wave);
-    bar(dl, p, view.lineInLevel);
-    readout(dl, p, mid, std::max(view.lineInLevel[0].peakDb, view.lineInLevel[1].peakDb));
-    const float tickLeft = kBarRight + tk::space[1];
-    for (const float mark : kScaleMarks)
-    {
-        const float y = yOf(mark);
-        dl.fill({tickLeft, y - 0.5f, static_cast<float>(tk::space[2]), 1}, p.lineStrong);
-        char text[8];
-        std::snprintf(text, sizeof text, "%d", static_cast<int>(mark));
-        dl.text(tickLeft + tk::space[2] + tk::space[1], y, Align::Left, TextStyleId::Caption, p.muted, text);
-    }
-}
 // The encoder strip: each knob's name and value over it, when it does something on the page.
 void encoders(DrawList& dl, const HomeView& view, const tk::Palette& p)
 {
@@ -454,8 +393,8 @@ std::string fitted(const UiContext& ctx, TextStyleId style, const std::string& t
     return fits == 0 ? std::string("...") : text.substr(0, cuts[fits]) + "...";
 }
 
-// The input deck and its track, as the drive it is on names it. The note for the DJ at the right.
-void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx)
+// The input deck and its track, as the drive it is on names it, centred on `y`. The note for the DJ at the right.
+void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y)
 {
     using T = LinkView::Title;
     const auto& p = ctx.palette;
@@ -463,7 +402,7 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx)
     float right = kRight;
     if (! view.note.empty())
     {
-        dl.text(kRight, kTitleY, Align::Right, TextStyleId::Caption, p.warn, view.note);
+        dl.text(kRight, y, Align::Right, TextStyleId::Caption, p.warn, view.note);
         right -= ctx.measure(TextStyleId::Caption, view.note) + tk::space[5];
     }
     char text[64];
@@ -471,7 +410,7 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx)
         std::snprintf(text, sizeof text, "NO INPUT DECK");
     else
         std::snprintf(text, sizeof text, "DECK %d", link.followed);
-    dl.text(kLeft, kTitleY, Align::Left, TextStyleId::Caption, p.muted, text);
+    dl.text(kLeft, y, Align::Left, TextStyleId::Caption, p.muted, text);
     const float x = kLeft + ctx.measure(TextStyleId::Caption, "DECK 0") + tk::space[4];
     if (link.followed == 0)
         return;
@@ -479,11 +418,11 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx)
     {
         const std::string title = fitted(ctx, TextStyleId::Label, link.title.empty() ? "UNTITLED" : link.title,
                                          (right - x) * (link.artist.empty() ? 1.0f : 0.65f));
-        dl.text(x, kTitleY, Align::Left, TextStyleId::Label, p.text, title);
+        dl.text(x, y, Align::Left, TextStyleId::Label, p.text, title);
         if (link.artist.empty())
             return;
         const float ax = x + ctx.measure(TextStyleId::Label, title) + tk::space[4];
-        dl.text(ax, kTitleY, Align::Left, TextStyleId::Label, p.muted, fitted(ctx, TextStyleId::Label, link.artist, right - ax));
+        dl.text(ax, y, Align::Left, TextStyleId::Label, p.muted, fitted(ctx, TextStyleId::Label, link.artist, right - ax));
         return;
     }
     static constexpr const char* kSlots[] = {"", "", "SD", "USB"};
@@ -495,97 +434,336 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx)
     else
         std::snprintf(text, sizeof text, "TRACK %u ON DECK %d %s", static_cast<unsigned>(link.trackId),
                       link.trackSource, slot);
-    dl.text(x, kTitleY, Align::Left, TextStyleId::Label, p.muted, text);
+    dl.text(x, y, Align::Left, TextStyleId::Label, p.muted, text);
 }
 
-// The timeline, as Deckbench draws a deck's strip: every other bar a little lighter, the downbeats in red and the
-// beats in grey, the past dimmer, the input's waveform mirrored on its centre line, and now as a white line with a
-// marker. Under it the takes, a row each: green on air, cyan in the headphones, white while cut.
-void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx)
+// The time axis across a box: now fixed at the share of the span behind it, the beats evenly spaced.
+struct Axis
+{
+    float nowX, perBeat;
+    float x(float beats) const { return nowX + beats * perBeat; }
+};
+
+Axis axisOf(const TimelineView& t, const RectF& r)
+{
+    const float span = t.backBeats + t.aheadBeats;
+    return {std::round(r.x + r.w * t.backBeats / span), r.w / span};
+}
+
+// The bars and beats of a deck whose bar is at `phase` now, as Deckbench draws a deck's strip: every other bar a
+// little lighter, the downbeats in red and the beats in grey from the middle down, the past dimmer.
+void beatGrid(DrawList& dl, const tk::Palette& p, const TimelineView& t, const Axis& a, const RectF& r, float phase)
+{
+    const float right = r.x + r.w;
+    float bar = -phase - 4.0f * std::ceil((t.backBeats - phase) / 4.0f);
+    for (; bar <= t.aheadBeats; bar += 4)
+    {
+        const bool lighter = static_cast<int>(std::lround((bar + phase) / 4.0f)) % 2 != 0;
+        const float x0 = std::max(a.x(bar), r.x), x1 = std::min(a.x(bar + 4), right);
+        if (lighter && x1 > x0)
+            dl.fill({x0, r.y, x1 - x0, r.h}, withAlpha(p.lineStrong, 0.18f));
+        for (int k = 0; k < 4; ++k)
+        {
+            const float x = a.x(bar + static_cast<float>(k));
+            if (x < r.x || x > right - 1)
+                continue;
+            const float dim = bar + static_cast<float>(k) < 0 ? 0.45f : 1.0f;
+            if (k == 0)
+                dl.fill({x - 1, r.y, 2, r.h}, withAlpha(p.danger, dim));
+            else
+                dl.fill({x, r.y + r.h * 0.5f, 1, r.h * 0.5f}, withAlpha(p.muted, dim));
+        }
+    }
+}
+
+// The input's loudness in the past, mirrored on the box's centre line.
+void pastWave(DrawList& dl, const tk::Palette& p, const TimelineView& t, const Axis& a, const RectF& r)
+{
+    const float mid = r.y + r.h * 0.5f, half = r.h * 0.5f * 0.9f;
+    const std::uint32_t ink = withAlpha(p.text, 0.7f);
+    const int shown = static_cast<int>(a.nowX - r.x);
+    for (int px = 0; px < shown; ++px)
+    {
+        const int at = static_cast<int>(static_cast<float>(px) * static_cast<float>(t.widthPx) / r.w);
+        if (at >= t.nowPx)
+            break;
+        const float h = std::max(t.past[static_cast<std::size_t>(at)] * half, 0.5f);
+        dl.fill({r.x + static_cast<float>(px), mid - h, 1, 2 * h}, ink);
+    }
+}
+
+void playhead(DrawList& dl, const tk::Palette& p, const Axis& a, float top, float bottom)
+{
+    dl.fill({a.nowX - 1, top, 2, bottom - top}, p.text);
+    dl.fill({a.nowX - 4, top, 8, 3}, p.text);
+}
+
+// A take's waveform over a box: each pixel the part of the round it plays there.
+void takeWave(DrawList& dl, const TakeCell& cell, const RectF& r, float roundFrom, float pixelsPerRound,
+              std::uint32_t colour)
+{
+    const float round = std::max(pixelsPerRound, 1.0f);
+    for (float x = r.x; x < r.x + r.w; x += 1)
+    {
+        float at = std::fmod((x - roundFrom) / round, 1.0f);
+        if (at < 0)
+            at += 1;
+        const auto k = std::min(static_cast<std::size_t>(at * TakeCell::kOverview),
+                                static_cast<std::size_t>(TakeCell::kOverview - 1));
+        const float h = std::max(cell.overview[k] * (r.h * 0.5f - 1), 0.5f);
+        dl.fill({x, r.y + r.h * 0.5f - h, 1, 2 * h}, colour);
+    }
+}
+
+// The takes' clips on their rows in `rows`: green on air, cyan in the headphones, white while cut. Where a take was
+// cut is also tinted over `cutBand`, the waveform it came from.
+void clipRows(DrawList& dl, const HomeView& view, const UiContext& ctx, const Axis& a, const RectF& rows,
+              const RectF& cutBand)
 {
     const auto& p = ctx.palette;
     const auto& t = view.timeline;
-    const float span = t.backBeats + t.aheadBeats, perBeat = kTimelinePx / span;
-    const float nowX = kLeft + static_cast<float>(t.nowPx);
-    const auto xOf = [&](float beats) { return nowX + beats * perBeat; };
-    dl.fill({kLeft, kTimeTop, kTimelinePx, kTimeBottom - kTimeTop}, p.unlit);
-
-    if (t.beats)
-    {
-        // The bars: the first downbeat at or before the left edge, then every 4 beats.
-        float bar = -t.phase - 4.0f * std::ceil((t.backBeats - t.phase) / 4.0f);
-        for (; bar <= t.aheadBeats; bar += 4)
-        {
-            const bool lighter = static_cast<int>(std::lround((bar + t.phase) / 4.0f)) % 2 != 0;
-            const float x0 = std::max(xOf(bar), kLeft), x1 = std::min(xOf(bar + 4), kRight);
-            if (lighter && x1 > x0)
-                dl.fill({x0, kTimeTop, x1 - x0, kTimeBottom - kTimeTop}, ::gui::theme::withOpacity(p.lineStrong, 0.18f));
-            for (int k = 0; k < 4; ++k)
-            {
-                const float x = xOf(bar + static_cast<float>(k));
-                if (x < kLeft || x > kRight - 1)
-                    continue;
-                const float dim = bar + static_cast<float>(k) < 0 ? 0.45f : 1.0f;
-                if (k == 0)
-                    dl.fill({x - 1, kTimeTop, 2, kTimeBottom - kTimeTop}, ::gui::theme::withOpacity(p.danger, dim));
-                else
-                    dl.fill({x, kTimeTop + kTimeWaveH * 0.5f, 1, kTimeWaveH * 0.5f}, ::gui::theme::withOpacity(p.muted, dim));
-            }
-        }
-    }
-
-    const float mid = kTimeTop + kTimeWaveH * 0.5f, half = kTimeWaveH * 0.5f * 0.9f;
-    const std::uint32_t ink = ::gui::theme::withOpacity(p.text, 0.7f);
-    for (int px = 0; px < t.nowPx; ++px)
-    {
-        const float h = std::max(t.past[static_cast<std::size_t>(px)] * half, 0.5f);
-        dl.fill({kLeft + static_cast<float>(px), mid - h, 1, 2 * h}, ink);
-    }
-
+    constexpr float kGap = 1;
+    const float rowH = (rows.h - (kTimelineRows - 1) * kGap) / kTimelineRows;
     using K = TimelineView::Clip::Kind;
     for (int i = 0; i < t.clipCount; ++i)
     {
         const auto& c = t.clips[static_cast<std::size_t>(i)];
-        const float x0 = std::max(xOf(c.from), kLeft), x1 = std::min(xOf(c.to), kRight);
+        const float x0 = std::max(a.x(c.from), rows.x), x1 = std::min(a.x(c.to), rows.x + rows.w);
         if (x1 - x0 < 1)
             continue;
-        const float y = kClipTop + static_cast<float>(c.row) * (kClipH + kClipGap);
+        const float y = rows.y + static_cast<float>(c.row) * (rowH + kGap);
         const std::uint32_t colour = c.kind == K::Plays || c.kind == K::Cut ? (c.onMain ? p.on : p.cue) : p.text;
         switch (c.kind)
         {
-        case K::Cut: // where it was cut: its outline, over the waveform it came from
-            dl.stroke({x0, y, x1 - x0, kClipH}, ::gui::theme::withOpacity(colour, 0.7f), 1);
-            dl.fill({x0, kTimeTop, x1 - x0, kTimeWaveH}, ::gui::theme::withOpacity(colour, 0.12f));
+        case K::Cut:
+            dl.stroke({x0, y, x1 - x0, rowH}, withAlpha(colour, 0.7f), 1);
+            if (cutBand.h > 0)
+                dl.fill({x0, cutBand.y, x1 - x0, cutBand.h}, withAlpha(colour, 0.12f));
             break;
-        case K::Recording: dl.fill({x0, y, x1 - x0, kClipH}, p.text); break;
-        case K::Coming: dl.stroke({x0, y, x1 - x0, kClipH}, p.text, 1); break;
+        case K::Recording: dl.fill({x0, y, x1 - x0, rowH}, p.text); break;
+        case K::Coming: dl.stroke({x0, y, x1 - x0, rowH}, p.text, 1); break;
         case K::Plays:
         {
             const float alpha = c.silent ? 0.35f : 1.0f;
-            dl.fill({x0, y, x1 - x0, kClipH}, ::gui::theme::withOpacity(colour, 0.22f * alpha));
-            // Its waveform: each pixel the part of the round it plays there, and a mark where each round starts
-            const auto* overview = &view.takes.cells[static_cast<std::size_t>(c.pad - 1)].overview;
             const float round = std::max(c.roundBeats, 0.25f);
-            for (float x = x0; x < x1; x += 1)
-            {
-                float at = std::fmod(((x - nowX) / perBeat - c.roundStart) / round, 1.0f);
-                if (at < 0)
-                    at += 1;
-                const auto k = std::min(static_cast<std::size_t>(at * TakeCell::kOverview),
-                                        static_cast<std::size_t>(TakeCell::kOverview - 1));
-                const float h = std::max((*overview)[k] * (kClipH * 0.5f - 1), 0.5f);
-                dl.fill({x, y + kClipH * 0.5f - h, 1, 2 * h}, ::gui::theme::withOpacity(colour, alpha));
-            }
-            for (float b = c.roundStart; xOf(b) < x1; b += round)
-                if (xOf(b) >= x0)
-                    dl.fill({xOf(b), y, 1, kClipH}, ::gui::theme::withOpacity(colour, alpha));
+            dl.fill({x0, y, x1 - x0, rowH}, withAlpha(colour, 0.22f * alpha));
+            takeWave(dl, view.takes.cells[static_cast<std::size_t>(c.pad - 1)], {x0, y, x1 - x0, rowH},
+                     a.x(c.roundStart), round * a.perBeat, withAlpha(colour, alpha));
+            for (float b = c.roundStart; a.x(b) < x1; b += round) // where each round starts
+                if (a.x(b) >= x0)
+                    dl.fill({a.x(b), y, 1, rowH}, withAlpha(colour, alpha));
             break;
         }
         }
     }
+}
 
-    dl.fill({nowX - 1, kTimeTop, 2, kTimeBottom - kTimeTop}, p.text);
-    dl.fill({nowX - 4, kTimeTop, 8, 3}, p.text);
+// A: one big timeline. The input's waveform over the master's bars, the takes' rows under it.
+void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
+{
+    const auto& p = ctx.palette;
+    const auto& t = view.timeline;
+    const Axis a = axisOf(t, r);
+    const float rowsH = std::clamp(r.h * 0.3f, 33.0f, 72.0f);
+    const RectF wave {r.x, r.y, r.w, r.h - rowsH - 3}, rows {r.x, r.y + r.h - rowsH, r.w, rowsH};
+    dl.fill(r, p.unlit);
+    if (t.beats)
+        beatGrid(dl, p, t, a, r, t.phase);
+    pastWave(dl, p, t, a, wave);
+    clipRows(dl, view, ctx, a, rows, wave);
+    playhead(dl, p, a, r.y, r.y + r.h);
+}
+
+// B: a lane for each deck on the link, its own bars on the master's time, then rephrase's takes in a lane of their
+// own. The input deck's lane holds LINE IN's waveform. The decks' own waveforms are not read yet.
+void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
+{
+    const auto& p = ctx.palette;
+    const auto& t = view.timeline;
+    const Axis a = axisOf(t, r);
+    constexpr float kGap = 4, kLabelH = 14;
+    const float takesH = std::clamp(r.h * 0.26f, 52.0f, 90.0f);
+    const float decksH = r.h - takesH - kGap;
+    const int n = t.laneCount;
+    const float laneH = n == 0 ? 0 : std::min(90.0f, (decksH - static_cast<float>(n - 1) * kGap) / static_cast<float>(n));
+    if (n == 0)
+        dl.text(r.x + r.w * 0.5f, r.y + decksH * 0.5f, Align::Centre, TextStyleId::Label, p.muted, "NO DECKS ON THE LINK");
+    char text[48];
+    for (int i = 0; i < n; ++i)
+    {
+        const auto& l = t.lanes[static_cast<std::size_t>(i)];
+        const auto& d = view.link.decks[static_cast<std::size_t>(l.number - 1)];
+        const RectF lane {r.x, r.y + static_cast<float>(i) * (laneH + kGap), r.w, laneH};
+        dl.fill(lane, p.unlit);
+        if (l.beats)
+            beatGrid(dl, p, t, a, {lane.x, lane.y + kLabelH, lane.w, lane.h - kLabelH}, l.phase);
+        if (l.input)
+        {
+            pastWave(dl, p, t, a, {lane.x, lane.y + kLabelH, lane.w, lane.h - kLabelH});
+            dl.stroke(lane, p.accent, static_cast<float>(tk::borderHairline));
+        }
+        if (d.tempo > 0)
+            std::snprintf(text, sizeof text, "%d  %s  %.1f", l.number, d.model.data(), d.tempo);
+        else
+            std::snprintf(text, sizeof text, "%d  %s", l.number, d.model.data());
+        dl.text(lane.x + 4, lane.y + kLabelH * 0.5f + 1, Align::Left, TextStyleId::Caption, d.playing ? p.text : p.muted,
+                text);
+        float tagRight = lane.x + lane.w - 4;
+        if (l.input)
+        {
+            dl.text(tagRight, lane.y + kLabelH * 0.5f + 1, Align::Right, TextStyleId::Caption, p.accent,
+                    view.link.autoPick ? "INPUT AUTO" : "INPUT");
+            tagRight -= ctx.measure(TextStyleId::Caption, view.link.autoPick ? "INPUT AUTO" : "INPUT") + tk::space[3];
+        }
+        if (d.master)
+            dl.text(tagRight, lane.y + kLabelH * 0.5f + 1, Align::Right, TextStyleId::Caption, p.master, "MASTER");
+        if (d.onAir)
+            dl.fill({lane.x + 1, lane.y + lane.h - 2, lane.w - 2, 2}, p.on);
+    }
+    const RectF takes {r.x, r.y + r.h - takesH, r.w, takesH};
+    dl.fill(takes, p.unlit);
+    if (t.beats)
+        beatGrid(dl, p, t, a, {takes.x, takes.y + kLabelH, takes.w, takes.h - kLabelH}, t.phase);
+    dl.text(takes.x + 4, takes.y + kLabelH * 0.5f + 1, Align::Left, TextStyleId::Caption, p.text, "REPHRASE");
+    clipRows(dl, view, ctx, a, {takes.x, takes.y + kLabelH, takes.w, takes.h - kLabelH - 2}, {});
+    playhead(dl, p, a, r.y, r.y + r.h);
+}
+
+// C: a thin strip of the master's bars over the big pads.
+void barStrip(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
+{
+    const auto& p = ctx.palette;
+    const auto& t = view.timeline;
+    const Axis a = axisOf(t, r);
+    dl.fill(r, p.unlit);
+    if (t.beats)
+        beatGrid(dl, p, t, a, r, t.phase);
+    playhead(dl, p, a, r.y, r.y + r.h);
+}
+
+// C: the pads as they lie, big, each with its take's waveform, its length and its state.
+void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
+{
+    using S = TakeCell::State;
+    const auto& p = ctx.palette;
+    constexpr float kGap = 6;
+    const float w = (r.w - 3 * kGap) / 4, h = (r.h - 3 * kGap) / 4;
+    const bool blinkFast = ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs);
+    char text[48];
+    for (int i = 0; i < 16; ++i)
+    {
+        const auto& c = view.takes.cells[static_cast<std::size_t>(i)];
+        const RectF cell {std::round(r.x + static_cast<float>(i % 4) * (w + kGap)),
+                          std::round(r.y + static_cast<float>(3 - i / 4) * (h + kGap)), std::round(w), std::round(h)};
+        const std::uint32_t colour = c.state == S::Playing ? (c.onMain ? p.on : p.cue) : p.text;
+        const float top = cell.y + 11, bottom = cell.y + cell.h - 10;
+        std::string_view state;
+        switch (c.state)
+        {
+        case S::Empty: dl.stroke(cell, p.line, static_cast<float>(tk::borderHairline)); break;
+        case S::Armed:
+            dl.stroke(cell, ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkSlowMs) ? p.text : p.line,
+                      static_cast<float>(tk::borderFocus));
+            if (c.waiting)
+                state = "WAITS FOR BEATS";
+            else
+            {
+                std::snprintf(text, sizeof text, "REC IN %.1f", static_cast<double>(c.waitBeats));
+                state = text;
+            }
+            break;
+        case S::Recording:
+            dl.fill(cell, p.surface);
+            dl.stroke(cell, p.text, static_cast<float>(tk::borderFocus));
+            dl.fill({cell.x, cell.y + cell.h - 4, cell.w * std::clamp(c.progress, 0.0f, 1.0f), 4}, p.text);
+            std::snprintf(text, sizeof text, "REC %.1f / %d", static_cast<double>(c.progress * static_cast<float>(c.beats)),
+                          c.beats);
+            state = text;
+            break;
+        case S::Playing:
+        {
+            dl.fill(cell, withAlpha(colour, 0.12f));
+            dl.stroke(cell, c.pending && blinkFast ? (c.onMain ? p.cue : p.on) : colour,
+                      static_cast<float>(tk::borderFocus));
+            const RectF band {cell.x + 4, top + 8, cell.w - 8, bottom - top - 16};
+            takeWave(dl, c, band, band.x, band.w, withAlpha(colour, 0.8f));
+            if (c.launchBeats < 0)
+                dl.fill({band.x + band.w * std::clamp(c.progress, 0.0f, 1.0f) - 1, band.y, 2, band.h}, p.text);
+            if (c.launchBeats >= 0)
+            {
+                std::snprintf(text, sizeof text, "LAUNCH IN %.1f", static_cast<double>(c.launchBeats));
+                state = text;
+            }
+            else if (c.pending)
+                state = c.onMain ? "OFF AT THE BAR" : "ON AIR AT ITS LINE";
+            else
+                state = c.onMain ? "ON AIR" : "CUED";
+            break;
+        }
+        }
+        char number[8];
+        std::snprintf(number, sizeof number, "%d", i + 1);
+        dl.text(cell.x + 6, top, Align::Left, TextStyleId::Label, c.state == S::Empty ? p.muted : colour, number);
+        if (c.state == S::Empty)
+            continue;
+        if (c.beats > 0)
+        {
+            char beats[24];
+            std::snprintf(beats, sizeof beats, "%d BEATS", c.beats);
+            dl.text(cell.x + cell.w - 6, top, Align::Right, TextStyleId::Caption, colour, beats);
+        }
+        dl.text(cell.x + 6, bottom, Align::Left, TextStyleId::Caption, colour, state);
+        if (c.tempoOff)
+            dl.text(cell.x + cell.w - 6, bottom, Align::Right, TextStyleId::Caption, p.warn, "TEMPO");
+    }
+}
+
+// rephrase's transport, large, over the miniature pads in A and B: PLAYING, STOPPED or the beats until it plays, and
+// the master's tempo.
+void transportBox(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
+{
+    using State = TransportView::State;
+    const auto& p = ctx.palette;
+    char text[32];
+    const float y = r.y + 18;
+    switch (view.transport.state)
+    {
+    case State::Playing: dl.text(r.x, y, Align::Left, TextStyleId::Title, p.on, "PLAYING"); break;
+    case State::Stopped: dl.text(r.x, y, Align::Left, TextStyleId::Title, p.muted, "STOPPED"); break;
+    case State::Starting:
+        std::snprintf(text, sizeof text, "IN %.1f", static_cast<double>(std::max(view.transport.startBeats, 0.0f)));
+        dl.text(r.x, y, Align::Left, TextStyleId::Title, ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs) ? p.text : p.muted,
+                text);
+        break;
+    }
+    int master = 0;
+    for (int n = 1; n <= 4; ++n)
+        if (view.link.decks[static_cast<std::size_t>(n - 1)].master)
+            master = n;
+    if (master != 0 && view.link.decks[static_cast<std::size_t>(master - 1)].tempo > 0)
+        std::snprintf(text, sizeof text, "MASTER %d  %.1f BPM", master, view.link.decks[static_cast<std::size_t>(master - 1)].tempo);
+    else
+        std::snprintf(text, sizeof text, "NO MASTER");
+    dl.text(r.x, y + 34, Align::Left, TextStyleId::Caption, master != 0 ? p.master : p.muted, text);
+    dl.text(r.x + r.w, y + 34, Align::Right, TextStyleId::Caption, p.sync, "SYNC");
+}
+
+// The layout selector at the right of the encoder strip: A, B, C, the one in use filled.
+void layoutSelector(DrawList& dl, const HomeView& view, const UiContext& ctx)
+{
+    const auto& p = ctx.palette;
+    for (int i = 0; i < kLayouts; ++i)
+    {
+        const RectF box {kLayoutBoxX + static_cast<float>(i) * (kLayoutBoxSize + kLayoutBoxGap), kLayoutBoxY,
+                         kLayoutBoxSize, kLayoutBoxSize};
+        const bool on = static_cast<int>(view.layout) == i;
+        if (on)
+            dl.fill(box, p.accent);
+        else
+            dl.stroke(box, p.line, static_cast<float>(tk::borderHairline));
+        dl.text(box.x + box.w * 0.5f, box.y + box.h * 0.5f, Align::Centre, TextStyleId::Caption, on ? p.onAccent : p.muted,
+                kLayoutNames[i]);
+    }
 }
 } // namespace
 
@@ -606,13 +784,34 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
     (void) systemMeter(&dl, view.system, kRight - meterW, ctx);
     dl.fill({kLeft, kHeaderRuleY, kRight - kLeft, static_cast<float>(tk::borderHairline)}, p.line);
 
-    decks(dl, view, ctx);
-    titleRow(dl, view, ctx);
-    timeline(dl, view, ctx);
-    lineIn(dl, view, p);
-    takes(dl, view.takes, ctx);
+    switch (view.layout)
+    {
+    case Layout::Timeline:
+        decks(dl, view, ctx);
+        titleRow(dl, view, ctx, kBelowTiles + 5);
+        inputMeter(dl, view, p, kBelowTiles + 20);
+        timeline(dl, view, ctx, {kContentLeft, kBelowTiles + 20, kContentRight - kContentLeft, kContentBottom - kBelowTiles - 20});
+        transportBox(dl, view, ctx, {kTakesLeft, kBelowTiles + 20, kRight - kTakesLeft, kCaptionY - kBelowTiles - 36});
+        takes(dl, view.takes, ctx);
+        break;
+    case Layout::Lanes:
+        titleRow(dl, view, ctx, kLanesTop + 10);
+        inputMeter(dl, view, p, kLanesTop + 26);
+        lanes(dl, view, ctx, {kContentLeft, kLanesTop + 26, kContentRight - kContentLeft, kContentBottom - kLanesTop - 26});
+        transportBox(dl, view, ctx, {kTakesLeft, kLanesTop + 26, kRight - kTakesLeft, kCaptionY - kLanesTop - 42});
+        takes(dl, view.takes, ctx);
+        break;
+    case Layout::Pads:
+        decks(dl, view, ctx);
+        titleRow(dl, view, ctx, kBelowTiles + 5);
+        inputMeter(dl, view, p, kBelowTiles + 18);
+        barStrip(dl, view, ctx, {kContentLeft, kBelowTiles + 18, kRight - kContentLeft, 12});
+        bigPads(dl, view, ctx, {kContentLeft, kBelowTiles + 36, kRight - kContentLeft, kContentBottom - kBelowTiles - 36});
+        break;
+    }
 
     dl.fill({kLeft, kFooterRuleY, kRight - kLeft, static_cast<float>(tk::borderHairline)}, p.line);
     encoders(dl, view, p);
+    layoutSelector(dl, view, ctx);
 }
 } // namespace gui::home

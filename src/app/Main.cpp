@@ -29,6 +29,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cerrno>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -291,6 +292,15 @@ int run(hal::PlatformSettings settings)
     homeSettings.offsetMs = static_cast<int>(std::lround(getNumber(settings, "take_offset_ms", 0)));
     homeSettings.timelineBackBars =
         static_cast<int>(getNumber(settings, "timeline_back", homeSettings.timelineBackBars));
+    // The layout: the one last picked, kept in the config folder, else home_layout from the settings
+    const std::string layoutFile = paths.config.empty() ? std::string {} : paths.config + "/layout.conf";
+    {
+        hal::PlatformSettings kept;
+        if (! layoutFile.empty())
+            (void) mergeConfigFile(layoutFile, kept);
+        const std::string name = get(kept, "home_layout", get(settings, "home_layout", "A"));
+        homeSettings.layout = name == "B" || name == "b" ? 1 : name == "C" || name == "c" ? 2 : 0;
+    }
     homeSettings.timelineAheadBars =
         static_cast<int>(getNumber(settings, "timeline_ahead", homeSettings.timelineAheadBars));
     Home home(engine, link.get(), homeSettings);
@@ -355,7 +365,16 @@ int run(hal::PlatformSettings settings)
                     home.control(e, now);
         if (auto* touch = platform.touch())
             for (hal::TouchEvent t; touch->pop(t);)
-                (void) t; // the home screen takes no touch yet
+                if (t.kind == hal::TouchEvent::Kind::Down)
+                    home.touch(t.x, t.y);
+        if (const int layout = home.takeLayoutChange(); layout >= 0 && ! layoutFile.empty())
+            if (std::FILE* f = std::fopen((layoutFile + ".new").c_str(), "w"))
+            {
+                std::fprintf(f, "home_layout=%s\n", gui::home::kLayoutNames[layout]);
+                const bool written = std::fclose(f) == 0;
+                if (! written || std::rename((layoutFile + ".new").c_str(), layoutFile.c_str()) != 0)
+                    APP_LOG_WARN("app", "LAYOUT not kept: %s", std::strerror(errno));
+            }
         if (midi)
         {
             if (now - lastMidiScan >= 1000.0) // MIDI hot-plug

@@ -116,6 +116,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) :
     t.gridBeats = step(kGrids, defaults.gridBeats, 0);
     t.offsetMs = std::clamp(defaults.offsetMs, -kMaxOffsetMs, kMaxOffsetMs);
     backBars_ = std::clamp(defaults.timelineBackBars, 1, 16);
+    view_.layout = static_cast<gui::home::Layout>(std::clamp(defaults.layout, 0, gui::home::kLayouts - 1));
     aheadBars_ = std::clamp(defaults.timelineAheadBars, 1, 16);
     sendSettings();
 }
@@ -130,6 +131,9 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         quit_ = true;
     else if (e.control == hal::Control::Selector && e.kind == K::Turn && link_ != nullptr)
         pick(e.value);
+    else if ((e.control == hal::Control::Bar1 || e.control == hal::Control::Bar2 || e.control == hal::Control::Bar3) &&
+             e.kind == K::Press)
+        setLayout(static_cast<int>(e.control) - static_cast<int>(hal::Control::Bar1));
     else if ((e.control == hal::Control::Play || e.control == hal::Control::Stop) && e.kind == K::Press)
     {
         engine::TakeCommand c;
@@ -406,6 +410,22 @@ void Home::readLink(double nowMs)
     v.loopFirst = p.loopFirst;
 
     beats_ = beatsOf(p, v.followed, nowMs);
+    for (int n = 1; n <= 4; ++n) // the lanes of layout B
+    {
+        const auto& d = s.link.players[static_cast<std::size_t>(n)];
+        auto& c = deckClocks_[static_cast<std::size_t>(n - 1)];
+        c = {};
+        if (! d.present)
+            continue;
+        const auto b = beatsOf(d, n, nowMs);
+        c.number = n;
+        c.clock = {b.valid, b.beatMs, b.barBeat, b.bpm};
+        c.master = d.master;
+        c.input = n == v.followed;
+        c.playing = d.playing;
+        c.onAir = d.onAir;
+        c.model = d.name;
+    }
     masterBeats_ = beatsOf(s.link.players[static_cast<std::size_t>(master)], master, nowMs);
 }
 
@@ -474,6 +494,22 @@ void Home::event(const engine::TakeEvent& e)
         APP_LOG_INFO("takes", "TAKE %d %s (%.0f)", pad, eventName(e.kind), e.value);
         break;
     }
+}
+
+// A touch on the screen: the layout selector.
+void Home::touch(int x, int y)
+{
+    if (const int at = gui::home::layoutAt(x, y); at >= 0)
+        setLayout(at);
+}
+
+void Home::setLayout(int index)
+{
+    if (index < 0 || index >= gui::home::kLayouts || index == static_cast<int>(view_.layout))
+        return;
+    view_.layout = static_cast<gui::home::Layout>(index);
+    layoutChanged_ = true;
+    APP_LOG_INFO("app", "LAYOUT %s", gui::home::kLayoutNames[index]);
 }
 
 void Home::readTakes(double nowMs)
@@ -608,6 +644,10 @@ void Home::lamps(surface::LampFrame& f) const
     using T = gui::home::TransportView::State;
     const auto t = view_.transport.state;
     f[hal::Control::Play] = {t == T::Playing ? M::On : t == T::Starting ? M::BlinkFast : M::Off, lc::white};
+    const int layout = static_cast<int>(view_.layout);
+    f[hal::Control::Bar1] = {layout == 0 ? M::On : M::Off, lc::white};
+    f[hal::Control::Bar2] = {layout == 1 ? M::On : M::Off, lc::white};
+    f[hal::Control::Bar3] = {layout == 2 ? M::On : M::Off, lc::white};
 }
 
 void Home::frame(double nowMs)
@@ -638,6 +678,8 @@ void Home::frame(double nowMs)
     TimelineInput in;
     in.nowMs = nowMs;
     in.master = {masterBeats_.valid, masterBeats_.beatMs, masterBeats_.barBeat, masterBeats_.bpm};
+    in.decks = deckClocks_;
+    in.widthPx = gui::home::kLayoutWidth[static_cast<std::size_t>(view_.layout)];
     in.backBars = backBars_;
     in.aheadBars = aheadBars_;
     in.history = &history_;

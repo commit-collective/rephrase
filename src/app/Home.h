@@ -14,6 +14,8 @@
 //   PLAY             launch the takes on air from their top on the master's next bar (at once without its beats),
 //                    always synced, never MASTER. Again: stop at once
 //   STOP             stop: takes on air are silent, cued takes still play in the headphones
+//   BAR 1 to 3       the layout: A one big timeline, B a lane for each deck, C big pads. So does a touch on the
+//                    A B C boxes at the bottom right. The last one is remembered
 //   SHIFT + BACK     quit to the boot menu. POWER (handled by Main) is the boot menu's standby
 //
 // Pad lamps: off empty, white blinking armed, red recording, cyan in the headphones, green on air. A change waiting
@@ -51,6 +53,7 @@ struct HomeSettings
     int gridBeats = 4;
     int offsetMs = 0;
     int timelineBackBars = 4, timelineAheadBars = 4; // the timeline's span around now
+    int layout = 0; // A, B or C (gui::home::Layout)
 };
 
 class Home
@@ -65,6 +68,9 @@ public:
 
     const gui::home::HomeView& view() const noexcept { return view_; }
     bool quitRequested() const noexcept { return quit_; }
+    void touch(int x, int y);
+    // The layout picked since the last call, for the settings to remember. -1 when it has not changed.
+    int takeLayoutChange() { return std::exchange(layoutChanged_, false) ? static_cast<int>(view_.layout) : -1; }
     void setStatus(std::string status) { view_.status = std::move(status); }
     void notify(std::string text) { view_.note = std::move(text); }
     void setSystem(const gui::home::SystemView& s) { view_.system = s; }
@@ -89,6 +95,7 @@ private:
     void sendGrid();
     void readTakes(double nowMs);
     void readTitle();
+    void setLayout(int index);
     void overview(int slot, std::uint32_t frames);
     void event(const engine::TakeEvent& e);
     float* buffer(int slot);
@@ -128,5 +135,7 @@ private:
     std::array<CutMarks, 16> cuts_ {};           // where each take was cut, for the timeline
     PeakHistory history_;                        // LINE IN's loudness, for the timeline
     int backBars_ = 4, aheadBars_ = 4;
+    std::array<DeckClock, 4> deckClocks_ {};
+    bool layoutChanged_ = false;
 };
 } // namespace app

@@ -145,15 +145,28 @@ struct TransportView
 
 // Where rephrase stands among the decks: the master's bars across, now fixed, the input's waveform in the past, and
 // the takes as clips, where they were cut and where they play next. Places are in beats from now (app/Timeline.h).
-inline constexpr int kTimelinePx = 720; // its width on the screen
+inline constexpr int kTimelinePx = 720; // its widest on the screen
 inline constexpr int kTimelineRows = 3; // the clips' rows
 struct TimelineView
 {
     bool beats = false;       // the master's grid is known. Else the scale is 120 BPM and there are no bars
     float backBeats = 16, aheadBeats = 16;
     float phase = 0;          // now, in beats from the master's last downbeat: 0 to 4
+    int widthPx = kTimelinePx; // the width it is drawn at
     int nowPx = 0;            // where now is, from the left
     std::array<float, kTimelinePx> past {}; // the input's loudest sample on each pixel left of now, 0 to 1
+    // A lane for each deck on the link, as Deckbench draws them (layout B): its own beats on the master's.
+    struct Lane
+    {
+        int number = 0;
+        bool beats = false;    // its beats come
+        float phase = 0;       // now, in beats from its last downbeat
+        bool master = false, input = false, playing = false, onAir = false;
+        double tempo = 0;
+        std::array<char, 21> model {};
+    };
+    std::array<Lane, 4> lanes {};
+    int laneCount = 0;
     struct Clip
     {
         enum class Kind : std::uint8_t
@@ -195,8 +208,37 @@ struct SystemView
     bool xrunLately = false;        // one in the last minute
 };
 
+// The home screen's three layouts, picked on the screen or with BAR 1 to 3.
+enum class Layout : std::uint8_t
+{
+    Timeline, // A: one big timeline
+    Lanes,    // B: a lane for each deck, and one for the takes
+    Pads,     // C: big pads
+};
+inline constexpr int kLayouts = 3;
+inline constexpr const char* kLayoutNames[kLayouts] = {"A", "B", "C"};
+// The width the timeline is drawn at in each layout (app/Home fills it at that width).
+inline constexpr int kLayoutWidth[kLayouts] = {470, 470, 702};
+// The layout selector, at the right of the encoder strip: three boxes.
+inline constexpr float kLayoutBoxX = 684, kLayoutBoxY = 448, kLayoutBoxSize = 22, kLayoutBoxGap = 4;
+// The layout under a touch, or -1. A finger gets a few pixels round each box.
+inline int layoutAt(int x, int y) noexcept
+{
+    constexpr float kSlack = 4;
+    if (static_cast<float>(y) < kLayoutBoxY - kSlack || static_cast<float>(y) > kLayoutBoxY + kLayoutBoxSize + kSlack)
+        return -1;
+    for (int i = 0; i < kLayouts; ++i)
+    {
+        const float left = kLayoutBoxX + static_cast<float>(i) * (kLayoutBoxSize + kLayoutBoxGap);
+        if (static_cast<float>(x) >= left - kSlack * 0.5f && static_cast<float>(x) <= left + kLayoutBoxSize + kSlack * 0.5f)
+            return i;
+    }
+    return -1;
+}
+
 struct HomeView
 {
+    Layout layout = Layout::Timeline;
     std::string_view name, version;
     LinkView link;
     bool lineIn = false;               // the device opened LINE IN

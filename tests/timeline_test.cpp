@@ -49,6 +49,20 @@ void barsAndPast()
     CHECK(near(v.past[314], 1.0f) || near(v.past[315], 1.0f));
     CHECK(near(v.past[200], 0.1f) && near(v.past[340], 0.1f) && near(v.past[359], 0.1f));
 
+    // A lane for each deck on the link, its own bar: deck 3 had its downbeat half a second ago
+    in.decks[2].number = 3;
+    in.decks[2].clock = {true, 9500, 1, 120};
+    in.decks[2].input = true;
+    in.decks[0].number = 1; // on the link, no beats
+    app::fillTimeline(v, in);
+    CHECK(v.laneCount == 2 && v.lanes[0].number == 1 && ! v.lanes[0].beats);
+    CHECK(v.lanes[1].number == 3 && v.lanes[1].beats && v.lanes[1].input && near(v.lanes[1].phase, 1.0f));
+    // Drawn narrower, now moves with the width
+    in.widthPx = 470;
+    app::fillTimeline(v, in);
+    CHECK(v.widthPx == 470 && v.nowPx == 235);
+    in.widthPx = 720;
+
     in.backBars = 2;
     in.aheadBars = 6;
     in.master.valid = false; // the scale of 120 BPM, no bars

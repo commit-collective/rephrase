@@ -39,10 +39,21 @@ struct CutMarks
     double startMs = -1, endMs = -1;
 };
 
+// A deck on the link, for its lane.
+struct DeckClock
+{
+    int number = 0; // 0: not on the link
+    MasterClock clock;
+    bool master = false, input = false, playing = false, onAir = false;
+    std::array<char, 21> model {};
+};
+
 struct TimelineInput
 {
     double nowMs = 0;
+    int widthPx = gui::home::kTimelinePx;
     MasterClock master;
+    std::array<DeckClock, 4> decks {};
     int backBars = 4, aheadBars = 4;
     const PeakHistory* history = nullptr;
     const gui::home::TakesView* takes = nullptr;

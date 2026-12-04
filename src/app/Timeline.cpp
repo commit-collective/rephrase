@@ -37,17 +37,36 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
     v.beats = beats;
     v.backBeats = static_cast<float>(4 * std::max(in.backBars, 1));
     v.aheadBeats = static_cast<float>(4 * std::max(in.aheadBars, 1));
-    const double span = v.backBeats + v.aheadBeats, perBeat = gui::home::kTimelinePx / span;
+    v.widthPx = std::clamp(in.widthPx, 16, gui::home::kTimelinePx);
+    const double span = v.backBeats + v.aheadBeats, perBeat = v.widthPx / span;
     v.nowPx = static_cast<int>(std::lround(static_cast<double>(v.backBeats) * perBeat));
-    v.phase = 0;
-    if (beats)
+    // Where now is in a bar, from a deck's last beat, at its own tempo
+    const auto phaseOf = [&](const MasterClock& c) {
+        const double since = std::max(0.0, (in.nowMs - c.beatMs) * c.bpm / 60000.0);
+        return static_cast<float>(std::fmod(c.barBeat - 1 + since, 4.0));
+    };
+    v.phase = beats ? phaseOf(in.master) : 0.0f;
+    v.laneCount = 0;
+    for (const auto& d : in.decks)
     {
-        const double since = std::max(0.0, (in.nowMs - in.master.beatMs) / beatMs);
-        v.phase = static_cast<float>(std::fmod(in.master.barBeat - 1 + since, 4.0));
+        if (d.number == 0)
+            continue;
+        auto& l = v.lanes[static_cast<std::size_t>(v.laneCount++)];
+        l = {};
+        l.number = d.number;
+        l.beats = d.clock.valid && d.clock.bpm > 0 && d.clock.barBeat >= 1;
+        l.phase = l.beats ? phaseOf(d.clock) : 0.0f;
+        l.master = d.master;
+        l.input = d.input;
+        l.playing = d.playing;
+        l.onAir = d.onAir;
+        l.tempo = d.clock.bpm;
+        l.model = d.model;
     }
 
     // The past: each pixel the loudest of the columns it covers.
     v.past.fill(0);
+    v.nowPx = std::min(v.nowPx, v.widthPx);
     if (in.history != nullptr)
         for (int px = 0; px < v.nowPx; ++px)
         {

@@ -451,20 +451,23 @@ Axis axisOf(const TimelineView& t, const RectF& r)
 }
 
 // The bars and beats of a deck whose bar is at `phase` now, as Deckbench draws a deck's strip: every other bar a
-// little lighter, the downbeats in red and the beats in grey from the middle down, the past dimmer.
-void beatGrid(DrawList& dl, const tk::Palette& p, const TimelineView& t, const Axis& a, const RectF& r, float phase)
+// little lighter, the downbeats in red and the beats in grey from the middle down, the past dimmer. `scale` is one of
+// the deck's beats in the master's: its bars at its own tempo.
+void beatGrid(DrawList& dl, const tk::Palette& p, const TimelineView& t, const Axis& a, const RectF& r, float phase,
+              float scale = 1)
 {
     const float right = r.x + r.w;
-    float bar = -phase - 4.0f * std::ceil((t.backBeats - phase) / 4.0f);
-    for (; bar <= t.aheadBeats; bar += 4)
+    scale = std::clamp(scale, 0.25f, 4.0f);
+    float bar = -phase - 4.0f * std::ceil((t.backBeats / scale - phase) / 4.0f);
+    for (; bar <= t.aheadBeats / scale; bar += 4)
     {
         const bool lighter = static_cast<int>(std::lround((bar + phase) / 4.0f)) % 2 != 0;
-        const float x0 = std::max(a.x(bar), r.x), x1 = std::min(a.x(bar + 4), right);
+        const float x0 = std::max(a.x(bar * scale), r.x), x1 = std::min(a.x((bar + 4) * scale), right);
         if (lighter && x1 > x0)
             dl.fill({x0, r.y, x1 - x0, r.h}, withAlpha(p.lineStrong, 0.18f));
         for (int k = 0; k < 4; ++k)
         {
-            const float x = a.x(bar + static_cast<float>(k));
+            const float x = a.x((bar + static_cast<float>(k)) * scale);
             if (x < r.x || x > right - 1)
                 continue;
             const float dim = bar + static_cast<float>(k) < 0 ? 0.45f : 1.0f;
@@ -477,9 +480,30 @@ void beatGrid(DrawList& dl, const tk::Palette& p, const TimelineView& t, const A
 }
 
 // The input's loudness in the past, mirrored on the box's centre line.
-void pastWave(DrawList& dl, const tk::Palette& p, const TimelineView& t, const Axis& a, const RectF& r)
+// Which side of a box's centre line a waveform takes: both, mirrored, or one of them. Where a deck's track and LINE IN
+// share a box, the track is above the line and LINE IN below: what the deck plays over what came in.
+enum class Half : std::uint8_t
 {
-    const float mid = r.y + r.h * 0.5f, half = r.h * 0.5f * 0.9f;
+    Both,
+    Up,
+    Down,
+};
+
+void waveColumn(DrawList& dl, float x, const RectF& r, float level, Half half, std::uint32_t ink)
+{
+    const float mid = r.y + r.h * 0.5f;
+    const float h = std::max(level * r.h * 0.45f, 0.5f);
+    switch (half)
+    {
+    case Half::Both: dl.fill({x, mid - h, 1, 2 * h}, ink); break;
+    case Half::Up: dl.fill({x, mid - h, 1, h}, ink); break;
+    case Half::Down: dl.fill({x, mid, 1, h}, ink); break;
+    }
+}
+
+void pastWave(DrawList& dl, const tk::Palette& p, const TimelineView& t, const Axis& a, const RectF& r,
+              Half half = Half::Both)
+{
     const std::uint32_t ink = withAlpha(p.text, 0.7f);
     const int shown = static_cast<int>(a.nowX - r.x);
     for (int px = 0; px < shown; ++px)
@@ -487,9 +511,32 @@ void pastWave(DrawList& dl, const tk::Palette& p, const TimelineView& t, const A
         const int at = static_cast<int>(static_cast<float>(px) * static_cast<float>(t.widthPx) / r.w);
         if (at >= t.nowPx)
             break;
-        const float h = std::max(t.past[static_cast<std::size_t>(at)] * half, 0.5f);
-        dl.fill({r.x + static_cast<float>(px), mid - h, 1, 2 * h}, ink);
+        waveColumn(dl, r.x + static_cast<float>(px), r, t.past[static_cast<std::size_t>(at)], half, ink);
     }
+}
+
+// A deck's track, past and ahead, from its analysis: blue, brighter ahead of now where it is still to come.
+void trackWave(DrawList& dl, const tk::Palette& p, const TimelineView& t, const TimelineView::Lane& l, const Axis& a,
+               const RectF& r, Half half = Half::Both)
+{
+    if (! l.hasWave)
+        return;
+    const std::uint32_t past = withAlpha(p.sync, 0.45f), ahead = withAlpha(p.sync, 0.9f);
+    for (int px = 0; px < static_cast<int>(r.w); ++px)
+    {
+        const int at = std::min(static_cast<int>(static_cast<float>(px) * static_cast<float>(t.widthPx) / r.w), t.widthPx - 1);
+        const float x = r.x + static_cast<float>(px);
+        waveColumn(dl, x, r, l.wave[static_cast<std::size_t>(at)], half, x < a.nowX ? past : ahead);
+    }
+}
+
+// The input deck's lane, when it is on the link.
+const TimelineView::Lane* inputLane(const TimelineView& t)
+{
+    for (int i = 0; i < t.laneCount; ++i)
+        if (t.lanes[static_cast<std::size_t>(i)].input)
+            return &t.lanes[static_cast<std::size_t>(i)];
+    return nullptr;
 }
 
 void playhead(DrawList& dl, const tk::Palette& p, const Axis& a, float top, float bottom)
@@ -569,13 +616,18 @@ void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
     dl.fill(r, p.unlit);
     if (t.beats)
         beatGrid(dl, p, t, a, r, t.phase);
-    pastWave(dl, p, t, a, wave);
+    // The input deck's track above the centre line, LINE IN below it. LINE IN alone takes both sides
+    const auto* input = inputLane(t);
+    const bool track = input != nullptr && input->hasWave;
+    if (track)
+        trackWave(dl, p, t, *input, a, wave, Half::Up);
+    pastWave(dl, p, t, a, wave, track ? Half::Down : Half::Both);
     clipRows(dl, view, ctx, a, rows, wave);
     playhead(dl, p, a, r.y, r.y + r.h);
 }
 
 // B: a lane for each deck on the link, its own bars on the master's time, then rephrase's takes in a lane of their
-// own. The input deck's lane holds LINE IN's waveform. The decks' own waveforms are not read yet.
+// own. Each lane shows its deck's track, and the input deck's lane LINE IN under it.
 void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
 {
     const auto& p = ctx.palette;
@@ -595,11 +647,13 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF
         const auto& d = view.link.decks[static_cast<std::size_t>(l.number - 1)];
         const RectF lane {r.x, r.y + static_cast<float>(i) * (laneH + kGap), r.w, laneH};
         dl.fill(lane, p.unlit);
+        const RectF body {lane.x, lane.y + kLabelH, lane.w, lane.h - kLabelH};
         if (l.beats)
-            beatGrid(dl, p, t, a, {lane.x, lane.y + kLabelH, lane.w, lane.h - kLabelH}, l.phase);
+            beatGrid(dl, p, t, a, body, l.phase, l.beatScale);
+        trackWave(dl, p, t, l, a, body, l.input ? Half::Up : Half::Both);
         if (l.input)
         {
-            pastWave(dl, p, t, a, {lane.x, lane.y + kLabelH, lane.w, lane.h - kLabelH});
+            pastWave(dl, p, t, a, body, l.hasWave ? Half::Down : Half::Both);
             dl.stroke(lane, p.accent, static_cast<float>(tk::borderHairline));
         }
         if (d.tempo > 0)
@@ -629,7 +683,7 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF
     playhead(dl, p, a, r.y, r.y + r.h);
 }
 
-// C: a thin strip of the master's bars over the big pads.
+// C: a strip of the master's bars over the big pads, with the input deck's track and LINE IN as in A.
 void barStrip(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
 {
     const auto& p = ctx.palette;
@@ -638,6 +692,11 @@ void barStrip(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
     dl.fill(r, p.unlit);
     if (t.beats)
         beatGrid(dl, p, t, a, r, t.phase);
+    const auto* input = inputLane(t);
+    const bool track = input != nullptr && input->hasWave;
+    if (track)
+        trackWave(dl, p, t, *input, a, r, Half::Up);
+    pastWave(dl, p, t, a, r, track ? Half::Down : Half::Both);
     playhead(dl, p, a, r.y, r.y + r.h);
 }
 
@@ -805,8 +864,8 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         decks(dl, view, ctx);
         titleRow(dl, view, ctx, kBelowTiles + 5);
         inputMeter(dl, view, p, kBelowTiles + 18);
-        barStrip(dl, view, ctx, {kContentLeft, kBelowTiles + 18, kRight - kContentLeft, 12});
-        bigPads(dl, view, ctx, {kContentLeft, kBelowTiles + 36, kRight - kContentLeft, kContentBottom - kBelowTiles - 36});
+        barStrip(dl, view, ctx, {kContentLeft, kBelowTiles + 18, kRight - kContentLeft, 36});
+        bigPads(dl, view, ctx, {kContentLeft, kBelowTiles + 60, kRight - kContentLeft, kContentBottom - kBelowTiles - 60});
         break;
     }
 

@@ -61,7 +61,18 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
         l.playing = d.playing;
         l.onAir = d.onAir;
         l.tempo = d.clock.bpm;
+        l.beatScale = l.beats ? static_cast<float>(bpm / d.clock.bpm) : 1.0f;
         l.model = d.model;
+        // Its track, each pixel the loudest of what it plays there: now at its position, time at its pitch
+        l.hasWave = d.wave != nullptr && d.positionMs >= 0 && d.rate > 0;
+        if (! l.hasWave)
+            continue;
+        const double msPerPx = beatMs / perBeat * d.rate;
+        for (int px = 0; px < v.widthPx; ++px)
+        {
+            const double from = d.positionMs + (px - v.nowPx) * msPerPx;
+            l.wave[static_cast<std::size_t>(px)] = prolink::heightBetween(*d.wave, from, from + msPerPx);
+        }
     }
 
     // The past: each pixel the loudest of the columns it covers.

@@ -57,6 +57,33 @@ void barsAndPast()
     app::fillTimeline(v, in);
     CHECK(v.laneCount == 2 && v.lanes[0].number == 1 && ! v.lanes[0].beats);
     CHECK(v.lanes[1].number == 3 && v.lanes[1].beats && v.lanes[1].input && near(v.lanes[1].phase, 1.0f));
+    // Deck 3 plays at 128 against the master's 120: its beats are shorter
+    in.decks[2].clock.bpm = 128;
+    app::fillTimeline(v, in);
+    CHECK(near(v.lanes[1].beatScale, 120.0f / 128) && ! v.lanes[1].hasWave);
+    // Its track: one second loud from 2 s, it is at 1.5 s. Half a second ahead is one beat at 120
+    prolink::TrackWave w;
+    w.perSecond = 150;
+    w.heights.assign(150 * 4, 0);
+    for (int i = 300; i < 450; ++i)
+        w.heights[static_cast<std::size_t>(i)] = 31;
+    in.decks[2].wave = &w;
+    in.decks[2].positionMs = 1500;
+    app::fillTimeline(v, in);
+    {
+        const auto& l = v.lanes[1];
+        const float perBeat = 720.0f / 32;
+        const auto at = [&](float beats) { return l.wave[static_cast<std::size_t>(std::lround(static_cast<float>(v.nowPx) + beats * perBeat))]; };
+        CHECK(l.hasWave && near(at(-0.5f), 0) && near(at(1.2f), 1) && near(at(2.8f), 1) && near(at(3.3f), 0));
+        // At +6 % pitch, it comes sooner
+        in.decks[2].rate = 1.06;
+        app::fillTimeline(v, in);
+        CHECK(near(at(0.97f), 1) && near(at(2.9f), 0));
+        in.decks[2].rate = 1;
+    }
+    in.decks[2].wave = nullptr;
+    in.decks[2].clock.bpm = 120;
+
     // Drawn narrower, now moves with the width
     in.widthPx = 470;
     app::fillTimeline(v, in);

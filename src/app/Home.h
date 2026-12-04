@@ -29,6 +29,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -136,6 +137,7 @@ private:
     PeakHistory history_;                        // LINE IN's loudness, for the timeline
     int backBars_ = 4, aheadBars_ = 4;
     std::array<DeckClock, 4> deckClocks_ {};
+    std::array<std::shared_ptr<const prolink::TrackWave>, 4> waves_ {}; // what deckClocks_ points to
     bool layoutChanged_ = false;
 };
 } // namespace app

@@ -163,7 +163,11 @@ struct TimelineView
         float phase = 0;       // now, in beats from its last downbeat
         bool master = false, input = false, playing = false, onAir = false;
         double tempo = 0;
+        float beatScale = 1;   // one of its beats, in the master's beats: its bars at its own tempo
         std::array<char, 21> model {};
+        // Its track's waveform at each pixel, past and ahead, 0 to 1, when its analysis was read
+        bool hasWave = false;
+        std::array<float, kTimelinePx> wave {};
     };
     std::array<Lane, 4> lanes {};
     int laneCount = 0;

@@ -3,6 +3,7 @@
 #pragma once
 
 #include "gui/screens/home/HomeView.h"
+#include "link/Analysis.h"
 
 #include <array>
 #include <vector>
@@ -46,6 +47,10 @@ struct DeckClock
     MasterClock clock;
     bool master = false, input = false, playing = false, onAir = false;
     std::array<char, 21> model {};
+    // Its track's waveform (link/Analysis.h) and where it is in it at nowMs, in ms of the track (negative: not known).
+    // `rate` is the track's ms in a ms of time: 1 plus its pitch.
+    const prolink::TrackWave* wave = nullptr;
+    double positionMs = -1, rate = 1;
 };
 
 struct TimelineInput

@@ -410,13 +410,38 @@ void Home::readLink(double nowMs)
     v.loopFirst = p.loopFirst;
 
     beats_ = beatsOf(p, v.followed, nowMs);
+    // The decks' tracks' waveforms, read from the drives they are on
+    std::array<prolink::TrackKey, prolink::Titles::kWaves> keys {};
+    for (int n = 1; n <= 4; ++n)
+    {
+        const auto& d = s.link.players[static_cast<std::size_t>(n)];
+        if (! d.present || d.trackId == 0 || d.trackSource < 1 || d.trackSource > prolink::kMaxPlayer)
+            continue;
+        const auto& source = s.link.players[static_cast<std::size_t>(d.trackSource)];
+        if (source.present)
+            keys[static_cast<std::size_t>(n - 1)] = {source.address, d.trackSlot, d.trackId};
+    }
+    auto& titles = link_->titles();
+    titles.wantWaves(base::os::Ipv4 {s.state.address}, keys);
     for (int n = 1; n <= 4; ++n) // the lanes of layout B
     {
         const auto& d = s.link.players[static_cast<std::size_t>(n)];
         auto& c = deckClocks_[static_cast<std::size_t>(n - 1)];
+        auto& wave = waves_[static_cast<std::size_t>(n - 1)];
         c = {};
+        const auto a = titles.wave(n - 1);
+        wave = a.key == keys[static_cast<std::size_t>(n - 1)] && a.key.id != 0 ? a.wave : nullptr;
         if (! d.present)
             continue;
+        if (wave)
+        {
+            // Where it is: its last beat in the grid, and what it played since
+            const bool packet = d.beatTrack != 0;
+            const double since = d.playing ? nowMs - (packet ? d.beatMs : d.barBeatMs) : 0;
+            c.wave = wave.get();
+            c.positionMs = prolink::positionMs(*wave, packet ? d.beatTrack : d.beat, since, d.pitch);
+            c.rate = 1 + d.pitch / 100;
+        }
         const auto b = beatsOf(d, n, nowMs);
         c.number = n;
         c.clock = {b.valid, b.beatMs, b.barBeat, b.bpm};

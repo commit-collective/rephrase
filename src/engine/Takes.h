@@ -62,6 +62,7 @@ struct TakeInfo
     bool pending = false; // going to or off MAIN at its next line
     bool waiting = false; // armed, but the deck gives no beats: it does not play, or is not followed
     float launchBeats = -1; // playing: beats until it launches from its top, -1 when it does not wait to
+    float cutAgoMs = -1;    // recording or playing: how long ago its cut started
     int beats = 0;
     std::uint32_t frames = 0; // one round
     float bpm = 0;        // the tempo it was cut at

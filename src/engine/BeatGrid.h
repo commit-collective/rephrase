@@ -30,6 +30,7 @@ struct Grid
     // When the anchor's beat packet came, in ns, 0 when not known. A packet sent again keeps it, while its frame is
     // estimated again from the audio clock.
     std::int64_t packetNs = 0;
+    int deck = 0; // the player the beats come from
 
     // The beat k beats after the anchor (k may be negative). In a loop of known place the track beat wraps.
     Beat beatAt(std::int64_t k) const noexcept;

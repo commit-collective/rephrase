@@ -111,9 +111,10 @@ private:
         std::uint32_t trackBeat = 0;
         double bpm = 0;
         std::uint32_t loopBeats = 0, loopFirst = 0;
+        int deck = 0;
         bool operator== (const Beats&) const noexcept = default;
     };
-    static Beats beatsOf(const prolink::Player& p, double nowMs);
+    static Beats beatsOf(const prolink::Player& p, int number, double nowMs);
     Beats beats_, masterBeats_; // the input deck's and the master's
     struct Sent
     {

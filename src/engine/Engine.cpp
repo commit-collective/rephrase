@@ -88,6 +88,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         g.loopBeats = c.loopBeats;
         g.loopFirst = c.loopFirst;
         g.packetNs = c.beatNs;
+        g.deck = c.deck;
         if (c.kind == K::Grid)
             bank_.setGrid(g);
         else

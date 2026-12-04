@@ -145,8 +145,10 @@ struct Bench
     // The deck is the input and the master. With masterShift, the master is another deck in sync, its bars that many
     // beats later.
     int masterShift = 0;
-    void send(const engine::Grid& g)
+    int deck = 1; // the input deck
+    void send(engine::Grid g)
     {
+        g.deck = deck;
         bank.setGrid(g);
         auto m = g;
         m.anchor.barBeat = (g.anchor.barBeat - 1 + 4 - masterShift) % 4 + 1;
@@ -157,6 +159,7 @@ struct Bench
         send(g);
         auto again = g;
         again.anchor.frame += 0.4 * kFpb;
+        again.packetNs += 5000000; // in a later receive: a later time
         return again;
     }
 
@@ -500,6 +503,38 @@ void playsOnTheMastersBars()
     CHECK(near(b.phonesL[next], 1.0f, 1e-3));
 }
 
+// Sent to MAIN before its first launch, a take goes on air with it, on the master's bar.
+void onAirBeforeItsLaunch()
+{
+    Bench b;
+    b.masterShift = 2;
+    b.runUntil(10000 + 3 * 22050);
+    b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+    b.runUntil(10000 + 8.5 * 22050);
+    b.bank.toggleMain(0); // it launches at 10
+    CHECK(b.bank.info(0).onMain);
+    b.runUntil(10000 + 11.5 * 22050);
+    const auto bar = static_cast<std::size_t>(10000 + 10 * 22050);
+    CHECK(b.mainL[bar - 22050] == 0.0f && near(b.mainL[bar], 1.0f, 1e-3) && near(b.mainL[bar + 22050], 0.5f, 1e-3));
+}
+
+// Another input deck: a retro take does not reach back into what LINE IN held before.
+void retroAfterASwitch()
+{
+    Bench b;
+    b.runUntil(10000 + 9 * 22050 + 500);
+    b.deck = 2;
+    b.period();
+    b.events();
+    CHECK(! b.bank.retro(0, b.take.data(), 44100 * 20, b.ring));
+    const auto ev = b.events();
+    CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Refused && ev[0].value == 2);
+    b.runUntil(10000 + 16 * 22050 + 500);
+    CHECK(b.bank.retro(0, b.take.data(), 44100 * 20, b.ring));
+    // The engine says where it was cut: the bar from 12 to 16, which ended about 600 frames ago
+    CHECK(near(b.bank.info(0).cutAgoMs, (4 * 22050 + 628) * 1000.0 / 44100, 10));
+}
+
 // PLAY on the first beat of a bar, while the downbeat's packet comes again with its frame estimated anew: it waits
 // for the next bar all the same.
 void playWaitsForTheNextBar()
@@ -598,6 +633,8 @@ int main()
     transport();
     playWaitsForTheNextBar();
     playsOnTheMastersBars();
+    onAirBeforeItsLaunch();
+    retroAfterASwitch();
     staysThroughBadPackets();
     for (const int period : {64, 256})
         for (const bool retroTake : {false, true})

@@ -62,6 +62,7 @@ struct TakeCommand
     std::uint32_t trackBeat = 0;
     double bpm = 0;
     std::uint32_t loopBeats = 0, loopFirst = 0;
+    int deck = 0; // the player
     // Settings.
     int lengthBeats = 4, gridBeats = 4;
     double offsetMs = 0;

@@ -135,9 +135,6 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         engine::TakeCommand c;
         c.kind = e.control == hal::Control::Play ? engine::TakeCommand::Kind::Play : engine::TakeCommand::Kind::Stop;
         (void) engine_.send(c);
-        // PLAY while playing or waiting for the bar stops, as the engine does
-        const bool stops = e.control == hal::Control::Stop || view_.transport.state != gui::home::TransportView::State::Stopped;
-        actions_.push_back({stops ? "stop" : "play", 1});
     }
     else if (hal::isPad(e.control) && e.kind == K::Press)
         pad(hal::indexOf(e.control) - 1);
@@ -276,6 +273,7 @@ void Home::sendGrid()
         c.bpm = b.bpm;
         c.loopBeats = b.loopBeats;
         c.loopFirst = b.loopFirst;
+        c.deck = b.deck;
         if (engine_.send(c))
             sent = {b, true};
     };
@@ -330,6 +328,7 @@ void Home::setInput(int number)
     if (number >= 1 && number <= 4)
         actions_.push_back({"input.select", number});
     readLink(lastFrameMs_);
+    sendGrid(); // before any take on the new deck
 }
 
 void Home::readLink(double nowMs)
@@ -406,14 +405,15 @@ void Home::readLink(double nowMs)
     v.loopBeats = p.loopBeats;
     v.loopFirst = p.loopFirst;
 
-    beats_ = beatsOf(p, nowMs);
-    masterBeats_ = beatsOf(s.link.players[static_cast<std::size_t>(master)], nowMs);
+    beats_ = beatsOf(p, v.followed, nowMs);
+    masterBeats_ = beatsOf(s.link.players[static_cast<std::size_t>(master)], master, nowMs);
 }
 
 // A player's beats count while it plays a track and the last one is recent (two beats and a little).
-Home::Beats Home::beatsOf(const prolink::Player& p, double nowMs)
+Home::Beats Home::beatsOf(const prolink::Player& p, int number, double nowMs)
 {
     Beats b;
+    b.deck = number;
     const double beatMs = p.tempo > 0 ? 60000.0 / p.tempo : 0;
     b.valid = p.present && p.hasTrack && p.playing && p.tempo > 0 && p.beatMs > 0 && p.beatBar >= 1 &&
               nowMs - p.beatMs < 2 * beatMs + 100;
@@ -440,7 +440,13 @@ void Home::event(const engine::TakeEvent& e)
         using S = gui::home::TransportView::State;
         static constexpr const char* kNames[] = {"stopped", "waits for the next bar", "plays"};
         const auto at = static_cast<std::size_t>(std::clamp(static_cast<int>(e.value), 0, 2));
+        // The MIDI mapping hears the transport as the engine applies each command
+        const auto before = view_.transport.state;
         view_.transport.state = static_cast<S>(at);
+        if (before == S::Stopped && view_.transport.state != S::Stopped)
+            actions_.push_back({"play", 1});
+        else if (before != S::Stopped && view_.transport.state == S::Stopped)
+            actions_.push_back({"stop", 1});
         APP_LOG_INFO("takes", "TRANSPORT %s", kNames[at]);
         break;
     }
@@ -491,15 +497,15 @@ void Home::readTakes(double nowMs)
         c.progress = in.progress;
         c.waitBeats = in.waitBeats;
         c.launchBeats = in.launchBeats;
-        // Where it was cut, on this clock: from where it records, and its length once whole
+        // Where it was cut, on this clock, as the engine says: a retro take can be whole before a frame sees it record
         auto& cut = cuts_[static_cast<std::size_t>(i)];
         const double beatMs = in.bpm > 0 ? 60000.0 / static_cast<double>(in.bpm) : 0;
-        if (in.state == engine::TakeState::Recording && cut.startMs < 0)
-            cut.startMs = nowMs - static_cast<double>(in.progress) * in.beats * beatMs;
-        else if (in.state == engine::TakeState::Playing && cut.endMs < 0)
-            cut.endMs = cut.startMs >= 0 ? cut.startMs + in.beats * beatMs : -1;
-        else if (in.state == engine::TakeState::Empty || in.state == engine::TakeState::Armed)
+        if (in.state == engine::TakeState::Empty || in.state == engine::TakeState::Armed)
             cut = {};
+        else if (cut.startMs < 0 && in.cutAgoMs >= 0)
+            cut.startMs = nowMs - static_cast<double>(in.cutAgoMs);
+        if (in.state == engine::TakeState::Playing && cut.startMs >= 0)
+            cut.endMs = cut.startMs + in.beats * beatMs;
         if (in.state != engine::TakeState::Playing)
             overviewDone_[static_cast<std::size_t>(i)] = false;
         else if (! overviewDone_[static_cast<std::size_t>(i)] && in.frames != 0)

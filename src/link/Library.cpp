@@ -131,7 +131,7 @@ std::string deviceString(Bytes data, std::size_t at)
             }
             if (c == 0)
                 break;
-            appendUtf8(out, c >= 0xD800 && c < 0xE000 ? U'�' : c);
+            appendUtf8(out, c >= 0xD800 && c < 0xE000 ? U'\uFFFD' : c);
             if (out.size() >= kLongest)
                 break;
         }

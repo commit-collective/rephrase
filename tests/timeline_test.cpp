@@ -300,8 +300,27 @@ void layoutBoxes()
 }
 } // namespace
 
+// The retro range and the input's switches, in beats from now on the input's lane
+void retroAndSwitches()
+{
+    gui::home::TimelineView v;
+    app::TimelineInput in;
+    in.nowMs = 10000;
+    in.master = {true, 9750, 3, 120};
+    in.retro = {8000, 9500};                 // 4 beats to 1 beat ago at 120
+    in.switches[0] = {7000, 1};              // 6 beats ago, to deck 1
+    in.switches[1] = {1000, 2};              // beyond the 16 beats shown
+    app::fillTimeline(v, in);
+    CHECK(v.retroShown && near(v.retroFrom, -4) && near(v.retroTo, -1));
+    CHECK(v.switchCount == 1 && near(v.switches[0].at, -6) && v.switches[0].deck == 1);
+    in.retro = {};                           // none: a retro take would be refused
+    app::fillTimeline(v, in);
+    CHECK(! v.retroShown);
+}
+
 int main()
 {
+    retroAndSwitches();
     history();
     barsAndPast();
     clips();

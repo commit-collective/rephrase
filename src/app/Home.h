@@ -151,6 +151,9 @@ private:
     int picked_ = 0; // the player picked with SELECT, 0 for MASTER
     double sampleRate_ = 44100;
     double positionTurnMs_ = -1; // POSITION's last turn: a fast turn moves it further
+    int inputDeck_ = 0;                         // the deck the input follows, for its switches
+    std::array<TimelineInput::Switch, gui::home::TimelineView::kMaxSwitches> switches_ {};
+    int nextSwitch_ = 0;
     int startGrid_ = 4, startOffsetMs_ = 0; // GRID and OFFSET as the settings start them: SHIFT + turn goes back
     AutoSelect autoSelect_; // input.select in MASTER
     bool shift_ = false, quit_ = false;

@@ -512,6 +512,15 @@ void Home::readLink(double nowMs)
     v.loopFirst = p.loopFirst;
 
     beats_ = beatsOf(p, v.followed, nowMs);
+    if (v.followed != inputDeck_) // the input went to another deck: marked on its lane
+    {
+        if (inputDeck_ != 0 && v.followed != 0)
+        {
+            switches_[static_cast<std::size_t>(nextSwitch_)] = {nowMs, v.followed};
+            nextSwitch_ = (nextSwitch_ + 1) % static_cast<int>(switches_.size());
+        }
+        inputDeck_ = v.followed;
+    }
     // The decks' tracks' waveforms, read from the drives they are on
     std::array<prolink::TrackKey, prolink::Titles::kWaves> keys {};
     for (int n = 1; n <= 4; ++n)
@@ -907,6 +916,10 @@ void Home::frame(double nowMs)
     in.takes = &view_.takes;
     in.transport = view_.transport;
     in.cuts = cuts_;
+    const auto& snap = engine_.takes();
+    if (view_.sampling && snap.retroWhy < 0)
+        in.retro = {nowMs - static_cast<double>(snap.retroFromAgoMs), nowMs - static_cast<double>(snap.retroToAgoMs)};
+    in.switches = switches_;
     fillTimeline(view_.timeline, in);
     // Instant attack, a fall of 20 dB per meter-release. The peak holds for peak-hold, then follows the level.
     const float fallDb = dtS * 20.0f * 1000.0f / static_cast<float>(tk::motionMeterReleaseMs);

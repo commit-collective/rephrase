@@ -78,6 +78,9 @@ struct TakesSnapshot
 {
     std::array<TakeInfo, kTakes> takes {};
     float startBeats = -1; // the transport: beats until it plays, -1 when it does not wait to
+    // What SHIFT + an empty pad would take now: from and to, in ms before now, or why it would be refused (-1: not)
+    int retroWhy = 0;
+    float retroFromAgoMs = 0, retroToAgoMs = 0;
 };
 
 class Engine final : public hal::AudioCallback

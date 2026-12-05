@@ -103,6 +103,21 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
     fillPast(in.history, v.past);
     fillPast(in.output, v.output);
 
+    // The retro range and the input's switches, on the input's lane
+    {
+        const auto beatsAgo = [&](double ms) { return static_cast<float>((ms - in.nowMs) / beatMs); };
+        v.retroShown = in.retro.startMs >= 0 && in.retro.endMs >= in.retro.startMs;
+        if (v.retroShown)
+        {
+            v.retroFrom = std::max(beatsAgo(in.retro.startMs), -v.backBeats);
+            v.retroTo = std::min(beatsAgo(in.retro.endMs), 0.0f);
+            v.retroShown = v.retroTo > v.retroFrom;
+        }
+        v.switchCount = 0;
+        for (const auto& s : in.switches)
+            if (s.ms >= 0 && s.deck > 0 && beatsAgo(s.ms) >= -v.backBeats && beatsAgo(s.ms) <= 0)
+                v.switches[static_cast<std::size_t>(v.switchCount++)] = {beatsAgo(s.ms), s.deck};
+    }
     // The clips, a row for each pad with a take, pad 1 at the top as on the pads. None is left out.
     v.clipCount = 0;
     v.rowCount = 0;

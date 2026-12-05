@@ -466,12 +466,14 @@ void retro()
     Bench quiet; // no beats from the deck
     quiet.playing = false;
     quiet.runUntil(100000);
+    CHECK(quiet.bank.retroRange(44100 * 20, quiet.ring).why == 0);
     CHECK(! quiet.bank.retro(0, quiet.take.data(), 44100 * 20, quiet.ring));
     auto ev = quiet.events();
     CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Refused && ev[0].value == 0);
 
     Bench b;
     b.runUntil(10000 + 3 * 22050); // the ring does not reach a bar back from the last downbeat
+    CHECK(b.bank.retroRange(44100 * 20, b.ring).why == 1);
     CHECK(! b.bank.retro(0, b.take.data(), 44100 * 20, b.ring));
     ev = b.events();
     CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Refused && ev[0].value == 1);
@@ -479,6 +481,11 @@ void retro()
 
     // In beat 2 of bar 3: the bar that ended on the last downbeat, beats 4 to 7.
     b.runUntil(10000 + 9 * 22050 + 500);
+    {
+        // What the screen shades is what the take then takes: beats 4 to 8
+        const auto r = b.bank.retroRange(44100 * 20, b.ring);
+        CHECK(r.why == -1 && r.beats == 4 && r.startFrame == 10000 + 4 * 22050 && r.endFrame == 10000 + 8 * 22050);
+    }
     CHECK(b.bank.retro(0, b.take.data(), 44100 * 20, b.ring));
     ev = b.events();
     CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Started && ev[0].value == 1);
@@ -500,6 +507,7 @@ void retro()
     b.playing = true;
     b.runUntil(10000 + 21 * 22050);
     b.events();
+    CHECK(b.bank.retroRange(44100 * 20, b.ring).why == 2);
     CHECK(! b.bank.retro(1, b.take.data(), 44100 * 20, b.ring));
     ev = b.events();
     CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Refused && ev[0].value == 2);

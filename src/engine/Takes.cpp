@@ -308,38 +308,46 @@ void TakeBank::startTake(Take& t, int slot, const Beat& b, const CaptureRing& ri
           beats);
 }
 
-bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring) noexcept
+TakeBank::RetroRange TakeBank::retroRange(std::uint32_t capacityFrames, const CaptureRing& ring) const noexcept
 {
-    auto& t = takes_[index(slot)];
-    if (t.state != TakeState::Empty || buffer == nullptr || capacityFrames == 0)
-        return false;
+    RetroRange r;
     // The last boundary whose cut is already in the ring.
     const double now = static_cast<double>(ring.written()) - settings_.offsetFrames;
     const auto end = lastStart(grid_, now, settings_.gridBeats);
     if (! end)
     {
-        push(TakeEvent::Kind::Refused, slot, 0);
-        return false;
+        r.why = 0;
+        return r;
     }
-    Take next {};
-    next.buffer = buffer;
-    next.capacity = capacityFrames;
-    const int beats = fittingBeats(next);
+    Take sized {};
+    sized.capacity = capacityFrames;
+    r.beats = fittingBeats(sized);
     const auto k = std::llround((end->frame - grid_.anchor.frame) / grid_.framesPerBeat);
-    const Beat start = grid_.beatAt(k - beats);
-    const std::int64_t startFrame = std::llround(start.frame) + settings_.offsetFrames;
-    if (beats == 0 || startFrame < static_cast<std::int64_t>(ring.oldest()))
+    r.start = grid_.beatAt(k - r.beats);
+    r.startFrame = std::llround(r.start.frame) + settings_.offsetFrames;
+    r.endFrame = std::llround(end->frame) + settings_.offsetFrames;
+    if (r.beats == 0 || r.startFrame < static_cast<std::int64_t>(ring.oldest()))
+        r.why = 1;
+    else if (r.start.frame < playingSince_ - grid_.framesPerBeat * 0.25)
+        r.why = 2;
+    return r;
+}
+
+bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring) noexcept
+{
+    auto& t = takes_[index(slot)];
+    if (t.state != TakeState::Empty || buffer == nullptr || capacityFrames == 0)
+        return false;
+    const auto r = retroRange(capacityFrames, ring);
+    if (r.why >= 0)
     {
-        push(TakeEvent::Kind::Refused, slot, 1);
+        push(TakeEvent::Kind::Refused, slot, r.why);
         return false;
     }
-    if (start.frame < playingSince_ - grid_.framesPerBeat * 0.25)
-    {
-        push(TakeEvent::Kind::Refused, slot, 2);
-        return false;
-    }
-    t = next;
-    begin(t, slot, start, startFrame, beats);
+    t = {};
+    t.buffer = buffer;
+    t.capacity = capacityFrames;
+    begin(t, slot, r.start, r.startFrame, r.beats);
     copy(t, slot, ring);
     return true;
 }
@@ -730,6 +738,7 @@ TakeInfo TakeBank::info(int slot) const noexcept
                            : 0;
         i.rate = static_cast<float>(t.rate);
         i.tempoScale = static_cast<float>(t.tempoScale);
+        if (t.beats > 0 && t.framesPerBeat > 0)
         break;
     }
     return i;

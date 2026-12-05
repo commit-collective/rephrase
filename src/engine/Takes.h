@@ -138,6 +138,16 @@ public:
     // boundary. Refused (an event) without the deck's beats, when the ring does not hold them all, or when the deck
     // has not played them all since it last started.
     bool retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring) noexcept;
+    // What a retro take would take now, in a buffer of `capacityFrames`: its first beat, its beats and its frames in
+    // the capture, or why it would be refused (TakeEvent::Kind::Refused's value), -1 when it would not be.
+    struct RetroRange
+    {
+        int why = -1;
+        Beat start;
+        int beats = 0;
+        std::int64_t startFrame = 0, endFrame = 0;
+    };
+    RetroRange retroRange(std::uint32_t capacityFrames, const CaptureRing& ring) const noexcept;
     void cancel(int slot) noexcept;     // an armed or recording take: dropped
     // A playing take: to MAIN (at its next line while playing, at once else), or off it and cued again from its top
     // on the master's next bar. Again before that: the change undone.

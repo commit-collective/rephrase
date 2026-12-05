@@ -22,5 +22,6 @@ master.
 ### Screen
 
 - SAMPLING and performing modes, each with its own layout
+- In SAMPLING, the input's lane shades what a retro take would take and marks where the input changed deck
 - Meters for the input and the output, with an input monitor in the headphones
 - Hold HOME to open the settings. Changes are saved to the USB stick

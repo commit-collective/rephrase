@@ -188,6 +188,18 @@ struct TimelineView
         std::array<float, kTimelinePx> wave {};
     };
     std::array<Lane, 4> lanes {};
+    // SAMPLING: what SHIFT + an empty pad would take now, in beats from now, on the input's lane
+    bool retroShown = false;
+    float retroFrom = 0, retroTo = 0;
+    // Where the input changed deck, in beats from now, and the deck it went to
+    static constexpr int kMaxSwitches = 8;
+    struct Switch
+    {
+        float at = 0;
+        int deck = 0;
+    };
+    std::array<Switch, kMaxSwitches> switches {};
+    int switchCount = 0;
     int laneCount = 0;
     struct Clip
     {

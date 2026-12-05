@@ -694,6 +694,24 @@ void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
         beatGrid(dl, p, t, a, wave, t.phase, t.bar);
         beatGrid(dl, p, t, a, rows, t.phase, t.bar);
     }
+    // SAMPLING: what SHIFT + an empty pad would take now, shaded under the waveforms
+    if (t.retroShown)
+    {
+        const float x0 = a.x(t.retroFrom), x1 = a.x(t.retroTo);
+        dl.fill({x0, wave.y, x1 - x0, wave.h}, withAlpha(p.accent, 0.22f));
+        dl.fill({x0, wave.y, 1, wave.h}, withAlpha(p.accent, 0.8f));
+        dl.fill({x1 - 1, wave.y, 1, wave.h}, withAlpha(p.accent, 0.8f));
+    }
+    // Where the input changed deck: a thin line and the deck it went to
+    for (int i = 0; i < t.switchCount; ++i)
+    {
+        const auto& s = t.switches[static_cast<std::size_t>(i)];
+        const float x = a.x(s.at);
+        dl.fill({x - 1, wave.y, 2, wave.h}, p.warn);
+        char deck[4];
+        std::snprintf(deck, sizeof deck, "%d", s.deck);
+        dl.text(x + 3, wave.y + 8, Align::Left, TextStyleId::Caption, p.warn, deck);
+    }
     // The input deck's track above the centre line, LINE IN below it. LINE IN alone takes both sides
     const auto* input = inputLane(t);
     const bool track = input != nullptr && input->hasWave;

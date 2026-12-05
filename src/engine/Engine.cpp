@@ -219,6 +219,13 @@ void Engine::process(const hal::AudioIO& io) noexcept
     for (int i = 0; i < kTakes; ++i)
         s.takes[static_cast<std::size_t>(i)] = bank_.info(i);
     s.startBeats = bank_.startBeats();
+    {
+        const auto r = bank_.retroRange(takeCapacity(), ring_);
+        const double end = static_cast<double>(first) + io.frames;
+        s.retroWhy = r.why;
+        s.retroFromAgoMs = static_cast<float>((end - static_cast<double>(r.startFrame)) * 1000.0 / sampleRate_);
+        s.retroToAgoMs = static_cast<float>((end - static_cast<double>(r.endFrame)) * 1000.0 / sampleRate_);
+    }
     snapshot_.publish();
 
     if (io.frames > 0)

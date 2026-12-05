@@ -86,6 +86,9 @@ Knobs 1 to 4 work in SAMPLING. Rephrase starts stopped. The bottom row of the sc
 header shows REC while SAMPLING. Lengths are in beats, as a CDJ shows a loop. Each mode keeps its own layout: SAMPLING
 starts on A and performing on C.
 
+In SAMPLING, layout A shades on the input's lane the beats that SHIFT + an empty pad would take right now. A thin line
+with a deck number marks where the input went to another deck.
+
 When Rephrase can read the rekordbox export on the deck's USB or SD media, the screen shows the input deck's title and
 artist, as a player reads them. It also shows
 two meters at the left, IN for LINE IN and OUT for what Rephrase plays on MAIN. IN lights up while LINE IN is in

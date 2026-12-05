@@ -65,6 +65,13 @@ struct TimelineInput
     const gui::home::TakesView* takes = nullptr;
     gui::home::TransportView transport;
     std::array<CutMarks, 16> cuts {};
+    CutMarks retro;                         // what a retro take would take now, -1 when none would be
+    struct Switch
+    {
+        double ms = -1;
+        int deck = 0;
+    };
+    std::array<Switch, gui::home::TimelineView::kMaxSwitches> switches {}; // where the input changed deck
 };
 
 void fillTimeline(gui::home::TimelineView& v, const TimelineInput& in);

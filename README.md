@@ -85,13 +85,24 @@ at the next bar. It plays at the master's tempo, sped up or slowed down like a r
 tempo. The screen says **TEMPO** when the master is more than 8 % away from the tempo the take was cut at. The pads are white blinking while armed, red recording, cyan in the
 headphones and green on air. A change waiting for its line blinks fast in the colour it goes to.
 
+## Limitations
+
+It is an early preview. Know these before you play out with it:
+
+- The decks are taken to be synced. Rephrase cuts takes on the input deck's beats and plays them on the master's bars,
+  so a deck that is not synced gives takes that do not fit.
+- Takes are not saved. They are gone when Rephrase quits or the unit is switched off.
+- It follows players 1 to 4 only.
+- A take follows the master's tempo like a record, so its pitch moves with the tempo. It is not stretched.
+
 ## Run it
 
 You need a FAT32 USB stick.
 
 1. Download `autoexec.bin` from the [boot menu's latest release](https://github.com/freesp16/bootmenu/releases/latest)
    and copy it to the root of the stick.
-2. Build `rephrase` (below) and copy it to the root of the stick, next to `autoexec.bin`.
+2. Build `rephrase` (below) and copy it to the root of the stick, next to `autoexec.bin`. If the stick already holds
+   other apps for the boot menu, keep them, and only add `rephrase`.
 3. Plug the stick into the unit while it is on. The boot menu lists **Rephrase**. Turn SELECT to choose it and push
    SELECT to start it.
 

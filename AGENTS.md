@@ -17,6 +17,16 @@ started by the community boot menu, and writes nothing to the unit.
 - Before building a piece, check how freesp16 solves the problem and take inspiration from it. Write Rephrase's own
   code, and copy from freesp16 only a small piece that fits exactly, keeping its notices.
 
+## The code
+
+The code stays maintainable, scalable and safe.
+
+- One source of truth for each thing. No constant or table is repeated in another file.
+- Clear boundaries between the modules: engine, app, gui and platform.
+- The audio thread stays plain and real-time safe: no allocation, no locks, no waiting.
+- A new feature is built on the structures already there, not as a special case.
+- When a feature would only fit as a special case, propose a refactor to the owner first.
+
 ## Writing style
 
 Whatever is written for a person to read (replies, READMEs, docs, changelogs, release notes, code comments and commit

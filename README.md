@@ -31,7 +31,7 @@ You need a FAT32 USB stick.
 3. Plug the stick into the unit while it is on. The boot menu lists **Rephrase**. Turn SELECT to choose it and push
    SELECT to start it.
 
-**HOME** held for two seconds opens the settings page, as it opens UTILITY on the unit. The browse knob does it all:
+**HOME** held for half a second opens the settings page. The browse knob does it all:
 turn it to pick a setting, push it to change that setting, turn it to set the value and push again to keep it.
 **BACK** while changing keeps the old value. **HOME** or **BACK** leaves. The page writes its changes to
 `rephrase.conf` on the stick, so the file and the page are the same settings. A setting marked so is taken at the next

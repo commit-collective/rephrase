@@ -1,5 +1,5 @@
-// The settings page (app/SettingsList.h has the list). HOME held for two seconds opens it, as on the unit's own
-// UTILITY, and HOME or BACK closes it. The browse knob does it all: turn to pick a setting, push to change it, turn to
+// The settings page (app/SettingsList.h has the list). HOME held for half a second opens it, and HOME or BACK
+// closes it. The browse knob does it all: turn to pick a setting, push to change it, turn to
 // set it and push to keep it. BACK while changing goes back to the value it had. Changes are written to the settings
 // file (rephrase.conf) a moment after the last one, and when the page closes, through a temporary file and a rename.
 // A setting taken at once is handed to the app with takeChanged(). UI thread.

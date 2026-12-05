@@ -12,7 +12,7 @@ namespace app
 {
 namespace
 {
-constexpr double kHoldMs = 2000; // HOME held this long opens the page, as the unit's own UTILITY
+constexpr double kHoldMs = 500; // HOME held this long opens the page
 constexpr double kSaveMs = 1500; // a change is written this long after the last one
 
 // The whole file, an empty text when there is none yet, or false when it could not be read to its end: a file read

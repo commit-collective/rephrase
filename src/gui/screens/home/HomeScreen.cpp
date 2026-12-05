@@ -293,11 +293,11 @@ void ownTile(DrawList& dl, const HomeView& view, const UiContext& ctx, float x)
     dl.text(x + kTileW - kTilePad, kTileTop + kTileH - 14, Align::Right, TextStyleId::Caption, p.sync, "SYNC");
 }
 
-// The browse knob's cursor: white corners just outside `r`, apart from the selected take's frame and the INPUT mark
+// The browse knob's cursor: white corners flush with the box's own corners, apart from the selected take's frame
 void browseMark(DrawList& dl, const RectF& r, const tk::Palette& p)
 {
-    constexpr float kOut = 4, kLen = 9, kW = 2;
-    const float x0 = r.x - kOut, y0 = r.y - kOut, x1 = r.x + r.w + kOut, y1 = r.y + r.h + kOut;
+    constexpr float kLen = 9, kW = 2;
+    const float x0 = r.x, y0 = r.y, x1 = r.x + r.w, y1 = r.y + r.h;
     for (const float x : {x0, x1 - kLen})
     {
         dl.fill({x, y0, kLen, kW}, p.text);
@@ -454,7 +454,7 @@ void takes(DrawList& dl, const TakesView& t, const UiContext& ctx)
         if (i == t.selected && t.cells[static_cast<std::size_t>(i)].state != TakeCell::State::Empty)
             dl.stroke({b.x - 2, b.y - 2, b.w + 4, b.h + 4}, ctx.palette.accent, static_cast<float>(tk::borderFocus));
         if (i == t.browseTake)
-            browseMark(dl, {b.x - 2, b.y - 2, b.w + 4, b.h + 4}, ctx.palette);
+            browseMark(dl, {b.x, b.y, b.w, b.h}, ctx.palette);
     }
 }
 // Cut to fit `width`, with an ellipsis, on a code point's boundary: the longest start that fits, found by halving.
@@ -880,7 +880,7 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         if (i == view.takes.selected && c.state != TakeCell::State::Empty) // the selected take, outlined
             dl.stroke({cell.x - 3, cell.y - 3, cell.w + 6, cell.h + 6}, p.accent, static_cast<float>(tk::borderFocus));
         if (i == view.takes.browseTake)
-            browseMark(dl, {cell.x - 3, cell.y - 3, cell.w + 6, cell.h + 6}, p);
+            browseMark(dl, cell, p);
         const PadLook look = padLook(c);
         const PadColours k = padColours(look, ctx, 0.45f);
         const std::uint32_t colour = k.text;

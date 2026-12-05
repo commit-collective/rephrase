@@ -17,6 +17,10 @@ namespace hal
 {
 class AnalogLoop;
 
+// The audio periods the internal device takes, in frames: the settings offer only these
+inline constexpr int kAudioPeriodChoices[] = {64, 128, 256, 512};
+inline constexpr int kMinPeriodFrames = kAudioPeriodChoices[0], kMaxPeriodFrames = 2048;
+
 enum class SampleFormat : std::uint8_t
 {
     S16,

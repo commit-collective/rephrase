@@ -1,6 +1,7 @@
 #include "app/SettingsList.h"
 
 #include "app/TakeName.h"
+#include "hal/Audio.h"
 
 #include <algorithm>
 #include <charconv>
@@ -10,6 +11,15 @@ namespace app
 namespace
 {
 using K = SettingDef::Kind;
+
+// AUDIO PERIOD: the periods the device takes (hal/Audio.h)
+std::vector<std::string> periodChoices()
+{
+    std::vector<std::string> out;
+    for (const int p : hal::kAudioPeriodChoices)
+        out.push_back(std::to_string(p));
+    return out;
+}
 
 const std::vector<SettingDef>& defs()
 {
@@ -29,7 +39,7 @@ const std::vector<SettingDef>& defs()
         {"midi_map", "MIDI MAPPING", "The MIDI mapping file in the data folder, or none", K::Text, "midi-map.txt", true,
          {"midi-map.txt", "off"}, {"midi-map.txt", "OFF"}},
         {"audio_period", "AUDIO PERIOD", "Frames in each audio period: fewer is quicker, more is safer", K::Choice, "64",
-         true, {"32", "64", "128", "256", "512"}},
+         true, periodChoices()},
         {"audio_periods", "AUDIO PERIODS", "Periods in the audio buffer", K::Number, "2", true, {}, {}, 2, 4},
         {"log_file", "LOG FILE", "Write a log to logs/ in the data folder", K::Choice, "0", true, {"0", "1"},
          {"OFF", "ON"}},

@@ -618,8 +618,9 @@ TakeInfo TakeBank::info(int slot) const noexcept
             i.launchBeats = 0;
         i.progress = static_cast<float>(
             static_cast<double>(mod(static_cast<std::int64_t>(now_) + settings_.roundTripFrames - t.origin,
-                                    static_cast<std::int64_t>(t.length))) /
-            static_cast<double>(t.length));
+                                    static_cast<std::int64_t>(std::max(t.loop, 1u)))) /
+            static_cast<double>(std::max(t.loop, 1u)));
+        i.roundBeats = t.framesPerBeat > 0 ? static_cast<float>(t.loop / t.framesPerBeat) : 0;
         break;
     }
     return i;

@@ -110,6 +110,7 @@ struct TakeCell
     bool waiting = false;   // armed, but the deck gives no beats
     bool tempoOff = false;  // the deck's tempo is off the take's by more than kTempoOffPercent
     int beats = 0;
+    float roundBeats = 0;   // playing: its round in beats, LENGTH included
     float bpm = 0;
     float progress = 0;     // recording: the share cut. Playing: where it plays
     float waitBeats = 0;    // armed: beats until it starts

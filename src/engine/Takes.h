@@ -68,7 +68,8 @@ struct TakeInfo
     int beats = 0;
     std::uint32_t frames = 0; // one round
     float bpm = 0;        // the tempo it was cut at
-    float progress = 0;   // recording: the share cut. Playing: where it plays
+    float progress = 0;   // recording: the share cut. Playing: where it plays in its round
+    float roundBeats = 0; // playing: its round in beats, shorter than `beats` when LENGTH halved it
     float waitBeats = 0;  // armed: beats until it starts
 };
 

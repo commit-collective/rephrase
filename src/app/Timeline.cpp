@@ -171,8 +171,9 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
             // Its rounds, one clip for them all: from its launch when it waits for one, else from now
             Clip p = base;
             p.kind = K::Plays;
-            p.roundStart = c.launchBeats >= 0 ? c.launchBeats : -c.progress * length;
-            p.roundBeats = length;
+            const float round = c.roundBeats > 0 ? c.roundBeats : length; // LENGTH may have shortened it
+            p.roundStart = c.launchBeats >= 0 ? c.launchBeats : -c.progress * round;
+            p.roundBeats = round;
             p.from = std::max(p.roundStart, 0.0f);
             p.to = v.aheadBeats;
             p.silent = c.onMain && (in.transport.state == gui::home::TransportView::State::Stopped ||

@@ -164,6 +164,14 @@ void clips()
     for (int k = 0; k < v.clipCount; ++k)
         playing += v.clips[static_cast<std::size_t>(k)].kind == Clip::Kind::Plays;
     CHECK(playing == 3);
+    // LENGTH halved: its rounds are drawn at their own length
+    air.beats = 4;
+    air.roundBeats = 2;
+    app::fillTimeline(v, in);
+    for (int k = 0; k < v.clipCount; ++k)
+        if (const auto& c = v.clips[static_cast<std::size_t>(k)]; c.pad == 5 && c.kind == Clip::Kind::Plays)
+            CHECK(near(c.roundBeats, 2) && near(c.roundStart, -0.5f));
+    air.roundBeats = 0;
     // Sixteen takes: sixteen rows, none left out
     for (auto& cell : takes.cells)
         if (cell.state == TakeCell::State::Empty)

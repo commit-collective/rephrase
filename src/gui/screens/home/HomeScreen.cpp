@@ -596,7 +596,9 @@ void takeWave(DrawList& dl, const TakeCell& cell, const RectF& r, float roundFro
     const float share = roundShare(cell);
     for (float x = r.x; x < r.x + r.w; x += 1)
     {
-        const float at = wrapShare(cell.roundStart + wrapShare((x - roundFrom) / round) * share);
+        // POSITION moves the audio inside the round: what plays here is that much earlier in the take
+        const float at =
+            wrapShare(cell.roundStart + wrapShare(wrapShare((x - roundFrom) / round) - cell.positionShare / share) * share);
         const auto k = std::min(static_cast<std::size_t>(at * TakeCell::kOverview),
                                 static_cast<std::size_t>(TakeCell::kOverview - 1));
         const float h = std::max(cell.overview[k] * (r.h * 0.5f - 1), 0.5f);
@@ -611,10 +613,14 @@ void wholeWave(DrawList& dl, const TakeCell& cell, const RectF& r, std::uint32_t
     for (float x = r.x; x < r.x + r.w; x += 1)
     {
         const float at = (x - r.x) / std::max(r.w, 1.0f);
-        const auto k = std::min(static_cast<std::size_t>(at * TakeCell::kOverview),
+        const float into = wrapShare(at - cell.roundStart);
+        const bool plays = into < share;
+        // In its round, POSITION moves the audio: what plays here is that much earlier in the take, around the round
+        const float from = plays ? wrapShare(cell.roundStart + wrapShare((into - cell.positionShare) / share) * share) : at;
+        const auto k = std::min(static_cast<std::size_t>(from * TakeCell::kOverview),
                                 static_cast<std::size_t>(TakeCell::kOverview - 1));
         const float h = std::max(cell.overview[k] * (r.h * 0.5f - 1), 0.5f);
-        dl.fill({x, r.y + r.h * 0.5f - h, 1, 2 * h}, wrapShare(at - cell.roundStart) < share ? colour : dim);
+        dl.fill({x, r.y + r.h * 0.5f - h, 1, 2 * h}, plays ? colour : dim);
     }
 }
 // Where the take plays now across the whole take of `r`: it runs through its round and goes back to its start

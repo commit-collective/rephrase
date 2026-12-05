@@ -745,6 +745,7 @@ void Home::readTakes(double nowMs)
         c.roundBeats = in.roundBeats;
         c.roundStart = in.roundStart;
         c.tempoScale = in.tempoScale;
+        c.positionShare = in.positionShare;
         if (! c.notice.empty() && (nowMs >= noticeUntilMs_[static_cast<std::size_t>(i)] || in.state != engine::TakeState::Empty))
             c.notice.clear();
         c.waitBeats = in.waitBeats;

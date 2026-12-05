@@ -80,6 +80,7 @@ struct TakeInfo
     float rate = 1;       // playing: how fast it is read to keep the master's tempo, 1 at its own
     float roundStart = 0; // playing: where its round starts in the take, a share of it, moved with START
     float tempoScale = 1; // playing: 2 counted at double its tempo, 0.5 at half (TEMPO MATCH HALF/DOUBLE), else 1
+    float positionShare = 0; // playing: POSITION as a share of the whole take, later when positive
     float waitBeats = 0;  // armed: beats until it starts
 };
 

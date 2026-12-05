@@ -739,6 +739,7 @@ TakeInfo TakeBank::info(int slot) const noexcept
         i.rate = static_cast<float>(t.rate);
         i.tempoScale = static_cast<float>(t.tempoScale);
         if (t.beats > 0 && t.framesPerBeat > 0)
+            i.positionShare = static_cast<float>(t.position / (t.beats * t.framesPerBeat));
         break;
     }
     return i;

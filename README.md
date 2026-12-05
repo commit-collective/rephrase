@@ -80,7 +80,7 @@ Performing, knobs 1 to 6 shape the selected take, and each take keeps its own se
 | 3 FILTER | a DJ filter: low-pass to the left, high-pass to the right, flat in the middle |
 | 4 START | the slice of the take its loop plays, in steps of its LENGTH, shown as the beat it starts on. It moves at once and keeps its place in the loop, so it stays on time |
 | 5 LENGTH | halves or doubles its loop, from 1/4 beat up to what it recorded. START moves back to a slice of the new length |
-| 6 POSITION | moves its audio inside its loop without moving the loop, in ms either way: a sample a click turned slowly, more turned fast |
+| 6 POSITION | moves its audio inside its loop without moving the loop, in ms either way: a sample a click turned slowly, more turned fast. Its waveforms show the audio moved |
 
 Knobs 1 to 4 work in SAMPLING. Rephrase starts stopped. The bottom row of the screen shows what each knob does, and the
 header shows REC while SAMPLING. Lengths are in beats, as a CDJ shows a loop. Each mode keeps its own layout: SAMPLING

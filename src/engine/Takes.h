@@ -180,7 +180,8 @@ private:
         std::uint32_t startAt = 0;    // where a round starts in its frames, moved with START
         std::uint32_t oldLoop = 0, oldStartAt = 0; // during a jump
         float level = 1;              // LEVEL's gain now
-        GrainPitch pitch;
+        GrainPitch pitch, oldPitch;   // the old one plays the old place during a jump
+        bool rebase = false;          // a jump began: the grains go on from the new place
         DjFilter filter;
     };
 

@@ -43,7 +43,7 @@ void pitch()
 {
     constexpr std::uint32_t n = 44100; // a second, looping
     auto buf = sine(n, 441);
-    const engine::TakeAudio audio {buf.data(), n};
+    const engine::TakeLoop audio {{buf.data(), n}, 0, n};
     // Pitch 0: the take as it is, frame for frame
     {
         engine::GrainPitch g;
@@ -79,7 +79,7 @@ void pitch()
         std::vector<float> marks(2 * n, 0.0f);
         for (int i = 0; i < 200; ++i)
             marks[2 * static_cast<std::size_t>(i)] = marks[2 * static_cast<std::size_t>(i) + 1] = 1;
-        const engine::TakeAudio m {marks.data(), n};
+        const engine::TakeLoop m {{marks.data(), n}, 0, n};
         engine::GrainPitch g;
         float early = 0, late = 0;
         for (std::uint32_t round = 0; round < 2; ++round)
@@ -93,6 +93,36 @@ void pitch()
                     late += std::fabs(l);
             }
         CHECK(early > 1 && late < 1e-3f);
+    }
+}
+
+// A shortened round: the grains stay inside it, and its wrap is blended, without a step.
+void shortRound()
+{
+    constexpr std::uint32_t n = 44100;
+    std::vector<float> ramp(2 * n, 0.0f);
+    for (std::uint32_t i = 0; i < n; ++i)
+        ramp[2 * i] = ramp[2 * i + 1] = static_cast<float>(i) / n;
+    for (std::uint32_t i = 30000; i < 30200; ++i) // a hit well past the round
+        ramp[2 * i] = ramp[2 * i + 1] = 5;
+    const engine::TakeLoop round {{ramp.data(), n}, 1000, 4000};
+    for (const int st : {0, 12})
+    {
+        engine::GrainPitch g;
+        float loudest = 0, step = 0, prev = -1;
+        for (std::uint32_t k = 0; k < 10; ++k)
+            for (std::uint32_t at = 0; at < round.loop; ++at)
+            {
+                float l, r;
+                g.next(round, at, engine::pitchRatio(st), l, r);
+                loudest = std::max(loudest, l);
+                if (st == 0 && prev >= 0)
+                    step = std::max(step, std::fabs(l - prev));
+                prev = l;
+            }
+        CHECK(loudest < 1); // the hit is never heard
+        if (st == 0)
+            CHECK(step < 50.0f / n); // blended over the seam: a bare wrap would step by 4000 / n
     }
 }
 
@@ -145,6 +175,20 @@ void filter()
         prev = l;
     }
     CHECK(jump < 0.05f);
+    // Across the centre in one go, low-pass to high-pass: no jump either
+    engine::DjFilter across;
+    prev = 0;
+    jump = 0;
+    auto bass = sine(8192, 60);
+    for (std::uint32_t i = 0; i < 8192; ++i)
+    {
+        float l = bass[2 * i], r = bass[2 * i + 1];
+        across.next(i < 3000 ? -engine::kFilterSteps / 2 : engine::kFilterSteps / 2, kRate, l, r);
+        if (i > 0)
+            jump = std::max(jump, std::fabs(l - prev));
+        prev = l;
+    }
+    CHECK(jump < 0.02f);
 }
 
 void knobs()
@@ -188,7 +232,7 @@ void cost()
 {
     constexpr std::uint32_t n = 44100;
     auto buf = sine(n, 441);
-    const engine::TakeAudio audio {buf.data(), n};
+    const engine::TakeLoop audio {{buf.data(), n}, 0, n};
     engine::GrainPitch g;
     float sum = 0;
     const auto t0 = std::chrono::steady_clock::now();
@@ -208,6 +252,7 @@ void cost()
 int main()
 {
     pitch();
+    shortRound();
     filter();
     knobs();
     cost();

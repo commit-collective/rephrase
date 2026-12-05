@@ -83,6 +83,39 @@ struct TakeAudio
     }
 };
 
+// The round a take plays: `loop` frames from `start` in its frames, around all of them. A round shorter than the
+// take blends what comes just before its start into its last kLoopSeam frames, so its end leads into its top without
+// a click, and its top, often a hit, is kept as it is.
+inline constexpr std::uint32_t kLoopSeam = 128;
+struct TakeLoop
+{
+    TakeAudio audio;
+    std::uint32_t start = 0, loop = 0;
+
+    // `pos` in [0, loop).
+    void read(float pos, float& l, float& r) const noexcept
+    {
+        audio.read(around(static_cast<float>(start) + pos), l, r);
+        const auto seam = static_cast<float>(std::min(kLoopSeam, loop / 2));
+        const auto end = static_cast<float>(loop);
+        if (loop < audio.frames && pos >= end - seam)
+        {
+            float l2, r2;
+            audio.read(around(static_cast<float>(start + audio.frames) - (end - pos)), l2, r2);
+            const float w = (end - pos) / seam; // the round's own sound goes out
+            l = l * w + l2 * (1 - w);
+            r = r * w + r2 * (1 - w);
+        }
+    }
+    float around(float pos) const noexcept
+    {
+        const auto n = static_cast<float>(audio.frames);
+        while (pos >= n)
+            pos -= n;
+        return pos;
+    }
+};
+
 class GrainPitch
 {
 public:
@@ -92,8 +125,17 @@ public:
         ratio_ = 1;
         anchor_[0] = anchor_[1] = 0;
     }
-    // One frame: the take plays its frame `at` now (in [0, audio.frames)). `target` is the pitch's ratio.
-    void next(const TakeAudio& audio, std::uint32_t at, float target, float& l, float& r) noexcept
+    // After a jump the take reads elsewhere: the grains go on from its new place `at`, as if they had started there.
+    void rebase(std::uint32_t at, std::uint32_t loop) noexcept
+    {
+        constexpr int kHalf = kGrainFrames / 2;
+        const int phaseB = phase_ < kHalf ? phase_ + kHalf : phase_ - kHalf;
+        anchor_[0] = wrap(static_cast<float>(at) - static_cast<float>(phase_), loop);
+        anchor_[1] = wrap(static_cast<float>(at) - static_cast<float>(phaseB), loop);
+    }
+    // One frame: the take plays the frame `at` of its round now (in [0, round.loop)). `target` is the pitch's ratio.
+    // The grains read inside the round.
+    void next(const TakeLoop& round, std::uint32_t at, float target, float& l, float& r) noexcept
     {
         ratio_ += (target - ratio_) * kSmooth;
         if (std::fabs(ratio_ - target) < 1e-5f)
@@ -106,14 +148,12 @@ public:
             anchor_[1] = static_cast<float>(at);
         const int phaseB = phase_ < kHalf ? phase_ + kHalf : phase_ - kHalf;
         if (ratio_ == 1.0f)
-        {
-            audio.read(static_cast<float>(at), l, r);
-        }
+            round.read(static_cast<float>(at), l, r);
         else
         {
             float la, ra, lb, rb;
-            audio.read(wrap(anchor_[0] + static_cast<float>(phase_) * ratio_, audio.frames), la, ra);
-            audio.read(wrap(anchor_[1] + static_cast<float>(phaseB) * ratio_, audio.frames), lb, rb);
+            round.read(wrap(anchor_[0] + static_cast<float>(phase_) * ratio_, round.loop), la, ra);
+            round.read(wrap(anchor_[1] + static_cast<float>(phaseB) * ratio_, round.loop), lb, rb);
             const float wa = 1.0f - std::fabs(static_cast<float>(phase_) - kHalf) / kHalf; // 0 at its ends, 1 halfway
             l = la * wa + lb * (1 - wa);
             r = ra * wa + rb * (1 - wa);
@@ -130,6 +170,8 @@ private:
         const auto n = static_cast<float>(frames);
         while (pos >= n)
             pos -= n;
+        while (pos < 0)
+            pos += n;
         return pos;
     }
     int phase_ = 0;
@@ -162,6 +204,8 @@ public:
             s_[0] = s_[1] = s_[2] = s_[3] = 0;
             return;
         }
+        if ((value_ > 0) != high_) // across the centre: LP and HP swap at once, where the mix is nearly dry
+            count_ = 0;
         if (count_-- <= 0) // the coefficients every 16 frames
         {
             count_ = 15;

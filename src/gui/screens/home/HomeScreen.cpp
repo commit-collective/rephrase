@@ -207,9 +207,8 @@ void numberBox(DrawList& dl, float x, std::string_view label, std::uint32_t fill
 
 // A deck: its number (filled orange while it is the tempo master, white while it plays), its model, its tempo, its
 // beat in the bar, MASTER or SYNC, and a green line at the bottom while it is on air. INPUT marks the deck the input
-// follows, MASTER when it follows the master.
-void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const LinkView::Deck& d, bool input,
-              bool autoPick)
+// follows, the master too when it follows the master.
+void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const LinkView::Deck& d, bool input)
 {
     const auto& p = ctx.palette;
     tileFrame(dl, p, x, input);
@@ -227,7 +226,7 @@ void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const Lin
     dl.text(x + kTilePad * 2 + kNumSize, rowOne, Align::Left, TextStyleId::Caption, d.present ? p.text : p.muted,
             d.present ? std::string_view(d.model.data()) : std::string_view("NO DECK"));
     if (input)
-        dl.text(right, kTileTop + kTileH - 14, Align::Right, TextStyleId::Caption, p.accent, autoPick ? "MASTER" : "INPUT");
+        dl.text(right, kTileTop + kTileH - 14, Align::Right, TextStyleId::Caption, p.accent, "INPUT");
     if (! d.present)
         return;
     const float rowTwo = kTileTop + 46;
@@ -293,8 +292,7 @@ void decks(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& link = view.link;
     for (int n = 1; n <= 4; ++n)
-        deckTile(dl, ctx, tileX(n - 1), n, link.decks[static_cast<std::size_t>(n - 1)], link.followed == n,
-                 link.autoPick);
+        deckTile(dl, ctx, tileX(n - 1), n, link.decks[static_cast<std::size_t>(n - 1)], link.followed == n);
     ownTile(dl, view, ctx, tileX(4));
 }
 

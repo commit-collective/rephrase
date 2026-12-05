@@ -148,23 +148,44 @@ struct TakeLoop
     }
 };
 
-// A take read faster than it was cut would fold its highs back into the band. Read that fast, the voice reads twice a
-// frame, half a step apart, through a fourth-order low-pass at 0.42 of the output's rate, and keeps every other.
+// A take read faster than it was cut would fold its highs back into the band. Read that fast, the voice reads two
+// times a frame, or four above twice the speed, evenly through the frame's step, through a fourth-order low-pass at 0.42
+// of the output's rate, and keeps the first. It fades in and out over kFadeFrames, so it never cuts to the dry read.
+// Faster than four times, the highs still fold.
 class AntiAlias
 {
 public:
-    void reset() noexcept { on_ = false; }
-    bool on() const noexcept { return on_; }
-    // `step`: the take's frames a frame. On above kOn, off below kOff, so a rate near the line does not flap.
+    void reset() noexcept
+    {
+        on_ = false;
+        fade_ = 0;
+    }
+    bool active() const noexcept { return on_ || fade_ > 0; }
+    int reads() const noexcept { return reads_; }
+    // `step`: the take's frames a frame. On above kOn, off below kOff, so a rate near the line does not flap. Above
+    // twice the speed it reads four times a frame, from its last output, so the change does not step.
     void engage(float step) noexcept
     {
         if (! on_ && step > kOn)
-            on_ = fresh_ = true;
+        {
+            fresh_ = ! active();
+            on_ = true;
+        }
         else if (on_ && step < kOff)
             on_ = false;
+        const int want = step > 2.05f ? 4 : step < 1.95f ? 2 : reads_;
+        if (want != reads_)
+        {
+            reads_ = want;
+            if (active() && ! fresh_)
+            {
+                settle(0, last_[0]);
+                settle(1, last_[1]);
+            }
+        }
     }
-    // The two reads of a frame, `x` now and `half` half a step on: what the frame plays.
-    void next(float& l, float& r, float halfL, float halfR) noexcept
+    // The frame's reads in time order, `l` and `r` the first, as read: what the frame plays.
+    void next(float& l, float& r, const float* moreL, const float* moreR) noexcept
     {
         if (fresh_) // from its steady state on this frame: no thump as it comes in
         {
@@ -172,25 +193,35 @@ public:
             settle(1, r);
             fresh_ = false;
         }
-        l = run(0, l);
-        r = run(1, r);
-        (void) run(0, halfL);
-        (void) run(1, halfR);
+        const float fl = run(0, l), fr = run(1, r);
+        for (int k = 0; k < reads_ - 1; ++k)
+        {
+            (void) run(0, moreL[k]);
+            (void) run(1, moreR[k]);
+        }
+        last_[0] = fl;
+        last_[1] = fr;
+        fade_ = on_ ? std::min(1.0f, fade_ + 1.0f / kFadeFrames) : std::max(0.0f, fade_ - 1.0f / kFadeFrames);
+        l += (fl - l) * fade_;
+        r += (fr - r) * fade_;
     }
     static constexpr float kOn = 1.1f, kOff = 1.08f;
+    static constexpr int kFadeFrames = 256;
 
 private:
     struct Stage
     {
         float b0, a1, a2;
     };
-    // Butterworth, two biquads, cutoff 0.21 of the doubled rate
-    static constexpr Stage kStages[2] {{0.19825012f, -0.26248974f, 0.05549020f}, {0.27406859f, -0.36287592f, 0.45915030f}};
+    // Butterworth, two biquads, cutoff 0.21 of the doubled rate and 0.105 of the quadrupled
+    static constexpr Stage kStages[2][2] {{{0.19825012f, -0.26248974f, 0.05549020f}, {0.27406859f, -0.36287592f, 0.45915030f}},
+                                          {{0.06698952f, -1.00897540f, 0.27693349f}, {0.08498850f, -1.28007033f, 0.62002431f}}};
+    const Stage* stages() const noexcept { return kStages[reads_ == 4 ? 1 : 0]; }
     float run(int c, float x) noexcept
     {
         for (int k = 0; k < 2; ++k)
         {
-            const auto& g = kStages[k];
+            const auto& g = stages()[k];
             float* s = s_[c][k];
             const float y = g.b0 * x + s[0];
             s[0] = 2 * g.b0 * x - g.a1 * y + s[1];
@@ -203,12 +234,15 @@ private:
     {
         for (int k = 0; k < 2; ++k)
         {
-            const auto& g = kStages[k];
+            const auto& g = stages()[k];
             s_[c][k][1] = (g.b0 - g.a2) * x;
             s_[c][k][0] = (2 * g.b0 - g.a1) * x + s_[c][k][1];
         }
     }
     bool on_ = false, fresh_ = false;
+    int reads_ = 2;
+    float fade_ = 0;
+    float last_[2] {};
     float s_[2][2][2] {};
 };
 
@@ -220,11 +254,13 @@ public:
         phase_ = 0;
         ratio_ = 1;
         head_[0] = head_[1] = 0;
+        anchored_ = false;
         alias_.reset();
     }
     // After a jump the take reads elsewhere: the grains go on from its new place `at`, as if they had started there.
     void rebase(double at, float loop, float speed = 1) noexcept
     {
+        anchored_ = true;
         const int phaseB = phase_ < kHalf ? phase_ + kHalf : phase_ - kHalf;
         const double ahead = static_cast<double>(speed) * static_cast<double>(ratio_ - 1);
         head_[0] = wrap(at + phase_ * ahead, loop);
@@ -238,7 +274,9 @@ public:
         ratio_ += (target - ratio_) * kSmooth;
         if (std::fabs(ratio_ - target) < 1e-5f)
             ratio_ = target;
-        // The grains' phases run all the time, so a shift starts from grains already in place
+        // The grains' phases run all the time, so a shift starts from grains already in place. Both start where it plays.
+        if (! anchored_)
+            rebase(at, round.loop, speed);
         if (phase_ == 0)
             head_[0] = at;
         if (phase_ == kHalf)
@@ -246,11 +284,13 @@ public:
         const float step = ratio_ * speed;
         alias_.engage(step);
         read(round, at, speed, step, 0, l, r);
-        if (alias_.on())
+        if (alias_.active())
         {
-            float hl, hr;
-            read(round, at, speed, step, 0.5f, hl, hr);
-            alias_.next(l, r, hl, hr);
+            const int n = alias_.reads();
+            float ml[3], mr[3];
+            for (int k = 1; k < n; ++k)
+                read(round, at, speed, step, static_cast<float>(k) / static_cast<float>(n), ml[k - 1], mr[k - 1]);
+            alias_.next(l, r, ml, mr);
         }
         for (double& h : head_)
             h = wrap(h + static_cast<double>(step), round.loop);
@@ -290,6 +330,7 @@ private:
     int phase_ = 0;
     float ratio_ = 1;
     double head_[2] {};
+    bool anchored_ = false;
     AntiAlias alias_;
 };
 

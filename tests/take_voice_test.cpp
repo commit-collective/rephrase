@@ -311,6 +311,69 @@ void bandLimit()
     }
 }
 
+// Read four times as fast, a 20 kHz tone would fold back to 8.2 kHz: the four reads a frame take it down too
+void bandLimitFaster()
+{
+    constexpr std::uint32_t n = 44100;
+    auto buf = sine(n, 20000.0f);
+    const engine::TakeLoop audio {{buf.data(), n}, 0, static_cast<float>(n)};
+    engine::GrainPitch g;
+    double at = 0, power = 0;
+    for (int i = 0; i < 16384; ++i)
+    {
+        float l, r;
+        g.next(audio, at, 1.0f, l, r, 4.0f);
+        at += 4;
+        if (at >= n)
+            at -= n;
+        if (i >= 4096)
+            power += static_cast<double>(l) * static_cast<double>(l);
+    }
+    CHECK(std::sqrt(power / (16384 - 4096)) < 0.1);
+}
+
+// Slowed back under the line, the band limit fades out: a bright take does not step from filtered to dry
+void bandLimitFades()
+{
+    engine::AntiAlias a;
+    a.engage(1.2f);
+    float most = 0, before = 0;
+    for (int i = 0; i < 2000; ++i)
+    {
+        if (i == 1000)
+            a.engage(1.0f);
+        float l = i % 2 == 0 ? 1.0f : -1.0f, r = l;
+        const float more[3] {l, l, l};
+        a.next(l, r, more, more);
+        if (i == 999)
+            before = std::fabs(l);
+        if (i >= 1000 && i < 1010)
+            most = std::max(most, std::fabs(l));
+    }
+    CHECK(before < 0.05f && most < 0.1f);
+    CHECK(! a.active());
+}
+
+// The first PITCH turn just after a take starts partway in: both grains read where it plays, so the sound goes on
+void anchoredFromTheStart()
+{
+    constexpr std::uint32_t n = 44100;
+    std::vector<float> ramp(2 * n);
+    for (std::uint32_t i = 0; i < n; ++i)
+        ramp[2 * i] = ramp[2 * i + 1] = static_cast<float>(i) / n;
+    const engine::TakeLoop audio {{ramp.data(), n}, 0, static_cast<float>(n)};
+    engine::GrainPitch g;
+    double at = 20000;
+    float l = 0, r = 0, most = 0;
+    for (int i = 0; i < 700; ++i)
+    {
+        g.next(audio, at, i < 600 ? 1.0f : 1.06f, l, r);
+        most = std::max(most, std::fabs(l - static_cast<float>(at) / n));
+        at += 1;
+    }
+    CHECK(most < 0.01f);
+}
+
 // A change of speed bends the pitched grains' read heads and never jumps them: read from a ramp, the sound moves on
 // by about a step a frame through the change, where a jump would be hundreds of frames.
 void speedBend()
@@ -357,6 +420,9 @@ int main()
     filter();
     knobs();
     bandLimit();
+    bandLimitFaster();
+    bandLimitFades();
+    anchoredFromTheStart();
     speedBend();
     cost();
     if (failures == 0)

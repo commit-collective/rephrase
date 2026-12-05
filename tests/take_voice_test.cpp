@@ -43,7 +43,7 @@ void pitch()
 {
     constexpr std::uint32_t n = 44100; // a second, looping
     auto buf = sine(n, 441);
-    const engine::TakeLoop audio {{buf.data(), n}, 0, n};
+    const engine::TakeLoop audio {{buf.data(), n}, 0, static_cast<float>(n)};
     // Pitch 0: the take as it is, frame for frame
     {
         engine::GrainPitch g;
@@ -79,7 +79,7 @@ void pitch()
         std::vector<float> marks(2 * n, 0.0f);
         for (int i = 0; i < 200; ++i)
             marks[2 * static_cast<std::size_t>(i)] = marks[2 * static_cast<std::size_t>(i) + 1] = 1;
-        const engine::TakeLoop m {{marks.data(), n}, 0, n};
+        const engine::TakeLoop m {{marks.data(), n}, 0, static_cast<float>(n)};
         engine::GrainPitch g;
         float early = 0, late = 0;
         for (std::uint32_t round = 0; round < 2; ++round)
@@ -227,25 +227,84 @@ void knobs()
     CHECK(c.lengthQuarters == 3);
 }
 
-// What a pitched take costs on this machine, for a rough idea next to an unpitched one.
+// What a take costs on this machine, for a rough idea: as it is, pitched down, and read fast with the band limit.
 void cost()
 {
     constexpr std::uint32_t n = 44100;
     auto buf = sine(n, 441);
-    const engine::TakeLoop audio {{buf.data(), n}, 0, n};
-    engine::GrainPitch g;
-    float sum = 0;
-    const auto t0 = std::chrono::steady_clock::now();
-    for (int k = 0; k < 20; ++k)
-        for (std::uint32_t i = 0; i < n; ++i)
+    const engine::TakeLoop audio {{buf.data(), n}, 0, static_cast<float>(n)};
+    const struct
+    {
+        const char* what;
+        float ratio;
+    } cases[] {{"as it is", 1.0f}, {"pitched down", 0.8f}, {"pitched up, band-limited", 1.5f}};
+    for (const auto& c : cases)
+    {
+        engine::GrainPitch g;
+        float sum = 0;
+        const auto t0 = std::chrono::steady_clock::now();
+        for (int k = 0; k < 20; ++k)
+            for (std::uint32_t i = 0; i < n; ++i)
+            {
+                float l, r;
+                g.next(audio, i, c.ratio, l, r);
+                sum += l;
+            }
+        const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+        std::printf("take voice: %s, %.1f ns a frame on the host (%g)\n", c.what, us * 1000.0 / (20.0 * n),
+                    static_cast<double>(sum) * 0.0);
+    }
+}
+
+// Read twice as fast as it was cut, an 18 kHz tone would fold back to 8.1 kHz: the band limit takes it down, and a
+// 2 kHz tone, 4 kHz once read fast, comes through.
+void bandLimit()
+{
+    constexpr std::uint32_t n = 44100;
+    for (const auto& [hz, quiet] : {std::pair {18000.0f, true}, std::pair {2000.0f, false}})
+    {
+        auto buf = sine(n, hz);
+        const engine::TakeLoop audio {{buf.data(), n}, 0, static_cast<float>(n)};
+        engine::GrainPitch g;
+        double at = 0, power = 0;
+        for (int i = 0; i < 16384; ++i)
         {
             float l, r;
-            g.next(audio, i, 1.5f, l, r);
-            sum += l;
+            g.next(audio, at, 1.0f, l, r, 2.0f);
+            at += 2;
+            if (at >= n)
+                at -= n;
+            if (i >= 4096)
+                power += static_cast<double>(l) * static_cast<double>(l);
         }
-    const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
-    std::printf("take voice: a pitched take, %.1f ns a frame on the host (%g)\n", us * 1000.0 / (20.0 * n),
-                static_cast<double>(sum) * 0.0);
+        const double rms = std::sqrt(power / (16384 - 4096));
+        CHECK(quiet ? rms < 0.1 : rms > 0.6);
+    }
+}
+
+// A change of speed bends the pitched grains' read heads and never jumps them: read from a ramp, the sound moves on
+// by about a step a frame through the change, where a jump would be hundreds of frames.
+void speedBend()
+{
+    constexpr std::uint32_t n = 441000;
+    std::vector<float> ramp(2 * n);
+    for (std::uint32_t i = 0; i < n; ++i)
+        ramp[2 * i] = ramp[2 * i + 1] = static_cast<float>(i) / n;
+    const engine::TakeLoop audio {{ramp.data(), n}, 0, static_cast<float>(n)};
+    engine::GrainPitch g;
+    double at = 0;
+    float prev = -1, most = 0;
+    for (int i = 0; i < 20000; ++i)
+    {
+        const float speed = i < 10300 ? 1.0f : 1.25f;
+        float l, r;
+        g.next(audio, at, engine::pitchRatio(12), l, r, speed);
+        if (prev >= 0 && i > 3000)
+            most = std::max(most, std::fabs(l - prev));
+        prev = l;
+        at += static_cast<double>(speed);
+    }
+    CHECK(most < 10.0f / n);
 }
 } // namespace
 
@@ -255,6 +314,8 @@ int main()
     shortRound();
     filter();
     knobs();
+    bandLimit();
+    speedBend();
     cost();
     if (failures == 0)
         std::printf("take voice: all passed\n");

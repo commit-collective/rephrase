@@ -679,10 +679,6 @@ void Home::readTakes(double nowMs)
     t.focus = -1;
     t.deckTempo = static_cast<float>(view_.link.tempo);
     t.loopBeats = engine::takeBeats(beats_.loopBeats, 0);
-    float masterTempo = 0; // what the takes play at
-    for (const auto& d : view_.link.decks)
-        if (d.master && d.tempo > 0)
-            masterTempo = static_cast<float>(d.tempo);
     for (int i = 0; i < engine::kTakes; ++i)
     {
         const auto& in = s.takes[static_cast<std::size_t>(i)];
@@ -713,8 +709,8 @@ void Home::readTakes(double nowMs)
             overviewDone_[static_cast<std::size_t>(i)] = false;
         else if (! overviewDone_[static_cast<std::size_t>(i)] && in.frames != 0)
             overview(i, in.frames);
-        c.tempoOff = in.state == engine::TakeState::Playing && in.bpm > 0 && masterTempo > 0 &&
-                     std::fabs(masterTempo / in.bpm - 1.0f) * 100.0f > gui::home::kTempoOffPercent;
+        c.tempoOff =
+            in.state == engine::TakeState::Playing && std::fabs(in.rate - 1.0f) * 100.0f > gui::home::kTempoOffPercent;
         // The take's frames stay as they are until it is armed again.
         if (hitsToLog_[static_cast<std::size_t>(i)] && in.state == engine::TakeState::Playing && in.frames != 0)
         {

@@ -297,8 +297,32 @@ void knobs()
     CHECK(near(b.phonesL[top], engine::levelGain(-6), 1e-3));
 }
 
+// Its downbeat, a click, on each of the master's bars from `from` to `to`, within a frame
+int clicksOnBars(const Bench& b, int from, int to)
+{
+    int onBar = 0;
+    for (int bar = from; bar < to; ++bar)
+    {
+        const double at = b.deckZero + bar * 4 * b.masterFpb;
+        float best = 0;
+        for (int d = -1; d <= 1; ++d)
+            best = std::max(best, std::fabs(b.phonesL[static_cast<std::size_t>(std::llround(at) + d)]));
+        onBar += best > 0.45f; // a click between two frames is read half on each
+    }
+    return onBar;
+}
+
+int realigned(Bench& b)
+{
+    int moved = 0;
+    for (const auto& e : b.events())
+        moved += e.kind == engine::TakeEvent::Kind::Realigned;
+    return moved;
+}
+
 // Tempo follow: a take cut at 126 plays on a master at 128, at the master's tempo, its top on the master's bars round
-// after round, with no move back in line once it settled.
+// after round, with no move back in line once it settled. The master then moves to 132 at once: the take follows it
+// and stays on its bars, eased back without a jump.
 void followsTheTempo()
 {
     Bench b;
@@ -310,21 +334,33 @@ void followsTheTempo()
     b.runUntil(static_cast<std::uint64_t>(b.deckZero + 8 * b.masterFpb));
     (void) b.events();
     b.runUntil(static_cast<std::uint64_t>(b.deckZero + 400 * b.masterFpb)); // 100 bars, 100 rounds
-    int moved = 0;
-    for (const auto& e : b.events())
-        moved += e.kind == engine::TakeEvent::Kind::Realigned;
-    CHECK(moved == 0);
-    // The take's downbeat, a click, on each of the master's last bars, within a frame, after 90 rounds
-    int onBar = 0;
-    for (int bar = 90; bar < 100; ++bar)
-    {
-        const double at = b.deckZero + bar * 4 * b.masterFpb;
-        float best = 0;
-        for (int d = -1; d <= 1; ++d)
-            best = std::max(best, std::fabs(b.phonesL[static_cast<std::size_t>(std::llround(at) + d)]));
-        onBar += best > 0.45f; // a click between two frames is read half on each
-    }
-    CHECK(onBar == 10);
+    CHECK(realigned(b) == 0);
+    CHECK(clicksOnBars(b, 90, 100) == 10);
+    b.deckZero += 400 * b.masterFpb; // a bar
+    b.masterFpb = Bench::kFpb * 126.0 / 132.0;
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 400 * b.masterFpb));
+    CHECK(realigned(b) == 0);
+    CHECK(clicksOnBars(b, 10, 100) == 90);
+}
+
+// LENGTH at a quarter beat on a take at 120 under a master at 100: the short rounds are a quarter of the master's beat
+// each, not a rounded number of frames, so they stay on its bars too.
+void shortRoundsFollowTheTempo()
+{
+    Bench b;
+    b.runUntil(10000 + 5 * 22050 + 300);
+    CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+    b.runUntil(10000 + 13 * 22050);
+    b.masterFpb = Bench::kFpb * 120.0 / 100.0;
+    b.deckZero = 10000 + 16 * 22050;
+    engine::TakeControls k;
+    k.lengthQuarters = 1;
+    b.bank.setControls(0, k);
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 8 * b.masterFpb));
+    (void) b.events();
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 400 * b.masterFpb));
+    CHECK(realigned(b) == 0);
+    CHECK(clicksOnBars(b, 90, 100) == 10);
 }
 
 void cancel()
@@ -759,6 +795,7 @@ int main()
     armAndLoop();
     knobs();
     followsTheTempo();
+    shortRoundsFollowTheTempo();
     cancel();
     waitsForTheDeck();
     offsetAndGrace();

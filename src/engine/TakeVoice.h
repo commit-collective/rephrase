@@ -83,26 +83,27 @@ struct TakeAudio
     }
 };
 
-// The round a take plays: `loop` frames from `start` in its frames, around all of them. A round shorter than the
-// take blends what comes just before its start into its last kLoopSeam frames, so its end leads into its top without
-// a click, and its top, often a hit, is kept as it is.
+// The round a take plays: `loop` frames from `start` in its frames, around all of them. `loop` need not be whole: a
+// round of a quarter beat is as long as the beat says. A round shorter than the take blends what comes just before its
+// start into its last kLoopSeam frames, so its end leads into its top without a click, and its top, often a hit, is
+// kept as it is.
 inline constexpr std::uint32_t kLoopSeam = 128;
 struct TakeLoop
 {
     TakeAudio audio;
-    std::uint32_t start = 0, loop = 0;
+    std::uint32_t start = 0;
+    float loop = 0;
 
     // `pos` in [0, loop).
     void read(float pos, float& l, float& r) const noexcept
     {
         audio.read(around(static_cast<float>(start) + pos), l, r);
-        const auto seam = static_cast<float>(std::min(kLoopSeam, loop / 2));
-        const auto end = static_cast<float>(loop);
-        if (loop < audio.frames && pos >= end - seam)
+        const float seam = std::min(static_cast<float>(kLoopSeam), loop / 2);
+        if (loop + 1 < static_cast<float>(audio.frames) && pos >= loop - seam)
         {
             float l2, r2;
-            audio.read(around(static_cast<float>(start + audio.frames) - (end - pos)), l2, r2);
-            const float w = (end - pos) / seam; // the round's own sound goes out
+            audio.read(around(static_cast<float>(start + audio.frames) - (loop - pos)), l2, r2);
+            const float w = (loop - pos) / seam; // the round's own sound goes out
             l = l * w + l2 * (1 - w);
             r = r * w + r2 * (1 - w);
         }
@@ -116,6 +117,70 @@ struct TakeLoop
     }
 };
 
+// A take read faster than it was cut would fold its highs back into the band. Read that fast, the voice reads twice a
+// frame, half a step apart, through a fourth-order low-pass at 0.42 of the output's rate, and keeps every other.
+class AntiAlias
+{
+public:
+    void reset() noexcept { on_ = false; }
+    bool on() const noexcept { return on_; }
+    // `step`: the take's frames a frame. On above kOn, off below kOff, so a rate near the line does not flap.
+    void engage(float step) noexcept
+    {
+        if (! on_ && step > kOn)
+            on_ = fresh_ = true;
+        else if (on_ && step < kOff)
+            on_ = false;
+    }
+    // The two reads of a frame, `x` now and `half` half a step on: what the frame plays.
+    void next(float& l, float& r, float halfL, float halfR) noexcept
+    {
+        if (fresh_) // from its steady state on this frame: no thump as it comes in
+        {
+            settle(0, l);
+            settle(1, r);
+            fresh_ = false;
+        }
+        l = run(0, l);
+        r = run(1, r);
+        (void) run(0, halfL);
+        (void) run(1, halfR);
+    }
+    static constexpr float kOn = 1.1f, kOff = 1.08f;
+
+private:
+    struct Stage
+    {
+        float b0, a1, a2;
+    };
+    // Butterworth, two biquads, cutoff 0.21 of the doubled rate
+    static constexpr Stage kStages[2] {{0.19825012f, -0.26248974f, 0.05549020f}, {0.27406859f, -0.36287592f, 0.45915030f}};
+    float run(int c, float x) noexcept
+    {
+        for (int k = 0; k < 2; ++k)
+        {
+            const auto& g = kStages[k];
+            float* s = s_[c][k];
+            const float y = g.b0 * x + s[0];
+            s[0] = 2 * g.b0 * x - g.a1 * y + s[1];
+            s[1] = g.b0 * x - g.a2 * y;
+            x = y;
+        }
+        return x;
+    }
+    void settle(int c, float x) noexcept
+    {
+        for (int k = 0; k < 2; ++k)
+        {
+            const auto& g = kStages[k];
+            s_[c][k][1] = (g.b0 - g.a2) * x;
+            s_[c][k][0] = (2 * g.b0 - g.a1) * x + s_[c][k][1];
+        }
+    }
+    bool on_ = false, fresh_ = false;
+    float s_[2][2][2] {};
+};
+
 class GrainPitch
 {
 public:
@@ -123,52 +188,68 @@ public:
     {
         phase_ = 0;
         ratio_ = 1;
-        anchor_[0] = anchor_[1] = 0;
+        head_[0] = head_[1] = 0;
+        alias_.reset();
     }
     // After a jump the take reads elsewhere: the grains go on from its new place `at`, as if they had started there.
-    void rebase(float at, std::uint32_t loop, float speed = 1) noexcept
+    void rebase(double at, float loop, float speed = 1) noexcept
     {
-        constexpr int kHalf = kGrainFrames / 2;
         const int phaseB = phase_ < kHalf ? phase_ + kHalf : phase_ - kHalf;
-        anchor_[0] = wrap(at - static_cast<float>(phase_) * speed, loop);
-        anchor_[1] = wrap(at - static_cast<float>(phaseB) * speed, loop);
+        const double ahead = static_cast<double>(speed) * static_cast<double>(ratio_ - 1);
+        head_[0] = wrap(at + phase_ * ahead, loop);
+        head_[1] = wrap(at + phaseB * ahead, loop);
     }
     // One frame: the take plays the place `at` of its round now (in [0, round.loop)), moving `speed` frames a frame
-    // (the tempo's varispeed). `target` is the pitch's ratio, on top of the speed. The grains read inside the round.
-    void next(const TakeLoop& round, float at, float target, float& l, float& r, float speed = 1) noexcept
+    // (the tempo's varispeed). `target` is the pitch's ratio, on top of the speed. Each grain's read head moves on by
+    // the step of each frame, so a change of speed bends it and never jumps it. The grains read inside the round.
+    void next(const TakeLoop& round, double at, float target, float& l, float& r, float speed = 1) noexcept
     {
         ratio_ += (target - ratio_) * kSmooth;
         if (std::fabs(ratio_ - target) < 1e-5f)
             ratio_ = target;
         // The grains' phases run all the time, so a shift starts from grains already in place
-        constexpr int kHalf = kGrainFrames / 2;
         if (phase_ == 0)
-            anchor_[0] = at;
+            head_[0] = at;
         if (phase_ == kHalf)
-            anchor_[1] = at;
-        const int phaseB = phase_ < kHalf ? phase_ + kHalf : phase_ - kHalf;
-        if (ratio_ == 1.0f)
-            round.read(at, l, r);
-        else
+            head_[1] = at;
+        const float step = ratio_ * speed;
+        alias_.engage(step);
+        read(round, at, speed, step, 0, l, r);
+        if (alias_.on())
         {
-            float la, ra, lb, rb;
-            const float step = ratio_ * speed;
-            round.read(wrap(anchor_[0] + static_cast<float>(phase_) * step, round.loop), la, ra);
-            round.read(wrap(anchor_[1] + static_cast<float>(phaseB) * step, round.loop), lb, rb);
-            const float wa = 1.0f - std::fabs(static_cast<float>(phase_) - kHalf) / kHalf; // 0 at its ends, 1 halfway
-            l = la * wa + lb * (1 - wa);
-            r = ra * wa + rb * (1 - wa);
+            float hl, hr;
+            read(round, at, speed, step, 0.5f, hl, hr);
+            alias_.next(l, r, hl, hr);
         }
+        for (double& h : head_)
+            h = wrap(h + static_cast<double>(step), round.loop);
         if (++phase_ == kGrainFrames)
             phase_ = 0;
     }
     float ratio() const noexcept { return ratio_; }
 
 private:
+    static constexpr int kHalf = kGrainFrames / 2;
     static constexpr float kSmooth = 0.002f; // about 10 ms
-    static float wrap(float pos, std::uint32_t frames) noexcept
+    // What it plays `part` of a frame on
+    void read(const TakeLoop& round, double at, float speed, float step, float part, float& l, float& r) const noexcept
     {
-        const auto n = static_cast<float>(frames);
+        if (ratio_ == 1.0f)
+        {
+            round.read(static_cast<float>(wrap(at + static_cast<double>(part * speed), round.loop)), l, r);
+            return;
+        }
+        float la, ra, lb, rb;
+        const auto by = static_cast<double>(part * step);
+        round.read(static_cast<float>(wrap(head_[0] + by, round.loop)), la, ra);
+        round.read(static_cast<float>(wrap(head_[1] + by, round.loop)), lb, rb);
+        const float wa = 1.0f - std::fabs(static_cast<float>(phase_) - kHalf) / kHalf; // 0 at its ends, 1 halfway
+        l = la * wa + lb * (1 - wa);
+        r = ra * wa + rb * (1 - wa);
+    }
+    static double wrap(double pos, float frames) noexcept
+    {
+        const auto n = static_cast<double>(frames);
         while (pos >= n)
             pos -= n;
         while (pos < 0)
@@ -177,7 +258,8 @@ private:
     }
     int phase_ = 0;
     float ratio_ = 1;
-    float anchor_[2] {};
+    double head_[2] {};
+    AntiAlias alias_;
 };
 
 class DjFilter

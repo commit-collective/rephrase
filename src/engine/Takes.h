@@ -74,6 +74,7 @@ struct TakeInfo
     float bpm = 0;        // the tempo it was cut at
     float progress = 0;   // recording: the share cut. Playing: where it plays in its round
     float roundBeats = 0; // playing: its round in beats, shorter than `beats` when LENGTH halved it
+    float rate = 1;       // playing: how fast it is read to keep the master's tempo, 1 at its own
     float waitBeats = 0;  // armed: beats until it starts
 };
 
@@ -165,8 +166,11 @@ private:
         double framesPerBeat = 0;
         std::uint32_t length = 0;     // frames in one round
         std::uint32_t copied = 0;
-        std::int64_t origin = 0;      // a frame where a round starts
-        std::int64_t oldOrigin = 0;   // during a jump
+        // Where it plays: `clock` of its frames since a top of the take, at the frame `clockFrame`. It runs on at
+        // `rate` and is never wrapped, so every round, whole or shortened, is a fraction of it. `oldClock` is the old
+        // place during a jump.
+        double clock = 0, oldClock = 0;
+        std::int64_t clockFrame = 0;
         int jumpLeft = 0;
         float phones = 0, main = 0;   // gains now
         bool toMain = false;          // the MAIN gain it goes to
@@ -178,16 +182,16 @@ private:
         std::int64_t untilSwitch = -1; // frames until the pending change, -1 until counted
         bool clearing = false;
         bool moveSeen = false;        // the last bar found it off by `move`
-        std::int64_t move = 0;
-        std::int64_t shift = 0;       // its top after the master's bar it is kept in line with: 0 once launched
+        double move = 0;              // in output frames
+        int shiftBeats = 0;           // its top this many beats after a bar of the master: 0 once launched
         TakeControls controls;        // the knobs
-        std::uint32_t loop = 0;       // frames in a round as it plays: its length, or less with LENGTH
+        double loop = 0;              // frames in a round as it plays: its beats, or fewer with LENGTH
         std::uint32_t startAt = 0;    // where a round starts in its frames, moved with START
-        std::uint32_t oldLoop = 0, oldStartAt = 0; // during a jump
+        double oldLoop = 0;           // during a jump
+        std::uint32_t oldStartAt = 0;
         float level = 1;              // LEVEL's gain now
         double rate = 1, oldRate = 1; // tempo follow: its frames a frame of the master's, the master's tempo over its own
-        double originFrac = 0;        // the part of a frame after origin, as the rate moves it
-        double pull = 0;              // frames it still has to come back by, a little each period, inaudibly
+        double pull = 0;              // its frames it still has to come back by, a little each period, inaudibly
         GrainPitch pitch, oldPitch;   // the old one plays the old place during a jump
         bool rebase = false;          // a jump began: the grains go on from the new place
         DjFilter filter;
@@ -211,12 +215,16 @@ private:
     static void beginJump(Take& t) noexcept;
     // Tempo follow. The rate a take goes to: its own beat over the master's, kept when the master gives no beats.
     double targetRate(const Take& t) const noexcept;
-    // Its frames in the output's: a round of `takeFrames` lasts this long at its rate now.
-    static std::int64_t outFrames(const Take& t, std::uint32_t takeFrames) noexcept
+    // Its clock at the output frame `frame` (round trip included), at its rate now
+    static double clockAt(const Take& t, double frame) noexcept
     {
-        return std::max<std::int64_t>(1, std::llround(static_cast<double>(takeFrames) / t.rate));
+        return t.clock + (frame - static_cast<double>(t.clockFrame)) * t.rate;
     }
-    static double outFramesPerBeat(const Take& t) noexcept { return t.framesPerBeat / t.rate; }
+    static double wrapped(double x, double n) noexcept
+    {
+        const double m = std::fmod(x, n);
+        return m < 0 ? m + n : m;
+    }
 
     TakeSettings settings_;
     Grid grid_, master_;

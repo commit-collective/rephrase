@@ -191,8 +191,9 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
             p.roundBeats = round;
             p.from = std::max(p.roundStart, 0.0f);
             p.to = v.aheadBeats;
-            p.silent = c.onMain && (in.transport.state == gui::home::TransportView::State::Stopped ||
-                                    in.transport.state == gui::home::TransportView::State::Paused);
+            // Heard nowhere: stopped and out of the headphones, or on MAIN while paused
+            p.silent = c.onMain ? in.transport.state == gui::home::TransportView::State::Paused
+                                : ! c.inPhones && ! c.startWait;
             add(p);
             break;
         }

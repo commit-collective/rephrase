@@ -78,6 +78,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
     case K::Retro: (void) bank_.retro(c.slot, c.buffer, c.capacity, ring_); break;
     case K::Cancel: bank_.cancel(c.slot); break;
     case K::Main: bank_.toggleMain(c.slot); break;
+    case K::Phones: bank_.togglePhones(c.slot); break;
     case K::Clear: bank_.clear(c.slot); break;
     case K::Play: bank_.play(); break;
     case K::Stop: bank_.stop(); break;

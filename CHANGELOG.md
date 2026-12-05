@@ -16,13 +16,17 @@ master.
 
 - 16 pads, each a take of LINE IN cut on the input deck's beats, live or retro with SHIFT
 - A pad says why for a moment when a take cannot be made
-- New takes loop in the headphones. A pad press sends a take to MAIN in time, or readies it for PLAY while stopped
+- New takes loop in the headphones. Performing, a pad starts a take from its top or stops it, on the master's next bar
+- In SAMPLING, a pad with a take records it again, the old take playing until the new one is whole
+- A PHONES page on MUTE puts takes in the headphones or takes them out, in phase
+- STOP stops the takes on the next bar, or at once when pressed twice. PLAY pauses, or starts them again after STOP
 - Takes play at the master's tempo and stay on its bars, or at half or double with TEMPO MATCH
 - LEVEL, PITCH, FILTER, START, LENGTH and POSITION knobs for each take
 
 ### Screen
 
 - SAMPLING and performing modes, each with its own layout
+- One look for each state of a pad, the same on the screen and on the panel
 - In SAMPLING, the input's lane shades what a retro take would take and marks where the input changed deck
 - Meters for the input and the output, with an input monitor in the headphones
 - Hold HOME to open the settings. Changes are saved to the USB stick

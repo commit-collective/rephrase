@@ -1,6 +1,7 @@
 // Rephrase's two modes (app/Modes.h): what an empty pad and LIVE SAMPLING do in each.
 #include "app/Modes.h"
 #include "app/TakeNotice.h"
+#include "gui/screens/home/HomeView.h"
 
 #include <cstdio>
 
@@ -61,6 +62,28 @@ void layouts()
 namespace
 {
 // The reason a pad shows when a take cannot be made
+// One look for each state of a pad, a new take of it shown as it records
+void padLooks()
+{
+    using L = gui::home::PadLook;
+    using S = gui::home::TakeCell::State;
+    gui::home::TakeCell c;
+    CHECK(gui::home::padLook(c) == L::Empty);
+    c.state = S::Recording;
+    CHECK(gui::home::padLook(c) == L::Recording);
+    c.state = S::Playing;
+    CHECK(gui::home::padLook(c) == L::Stopped);
+    c.startWait = true;
+    CHECK(gui::home::padLook(c) == L::Starting);
+    c.startWait = false;
+    c.onMain = true;
+    CHECK(gui::home::padLook(c) == L::Playing);
+    c.stopWait = true;
+    CHECK(gui::home::padLook(c) == L::Stopping);
+    c.next = S::Armed;
+    CHECK(gui::home::padLook(c) == L::Armed);
+}
+
 void notices()
 {
     using K = engine::TakeEvent::Kind;
@@ -76,6 +99,7 @@ void notices()
 int main()
 {
     notices();
+    padLooks();
     pads();
     samplingButton();
     layouts();

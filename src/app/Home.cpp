@@ -163,12 +163,22 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         c.kind = e.control == hal::Control::Play ? engine::TakeCommand::Kind::Play : engine::TakeCommand::Kind::Stop;
         (void) engine_.send(c);
     }
+    else if (e.control == hal::Control::PadModeMute && e.kind == K::Press)
+        phonesPage_ = ! phonesPage_;
     else if (hal::isPad(e.control) && e.kind == K::Press)
         pad(hal::indexOf(e.control) - 1, nowMs);
     else if (hal::isPad(e.control) && e.kind == K::Release)
         deleteHeld_[static_cast<std::size_t>((hal::indexOf(e.control) - 1) % engine::kTakes)] = -1;
     else if (hal::isKnob(e.control) && e.kind == K::Turn)
         turn(hal::indexOf(e.control), e.value);
+}
+
+float* Home::spare(int slot)
+{
+    std::swap(buffers_[static_cast<std::size_t>(slot)], spares_[static_cast<std::size_t>(slot)]);
+    float* b = buffer(slot);
+    std::swap(buffers_[static_cast<std::size_t>(slot)], spares_[static_cast<std::size_t>(slot)]);
+    return b;
 }
 
 float* Home::buffer(int slot)
@@ -195,10 +205,41 @@ void Home::pad(int slot, double nowMs)
     view_.takes.selected = slot;
     using S = engine::TakeState;
     using C = engine::TakeCommand::Kind;
-    const auto state = engine_.takes().takes[static_cast<std::size_t>(slot)].state;
+    const auto& take = engine_.takes().takes[static_cast<std::size_t>(slot)];
+    const auto state = take.state;
     engine::TakeCommand c;
     c.slot = slot;
-    if (state == S::Empty)
+    if (state != S::Empty && shift_) // SHIFT and the pad held for a second: deleted (frame)
+    {
+        deleteHeld_[static_cast<std::size_t>(slot)] = nowMs;
+        char text[40];
+        std::snprintf(text, sizeof text, "HOLD TO DELETE TAKE %d", slot + 1);
+        notify(text);
+        return;
+    }
+    if (phonesPage_) // in or out of the headphones, nothing else
+    {
+        if (state != S::Playing)
+            return;
+        c.kind = C::Phones;
+    }
+    else if (state == S::Playing && view_.sampling) // recorded again: the take plays on until the new one is whole
+    {
+        if (take.next != S::Empty)
+            c.kind = C::Cancel;
+        else
+        {
+            c.buffer = spare(slot);
+            if (c.buffer == nullptr)
+            {
+                notify("NO MEMORY LEFT FOR A TAKE");
+                return;
+            }
+            c.kind = C::Arm;
+            c.capacity = engine_.takeCapacity();
+        }
+    }
+    else if (state == S::Empty)
     {
         if (emptyPad(view_.sampling, shift_) == EmptyPad::Nothing)
             return;
@@ -212,18 +253,12 @@ void Home::pad(int slot, double nowMs)
         c.kind = emptyPad(view_.sampling, shift_) == EmptyPad::Retro ? C::Retro : C::Arm;
         c.capacity = engine_.takeCapacity();
     }
-    else if (shift_) // SHIFT and the pad held for a second: deleted (frame)
-    {
-        deleteHeld_[static_cast<std::size_t>(slot)] = nowMs;
-        char text[40];
-        std::snprintf(text, sizeof text, "HOLD TO DELETE TAKE %d", slot + 1);
-        notify(text);
-        return;
-    }
     else
         c.kind = state == S::Playing ? C::Main : C::Cancel;
     if (! engine_.send(c))
         notify("TOO MANY PRESSES AT ONCE");
+    else if (c.kind == C::Arm && state == S::Playing)
+        again_[static_cast<std::size_t>(slot)] = true;
 }
 
 void Home::turn(int knob, int steps)
@@ -623,8 +658,23 @@ void Home::event(const engine::TakeEvent& e)
     case K::Realigned:
         APP_LOG_INFO("takes", "TAKE %d %s by %+.1f ms", pad, eventName(e.kind), e.value * 1000.0 / engine_.rate());
         break;
+    case K::Cancelled:
+    case K::Lost:
+        if (e.slot >= 0 && e.slot < engine::kTakes)
+            again_[static_cast<std::size_t>(e.slot)] = false;
+        APP_LOG_INFO("takes", "TAKE %d %s (%.0f)", pad, eventName(e.kind), e.value);
+        break;
     case K::Finished:
     {
+        if (auto& again = again_[static_cast<std::size_t>(e.slot)]; again) // the new take took the old one's place
+        {
+            again = false;
+            std::swap(buffers_[static_cast<std::size_t>(e.slot)], spares_[static_cast<std::size_t>(e.slot)]);
+            controls_[static_cast<std::size_t>(e.slot)] = {};
+            controlsBeats_[static_cast<std::size_t>(e.slot)] = 0;
+            overviewDone_[static_cast<std::size_t>(e.slot)] = false;
+            cuts_[static_cast<std::size_t>(e.slot)] = {};
+        }
         const auto& i = engine_.takes().takes[static_cast<std::size_t>(e.slot)];
         APP_LOG_INFO("takes", "TAKE %d finished: %d beats at %.2f BPM", pad, static_cast<int>(e.value),
                      static_cast<double>(i.bpm));
@@ -727,6 +777,10 @@ void Home::readTakes(double nowMs)
     auto& t = view_.takes;
     const auto& s = engine_.takes();
     view_.transport.startBeats = s.startBeats;
+    t.phonesPage = phonesPage_;
+    t.hint = phonesPage_      ? "PHONES \xC2\xB7 PAD: IN OR OUT"
+             : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
+                              : "PAD STARTS OR STOPS ON THE BAR";
     t.focus = -1;
     t.deckTempo = static_cast<float>(view_.link.tempo);
     t.loopBeats = engine::takeBeats(beats_.loopBeats, 0);
@@ -739,7 +793,14 @@ void Home::readTakes(double nowMs)
             names_[static_cast<std::size_t>(i)].clear();
         c.name = names_[static_cast<std::size_t>(i)];
         c.onMain = in.onMain;
-        c.pending = in.pending;
+        c.startWait = in.startWait;
+        c.stopWait = in.stopWait;
+        c.inPhones = in.inPhones;
+        c.next = static_cast<gui::home::TakeCell::State>(in.next);
+        c.nextWaiting = in.nextWaiting;
+        c.nextBeats = in.nextBeats;
+        c.nextProgress = in.nextProgress;
+        c.nextWaitBeats = in.nextWaitBeats;
         c.waiting = in.waiting;
         c.beats = in.beats;
         c.bpm = in.bpm;
@@ -773,7 +834,8 @@ void Home::readTakes(double nowMs)
             logHits(i, buffers_[static_cast<std::size_t>(i)].data(), in.frames, in.beats, engine_.rate());
             hitsToLog_[static_cast<std::size_t>(i)] = false;
         }
-        if (t.focus < 0 && (in.state == engine::TakeState::Armed || in.state == engine::TakeState::Recording))
+        if (t.focus < 0 && (in.state == engine::TakeState::Armed || in.state == engine::TakeState::Recording ||
+                            in.next != engine::TakeState::Empty))
             t.focus = i;
     }
 }
@@ -843,21 +905,26 @@ void Home::lamps(surface::LampFrame& f) const
     using S = gui::home::TakeCell::State;
     using M = surface::LampMode;
     namespace lc = surface::lampcolour;
+    using L = gui::home::PadLook;
     for (int i = 0; i < engine::kTakes; ++i)
     {
         const auto& c = view_.takes.cells[static_cast<std::size_t>(i)];
         auto& lamp = f[hal::pad(i + 1)];
-        switch (c.state)
+        if (phonesPage_) // in the headphones or not
         {
-        case S::Empty: break;
-        case S::Armed: lamp = {M::BlinkSlow, lc::white}; break;
-        case S::Recording: lamp = {M::On, lc::red}; break;
-        case S::Playing:
-            if (c.pending)
-                lamp = {M::BlinkFast, c.onMain ? kCue : lc::green};
-            else
-                lamp = {M::On, c.onMain ? lc::green : kCue};
-            break;
+            if (c.state == S::Playing)
+                lamp = {c.inPhones ? M::On : M::Dim, c.inPhones ? kCue : lc::white};
+            continue;
+        }
+        switch (gui::home::padLook(c))
+        {
+        case L::Empty: break;
+        case L::Armed: lamp = {M::BlinkSlow, lc::red}; break;
+        case L::Recording: lamp = {M::On, lc::red}; break;
+        case L::Stopped: lamp = {M::Dim, c.inPhones ? kCue : lc::white}; break;
+        case L::Starting:
+        case L::Stopping: lamp = {M::BlinkFast, lc::green}; break;
+        case L::Playing: lamp = {M::On, lc::green}; break;
         }
     }
     using T = gui::home::TransportView::State;
@@ -872,6 +939,7 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::Bar2] = {layout == 1 ? M::On : M::Off, lc::white};
     f[hal::Control::Bar3] = {layout == 2 ? M::On : M::Off, lc::white};
     f[hal::Control::LiveSampling] = {view_.sampling ? M::On : M::Off, lc::white};
+    f[hal::Control::PadModeMute] = {phonesPage_ ? M::On : M::Off, lc::white};
 }
 
 void Home::frame(double nowMs)

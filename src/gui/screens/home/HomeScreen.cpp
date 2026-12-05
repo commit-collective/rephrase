@@ -328,10 +328,19 @@ void takeLine(DrawList& dl, const TakesView& t, const tk::Palette& p)
     dl.text(kTakesLeft, kCaptionY, Align::Left, TextStyleId::Label, p.muted, "TAKES");
     if (t.focus < 0)
     {
-        dl.text(kRight, kCaptionY, Align::Right, TextStyleId::Caption, p.muted, "PAD ARMS \xC2\xB7 SHIFT: RETRO");
+        dl.text(kRight, kCaptionY, Align::Right, TextStyleId::Caption, t.phonesPage ? p.cue : p.muted, t.hint);
         return;
     }
-    const auto& c = t.cells[static_cast<std::size_t>(t.focus)];
+    const auto& f = t.cells[static_cast<std::size_t>(t.focus)];
+    TakeCell c = f; // a new take of a playing pad: as it records
+    if (f.state == S::Playing)
+    {
+        c.state = f.next;
+        c.waiting = f.nextWaiting;
+        c.waitBeats = f.nextWaitBeats;
+        c.progress = f.nextProgress;
+        c.beats = f.nextBeats;
+    }
     if (c.state == S::Armed && c.waiting)
         std::snprintf(text, sizeof text, "%d \xC2\xB7 WAITING FOR BEATS", t.focus + 1);
     else if (c.state == S::Armed)
@@ -342,38 +351,61 @@ void takeLine(DrawList& dl, const TakesView& t, const tk::Palette& p)
     dl.text(kRight, kCaptionY, Align::Right, TextStyleId::Caption, p.text, text);
 }
 
-// One pad's take: its number, its length, its state, and a bar of its progress at the bottom. On air is green, in
-// the headphones cyan, recording white with its progress, armed a blinking frame. A take off the deck's tempo says it.
+// The look of a pad (PadLook): its fill, its frame and the colour of what is written on it. A flash shows the look it
+// goes to, then the one it leaves.
+struct PadColours
+{
+    std::uint32_t fill = 0, frame = 0, text = 0;
+    float frameWidth = 1;
+};
+PadColours padColours(PadLook look, const UiContext& ctx, float fillAlpha)
+{
+    const auto& p = ctx.palette;
+    const bool fast = ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs);
+    const bool slow = ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkSlowMs);
+    const auto hair = static_cast<float>(tk::borderHairline), focus = static_cast<float>(tk::borderFocus);
+    const PadColours stopped {p.surface, p.muted, p.muted, hair}, playing {withAlpha(p.on, fillAlpha), p.on, p.text, focus};
+    switch (look)
+    {
+    case PadLook::Empty: return {0, p.line, p.muted, hair};
+    case PadLook::Armed: return {0, slow ? p.danger : p.line, p.danger, focus};
+    case PadLook::Recording: return {withAlpha(p.danger, fillAlpha), p.danger, p.text, focus};
+    case PadLook::Stopped: return stopped;
+    case PadLook::Starting: return fast ? playing : stopped;
+    case PadLook::Playing: return playing;
+    case PadLook::Stopping: return fast ? stopped : playing;
+    }
+    return stopped;
+}
+
+// In the headphones: a corner of the PHONES colour
+void phonesMark(DrawList& dl, const RectF& r, float size, const tk::Palette& p)
+{
+    dl.fill({r.x + r.w - size, r.y, size, size}, p.cue);
+}
+
+// One pad's take: its number, its length and its look (PadLook), with a bar at the bottom: how far it recorded, or
+// how far it is through its loop as it plays. A take off the deck's tempo says it.
 void cell(DrawList& dl, const TakeCell& c, int pad, float x, float y, const UiContext& ctx)
 {
     using S = TakeCell::State;
     const auto& p = ctx.palette;
     const RectF r {x, y, kCellW, kCellH};
-    const std::uint32_t colour = c.state == S::Playing ? (c.onMain ? p.on : p.cue) : p.text;
-    const bool blinkFast = ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs);
+    const PadLook look = padLook(c);
+    const PadColours k = padColours(look, ctx, 0.85f);
+    if (k.fill != 0)
+        dl.fill(r, k.fill);
+    dl.stroke(r, k.frame, k.frameWidth);
+    const bool again = c.state == S::Playing && c.next != S::Empty;
+    if (look == PadLook::Recording)
+        dl.fill({x, y + kCellH - 4, kCellW * std::clamp(again ? c.nextProgress : c.progress, 0.0f, 1.0f), 4}, p.text);
+    else if (c.state == S::Playing)
+        dl.fill({x, y + kCellH - 3, kCellW * std::clamp(c.progress, 0.0f, 1.0f), 3}, withAlpha(k.text, 0.7f));
+    if (c.state == S::Playing && c.inPhones)
+        phonesMark(dl, r, 7, p);
     char text[16];
-    switch (c.state)
-    {
-    case S::Empty: dl.stroke(r, p.line, static_cast<float>(tk::borderHairline)); break;
-    case S::Armed:
-        dl.stroke(r, ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkSlowMs) ? p.text : p.line,
-                  static_cast<float>(tk::borderFocus));
-        break;
-    case S::Recording:
-        dl.fill(r, p.surface);
-        dl.stroke(r, p.text, static_cast<float>(tk::borderFocus));
-        dl.fill({x, y + kCellH - 4, kCellW * std::clamp(c.progress, 0.0f, 1.0f), 4}, p.text);
-        break;
-    case S::Playing:
-        dl.fill(r, p.surface);
-        // A change waiting for its line blinks in the colour it goes to.
-        dl.stroke(r, c.pending && blinkFast ? (c.onMain ? p.cue : p.on) : colour, static_cast<float>(tk::borderFocus));
-        dl.fill({x + kCellW * std::clamp(c.progress, 0.0f, 1.0f) - 1, y + kCellH - 4, 2, 4}, colour);
-        break;
-    }
     std::snprintf(text, sizeof text, "%d", pad);
-    dl.text(x + tk::space[2], y + 10, Align::Left, TextStyleId::Caption, c.state == S::Empty ? p.muted : colour,
-            text);
+    dl.text(x + tk::space[2], y + 10, Align::Left, TextStyleId::Caption, k.text, text);
     if (c.state == S::Empty)
     {
         if (! c.notice.empty()) // why a take could not be made, for a moment
@@ -383,12 +415,11 @@ void cell(DrawList& dl, const TakeCell& c, int pad, float x, float y, const UiCo
     if (c.beats > 0)
     {
         std::snprintf(text, sizeof text, "%d", c.beats);
-        dl.text(x + kCellW - tk::space[2], y + 10, Align::Right, TextStyleId::Caption, colour, text);
+        dl.text(x + kCellW - tk::space[2] - (c.inPhones ? 7 : 0), y + 10, Align::Right, TextStyleId::Caption, k.text,
+                text);
     }
     if (c.tempoOff)
         dl.text(x + kCellW * 0.5f, y + 22, Align::Centre, TextStyleId::Caption, p.warn, "TEMPO");
-    else if (c.state == S::Playing && c.onMain)
-        dl.text(x + kCellW * 0.5f, y + 22, Align::Centre, TextStyleId::Caption, p.on, "AIR");
 }
 
 void takes(DrawList& dl, const TakesView& t, const UiContext& ctx)
@@ -822,7 +853,6 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
 {
     using S = TakeCell::State;
     const auto& p = ctx.palette;
-    const bool blinkFast = ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs);
     char text[48];
     for (int i = 0; i < 16; ++i)
     {
@@ -831,69 +861,69 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         const RectF cell {b.x, b.y, b.w, b.h};
         if (i == view.takes.selected && c.state != TakeCell::State::Empty) // the selected take, outlined
             dl.stroke({cell.x - 3, cell.y - 3, cell.w + 6, cell.h + 6}, p.accent, static_cast<float>(tk::borderFocus));
-        const std::uint32_t colour = c.state == S::Playing ? (c.onMain ? p.on : p.cue) : p.text;
+        const PadLook look = padLook(c);
+        const PadColours k = padColours(look, ctx, 0.45f);
+        const std::uint32_t colour = k.text;
         const float top = cell.y + 11, bottom = cell.y + cell.h - 10;
+        if (k.fill != 0)
+            dl.fill(cell, k.fill);
+        dl.stroke(cell, k.frame, k.frameWidth);
+        const bool again = c.state == S::Playing && c.next != S::Empty; // a new take of it records
         std::string_view state;
-        switch (c.state)
+        if (c.state == S::Playing)
         {
-        case S::Empty:
-            dl.stroke(cell, p.line, static_cast<float>(tk::borderHairline));
+            const RectF band {cell.x + 4, top + 8, cell.w - 8, bottom - top - 16};
+            wholeWave(dl, c, band, withAlpha(p.text, 0.8f), withAlpha(p.text, 0.25f));
+            if (c.launchBeats < 0)
+                dl.fill({playheadX(c, band) - 1, band.y, 2, band.h}, p.text);
+            if (c.inPhones)
+                phonesMark(dl, cell, 12, p);
+        }
+        switch (look)
+        {
+        case PadLook::Empty:
             if (! c.notice.empty()) // why a take could not be made, for a moment
                 dl.text(cell.x + cell.w * 0.5f, cell.y + cell.h * 0.5f, Align::Centre, TextStyleId::Label, p.warn,
                         c.notice);
             break;
-        case S::Armed:
-            dl.stroke(cell, ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkSlowMs) ? p.text : p.line,
-                      static_cast<float>(tk::borderFocus));
-            if (c.waiting)
+        case PadLook::Armed:
+            if (again ? c.nextWaiting : c.waiting)
                 state = "WAITS FOR BEATS";
             else
             {
-                std::snprintf(text, sizeof text, "REC IN %.1f", static_cast<double>(c.waitBeats));
+                std::snprintf(text, sizeof text, "REC IN %.1f", static_cast<double>(again ? c.nextWaitBeats : c.waitBeats));
                 state = text;
             }
             break;
-        case S::Recording:
-            dl.fill(cell, p.surface);
-            dl.stroke(cell, p.text, static_cast<float>(tk::borderFocus));
-            dl.fill({cell.x, cell.y + cell.h - 4, cell.w * std::clamp(c.progress, 0.0f, 1.0f), 4}, p.text);
-            std::snprintf(text, sizeof text, "REC %.1f / %d", static_cast<double>(c.progress * static_cast<float>(c.beats)),
-                          c.beats);
+        case PadLook::Recording:
+        {
+            const float done = std::clamp(again ? c.nextProgress : c.progress, 0.0f, 1.0f);
+            const int beats = again ? c.nextBeats : c.beats;
+            dl.fill({cell.x, cell.y + cell.h - 4, cell.w * done, 4}, p.text);
+            std::snprintf(text, sizeof text, "REC %.1f / %d", static_cast<double>(done * static_cast<float>(beats)), beats);
             state = text;
             break;
-        case S::Playing:
-        {
-            dl.fill(cell, withAlpha(colour, 0.12f));
-            dl.stroke(cell, c.pending && blinkFast ? (c.onMain ? p.cue : p.on) : colour,
-                      static_cast<float>(tk::borderFocus));
-            const RectF band {cell.x + 4, top + 8, cell.w - 8, bottom - top - 16};
-            wholeWave(dl, c, band, withAlpha(colour, 0.8f), withAlpha(colour, 0.25f));
-            if (c.launchBeats < 0)
-                dl.fill({playheadX(c, band) - 1, band.y, 2, band.h}, p.text);
-            if (c.launchBeats >= 0)
-            {
-                std::snprintf(text, sizeof text, "LAUNCH IN %.1f", static_cast<double>(c.launchBeats));
-                state = text;
-            }
-            else if (c.pending)
-                state = c.onMain ? "OFF AT THE BAR" : "ON AIR AT ITS LINE";
-            else
-                state = c.onMain ? "ON AIR" : "CUED";
-            break;
         }
+        case PadLook::Stopped: state = "STOPPED"; break;
+        case PadLook::Starting:
+            std::snprintf(text, sizeof text, "STARTS IN %.1f", static_cast<double>(std::max(c.launchBeats, 0.0f)));
+            state = text;
+            break;
+        case PadLook::Playing: state = "PLAYING"; break;
+        case PadLook::Stopping: state = "STOPS AT THE BAR"; break;
         }
         char number[8];
         std::snprintf(number, sizeof number, "%d", i + 1);
         dl.text(cell.x + 6, top, Align::Left, TextStyleId::Label, c.state == S::Empty ? p.muted : colour, number);
         if (c.state == S::Empty)
             continue;
-        float nameRight = cell.x + cell.w - 6;
+        float nameRight = cell.x + cell.w - 6 - (c.state == S::Playing && c.inPhones ? 12 : 0);
         if (c.beats > 0)
         {
             char beats[24];
             std::snprintf(beats, sizeof beats, "%s%s", beatsText(static_cast<float>(c.beats)).c_str(),
                           c.tempoScale > 1.5f ? " x2" : c.tempoScale < 0.75f ? " /2" : "");
-            dl.text(cell.x + cell.w - 6, top, Align::Right, TextStyleId::Caption, colour, beats);
+            dl.text(nameRight, top, Align::Right, TextStyleId::Caption, colour, beats);
             nameRight -= ctx.measure(TextStyleId::Caption, beats) + tk::space[3];
         }
         if (! c.name.empty())

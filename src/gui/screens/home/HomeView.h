@@ -106,7 +106,14 @@ struct TakeCell
         Playing,
     };
     State state = State::Empty;
-    bool onMain = false, pending = false; // on air, and a change of that waiting for its line
+    bool onMain = false;    // plays on MAIN
+    bool startWait = false, stopWait = false; // starts or stops on the master's next bar
+    bool inPhones = false;  // in the headphones
+    // A new take of a playing pad, armed or recording: it replaces this one once whole
+    State next = State::Empty;
+    bool nextWaiting = false;
+    int nextBeats = 0;
+    float nextProgress = 0, nextWaitBeats = 0;
     bool waiting = false;   // armed, but the deck gives no beats
     bool tempoOff = false;  // the master's tempo is off the take's by more than kTempoOffPercent
     int beats = 0;
@@ -125,6 +132,35 @@ struct TakeCell
     std::array<float, kOverview> overview {};
 };
 
+// What a pad shows of its take, the same on the screen's pads, big or small, and on the panel's: one look for each.
+// A new take of a playing pad shows as it records. Being in the headphones is a mark of its own (TakeCell::inPhones).
+enum class PadLook : std::uint8_t
+{
+    Empty,     // dark
+    Armed,     // waits to record: red, blinking
+    Recording, // red
+    Stopped,   // dim
+    Starting,  // waits for the bar to play: fast flash
+    Playing,   // on MAIN: green
+    Stopping,  // waits for the bar to stop: fast flash
+};
+inline PadLook padLook(const TakeCell& c) noexcept
+{
+    using S = TakeCell::State;
+    switch (c.state == S::Playing && c.next != S::Empty ? c.next : c.state)
+    {
+    case S::Empty: return PadLook::Empty;
+    case S::Armed: return PadLook::Armed;
+    case S::Recording: return PadLook::Recording;
+    case S::Playing: break;
+    }
+    if (c.startWait)
+        return PadLook::Starting;
+    if (c.stopWait)
+        return PadLook::Stopping;
+    return c.onMain ? PadLook::Playing : PadLook::Stopped;
+}
+
 // A take plays at the master's tempo, sped up or slowed down. Past this far from its own it says TEMPO: the change of
 // pitch is plain to hear.
 inline constexpr float kTempoOffPercent = 8.0f;
@@ -132,7 +168,9 @@ inline constexpr float kTempoOffPercent = 8.0f;
 struct TakesView
 {
     std::array<TakeCell, 16> cells {}; // pad 1 first
-    int focus = -1;          // the armed or recording take, else -1
+    int focus = -1;          // the armed or recording take, or a new take of a playing pad, else -1
+    bool phonesPage = false; // the pads put takes in and out of the headphones
+    std::string_view hint;   // what a pad does now
     int selected = -1;       // the last pad pressed, its name shown in the strip
     float deckTempo = 0;     // the followed deck's
     int lengthBeats = 4;     // KNOB 2: a take's length when the deck has no loop, or always when set by hand
@@ -147,8 +185,8 @@ struct TransportView
 {
     enum class State : std::uint8_t
     {
-        Stopped,  // takes on air are silent, cued takes play in the headphones
-        Starting, // PLAY pressed, waits for the master's next bar
+        Stopped,  // no take plays on MAIN
+        Starting, // a take waits for the master's next bar to play
         Playing,
         Paused,   // the takes on air muted, running on
     };

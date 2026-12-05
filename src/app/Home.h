@@ -138,6 +138,7 @@ private:
     void overview(int slot, std::uint32_t frames);
     void event(const engine::TakeEvent& e);
     float* buffer(int slot);
+    float* spare(int slot);
 
     engine::Engine& engine_;
     prolink::Link* link_;
@@ -197,6 +198,9 @@ private:
     };
     Sent sentInput_, sentMaster_;
     std::array<std::vector<float>, 16> buffers_; // a take's frames, made the first time its pad is used
+    std::array<std::vector<float>, 16> spares_;  // a new take of a playing pad, made the first time it is cut again
+    std::array<bool, 16> again_ {};              // a new take of the pad records in its spare
+    bool phonesPage_ = false;                    // MUTE: the pads put takes in and out of the headphones
     std::array<bool, 16> hitsToLog_ {};          // a take just finished: log where its hits fall
     std::array<bool, 16> overviewDone_ {};       // its overview is drawn from its frames
     std::array<CutMarks, 16> cuts_ {};           // where each take was cut, for the timeline

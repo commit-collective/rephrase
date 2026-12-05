@@ -11,14 +11,16 @@
 //   Empty → Recording (a retro take: the beats that ended on the deck's last boundary, copied from the ring at once)
 //   Armed or Recording → Empty (the pad again: cancelled, never heard)
 //   Playing → Empty (cleared: it fades out)
+//   Playing, armed again → a new take cut beside it, which replaces it once whole and plays on where it played
 // Two decks give beats: the input deck, whose boundaries the takes are cut on, and the master, whose bars they play
-// on. The decks are taken to be synced. Once whole, a take plays on in the headphones (cued) straight from its end, a
-// loop that starts where it ended. It launches from its top on the master's next bar, like a clip launched with a
-// bar's quantize, when the pad takes it off air, and PLAY launches every take on air the same way. Sending a cued take to MAIN while playing keeps its phase: it switches on
-// its next line (a beat, two, or the bar). A take moves back in line with a short crossfade when two of the master's
+// on. The decks are taken to be synced. Once whole, a take plays on in the headphones straight from its end, a loop
+// that starts where it ended, in the deck's phase, and is stopped on MAIN. Started, it launches from its top on the
+// master's next bar, like a clip launched with a bar's quantize, and plays on MAIN. Stopped, it leaves MAIN on the
+// master's next bar. PHONES is apart: a take goes in or out at once, in its phase, whether it plays on MAIN or not.
+// A take moves back in line with a short crossfade when two of the master's
 // bars in a row find it off by the same amount, more than kDriftFrames. One bar alone moves nothing: a beat packet
 // that comes late, or a beat count that is briefly wrong, would throw it off. A smaller offset is eased back a little
-// each period. Without the master's beats, it loops on its own.
+// each period. Without the master's beats, it loops on its own and starts or stops at once.
 // Tempo follow: a take plays at the master's tempo, read faster or slower like a record (its pitch moves with it).
 // Its rate moves to a new tempo over about 50 ms, and its place in the round is kept while it moves.
 #pragma once
@@ -67,8 +69,15 @@ struct TakeSettings
 struct TakeInfo
 {
     TakeState state = TakeState::Empty;
-    bool onMain = false;  // on air (it is always in the headphones while it plays)
-    bool pending = false; // going to or off MAIN at its next line
+    bool onMain = false;    // plays on MAIN
+    bool startWait = false; // starts from its top on the master's next bar
+    bool stopWait = false;  // leaves MAIN on the master's next bar
+    bool inPhones = false;  // in the headphones
+    // A new take of a playing pad, armed or recording: it replaces this one once whole
+    TakeState next = TakeState::Empty;
+    bool nextWaiting = false;
+    int nextBeats = 0;
+    float nextProgress = 0, nextWaitBeats = 0;
     bool waiting = false; // armed, but the deck gives no beats: it does not play, or is not followed
     float launchBeats = -1; // playing: beats until it launches from its top, -1 when it does not wait to
     float cutAgoMs = -1;    // recording or playing: how long ago its cut started
@@ -103,11 +112,9 @@ struct TakeEvent
     double value = 0;
 };
 
-// Rephrase's transport, a CDJ's: stopped, PLAY launches the takes on air from their top on the master's next bar (at
-// once without its beats). Playing, PLAY pauses: the takes on air are muted but run on, on the master's bars, as if
-// never paused. PLAY again unmutes them at once, where they are then. STOP stops, and the next PLAY launches from the
-// top on the master's next bar. Stopped or paused, the takes on air are silent everywhere, and the cued takes still
-// play in the headphones.
+// Rephrase's transport, as the takes stand: Playing while a take plays on MAIN, Starting while one waits to, else
+// Stopped. Paused mutes MAIN at once, the takes running on in phase, until PLAY. STOP stops the takes on MAIN on the
+// master's next bar, or at once on a second STOP or while paused. PLAY then starts them again from their top.
 enum class Transport : std::uint8_t
 {
     Stopped,
@@ -119,7 +126,7 @@ enum class Transport : std::uint8_t
 class TakeBank
 {
 public:
-    void play() noexcept; // PLAY/PAUSE: starts, pauses or goes on
+    void play() noexcept; // PLAY/PAUSE: pauses, goes on, or starts again what STOP stopped
 
     void stop() noexcept;
     Transport transport() const noexcept { return transport_; }
@@ -130,10 +137,11 @@ public:
     void setGrid(const Grid& g) noexcept;
     // The master's beats: where takes play. A new anchor on the first beat of a bar brings them back in line.
     void setMasterGrid(const Grid& g) noexcept;
-    // Beats until the transport starts, -1 when it does not wait to.
+    // Beats until the first take waiting to start starts, -1 when none waits.
     float startBeats() const noexcept;
 
-    // Arms an empty slot. `buffer` holds 2 * capacity floats. `now` is the frame the pad was hit at.
+    // Arms an empty slot, or a new take of a playing one in another buffer: the old one plays until the new one is
+    // whole. `buffer` holds 2 * capacity floats. `now` is the frame the pad was hit at.
     bool arm(int slot, float* buffer, std::uint32_t capacityFrames, std::uint64_t now) noexcept;
     // Cuts an empty slot's take from what already played: the take's length of beats that ended on the deck's last
     // boundary. Refused (an event) without the deck's beats, when the ring does not hold them all, or when the deck
@@ -149,10 +157,11 @@ public:
         std::int64_t startFrame = 0, endFrame = 0;
     };
     RetroRange retroRange(std::uint32_t capacityFrames, const CaptureRing& ring) const noexcept;
-    void cancel(int slot) noexcept;     // an armed or recording take: dropped
-    // A playing take: to MAIN (at its next line while playing, at once else), or off it and cued again from its top
-    // on the master's next bar. Again before that: the change undone.
+    void cancel(int slot) noexcept;     // an armed or recording take, or a playing one's new take: dropped
+    // A stopped take starts from its top on the master's next bar, on MAIN. A take on MAIN leaves it on that bar.
+    // Again before that: undone.
     void toggleMain(int slot) noexcept;
+    void togglePhones(int slot) noexcept; // in or out of the headphones, at once, in its phase
     void clear(int slot) noexcept;      // any take: gone, a playing one after a fade
     // The knobs of performing mode, kept with the take until it is cut again (engine/TakeVoice.h). START and LENGTH
     // move with a short crossfade, the others are smoothed.
@@ -194,13 +203,15 @@ private:
         std::int64_t clockFrame = 0;
         int jumpLeft = 0;
         float phones = 0, main = 0;   // gains now
-        bool toMain = false;          // the MAIN gain it goes to
-        bool pending = false;         // a change of toMain waits: for its next line, or for its launch
-        bool launch = false;          // launches from its top on the master's first bar at or after launchFrom
+        bool toMain = false;          // plays on MAIN
+        bool inPhones = false;        // plays in the headphones
+        bool launch = false;          // starts from its top on the master's first bar at or after launchFrom, on MAIN
+        bool stopWait = false;        // leaves MAIN on the master's first bar at or after stopFrom
+        double stopFrom = 0;
+        std::int64_t stopPacket = 0;
         bool launched = false;        // has launched since it was cut: silent until then
         double launchFrom = 0;
         std::int64_t launchPacket = 0; // the master's anchor when it was asked
-        std::int64_t untilSwitch = -1; // frames until the pending change, -1 until counted
         bool clearing = false;
         bool moveSeen = false;        // the last bar found it off by `move`
         double move = 0;              // in output frames
@@ -218,7 +229,8 @@ private:
         double pull = 0;              // its frames it still has to come back by, a little each period, inaudibly
         GrainPitch pitch, oldPitch;   // the old one plays the old place during a jump
         bool rebase = false;          // a jump began: the grains go on from the new place
-        DjFilter filter;
+        DjFilter filter, oldFilter;   // the old one filters the old place during a jump
+        bool freshMain = false;       // launched onto a silent MAIN: MAIN hears none of the old place in the jump
     };
 
     static std::size_t index(int slot) noexcept { return static_cast<std::size_t>(slot) % kTakes; }
@@ -230,12 +242,12 @@ private:
     void render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
                 float* phonesR) noexcept;
     double searchFrom(const Take& t) const noexcept;
-    // `step`: its frames an output frame, 0 for its rate
-    std::int64_t framesToNextLine(const Take& t, std::uint64_t outFrame, double step = 0) const noexcept;
     // The master's first bar at or after `frame`, asked when its anchor was the packet `packetNs`. `frame` itself
     // without the master's beats.
     double nextBar(double frame, std::int64_t packetNs) const noexcept;
     void launch(Take& t, double from) noexcept;
+    void updateTransport() noexcept; // from the takes as they stand
+    void advance(Take& t, int slot, const CaptureRing& ring, std::uint64_t end) noexcept; // armed and recording
     // A jump: the old place fades out over kJumpFrames while the new one fades in.
     static void beginJump(Take& t) noexcept;
     static void fitControls(Take& t, const TakeControls& c) noexcept; // `c` kept to the take as counted now
@@ -258,13 +270,13 @@ private:
     Grid grid_, master_;
     Grid inputGrid_; // the input deck's grid as it came: grid_ is it without the loop when the length is not learnt
     Transport transport_ = Transport::Stopped;
-    double startFrom_ = 0; // Starting: it plays from the master's first bar at or after this
-    std::int64_t startPacket_ = 0;
-    double startAt_ = 0;   // that bar, for the period being rendered
+    bool paused_ = false;
+    std::uint32_t resume_ = 0; // the takes STOP stopped, one bit each: PLAY starts them again
     void setTransport(Transport t) noexcept;
     double playingSince_ = 0; // the first beat of the deck's current run of beats
     double lastBar_ = -1;     // the frame of the master's last downbeat seen, -1 when its beats stopped
     std::uint64_t now_ = 0; // the end of the last period
+    std::array<Take, kTakes> next_ {}; // a playing pad's new take, then the old one as it fades out
     std::array<Take, kTakes> takes_ {};
     std::array<TakeEvent, 64> events_ {};
     std::size_t eventHead_ = 0, eventTail_ = 0;

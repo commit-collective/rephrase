@@ -51,17 +51,20 @@ Pulling the stick brings the official software back.
 
 | Control | |
 |---|---|
-| an empty pad | in SAMPLING, arms a take. It starts on the input deck's next boundary and blinks white until then |
+| an empty pad | in SAMPLING, arms a take. It starts on the input deck's next boundary and blinks red until then |
+| a pad with a take | in SAMPLING, records it again. The old take plays on until the new one is whole, then the new one takes its place, on MAIN if the old one was |
 | the pad again | cancels the take while it waits or records |
 | **SHIFT** + an empty pad | in both modes, a retro take: the beats that ended on the deck's last boundary, at once |
-| a cued pad | sends the take to MAIN on its next line, in its phase. Stopped, it waits on air for PLAY |
-| a pad on air | takes it off MAIN and cues it again from its top on the master's next bar. Again before then undoes it |
+| a stopped pad | performing, starts the take from its top on the master's next bar, on MAIN. It flashes until then |
+| a playing pad | performing, stops the take on the master's next bar. It flashes until then |
+| the pad again while it flashes | undoes the start or the stop |
+| **MUTE** | the PHONES page, lit while on. There a pad puts its take in the headphones or takes it out, at once and in its phase, whether it plays on MAIN or not. **MUTE** again goes back |
 | **SHIFT** + a pad with a take, held for a second | deletes the take |
-| a touch on a take | selects it without cueing or switching it: its row on the timeline in A, its pad in C, or a miniature pad. Pressing a pad selects its take too. The selected take is outlined and the strip shows it |
-| **PLAY** | stopped, launches every take on air from its top on the master's next bar. Rephrase is always synced and never takes MASTER. Playing, it pauses: the takes on air go silent but run on, on the master's bars. Paused, it brings them back at once, where they would be had it never paused |
-| **STOP** | stops: the takes on air go silent, and the next PLAY launches them from the top. Cued takes still play in the headphones, to prepare them |
+| a touch on a take | selects it without starting or stopping it: its row on the timeline in A, its pad in C, or a miniature pad. Pressing a pad selects its take too. The selected take is outlined and the strip shows it |
+| **PLAY** | while takes play, pauses: MAIN goes silent at once and the takes run on, on the master's bars. Paused, it brings them back at once, where they would be had it never paused. After **STOP**, it starts the takes STOP stopped from their top on the master's next bar. Rephrase is always synced and never takes MASTER |
+| **STOP** | stops the takes on MAIN on the master's next bar. A second **STOP** stops them at once. The headphones keep what is in them |
 | **LIVE SAMPLING** | the mode, SAMPLING or performing. Lit, SAMPLING records: the input monitor comes on, the knobs set the takes to come and an empty pad arms a take. Off, Rephrase performs: the monitor goes off, the knobs show the selected take and an empty pad does nothing. Rephrase starts performing and then as last left |
-| **SHIFT** + **LIVE SAMPLING** | the input monitor alone: LINE IN in the headphones with the cued takes, never on MAIN. Touching the IN meter does the same. The PHONES level sets it with the rest |
+| **SHIFT** + **LIVE SAMPLING** | the input monitor alone: LINE IN in the headphones with the takes in them, never on MAIN. Touching the IN meter does the same. The PHONES level sets it with the rest |
 | knob 1 | INPUT: the deck that LINE IN follows, 1 to 4, or MASTER below deck 1. It also fires `input.select` for the MIDI mapping, in MASTER with each new master. Touching a deck's tile, or its lane in layout B, picks it the same way |
 | knob 2 | LENGTH. It starts as **LOOP**: a deck's loop of 2 to 32 beats sets it, else the length shown. Turning it sets 1, 2, 4, 8, 16 or 32 beats by hand, over the loop. Below 70 BPM, a 32-beat take is shortened to fit. Turned down past 1 beat, it is **LOOP** again |
 | knob 3 | GRID, the boundaries: every 1, 2, 4, 8 or 16 beats |
@@ -120,13 +123,18 @@ the big pads their name, and the strip the name of the last pad pressed.
 Actions such as `input.select` can send MIDI. The mapping is a text file, `rephrase-data/rephrase/midi-map.txt` on
 the stick. `resources/midi/midi-map.example.txt` shows the format with an input selector that picks a mixer channel.
 
-A new take is cued: it plays on in the headphones only, straight from its end, a loop that starts where it ended.
+A new take is stopped and in the headphones: it plays on there, straight from its end, a loop that starts where it
+ended.
 It follows the master's bars from then on: if the master pauses it loops on, and when the master plays again it moves back in line
 at the next bar. It plays at the master's tempo, sped up or slowed down like a record, so its pitch moves with the
 tempo. The screen says **TEMPO** when the master is more than 8 % away from the tempo the take was cut at. With
 **TEMPO MATCH** set to HALF/DOUBLE on the settings page, a take launched from its top is counted at half, its own or
-double its tempo, whichever is nearest the master's, and keeps that until it is launched again. Its pad shows x2 or /2. The pads are white blinking while armed, red recording, cyan in the
-headphones and green on air. A change waiting for its line blinks fast in the colour it goes to.
+double its tempo, whichever is nearest the master's, and keeps that until it is launched again. Its pad shows x2 or /2.
+
+Each pad has one look, the same on the screen's pads and the panel's: dark when empty, red blinking while armed, red
+recording, dim when stopped, green playing on MAIN, and a fast flash while it waits for the bar to start or stop. A
+take in the headphones has a cyan corner on the screen. On the panel a stopped take in them is dim cyan, and the PHONES
+page shows cyan for in and dim for out. The bar at the bottom of a pad shows how far the take is through its loop.
 
 ## Limitations
 

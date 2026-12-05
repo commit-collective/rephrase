@@ -105,16 +105,18 @@ void clips()
     air.onMain = true;
     air.beats = 4;
     air.progress = 0.25f;
-    auto& cued = takes.cells[1]; // pad 2: cued, launches in 2 beats
+    auto& cued = takes.cells[1]; // pad 2: in the headphones, starts in 2 beats
     cued.state = TakeCell::State::Playing;
+    cued.inPhones = cued.startWait = true;
     cued.beats = 8;
     cued.launchBeats = 2;
     auto& rec = takes.cells[9]; // pad 10: recording, half of 4 beats
     rec.state = TakeCell::State::Recording;
     rec.beats = 4;
     rec.progress = 0.5f;
-    auto& more = takes.cells[12]; // pad 13: cued, on the last row
+    auto& more = takes.cells[12]; // pad 13: in the headphones, on the last row
     more.state = TakeCell::State::Playing;
+    more.inPhones = true;
     more.beats = 4;
 
     gui::home::TimelineView v;
@@ -178,6 +180,7 @@ void clips()
         {
             cell.state = TakeCell::State::Playing;
             cell.beats = 4;
+            cell.inPhones = true;
         }
     app::fillTimeline(v, in);
     CHECK(v.rowCount == 16 && v.clipCount <= gui::home::TimelineView::kMaxClips);
@@ -187,14 +190,23 @@ void clips()
     for (bool s : seen)
         CHECK(s);
 
-    // Stopped, the take on air waits silent.
-    in.transport.state = gui::home::TransportView::State::Stopped;
+    // Paused, the take on MAIN is silent. Out of the headphones, a stopped take is too.
+    in.transport.state = gui::home::TransportView::State::Paused;
     app::fillTimeline(v, in);
     for (int k = 0; k < v.clipCount; ++k)
     {
         const auto& c = v.clips[static_cast<std::size_t>(k)];
         if (c.kind == Clip::Kind::Plays)
             CHECK(c.silent == (c.pad == 5));
+    }
+    takes.cells[12].inPhones = false;
+    in.transport.state = gui::home::TransportView::State::Playing;
+    app::fillTimeline(v, in);
+    for (int k = 0; k < v.clipCount; ++k)
+    {
+        const auto& c = v.clips[static_cast<std::size_t>(k)];
+        if (c.kind == Clip::Kind::Plays)
+            CHECK(c.silent == (c.pad == 13));
     }
 }
 // MAIN's output in the past, as LINE IN's: what Rephrase played a beat ago shows a beat left of now

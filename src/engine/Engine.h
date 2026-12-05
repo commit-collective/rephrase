@@ -41,16 +41,17 @@ struct TakeCommand
 {
     enum class Kind : std::uint8_t
     {
-        Arm,      // slot, buffer, capacity
+        Arm,      // slot, buffer, capacity: an empty pad, or a new take of a playing one
         Retro,    // slot, buffer, capacity: the beats that just played
         Cancel,   // slot
-        Main,     // slot: to MAIN or off it at the next line
+        Main,     // slot: starts from its top or stops, on the master's next bar
+        Phones,   // slot: in or out of the headphones
         Clear,    // slot
         Grid,     // the input deck: where takes are cut
         MasterGrid, // the master: where takes play
         Settings, // length, grid, offset
-        Play,     // the transport: launches the takes on air on the master's next bar, or stops
-        Stop,     // the transport: the takes on air silent
+        Play,     // the transport: pauses, goes on, or starts again what STOP stopped
+        Stop,     // the transport: the takes on MAIN stop on the next bar, at once the second time
         Controls, // slot, controls: performing mode's knobs
     };
     Kind kind = Kind::Grid;

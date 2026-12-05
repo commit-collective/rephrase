@@ -17,7 +17,7 @@ master.
 - 16 pads, each a take of LINE IN cut on the input deck's beats, live or retro with SHIFT
 - New takes loop in the headphones. A pad press sends a take to MAIN in time, or readies it for PLAY while stopped
 - Takes play at the master's tempo and stay on its bars
-- LEVEL, PITCH, FILTER, START and LENGTH knobs for each take
+- LEVEL, PITCH, FILTER, START, LENGTH and POSITION knobs for each take
 
 ### Screen
 

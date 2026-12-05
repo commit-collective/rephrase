@@ -294,6 +294,8 @@ int run(hal::PlatformSettings settings)
 
     gui::home::HomeScreen screen;
     HomeSettings homeSettings;
+    if (audio)
+        homeSettings.sampleRate = audio->format().rate;
     homeSettings.lengthBeats = static_cast<int>(getNumber(settings, "take_length", homeSettings.lengthBeats));
     homeSettings.gridBeats = static_cast<int>(getNumber(settings, "take_grid", homeSettings.gridBeats));
     homeSettings.offsetMs = static_cast<int>(std::lround(getNumber(settings, "take_offset_ms", 0)));

@@ -24,16 +24,20 @@ struct TakeControls
     int levelDb = 0;        // kLevelOff to +6
     int pitch = 0;          // semitones
     int filter = 0;         // -20 (low-pass, closed) to +20 (high-pass, closed), 0 flat
-    int start16 = 0;        // the take's start moved by sixteenths of a beat, 0 to its beats x 16 - 1
+    int start16 = 0;        // where its loop starts in the take, in sixteenths of a beat: a multiple of its LENGTH
     int lengthQuarters = 0; // its loop in quarter beats, 1 up to its beats x 4. 0: all of it
+    int position = 0;       // POSITION: its audio moved inside its loop, in frames, later when positive
     bool operator== (const TakeControls&) const = default;
 };
 
 inline constexpr int kFilterSteps = 20;
+inline constexpr int kPositionMax = 22050; // POSITION's reach either way, in frames: half a second at 44.1 kHz
 
-// The knobs of performing mode on the selected take: 1 LEVEL, 2 PITCH, 3 FILTER, 4 START, 5 LENGTH. `reset` (SHIFT +
-// a turn) puts the knob's control back. START wraps around the take in sixteenths of a beat. LENGTH halves and
-// doubles, from a quarter beat up to the beats the take recorded, never past them.
+// The knobs of performing mode on the selected take: 1 LEVEL, 2 PITCH, 3 FILTER, 4 START, 5 LENGTH, 6 POSITION.
+// `reset` (SHIFT + a turn) puts the knob's control back. START picks a slice of the take as long as its LENGTH, and
+// wraps around the take. LENGTH halves and doubles, from a quarter beat up to the beats the take recorded, never past
+// them, and takes START down to a slice of its new length. POSITION moves by frames, `steps` already sped up by a fast
+// turn.
 inline TakeControls stepControl(TakeControls c, int knob, int steps, bool reset, int beats, int pitchRange) noexcept
 {
     const int sixteenths = std::max(beats * 16, 1), quarters = std::max(beats * 4, 1);
@@ -42,7 +46,13 @@ inline TakeControls stepControl(TakeControls c, int knob, int steps, bool reset,
     case 1: c.levelDb = reset ? 0 : std::clamp(c.levelDb + steps, TakeControls::kLevelOff, 6); break;
     case 2: c.pitch = reset ? 0 : std::clamp(c.pitch + steps, -pitchRange, pitchRange); break;
     case 3: c.filter = reset ? 0 : std::clamp(c.filter + steps, -kFilterSteps, kFilterSteps); break;
-    case 4: c.start16 = reset ? 0 : ((c.start16 + steps) % sixteenths + sixteenths) % sixteenths; break;
+    case 4:
+    {
+        const int slice = (c.lengthQuarters <= 0 ? quarters : c.lengthQuarters) * 4;
+        const int slices = std::max(sixteenths / slice, 1);
+        c.start16 = reset ? 0 : ((c.start16 / slice + steps) % slices + slices) % slices * slice;
+        break;
+    }
     case 5:
     {
         int q = c.lengthQuarters <= 0 ? quarters : c.lengthQuarters;
@@ -52,8 +62,13 @@ inline TakeControls stepControl(TakeControls c, int knob, int steps, bool reset,
             else if (steps < 0 && q % 2 == 0)
                 q /= 2;
         c.lengthQuarters = reset || q >= quarters ? 0 : q;
+        const int slice = (c.lengthQuarters <= 0 ? quarters : c.lengthQuarters) * 4;
+        c.start16 = c.start16 / slice * slice;
+        if (c.start16 + slice > sixteenths) // a slice that would run past the take's end
+            c.start16 = 0;
         break;
     }
+    case 6: c.position = reset ? 0 : std::clamp(c.position + steps, -kPositionMax, kPositionMax); break;
     default: break;
     }
     return c;

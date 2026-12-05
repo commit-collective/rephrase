@@ -118,6 +118,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) :
     t.lengthBeats = step(kLengths, defaults.lengthBeats, 0);
     t.gridBeats = step(kGrids, defaults.gridBeats, 0);
     t.offsetMs = std::clamp(defaults.offsetMs, -kMaxOffsetMs, kMaxOffsetMs);
+    sampleRate_ = defaults.sampleRate > 0 ? defaults.sampleRate : 44100;
     startGrid_ = t.gridBeats;
     startOffsetMs_ = t.offsetMs;
     backBars_ = std::clamp(defaults.timelineBackBars, 1, 16);
@@ -233,6 +234,13 @@ void Home::turn(int knob, int steps)
         if (slot < 0 || slot >= engine::kTakes || t.cells[static_cast<std::size_t>(slot)].state != gui::home::TakeCell::State::Playing)
             return;
         const auto& cell = t.cells[static_cast<std::size_t>(slot)];
+        if (knob == 6) // POSITION: a frame a click turned slowly, more the faster it turns
+        {
+            const double since = positionTurnMs_ < 0 ? 1e9 : lastFrameMs_ - positionTurnMs_;
+            positionTurnMs_ = lastFrameMs_;
+            const int speed = since < 25 ? 32 : since < 50 ? 8 : since < 100 ? 2 : 1;
+            steps *= std::abs(steps) > 1 ? std::max(speed, 8) : speed;
+        }
         setControls(slot, engine::stepControl(controls_[static_cast<std::size_t>(slot)], knob, steps, shift_, cell.beats,
                                               pitchRange_));
         return;
@@ -303,11 +311,14 @@ void Home::fillEncoders()
         else
             std::snprintf(text, sizeof text, "%s %d", k.filter < 0 ? "LP" : "HP", std::abs(k.filter));
         e[2] = {"FILTER", text, k.filter == 0};
-        e[3] = {"START", k.start16 == 0 ? std::string {"0"} : "+" + gui::home::beatsText(static_cast<float>(k.start16) / 16), k.start16 == 0};
+        e[3] = {"START", gui::home::beatsText(1 + static_cast<float>(k.start16) / 16), k.start16 == 0}; // the loop's first beat
         e[4] = {"LENGTH", gui::home::beatsText(k.lengthQuarters == 0 ? static_cast<float>(cell.beats) : static_cast<float>(k.lengthQuarters) / 4),
                 k.lengthQuarters == 0};
-        std::snprintf(text, sizeof text, "TAKE %d", t.selected + 1);
-        e[5] = {text, cell.name, false};
+        if (k.position == 0)
+            std::snprintf(text, sizeof text, "0 MS");
+        else
+            std::snprintf(text, sizeof text, "%+.1f MS", k.position * 1000.0 / sampleRate_);
+        e[5] = {"POSITION", text, k.position == 0};
         return;
     }
     if (picked_ == 0)

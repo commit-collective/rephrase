@@ -190,6 +190,7 @@ private:
         std::uint32_t startAt = 0;    // where a round starts in its frames, moved with START
         double oldLoop = 0;           // during a jump
         std::uint32_t oldStartAt = 0;
+        double position = 0, oldPosition = 0; // POSITION in frames, as it plays and during a jump
         float level = 1;              // LEVEL's gain now
         double rate = 1, oldRate = 1; // tempo follow: its frames a frame of the master's, the master's tempo over its own
         double pull = 0;              // its frames it still has to come back by, a little each period, inaudibly

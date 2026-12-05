@@ -72,6 +72,7 @@ struct HomeSettings
     bool inputMonitor = false; // LINE IN in PHONES
     bool sampling = false;     // the mode, performing on the first run (app/Modes.h)
     int pitchRange = 12;       // PITCH's reach, in semitones
+    double sampleRate = 44100; // the audio's, for POSITION in ms
     std::string takeName {kDefaultTakeName}; // the takes' names (app/TakeName.h)
 };
 
@@ -141,6 +142,8 @@ private:
     int pitchRange_ = 12;
     void setControls(int slot, const engine::TakeControls& c);
     int picked_ = 0; // the player picked with SELECT, 0 for MASTER
+    double sampleRate_ = 44100;
+    double positionTurnMs_ = -1; // POSITION's last turn: a fast turn moves it further
     int startGrid_ = 4, startOffsetMs_ = 0; // GRID and OFFSET as the settings start them: SHIFT + turn goes back
     AutoSelect autoSelect_; // input.select in MASTER
     bool shift_ = false, quit_ = false;

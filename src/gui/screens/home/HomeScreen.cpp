@@ -903,6 +903,18 @@ void transportBox(DrawList& dl, const HomeView& view, const UiContext& ctx, cons
         std::snprintf(text, sizeof text, "NO MASTER");
     dl.text(r.x, y + 34, Align::Left, TextStyleId::Caption, master != 0 ? p.master : p.muted, text);
     dl.text(r.x + r.w, y + 34, Align::Right, TextStyleId::Caption, p.sync, "SYNC");
+    // Performing, the selected take by its number and name
+    const int sel = view.takes.selected;
+    if (! view.sampling && sel >= 0 && sel < static_cast<int>(view.takes.cells.size()) && y + 58 <= r.y + r.h)
+    {
+        const auto& c = view.takes.cells[static_cast<std::size_t>(sel)];
+        if (c.state != TakeCell::State::Empty)
+        {
+            std::snprintf(text, sizeof text, "TAKE %d", sel + 1);
+            dl.text(r.x, y + 58, Align::Left, TextStyleId::BodyStrong, p.accent, text);
+            dl.text(r.x + 80, y + 58, Align::Left, TextStyleId::Body, p.text, c.name);
+        }
+    }
 }
 
 // The layout selector at the right of the encoder strip: A, B, C, the one in use filled.

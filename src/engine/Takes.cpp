@@ -427,6 +427,7 @@ void TakeBank::beginJump(Take& t) noexcept
         t.oldClock = t.clock;
         t.oldLoop = t.loop;
         t.oldStartAt = t.startAt;
+        t.oldPosition = t.position;
         t.oldRate = t.rate;
         t.oldPitch = t.pitch;
     }
@@ -444,6 +445,7 @@ void TakeBank::setControls(int slot, const TakeControls& c) noexcept
     t.controls.pitch = std::clamp(c.pitch, -24, 24);
     t.controls.filter = std::clamp(c.filter, -kFilterSteps, kFilterSteps);
     t.controls.start16 = std::clamp(c.start16, 0, std::max(t.beats * 16 - 1, 0));
+    t.controls.position = std::clamp(c.position, -kPositionMax, kPositionMax);
     t.controls.lengthQuarters = std::clamp(c.lengthQuarters, 0, t.beats * 4);
 }
 
@@ -496,11 +498,13 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
                                            t.beats * t.framesPerBeat);
         const std::uint32_t startAt =
             static_cast<std::uint32_t>(std::llround(t.controls.start16 * t.framesPerBeat / 16)) % std::max(t.length, 1u);
-        if ((loop != t.loop || startAt != t.startAt) && t.jumpLeft == 0)
+        const double position = t.controls.position; // POSITION: the audio moves, the loop stays
+        if ((loop != t.loop || startAt != t.startAt || position != t.position) && t.jumpLeft == 0)
         {
             beginJump(t);
             t.loop = loop;
             t.startAt = startAt;
+            t.position = position;
         }
     }
     const std::uint32_t whole = t.length;
@@ -509,6 +513,9 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     TakeLoop oldRound {audio, t.oldStartAt, static_cast<float>(t.oldLoop)};
     const float ratio = pitchRatio(t.controls.pitch), gain = levelGain(t.controls.levelDb);
     const double step = t.rate + extra;
+    // Where the audio is read in the round: its place, less POSITION, around the round
+    const double moved = wrapped(t.position, t.loop), oldMoved = wrapped(t.oldPosition, t.oldLoop);
+    const auto inRound = [](double x, double loop) { return x < 0 ? x + loop : x; };
     const auto speed = static_cast<float>(step), oldSpeed = static_cast<float>(t.oldRate);
     double c = t.clock, co = t.oldClock;
     double p = wrapped(c, t.loop), q = wrapped(co, t.oldLoop);
@@ -549,15 +556,15 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
         // Its place in the round, read through the pitch's grains. A jump fades out the old place as it sounded
         if (t.rebase)
         {
-            t.pitch.rebase(p, round.loop, speed);
+            t.pitch.rebase(inRound(p - moved, t.loop), round.loop, speed);
             t.rebase = false;
         }
         float l, r;
-        t.pitch.next(round, p, ratio, l, r, speed);
+        t.pitch.next(round, inRound(p - moved, t.loop), ratio, l, r, speed);
         if (t.jumpLeft > 0)
         {
             float lo, ro;
-            t.oldPitch.next(oldRound, q, ratio, lo, ro, oldSpeed);
+            t.oldPitch.next(oldRound, inRound(q - oldMoved, t.oldLoop), ratio, lo, ro, oldSpeed);
             const float w = static_cast<float>(t.jumpLeft) / kJumpFrames;
             l = l * (1 - w) + lo * w;
             r = r * (1 - w) + ro * w;

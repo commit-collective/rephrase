@@ -207,11 +207,9 @@ void knobs()
     CHECK(c.pitch == -7);
     c = stepControl(c, 3, -25, false, 4, 12);
     CHECK(c.filter == -engine::kFilterSteps);
-    // START: sixteenths of a beat, around the take
-    c = stepControl(c, 4, -1, false, 4, 12);
-    CHECK(c.start16 == 63);
-    c = stepControl(c, 4, 2, false, 4, 12);
-    CHECK(c.start16 == 1);
+    // START with all of it: the take's top only
+    c = stepControl(c, 4, 3, false, 4, 12);
+    CHECK(c.start16 == 0);
     // LENGTH: from all of it, halved down to a quarter beat, never past what was recorded
     c = stepControl(c, 5, 1, false, 4, 12);
     CHECK(c.lengthQuarters == 0); // already all four beats
@@ -225,6 +223,37 @@ void knobs()
     CHECK(c.lengthQuarters == 0);
     c = stepControl(engine::TakeControls {}, 5, -5, false, 3, 12); // 3 beats: 1 1/2, 3/4, then no further
     CHECK(c.lengthQuarters == 3);
+    // START in slices of LENGTH: an 8-beat take at 2 beats starts on beat 1, 3, 5 or 7, and wraps
+    engine::TakeControls s;
+    s = stepControl(s, 5, -2, false, 8, 12);
+    CHECK(s.lengthQuarters == 8);
+    s = stepControl(s, 4, 1, false, 8, 12);
+    CHECK(s.start16 == 32); // beat 3
+    s = stepControl(s, 4, 2, false, 8, 12);
+    CHECK(s.start16 == 96); // beat 7
+    s = stepControl(s, 4, 1, false, 8, 12);
+    CHECK(s.start16 == 0); // around to beat 1
+    s = stepControl(s, 4, -1, false, 8, 12);
+    CHECK(s.start16 == 96);
+    // LENGTH snaps START down to a slice of the new length: beat 7 at 4 beats is beat 5, at all of it beat 1
+    s = stepControl(s, 5, 1, false, 8, 12);
+    CHECK(s.lengthQuarters == 16 && s.start16 == 64);
+    s = stepControl(s, 5, -1, false, 8, 12); // halved again, it stays on beat 5
+    CHECK(s.lengthQuarters == 8 && s.start16 == 64);
+    s = stepControl(s, 5, 5, false, 8, 12);
+    CHECK(s.lengthQuarters == 0 && s.start16 == 0);
+    s = stepControl(s, 4, 3, true, 8, 12);
+    CHECK(s.start16 == 0);
+    // POSITION: frames either way up to its reach, back to 0 with SHIFT
+    engine::TakeControls q;
+    q = stepControl(q, 6, -5, false, 4, 12);
+    CHECK(q.position == -5);
+    q = stepControl(q, 6, 100000, false, 4, 12);
+    CHECK(q.position == engine::kPositionMax);
+    q = stepControl(q, 6, -300000, false, 4, 12);
+    CHECK(q.position == -engine::kPositionMax);
+    q = stepControl(q, 6, 7, true, 4, 12);
+    CHECK(q.position == 0);
 }
 
 // What a take costs on this machine, for a rough idea: as it is, pitched down, and read fast with the band limit.

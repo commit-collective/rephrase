@@ -1,0 +1,309 @@
+// The knobs' parameters, one descriptor each: name, unit, range, default, step, fine step, acceleration and how the
+// value is shown. Stepping, putting back, fine control and the encoder strip's labels all read this table. The pages
+// map their knobs to parameter ids. It lives on the UI side: the engine gets values and keeps its own limits
+// (engine/TakeVoice.h), which the table takes as its ranges. Plain code, tested on the host (tests/params_test.cpp).
+#pragma once
+
+#include "engine/TakeVoice.h"
+#include "gui/screens/home/HomeView.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <span>
+#include <string>
+#include <string_view>
+
+namespace app
+{
+enum class ParamId : std::uint8_t
+{
+    None,
+    // SAMPLING: the takes to come
+    Input,  // the deck LINE IN follows, 0 MASTER or 1 to 4
+    Length, // beats, 0 LOOP: the deck's loop sets it
+    Grid,   // beats
+    Offset, // ms
+    // Performing: the selected take's own (engine::TakeControls)
+    Level,     // tenths of a dB
+    Pitch,     // cents
+    Filter,    // steps, low-pass below 0, high-pass above
+    Start,     // sixteenths of a beat, in slices of the loop
+    Loop,      // quarter beats, 0 all of the take
+    Position,  // frames
+    Count,
+};
+
+// How a turn moves a value. Linear: by step, or fine step with SHIFT. List: along a list of values. The others are the
+// page's own: the decks present, the loop's slices, a halving LENGTH and a LENGTH that falls back to the deck's loop.
+enum class Stepper : std::uint8_t
+{
+    Linear,
+    List,
+    Decks,
+    Slices,
+    Halving,
+    ListOrLoop,
+};
+
+// How a value is shown on the encoder strip
+enum class Show : std::uint8_t
+{
+    Deck,     // MASTER or DECK n
+    Beats,    // beats, LOOP n when the deck's loop sets it
+    Ms,       // +n MS
+    Db,       // OFF, 0 DB, +n DB or +n.n DB
+    Semitones, // 0 ST, +n ST or +n.nn ST
+    Filter,   // FLAT, LP n or HP n
+    StartBeat, // the beat the loop starts on
+    Quarters, // the loop's beats, all of the take at 0
+    FramesMs, // frames shown in ms
+};
+
+inline constexpr int kLengthBeats[] = {1, 2, 4, 8, 16, 32};
+inline constexpr int kGridBeats[] = {1, 2, 4, 8, 16};
+
+struct Param
+{
+    ParamId id = ParamId::None;
+    std::string_view name, unit;
+    int min = 0, max = 0, def = 0;
+    int step = 1, fine = 1;   // a click, and a click with SHIFT: the same where there is no finer step
+    bool accelerates = false; // more a click the faster it turns
+    Stepper stepper = Stepper::Linear;
+    std::span<const int> list; // for List and ListOrLoop
+    Show show = Show::Ms;
+    bool dims = true; // shown dim at its default
+};
+
+inline constexpr std::array<Param, static_cast<std::size_t>(ParamId::Count)> kParams {{
+    {},
+    {ParamId::Input, "INPUT", "deck", 0, 4, 0, 1, 1, false, Stepper::Decks, {}, Show::Deck},
+    {ParamId::Length, "LENGTH", "beats", 0, 32, 4, 1, 1, false, Stepper::ListOrLoop, kLengthBeats, Show::Beats},
+    {ParamId::Grid, "GRID", "beats", 1, 16, 4, 1, 1, false, Stepper::List, kGridBeats, Show::Beats, false},
+    {ParamId::Offset, "OFFSET", "ms", -500, 500, 0, 5, 1, false, Stepper::Linear, {}, Show::Ms},
+    {ParamId::Level, "LEVEL", "0.1 dB", engine::TakeControls::kLevelOff, engine::kLevelMax10, 0, 10, 1, false,
+     Stepper::Linear, {}, Show::Db},
+    {ParamId::Pitch, "PITCH", "cents", -engine::kCentsMax, engine::kCentsMax, 0, 100, 1, false, Stepper::Linear, {},
+     Show::Semitones},
+    {ParamId::Filter, "FILTER", "step", -engine::kFilterSteps, engine::kFilterSteps, 0, 1, 1, false, Stepper::Linear, {},
+     Show::Filter},
+    {ParamId::Start, "START", "1/16 beat", 0, 0, 0, 1, 1, false, Stepper::Slices, {}, Show::StartBeat},
+    {ParamId::Loop, "LENGTH", "1/4 beat", 0, 0, 0, 1, 1, false, Stepper::Halving, {}, Show::Quarters},
+    {ParamId::Position, "POSITION", "frames", -engine::kPositionMax, engine::kPositionMax, 0, 1, 1, true,
+     Stepper::Linear, {}, Show::FramesMs},
+}};
+
+inline const Param& param(ParamId id) noexcept { return kParams[static_cast<std::size_t>(id)]; }
+
+// Each page's knobs, 1 to 6
+inline constexpr std::array<ParamId, 6> kSamplingKnobs {ParamId::Input, ParamId::Length, ParamId::Grid, ParamId::Offset,
+                                                        ParamId::None, ParamId::None};
+inline constexpr std::array<ParamId, 6> kTakeKnobs {ParamId::Level, ParamId::Pitch, ParamId::Filter, ParamId::Start,
+                                                    ParamId::Loop, ParamId::Position};
+inline ParamId knobParam(const std::array<ParamId, 6>& page, int knob) noexcept
+{
+    return knob >= 1 && knob <= 6 ? page[static_cast<std::size_t>(knob - 1)] : ParamId::None;
+}
+
+// What a turn needs to know beyond the value: the take's beats, PITCH's range in semitones, the deck's loop in beats.
+struct ParamContext
+{
+    int beats = 4;
+    int pitchRange = 12;
+    int loopBeats = 0;
+    int lengthBeats = 4; // LENGTH's own when the deck's loop does not set it
+    double sampleRate = 44100;
+};
+
+// A fast turn's clicks, for a parameter that accelerates: `sinceMs` since its last click
+inline int accelerated(const Param& p, int steps, double sinceMs) noexcept
+{
+    if (! p.accelerates)
+        return steps;
+    const int speed = sinceMs < 25 ? 32 : sinceMs < 50 ? 8 : sinceMs < 100 ? 2 : 1;
+    return steps * (std::abs(steps) > 1 ? std::max(speed, 8) : speed);
+}
+
+// Along a list: from the first entry at or above `now`
+inline int alongList(std::span<const int> list, int now, int steps) noexcept
+{
+    int at = 0;
+    while (at + 1 < static_cast<int>(list.size()) && list[static_cast<std::size_t>(at)] < now)
+        ++at;
+    return list[static_cast<std::size_t>(std::clamp(at + steps, 0, static_cast<int>(list.size()) - 1))];
+}
+
+// A value turned by `steps` clicks, finer with `fine` where the parameter has a finer step. Decks are the page's.
+inline int stepParam(ParamId id, int value, int steps, bool fine, const ParamContext& c) noexcept
+{
+    const Param& p = param(id);
+    switch (p.stepper)
+    {
+    case Stepper::Linear:
+    {
+        int lo = p.min, hi = p.max;
+        if (id == ParamId::Pitch)
+            lo = -(hi = std::min(hi, c.pitchRange * 100));
+        return std::clamp(value + steps * (fine ? p.fine : p.step), lo, hi);
+    }
+    case Stepper::List: return alongList(p.list, value, steps);
+    case Stepper::ListOrLoop: // from the deck's loop when it set it. Turned down past the first, LOOP again
+        if (value == 0)
+            return alongList(p.list, c.loopBeats != 0 ? c.loopBeats : c.lengthBeats, steps);
+        if (steps < 0 && value == p.list.front())
+            return 0;
+        return alongList(p.list, value, steps);
+    case Stepper::Slices:
+    case Stepper::Halving:
+    case Stepper::Decks: break;
+    }
+    return value;
+}
+
+// Where a tap on its label puts it: `start` for what the settings start (GRID, OFFSET), else its default. INPUT goes to
+// MASTER and LENGTH to LOOP.
+inline int resetParam(ParamId id, int start) noexcept
+{
+    switch (id)
+    {
+    case ParamId::Length: return 0;
+    case ParamId::Grid:
+    case ParamId::Offset: return start;
+    default: return param(id).def;
+    }
+}
+
+// A take's controls, read and written by parameter
+inline int takeValue(const engine::TakeControls& k, ParamId id) noexcept
+{
+    switch (id)
+    {
+    case ParamId::Level: return k.level10;
+    case ParamId::Pitch: return k.cents;
+    case ParamId::Filter: return k.filter;
+    case ParamId::Start: return k.start16;
+    case ParamId::Loop: return k.lengthQuarters;
+    case ParamId::Position: return k.position;
+    default: return 0;
+    }
+}
+
+// The knobs of performing mode on the selected take (kTakeKnobs). `reset` (a tap on its label) puts the knob's control
+// back. START picks a slice of the take as long as its LENGTH, and wraps around the take. LENGTH halves and doubles,
+// from a quarter beat up to the beats the take recorded, never past them, and takes START down to a slice of its new
+// length. POSITION moves by frames, `steps` already sped up by a fast turn.
+inline engine::TakeControls adjustControl(engine::TakeControls c, int knob, int steps, bool reset, bool fine, int beats,
+                                          int pitchRange) noexcept
+{
+    const int sixteenths = std::max(beats * 16, 1), quarters = std::max(beats * 4, 1);
+    const ParamId id = knobParam(kTakeKnobs, knob);
+    const ParamContext ctx {beats, pitchRange};
+    const auto linear = [&](int v) { return reset ? resetParam(id, 0) : stepParam(id, v, steps, fine, ctx); };
+    switch (id)
+    {
+    case ParamId::Level: c.level10 = linear(c.level10); break;
+    case ParamId::Pitch: c.cents = linear(c.cents); break;
+    case ParamId::Filter: c.filter = linear(c.filter); break;
+    case ParamId::Position: c.position = linear(c.position); break;
+    case ParamId::Start:
+    {
+        const int slice = (c.lengthQuarters <= 0 ? quarters : c.lengthQuarters) * 4;
+        const int slices = std::max(sixteenths / slice, 1);
+        c.start16 = reset ? 0 : ((c.start16 / slice + steps) % slices + slices) % slices * slice;
+        break;
+    }
+    case ParamId::Loop:
+    {
+        int q = c.lengthQuarters <= 0 ? quarters : c.lengthQuarters;
+        for (int i = 0; ! reset && i < std::abs(steps); ++i)
+            if (steps > 0 && q * 2 <= quarters)
+                q *= 2;
+            else if (steps < 0 && q % 2 == 0)
+                q /= 2;
+        c.lengthQuarters = reset || q >= quarters ? 0 : q;
+        const int slice = (c.lengthQuarters <= 0 ? quarters : c.lengthQuarters) * 4;
+        c.start16 = c.start16 / slice * slice;
+        if (c.start16 + slice > sixteenths) // a slice that would run past the take's end
+            c.start16 = 0;
+        break;
+    }
+    default: break;
+    }
+    return c;
+}
+// A turn. `fine` (SHIFT) steps by the parameter's fine step where it has one.
+inline engine::TakeControls stepControl(const engine::TakeControls& c, int knob, int steps, bool fine, int beats,
+                                        int pitchRange) noexcept
+{
+    return adjustControl(c, knob, steps, false, fine, beats, pitchRange);
+}
+// A tap on the knob's label: back to where a take starts
+inline engine::TakeControls resetControl(const engine::TakeControls& c, int knob, int beats) noexcept
+{
+    return adjustControl(c, knob, 0, true, false, beats, 0);
+}
+
+// The value as the encoder strip shows it
+inline std::string showParam(ParamId id, int value, const ParamContext& c)
+{
+    const Param& p = param(id);
+    char text[24];
+    switch (p.show)
+    {
+    case Show::Deck:
+        if (value == 0)
+            return "MASTER"; // the header marks which deck
+        std::snprintf(text, sizeof text, "DECK %d", value);
+        return text;
+    case Show::Beats:
+        if (value != 0)
+            return gui::home::beatsText(static_cast<float>(value));
+        if (c.loopBeats != 0)
+            return "LOOP " + gui::home::beatsText(static_cast<float>(c.loopBeats));
+        return gui::home::beatsText(static_cast<float>(c.lengthBeats));
+    case Show::Ms: std::snprintf(text, sizeof text, "%+d MS", value); return text;
+    case Show::Db:
+        if (value <= p.min)
+            return "OFF";
+        if (value == 0)
+            return "0 DB";
+        if (value % 10 == 0)
+            std::snprintf(text, sizeof text, "%+d DB", value / 10);
+        else
+            std::snprintf(text, sizeof text, "%+.1f DB", value / 10.0);
+        return text;
+    case Show::Semitones:
+        if (value == 0)
+            return "0 ST";
+        if (value % 100 == 0)
+            std::snprintf(text, sizeof text, "%+d ST", value / 100);
+        else
+            std::snprintf(text, sizeof text, "%+.2f ST", value / 100.0);
+        return text;
+    case Show::Filter:
+        if (value == 0)
+            return "FLAT";
+        std::snprintf(text, sizeof text, "%s %d", value < 0 ? "LP" : "HP", std::abs(value));
+        return text;
+    case Show::StartBeat: return gui::home::beatsText(1 + static_cast<float>(value) / 16); // the loop's first beat
+    case Show::Quarters:
+        return gui::home::beatsText(value == 0 ? static_cast<float>(c.beats) : static_cast<float>(value) / 4);
+    case Show::FramesMs:
+        if (value == 0)
+            return "0 MS";
+        std::snprintf(text, sizeof text, "%+.1f MS", value * 1000.0 / c.sampleRate);
+        return text;
+    }
+    return {};
+}
+
+// The encoder strip's entry for a knob's parameter at `value`
+inline gui::home::EncoderView encoderView(ParamId id, int value, const ParamContext& c)
+{
+    const Param& p = param(id);
+    return {std::string(p.name), showParam(id, value, c), p.dims && value == resetParam(id, p.def)};
+}
+} // namespace app

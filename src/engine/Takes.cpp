@@ -496,8 +496,8 @@ void TakeBank::setControls(int slot, const TakeControls& given, int countBeats) 
 void TakeBank::fitControls(Take& t, const TakeControls& c) noexcept
 {
     t.controls = c;
-    t.controls.level10 = std::clamp(c.level10, TakeControls::kLevelOff, 60);
-    t.controls.cents = std::clamp(c.cents, -2400, 2400);
+    t.controls.level10 = std::clamp(c.level10, TakeControls::kLevelOff, kLevelMax10);
+    t.controls.cents = std::clamp(c.cents, -kCentsMax, kCentsMax);
     t.controls.filter = std::clamp(c.filter, -kFilterSteps, kFilterSteps);
     t.controls.start16 = std::clamp(c.start16, 0, std::max(t.beats * 16 - 1, 0));
     t.controls.position = std::clamp(c.position, -kPositionMax, kPositionMax);

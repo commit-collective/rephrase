@@ -30,60 +30,12 @@ struct TakeControls
     bool operator== (const TakeControls&) const = default;
 };
 
+// The engine's limits on what the knobs set. The knobs' table (app/Params.h) takes them as its ranges.
+inline constexpr int kLevelMax10 = 60;     // LEVEL's top, +6 dB
+inline constexpr int kCentsMax = 2400;     // PITCH's reach either way
 inline constexpr int kFilterSteps = 20;
 inline constexpr int kPositionMax = 22050; // POSITION's reach either way, in frames: half a second at 44.1 kHz
 
-// The knobs of performing mode on the selected take: 1 LEVEL, 2 PITCH, 3 FILTER, 4 START, 5 LENGTH, 6 POSITION.
-// `reset` (a tap on its label) puts the knob's control back. START picks a slice of the take as long as its LENGTH, and
-// wraps around the take. LENGTH halves and doubles, from a quarter beat up to the beats the take recorded, never past
-// them, and takes START down to a slice of its new length. POSITION moves by frames, `steps` already sped up by a fast
-// turn.
-inline TakeControls adjustControl(TakeControls c, int knob, int steps, bool reset, bool fine, int beats,
-                                  int pitchRange) noexcept
-{
-    const int sixteenths = std::max(beats * 16, 1), quarters = std::max(beats * 4, 1);
-    switch (knob)
-    {
-    case 1: c.level10 = reset ? 0 : std::clamp(c.level10 + steps * (fine ? 1 : 10), TakeControls::kLevelOff, 60); break;
-    case 2: c.cents = reset ? 0 : std::clamp(c.cents + steps * (fine ? 1 : 100), -pitchRange * 100, pitchRange * 100); break;
-    case 3: c.filter = reset ? 0 : std::clamp(c.filter + steps, -kFilterSteps, kFilterSteps); break;
-    case 4:
-    {
-        const int slice = (c.lengthQuarters <= 0 ? quarters : c.lengthQuarters) * 4;
-        const int slices = std::max(sixteenths / slice, 1);
-        c.start16 = reset ? 0 : ((c.start16 / slice + steps) % slices + slices) % slices * slice;
-        break;
-    }
-    case 5:
-    {
-        int q = c.lengthQuarters <= 0 ? quarters : c.lengthQuarters;
-        for (int i = 0; ! reset && i < std::abs(steps); ++i)
-            if (steps > 0 && q * 2 <= quarters)
-                q *= 2;
-            else if (steps < 0 && q % 2 == 0)
-                q /= 2;
-        c.lengthQuarters = reset || q >= quarters ? 0 : q;
-        const int slice = (c.lengthQuarters <= 0 ? quarters : c.lengthQuarters) * 4;
-        c.start16 = c.start16 / slice * slice;
-        if (c.start16 + slice > sixteenths) // a slice that would run past the take's end
-            c.start16 = 0;
-        break;
-    }
-    case 6: c.position = reset ? 0 : std::clamp(c.position + steps, -kPositionMax, kPositionMax); break;
-    default: break;
-    }
-    return c;
-}
-// A turn. `fine` (SHIFT) steps LEVEL by a tenth of a dB and PITCH by a cent. The other knobs have no finer step.
-inline TakeControls stepControl(const TakeControls& c, int knob, int steps, bool fine, int beats, int pitchRange) noexcept
-{
-    return adjustControl(c, knob, steps, false, fine, beats, pitchRange);
-}
-// A tap on the knob's label: back to where a take starts
-inline TakeControls resetControl(const TakeControls& c, int knob, int beats) noexcept
-{
-    return adjustControl(c, knob, 0, true, false, beats, 0);
-}
 // The controls of a take counted in other beats: a take of `from` beats now counted as `to` (HALF/DOUBLE), so START and
 // LENGTH keep the same audio. A quarter beat halved stays a quarter, and START then keeps to its slices. Rescale from
 // the count they were set in, never from an earlier rescale, so a round trip gives them back.

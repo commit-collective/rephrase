@@ -116,13 +116,6 @@ void browse()
     CHECK(app::zoomedBars(16, 2) == 16 && app::zoomedBars(1, -1) == 1);
 }
 
-// OFFSET: 5 ms a click, 1 ms with SHIFT, kept to its limit
-void offsetSteps()
-{
-    CHECK(app::stepOffset(0, 2, false, 500) == 10 && app::stepOffset(10, -3, true, 500) == 7);
-    CHECK(app::stepOffset(498, 1, false, 500) == 500 && app::stepOffset(-500, -1, true, 500) == -500);
-}
-
 void notices()
 {
     using K = engine::TakeEvent::Kind;
@@ -139,7 +132,6 @@ int main()
 {
     notices();
     browse();
-    offsetSteps();
     padLooks();
     pads();
     samplingButton();

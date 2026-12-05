@@ -18,20 +18,8 @@ float toDb(float linear) noexcept
     return linear > 1e-6f ? 20.0f * std::log10(linear) : gui::home::kSilentDb;
 }
 
-constexpr int kLengths[] = {1, 2, 4, 8, 16, 32};
-constexpr int kGrids[] = {1, 2, 4, 8, 16};
-constexpr int kMaxOffsetMs = 500;
 constexpr double kDeleteHoldMs = 1000;
 constexpr std::uint32_t kCue = 0x00C8E0; // the pads' cyan: in the headphones
-
-template <std::size_t N>
-int step(const int (&values)[N], int now, int steps)
-{
-    int at = 0;
-    while (at + 1 < static_cast<int>(N) && values[at] < now)
-        ++at;
-    return values[std::clamp(at + steps, 0, static_cast<int>(N) - 1)];
-}
 
 const char* eventName(engine::TakeEvent::Kind k) noexcept
 {
@@ -115,9 +103,9 @@ Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) :
     view_.name = APP_DISPLAY_NAME;
     view_.version = APP_VERSION;
     auto& t = view_.takes;
-    t.lengthBeats = step(kLengths, defaults.lengthBeats, 0);
-    t.gridBeats = step(kGrids, defaults.gridBeats, 0);
-    t.offsetMs = std::clamp(defaults.offsetMs, -kMaxOffsetMs, kMaxOffsetMs);
+    t.lengthBeats = alongList(param(ParamId::Length).list, defaults.lengthBeats, 0);
+    t.gridBeats = alongList(param(ParamId::Grid).list, defaults.gridBeats, 0);
+    t.offsetMs = std::clamp(defaults.offsetMs, param(ParamId::Offset).min, param(ParamId::Offset).max);
     sampleRate_ = defaults.sampleRate > 0 ? defaults.sampleRate : 44100;
     halfDouble_ = defaults.halfDouble;
     startGrid_ = t.gridBeats;
@@ -294,46 +282,54 @@ void Home::pad(int slot, double nowMs)
 void Home::turn(int knob, int steps)
 {
     auto& t = view_.takes;
-    if (! view_.sampling) // performing: the selected take's own controls (engine/TakeVoice.h)
+    const ParamId id = knobParam(view_.sampling ? kSamplingKnobs : kTakeKnobs, knob);
+    if (id == ParamId::None)
+        return;
+    // A fast turn moves a parameter that accelerates further, never with SHIFT: its fine step a click
+    auto& last = turnMs_[static_cast<std::size_t>(knob - 1)];
+    const double since = last < 0 ? 1e9 : lastFrameMs_ - last;
+    last = lastFrameMs_;
+    if (! shift_)
+        steps = accelerated(param(id), steps, since);
+    if (! view_.sampling) // performing: the selected take's own controls
     {
         const int slot = t.selected;
         if (slot < 0 || slot >= engine::kTakes || t.cells[static_cast<std::size_t>(slot)].state != gui::home::TakeCell::State::Playing)
             return;
         const auto& cell = t.cells[static_cast<std::size_t>(slot)];
-        if (knob == 6 && ! shift_) // POSITION: a frame a click turned slowly, more the faster it turns. SHIFT: a frame
-        {
-            const double since = positionTurnMs_ < 0 ? 1e9 : lastFrameMs_ - positionTurnMs_;
-            positionTurnMs_ = lastFrameMs_;
-            const int speed = since < 25 ? 32 : since < 50 ? 8 : since < 100 ? 2 : 1;
-            steps *= std::abs(steps) > 1 ? std::max(speed, 8) : speed;
-        }
-        setControls(slot, engine::stepControl(shownControls(slot), knob, steps, shift_, cell.beats, pitchRange_));
+        setControls(slot, stepControl(shownControls(slot), knob, steps, shift_, cell.beats, pitchRange_));
         return;
     }
-    if (knob == 1)
+    const ParamContext ctx = context();
+    switch (id)
     {
-        selectInput(steps);
-        return;
-    }
-    if (knob == 2) // LENGTH wins over the deck's loop. Turned down past 1 beat, it learns from the loop again
+    case ParamId::Input: selectInput(steps); return;
+    case ParamId::Length: // LENGTH wins over the deck's loop. Turned down past 1 beat, it learns from the loop again
     {
-        if (t.learnLength)
-        {
-            t.learnLength = false;
-            t.lengthBeats = step(kLengths, t.loopBeats != 0 ? t.loopBeats : t.lengthBeats, steps);
-        }
-        else if (steps < 0 && t.lengthBeats == kLengths[0])
-            t.learnLength = true;
-        else
-            t.lengthBeats = step(kLengths, t.lengthBeats, steps);
+        const int v = stepParam(id, t.learnLength ? 0 : t.lengthBeats, steps, shift_, ctx);
+        t.learnLength = v == 0;
+        if (v != 0)
+            t.lengthBeats = v;
+        break;
     }
-    else if (knob == 3)
-        t.gridBeats = step(kGrids, t.gridBeats, steps);
-    else if (knob == 4)
-        t.offsetMs = stepOffset(t.offsetMs, steps, shift_, kMaxOffsetMs);
-    else
-        return;
+    case ParamId::Grid: t.gridBeats = stepParam(id, t.gridBeats, steps, shift_, ctx); break;
+    case ParamId::Offset: t.offsetMs = stepParam(id, t.offsetMs, steps, shift_, ctx); break;
+    default: return;
+    }
     sendSettings();
+}
+
+ParamContext Home::context() const noexcept
+{
+    const auto& t = view_.takes;
+    ParamContext c;
+    c.pitchRange = pitchRange_;
+    c.loopBeats = t.loopBeats;
+    c.lengthBeats = t.lengthBeats;
+    c.sampleRate = sampleRate_;
+    if (t.selected >= 0 && t.selected < engine::kTakes)
+        c.beats = t.cells[static_cast<std::size_t>(t.selected)].beats;
+    return c;
 }
 
 // The encoder strip: what each knob does on the page and its value. SAMPLING sets the takes to come, performing
@@ -342,62 +338,36 @@ void Home::fillEncoders()
 {
     const auto& t = view_.takes;
     auto& e = view_.encoders;
-    char text[24];
     e = {};
+    const ParamContext ctx = context();
     if (! view_.sampling)
     {
         if (t.selected < 0 || t.cells[static_cast<std::size_t>(t.selected)].state == gui::home::TakeCell::State::Empty)
             return;
-        const auto& cell = t.cells[static_cast<std::size_t>(t.selected)];
         const auto k = shownControls(t.selected);
-        if (k.level10 <= engine::TakeControls::kLevelOff)
-            std::snprintf(text, sizeof text, "OFF");
-        else if (k.level10 == 0)
-            std::snprintf(text, sizeof text, "0 DB");
-        else if (k.level10 % 10 == 0)
-            std::snprintf(text, sizeof text, "%+d DB", k.level10 / 10);
-        else
-            std::snprintf(text, sizeof text, "%+.1f DB", k.level10 / 10.0);
-        e[0] = {"LEVEL", text, k.level10 == 0};
-        if (k.cents == 0)
-            std::snprintf(text, sizeof text, "0 ST");
-        else if (k.cents % 100 == 0)
-            std::snprintf(text, sizeof text, "%+d ST", k.cents / 100);
-        else
-            std::snprintf(text, sizeof text, "%+.2f ST", k.cents / 100.0);
-        e[1] = {"PITCH", text, k.cents == 0};
-        if (k.filter == 0)
-            std::snprintf(text, sizeof text, "FLAT");
-        else
-            std::snprintf(text, sizeof text, "%s %d", k.filter < 0 ? "LP" : "HP", std::abs(k.filter));
-        e[2] = {"FILTER", text, k.filter == 0};
-        e[3] = {"START", gui::home::beatsText(1 + static_cast<float>(k.start16) / 16), k.start16 == 0}; // the loop's first beat
-        e[4] = {"LENGTH", gui::home::beatsText(k.lengthQuarters == 0 ? static_cast<float>(cell.beats) : static_cast<float>(k.lengthQuarters) / 4),
-                k.lengthQuarters == 0};
-        if (k.position == 0)
-            std::snprintf(text, sizeof text, "0 MS");
-        else
-            std::snprintf(text, sizeof text, "%+.1f MS", k.position * 1000.0 / sampleRate_);
-        e[5] = {"POSITION", text, k.position == 0};
+        for (int knob = 1; knob <= 6; ++knob)
+            if (const ParamId id = knobParam(kTakeKnobs, knob); id != ParamId::None)
+                e[static_cast<std::size_t>(knob - 1)] = encoderView(id, takeValue(k, id), ctx);
         return;
     }
-    if (picked_ == 0)
-        std::snprintf(text, sizeof text, "MASTER"); // the header marks which deck
-    else
-        std::snprintf(text, sizeof text, "DECK %d", picked_);
-    e[0] = {"INPUT", text, picked_ == 0};
-    // The length the next take gets, in beats: LOOP when the deck's loop sets it
-    if (t.learnLength && t.loopBeats != 0)
-        std::snprintf(text, sizeof text, "LOOP %s", gui::home::beatsText(static_cast<float>(t.loopBeats)).c_str());
-    else
-        std::snprintf(text, sizeof text, "%s", gui::home::beatsText(static_cast<float>(t.lengthBeats)).c_str());
-    e[1] = {"LENGTH", text, t.learnLength};
-    e[2] = {"GRID", gui::home::beatsText(static_cast<float>(t.gridBeats)), false};
-    std::snprintf(text, sizeof text, "%+d MS", t.offsetMs);
-    e[3] = {"OFFSET", text, t.offsetMs == 0};
-    // The last pad pressed, when it holds a named take
+    for (int knob = 1; knob <= 6; ++knob)
+    {
+        const ParamId id = knobParam(kSamplingKnobs, knob);
+        int value = 0;
+        switch (id)
+        {
+        case ParamId::Input: value = picked_; break;
+        case ParamId::Length: value = t.learnLength ? 0 : t.lengthBeats; break; // LOOP when the deck's loop sets it
+        case ParamId::Grid: value = t.gridBeats; break;
+        case ParamId::Offset: value = t.offsetMs; break;
+        default: continue;
+        }
+        e[static_cast<std::size_t>(knob - 1)] = encoderView(id, value, ctx);
+    }
+    // The last pad pressed, when it holds a named take, where no knob is
     if (t.selected >= 0 && ! t.cells[static_cast<std::size_t>(t.selected)].name.empty())
     {
+        char text[24];
         std::snprintf(text, sizeof text, "TAKE %d", t.selected + 1);
         e[4] = {text, t.cells[static_cast<std::size_t>(t.selected)].name, false};
     }
@@ -735,19 +705,18 @@ void Home::resetKnob(int knob)
         const int slot = t.selected;
         if (slot >= 0 && slot < engine::kTakes &&
             t.cells[static_cast<std::size_t>(slot)].state == gui::home::TakeCell::State::Playing)
-            setControls(slot, engine::resetControl(shownControls(slot), knob, t.cells[static_cast<std::size_t>(slot)].beats));
+            setControls(slot, resetControl(shownControls(slot), knob, t.cells[static_cast<std::size_t>(slot)].beats));
         return;
     }
-    if (knob == 1)
-        setInput(0);
-    else if (knob == 2)
-        t.learnLength = true;
-    else if (knob == 3)
-        t.gridBeats = startGrid_;
-    else if (knob == 4)
-        t.offsetMs = startOffsetMs_;
-    if (knob >= 2 && knob <= 4)
-        sendSettings();
+    switch (const ParamId id = knobParam(kSamplingKnobs, knob))
+    {
+    case ParamId::Input: setInput(resetParam(id, 0)); return;
+    case ParamId::Length: t.learnLength = true; break;
+    case ParamId::Grid: t.gridBeats = resetParam(id, startGrid_); break;
+    case ParamId::Offset: t.offsetMs = resetParam(id, startOffsetMs_); break;
+    default: return;
+    }
+    sendSettings();
 }
 
 engine::TakeControls Home::shownControls(int slot) const noexcept

@@ -74,9 +74,4 @@ inline ModeLayouts keptLayouts(int sampling, int performing, int single, bool in
         l.performing = performing;
     return l;
 }
-// OFFSET, knob 4 while SAMPLING: 5 ms a click, 1 ms with SHIFT, kept within `limit`
-inline int stepOffset(int ms, int steps, bool fine, int limit) noexcept
-{
-    return std::clamp(ms + steps * (fine ? 1 : 5), -limit, limit);
-}
 } // namespace app

@@ -1,0 +1,112 @@
+// The knobs' parameters (app/Params.h): each walked through its range, put back and turned finely, and the values
+// as the encoder strip shows them.
+#include "app/Params.h"
+
+#include <cstdio>
+
+namespace
+{
+int failures = 0;
+#define CHECK(x)                                                    \
+    do                                                              \
+    {                                                               \
+        if (! (x))                                                  \
+        {                                                           \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); \
+            ++failures;                                             \
+        }                                                           \
+    } while (0)
+
+using app::ParamId;
+
+// Every linear and list parameter: up to its top and down to its bottom a click at a time, never past them, back to
+// its default, and its fine step with SHIFT
+void walk()
+{
+    const app::ParamContext ctx {4, 24, 0, 4, 44100};
+    for (const auto& p : app::kParams)
+    {
+        if (p.id == ParamId::None || (p.stepper != app::Stepper::Linear && p.stepper != app::Stepper::List))
+            continue;
+        int v = app::resetParam(p.id, p.def);
+        CHECK(v == p.def);
+        for (int i = 0; i < 100000 && app::stepParam(p.id, v, 1, false, ctx) != v; ++i)
+        {
+            const int next = app::stepParam(p.id, v, 1, false, ctx);
+            CHECK(next > v && next <= p.max);
+            v = next;
+        }
+        CHECK(v == p.max || (p.stepper == app::Stepper::List && v == p.list.back()));
+        CHECK(app::stepParam(p.id, v, 1, false, ctx) == v);
+        for (int i = 0; i < 100000 && app::stepParam(p.id, v, -1, false, ctx) != v; ++i)
+            v = app::stepParam(p.id, v, -1, false, ctx);
+        CHECK(v == p.min || (p.stepper == app::Stepper::List && v == p.list.front()));
+        if (p.stepper == app::Stepper::Linear)
+        {
+            const int from = p.def;
+            CHECK(app::stepParam(p.id, from, 1, true, ctx) == from + p.fine);
+            CHECK(app::stepParam(p.id, from, -2, false, ctx) == from - 2 * p.step);
+            CHECK(p.fine <= p.step);
+        }
+        else
+            CHECK(app::stepParam(p.id, p.list.front(), 1, true, ctx) == p.list[1]); // no finer step
+    }
+}
+
+// The pages' own steppers and the special cases
+void specials()
+{
+    app::ParamContext ctx;
+    ctx.pitchRange = 7;
+    CHECK(app::stepParam(ParamId::Pitch, 0, 100, false, ctx) == 700); // kept to PITCH RANGE
+    CHECK(app::stepParam(ParamId::Offset, 0, 2, false, ctx) == 10 && app::stepParam(ParamId::Offset, 10, -3, true, ctx) == 7);
+    CHECK(app::stepParam(ParamId::Offset, 498, 1, false, ctx) == 500);
+    // LENGTH: from LOOP along the deck's loop, and LOOP again below 1 beat
+    ctx.loopBeats = 8;
+    CHECK(app::stepParam(ParamId::Length, 0, 1, false, ctx) == 16 && app::stepParam(ParamId::Length, 1, -1, false, ctx) == 0);
+    ctx.loopBeats = 0;
+    ctx.lengthBeats = 2;
+    CHECK(app::stepParam(ParamId::Length, 0, -1, false, ctx) == 1);
+    CHECK(app::resetParam(ParamId::Length, 8) == 0 && app::resetParam(ParamId::Grid, 8) == 8 &&
+          app::resetParam(ParamId::Offset, -20) == -20 && app::resetParam(ParamId::Input, 3) == 0);
+    // POSITION speeds up a fast turn, the others never
+    CHECK(app::accelerated(app::param(ParamId::Position), 1, 10) == 32 && app::accelerated(app::param(ParamId::Position), 1, 500) == 1);
+    CHECK(app::accelerated(app::param(ParamId::Level), 1, 10) == 1);
+    // The knobs map to their pages
+    CHECK(app::knobParam(app::kSamplingKnobs, 4) == ParamId::Offset && app::knobParam(app::kTakeKnobs, 6) == ParamId::Position);
+    CHECK(app::knobParam(app::kSamplingKnobs, 5) == ParamId::None && app::knobParam(app::kTakeKnobs, 7) == ParamId::None);
+}
+
+// The values as shown, the same as before the table
+void shown()
+{
+    app::ParamContext ctx;
+    ctx.beats = 8;
+    CHECK(app::showParam(ParamId::Input, 0, ctx) == "MASTER" && app::showParam(ParamId::Input, 2, ctx) == "DECK 2");
+    CHECK(app::showParam(ParamId::Offset, 0, ctx) == "+0 MS" && app::showParam(ParamId::Offset, -12, ctx) == "-12 MS");
+    CHECK(app::showParam(ParamId::Level, engine::TakeControls::kLevelOff, ctx) == "OFF");
+    CHECK(app::showParam(ParamId::Level, 0, ctx) == "0 DB" && app::showParam(ParamId::Level, -60, ctx) == "-6 DB" &&
+          app::showParam(ParamId::Level, 15, ctx) == "+1.5 DB");
+    CHECK(app::showParam(ParamId::Pitch, 0, ctx) == "0 ST" && app::showParam(ParamId::Pitch, 300, ctx) == "+3 ST" &&
+          app::showParam(ParamId::Pitch, -125, ctx) == "-1.25 ST");
+    CHECK(app::showParam(ParamId::Filter, 0, ctx) == "FLAT" && app::showParam(ParamId::Filter, -4, ctx) == "LP 4");
+    CHECK(app::showParam(ParamId::Position, 0, ctx) == "0 MS" && app::showParam(ParamId::Position, 441, ctx) == "+10.0 MS");
+    CHECK(app::showParam(ParamId::Start, 0, ctx) == gui::home::beatsText(1));
+    CHECK(app::showParam(ParamId::Loop, 0, ctx) == gui::home::beatsText(8) && app::showParam(ParamId::Loop, 2, ctx) == gui::home::beatsText(0.5f));
+    ctx.loopBeats = 16;
+    CHECK(app::showParam(ParamId::Length, 0, ctx) == "LOOP " + gui::home::beatsText(16));
+    const auto e = app::encoderView(ParamId::Grid, 4, ctx);
+    CHECK(e.name == "GRID" && ! e.dim); // GRID is never dim
+    CHECK(app::encoderView(ParamId::Level, 0, ctx).dim && ! app::encoderView(ParamId::Level, 10, ctx).dim);
+}
+} // namespace
+
+int main()
+{
+    walk();
+    specials();
+    shown();
+    if (failures == 0)
+        std::printf("params: all passed\n");
+    return failures == 0 ? 0 : 1;
+}

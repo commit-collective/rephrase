@@ -1,5 +1,6 @@
 // A take's own sound (engine/TakeVoice.h): the pitch shift keeps the take's length and place, the filter is flat in
 // the middle, and the knobs stay in their bounds.
+#include "app/Params.h"
 #include "engine/TakeVoice.h"
 
 #include <chrono>
@@ -193,13 +194,13 @@ void filter()
 
 void knobs()
 {
-    using engine::stepControl;
+    using app::stepControl;
     engine::TakeControls c;
     c = stepControl(c, 1, 10, false, 4, 12);
     CHECK(c.level10 == 60);
     c = stepControl(c, 1, -100, false, 4, 12);
     CHECK(c.level10 == engine::TakeControls::kLevelOff && engine::levelGain(c.level10) == 0);
-    c = engine::resetControl(c, 1, 4); // a tap on its label: back to 0
+    c = app::resetControl(c, 1, 4); // a tap on its label: back to 0
     CHECK(c.level10 == 0);
     c = stepControl(c, 1, -3, true, 4, 12); // SHIFT: a tenth of a dB a click
     CHECK(c.level10 == -3 && std::fabs(engine::levelGain(c.level10) - std::pow(10.0f, -0.015f)) < 1e-6f);
@@ -267,7 +268,7 @@ void knobs()
     CHECK(q.position == engine::kPositionMax);
     q = stepControl(q, 6, -300000, false, 4, 12);
     CHECK(q.position == -engine::kPositionMax);
-    q = engine::resetControl(q, 6, 4);
+    q = app::resetControl(q, 6, 4);
     CHECK(q.position == 0);
 }
 

@@ -34,6 +34,7 @@
 #include "app/Modes.h"
 #include "app/TakeName.h"
 #include "app/Browse.h"
+#include "app/Params.h"
 #include "app/TakeNotice.h"
 #include "app/Timeline.h"
 #include "engine/Takes.h"
@@ -127,6 +128,7 @@ public:
 private:
     BrowseCursor::Takes takesHeld() const noexcept; // the pads with a take, for the cursor
     void resetKnob(int knob);
+    ParamContext context() const noexcept; // what the knobs' parameters need beyond their values
     void selectInput(int steps);
     void setInput(int number);
     void readLink(double nowMs);
@@ -159,7 +161,7 @@ private:
     void setControls(int slot, const engine::TakeControls& c);
     int picked_ = 0; // the player picked with SELECT, 0 for MASTER
     double sampleRate_ = 44100;
-    double positionTurnMs_ = -1; // POSITION's last turn: a fast turn moves it further
+    std::array<double, 6> turnMs_ {-1, -1, -1, -1, -1, -1}; // each knob's last turn: a fast turn moves further
     std::array<double, 16> noticeUntilMs_ {};  // a pad's refusal shows until then
     int inputDeck_ = 0;                         // the deck the input follows, for its switches
     std::array<TimelineInput::Switch, gui::home::TimelineView::kMaxSwitches> switches_ {};

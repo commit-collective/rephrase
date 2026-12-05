@@ -230,7 +230,8 @@ private:
     void render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
                 float* phonesR) noexcept;
     double searchFrom(const Take& t) const noexcept;
-    std::int64_t framesToNextLine(const Take& t, std::uint64_t outFrame) const noexcept;
+    // `step`: its frames an output frame, 0 for its rate
+    std::int64_t framesToNextLine(const Take& t, std::uint64_t outFrame, double step = 0) const noexcept;
     // The master's first bar at or after `frame`, asked when its anchor was the packet `packetNs`. `frame` itself
     // without the master's beats.
     double nextBar(double frame, std::int64_t packetNs) const noexcept;

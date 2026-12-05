@@ -11,10 +11,12 @@ permissions:
 
 jobs:
   unit:
-    name: Build for the unit (i.MX6, armel)
+    name: Host tests and the build for the unit (i.MX6, armel)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
+      - name: Host tests
+        run: sh scripts/host-tests.sh
       - uses: docker/setup-buildx-action@v3
       - name: Toolchain image (cached)
         uses: docker/build-push-action@v6

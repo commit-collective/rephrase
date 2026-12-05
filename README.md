@@ -61,6 +61,9 @@ Pulling the stick brings the official software back.
 | **MUTE** | the PHONES page, lit while on. There a pad puts its take in the headphones or takes it out, at once and in its phase, whether it plays on MAIN or not. **MUTE** again goes back |
 | the touch strip | on the PHONES page, or with **SHIFT** anywhere, what the headphones hear: up the cue alone, the takes in PHONES and the input monitor, down what Rephrase plays on MAIN alone, both in the middle. It stays where it is left, across runs, and the header shows it between CUE and MAIN. Elsewhere the strip does nothing |
 | **SHIFT** + a pad with a take, held for a second | deletes the take |
+| the browse knob | moves a cursor of white corners across the deck tiles 1 to 4, then the pads with a take. It hides after 5 seconds and comes back where it was |
+| a push of the browse knob | acts on the cursor: a deck becomes the input, as knob 1 makes it, and a take is selected for the knobs |
+| **SHIFT** + the browse knob | zooms the timeline in or out, from a quarter to four times the span the settings give, which it starts at |
 | a touch on a take | selects it without starting or stopping it: its row on the timeline in A, its pad in C, or a miniature pad. Pressing a pad selects its take too. The selected take is outlined and the strip shows it |
 | **PLAY** | while takes play, pauses: MAIN goes silent at once and the takes run on, on the master's bars. Paused, it brings them back at once, where they would be had it never paused. After **STOP**, it starts the takes STOP stopped from their top on the master's next bar. Rephrase is always synced and never takes MASTER |
 | **STOP** | stops the takes on MAIN on the master's next bar. A second **STOP** stops them at once. The headphones keep what is in them |

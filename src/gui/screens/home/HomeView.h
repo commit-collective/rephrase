@@ -171,6 +171,7 @@ struct TakesView
     int focus = -1;          // the armed or recording take, or a new take of a playing pad, else -1
     bool phonesPage = false; // the pads put takes in and out of the headphones
     std::string_view hint;   // what a pad does now
+    int browseTake = -1;     // the browse knob's cursor on a take, else -1
     int selected = -1;       // the last pad pressed, its name shown in the strip
     float deckTempo = 0;     // the followed deck's
     int lengthBeats = 4;     // KNOB 2: a take's length when the deck has no loop, or always when set by hand
@@ -470,6 +471,7 @@ struct HomeView
     std::array<Level, 2> mainLevel;    // left, right: what Rephrase plays on MAIN
     bool inputMonitor = false;         // LINE IN is in PHONES
     float phonesMix = 0.5f;            // PHONES on the strip: 1 the cue alone, 0 MAIN alone
+    int browseDeck = 0;                // the browse knob's cursor on a deck tile, 1 to 4, else 0
     bool sampling = false;             // the mode: SAMPLING (recording) or performing (app/Modes.h)
     Wave wave;                         // LINE IN's last 4 seconds
     TakesView takes;

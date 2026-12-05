@@ -288,12 +288,31 @@ void ownTile(DrawList& dl, const HomeView& view, const UiContext& ctx, float x)
     dl.text(x + kTileW - kTilePad, kTileTop + kTileH - 14, Align::Right, TextStyleId::Caption, p.sync, "SYNC");
 }
 
+// The browse knob's cursor: white corners just outside `r`, apart from the selected take's frame and the INPUT mark
+void browseMark(DrawList& dl, const RectF& r, const tk::Palette& p)
+{
+    constexpr float kOut = 4, kLen = 9, kW = 2;
+    const float x0 = r.x - kOut, y0 = r.y - kOut, x1 = r.x + r.w + kOut, y1 = r.y + r.h + kOut;
+    for (const float x : {x0, x1 - kLen})
+    {
+        dl.fill({x, y0, kLen, kW}, p.text);
+        dl.fill({x, y1 - kW, kLen, kW}, p.text);
+    }
+    for (const float y : {y0, y1 - kLen})
+    {
+        dl.fill({x0, y, kW, kLen}, p.text);
+        dl.fill({x1 - kW, y, kW, kLen}, p.text);
+    }
+}
+
 void decks(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& link = view.link;
     for (int n = 1; n <= 4; ++n)
         deckTile(dl, ctx, tileX(n - 1), n, link.decks[static_cast<std::size_t>(n - 1)], link.followed == n);
     ownTile(dl, view, ctx, tileX(4));
+    if (view.browseDeck >= 1 && view.browseDeck <= 4)
+        browseMark(dl, {tileX(view.browseDeck - 1), kTileTop, kTileW, kTileH}, ctx.palette);
 }
 
 
@@ -429,6 +448,8 @@ void takes(DrawList& dl, const TakesView& t, const UiContext& ctx)
         cell(dl, t.cells[static_cast<std::size_t>(i)], i + 1, b.x, b.y, ctx);
         if (i == t.selected && t.cells[static_cast<std::size_t>(i)].state != TakeCell::State::Empty)
             dl.stroke({b.x - 2, b.y - 2, b.w + 4, b.h + 4}, ctx.palette.accent, static_cast<float>(tk::borderFocus));
+        if (i == t.browseTake)
+            browseMark(dl, {b.x - 2, b.y - 2, b.w + 4, b.h + 4}, ctx.palette);
     }
 }
 // Cut to fit `width`, with an ellipsis, on a code point's boundary: the longest start that fits, found by halving.
@@ -859,6 +880,8 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         const RectF cell {b.x, b.y, b.w, b.h};
         if (i == view.takes.selected && c.state != TakeCell::State::Empty) // the selected take, outlined
             dl.stroke({cell.x - 3, cell.y - 3, cell.w + 6, cell.h + 6}, p.accent, static_cast<float>(tk::borderFocus));
+        if (i == view.takes.browseTake)
+            browseMark(dl, {cell.x - 3, cell.y - 3, cell.w + 6, cell.h + 6}, p);
         const PadLook look = padLook(c);
         const PadColours k = padColours(look, ctx, 0.45f);
         const std::uint32_t colour = k.text;

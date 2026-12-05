@@ -33,6 +33,7 @@
 #include "app/InputPick.h"
 #include "app/Modes.h"
 #include "app/TakeName.h"
+#include "app/Browse.h"
 #include "app/TakeNotice.h"
 #include "app/Timeline.h"
 #include "engine/Takes.h"
@@ -124,7 +125,7 @@ public:
     void cancelHolds() { deleteHeld_.fill(-1); }
 
 private:
-    void pick(int steps);
+    BrowseCursor::Takes takesHeld() const noexcept; // the pads with a take, for the cursor
     void selectInput(int steps);
     void setInput(int number);
     void readLink(double nowMs);
@@ -203,6 +204,8 @@ private:
     std::array<std::vector<float>, 16> spares_;  // a new take of a playing pad, made the first time it is cut again
     std::array<bool, 16> again_ {};              // a new take of the pad records in its spare
     bool phonesPage_ = false;
+    BrowseCursor browse_; // the browse knob's cursor
+    int zoom_ = 0;        // SHIFT + browse: the timeline's span, zoomedBars()
     int phonesMix_ = 64;          // the strip's PHONES blend, 0 MAIN to 127 the cue
     bool phonesMixMoved_ = false; // since the finger came down                    // MUTE: the pads put takes in and out of the headphones
     std::array<bool, 16> hitsToLog_ {};          // a take just finished: log where its hits fall

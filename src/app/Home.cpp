@@ -148,8 +148,22 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     }
     else if (e.control == hal::Control::Back && e.kind == K::Press && shift_)
         quit_ = true;
-    else if (e.control == hal::Control::Selector && e.kind == K::Turn && link_ != nullptr)
-        pick(e.value);
+    else if (e.control == hal::Control::Selector && e.kind == K::Turn && shift_) // zoom: right in, left out
+        zoom_ = std::clamp(zoom_ - e.value, kZoomMin, kZoomMax);
+    else if (e.control == hal::Control::Selector && e.kind == K::Turn)
+        browse_.turn(e.value, takesHeld(), nowMs);
+    else if (e.control == hal::Control::SelectorPush && e.kind == K::Press)
+    {
+        if (browse_.shown(nowMs)) // acts on what the cursor is on
+        {
+            const BrowseAction a = browseAction(browse_.item());
+            if (a.input >= 0)
+                setInput(a.input);
+            if (a.select >= 0)
+                view_.takes.selected = a.select;
+        }
+        browse_.wake(takesHeld(), nowMs);
+    }
     else if ((e.control == hal::Control::Bar1 || e.control == hal::Control::Bar2 || e.control == hal::Control::Bar3) &&
              e.kind == K::Press)
         setLayout(static_cast<int>(e.control) - static_cast<int>(hal::Control::Bar1));
@@ -431,28 +445,12 @@ void Home::sendGrid()
 }
 
 // MASTER, then the players on the link by number. A picked player that left stays in the list until another is picked.
-void Home::pick(int steps)
+BrowseCursor::Takes Home::takesHeld() const noexcept
 {
-    std::array<int, 8> choices {};
-    int count = 0, at = 0;
-    choices[static_cast<std::size_t>(count++)] = 0;
-    bool listed = picked_ == 0;
-    for (int i = 0; i < view_.link.playerCount; ++i)
-    {
-        const int n = view_.link.players[static_cast<std::size_t>(i)].number;
-        if (! listed && picked_ < n)
-        {
-            choices[static_cast<std::size_t>(count++)] = picked_;
-            listed = true;
-        }
-        listed = listed || n == picked_;
-        choices[static_cast<std::size_t>(count++)] = n;
-    }
-    if (! listed)
-        choices[static_cast<std::size_t>(count++)] = picked_;
-    while (choices[static_cast<std::size_t>(at)] != picked_)
-        ++at;
-    setInput(choices[static_cast<std::size_t>(std::clamp(at + steps, 0, count - 1))]);
+    BrowseCursor::Takes held {};
+    for (std::size_t i = 0; i < held.size(); ++i)
+        held[i] = view_.takes.cells[i].state != gui::home::TakeCell::State::Empty;
+    return held;
 }
 
 // KNOB 1: the deck the input follows, 1 to 4, and MASTER below deck 1 (app/InputPick.h).
@@ -1003,8 +1001,13 @@ void Home::frame(double nowMs)
     in.master = {masterBeats_.valid, masterBeats_.beatMs, masterBeats_.barBeat, masterBeats_.bpm};
     in.decks = deckClocks_;
     in.widthPx = gui::home::kLayoutWidth[static_cast<std::size_t>(view_.layout)];
-    in.backBars = backBars_;
-    in.aheadBars = aheadBars_;
+    in.backBars = zoomedBars(backBars_, zoom_);
+    in.aheadBars = zoomedBars(aheadBars_, zoom_);
+    // The browse knob's cursor, while it shows
+    const bool browsing = browse_.shown(nowMs);
+    const BrowseItem cursor = browse_.item();
+    view_.browseDeck = browsing && cursor.kind == BrowseItem::Kind::Deck ? cursor.index : 0;
+    view_.takes.browseTake = browsing && cursor.kind == BrowseItem::Kind::Take ? cursor.index : -1;
     in.history = &history_;
     in.output = &mainHistory_;
     in.takes = &view_.takes;

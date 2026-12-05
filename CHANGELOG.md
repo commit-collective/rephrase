@@ -28,6 +28,7 @@ master.
 
 - SAMPLING and performing modes, each with its own layout
 - One look for each state of a pad, the same on the screen and on the panel
+- The browse knob moves a cursor over the decks and the takes, and SHIFT + browse zooms the timeline
 - In SAMPLING, the input's lane shades what a retro take would take and marks where the input changed deck
 - Meters for the input and the output, with an input monitor in the headphones
 - Hold HOME to open the settings. Changes are saved to the USB stick

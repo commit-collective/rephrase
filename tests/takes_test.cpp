@@ -3,6 +3,7 @@
 #include "engine/BeatGrid.h"
 #include "engine/CaptureRing.h"
 #include "engine/Takes.h"
+#include "engine/TakesSnapshot.h"
 
 #include <cmath>
 #include <cstdio>
@@ -675,7 +676,7 @@ void transport()
 
 // PLAY while a take plays pauses: MAIN is muted, the take runs on on the master's bars. PLAY again unmutes it at once
 // where it is then, as if never paused. Paused, STOP stops at once.
-void pause()
+void pauses()
 {
     Bench b;
     b.runUntil(10000 + 3 * 22050);
@@ -840,6 +841,43 @@ void transportCorners()
     }
 }
 
+// A take's events come after the snapshot that shows it: when Finished is read, the snapshot has the take whole, its
+// new frames in place. A re-record swaps in a new take of another length, the case where a stale snapshot misleads.
+void eventsAfterTheSnapshot()
+{
+    Bench b;
+    base::rt::TripleBuffer<engine::TakesSnapshot> snapshot;
+    engine::TakeEvents events;
+    const auto at = [](double beat) { return static_cast<std::uint64_t>(10000 + beat * 22050); };
+    int finished = 0;
+    std::vector<float> second(2 * 44100 * 20);
+    bool rearmed = false;
+    while (b.at < at(26))
+    {
+        b.period();
+        engine::publishTakes(b.bank, snapshot, events, [](engine::TakesSnapshot&) {});
+        for (engine::TakeEvent e; events.pop(e);)
+            if (e.kind == engine::TakeEvent::Kind::Finished && e.slot == 0)
+            {
+                const auto& i = snapshot.read().takes[0];
+                CHECK(i.state == engine::TakeState::Playing && i.beats == static_cast<int>(e.value) &&
+                      i.next == engine::TakeState::Empty);
+                CHECK(b.bank.frames(0) == (finished == 0 ? b.take.data() : second.data()));
+                ++finished;
+            }
+        if (b.at >= at(3) && b.bank.info(0).state == engine::TakeState::Empty)
+            b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+        if (! rearmed && finished == 1) // again, 8 beats this time
+        {
+            engine::TakeSettings s;
+            s.lengthBeats = 8;
+            b.bank.setSettings(s);
+            rearmed = b.bank.arm(0, second.data(), 44100 * 20, b.at);
+        }
+    }
+    CHECK(finished == 2 && rearmed && b.bank.info(0).beats == 8);
+}
+
 // Cut on the input deck's bar, launched on the master's: a master whose bars fall on the input's beat 3.
 void playsOnTheMastersBars()
 {
@@ -1001,6 +1039,7 @@ void followsTheBar()
 int main()
 {
     transportCorners();
+    eventsAfterTheSnapshot();
     ring();
     grid();
     armAndLoop();
@@ -1016,7 +1055,7 @@ int main()
     followsTheBar();
     movesOnlyOnBarsInARow();
     transport();
-    pause();
+    pauses();
     rerecord();
     playWaitsForTheNextBar();
     playsOnTheMastersBars();

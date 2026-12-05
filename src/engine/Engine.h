@@ -16,6 +16,7 @@
 #include "base/rt/TripleBuffer.h"
 #include "engine/Monitor.h"
 #include "engine/Takes.h"
+#include "engine/TakesSnapshot.h"
 #include "hal/Audio.h"
 
 #include <array>
@@ -73,15 +74,6 @@ struct TakeCommand
     double offsetMs = 0;
     TakeControls controls; // Controls
     int countBeats = 0;    // Controls: the take's beats they were set in, 0 for as it is counted now
-};
-
-struct TakesSnapshot
-{
-    std::array<TakeInfo, kTakes> takes {};
-    float startBeats = -1; // the transport: beats until it plays, -1 when it does not wait to
-    // What SHIFT + an empty pad would take now: from and to, in ms before now, or why it would be refused (-1: not)
-    int retroWhy = 0;
-    float retroFromAgoMs = 0, retroToAgoMs = 0;
 };
 
 class Engine final : public hal::AudioCallback
@@ -164,7 +156,7 @@ private:
     TakeBank bank_;
     TakeSettings settings_;
     base::rt::SpscQueue<TakeCommand, 64> commands_;
-    base::rt::SpscQueue<TakeEvent, 64> events_;
+    TakeEvents events_;
     base::rt::TripleBuffer<TakesSnapshot> snapshot_;
     bool clockSet_ = false;
     double clockNs_ = 0; // the monotonic time of frame 0

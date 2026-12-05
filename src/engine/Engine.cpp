@@ -230,20 +230,13 @@ void Engine::process(const hal::AudioIO& io) noexcept
     }
     for (std::size_t c = 0; c < 2; ++c)
         raise(mainPeaks_[c], mainSide[c]);
-    for (TakeEvent e; bank_.popEvent(e);)
-        (void) events_.push(e); // full only when the UI stalls
-    auto& s = snapshot_.write();
-    for (int i = 0; i < kTakes; ++i)
-        s.takes[static_cast<std::size_t>(i)] = bank_.info(i);
-    s.startBeats = bank_.startBeats();
-    {
+    publishTakes(bank_, snapshot_, events_, [&](TakesSnapshot& s) {
         const auto r = bank_.retroRange(takeCapacity(), ring_);
         const double end = static_cast<double>(first) + io.frames;
         s.retroWhy = r.why;
         s.retroFromAgoMs = static_cast<float>((end - static_cast<double>(r.startFrame)) * 1000.0 / sampleRate_);
         s.retroToAgoMs = static_cast<float>((end - static_cast<double>(r.endFrame)) * 1000.0 / sampleRate_);
-    }
-    snapshot_.publish();
+    });
 
     if (io.frames > 0)
     {

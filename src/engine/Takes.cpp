@@ -277,8 +277,9 @@ void TakeBank::begin(Take& t, int slot, const Beat& start, std::int64_t startFra
 {
     t.state = TakeState::Recording;
     t.start = start;
-    t.beats = beats;
-    t.framesPerBeat = grid_.framesPerBeat;
+    t.beats = t.cutBeats = beats;
+    t.framesPerBeat = t.cutFramesPerBeat = grid_.framesPerBeat;
+    t.tempoScale = 1;
     t.length = static_cast<std::uint32_t>(std::llround(beats * grid_.framesPerBeat));
     t.copied = 0;
     t.controls = {};
@@ -386,6 +387,7 @@ void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept
     t.launch = false;
     t.launched = true;
     t.shiftBeats = 0;
+    chooseTempo(t);
     t.rate = t.oldRate = targetRate(t); // at the master's tempo from here
     if (master_.valid && master_.framesPerBeat > 0)
     {
@@ -447,6 +449,34 @@ void TakeBank::setControls(int slot, const TakeControls& c) noexcept
     t.controls.start16 = std::clamp(c.start16, 0, std::max(t.beats * 16 - 1, 0));
     t.controls.position = std::clamp(c.position, -kPositionMax, kPositionMax);
     t.controls.lengthQuarters = std::clamp(c.lengthQuarters, 0, t.beats * 4);
+}
+
+void TakeBank::chooseTempo(Take& t) const noexcept
+{
+    double scale = t.tempoScale;
+    if (! settings_.halfDouble)
+        scale = 1;
+    else if (master_.valid && master_.framesPerBeat > 0 && t.cutFramesPerBeat > 0)
+    {
+        // The master's tempo over the take's own, and how far each choice is from it, as a ratio
+        const double own = t.cutFramesPerBeat / master_.framesPerBeat;
+        double best = std::fabs(std::log(own));
+        scale = 1;
+        if (const double d = std::fabs(std::log(own / 2)); d < best)
+        {
+            best = d;
+            scale = 2;
+        }
+        if (const double d = std::fabs(std::log(own * 2)); t.cutBeats % 2 == 0 && d < best)
+            scale = 0.5;
+    }
+    if (scale == t.tempoScale)
+        return;
+    const int beats = static_cast<int>(std::lround(t.cutBeats * scale));
+    t.controls = rescaleControls(t.controls, t.beats, beats);
+    t.beats = beats;
+    t.framesPerBeat = t.cutFramesPerBeat / scale;
+    t.tempoScale = scale;
 }
 
 double TakeBank::targetRate(const Take& t) const noexcept
@@ -512,11 +542,12 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     const TakeLoop round {audio, t.startAt, static_cast<float>(t.loop)};
     TakeLoop oldRound {audio, t.oldStartAt, static_cast<float>(t.oldLoop)};
     const float ratio = pitchRatio(t.controls.pitch), gain = levelGain(t.controls.levelDb);
-    const double step = t.rate + extra;
+    double step = t.rate + extra;
     // Where the audio is read in the round: its place, less POSITION, around the round
     const double moved = wrapped(t.position, t.loop), oldMoved = wrapped(t.oldPosition, t.oldLoop);
     const auto inRound = [](double x, double loop) { return x < 0 ? x + loop : x; };
-    const auto speed = static_cast<float>(step), oldSpeed = static_cast<float>(t.oldRate);
+    auto speed = static_cast<float>(step);
+    const auto oldSpeed = static_cast<float>(t.oldRate);
     double c = t.clock, co = t.oldClock;
     double p = wrapped(c, t.loop), q = wrapped(co, t.oldLoop);
     const auto rate = static_cast<float>(settings_.rate);
@@ -538,6 +569,14 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
                 oldRound = {audio, t.oldStartAt, static_cast<float>(t.oldLoop)};
                 co = t.oldClock;
                 q = wrapped(co, t.oldLoop);
+            }
+            const double scale = t.tempoScale;
+            chooseTempo(t);
+            if (t.tempoScale != scale) // counted anew: at its new tempo at once
+            {
+                t.rate = targetRate(t);
+                step = t.rate;
+                speed = static_cast<float>(step);
             }
             c = static_cast<double>(f - (launchAt + settings_.offsetFrames)) * t.rate; // its top on the bar
             t.shiftBeats = 0;
@@ -689,6 +728,7 @@ TakeInfo TakeBank::info(int slot) const noexcept
                            ? static_cast<float>(t.startAt / (t.beats * t.framesPerBeat))
                            : 0;
         i.rate = static_cast<float>(t.rate);
+        i.tempoScale = static_cast<float>(t.tempoScale);
         break;
     }
     return i;

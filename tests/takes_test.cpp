@@ -363,6 +363,45 @@ void shortRoundsFollowTheTempo()
     CHECK(clicksOnBars(b, 90, 100) == 10);
 }
 
+// TEMPO MATCH HALF/DOUBLE: a take cut at 120 under a master at 230 is counted at double, 8 beats at 240, from its
+// launch. The master moving to 160, where its own tempo would be nearer, keeps the choice. Launched again from its
+// top, it is counted at its own tempo. NORMAL never counts it anew.
+void halfDouble()
+{
+    for (const bool on : {true, false})
+    {
+        Bench b;
+        engine::TakeSettings s;
+        s.halfDouble = on;
+        b.bank.setSettings(s);
+        b.masterFpb = Bench::kFpb * 120.0 / 230.0;
+        b.runUntil(10000 + 5 * 22050 + 300);
+        CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+        b.runUntil(10000 + 13 * 22050); // cut and cued: launched from its top
+        auto i = b.bank.info(0);
+        CHECK(i.state == engine::TakeState::Playing);
+        CHECK(on ? i.tempoScale == 2.0f && i.beats == 8 : i.tempoScale == 1.0f && i.beats == 4);
+        b.runUntil(10000 + 20 * 22050);
+        CHECK(near(b.bank.info(0).rate, on ? 230.0 / 240.0 : 230.0 / 120.0, 0.01));
+        // The master moves to 160: the choice stays
+        b.deckZero = std::floor((static_cast<double>(b.at) - b.deckZero) / (4 * b.masterFpb) + 1) * 4 * b.masterFpb + b.deckZero;
+        b.masterFpb = Bench::kFpb * 120.0 / 160.0;
+        b.runUntil(static_cast<std::uint64_t>(b.deckZero + 16 * b.masterFpb));
+        i = b.bank.info(0);
+        CHECK(on ? i.tempoScale == 2.0f && i.beats == 8 : i.tempoScale == 1.0f);
+        CHECK(near(i.rate, on ? 160.0 / 240.0 : 160.0 / 120.0, 0.01));
+        // On air, then off air: cued again from its top on the next bar, a launch that counts it anew
+        b.bank.toggleMain(0);
+        b.runUntil(static_cast<std::uint64_t>(b.deckZero + 32 * b.masterFpb));
+        CHECK(b.bank.info(0).onMain);
+        b.bank.toggleMain(0);
+        b.runUntil(static_cast<std::uint64_t>(b.deckZero + 48 * b.masterFpb));
+        i = b.bank.info(0);
+        CHECK(! i.onMain && i.tempoScale == 1.0f && i.beats == 4);
+        CHECK(near(i.rate, 160.0 / 120.0, 0.01));
+    }
+}
+
 void cancel()
 {
     Bench b;
@@ -796,6 +835,7 @@ int main()
     knobs();
     followsTheTempo();
     shortRoundsFollowTheTempo();
+    halfDouble();
     cancel();
     waitsForTheDeck();
     offsetAndGrace();

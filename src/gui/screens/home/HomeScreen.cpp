@@ -858,7 +858,8 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         if (c.beats > 0)
         {
             char beats[24];
-            std::snprintf(beats, sizeof beats, "%s", beatsText(static_cast<float>(c.beats)).c_str());
+            std::snprintf(beats, sizeof beats, "%s%s", beatsText(static_cast<float>(c.beats)).c_str(),
+                          c.tempoScale > 1.5f ? " x2" : c.tempoScale < 0.75f ? " /2" : "");
             dl.text(cell.x + cell.w - 6, top, Align::Right, TextStyleId::Caption, colour, beats);
             nameRight -= ctx.measure(TextStyleId::Caption, beats) + tk::space[3];
         }

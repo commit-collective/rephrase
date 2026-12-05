@@ -73,6 +73,7 @@ struct HomeSettings
     bool sampling = false;     // the mode, performing on the first run (app/Modes.h)
     int pitchRange = 12;       // PITCH's reach, in semitones
     double sampleRate = 44100; // the audio's, for POSITION in ms
+    bool halfDouble = false;   // TEMPO MATCH HALF/DOUBLE
     std::string takeName {kDefaultTakeName}; // the takes' names (app/TakeName.h)
 };
 
@@ -94,6 +95,11 @@ public:
     void setTakeName(std::string pattern) { takeName_ = std::move(pattern); }
     void setTimelineSpan(int backBars, int aheadBars);
     void setPitchRange(int semitones) { pitchRange_ = std::clamp(semitones, 1, 24); }
+    void setTempoMatch(bool halfDouble)
+    {
+        halfDouble_ = halfDouble;
+        sendSettings();
+    }
     // Whether a layout, the mode or the input monitor changed since the last call, for the settings to remember them.
     bool takeKeptChange() { return std::exchange(keptChanged_, false); }
     const ModeLayouts& layouts() const noexcept { return layouts_; }
@@ -140,6 +146,7 @@ private:
     ModeLayouts layouts_;
     std::array<engine::TakeControls, engine::kTakes> controls_ {}; // performing mode's knobs, each take's
     int pitchRange_ = 12;
+    bool halfDouble_ = false;
     void setControls(int slot, const engine::TakeControls& c);
     int picked_ = 0; // the player picked with SELECT, 0 for MASTER
     double sampleRate_ = 44100;

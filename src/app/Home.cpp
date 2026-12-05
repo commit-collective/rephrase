@@ -119,6 +119,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) :
     t.gridBeats = step(kGrids, defaults.gridBeats, 0);
     t.offsetMs = std::clamp(defaults.offsetMs, -kMaxOffsetMs, kMaxOffsetMs);
     sampleRate_ = defaults.sampleRate > 0 ? defaults.sampleRate : 44100;
+    halfDouble_ = defaults.halfDouble;
     startGrid_ = t.gridBeats;
     startOffsetMs_ = t.offsetMs;
     backBars_ = std::clamp(defaults.timelineBackBars, 1, 16);
@@ -351,6 +352,7 @@ void Home::sendSettings()
     c.learnLength = view_.takes.learnLength;
     c.gridBeats = view_.takes.gridBeats;
     c.offsetMs = view_.takes.offsetMs;
+    c.halfDouble = halfDouble_;
     (void) engine_.send(c); // the queue holds 64: full only if the audio stopped
 }
 
@@ -710,6 +712,11 @@ void Home::readTakes(double nowMs)
     {
         const auto& in = s.takes[static_cast<std::size_t>(i)];
         auto& c = t.cells[static_cast<std::size_t>(i)];
+        // HALF/DOUBLE counted it anew at a launch: its knobs count the same audio in the new beats, as the engine did
+        if (c.state == gui::home::TakeCell::State::Playing && in.state == engine::TakeState::Playing && c.beats > 0 &&
+            in.beats > 0 && in.beats != c.beats)
+            controls_[static_cast<std::size_t>(i)] =
+                engine::rescaleControls(controls_[static_cast<std::size_t>(i)], c.beats, in.beats);
         c.state = static_cast<gui::home::TakeCell::State>(in.state);
         if (in.state != engine::TakeState::Playing)
             names_[static_cast<std::size_t>(i)].clear();
@@ -722,6 +729,7 @@ void Home::readTakes(double nowMs)
         c.progress = in.progress;
         c.roundBeats = in.roundBeats;
         c.roundStart = in.roundStart;
+        c.tempoScale = in.tempoScale;
         c.waitBeats = in.waitBeats;
         c.launchBeats = in.launchBeats;
         // Where it was cut, on this clock, as the engine says: a retro take can be whole before a frame sees it record

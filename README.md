@@ -117,7 +117,9 @@ the stick. `resources/midi/midi-map.example.txt` shows the format with an input 
 A new take is cued: it plays on in the headphones only, straight from its end, a loop that starts where it ended.
 It follows the master's bars from then on: if the master pauses it loops on, and when the master plays again it moves back in line
 at the next bar. It plays at the master's tempo, sped up or slowed down like a record, so its pitch moves with the
-tempo. The screen says **TEMPO** when the master is more than 8 % away from the tempo the take was cut at. The pads are white blinking while armed, red recording, cyan in the
+tempo. The screen says **TEMPO** when the master is more than 8 % away from the tempo the take was cut at. With
+**TEMPO MATCH** set to HALF/DOUBLE on the settings page, a take launched from its top is counted at half, its own or
+double its tempo, whichever is nearest the master's, and keeps that until it is launched again. Its pad shows x2 or /2. The pads are white blinking while armed, red recording, cyan in the
 headphones and green on air. A change waiting for its line blinks fast in the colour it goes to.
 
 ## Limitations

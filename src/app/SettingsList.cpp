@@ -18,6 +18,8 @@ const std::vector<SettingDef>& defs()
          K::Choice, "0", false, {"0", "1"}, {"OFF", "ON"}, 0, 0, "", false},
         {"pitch_range", "PITCH RANGE", "How far the PITCH knob moves a take, up and down", K::Number, "12", false, {}, {},
          1, 24, " ST"},
+        {"tempo_match", "TEMPO MATCH", "NORMAL plays a take at the master's tempo. HALF/DOUBLE may count it at half or double",
+         K::Choice, "normal", false, {"normal", "halfdouble"}, {"NORMAL", "HALF/DOUBLE"}},
         {"take_name", "TAKE NAME", "How a new take is named: {title} {bpm} {len} {n} {deck}", K::Text,
          "{title} {bpm} {n}", false, {"{title} {bpm} {n}", "{title} {n}", "{bpm} {n}", "TAKE {n}"}},
         {"timeline_back", "TIMELINE BACK", "Bars of the past on the timeline", K::Number, "4", false, {}, {}, 1, 16},

@@ -68,6 +68,7 @@ struct TakeCommand
     // Settings.
     int lengthBeats = 4, gridBeats = 4;
     bool learnLength = true;
+    bool halfDouble = false; // TEMPO MATCH HALF/DOUBLE
     double offsetMs = 0;
     TakeControls controls; // Controls
 };

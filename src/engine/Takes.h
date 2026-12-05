@@ -58,6 +58,9 @@ struct TakeSettings
     int offsetFrames = 0; // where takes are cut, later when positive
     int roundTripFrames = 0;
     int graceFrames = 0; // a pad hit this late after a boundary still takes it
+    // TEMPO MATCH. Off (NORMAL), a take plays at the master's tempo over its own. On (HALF/DOUBLE), a launch from its top
+    // picks half, its own or double its tempo, whichever is nearest the master's, and keeps it until it launches again.
+    bool halfDouble = false;
 };
 
 // What the UI shows of a take.
@@ -76,6 +79,7 @@ struct TakeInfo
     float roundBeats = 0; // playing: its round in beats, shorter than `beats` when LENGTH halved it
     float rate = 1;       // playing: how fast it is read to keep the master's tempo, 1 at its own
     float roundStart = 0; // playing: where its round starts in the take, a share of it, moved with START
+    float tempoScale = 1; // playing: 2 counted at double its tempo, 0.5 at half (TEMPO MATCH HALF/DOUBLE), else 1
     float waitBeats = 0;  // armed: beats until it starts
 };
 
@@ -163,8 +167,11 @@ private:
         std::uint64_t armedAt = 0;
         Beat start;                   // the deck's beat it started on
         std::int64_t startFrame = 0;  // where it was cut
-        int beats = 0;
+        int beats = 0;                // as it is counted now: its cut beats, doubled or halved by TEMPO MATCH
         double framesPerBeat = 0;
+        int cutBeats = 0;             // as it was cut
+        double cutFramesPerBeat = 0;
+        double tempoScale = 1;        // its beats over its cut beats: 0.5, 1 or 2
         std::uint32_t length = 0;     // frames in one round
         std::uint32_t copied = 0;
         // Where it plays: `clock` of its frames since a top of the take, at the frame `clockFrame`. It runs on at
@@ -215,6 +222,8 @@ private:
     void launch(Take& t, double from) noexcept;
     // A jump: the old place fades out over kJumpFrames while the new one fades in.
     static void beginJump(Take& t) noexcept;
+    // TEMPO MATCH, on a launch from its top: the tempo it is counted at until the next launch.
+    void chooseTempo(Take& t) const noexcept;
     // Tempo follow. The rate a take goes to: its own beat over the master's, kept when the master gives no beats.
     double targetRate(const Take& t) const noexcept;
     // Its clock at the output frame `frame` (round trip included), at its rate now

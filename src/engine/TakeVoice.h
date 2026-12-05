@@ -89,6 +89,23 @@ inline TakeControls rescaleControls(TakeControls c, int from, int to) noexcept
     }
     return c;
 }
+// Knobs turned in `nowBeats` that the take keeps as set in `setBeats`: START and LENGTH left as shown keep their
+// values from the count they were set in, so a rescale's rounding is never written back.
+struct KeptControls
+{
+    TakeControls controls;
+    int beats = 0;
+};
+inline KeptControls keepControls(const TakeControls& set, int setBeats, const TakeControls& wanted, int nowBeats) noexcept
+{
+    const TakeControls shown = rescaleControls(set, setBeats, nowBeats);
+    if (setBeats <= 0 || wanted.start16 != shown.start16 || wanted.lengthQuarters != shown.lengthQuarters)
+        return {wanted, nowBeats};
+    TakeControls c = wanted;
+    c.start16 = set.start16;
+    c.lengthQuarters = set.lengthQuarters;
+    return {c, setBeats};
+}
 inline constexpr int kGrainFrames = 2048; // 46 ms at 44.1 kHz
 
 inline float levelGain(int db) noexcept

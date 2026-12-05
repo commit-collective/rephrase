@@ -410,6 +410,17 @@ void rescale()
     CHECK(half.lengthQuarters == 1 && half.start16 == 0);
     CHECK(engine::rescaleControls(k, 8, 16) == (engine::TakeControls {0, 0, 0, 8, 2, 0}));
     CHECK(engine::rescaleControls(k, 8, 8) == k);
+    {
+        // LEVEL turned at half count keeps a quarter-beat LENGTH as set, in its own count
+        const engine::TakeControls q {0, 0, 0, 0, 1, 0};
+        auto level = engine::rescaleControls(q, 8, 4);
+        level.levelDb = -6;
+        const auto kept = engine::keepControls(q, 8, level, 4);
+        CHECK(kept.beats == 8 && kept.controls.lengthQuarters == 1 && kept.controls.levelDb == -6);
+        auto longer = level;
+        longer.lengthQuarters = 2; // LENGTH turned: in the count now
+        CHECK(engine::keepControls(q, 8, longer, 4).beats == 4);
+    }
 }
 
 int main()

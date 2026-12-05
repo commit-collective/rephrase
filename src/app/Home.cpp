@@ -738,15 +738,17 @@ void Home::setControls(int slot, const engine::TakeControls& k)
 {
     if (k == shownControls(slot))
         return;
+    const auto i = static_cast<std::size_t>(slot);
+    const auto kept = engine::keepControls(controls_[i], controlsBeats_[i], k, view_.takes.cells[i].beats);
     engine::TakeCommand c;
     c.kind = engine::TakeCommand::Kind::Controls;
     c.slot = slot;
-    c.controls = k;
-    c.countBeats = view_.takes.cells[static_cast<std::size_t>(slot)].beats; // the count they were turned in
+    c.controls = kept.controls;
+    c.countBeats = kept.beats; // the count they were set in
     if (engine_.send(c))
     {
-        controls_[static_cast<std::size_t>(slot)] = k;
-        controlsBeats_[static_cast<std::size_t>(slot)] = c.countBeats;
+        controls_[i] = c.controls;
+        controlsBeats_[i] = c.countBeats;
     }
 }
 

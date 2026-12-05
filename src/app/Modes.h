@@ -8,6 +8,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <string_view>
 
 namespace app
@@ -73,5 +74,19 @@ inline ModeLayouts keptLayouts(int sampling, int performing, int single, bool in
     if (performing >= 0)
         l.performing = performing;
     return l;
+}
+// The strip's eight lamps, from the bottom, showing the PHONES blend (0 MAIN to 127 the cue): none in the middle, a
+// bar from the middle up toward the cue, or down toward MAIN, as far as the blend goes.
+inline std::array<bool, 8> phonesStripLamps(int mix) noexcept
+{
+    std::array<bool, 8> lit {};
+    const int v = std::clamp(mix, 0, 127);
+    const int up = v > 64 ? ((v - 64) * 4 + 31) / 63 : 0;   // 0 to 4 lamps above the middle
+    const int down = v < 64 ? ((64 - v) * 4 + 32) / 64 : 0; // 0 to 4 below
+    for (int k = 0; k < up; ++k)
+        lit[static_cast<std::size_t>(4 + k)] = true;
+    for (int k = 0; k < down; ++k)
+        lit[static_cast<std::size_t>(3 - k)] = true;
+    return lit;
 }
 } // namespace app

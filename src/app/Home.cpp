@@ -947,6 +947,11 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::Bar3] = {layout == 2 ? M::On : M::Off, lc::white};
     f[hal::Control::LiveSampling] = {view_.sampling ? M::On : M::Off, lc::white};
     f[hal::Control::PadModeMute] = {phonesPage_ ? M::On : M::Off, lc::white};
+    // The strip: the PHONES blend it sets, on the PHONES page and with SHIFT anywhere
+    const auto strip = phonesStripLamps(phonesMix_);
+    for (int i = 0; i < 8; ++i)
+        f[static_cast<hal::Control>(static_cast<int>(hal::Control::StripLed1) + i)] = {
+            strip[static_cast<std::size_t>(i)] ? M::On : M::Off, lc::white};
 }
 
 void Home::frame(double nowMs)

@@ -59,7 +59,7 @@ Pulling the stick brings the official software back.
 | a playing pad | performing, stops the take on the master's next bar. It flashes until then |
 | the pad again while it flashes | undoes the start or the stop |
 | **MUTE** | the PHONES page, lit while on. There a pad puts its take in the headphones or takes it out, at once and in its phase, whether it plays on MAIN or not. **MUTE** again goes back |
-| the touch strip | on the PHONES page, or with **SHIFT** anywhere, what the headphones hear: up the cue alone, the takes in PHONES and the input monitor, down what Rephrase plays on MAIN alone, both in the middle. It stays where it is left, across runs, and the header shows it between CUE and MAIN. Elsewhere the strip does nothing |
+| the touch strip | on the PHONES page, or with **SHIFT** anywhere, what the headphones hear: up the cue alone, the takes in PHONES and the input monitor, down what Rephrase plays on MAIN alone, both in the middle. It stays where it is left, across runs. The header shows it between CUE and MAIN, and the strip's lamps as a bar from the middle, up toward the cue or down toward MAIN. Elsewhere the strip does nothing |
 | **SHIFT** + a pad with a take, held for a second | deletes the take |
 | the browse knob | moves a cursor of white corners across the deck tiles 1 to 4, then the pads with a take. It hides after 5 seconds and comes back where it was |
 | a push of the browse knob | acts on the cursor: a deck becomes the input, as knob 1 makes it, and a take is selected for the knobs |

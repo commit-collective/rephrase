@@ -116,6 +116,20 @@ void browse()
     CHECK(app::zoomedBars(16, 2) == 16 && app::zoomedBars(1, -1) == 1);
 }
 
+// The strip's lamps for the PHONES blend: none in the middle, a bar up for the cue and down for MAIN
+void stripLamps()
+{
+    const auto count = [](const std::array<bool, 8>& l) { int n = 0; for (bool b : l) n += b ? 1 : 0; return n; };
+    CHECK(count(app::phonesStripLamps(64)) == 0);
+    const auto cue = app::phonesStripLamps(127), main = app::phonesStripLamps(0);
+    CHECK(count(cue) == 4 && cue[4] && cue[7] && ! cue[3]);
+    CHECK(count(main) == 4 && main[3] && main[0] && ! main[4]);
+    const auto half = app::phonesStripLamps(96);
+    CHECK(count(half) == 2 && half[4] && half[5]);
+    const auto low = app::phonesStripLamps(50);
+    CHECK(count(low) == 1 && low[3]);
+}
+
 void notices()
 {
     using K = engine::TakeEvent::Kind;
@@ -132,6 +146,7 @@ int main()
 {
     notices();
     browse();
+    stripLamps();
     padLooks();
     pads();
     samplingButton();

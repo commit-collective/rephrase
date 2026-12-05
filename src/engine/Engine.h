@@ -148,7 +148,10 @@ private:
     float monitorGain_ = 0; // the audio thread's, ramps toward monitor_
     static constexpr int kScratchFrames = 1024;
     std::array<float, kScratchFrames> phonesL_ {}, phonesR_ {}; // the takes' PHONES before the alignment
+    std::array<float, kScratchFrames> mainL_ {}, mainR_ {};     // the takes' MAIN
+    std::array<float, kScratchFrames> mainHeldL_ {}, mainHeldR_ {}; // and as the blend hears it
     PhonesAlign phonesAlign_;
+    PhonesAlign mainAlign_; // MAIN for the blend, held back as the cue is
     PhonesMix phonesMix_;
     std::atomic<float> phonesShare_ {0.5f};
     std::atomic<float> loadAvg_ {0}, loadMax_ {0}, meterMax_ {0};

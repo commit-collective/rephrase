@@ -179,23 +179,38 @@ void Engine::process(const hal::AudioIO& io) noexcept
 
     for (TakeCommand c; commands_.pop(c);)
         command(c, first);
-    // The takes' PHONES go through the alignment with the monitor, in parts the scratch buffers hold
+    // The takes' PHONES go through the alignment with the monitor, in parts the scratch buffers hold. MAIN's copy for
+    // the strip's blend goes through the same alignment, so both sides of the blend keep one timing.
     const bool monitor = monitor_.load(std::memory_order_relaxed);
+    const float share = phonesShare_.load(std::memory_order_relaxed);
+    const auto at = [](float* p, int done) { return p != nullptr ? p + done : nullptr; };
+    const auto atIn = [](const float* p, int done) { return p != nullptr ? p + done : nullptr; };
     for (int done = 0; done < io.frames;)
     {
         const int n = std::min(io.frames - done, kScratchFrames);
         std::fill(phonesL_.begin(), phonesL_.begin() + n, 0.0f);
         std::fill(phonesR_.begin(), phonesR_.begin() + n, 0.0f);
-        float* mainL = out[0] != nullptr ? out[0] + done : nullptr;
-        float* mainR = out[1] != nullptr ? out[1] + done : nullptr;
-        bank_.process(ring_, first + static_cast<std::uint64_t>(done), n, mainL, mainR, phonesL_.data(),
+        std::fill(mainL_.begin(), mainL_.begin() + n, 0.0f);
+        std::fill(mainR_.begin(), mainR_.begin() + n, 0.0f);
+        std::fill(mainHeldL_.begin(), mainHeldL_.begin() + n, 0.0f);
+        std::fill(mainHeldR_.begin(), mainHeldR_.begin() + n, 0.0f);
+        bank_.process(ring_, first + static_cast<std::uint64_t>(done), n, mainL_.data(), mainR_.data(), phonesL_.data(),
                       phonesR_.data());
-        phonesAlign_.process(phonesL_.data(), phonesR_.data(), out[2] != nullptr ? out[2] + done : nullptr,
-                             out[3] != nullptr ? out[3] + done : nullptr, n, monitor, roundTrip_);
+        for (int i = 0; i < n; ++i) // MAIN: the takes are all that Rephrase puts there
+        {
+            if (out[0] != nullptr)
+                out[0][done + i] = mainL_[static_cast<std::size_t>(i)];
+            if (out[1] != nullptr)
+                out[1][done + i] = mainR_[static_cast<std::size_t>(i)];
+        }
+        float* pl = at(out[2], done);
+        float* pr = at(out[3], done);
+        phonesAlign_.process(phonesL_.data(), phonesR_.data(), pl, pr, n, monitor, roundTrip_);
+        mainAlign_.process(mainL_.data(), mainR_.data(), mainHeldL_.data(), mainHeldR_.data(), n, monitor, roundTrip_);
+        monitorInto(atIn(in[0], done), atIn(in[1], done), pl, pr, n, monitor, monitorGain_);
+        phonesMix_.process(pl, pr, mainHeldL_.data(), mainHeldR_.data(), n, share);
         done += n;
     }
-    monitorInto(in[0], in[1], out[2], out[3], io.frames, monitor, monitorGain_);
-    phonesMix_.process(out[2], out[3], out[0], out[1], io.frames, phonesShare_.load(std::memory_order_relaxed));
     // MAIN's columns and meter, for the screen: the takes are all that Rephrase puts there
     std::array<float, 2> mainSide {};
     for (int i = 0; i < io.frames; ++i)

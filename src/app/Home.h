@@ -145,6 +145,9 @@ private:
     std::array<double, 4> peakAt_ {}; // IN left, right, OUT left, right
     double lastFrameMs_ = -1;
     ModeLayouts layouts_;
+    // The knobs of a take as last set, in the beats it was counted in then. Shown and turned in its count now.
+    std::array<int, engine::kTakes> controlsBeats_ {};
+    engine::TakeControls shownControls(int slot) const noexcept;
     std::array<engine::TakeControls, engine::kTakes> controls_ {}; // performing mode's knobs, each take's
     int pitchRange_ = 12;
     bool halfDouble_ = false;

@@ -242,8 +242,7 @@ void Home::turn(int knob, int steps)
             const int speed = since < 25 ? 32 : since < 50 ? 8 : since < 100 ? 2 : 1;
             steps *= std::abs(steps) > 1 ? std::max(speed, 8) : speed;
         }
-        setControls(slot, engine::stepControl(controls_[static_cast<std::size_t>(slot)], knob, steps, shift_, cell.beats,
-                                              pitchRange_));
+        setControls(slot, engine::stepControl(shownControls(slot), knob, steps, shift_, cell.beats, pitchRange_));
         return;
     }
     if (shift_) // SHIFT + turn puts a knob back: MASTER, the deck's loop, and GRID and OFFSET as they started
@@ -299,7 +298,7 @@ void Home::fillEncoders()
         if (t.selected < 0 || t.cells[static_cast<std::size_t>(t.selected)].state == gui::home::TakeCell::State::Empty)
             return;
         const auto& cell = t.cells[static_cast<std::size_t>(t.selected)];
-        const auto& k = controls_[static_cast<std::size_t>(t.selected)];
+        const auto k = shownControls(t.selected);
         if (k.levelDb <= engine::TakeControls::kLevelOff)
             std::snprintf(text, sizeof text, "OFF");
         else
@@ -665,10 +664,15 @@ void Home::touch(int x, int y)
         setInput(deck);
 }
 
+engine::TakeControls Home::shownControls(int slot) const noexcept
+{
+    const auto i = static_cast<std::size_t>(slot);
+    return engine::rescaleControls(controls_[i], controlsBeats_[i], view_.takes.cells[i].beats);
+}
+
 void Home::setControls(int slot, const engine::TakeControls& k)
 {
-    auto& stored = controls_[static_cast<std::size_t>(slot)];
-    if (k == stored)
+    if (k == shownControls(slot))
         return;
     engine::TakeCommand c;
     c.kind = engine::TakeCommand::Kind::Controls;
@@ -676,7 +680,10 @@ void Home::setControls(int slot, const engine::TakeControls& k)
     c.controls = k;
     c.countBeats = view_.takes.cells[static_cast<std::size_t>(slot)].beats; // the count they were turned in
     if (engine_.send(c))
-        stored = k;
+    {
+        controls_[static_cast<std::size_t>(slot)] = k;
+        controlsBeats_[static_cast<std::size_t>(slot)] = c.countBeats;
+    }
 }
 
 void Home::setTimelineSpan(int backBars, int aheadBars)
@@ -727,11 +734,6 @@ void Home::readTakes(double nowMs)
     {
         const auto& in = s.takes[static_cast<std::size_t>(i)];
         auto& c = t.cells[static_cast<std::size_t>(i)];
-        // HALF/DOUBLE counted it anew at a launch: its knobs count the same audio in the new beats, as the engine did
-        if (c.state == gui::home::TakeCell::State::Playing && in.state == engine::TakeState::Playing && c.beats > 0 &&
-            in.beats > 0 && in.beats != c.beats)
-            controls_[static_cast<std::size_t>(i)] =
-                engine::rescaleControls(controls_[static_cast<std::size_t>(i)], c.beats, in.beats);
         c.state = static_cast<gui::home::TakeCell::State>(in.state);
         if (in.state != engine::TakeState::Playing)
             names_[static_cast<std::size_t>(i)].clear();

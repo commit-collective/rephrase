@@ -74,14 +74,19 @@ inline TakeControls stepControl(TakeControls c, int knob, int steps, bool reset,
     return c;
 }
 // The controls of a take counted in other beats: a take of `from` beats now counted as `to` (HALF/DOUBLE), so START and
-// LENGTH keep the same audio. A quarter beat halved stays a quarter.
+// LENGTH keep the same audio. A quarter beat halved stays a quarter, and START then keeps to its slices. Rescale from
+// the count they were set in, never from an earlier rescale, so a round trip gives them back.
 inline TakeControls rescaleControls(TakeControls c, int from, int to) noexcept
 {
     if (from <= 0 || to <= 0 || from == to)
         return c;
     c.start16 = c.start16 * to / from;
     if (c.lengthQuarters > 0)
+    {
         c.lengthQuarters = std::max(c.lengthQuarters * to / from, 1);
+        const int slice = c.lengthQuarters * 4;
+        c.start16 = c.start16 / slice * slice;
+    }
     return c;
 }
 inline constexpr int kGrainFrames = 2048; // 46 ms at 44.1 kHz

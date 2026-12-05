@@ -450,7 +450,13 @@ void TakeBank::setControls(int slot, const TakeControls& given, int countBeats) 
     auto& t = takes_[index(slot)];
     if (t.state == TakeState::Empty)
         return;
-    const TakeControls c = countBeats > 0 ? rescaleControls(given, countBeats, t.beats) : given;
+    t.given = given;
+    t.givenBeats = countBeats > 0 ? countBeats : t.beats;
+    fitControls(t, rescaleControls(given, t.givenBeats, t.beats));
+}
+
+void TakeBank::fitControls(Take& t, const TakeControls& c) noexcept
+{
     t.controls = c;
     t.controls.levelDb = std::clamp(c.levelDb, TakeControls::kLevelOff, 6);
     t.controls.pitch = std::clamp(c.pitch, -24, 24);
@@ -482,8 +488,8 @@ void TakeBank::chooseTempo(Take& t) const noexcept
     if (scale == t.tempoScale)
         return;
     const int beats = static_cast<int>(std::lround(t.cutBeats * scale));
-    t.controls = rescaleControls(t.controls, t.beats, beats);
     t.beats = beats;
+    fitControls(t, rescaleControls(t.given, t.givenBeats, beats));
     t.framesPerBeat = t.cutFramesPerBeat / scale;
     t.tempoScale = scale;
 }

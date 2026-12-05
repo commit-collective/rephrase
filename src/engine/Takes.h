@@ -205,7 +205,9 @@ private:
         bool moveSeen = false;        // the last bar found it off by `move`
         double move = 0;              // in output frames
         int shiftBeats = 0;           // its top this many beats after a bar of the master: 0 once launched
-        TakeControls controls;        // the knobs
+        TakeControls controls;        // the knobs, in its beats as counted now
+        TakeControls given;           // the knobs as last set, in `givenBeats`: what a new count rescales
+        int givenBeats = 0;
         double loop = 0;              // frames in a round as it plays: its beats, or fewer with LENGTH
         std::uint32_t startAt = 0;    // where a round starts in its frames, moved with START
         double oldLoop = 0;           // during a jump
@@ -235,6 +237,7 @@ private:
     void launch(Take& t, double from) noexcept;
     // A jump: the old place fades out over kJumpFrames while the new one fades in.
     static void beginJump(Take& t) noexcept;
+    static void fitControls(Take& t, const TakeControls& c) noexcept; // `c` kept to the take as counted now
     // TEMPO MATCH, on a launch from its top: the tempo it is counted at until the next launch.
     void chooseTempo(Take& t) const noexcept;
     // Tempo follow. The rate a take goes to: its own beat over the master's, kept when the master gives no beats.

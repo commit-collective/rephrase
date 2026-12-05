@@ -337,8 +337,21 @@ void speedBend()
 }
 } // namespace
 
+// HALF/DOUBLE: a quarter beat halved stays a quarter, START on its slices, and the set point comes back whole
+void rescale()
+{
+    engine::TakeControls k;
+    k.lengthQuarters = 1;
+    k.start16 = 4; // the second quarter of 8 beats
+    const auto half = engine::rescaleControls(k, 8, 4);
+    CHECK(half.lengthQuarters == 1 && half.start16 == 0);
+    CHECK(engine::rescaleControls(k, 8, 16) == (engine::TakeControls {0, 0, 0, 8, 2, 0}));
+    CHECK(engine::rescaleControls(k, 8, 8) == k);
+}
+
 int main()
 {
+    rescale();
     pitch();
     shortRound();
     filter();

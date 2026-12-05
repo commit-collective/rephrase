@@ -39,6 +39,7 @@ namespace engine
 inline constexpr int kTakes = 16;
 inline constexpr int kSeamFrames = 128;   // recorded past the end and blended into the start: a loop without a click
 inline constexpr int kRampFrames = 256;   // a take fading in or out of an output
+inline constexpr int kLaunchFadeFrames = 32; // a take starting from silence on its bar: no click, the hit kept
 inline constexpr int kJumpFrames = 256;   // the crossfade when a take moves back in line
 inline constexpr int kDriftFrames = 220;  // 5 ms: a take further from the deck's bar than this is moved
 inline constexpr int kChunkFrames = 16384; // the most a take copies from the ring in one period
@@ -203,6 +204,7 @@ private:
         std::int64_t clockFrame = 0;
         int jumpLeft = 0;
         float phones = 0, main = 0;   // gains now
+        int fadePhones = 0, fadeMain = 0; // frames left of the short fade in from silence at a launch
         bool toMain = false;          // plays on MAIN
         bool inPhones = false;        // plays in the headphones
         bool launch = false;          // starts from its top on the master's first bar at or after launchFrom, on MAIN
@@ -271,6 +273,7 @@ private:
     Grid inputGrid_; // the input deck's grid as it came: grid_ is it without the loop when the length is not learnt
     Transport transport_ = Transport::Stopped;
     bool paused_ = false;
+    bool stopping_ = false;    // STOP waits for its bar: a second STOP is at once, PLAY undoes it
     std::uint32_t resume_ = 0; // the takes STOP stopped, one bit each: PLAY starts them again
     void setTransport(Transport t) noexcept;
     double playingSince_ = 0; // the first beat of the deck's current run of beats

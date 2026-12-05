@@ -636,7 +636,7 @@ void transport()
     b.runUntil(10000 + 13.5 * 22050);
     i = b.bank.info(0);
     CHECK(i.onMain && ! i.startWait && b.bank.transport() == Tr::Playing);
-    CHECK(main(9, 11.95) == 0.0f && near(b.mainL[static_cast<std::size_t>(at(12))], 1.0f, 1e-3) && main(12.9, 13.1) > 0.4f);
+    CHECK(main(9, 11.95) == 0.0f && near(b.mainL[static_cast<std::size_t>(at(12))], 1.0f / engine::kLaunchFadeFrames, 1e-4) && main(12.9, 13.1) > 0.4f);
     // STOP at 13.5: off MAIN on the bar at 16, still in the headphones
     b.bank.stop();
     CHECK(b.bank.info(0).stopWait);
@@ -647,7 +647,7 @@ void transport()
     b.bank.play();
     CHECK(b.bank.transport() == Tr::Starting);
     b.runUntil(10000 + 20.5 * 22050);
-    CHECK(main(16.5, 19.95) == 0.0f && near(b.mainL[static_cast<std::size_t>(at(20))], 1.0f, 1e-3));
+    CHECK(main(16.5, 19.95) == 0.0f && near(b.mainL[static_cast<std::size_t>(at(20))], 1.0f / engine::kLaunchFadeFrames, 1e-4));
     // STOP twice: at once
     b.bank.stop();
     b.bank.stop();
@@ -705,7 +705,7 @@ void pause()
     b.bank.play();
     CHECK(b.bank.transport() == engine::Transport::Starting);
     b.runUntil(10000 + 34 * 22050);
-    CHECK(loudest(b.mainL, 10000 + 30.1 * 22050, 10000 + 31.95 * 22050) == 0.0f && near(b.mainL[at(32)], 1.0f, 1e-3));
+    CHECK(loudest(b.mainL, 10000 + 30.1 * 22050, 10000 + 31.95 * 22050) == 0.0f && near(b.mainL[at(32)], 1.0f / engine::kLaunchFadeFrames, 1e-4));
 }
 
 // A pad with a take records a new one beside it: the old one plays on until the new one is whole, then the new one
@@ -742,6 +742,104 @@ void rerecord()
     CHECK(b.bank.frames(0) == second.data());
 }
 
+// The transport's corners: a pad's own stop is not STOP's, a delete ends a pause and forgets the take for PLAY, a
+// new take never goes over the one playing, and a new master's bar gone by is not the bar a launch waits for.
+void transportCorners()
+{
+    using Tr = engine::Transport;
+    const auto at = [](double beat) { return static_cast<std::size_t>(10000 + beat * 22050); };
+    {
+        Bench b;
+        b.runUntil(at(3));
+        b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+        std::vector<float> other(2 * 44100 * 20);
+        b.bank.arm(1, other.data(), 44100 * 20, b.at);
+        b.runUntil(at(9));
+        b.bank.toggleMain(0);
+        b.bank.toggleMain(1);
+        b.runUntil(at(13.5)); // both on MAIN from 12
+        b.bank.toggleMain(0); // pad 1 stops on the bar
+        b.bank.stop();        // the first STOP: on the bar too, not at once
+        CHECK(b.bank.info(1).stopWait && b.bank.info(1).onMain);
+        b.runUntil(at(15.5));
+        CHECK(loudest(b.mainL, at(14.9), at(15.1)) > 0.4f);
+        b.runUntil(at(16.5));
+        CHECK(b.bank.transport() == Tr::Stopped);
+        CHECK(std::fabs(b.mainL[at(16)]) < 0.01f); // faded out by the bar: its hit stays out
+        // A pad's own stop pending, PLAY pauses, the stop stays
+        b.bank.toggleMain(1);
+        b.runUntil(at(21));
+        b.bank.toggleMain(1);
+        b.bank.play();
+        CHECK(b.bank.transport() == Tr::Paused && b.bank.info(1).stopWait);
+        // Paused, the last take deleted: no pause left for the next
+        b.bank.clear(1);
+        b.runUntil(at(22));
+        CHECK(b.bank.transport() != Tr::Paused);
+        b.bank.toggleMain(0);
+        b.runUntil(at(25));
+        CHECK(loudest(b.mainL, at(24.9), at(25.1)) > 0.4f);
+    }
+    {
+        // STOP, then the take deleted and a new one on its pad: PLAY does not start it
+        Bench b;
+        b.runUntil(at(3));
+        b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+        b.runUntil(at(9));
+        b.bank.toggleMain(0);
+        b.runUntil(at(13));
+        b.bank.stop();
+        b.bank.stop();
+        b.bank.clear(0);
+        b.runUntil(at(14));
+        std::vector<float> other(2 * 44100 * 20);
+        CHECK(b.bank.arm(0, other.data(), 44100 * 20, b.at));
+        b.runUntil(at(21));
+        CHECK(b.bank.info(0).state == engine::TakeState::Playing);
+        b.bank.play();
+        CHECK(! b.bank.info(0).startWait && b.bank.transport() == Tr::Stopped);
+    }
+    {
+        // Re-recorded: a new take in the buffer now playing is refused
+        Bench b;
+        b.runUntil(at(3));
+        b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+        b.runUntil(at(9));
+        std::vector<float> second(2 * 44100 * 20);
+        CHECK(b.bank.arm(0, second.data(), 44100 * 20, b.at));
+        b.runUntil(at(17.5));
+        CHECK(b.bank.frames(0) == second.data());
+        CHECK(! b.bank.arm(0, second.data(), 44100 * 20, b.at));
+    }
+    {
+        // A launch asked at 9.5 for the bar at 12, then a new master whose bar was at 10: it waits for 14
+        Bench b;
+        b.runUntil(at(3));
+        b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+        b.runUntil(at(9.5));
+        b.bank.togglePhones(0);
+        b.bank.toggleMain(0);
+        b.runUntil(at(10.5));
+        b.masterShift = 2;
+        b.runUntil(at(15.5));
+        CHECK(loudest(b.mainL, at(10.5), at(13.95)) == 0.0f && near(b.mainL[at(14)], 1.0f / engine::kLaunchFadeFrames, 1e-4) &&
+              near(b.mainL[at(15)], 0.5f, 1e-3));
+    }
+    {
+        // Launched from silence: a short fade in on the bar, full from the next beat
+        Bench b;
+        b.runUntil(at(3));
+        b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+        b.runUntil(at(9));
+        b.bank.togglePhones(0);
+        b.bank.toggleMain(0);
+        b.runUntil(at(13.5));
+        const auto top = at(12);
+        CHECK(std::fabs(b.mainL[top]) < 0.1f && near(b.mainL[at(13)], 0.5f, 1e-3));
+        CHECK(loudest(b.mainL, static_cast<double>(top) - 64, static_cast<double>(top)) == 0.0f);
+    }
+}
+
 // Cut on the input deck's bar, launched on the master's: a master whose bars fall on the input's beat 3.
 void playsOnTheMastersBars()
 {
@@ -761,7 +859,7 @@ void playsOnTheMastersBars()
     b.bank.toggleMain(0);
     CHECK(b.bank.info(0).startWait && b.bank.info(0).launchBeats > 0);
     b.runUntil(10000 + 17.5 * 22050);
-    CHECK(b.bank.info(0).onMain && b.mainL[at(13)] == 0.0f && near(b.mainL[at(14)], 1.0f, 1e-3) &&
+    CHECK(b.bank.info(0).onMain && b.mainL[at(13)] == 0.0f && near(b.mainL[at(14)], 1.0f / engine::kLaunchFadeFrames, 1e-4) &&
           near(b.mainL[at(17)], 0.5f, 1e-3));
     // Stopped: off MAIN on the master's next bar, at 18, in the headphones from its top at 14, 18 and 22
     b.events();
@@ -881,7 +979,7 @@ void followsTheBar()
     b.runUntil(static_cast<std::uint64_t>(b.deckZero + 24 * 22050 + 600));
     CHECK(b.bank.info(0).onMain && ! b.bank.info(0).startWait);
     const auto bar = static_cast<std::size_t>(b.deckZero + 24 * 22050);
-    CHECK(b.mainL[bar - 22050] == 0.0f && near(b.mainL[bar], 1.0f, 1e-3));
+    CHECK(b.mainL[bar - 22050] == 0.0f && near(b.mainL[bar], 1.0f / engine::kLaunchFadeFrames, 1e-4));
     b.runUntil(static_cast<std::uint64_t>(b.deckZero + 28 * 22050 + 600));
     CHECK(near(b.mainL[static_cast<std::size_t>(b.deckZero + 28 * 22050)], 1.0f, 1e-3));
     b.bank.toggleMain(0);
@@ -902,6 +1000,7 @@ void followsTheBar()
 
 int main()
 {
+    transportCorners();
     ring();
     grid();
     armAndLoop();

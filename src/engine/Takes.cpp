@@ -53,27 +53,30 @@ void TakeBank::setTransport(Transport t) noexcept
 
 void TakeBank::updateTransport() noexcept
 {
-    bool on = false, starting = false;
+    bool on = false, starting = false, waiting = false;
     for (const auto& t : takes_)
         if (t.state == TakeState::Playing && ! t.clearing)
         {
             on = on || t.toMain;
             starting = starting || t.launch;
+            waiting = waiting || t.stopWait;
         }
+    if (! on && ! starting) // nothing left to pause, after a delete
+        paused_ = false;
+    if (! waiting)
+        stopping_ = false;
     setTransport(paused_ ? Transport::Paused : on ? Transport::Playing : starting ? Transport::Starting : Transport::Stopped);
 }
 
 void TakeBank::play() noexcept
 {
-    bool stopping = false;
-    for (const auto& t : takes_)
-        stopping = stopping || (t.state == TakeState::Playing && t.stopWait);
     if (paused_) // heard again at once, where they are now
         paused_ = false;
-    else if (stopping) // STOP undone before its bar
+    else if (stopping_) // STOP undone before its bar
     {
         for (auto& t : takes_)
             t.stopWait = false;
+        stopping_ = false;
     }
     else if (transport_ == Transport::Playing || transport_ == Transport::Starting) // muted: they run on, unheard
         paused_ = true;
@@ -92,17 +95,15 @@ void TakeBank::stop() noexcept
 {
     const double here = static_cast<double>(now_) + settings_.roundTripFrames;
     std::uint32_t on = 0;
-    bool waiting = false;
     for (std::size_t i = 0; i < takes_.size(); ++i)
     {
         const auto& t = takes_[i];
         if (t.state == TakeState::Playing && ! t.clearing && t.toMain)
             on |= 1u << i;
-        waiting = waiting || (t.state == TakeState::Playing && t.stopWait);
     }
     if (on != 0)
         resume_ = on;
-    const bool now = paused_ || waiting; // a second STOP, or paused: at once
+    const bool now = paused_ || stopping_; // a second STOP, or paused: at once
     for (std::size_t i = 0; i < takes_.size(); ++i)
     {
         auto& t = takes_[i];
@@ -116,11 +117,15 @@ void TakeBank::stop() noexcept
             t.toMain = t.stopWait = false;
             push(TakeEvent::Kind::OnAir, static_cast<int>(i), 0);
         }
-        else if (! t.stopWait)
+        else
         {
-            t.stopWait = true;
-            t.stopFrom = here;
-            t.stopPacket = master_.packetNs;
+            if (! t.stopWait)
+            {
+                t.stopWait = true;
+                t.stopFrom = here;
+                t.stopPacket = master_.packetNs;
+            }
+            stopping_ = true;
         }
     }
     paused_ = false;
@@ -252,7 +257,8 @@ bool TakeBank::arm(int slot, float* buffer, std::uint32_t capacityFrames, std::u
     Take* t = nullptr;
     if (old.state == TakeState::Empty)
         t = &old;
-    else if (old.state == TakeState::Playing && ! old.clearing && fresh.state == TakeState::Empty) // a new take of it
+    else if (old.state == TakeState::Playing && ! old.clearing && fresh.state == TakeState::Empty &&
+             buffer != old.buffer) // a new take of it, never over the one playing
         t = &fresh;
     else
         return false;
@@ -311,6 +317,7 @@ void TakeBank::clear(int slot) noexcept
         push(TakeEvent::Kind::Cancelled, slot);
     }
     auto& t = takes_[index(slot)];
+    resume_ &= ~(1u << index(slot));
     if (t.state == TakeState::Playing)
         t.clearing = true;
     else
@@ -597,8 +604,19 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     double c = t.clock, co = t.oldClock;
     double p = wrapped(c, t.loop), q = wrapped(co, t.oldLoop);
     const auto rate = static_cast<float>(settings_.rate);
-    const std::int64_t launchAt = t.launch ? std::llround(nextBar(t.launchFrom, t.launchPacket)) : 0;
-    const std::int64_t stopAt = t.stopWait ? std::llround(nextBar(t.stopFrom, t.stopPacket)) : 0;
+    // The bar a launch or a stop waits for. One already gone by is a new master's: the next of its bars from now
+    const auto due = [&](double& from, std::int64_t& packet) {
+        double at = nextBar(from, packet);
+        if (master_.valid && at < static_cast<double>(base))
+        {
+            from = static_cast<double>(base);
+            packet = 0;
+            at = nextBar(from, packet);
+        }
+        return std::llround(at);
+    };
+    const std::int64_t launchAt = t.launch ? due(t.launchFrom, t.launchPacket) : 0;
+    const std::int64_t stopAt = t.stopWait ? due(t.stopFrom, t.stopPacket) : 0;
     for (int i = 0; i < frames; ++i)
     {
         const std::int64_t f = base + i;
@@ -617,6 +635,8 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
                 co = t.oldClock;
                 q = wrapped(co, t.oldLoop);
             }
+            else // from silence: the grains start at its top
+                t.rebase = true;
             const double scale = t.tempoScale;
             chooseTempo(t);
             if (t.tempoScale != scale) // counted anew: at its new tempo at once
@@ -673,21 +693,33 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
         // MAIN while it plays and the transport is not paused. PHONES while it is in them.
         const bool off = t.clearing || ! t.launched;
         const float phones = off || ! t.inPhones ? 0.0f : 1.0f;
-        const float main = off || ! t.toMain || paused_ ? 0.0f : 1.0f;
-        if (launched && t.phones == 0 && t.main == 0) // from silence: on the bar at once
+        // Leaving MAIN on a bar: faded out by the bar, so its hit stays out
+        const bool leaving = t.stopWait && f >= stopAt - kRampFrames;
+        const float main = off || ! t.toMain || paused_ || leaving ? 0.0f : 1.0f;
+        if (launched && t.phones == 0 && t.main == 0) // from silence: on the bar, in a short fade
+        {
             t.phones = phones;
-        if (launched && t.main == 0) // onto a silent MAIN from its top: on the bar at once
+            t.fadePhones = kLaunchFadeFrames;
+        }
+        if (launched && t.main == 0) // onto a silent MAIN from its top: on the bar, in a short fade
+        {
             t.main = main;
+            t.fadeMain = kLaunchFadeFrames;
+        }
         t.phones = toward(t.phones, phones);
         t.main = toward(t.main, main);
+        const auto fade = [](int& left) {
+            return left > 0 ? static_cast<float>(kLaunchFadeFrames - --left) / kLaunchFadeFrames : 1.0f;
+        };
+        const float pg = t.phones * fade(t.fadePhones), mg = t.main * fade(t.fadeMain);
         if (phonesL != nullptr)
-            phonesL[i] += l * t.phones;
+            phonesL[i] += l * pg;
         if (phonesR != nullptr)
-            phonesR[i] += r * t.phones;
+            phonesR[i] += r * pg;
         if (mainL != nullptr)
-            mainL[i] += ml * t.main;
+            mainL[i] += ml * mg;
         if (mainR != nullptr)
-            mainR[i] += mr * t.main;
+            mainR[i] += mr * mg;
         c += step;
         p += step;
         if (p >= t.loop)

@@ -23,6 +23,7 @@ master.
 - STOP stops the takes on the next bar, or at once when pressed twice. PLAY pauses, or starts them again after STOP
 - Takes play at the master's tempo and stay on its bars, or at half or double with TEMPO MATCH
 - LEVEL, PITCH, FILTER, START, LENGTH and POSITION knobs for each take
+- SHIFT turns a knob in fine steps where it has them, and a tap on a knob's name puts it back
 
 ### Screen
 

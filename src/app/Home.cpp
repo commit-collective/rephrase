@@ -300,7 +300,7 @@ void Home::turn(int knob, int steps)
         if (slot < 0 || slot >= engine::kTakes || t.cells[static_cast<std::size_t>(slot)].state != gui::home::TakeCell::State::Playing)
             return;
         const auto& cell = t.cells[static_cast<std::size_t>(slot)];
-        if (knob == 6) // POSITION: a frame a click turned slowly, more the faster it turns
+        if (knob == 6 && ! shift_) // POSITION: a frame a click turned slowly, more the faster it turns. SHIFT: a frame
         {
             const double since = positionTurnMs_ < 0 ? 1e9 : lastFrameMs_ - positionTurnMs_;
             positionTurnMs_ = lastFrameMs_;
@@ -308,20 +308,6 @@ void Home::turn(int knob, int steps)
             steps *= std::abs(steps) > 1 ? std::max(speed, 8) : speed;
         }
         setControls(slot, engine::stepControl(shownControls(slot), knob, steps, shift_, cell.beats, pitchRange_));
-        return;
-    }
-    if (shift_) // SHIFT + turn puts a knob back: MASTER, the deck's loop, and GRID and OFFSET as they started
-    {
-        if (knob == 1)
-            setInput(0);
-        else if (knob == 2)
-            t.learnLength = true;
-        else if (knob == 3)
-            t.gridBeats = startGrid_;
-        else if (knob == 4)
-            t.offsetMs = startOffsetMs_;
-        if (knob >= 2 && knob <= 4)
-            sendSettings();
         return;
     }
     if (knob == 1)
@@ -344,7 +330,7 @@ void Home::turn(int knob, int steps)
     else if (knob == 3)
         t.gridBeats = step(kGrids, t.gridBeats, steps);
     else if (knob == 4)
-        t.offsetMs = std::clamp(t.offsetMs + steps, -kMaxOffsetMs, kMaxOffsetMs);
+        t.offsetMs = stepOffset(t.offsetMs, steps, shift_, kMaxOffsetMs);
     else
         return;
     sendSettings();
@@ -364,13 +350,22 @@ void Home::fillEncoders()
             return;
         const auto& cell = t.cells[static_cast<std::size_t>(t.selected)];
         const auto k = shownControls(t.selected);
-        if (k.levelDb <= engine::TakeControls::kLevelOff)
+        if (k.level10 <= engine::TakeControls::kLevelOff)
             std::snprintf(text, sizeof text, "OFF");
+        else if (k.level10 == 0)
+            std::snprintf(text, sizeof text, "0 DB");
+        else if (k.level10 % 10 == 0)
+            std::snprintf(text, sizeof text, "%+d DB", k.level10 / 10);
         else
-            std::snprintf(text, sizeof text, k.levelDb == 0 ? "0 DB" : "%+d DB", k.levelDb);
-        e[0] = {"LEVEL", text, k.levelDb == 0};
-        std::snprintf(text, sizeof text, k.pitch == 0 ? "0 ST" : "%+d ST", k.pitch);
-        e[1] = {"PITCH", text, k.pitch == 0};
+            std::snprintf(text, sizeof text, "%+.1f DB", k.level10 / 10.0);
+        e[0] = {"LEVEL", text, k.level10 == 0};
+        if (k.cents == 0)
+            std::snprintf(text, sizeof text, "0 ST");
+        else if (k.cents % 100 == 0)
+            std::snprintf(text, sizeof text, "%+d ST", k.cents / 100);
+        else
+            std::snprintf(text, sizeof text, "%+.2f ST", k.cents / 100.0);
+        e[1] = {"PITCH", text, k.cents == 0};
         if (k.filter == 0)
             std::snprintf(text, sizeof text, "FLAT");
         else
@@ -720,12 +715,39 @@ void Home::touch(int x, int y)
     APP_LOG_DEBUG("app", "TOUCH %d %d", x, y);
     if (const int at = gui::home::layoutAt(x, y); at >= 0)
         setLayout(at);
+    else if (const int knob = gui::home::encoderAt(x, y); knob > 0)
+        resetKnob(knob);
     else if (gui::home::inMeterAt(view_.layout, x, y))
         setInputMonitor(! view_.inputMonitor);
     else if (const int take = gui::home::takeAt(view_.layout, view_.timeline, view_.sampling, x, y); take >= 0)
         view_.takes.selected = take; // selected only: nothing is cued or switched
     else if (const int deck = gui::home::deckAt(view_.layout, view_.timeline, x, y); deck != 0)
         setInput(deck);
+}
+
+// A tap on a knob's label or value puts it back. SAMPLING: MASTER, the deck's loop, and GRID and OFFSET as they started.
+// Performing: the selected take's knob as a take starts.
+void Home::resetKnob(int knob)
+{
+    auto& t = view_.takes;
+    if (! view_.sampling)
+    {
+        const int slot = t.selected;
+        if (slot >= 0 && slot < engine::kTakes &&
+            t.cells[static_cast<std::size_t>(slot)].state == gui::home::TakeCell::State::Playing)
+            setControls(slot, engine::resetControl(shownControls(slot), knob, t.cells[static_cast<std::size_t>(slot)].beats));
+        return;
+    }
+    if (knob == 1)
+        setInput(0);
+    else if (knob == 2)
+        t.learnLength = true;
+    else if (knob == 3)
+        t.gridBeats = startGrid_;
+    else if (knob == 4)
+        t.offsetMs = startOffsetMs_;
+    if (knob >= 2 && knob <= 4)
+        sendSettings();
 }
 
 engine::TakeControls Home::shownControls(int slot) const noexcept

@@ -126,6 +126,7 @@ public:
 
 private:
     BrowseCursor::Takes takesHeld() const noexcept; // the pads with a take, for the cursor
+    void resetKnob(int knob);
     void selectInput(int steps);
     void setInput(int number);
     void readLink(double nowMs);

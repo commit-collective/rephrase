@@ -20,9 +20,9 @@ namespace engine
 // What the knobs set, as stored with the take.
 struct TakeControls
 {
-    static constexpr int kLevelOff = -40; // the lowest LEVEL step: silent
-    int levelDb = 0;        // kLevelOff to +6
-    int pitch = 0;          // semitones
+    static constexpr int kLevelOff = -400; // the lowest LEVEL step: silent
+    int level10 = 0;        // LEVEL in tenths of a dB, kLevelOff to +60
+    int cents = 0;          // PITCH in cents
     int filter = 0;         // -20 (low-pass, closed) to +20 (high-pass, closed), 0 flat
     int start16 = 0;        // where its loop starts in the take, in sixteenths of a beat: a multiple of its LENGTH
     int lengthQuarters = 0; // its loop in quarter beats, 1 up to its beats x 4. 0: all of it
@@ -34,17 +34,18 @@ inline constexpr int kFilterSteps = 20;
 inline constexpr int kPositionMax = 22050; // POSITION's reach either way, in frames: half a second at 44.1 kHz
 
 // The knobs of performing mode on the selected take: 1 LEVEL, 2 PITCH, 3 FILTER, 4 START, 5 LENGTH, 6 POSITION.
-// `reset` (SHIFT + a turn) puts the knob's control back. START picks a slice of the take as long as its LENGTH, and
+// `reset` (a tap on its label) puts the knob's control back. START picks a slice of the take as long as its LENGTH, and
 // wraps around the take. LENGTH halves and doubles, from a quarter beat up to the beats the take recorded, never past
 // them, and takes START down to a slice of its new length. POSITION moves by frames, `steps` already sped up by a fast
 // turn.
-inline TakeControls stepControl(TakeControls c, int knob, int steps, bool reset, int beats, int pitchRange) noexcept
+inline TakeControls adjustControl(TakeControls c, int knob, int steps, bool reset, bool fine, int beats,
+                                  int pitchRange) noexcept
 {
     const int sixteenths = std::max(beats * 16, 1), quarters = std::max(beats * 4, 1);
     switch (knob)
     {
-    case 1: c.levelDb = reset ? 0 : std::clamp(c.levelDb + steps, TakeControls::kLevelOff, 6); break;
-    case 2: c.pitch = reset ? 0 : std::clamp(c.pitch + steps, -pitchRange, pitchRange); break;
+    case 1: c.level10 = reset ? 0 : std::clamp(c.level10 + steps * (fine ? 1 : 10), TakeControls::kLevelOff, 60); break;
+    case 2: c.cents = reset ? 0 : std::clamp(c.cents + steps * (fine ? 1 : 100), -pitchRange * 100, pitchRange * 100); break;
     case 3: c.filter = reset ? 0 : std::clamp(c.filter + steps, -kFilterSteps, kFilterSteps); break;
     case 4:
     {
@@ -72,6 +73,16 @@ inline TakeControls stepControl(TakeControls c, int knob, int steps, bool reset,
     default: break;
     }
     return c;
+}
+// A turn. `fine` (SHIFT) steps LEVEL by a tenth of a dB and PITCH by a cent. The other knobs have no finer step.
+inline TakeControls stepControl(const TakeControls& c, int knob, int steps, bool fine, int beats, int pitchRange) noexcept
+{
+    return adjustControl(c, knob, steps, false, fine, beats, pitchRange);
+}
+// A tap on the knob's label: back to where a take starts
+inline TakeControls resetControl(const TakeControls& c, int knob, int beats) noexcept
+{
+    return adjustControl(c, knob, 0, true, false, beats, 0);
 }
 // The controls of a take counted in other beats: a take of `from` beats now counted as `to` (HALF/DOUBLE), so START and
 // LENGTH keep the same audio. A quarter beat halved stays a quarter, and START then keeps to its slices. Rescale from
@@ -108,11 +119,12 @@ inline KeptControls keepControls(const TakeControls& set, int setBeats, const Ta
 }
 inline constexpr int kGrainFrames = 2048; // 46 ms at 44.1 kHz
 
-inline float levelGain(int db) noexcept
+// LEVEL's gain, from tenths of a dB
+inline float levelGain(int tenths) noexcept
 {
-    return db <= TakeControls::kLevelOff ? 0.0f : std::pow(10.0f, static_cast<float>(db) / 20.0f);
+    return tenths <= TakeControls::kLevelOff ? 0.0f : std::pow(10.0f, static_cast<float>(tenths) / 200.0f);
 }
-inline float pitchRatio(int semitones) noexcept { return std::exp2(static_cast<float>(semitones) / 12.0f); }
+inline float pitchRatio(float semitones) noexcept { return std::exp2(semitones / 12.0f); }
 
 // The take's frames, stereo interleaved, one round of `frames` that loops on itself.
 struct TakeAudio

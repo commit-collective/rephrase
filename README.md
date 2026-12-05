@@ -72,18 +72,19 @@ Pulling the stick brings the official software back.
 | knob 1 | INPUT: the deck that LINE IN follows, 1 to 4, or MASTER below deck 1. It also fires `input.select` for the MIDI mapping, in MASTER with each new master. Touching a deck's tile, or its lane in layout B, picks it the same way |
 | knob 2 | LENGTH. It starts as **LOOP**: a deck's loop of 2 to 32 beats sets it, else the length shown. Turning it sets 1, 2, 4, 8, 16 or 32 beats by hand, over the loop. Below 70 BPM, a 32-beat take is shortened to fit. Turned down past 1 beat, it is **LOOP** again |
 | knob 3 | GRID, the boundaries: every 1, 2, 4, 8 or 16 beats |
-| knob 4 | where takes are cut, in ms, later when positive. It makes up for the delay between the link and the audio |
+| knob 4 | OFFSET, where takes are cut, 5 ms a click, later when positive. It makes up for the delay between the link and the audio |
 
-**SHIFT** and a turn puts a SAMPLING knob back: INPUT to MASTER, LENGTH to **LOOP**, GRID and OFFSET to where the
-settings start them.
+**SHIFT** and a turn steps finer where a knob has a finer step: OFFSET 1 ms, LEVEL a tenth of a dB, PITCH a cent and
+POSITION a sample at any speed. The other knobs keep their step. A tap on a knob's name or value on the screen, just
+above it, puts it back: INPUT to MASTER, LENGTH to **LOOP**, GRID and OFFSET to where the settings start them, and a
+take's knob to where a take starts.
 
 Performing, knobs 1 to 6 shape the selected take, and each take keeps its own settings until it is cut again.
-**SHIFT** and a turn puts a knob back.
 
 | Knob, performing | |
 |---|---|
-| 1 LEVEL | its level, from off to +6 dB |
-| 2 PITCH | its pitch in semitones, its length and phase kept, as far as `pitch_range` allows (12 by default) |
+| 1 LEVEL | its level, from off to +6 dB, in dB or tenths with SHIFT |
+| 2 PITCH | its pitch in semitones, or cents with SHIFT, its length and phase kept, as far as `pitch_range` allows (12 by default) |
 | 3 FILTER | a DJ filter: low-pass to the left, high-pass to the right, flat in the middle |
 | 4 START | the slice of the take its loop plays, in steps of its LENGTH, shown as the beat it starts on. It moves at once and keeps its place in the loop, so it stays on time |
 | 5 LENGTH | halves or doubles its loop, from 1/4 beat up to what it recorded. START moves back to a slice of the new length |

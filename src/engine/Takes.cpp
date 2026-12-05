@@ -496,8 +496,8 @@ void TakeBank::setControls(int slot, const TakeControls& given, int countBeats) 
 void TakeBank::fitControls(Take& t, const TakeControls& c) noexcept
 {
     t.controls = c;
-    t.controls.levelDb = std::clamp(c.levelDb, TakeControls::kLevelOff, 6);
-    t.controls.pitch = std::clamp(c.pitch, -24, 24);
+    t.controls.level10 = std::clamp(c.level10, TakeControls::kLevelOff, 60);
+    t.controls.cents = std::clamp(c.cents, -2400, 2400);
     t.controls.filter = std::clamp(c.filter, -kFilterSteps, kFilterSteps);
     t.controls.start16 = std::clamp(c.start16, 0, std::max(t.beats * 16 - 1, 0));
     t.controls.position = std::clamp(c.position, -kPositionMax, kPositionMax);
@@ -593,7 +593,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     const TakeAudio audio {t.buffer, whole};
     const TakeLoop round {audio, t.startAt, static_cast<float>(t.loop)};
     TakeLoop oldRound {audio, t.oldStartAt, static_cast<float>(t.oldLoop)};
-    const float ratio = pitchRatio(t.controls.pitch), gain = levelGain(t.controls.levelDb);
+    const float ratio = pitchRatio(static_cast<float>(t.controls.cents) / 100), gain = levelGain(t.controls.level10);
     double step = t.rate + extra;
     // Where the audio is read in the round: its place, less POSITION, around the round
     const double moved = wrapped(t.position, t.loop);

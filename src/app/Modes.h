@@ -7,6 +7,7 @@
 // In both, SHIFT + an empty pad is a retro take, and SHIFT + LIVE SAMPLING switches the input monitor on its own.
 #pragma once
 
+#include <algorithm>
 #include <string_view>
 
 namespace app
@@ -72,5 +73,10 @@ inline ModeLayouts keptLayouts(int sampling, int performing, int single, bool in
     if (performing >= 0)
         l.performing = performing;
     return l;
+}
+// OFFSET, knob 4 while SAMPLING: 5 ms a click, 1 ms with SHIFT, kept within `limit`
+inline int stepOffset(int ms, int steps, bool fine, int limit) noexcept
+{
+    return std::clamp(ms + steps * (fine ? 1 : 5), -limit, limit);
 }
 } // namespace app

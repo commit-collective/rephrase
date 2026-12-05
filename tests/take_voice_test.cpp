@@ -196,15 +196,30 @@ void knobs()
     using engine::stepControl;
     engine::TakeControls c;
     c = stepControl(c, 1, 10, false, 4, 12);
-    CHECK(c.levelDb == 6);
+    CHECK(c.level10 == 60);
     c = stepControl(c, 1, -100, false, 4, 12);
-    CHECK(c.levelDb == engine::TakeControls::kLevelOff && engine::levelGain(c.levelDb) == 0);
-    c = stepControl(c, 1, 3, true, 4, 12); // SHIFT + turn: back to 0
-    CHECK(c.levelDb == 0);
+    CHECK(c.level10 == engine::TakeControls::kLevelOff && engine::levelGain(c.level10) == 0);
+    c = engine::resetControl(c, 1, 4); // a tap on its label: back to 0
+    CHECK(c.level10 == 0);
+    c = stepControl(c, 1, -3, true, 4, 12); // SHIFT: a tenth of a dB a click
+    CHECK(c.level10 == -3 && std::fabs(engine::levelGain(c.level10) - std::pow(10.0f, -0.015f)) < 1e-6f);
+    c = stepControl(c, 1, 1, false, 4, 12); // then whole dB from there
+    CHECK(c.level10 == 7);
     c = stepControl(c, 2, 20, false, 4, 12);
-    CHECK(c.pitch == 12);
+    CHECK(c.cents == 1200);
     c = stepControl(c, 2, -30, false, 4, 7);
-    CHECK(c.pitch == -7);
+    CHECK(c.cents == -700);
+    c = stepControl(c, 2, 25, true, 4, 7); // SHIFT: a cent a click
+    CHECK(c.cents == -675 && std::fabs(engine::pitchRatio(-6.75f) - std::exp2(-6.75f / 12)) < 1e-6f);
+    c = stepControl(c, 2, -50, true, 4, 7); // kept to the range
+    CHECK(c.cents == -700);
+    {
+        // FILTER, START and LENGTH have no finer step: SHIFT steps as usual
+        engine::TakeControls f;
+        CHECK(stepControl(f, 3, 2, true, 4, 12) == stepControl(f, 3, 2, false, 4, 12));
+        CHECK(stepControl(f, 5, -1, true, 4, 12) == stepControl(f, 5, -1, false, 4, 12));
+        CHECK(stepControl(f, 6, 1, true, 4, 12).position == 1);
+    }
     c = stepControl(c, 3, -25, false, 4, 12);
     CHECK(c.filter == -engine::kFilterSteps);
     // START with all of it: the take's top only
@@ -244,7 +259,7 @@ void knobs()
     CHECK(s.lengthQuarters == 0 && s.start16 == 0);
     s = stepControl(s, 4, 3, true, 8, 12);
     CHECK(s.start16 == 0);
-    // POSITION: frames either way up to its reach, back to 0 with SHIFT
+    // POSITION: frames either way up to its reach, back to 0 with a tap on its label
     engine::TakeControls q;
     q = stepControl(q, 6, -5, false, 4, 12);
     CHECK(q.position == -5);
@@ -252,7 +267,7 @@ void knobs()
     CHECK(q.position == engine::kPositionMax);
     q = stepControl(q, 6, -300000, false, 4, 12);
     CHECK(q.position == -engine::kPositionMax);
-    q = stepControl(q, 6, 7, true, 4, 12);
+    q = engine::resetControl(q, 6, 4);
     CHECK(q.position == 0);
 }
 
@@ -414,9 +429,9 @@ void rescale()
         // LEVEL turned at half count keeps a quarter-beat LENGTH as set, in its own count
         const engine::TakeControls q {0, 0, 0, 0, 1, 0};
         auto level = engine::rescaleControls(q, 8, 4);
-        level.levelDb = -6;
+        level.level10 = -60;
         const auto kept = engine::keepControls(q, 8, level, 4);
-        CHECK(kept.beats == 8 && kept.controls.lengthQuarters == 1 && kept.controls.levelDb == -6);
+        CHECK(kept.beats == 8 && kept.controls.lengthQuarters == 1 && kept.controls.level10 == -60);
         auto longer = level;
         longer.lengthQuarters = 2; // LENGTH turned: in the count now
         CHECK(engine::keepControls(q, 8, longer, 4).beats == 4);

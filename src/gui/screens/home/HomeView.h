@@ -429,6 +429,17 @@ inline int takeAt(Layout layout, const TimelineView& t, bool sampling, int x, in
     return -1;
 }
 
+// The knob whose label or value is under a touch, 1 to 6, or 0: the encoder strip at the bottom, each knob's column
+// centred over it, 139 pixels apart from 54
+inline int encoderAt(int x, int y) noexcept
+{
+    constexpr float kTop = 438, kFirst = 54, kPitch = 139;
+    if (static_cast<float>(y) < kTop)
+        return 0;
+    const auto k = static_cast<int>(std::lround((static_cast<float>(x) - kFirst) / kPitch)) + 1;
+    return std::clamp(k, 1, 6);
+}
+
 // The layout selector, in the screen's right margin above the encoder strip: three boxes, one over the other.
 inline constexpr float kLayoutBoxX = 772, kLayoutBoxY = 350, kLayoutBoxSize = 22, kLayoutBoxGap = 4;
 inline constexpr float layoutBoxTop(int i) noexcept { return kLayoutBoxY + static_cast<float>(i) * (kLayoutBoxSize + kLayoutBoxGap); }

@@ -283,17 +283,17 @@ void knobs()
     b.runUntil(10000 + 30 * 22050);
     CHECK(near(at(28), 0.5f, 1e-3) && near(at(29), 0.5f, 1e-3));
     k = {};
-    k.levelDb = -6;
+    k.level10 = -60;
     b.bank.setControls(0, k);
     b.runUntil(10000 + 34 * 22050);
-    CHECK(near(at(32), engine::levelGain(-6), 1e-3) && near(at(33), 0.5f * engine::levelGain(-6), 1e-3));
+    CHECK(near(at(32), engine::levelGain(-60), 1e-3) && near(at(33), 0.5f * engine::levelGain(-60), 1e-3));
     // Past its bounds: kept to the take, all four beats from its last sixteenth, so its top comes 1/16 beat later
     k.lengthQuarters = 64;
     k.start16 = 500;
     b.bank.setControls(0, k);
     b.runUntil(10000 + 38 * 22050);
     const auto top = static_cast<std::size_t>(10000 + 36 * 22050 + 4 * 22050 - std::llround(63 * 22050 / 16.0));
-    CHECK(near(b.phonesL[top], engine::levelGain(-6), 1e-3));
+    CHECK(near(b.phonesL[top], engine::levelGain(-60), 1e-3));
 }
 
 // Its downbeat, a click, on each of the master's bars from `from` to `to`, within a frame

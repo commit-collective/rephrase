@@ -32,7 +32,13 @@ void SettingsScreen::build(DrawList& dl, const SettingsView& view, const UiConte
         }
         dl.text(kRowsLeft + 12, y + 15, Align::Left, TextStyleId::BodyStrong, focus ? p.text : p.muted, r.label);
         dl.text(kRowsLeft + 12, y + 33, Align::Left, TextStyleId::Caption, p.muted, r.description);
-        dl.text(kRowsRight - 12, y + 15, Align::Right, TextStyleId::BodyStrong, focus ? p.accent : p.text, r.value);
+        if (focus && view.editing) // being changed: the value lit, between marks
+        {
+            dl.fill({kRowsRight - 250, y + 4, 244, 22}, p.accent);
+            dl.text(kRowsRight - 12, y + 15, Align::Right, TextStyleId::BodyStrong, p.bg, "< " + r.value + " >");
+        }
+        else
+            dl.text(kRowsRight - 12, y + 15, Align::Right, TextStyleId::BodyStrong, focus ? p.accent : p.text, r.value);
         if (r.atStart)
             dl.text(kRowsRight - 12, y + 33, Align::Right, TextStyleId::Caption, r.changed ? p.warn : p.muted,
                     r.changed ? "AT THE NEXT START" : "TAKEN AT START");
@@ -48,6 +54,7 @@ void SettingsScreen::build(DrawList& dl, const SettingsView& view, const UiConte
     }
     dl.fill({kRowsLeft, 438, kRowsRight - kRowsLeft, static_cast<float>(tk::borderHairline)}, p.line);
     dl.text(400, 458, Align::Centre, TextStyleId::Caption, p.muted,
-            "BROWSE: CHOOSE    KNOB 1 OR A TOUCH ON THE VALUE: CHANGE    HOME OR BACK: LEAVE");
+            view.editing ? "TURN: CHANGE    PUSH: KEEP    BACK: CANCEL"
+                         : "TURN: CHOOSE    PUSH: CHANGE    HOME OR BACK: LEAVE");
 }
 } // namespace gui::settings

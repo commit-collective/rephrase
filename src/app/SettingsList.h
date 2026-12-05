@@ -29,6 +29,7 @@ struct SettingDef
     std::vector<std::string> names {};
     int min = 0, max = 0;
     const char* unit = "";      // after a number
+    bool onPage = true;         // on the settings page. A state the app keeps itself is only in the file
 };
 
 // Every setting, in the page's order.

@@ -1,7 +1,8 @@
-// The settings page (app/SettingsList.h has the list). HOME held for a second opens it, HOME or BACK closes it. The
-// browse knob picks a setting, knob 1 changes it, and a touch picks a row or, on its value, changes it. Changes are
-// written to the settings file (rephrase.conf) a moment after the last one, and when the page closes, through a
-// temporary file and a rename. A setting taken at once is handed to the app with takeChanged(). UI thread.
+// The settings page (app/SettingsList.h has the list). HOME held for two seconds opens it, as on the unit's own
+// UTILITY, and HOME or BACK closes it. The browse knob does it all: turn to pick a setting, push to change it, turn to
+// set it and push to keep it. BACK while changing goes back to the value it had. Changes are written to the settings
+// file (rephrase.conf) a moment after the last one, and when the page closes, through a temporary file and a rename.
+// A setting taken at once is handed to the app with takeChanged(). UI thread.
 #pragma once
 
 #include "app/SettingsList.h"
@@ -25,7 +26,6 @@ public:
     bool isOpen() const noexcept { return open_; }
     // A panel event. True when the page took it (it takes all but SHIFT while open).
     bool control(const hal::ControlEvent& e, double nowMs);
-    void touch(int x, int y, double nowMs);
     // Opens on a held HOME, and saves a while after the last change.
     void frame(double nowMs);
 
@@ -40,8 +40,9 @@ public:
 
 private:
     void close();
-    void step(int row, int steps, double nowMs);
+    void keep(double nowMs);
     void focus(int row);
+    const SettingDef* focused() const;
     void fill();
     void save();
 
@@ -54,5 +55,7 @@ private:
     double homeDownMs_ = -1; // HOME held since, -1 when up or already used
     double dirtySinceMs_ = -1;
     bool shift_ = false;
+    std::vector<std::size_t> rows_; // the settings on the page, by their place in the list
+    std::string editValue_;         // while changing: the value a push keeps
 };
 } // namespace app

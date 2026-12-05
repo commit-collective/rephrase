@@ -251,7 +251,9 @@ int run(hal::PlatformSettings settings)
     std::vector<midi::MappedMessage> mapped;
     {
         std::string file = get(settings, "midi_map", "midi-map.txt");
-        if (file.find('/') == std::string::npos) // a name alone: in the data folder
+        if (file == "off")
+            file.clear();
+        else if (file.find('/') == std::string::npos) // a name alone: in the data folder
             file = paths.data.empty() ? std::string {} : paths.data + "/" + file;
         if (std::FILE* f = file.empty() ? nullptr : std::fopen(file.c_str(), "r"))
         {
@@ -397,13 +399,8 @@ int run(hal::PlatformSettings settings)
                     home.control(e, now);
         if (auto* touch = platform.touch())
             for (hal::TouchEvent t; touch->pop(t);)
-                if (t.kind == hal::TouchEvent::Kind::Down)
-                {
-                    if (settingsPage.isOpen())
-                        settingsPage.touch(t.x, t.y, now);
-                    else
-                        home.touch(t.x, t.y);
-                }
+                if (t.kind == hal::TouchEvent::Kind::Down && ! settingsPage.isOpen()) // the page is the browse knob's
+                    home.touch(t.x, t.y);
         settingsPage.set("input_monitor", home.view().inputMonitor ? "1" : "0"); // one state: the live one
         settingsPage.frame(now);
         if (settingsPage.isOpen())

@@ -15,7 +15,7 @@ const std::vector<SettingDef>& defs()
 {
     static const std::vector<SettingDef> list = {
         {"input_monitor", "INPUT MONITOR", "LINE IN in the headphones. SAMPLING turns it on, performing turns it off",
-         K::Choice, "0", false, {"0", "1"}, {"OFF", "ON"}},
+         K::Choice, "0", false, {"0", "1"}, {"OFF", "ON"}, 0, 0, "", false},
         {"pitch_range", "PITCH RANGE", "How far the PITCH knob moves a take, up and down", K::Number, "12", false, {}, {},
          1, 24, " ST"},
         {"take_name", "TAKE NAME", "How a new take is named: {title} {bpm} {len} {n} {deck}", K::Text,
@@ -24,8 +24,8 @@ const std::vector<SettingDef>& defs()
         {"timeline_ahead", "TIMELINE AHEAD", "Bars to come on the timeline", K::Number, "4", false, {}, {}, 1, 16},
         {"output2", "OUTPUT 2", "What the DJS-1000's second output plays: MAIN, LINE IN passed through, or as left",
          K::Choice, "master", true, {"master", "thru", "keep"}, {"MASTER", "THRU", "KEEP"}},
-        {"midi_map", "MIDI MAPPING", "The MIDI mapping file in the data folder", K::Text, "midi-map.txt", true,
-         {"midi-map.txt"}},
+        {"midi_map", "MIDI MAPPING", "The MIDI mapping file in the data folder, or none", K::Text, "midi-map.txt", true,
+         {"midi-map.txt", "off"}, {"midi-map.txt", "OFF"}},
         {"audio_period", "AUDIO PERIOD", "Frames in each audio period: fewer is quicker, more is safer", K::Choice, "64",
          true, {"32", "64", "128", "256", "512"}},
         {"audio_periods", "AUDIO PERIODS", "Periods in the audio buffer", K::Number, "2", true, {}, {}, 2, 4},

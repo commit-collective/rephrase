@@ -12,7 +12,7 @@ namespace app
 {
 namespace
 {
-constexpr double kHoldMs = 1000; // HOME held this long opens the page
+constexpr double kHoldMs = 2000; // HOME held this long opens the page, as the unit's own UTILITY
 constexpr double kSaveMs = 1500; // a change is written this long after the last one
 
 // The whole file, an empty text when there is none yet, or false when it could not be read to its end: a file read
@@ -39,6 +39,10 @@ SettingsPage::SettingsPage(const hal::PlatformSettings& settings, std::string fi
         const auto it = settings.find(d.key);
         values_[d.key] = it != settings.end() ? it->second : d.fallback;
     }
+    const auto defs = settingDefs();
+    for (std::size_t i = 0; i < defs.size(); ++i)
+        if (defs[i].onPage)
+            rows_.push_back(i);
     const auto slash = file_.rfind('/');
     view_.file = slash == std::string::npos ? file_ : file_.substr(slash + 1);
     fill();
@@ -82,23 +86,36 @@ bool SettingsPage::control(const hal::ControlEvent& e, double nowMs)
     {
         if (shift_)
             return false; // SHIFT + BACK still quits
-        close();
+        if (view_.editing) // cancelled: the value it had
+        {
+            view_.editing = false;
+            fill();
+        }
+        else
+            close();
     }
     else if (e.control == C::Selector && e.kind == K::Turn)
-        focus(view_.focus + e.value);
-    else if (e.control == C::Knob1 && e.kind == K::Turn)
-        step(view_.focus, e.value, nowMs);
+    {
+        if (! view_.editing)
+            focus(view_.focus + e.value);
+        else if (const auto* d = focused())
+        {
+            editValue_ = stepSetting(*d, editValue_, shift_ ? e.value * 4 : e.value);
+            fill();
+        }
+    }
+    else if (e.control == C::SelectorPush && e.kind == K::Press)
+    {
+        if (view_.editing)
+            keep(nowMs);
+        else if (const auto* d = focused())
+        {
+            view_.editing = true;
+            editValue_ = value(d->key);
+            fill();
+        }
+    }
     return true;
-}
-
-void SettingsPage::touch(int x, int y, double nowMs)
-{
-    const int row = gui::settings::rowAt(view_, x, y);
-    if (row < 0)
-        return;
-    if (row == view_.focus && gui::settings::onValue(x))
-        step(row, 1, nowMs);
-    focus(row);
 }
 
 void SettingsPage::frame(double nowMs)
@@ -131,6 +148,8 @@ void SettingsPage::set(const std::string& key, const std::string& value)
 void SettingsPage::close()
 {
     open_ = false;
+    view_.editing = false; // a change not kept is dropped
+    fill();
     if (dirtySinceMs_ >= 0)
         save();
     APP_LOG_INFO("app", "SETTINGS closed");
@@ -146,21 +165,29 @@ void SettingsPage::focus(int row)
         view_.top = view_.focus - gui::settings::kVisibleRows + 1;
 }
 
-void SettingsPage::step(int row, int steps, double nowMs)
+const SettingDef* SettingsPage::focused() const
 {
     const auto defs = settingDefs();
-    if (row < 0 || row >= static_cast<int>(defs.size()))
+    if (view_.focus < 0 || view_.focus >= static_cast<int>(rows_.size()))
+        return nullptr;
+    return &defs[rows_[static_cast<std::size_t>(view_.focus)]];
+}
+
+// The value set with the browse knob, kept with a push
+void SettingsPage::keep(double nowMs)
+{
+    view_.editing = false;
+    const auto* d = focused();
+    if (d == nullptr || editValue_ == value(d->key))
+    {
+        fill();
         return;
-    const auto& d = defs[static_cast<std::size_t>(row)];
-    auto& v = values_[d.key];
-    const std::string next = stepSetting(d, v, shift_ ? steps * 4 : steps);
-    if (next == v)
-        return;
-    v = next;
-    edited_[d.key] = true;
-    if (! d.atStart)
-        changed_.push_back(d.key);
-    APP_LOG_INFO("app", "SETTING %s=%s", d.key, v.c_str());
+    }
+    values_[d->key] = editValue_;
+    edited_[d->key] = true;
+    if (! d->atStart)
+        changed_.push_back(d->key);
+    APP_LOG_INFO("app", "SETTING %s=%s", d->key, editValue_.c_str());
     dirtySinceMs_ = nowMs;
     fill();
 }
@@ -168,14 +195,15 @@ void SettingsPage::step(int row, int steps, double nowMs)
 void SettingsPage::fill()
 {
     const auto defs = settingDefs();
-    view_.rows.resize(defs.size());
-    for (std::size_t i = 0; i < defs.size(); ++i)
+    view_.rows.resize(rows_.size());
+    for (std::size_t i = 0; i < rows_.size(); ++i)
     {
         auto& r = view_.rows[i];
-        const auto& d = defs[i];
+        const auto& d = defs[rows_[i]];
+        const bool editing = view_.editing && static_cast<int>(i) == view_.focus;
         r.label = d.label;
         r.description = d.description;
-        r.value = settingText(d, value(d.key));
+        r.value = settingText(d, editing ? editValue_ : value(d.key));
         r.atStart = d.atStart;
         r.changed = edited_.count(d.key) != 0;
     }

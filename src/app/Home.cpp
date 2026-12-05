@@ -131,6 +131,9 @@ Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) :
     setPitchRange(defaults.pitchRange);
     view_.inputMonitor = defaults.inputMonitor;
     engine_.setInputMonitor(view_.inputMonitor);
+    phonesMix_ = std::clamp(defaults.phonesMix, 0, 127);
+    view_.phonesMix = static_cast<float>(phonesMix_) / 127.0f;
+    engine_.setPhonesMix(view_.phonesMix);
     sendSettings();
 }
 
@@ -162,6 +165,19 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         engine::TakeCommand c;
         c.kind = e.control == hal::Control::Play ? engine::TakeCommand::Kind::Play : engine::TakeCommand::Kind::Stop;
         (void) engine_.send(c);
+    }
+    else if (e.control == hal::Control::Strip && (e.kind == K::Touch || e.kind == K::Value) && (phonesPage_ || shift_))
+    {
+        // PHONES between the cue (up) and MAIN (down), on the PHONES page or with SHIFT. It stays where it is left
+        phonesMix_ = std::clamp(static_cast<int>(e.value), 0, 127);
+        view_.phonesMix = static_cast<float>(phonesMix_) / 127.0f;
+        engine_.setPhonesMix(view_.phonesMix);
+        phonesMixMoved_ = true;
+    }
+    else if (e.control == hal::Control::Strip && e.kind == K::Release && phonesMixMoved_)
+    {
+        phonesMixMoved_ = false;
+        keptChanged_ = true; // remembered across runs
     }
     else if (e.control == hal::Control::PadModeMute && e.kind == K::Press)
         phonesPage_ = ! phonesPage_;

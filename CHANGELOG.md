@@ -19,6 +19,7 @@ master.
 - New takes loop in the headphones. Performing, a pad starts a take from its top or stops it, on the master's next bar
 - In SAMPLING, a pad with a take records it again, the old take playing until the new one is whole
 - A PHONES page on MUTE puts takes in the headphones or takes them out, in phase
+- The touch strip blends the headphones between the cue and MAIN, on the PHONES page or with SHIFT
 - STOP stops the takes on the next bar, or at once when pressed twice. PLAY pauses, or starts them again after STOP
 - Takes play at the master's tempo and stay on its bars, or at half or double with TEMPO MATCH
 - LEVEL, PITCH, FILTER, START, LENGTH and POSITION knobs for each take

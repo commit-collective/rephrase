@@ -469,6 +469,7 @@ struct HomeView
     std::array<Level, 2> lineInLevel;  // left, right
     std::array<Level, 2> mainLevel;    // left, right: what Rephrase plays on MAIN
     bool inputMonitor = false;         // LINE IN is in PHONES
+    float phonesMix = 0.5f;            // PHONES on the strip: 1 the cue alone, 0 MAIN alone
     bool sampling = false;             // the mode: SAMPLING (recording) or performing (app/Modes.h)
     Wave wave;                         // LINE IN's last 4 seconds
     TakesView takes;

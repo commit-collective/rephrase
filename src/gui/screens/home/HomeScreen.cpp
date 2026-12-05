@@ -1023,6 +1023,15 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         else
             dl.stroke({x, kHeaderY - 11, w, 22}, p.line, static_cast<float>(tk::borderHairline));
         dl.text(x + w / 2, kHeaderY, Align::Centre, TextStyleId::BodyStrong, view.sampling ? p.text : p.muted, mode);
+        // PHONES between the cue and MAIN, as the strip left it: a marker on a short track, CUE left, MAIN right
+        constexpr float kTrack = 36;
+        const float mainW = ctx.measure(TextStyleId::Caption, "MAIN");
+        const float right = x - tk::space[4], trackX = right - mainW - tk::space[2] - kTrack;
+        dl.text(right, kHeaderY, Align::Right, TextStyleId::Caption, p.muted, "MAIN");
+        dl.fill({trackX, kHeaderY - 1, kTrack, 2}, p.line);
+        const float at = trackX + kTrack * (1.0f - std::clamp(view.phonesMix, 0.0f, 1.0f));
+        dl.fill({at - 1, kHeaderY - 5, 3, 10}, p.cue);
+        dl.text(trackX - tk::space[2], kHeaderY, Align::Right, TextStyleId::Caption, p.muted, "CUE");
     }
     dl.fill({kLeft, kHeaderRuleY, kRight - kLeft, static_cast<float>(tk::borderHairline)}, p.line);
 

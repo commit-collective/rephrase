@@ -309,6 +309,7 @@ int run(hal::PlatformSettings settings)
             (void) mergeConfigFile(layoutFile, kept);
         homeSettings.inputMonitor = get(kept, "input_monitor", get(settings, "input_monitor", "0")) == "1";
         homeSettings.sampling = get(kept, "sampling", "0") == "1";
+        homeSettings.phonesMix = std::atoi(get(kept, "phones_mix", "64").c_str());
         homeSettings.layouts = app::keptLayouts(app::layoutIndex(get(kept, "layout_sampling", "")),
                                                 app::layoutIndex(get(kept, "layout_performing", "")),
                                                 app::layoutIndex(get(kept, "home_layout", get(settings, "home_layout", ""))),
@@ -426,9 +427,9 @@ int run(hal::PlatformSettings settings)
         if (home.takeKeptChange() && ! layoutFile.empty())
             if (std::FILE* f = std::fopen((layoutFile + ".new").c_str(), "w"))
             {
-                std::fprintf(f, "layout_sampling=%s\nlayout_performing=%s\ninput_monitor=%d\nsampling=%d\n",
+                std::fprintf(f, "layout_sampling=%s\nlayout_performing=%s\ninput_monitor=%d\nsampling=%d\nphones_mix=%d\n",
                              gui::home::kLayoutNames[home.layouts().sampling], gui::home::kLayoutNames[home.layouts().performing],
-                             home.view().inputMonitor ? 1 : 0, home.view().sampling ? 1 : 0);
+                             home.view().inputMonitor ? 1 : 0, home.view().sampling ? 1 : 0, home.phonesMix());
                 const bool written = std::fclose(f) == 0;
                 if (! written || std::rename((layoutFile + ".new").c_str(), layoutFile.c_str()) != 0)
                     APP_LOG_WARN("app", "LAYOUT not kept: %s", std::strerror(errno));

@@ -195,6 +195,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
         done += n;
     }
     monitorInto(in[0], in[1], out[2], out[3], io.frames, monitor, monitorGain_);
+    phonesMix_.process(out[2], out[3], out[0], out[1], io.frames, phonesShare_.load(std::memory_order_relaxed));
     // MAIN's columns and meter, for the screen: the takes are all that Rephrase puts there
     std::array<float, 2> mainSide {};
     for (int i = 0; i < io.frames; ++i)

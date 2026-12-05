@@ -105,6 +105,8 @@ public:
     float takeMainPeak(int channel) noexcept { return mainPeaks_[static_cast<std::size_t>(channel & 1)].exchange(0.0f); }
     // The input monitor: LINE IN in PHONES with the cued takes, never in MAIN (engine/Monitor.h).
     void setInputMonitor(bool on) noexcept { monitor_.store(on, std::memory_order_relaxed); }
+    // PHONES between the cue (1) and MAIN (0), engine/Monitor.h
+    void setPhonesMix(float share) noexcept { phonesShare_.store(share, std::memory_order_relaxed); }
     float loadAverage() const noexcept { return loadAvg_.load(std::memory_order_relaxed); } // share of the period
     float takeLoadMax() noexcept { return loadMax_.exchange(0.0f); }
     // The engine's share of each period since the last call, on average and at most, for the system meter. [UI]
@@ -147,6 +149,8 @@ private:
     static constexpr int kScratchFrames = 1024;
     std::array<float, kScratchFrames> phonesL_ {}, phonesR_ {}; // the takes' PHONES before the alignment
     PhonesAlign phonesAlign_;
+    PhonesMix phonesMix_;
+    std::atomic<float> phonesShare_ {0.5f};
     std::atomic<float> loadAvg_ {0}, loadMax_ {0}, meterMax_ {0};
     // The sum of the periods' loads in units of 1/10000 and their count. They wrap: the meter takes differences.
     std::atomic<std::uint32_t> loadSum_ {0}, loadCount_ {0};

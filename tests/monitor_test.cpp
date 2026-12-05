@@ -92,8 +92,30 @@ void noHitTwice()
 }
 } // namespace
 
+// The strip's blend: equal power, the cue alone at the top, MAIN alone at the bottom, both at -3 dB in the middle.
+// The gains glide to a new place, and PHONES gets MAIN at its share.
+void blend()
+{
+    for (int k = 0; k <= 10; ++k)
+    {
+        const auto b = engine::phonesBlend(static_cast<float>(k) / 10);
+        CHECK(near(b.cue * b.cue + b.main * b.main, 1.0f));
+    }
+    CHECK(near(engine::phonesBlend(1).cue, 1) && near(engine::phonesBlend(1).main, 0));
+    CHECK(near(engine::phonesBlend(0).cue, 0) && near(engine::phonesBlend(0).main, 1));
+    CHECK(near(engine::phonesBlend(0.5f).cue, 0.70710678f) && near(engine::phonesBlend(0.5f).main, 0.70710678f));
+    engine::PhonesMix mix;
+    std::vector<float> cue(4096, 0.5f), main(4096, 1.0f);
+    mix.process(cue.data(), nullptr, main.data(), nullptr, 1, 1.0f); // starts on the cue alone
+    CHECK(near(cue[0], 0.5f));
+    mix.process(cue.data() + 1, nullptr, main.data(), nullptr, 4095, 0.0f);
+    CHECK(near(cue[2], 0.5f * (1 - 2 * engine::PhonesMix::kStep) + 2 * engine::PhonesMix::kStep)); // a glide
+    CHECK(near(cue[4095], 1.0f)); // MAIN alone once there
+}
+
 int main()
 {
+    blend();
     routing();
     alignment();
     noHitTwice();

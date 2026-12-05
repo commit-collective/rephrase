@@ -145,6 +145,8 @@ struct Bench
     // The deck is the input and the master. With masterShift, the master is another deck in sync, its bars that many
     // beats later.
     int masterShift = 0;
+    // With masterFpb, the master is another deck at its own tempo, its beat 0 on deckZero.
+    double masterFpb = 0;
     int deck = 1; // the input deck
     void send(engine::Grid g)
     {
@@ -194,7 +196,23 @@ struct Bench
         g.anchor.barBeat = static_cast<int>(static_cast<long>(beat) % 4) + 1;
         g.anchor.trackBeat = static_cast<std::uint32_t>(beat) + 1;
         g.packetNs = static_cast<std::int64_t>(g.anchor.frame * 1e9 / 44100.0) + 1;
-        send(resend && g.anchor.barBeat == 1 ? resent(g) : g);
+        if (masterFpb > 0)
+        {
+            g.deck = deck;
+            bank.setGrid(g);
+            const double mbeat = std::floor((static_cast<double>(at + n) - deckZero) / masterFpb);
+            engine::Grid m;
+            m.valid = mbeat >= 0;
+            m.framesPerBeat = masterFpb;
+            m.anchor.frame = deckZero + mbeat * masterFpb;
+            m.anchor.barBeat = static_cast<int>(static_cast<long>(mbeat) % 4) + 1;
+            m.anchor.trackBeat = static_cast<std::uint32_t>(mbeat) + 1;
+            m.packetNs = static_cast<std::int64_t>(m.anchor.frame * 1e9 / 44100.0) + 1;
+            m.deck = 2;
+            bank.setMasterGrid(m);
+        }
+        else
+            send(resend && g.anchor.barBeat == 1 ? resent(g) : g);
         bank.process(ring, at, periodFrames, ml.data(), mr.data(), pl.data(), pr.data());
         mainL.insert(mainL.end(), ml.begin(), ml.end());
         phonesL.insert(phonesL.end(), pl.begin(), pl.end());
@@ -277,6 +295,36 @@ void knobs()
     b.runUntil(10000 + 38 * 22050);
     const auto top = static_cast<std::size_t>(10000 + 36 * 22050 + 4 * 22050 - std::llround(63 * 22050 / 16.0));
     CHECK(near(b.phonesL[top], engine::levelGain(-6), 1e-3));
+}
+
+// Tempo follow: a take cut at 126 plays on a master at 128, at the master's tempo, its top on the master's bars round
+// after round, with no move back in line once it settled.
+void followsTheTempo()
+{
+    Bench b;
+    b.runUntil(10000 + 5 * 22050 + 300);
+    CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+    b.runUntil(10000 + 13 * 22050); // cut and cued, playing in the headphones
+    b.masterFpb = Bench::kFpb * 126.0 / 128.0; // the master at 128 for a take at 126: 1.6 % faster
+    b.deckZero = 10000 + 16 * 22050;            // its beat 0 on the next bar of the old tempo
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 8 * b.masterFpb));
+    (void) b.events();
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 400 * b.masterFpb)); // 100 bars, 100 rounds
+    int moved = 0;
+    for (const auto& e : b.events())
+        moved += e.kind == engine::TakeEvent::Kind::Realigned;
+    CHECK(moved == 0);
+    // The take's downbeat, a click, on each of the master's last bars, within a frame, after 90 rounds
+    int onBar = 0;
+    for (int bar = 90; bar < 100; ++bar)
+    {
+        const double at = b.deckZero + bar * 4 * b.masterFpb;
+        float best = 0;
+        for (int d = -1; d <= 1; ++d)
+            best = std::max(best, std::fabs(b.phonesL[static_cast<std::size_t>(std::llround(at) + d)]));
+        onBar += best > 0.45f; // a click between two frames is read half on each
+    }
+    CHECK(onBar == 10);
 }
 
 void cancel()
@@ -710,6 +758,7 @@ int main()
     grid();
     armAndLoop();
     knobs();
+    followsTheTempo();
     cancel();
     waitsForTheDeck();
     offsetAndGrace();

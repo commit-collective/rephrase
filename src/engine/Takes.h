@@ -17,15 +17,19 @@
 // bar's quantize, when the pad takes it off air, and PLAY launches every take on air the same way. Sending a cued take to MAIN while playing keeps its phase: it switches on
 // its next line (a beat, two, or the bar). A take moves back in line with a short crossfade when two of the master's
 // bars in a row find it off by the same amount, more than kDriftFrames. One bar alone moves nothing: a beat packet
-// that comes late, or a beat count that is briefly wrong, would throw it off. Without the master's beats, it loops on
-// its own.
+// that comes late, or a beat count that is briefly wrong, would throw it off. A smaller offset is eased back a little
+// each period. Without the master's beats, it loops on its own.
+// Tempo follow: a take plays at the master's tempo, read faster or slower like a record (its pitch moves with it).
+// Its rate moves to a new tempo over about 50 ms, and its place in the round is kept while it moves.
 #pragma once
 
 #include "engine/BeatGrid.h"
 #include "engine/CaptureRing.h"
 #include "engine/TakeVoice.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 
 namespace engine
@@ -181,6 +185,9 @@ private:
         std::uint32_t startAt = 0;    // where a round starts in its frames, moved with START
         std::uint32_t oldLoop = 0, oldStartAt = 0; // during a jump
         float level = 1;              // LEVEL's gain now
+        double rate = 1, oldRate = 1; // tempo follow: its frames a frame of the master's, the master's tempo over its own
+        double originFrac = 0;        // the part of a frame after origin, as the rate moves it
+        double pull = 0;              // frames it still has to come back by, a little each period, inaudibly
         GrainPitch pitch, oldPitch;   // the old one plays the old place during a jump
         bool rebase = false;          // a jump began: the grains go on from the new place
         DjFilter filter;
@@ -202,6 +209,14 @@ private:
     void launch(Take& t, double from) noexcept;
     // A jump: the old place fades out over kJumpFrames while the new one fades in.
     static void beginJump(Take& t) noexcept;
+    // Tempo follow. The rate a take goes to: its own beat over the master's, kept when the master gives no beats.
+    double targetRate(const Take& t) const noexcept;
+    // Its frames in the output's: a round of `takeFrames` lasts this long at its rate now.
+    static std::int64_t outFrames(const Take& t, std::uint32_t takeFrames) noexcept
+    {
+        return std::max<std::int64_t>(1, std::llround(static_cast<double>(takeFrames) / t.rate));
+    }
+    static double outFramesPerBeat(const Take& t) noexcept { return t.framesPerBeat / t.rate; }
 
     TakeSettings settings_;
     Grid grid_, master_;

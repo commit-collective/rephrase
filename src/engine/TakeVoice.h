@@ -126,16 +126,16 @@ public:
         anchor_[0] = anchor_[1] = 0;
     }
     // After a jump the take reads elsewhere: the grains go on from its new place `at`, as if they had started there.
-    void rebase(std::uint32_t at, std::uint32_t loop) noexcept
+    void rebase(float at, std::uint32_t loop, float speed = 1) noexcept
     {
         constexpr int kHalf = kGrainFrames / 2;
         const int phaseB = phase_ < kHalf ? phase_ + kHalf : phase_ - kHalf;
-        anchor_[0] = wrap(static_cast<float>(at) - static_cast<float>(phase_), loop);
-        anchor_[1] = wrap(static_cast<float>(at) - static_cast<float>(phaseB), loop);
+        anchor_[0] = wrap(at - static_cast<float>(phase_) * speed, loop);
+        anchor_[1] = wrap(at - static_cast<float>(phaseB) * speed, loop);
     }
-    // One frame: the take plays the frame `at` of its round now (in [0, round.loop)). `target` is the pitch's ratio.
-    // The grains read inside the round.
-    void next(const TakeLoop& round, std::uint32_t at, float target, float& l, float& r) noexcept
+    // One frame: the take plays the place `at` of its round now (in [0, round.loop)), moving `speed` frames a frame
+    // (the tempo's varispeed). `target` is the pitch's ratio, on top of the speed. The grains read inside the round.
+    void next(const TakeLoop& round, float at, float target, float& l, float& r, float speed = 1) noexcept
     {
         ratio_ += (target - ratio_) * kSmooth;
         if (std::fabs(ratio_ - target) < 1e-5f)
@@ -143,17 +143,18 @@ public:
         // The grains' phases run all the time, so a shift starts from grains already in place
         constexpr int kHalf = kGrainFrames / 2;
         if (phase_ == 0)
-            anchor_[0] = static_cast<float>(at);
+            anchor_[0] = at;
         if (phase_ == kHalf)
-            anchor_[1] = static_cast<float>(at);
+            anchor_[1] = at;
         const int phaseB = phase_ < kHalf ? phase_ + kHalf : phase_ - kHalf;
         if (ratio_ == 1.0f)
-            round.read(static_cast<float>(at), l, r);
+            round.read(at, l, r);
         else
         {
             float la, ra, lb, rb;
-            round.read(wrap(anchor_[0] + static_cast<float>(phase_) * ratio_, round.loop), la, ra);
-            round.read(wrap(anchor_[1] + static_cast<float>(phaseB) * ratio_, round.loop), lb, rb);
+            const float step = ratio_ * speed;
+            round.read(wrap(anchor_[0] + static_cast<float>(phase_) * step, round.loop), la, ra);
+            round.read(wrap(anchor_[1] + static_cast<float>(phaseB) * step, round.loop), lb, rb);
             const float wa = 1.0f - std::fabs(static_cast<float>(phase_) - kHalf) / kHalf; // 0 at its ends, 1 halfway
             l = la * wa + lb * (1 - wa);
             r = ra * wa + rb * (1 - wa);

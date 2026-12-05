@@ -108,7 +108,7 @@ struct TakeCell
     State state = State::Empty;
     bool onMain = false, pending = false; // on air, and a change of that waiting for its line
     bool waiting = false;   // armed, but the deck gives no beats
-    bool tempoOff = false;  // the deck's tempo is off the take's by more than kTempoOffPercent
+    bool tempoOff = false;  // the master's tempo is off the take's by more than kTempoOffPercent
     int beats = 0;
     float roundBeats = 0;   // playing: its round in beats, LENGTH included
     float bpm = 0;
@@ -121,7 +121,9 @@ struct TakeCell
     std::array<float, kOverview> overview {};
 };
 
-inline constexpr float kTempoOffPercent = 0.5f;
+// A take plays at the master's tempo, sped up or slowed down. Past this far from its own it says TEMPO: the change of
+// pitch is plain to hear.
+inline constexpr float kTempoOffPercent = 8.0f;
 
 struct TakesView
 {

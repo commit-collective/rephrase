@@ -81,8 +81,8 @@ the stick. `resources/midi/midi-map.example.txt` shows the format with an input 
 
 A new take is cued: it plays on in the headphones only, straight from its end, a loop that starts where it ended.
 It follows the master's bars from then on: if the master pauses it loops on, and when the master plays again it moves back in line
-at the next bar. It is not stretched, so the screen says **TEMPO** when
-the deck's tempo moves away from the take's. The pads are white blinking while armed, red recording, cyan in the
+at the next bar. It plays at the master's tempo, sped up or slowed down like a record, so its pitch moves with the
+tempo. The screen says **TEMPO** when the master is more than 8 % away from the tempo the take was cut at. The pads are white blinking while armed, red recording, cyan in the
 headphones and green on air. A change waiting for its line blinks fast in the colour it goes to.
 
 ## Run it

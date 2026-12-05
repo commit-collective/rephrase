@@ -7,7 +7,7 @@ headphones, then bring it back or play a variation on the pads. It runs from a U
 It is early. It follows the decks on Pro DJ Link: which players are there, and for the one it follows its tempo,
 its beat in the bar and in the track, whether it plays, is on air or is the tempo master, and its loop. Turn
 **SELECT** to pick the deck: MASTER follows the tempo master, or pick a player by its number. Rephrase announces
-itself as a device numbered 7 or above, so it takes no player number and no mixer channel. It sends nothing else.
+itself as a device numbered 7 or above, so it takes no player number and no mixer channel. Its only Pro DJ Link broadcasts are keep-alives.
 
 Rephrase sets up the LINK port itself, whether the unit's own software ran before it or not. With the cable in, it
 keeps a 169.254 address the unit already has. Otherwise it asks DHCP for one and, if no server answers within a few
@@ -15,9 +15,38 @@ seconds, takes a link-local address made from the unit's MAC. It sets up again w
 The top right of the screen says **NO CABLE**, **ADDRESS...** while it sets up, then the address. `link_setup=0` in
 `rephrase.conf` leaves the network as it finds it.
 
-Put the deck you want to sample on LINE IN. Its sound is not played through, or it would be heard twice. Each of
-the 16 pads holds a take of it, cut on the input deck's beats. The takes play on the master deck's bars, as a CDJ
-would. Rephrase takes the decks to be synced.
+Connect the LINK port to your Pro DJ Link network and feed the deck you want to sample into LINE IN. LINE IN gives
+the sound and LINK gives the timing, so both are needed. The input is not played through, or it would be heard
+twice. Each of the 16 pads holds a take of it, cut on the input deck's beats. The takes play on the master deck's
+bars, as a CDJ would. Rephrase takes the decks to be synced.
+
+## Run it
+
+You need a FAT32 USB stick.
+
+1. Use the community boot menu [1.3.0](https://github.com/freesp16/bootmenu/releases/tag/v1.3.0) or later. Download
+   its `autoexec.bin` and copy it to the root of the stick.
+2. Follow the [Build](#build) steps, then copy `out/rephrase` to the stick: to its root next to `autoexec.bin`, or
+   into a folder `apps/rephrase/`. Leave your other boot menu apps in place.
+3. Plug the stick into the unit while it is on. The boot menu lists **Rephrase**. Turn SELECT to choose it and push
+   SELECT to start it.
+
+**HOME** held for a second opens the settings page: the browse knob picks a setting, knob 1 changes it, and touching
+a row picks it, then touching its value changes it. **HOME** or **BACK** leaves. The page writes its changes to
+`rephrase.conf` on the stick, so the file and the page are the same settings. A setting marked so is taken at the next
+start.
+
+**SHIFT + BACK** quits back to the menu. **POWER** asks the boot menu to put the unit in standby.
+Pulling the stick brings the official software back.
+
+| On the stick | |
+|---|---|
+| `rephrase` | the program, at the root or in `apps/rephrase/`. The menu reads its name, version and icon from the file itself |
+| `rephrase.conf` | the settings, one `key=value` per line. The settings page writes it. `rephrase --help` lists them all |
+| `rephrase-data/rephrase/` | the app's data folder. `log_file=1` writes a log to `logs/` there |
+| `bootmenu.log` | the menu's log, with everything the app prints |
+
+## Playing it
 
 | Control | |
 |---|---|
@@ -33,7 +62,7 @@ would. Rephrase takes the decks to be synced.
 | **LIVE SAMPLING** | the mode, SAMPLING or performing. Lit, SAMPLING records: the input monitor comes on, the knobs set the takes to come and an empty pad arms a take. Off, Rephrase performs: the monitor goes off, the knobs show the selected take and an empty pad does nothing. Rephrase starts performing and then as last left |
 | **SHIFT** + **LIVE SAMPLING** | the input monitor alone: LINE IN in the headphones with the cued takes, never on MAIN. Touching the IN meter does the same. The PHONES level sets it with the rest |
 | knob 1 | INPUT: the deck that LINE IN follows, 1 to 4, or MASTER below deck 1. It also fires `input.select` for the MIDI mapping, in MASTER with each new master. Touching a deck's tile, or its lane in layout B, picks it the same way |
-| knob 2 | LENGTH. It starts as **LOOP**: a deck's loop of 2 to 32 beats sets it, else the length shown. Turning it sets 1, 2, 4, 8, 16 or 32 beats by hand, over the loop. Turned down past 1 beat, it is **LOOP** again |
+| knob 2 | LENGTH. It starts as **LOOP**: a deck's loop of 2 to 32 beats sets it, else the length shown. Turning it sets 1, 2, 4, 8, 16 or 32 beats by hand, over the loop. Below 70 BPM, a 32-beat take is shortened to fit. Turned down past 1 beat, it is **LOOP** again |
 | knob 3 | GRID, the boundaries: every 1, 2, 4, 8 or 16 beats |
 | knob 4 | where takes are cut, in ms, later when positive (**SHIFT**: 10 ms a step). It makes up for the delay between the link and the audio |
 
@@ -52,20 +81,21 @@ Knobs 1 to 4 work in SAMPLING. Rephrase starts stopped. The bottom row of the sc
 header shows REC while SAMPLING. Lengths are in beats, as a CDJ shows a loop. Each mode keeps its own layout: SAMPLING
 starts on A and performing on C.
 
-The screen shows the input deck's title and artist, read from the drive its track is on, as a player reads them, and
+When Rephrase can read the rekordbox export on the deck's USB or SD media, the screen shows the input deck's title and
+artist, as a player reads them. It also shows
 two meters at the left, IN for LINE IN and OUT for what Rephrase plays on MAIN. IN lights up while LINE IN is in
 the headphones. Its middle has three layouts, picked with **BAR 1** to **BAR 3** or by
 touching **A B C** at the right edge of the screen. Each mode starts on the last one picked in it.
 
 - **A**, one big timeline: the master's bars across, now fixed, the input deck's track and LINE IN's waveform, and
   the takes as clips where they were cut and where they play next.
-- **B**, deck lanes: a lane for each deck on the link with its track, its bars at its own tempo on the master's time,
+- **B**, deck lanes: a lane for each connected player numbered 1 to 4 with its track, its bars at its own tempo on the master's time,
   MASTER and INPUT marked, and what Rephrase plays on MAIN in a lane of its own at the bottom.
 - **C**, big pads: each pad with its take's waveform, length and state, under a strip of the master's bars with the
   input deck's track.
 
-A deck's track is drawn in blue, behind and ahead of now, so the phrase to come is in sight. It is read once from the
-rekordbox analysis on the drive the track is on, as a player reads it. Where the input deck's track and LINE IN share
+When the track's analysis can be read from the same media, its waveform is drawn in blue, behind and ahead of now, so
+the phrase to come is in sight. It is read once, as a player reads it. Where the input deck's track and LINE IN share
 a strip, the track is above the centre line and LINE IN below it.
 
 `timeline_back` and `timeline_ahead` in `rephrase.conf` set the span in bars, 4 each by default.
@@ -89,37 +119,14 @@ headphones and green on air. A change waiting for its line blinks fast in the co
 
 It is an early preview. Know these before you play out with it:
 
-- The decks are taken to be synced. Rephrase cuts takes on the input deck's beats and plays them on the master's bars,
-  so a deck that is not synced gives takes that do not fit.
+- Keep the input deck synced to the tempo master. Rephrase cuts takes on the input deck's beats and plays them on the
+  master's bars, so a deck that is not synced gives takes that do not fit.
+- Recording needs a playing input deck that sends beats over Pro DJ Link. For a retro take, let it play for at least
+  the length you want to catch.
 - Takes are not saved. They are gone when Rephrase quits or the unit is switched off.
-- It follows players 1 to 4 only.
+- **SELECT** follows players 1 to 6. The INPUT knob, the deck tiles, the lanes of layout B and the MIDI input
+  selection cover players 1 to 4.
 - A take follows the master's tempo like a record, so its pitch moves with the tempo. It is not stretched.
-
-## Run it
-
-You need a FAT32 USB stick.
-
-1. Download `autoexec.bin` from the [boot menu's latest release](https://github.com/freesp16/bootmenu/releases/latest)
-   and copy it to the root of the stick.
-2. Build `rephrase` (below) and copy it to the root of the stick, next to `autoexec.bin`. If the stick already holds
-   other apps for the boot menu, keep them, and only add `rephrase`.
-3. Plug the stick into the unit while it is on. The boot menu lists **Rephrase**. Turn SELECT to choose it and push
-   SELECT to start it.
-
-**HOME** held for a second opens the settings page: the browse knob picks a setting, knob 1 changes it, and touching
-a row picks it, then touching its value changes it. **HOME** or **BACK** leaves. The page writes its changes to
-`rephrase.conf` on the stick, so the file and the page are the same settings. A setting marked so is taken at the next
-start.
-
-**SHIFT + BACK** quits back to the menu. **POWER** hands the unit to the boot menu, which switches it off safely.
-Pulling the stick brings the official software back.
-
-| On the stick | |
-|---|---|
-| `rephrase` | the program. The menu reads its name, version and icon from the file itself |
-| `rephrase.conf` | the settings, one `key=value` per line. The settings page writes it. `rephrase --help` lists them all |
-| `rephrase-data/rephrase/` | the app's data folder. `log_file=1` writes a log to `logs/` there |
-| `bootmenu.log` | the menu's log, with everything the app prints |
 
 ## Build
 

@@ -4,8 +4,8 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
-The first version of Rephrase, an early preview. It samples the deck on LINE IN in time with the set and plays the
-takes back on the master deck's bars, on 16 pads.
+This first preview of Rephrase lets you sample a deck on LINE IN and play the takes back in time with the tempo
+master.
 
 ### Link
 
@@ -15,7 +15,7 @@ takes back on the master deck's bars, on 16 pads.
 ### Takes
 
 - 16 pads, each a take of LINE IN cut on the input deck's beats, live or retro with SHIFT
-- A new take loops in the headphones, then goes on air on its next line
+- New takes loop in the headphones. A pad press sends a take to MAIN in time, or readies it for PLAY while stopped
 - Takes play at the master's tempo and stay on its bars
 - LEVEL, PITCH, FILTER, START and LENGTH knobs for each take
 
@@ -23,4 +23,4 @@ takes back on the master deck's bars, on 16 pads.
 
 - SAMPLING and performing modes, each with its own layout
 - Meters for the input and the output, with an input monitor in the headphones
-- A settings page, held HOME, that writes `rephrase.conf` on the stick
+- Hold HOME to open the settings. Changes are saved to the USB stick

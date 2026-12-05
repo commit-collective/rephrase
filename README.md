@@ -108,7 +108,7 @@ touching **A B C** at the right edge of the screen. Each mode starts on the last
 - **A**, one big timeline: the master's bars across, now fixed, the input deck's track and LINE IN's waveform, and
   the takes as clips where they were cut and where they play next.
 - **B**, deck lanes: a lane for each connected player numbered 1 to 4 with its track, its bars at its own tempo on the master's time,
-  MASTER and INPUT marked, and what Rephrase plays on MAIN in a lane of its own at the bottom.
+  MASTER marked, the input deck outlined in red, and what Rephrase plays on MAIN in a lane of its own at the bottom.
 - **C**, big pads: each pad with its take's waveform, length and state, under a strip of the master's bars with the
   input deck's track.
 

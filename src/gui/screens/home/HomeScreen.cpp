@@ -188,7 +188,7 @@ void tileFrame(DrawList& dl, const tk::Palette& p, float x, bool input)
     if (input)
     {
         dl.fill(r, p.surface);
-        dl.stroke(r, p.accent, static_cast<float>(tk::borderFocus));
+        dl.stroke(r, p.danger, static_cast<float>(tk::borderFocus)); // the input deck: red, as REC
     }
     else
         dl.stroke(r, p.line, static_cast<float>(tk::borderHairline));
@@ -206,8 +206,8 @@ void numberBox(DrawList& dl, float x, std::string_view label, std::uint32_t fill
 }
 
 // A deck: its number (filled orange while it is the tempo master, white while it plays), its model, its tempo, its
-// beat in the bar, MASTER or SYNC, and a green line at the bottom while it is on air. INPUT marks the deck the input
-// follows, the master too when it follows the master.
+// beat in the bar, MASTER or SYNC, and a green line at the bottom while it is on air. A red outline marks the deck the
+// input follows, in any INPUT mode.
 void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const LinkView::Deck& d, bool input)
 {
     const auto& p = ctx.palette;
@@ -225,8 +225,6 @@ void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const Lin
     const float rowOne = kTileTop + kTilePad + kNumSize * 0.5f, right = x + kTileW - kTilePad;
     dl.text(x + kTilePad * 2 + kNumSize, rowOne, Align::Left, TextStyleId::Caption, d.present ? p.text : p.muted,
             d.present ? std::string_view(d.model.data()) : std::string_view("NO DECK"));
-    if (input)
-        dl.text(right, kTileTop + kTileH - 14, Align::Right, TextStyleId::Caption, p.accent, "INPUT");
     if (! d.present)
         return;
     const float rowTwo = kTileTop + 46;
@@ -811,7 +809,7 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         if (l.input)
         {
             pastWave(dl, p, t, a, body, l.hasWave ? Half::Down : Half::Both);
-            dl.stroke(lane, p.accent, static_cast<float>(tk::borderHairline));
+            dl.stroke(lane, p.danger, static_cast<float>(tk::borderFocus)); // the input deck: red, as REC
         }
         if (d.tempo > 0)
             std::snprintf(text, sizeof text, "%d  %s  %.1f", l.number, d.model.data(), d.tempo);
@@ -819,13 +817,7 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
             std::snprintf(text, sizeof text, "%d  %s", l.number, d.model.data());
         dl.text(lane.x + 4, lane.y + kLabelH * 0.5f + 1, Align::Left, TextStyleId::Caption, d.playing ? p.text : p.muted,
                 text);
-        float tagRight = lane.x + lane.w - 4;
-        if (l.input)
-        {
-            dl.text(tagRight, lane.y + kLabelH * 0.5f + 1, Align::Right, TextStyleId::Caption, p.accent,
-                    view.link.autoPick ? "INPUT MASTER" : "INPUT");
-            tagRight -= ctx.measure(TextStyleId::Caption, view.link.autoPick ? "INPUT MASTER" : "INPUT") + tk::space[3];
-        }
+        const float tagRight = lane.x + lane.w - 4;
         if (d.master)
             dl.text(tagRight, lane.y + kLabelH * 0.5f + 1, Align::Right, TextStyleId::Caption, p.master, "MASTER");
         if (d.onAir)

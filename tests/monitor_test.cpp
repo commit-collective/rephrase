@@ -46,11 +46,41 @@ void routing()
     engine::monitorInto(nullptr, nullptr, phonesL.data(), phonesR.data(), n, true, gain);
     CHECK(near(phonesL[10], 0.5f));
 }
+// The takes play the input `trip` frames ahead. With the monitor on, the takes in PHONES come out with the monitored
+// input, frame for frame. Off, they keep the advance. The switch either way moves smoothly.
+void alignment()
+{
+    constexpr int trip = 192, n = 8192;
+    std::vector<float> input(n + trip), take(n), outL(n, 0.0f), outR(n, 0.0f);
+    for (int i = 0; i < n + trip; ++i)
+        input[static_cast<std::size_t>(i)] = std::sin(static_cast<float>(i) * 0.01f);
+    for (int i = 0; i < n; ++i) // a take of the input, ahead by the round trip
+        take[static_cast<std::size_t>(i)] = input[static_cast<std::size_t>(i + trip)];
+    engine::PhonesAlign align;
+    // Off: as they are, ahead
+    align.process(take.data(), take.data(), outL.data(), outR.data(), 1024, false, trip);
+    CHECK(near(outL[500], input[500 + trip]));
+    // On: after the ramp, the takes line up with the input
+    align.process(take.data() + 1024, take.data() + 1024, outL.data() + 1024, outR.data() + 1024, 4096, true, trip);
+    bool lined = true;
+    for (int i = 1024 + engine::kRampFrames + 1; i < 1024 + 4096; ++i)
+        lined = lined && near(outL[static_cast<std::size_t>(i)], input[static_cast<std::size_t>(i)]);
+    CHECK(lined);
+    // Off again
+    align.process(take.data() + 5120, take.data() + 5120, outL.data() + 5120, outR.data() + 5120, n - 5120, false, trip);
+    CHECK(near(outL[7000], input[7000 + trip]));
+    // No step anywhere larger than the tone's own and the crossfade's
+    float most = 0;
+    for (int i = 1; i < n; ++i)
+        most = std::max(most, std::fabs(outL[static_cast<std::size_t>(i)] - outL[static_cast<std::size_t>(i - 1)]));
+    CHECK(most < 0.02f);
+}
 } // namespace
 
 int main()
 {
     routing();
+    alignment();
     if (failures == 0)
         std::printf("monitor: all passed\n");
     return failures == 0 ? 0 : 1;

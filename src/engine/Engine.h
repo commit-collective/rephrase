@@ -14,6 +14,7 @@
 
 #include "base/rt/SpscQueue.h"
 #include "base/rt/TripleBuffer.h"
+#include "engine/Monitor.h"
 #include "engine/Takes.h"
 #include "hal/Audio.h"
 
@@ -137,6 +138,9 @@ private:
     std::array<std::atomic<float>, 2> mainPeaks_ {};
     std::atomic<bool> monitor_ {false};
     float monitorGain_ = 0; // the audio thread's, ramps toward monitor_
+    static constexpr int kScratchFrames = 1024;
+    std::array<float, kScratchFrames> phonesL_ {}, phonesR_ {}; // the takes' PHONES before the alignment
+    PhonesAlign phonesAlign_;
     std::atomic<float> loadAvg_ {0}, loadMax_ {0}, meterMax_ {0};
     // The sum of the periods' loads in units of 1/10000 and their count. They wrap: the meter takes differences.
     std::atomic<std::uint32_t> loadSum_ {0}, loadCount_ {0};

@@ -177,8 +177,22 @@ void Engine::process(const hal::AudioIO& io) noexcept
 
     for (TakeCommand c; commands_.pop(c);)
         command(c, first);
-    bank_.process(ring_, first, io.frames, out[0], out[1], out[2], out[3]);
-    monitorInto(in[0], in[1], out[2], out[3], io.frames, monitor_.load(std::memory_order_relaxed), monitorGain_);
+    // The takes' PHONES go through the alignment with the monitor, in parts the scratch buffers hold
+    const bool monitor = monitor_.load(std::memory_order_relaxed);
+    for (int done = 0; done < io.frames;)
+    {
+        const int n = std::min(io.frames - done, kScratchFrames);
+        std::fill(phonesL_.begin(), phonesL_.begin() + n, 0.0f);
+        std::fill(phonesR_.begin(), phonesR_.begin() + n, 0.0f);
+        float* mainL = out[0] != nullptr ? out[0] + done : nullptr;
+        float* mainR = out[1] != nullptr ? out[1] + done : nullptr;
+        bank_.process(ring_, first + static_cast<std::uint64_t>(done), n, mainL, mainR, phonesL_.data(),
+                      phonesR_.data());
+        phonesAlign_.process(phonesL_.data(), phonesR_.data(), out[2] != nullptr ? out[2] + done : nullptr,
+                             out[3] != nullptr ? out[3] + done : nullptr, n, monitor, roundTrip_);
+        done += n;
+    }
+    monitorInto(in[0], in[1], out[2], out[3], io.frames, monitor, monitorGain_);
     // MAIN's columns and meter, for the screen: the takes are all that Rephrase puts there
     std::array<float, 2> mainSide {};
     for (int i = 0; i < io.frames; ++i)

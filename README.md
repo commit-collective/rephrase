@@ -89,6 +89,9 @@ starts on A and performing on C.
 In SAMPLING, layout A shades on the input's lane the beats that SHIFT + an empty pad would take right now. A thin line
 with a deck number marks where the input went to another deck.
 
+When a take cannot be made, its pad says why for two seconds: NO BEATS when the input deck sends none, TOO SHORT when
+not that much of it is held yet, TOO SOON when the deck has not played that long since it started.
+
 When Rephrase can read the rekordbox export on the deck's USB or SD media, the screen shows the input deck's title and
 artist, as a player reads them. It also shows
 two meters at the left, IN for LINE IN and OUT for what Rephrase plays on MAIN. IN lights up while LINE IN is in

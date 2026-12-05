@@ -375,7 +375,11 @@ void cell(DrawList& dl, const TakeCell& c, int pad, float x, float y, const UiCo
     dl.text(x + tk::space[2], y + 10, Align::Left, TextStyleId::Caption, c.state == S::Empty ? p.muted : colour,
             text);
     if (c.state == S::Empty)
+    {
+        if (! c.notice.empty()) // why a take could not be made, for a moment
+            dl.text(x + kCellW * 0.5f, y + 22, Align::Centre, TextStyleId::Caption, p.warn, c.notice);
         return;
+    }
     if (c.beats > 0)
     {
         std::snprintf(text, sizeof text, "%d", c.beats);
@@ -826,7 +830,12 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         std::string_view state;
         switch (c.state)
         {
-        case S::Empty: dl.stroke(cell, p.line, static_cast<float>(tk::borderHairline)); break;
+        case S::Empty:
+            dl.stroke(cell, p.line, static_cast<float>(tk::borderHairline));
+            if (! c.notice.empty()) // why a take could not be made, for a moment
+                dl.text(cell.x + cell.w * 0.5f, cell.y + cell.h * 0.5f, Align::Centre, TextStyleId::Label, p.warn,
+                        c.notice);
+            break;
         case S::Armed:
             dl.stroke(cell, ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkSlowMs) ? p.text : p.line,
                       static_cast<float>(tk::borderFocus));

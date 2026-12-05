@@ -113,6 +113,7 @@ struct TakeCell
     float roundBeats = 0;   // playing: its round in beats, LENGTH included
     float roundStart = 0;   // playing: where its round starts in the take, a share of it (START)
     float tempoScale = 1;   // playing: 2 counted at double its tempo, 0.5 at half (TEMPO MATCH)
+    std::string notice;     // why a take could not be made, for a moment (app/TakeNotice.h)
     float bpm = 0;
     float progress = 0;     // recording: the share cut. Playing: where it plays in its round
     float waitBeats = 0;    // armed: beats until it starts

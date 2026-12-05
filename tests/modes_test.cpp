@@ -1,5 +1,6 @@
 // Rephrase's two modes (app/Modes.h): what an empty pad and LIVE SAMPLING do in each.
 #include "app/Modes.h"
+#include "app/TakeNotice.h"
 
 #include <cstdio>
 
@@ -57,8 +58,24 @@ void layouts()
 }
 } // namespace
 
+namespace
+{
+// The reason a pad shows when a take cannot be made
+void notices()
+{
+    using K = engine::TakeEvent::Kind;
+    const auto of = [](K k, double v) { return app::takeNotice({k, 0, v}); };
+    CHECK(of(K::Refused, 0) == "NO BEATS");
+    CHECK(of(K::Refused, 1) == "TOO SHORT");
+    CHECK(of(K::Refused, 2) == "TOO SOON");
+    CHECK(of(K::Lost, 0) == "LOST");
+    CHECK(of(K::Started, 1).empty());
+}
+} // namespace
+
 int main()
 {
+    notices();
     pads();
     samplingButton();
     layouts();

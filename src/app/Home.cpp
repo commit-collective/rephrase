@@ -589,6 +589,11 @@ void Home::event(const engine::TakeEvent& e)
 {
     using K = engine::TakeEvent::Kind;
     const int pad = e.slot + 1;
+    if (const auto why = takeNotice(e); ! why.empty() && e.slot >= 0 && e.slot < engine::kTakes)
+    {
+        view_.takes.cells[static_cast<std::size_t>(e.slot)].notice = why;
+        noticeUntilMs_[static_cast<std::size_t>(e.slot)] = lastFrameMs_ + kNoticeMs;
+    }
     switch (e.kind)
     {
     case K::Transport:
@@ -740,6 +745,8 @@ void Home::readTakes(double nowMs)
         c.roundBeats = in.roundBeats;
         c.roundStart = in.roundStart;
         c.tempoScale = in.tempoScale;
+        if (! c.notice.empty() && (nowMs >= noticeUntilMs_[static_cast<std::size_t>(i)] || in.state != engine::TakeState::Empty))
+            c.notice.clear();
         c.waitBeats = in.waitBeats;
         c.launchBeats = in.launchBeats;
         // Where it was cut, on this clock, as the engine says: a retro take can be whole before a frame sees it record

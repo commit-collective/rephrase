@@ -182,13 +182,20 @@ float linkStatus(DrawList& dl, const LinkView& link, const UiContext& ctx)
 }
 
 // A tile's frame and its number box. The input deck is framed in violet.
+// An outline drawn wholly inside `r`: a stroke grows out by half its width, so it goes in by as much
+void insideStroke(DrawList& dl, const RectF& r, std::uint32_t argb, float width)
+{
+    const float half = width * 0.5f;
+    dl.stroke({r.x + half, r.y + half, r.w - width, r.h - width}, argb, width);
+}
+
 void tileFrame(DrawList& dl, const tk::Palette& p, float x, bool input)
 {
     const RectF r {x, kTileTop, kTileW, kTileH};
     if (input)
     {
         dl.fill(r, p.surface);
-        dl.stroke(r, p.danger, static_cast<float>(tk::borderFocus)); // the input deck: red, as REC
+        insideStroke(dl, r, p.danger, static_cast<float>(tk::borderFocus)); // the input deck: red, as REC
     }
     else
         dl.stroke(r, p.line, static_cast<float>(tk::borderHairline));
@@ -809,7 +816,7 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         if (l.input)
         {
             pastWave(dl, p, t, a, body, l.hasWave ? Half::Down : Half::Both);
-            dl.stroke(lane, p.danger, static_cast<float>(tk::borderFocus)); // the input deck: red, as REC
+            insideStroke(dl, lane, p.danger, static_cast<float>(tk::borderFocus)); // the input deck: red, as REC
         }
         if (d.tempo > 0)
             std::snprintf(text, sizeof text, "%d  %s  %.1f", l.number, d.model.data(), d.tempo);

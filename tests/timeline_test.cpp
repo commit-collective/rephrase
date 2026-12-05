@@ -224,8 +224,8 @@ void deckTouch()
         tv.clips[1].row = 1;
         const auto rows = gui::home::timelineRowsBox(false);
         const auto second = gui::home::rowBox(rows, 2, 1);
-        CHECK(gui::home::takeAt(Layout::Timeline, tv, false, 200, static_cast<int>(second.y + 2)) == 9);
-        CHECK(gui::home::takeAt(Layout::Timeline, tv, false, 200, static_cast<int>(rows.y + 2)) == 3);
+        CHECK(gui::home::takeAt(Layout::Timeline, tv, false, 200, static_cast<int>(second.y + 2)) == 8); // clip pads count from 1, takes from 0
+        CHECK(gui::home::takeAt(Layout::Timeline, tv, false, 200, static_cast<int>(rows.y + 2)) == 2);
         CHECK(gui::home::takeAt(Layout::Timeline, tv, false, 200, 170) == -1); // the input's lane
         CHECK(gui::home::takeAt(Layout::Lanes, tv, false, 200, static_cast<int>(second.y + 2)) == -1);
         const auto pad1 = gui::home::bigPadBox(gui::home::kBigPadsBox, 0);

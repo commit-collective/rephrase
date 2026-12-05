@@ -6,8 +6,6 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
-#include <fstream>
-#include <sstream>
 #include <unistd.h>
 
 namespace app
@@ -17,12 +15,20 @@ namespace
 constexpr double kHoldMs = 1000; // HOME held this long opens the page
 constexpr double kSaveMs = 1500; // a change is written this long after the last one
 
-std::string readAll(const std::string& path)
+// The whole file, an empty text when there is none yet, or false when it could not be read to its end: a file read
+// in part is never the base of a rewrite, which would lose its other lines.
+bool readAll(const std::string& path, std::string& out)
 {
-    std::ifstream in(path, std::ios::binary);
-    std::ostringstream s;
-    s << in.rdbuf();
-    return s.str();
+    out.clear();
+    std::FILE* f = std::fopen(path.c_str(), "rb");
+    if (f == nullptr)
+        return errno == ENOENT;
+    char chunk[4096];
+    for (std::size_t n; (n = std::fread(chunk, 1, sizeof chunk, f)) > 0;)
+        out.append(chunk, n);
+    const bool ok = std::ferror(f) == 0;
+    std::fclose(f);
+    return ok;
 }
 } // namespace
 
@@ -107,6 +113,21 @@ void SettingsPage::frame(double nowMs)
         save();
 }
 
+void SettingsPage::flush()
+{
+    if (dirtySinceMs_ >= 0)
+        save();
+}
+
+void SettingsPage::set(const std::string& key, const std::string& value)
+{
+    if (const auto it = values_.find(key); it != values_.end() && it->second != value)
+    {
+        it->second = value;
+        fill();
+    }
+}
+
 void SettingsPage::close()
 {
     open_ = false;
@@ -166,7 +187,13 @@ void SettingsPage::save()
     dirtySinceMs_ = -1;
     if (file_.empty())
         return;
-    std::string text = readAll(file_);
+    std::string text;
+    if (! readAll(file_, text))
+    {
+        view_.note = "NOT SAVED: THE FILE COULD NOT BE READ";
+        APP_LOG_WARN("app", "SETTINGS not saved: %s could not be read", file_.c_str());
+        return;
+    }
     for (const auto& [key, edited] : edited_)
         if (edited)
             text = setConfigLine(text, key, value(key));

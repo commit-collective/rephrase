@@ -30,6 +30,10 @@ public:
     void frame(double nowMs);
 
     const std::string& value(const std::string& key) const;
+    // A value the app changed itself, shown as it is now but not written: the input monitor follows the modes.
+    void set(const std::string& key, const std::string& value);
+    // Writes a change still waiting: before quitting or a standby.
+    void flush();
     // The keys changed since the last call that are taken at once.
     std::vector<std::string> takeChanged() { return std::exchange(changed_, {}); }
     const gui::settings::SettingsView& view() const noexcept { return view_; }

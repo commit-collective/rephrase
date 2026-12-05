@@ -39,7 +39,9 @@
 #include "hal/Controls.h"
 #include "surface/LampRules.h"
 
+#include <algorithm>
 #include <array>
+#include <functional>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -105,6 +107,11 @@ public:
         int arg = 0;
     };
     std::vector<Action> takeActions() { return std::exchange(actions_, {}); }
+    // Sends each action the moment it fires, before the engine hears of what goes with it: input.select reaches the
+    // selector before the grid of the deck it selects. Without a sink they wait for takeActions().
+    void setActionSink(std::function<void(const Action&)> sink) { sink_ = std::move(sink); }
+    // Forgets pads held for a delete: the settings page takes their releases.
+    void cancelHolds() { deleteHeld_.fill(-1); }
 
 private:
     void pick(int steps);
@@ -141,6 +148,14 @@ private:
     std::array<std::string, 16> names_ {}; // each take's, given when it is whole
     int takesCut_ = 0;
     std::vector<Action> actions_;
+    std::function<void(const Action&)> sink_;
+    void fire(Action a)
+    {
+        if (sink_)
+            sink_(a);
+        else
+            actions_.push_back(std::move(a));
+    }
 
     // A deck's last beat, as the link thread heard it.
     struct Beats

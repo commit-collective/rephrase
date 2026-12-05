@@ -366,7 +366,7 @@ inline int takeAt(Layout layout, const TimelineView& t, bool sampling, int x, in
     {
         const auto& c = t.clips[static_cast<std::size_t>(i)];
         if (rowBox(rows, t.rowCount, c.row).holds(x, y))
-            return c.pad;
+            return c.pad >= 1 && c.pad <= 16 ? c.pad - 1 : -1; // pads count from 1
     }
     return -1;
 }

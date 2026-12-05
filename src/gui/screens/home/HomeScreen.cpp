@@ -608,7 +608,7 @@ void clipRows(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ax
             continue;
         const Box row = rowBox(rowsBox, t.rowCount, c.row);
         const float y = row.y, rowH = row.h;
-        if (c.pad == view.takes.selected) // the selected take's clips, outlined
+        if (c.pad - 1 == view.takes.selected) // the selected take's clips, outlined
             dl.stroke({x0 - 1, y - 1, x1 - x0 + 2, rowH + 2}, p.accent, static_cast<float>(tk::borderFocus));
         const std::uint32_t colour = c.kind == K::Plays || c.kind == K::Cut ? (c.onMain ? p.on : p.cue) : p.text;
         switch (c.kind)

@@ -315,6 +315,19 @@ int run(hal::PlatformSettings settings)
     homeSettings.timelineAheadBars =
         static_cast<int>(getNumber(settings, "timeline_ahead", homeSettings.timelineAheadBars));
     Home home(engine, link.get(), homeSettings);
+    const auto sendAction = [&](const Home::Action& a)
+    {
+        mapped.clear();
+        midiMap.fire(a.name, a.arg, mapped);
+        for (const auto& m : mapped)
+        {
+            if (midi)
+                midi->send({m.bytes.data(), m.size}, m.port);
+            APP_LOG_INFO("midi", "MIDI %s %d: %02X %02X %02X to %s", a.name.c_str(), a.arg, m.bytes[0], m.bytes[1],
+                         m.bytes[2], m.port.empty() ? "every output" : m.port.c_str());
+        }
+    };
+    home.setActionSink(sendAction);
     // The settings page writes the file the boot menu hands the settings from, <stick>/<id>.conf, else the data
     // folder's
     const auto stick = base::os::environment("BOOTMENU_STICK");
@@ -391,7 +404,10 @@ int run(hal::PlatformSettings settings)
                     else
                         home.touch(t.x, t.y);
                 }
+        settingsPage.set("input_monitor", home.view().inputMonitor ? "1" : "0"); // one state: the live one
         settingsPage.frame(now);
+        if (settingsPage.isOpen())
+            home.cancelHolds();
         for (const auto& key : settingsPage.takeChanged())
         {
             const auto& v = settingsPage.value(key);
@@ -428,24 +444,15 @@ int run(hal::PlatformSettings settings)
             midi->poll(midiIn); // nothing uses MIDI in yet
         }
         for (const auto& a : home.takeActions())
-        {
-            mapped.clear();
-            midiMap.fire(a.name, a.arg, mapped);
-            for (const auto& m : mapped)
-            {
-                if (midi)
-                    midi->send({m.bytes.data(), m.size}, m.port);
-                APP_LOG_INFO("midi", "MIDI %s %d: %02X %02X %02X to %s", a.name.c_str(), a.arg, m.bytes[0], m.bytes[1],
-                             m.bytes[2], m.port.empty() ? "every output" : m.port.c_str());
-            }
-        }
+            sendAction(a);
 
         // A standby: written and checked, then quit for the boot menu; refused, the unit stays on and says why.
         if (standby.takeRequest())
         {
             const auto persist = [&]() -> base::Result<void>
             {
-                platform.storage().syncAll(); // the app keeps nothing but the log and the touch calibration
+                settingsPage.flush();
+                platform.storage().syncAll(); // the app keeps nothing but the log, the settings and the touch calibration
                 return {};
             };
             if (const auto r = standby.prepare(persist); r)
@@ -603,6 +610,7 @@ int run(hal::PlatformSettings settings)
         strip->stop();
     if (auto* panel = platform.panel())
         panel->stop();
+    settingsPage.flush();
     gui.close(); // the renderer before its surface
     surface.reset();
     if (auto* display = platform.display())

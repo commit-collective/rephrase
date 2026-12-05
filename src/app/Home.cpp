@@ -397,7 +397,7 @@ void Home::setInput(int number)
     else
         APP_LOG_INFO("takes", "INPUT deck %d", number);
     if (number >= 1 && number <= 4)
-        actions_.push_back({"input.select", number});
+        fire({"input.select", number});
     readLink(lastFrameMs_);
     sendGrid(); // before any take on the new deck
 }
@@ -462,7 +462,7 @@ void Home::readLink(double nowMs)
         if (const int deck = autoSelect_.follow(master); deck != 0)
         {
             APP_LOG_INFO("takes", "INPUT MASTER deck %d", deck);
-            actions_.push_back({"input.select", deck});
+            fire({"input.select", deck});
         }
 
     const auto& p = s.link.players[static_cast<std::size_t>(v.followed)]; // [0] is never present
@@ -563,9 +563,9 @@ void Home::event(const engine::TakeEvent& e)
         const auto before = view_.transport.state;
         view_.transport.state = static_cast<S>(at);
         if (! running(before) && running(view_.transport.state))
-            actions_.push_back({"play", 1});
+            fire({"play", 1});
         else if (running(before) && ! running(view_.transport.state))
-            actions_.push_back({"stop", 1});
+            fire({"stop", 1});
         APP_LOG_INFO("takes", "TRANSPORT %s", kNames[at]);
         break;
     }

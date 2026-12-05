@@ -63,7 +63,7 @@ void alignment()
     // On: after the ramp, the takes line up with the input
     align.process(take.data() + 1024, take.data() + 1024, outL.data() + 1024, outR.data() + 1024, 4096, true, trip);
     bool lined = true;
-    for (int i = 1024 + engine::kRampFrames + 1; i < 1024 + 4096; ++i)
+    for (int i = 1024 + 2 * engine::kRampFrames + trip + 1; i < 1024 + 4096; ++i)
         lined = lined && near(outL[static_cast<std::size_t>(i)], input[static_cast<std::size_t>(i)]);
     CHECK(lined);
     // Off again
@@ -75,12 +75,28 @@ void alignment()
         most = std::max(most, std::fabs(outL[static_cast<std::size_t>(i)] - outL[static_cast<std::size_t>(i - 1)]));
     CHECK(most < 0.02f);
 }
+
+// A hit heard just before the monitor comes on is not heard again, held back, and the takes then line up
+void noHitTwice()
+{
+    constexpr int trip = 1536, n = 8192;
+    std::vector<float> take(n, 0.0f), out(n, 0.0f);
+    take[100] = 1;
+    engine::PhonesAlign align;
+    align.process(take.data(), take.data(), out.data(), nullptr, 120, false, trip);
+    align.process(take.data() + 120, take.data() + 120, out.data() + 120, nullptr, n - 120, true, trip);
+    int heard = 0;
+    for (const float v : out)
+        heard += v > 0.1f;
+    CHECK(heard == 1 && out[100] == 1.0f);
+}
 } // namespace
 
 int main()
 {
     routing();
     alignment();
+    noHitTwice();
     if (failures == 0)
         std::printf("monitor: all passed\n");
     return failures == 0 ? 0 : 1;

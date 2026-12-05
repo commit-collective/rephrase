@@ -81,6 +81,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
     case K::Clear: bank_.clear(c.slot); break;
     case K::Play: bank_.play(); break;
     case K::Stop: bank_.stop(); break;
+    case K::Controls: bank_.setControls(c.slot, c.controls); break;
     case K::Grid:
     case K::MasterGrid:
     {

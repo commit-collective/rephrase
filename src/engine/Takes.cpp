@@ -182,10 +182,8 @@ void TakeBank::setMasterGrid(const Grid& g) noexcept
             continue;
         }
         t.moveSeen = false;
-        if (t.jumpLeft == 0)
-            t.oldOrigin = t.origin;
+        beginJump(t);
         t.origin += delta;
-        t.jumpLeft = kJumpFrames;
         t.untilSwitch = -1;
         push(TakeEvent::Kind::Realigned, static_cast<int>(i), static_cast<double>(delta));
     }
@@ -281,6 +279,12 @@ void TakeBank::begin(Take& t, int slot, const Beat& start, std::int64_t startFra
     t.framesPerBeat = grid_.framesPerBeat;
     t.length = static_cast<std::uint32_t>(std::llround(beats * grid_.framesPerBeat));
     t.copied = 0;
+    t.controls = {};
+    t.loop = t.oldLoop = t.length;
+    t.startAt = t.oldStartAt = 0;
+    t.level = 1;
+    t.pitch.reset();
+    t.filter.reset();
     t.startFrame = startFrame;
     push(TakeEvent::Kind::Started, slot, start.barBeat);
 }
@@ -406,12 +410,56 @@ std::int64_t TakeBank::framesToNextLine(const Take& t, std::uint64_t outFrame) c
     return (first < 0 ? 0 : first) + n - at;
 }
 
+void TakeBank::beginJump(Take& t) noexcept
+{
+    if (t.jumpLeft == 0)
+    {
+        t.oldOrigin = t.origin;
+        t.oldLoop = t.loop;
+        t.oldStartAt = t.startAt;
+    }
+    t.jumpLeft = kJumpFrames;
+}
+
+void TakeBank::setControls(int slot, const TakeControls& c) noexcept
+{
+    auto& t = takes_[index(slot)];
+    if (t.state == TakeState::Empty)
+        return;
+    t.controls = c;
+    t.controls.levelDb = std::clamp(c.levelDb, TakeControls::kLevelOff, 6);
+    t.controls.pitch = std::clamp(c.pitch, -24, 24);
+    t.controls.filter = std::clamp(c.filter, -kFilterSteps, kFilterSteps);
+    t.controls.start16 = std::clamp(c.start16, 0, std::max(t.beats * 16 - 1, 0));
+    t.controls.lengthQuarters = std::clamp(c.lengthQuarters, 0, t.beats * 4);
+}
+
 void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
                       float* phonesR) noexcept
 {
-    const auto n = static_cast<std::int64_t>(t.length);
+    // START and LENGTH: a change moves where the take reads with a crossfade, its phase on the bars kept
+    {
+        const std::uint32_t loop =
+            t.controls.lengthQuarters <= 0
+                ? t.length
+                : std::clamp(static_cast<std::uint32_t>(std::llround(t.controls.lengthQuarters * t.framesPerBeat / 4)), 1u,
+                             t.length);
+        const std::uint32_t startAt =
+            static_cast<std::uint32_t>(std::llround(t.controls.start16 * t.framesPerBeat / 16)) % std::max(t.length, 1u);
+        if ((loop != t.loop || startAt != t.startAt) && t.jumpLeft == 0)
+        {
+            beginJump(t);
+            t.loop = loop;
+            t.startAt = startAt;
+        }
+    }
+    const auto n = static_cast<std::int64_t>(t.loop), nOld = static_cast<std::int64_t>(t.oldLoop);
+    const std::uint32_t whole = t.length;
     const auto base = static_cast<std::int64_t>(first) + settings_.roundTripFrames;
-    std::int64_t p = mod(base - t.origin, n), q = mod(base - t.oldOrigin, n);
+    std::int64_t p = mod(base - t.origin, n), q = mod(base - t.oldOrigin, nOld);
+    const TakeAudio audio {t.buffer, whole};
+    const float ratio = pitchRatio(t.controls.pitch), gain = levelGain(t.controls.levelDb);
+    const auto rate = static_cast<float>(settings_.rate);
     const bool toLine = t.pending && ! t.toMain; // to MAIN on its line. Off it goes with the launch
     if (toLine && t.untilSwitch < 0)
         t.untilSwitch = framesToNextLine(t, first);
@@ -425,10 +473,8 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
         {
             if (t.phones > 0 || t.main > 0) // heard: a short crossfade into the top
             {
-                if (t.jumpLeft == 0)
-                    t.oldOrigin = t.origin;
-                t.jumpLeft = kJumpFrames;
-                q = mod(f - t.oldOrigin, n);
+                beginJump(t);
+                q = mod(f - t.oldOrigin, static_cast<std::int64_t>(t.oldLoop));
             }
             t.origin = launchAt + settings_.offsetFrames;
             t.shift = 0;
@@ -443,14 +489,26 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
                 push(TakeEvent::Kind::OnAir, slot, 0);
             }
         }
-        float l = buf[2 * p], r = buf[2 * p + 1];
+        // Where it reads: its place in the round, from its start, around all its frames
+        std::uint32_t at = static_cast<std::uint32_t>(p) + t.startAt;
+        if (at >= whole)
+            at -= whole;
+        float l, r;
+        t.pitch.next(audio, at, ratio, l, r);
         if (t.jumpLeft > 0)
         {
+            std::uint32_t old = static_cast<std::uint32_t>(q) + t.oldStartAt;
+            if (old >= whole)
+                old -= whole;
             const float w = static_cast<float>(t.jumpLeft) / kJumpFrames;
-            l = l * (1 - w) + buf[2 * q] * w;
-            r = r * (1 - w) + buf[2 * q + 1] * w;
+            l = l * (1 - w) + buf[2 * old] * w;
+            r = r * (1 - w) + buf[2 * old + 1] * w;
             --t.jumpLeft;
         }
+        t.filter.next(t.controls.filter, rate, l, r);
+        t.level += (gain - t.level) * 0.002f;
+        l *= t.level;
+        r *= t.level;
         if (toLine && t.pending && t.untilSwitch-- == 0)
         {
             t.toMain = ! t.toMain;
@@ -481,7 +539,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             mainR[i] += r * t.main;
         if (++p == n)
             p = 0;
-        if (++q == n)
+        if (++q == nOld)
             q = 0;
     }
     if (t.clearing && t.phones == 0 && t.main == 0)

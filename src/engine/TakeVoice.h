@@ -1,0 +1,199 @@
+// A take's own sound: its LEVEL, PITCH and FILTER, set from the knobs in performing mode and kept with the take.
+// Every control is smoothed, so turning a knob never clicks. Plain code for the audio thread, no allocation, tested on
+// the host (tests/take_voice_test.cpp). Takes.cpp runs it on each playing take.
+//
+// PITCH is a pitch shift, not a change of speed: the take keeps its length and its phase on the master's bars. Two
+// grains read the take's own buffer at the pitch's ratio, each anchored where the take plays now when it starts, half
+// a grain apart and crossfaded with triangular windows that add up to one. Since every grain starts on the take's
+// own position, the shift never drifts from the loop, and there is no latency and no input buffer: the take is
+// already in memory. At pitch 0 it reads the take as it is.
+// FILTER is a DJ filter: a state-variable filter (Simper's trapezoidal SVF), low-pass to the left, high-pass to the
+// right, and the take as it is in the middle, blended in over the first steps so the centre is exactly flat.
+#pragma once
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+
+namespace engine
+{
+// What the knobs set, as stored with the take.
+struct TakeControls
+{
+    static constexpr int kLevelOff = -40; // the lowest LEVEL step: silent
+    int levelDb = 0;        // kLevelOff to +6
+    int pitch = 0;          // semitones
+    int filter = 0;         // -20 (low-pass, closed) to +20 (high-pass, closed), 0 flat
+    int start16 = 0;        // the take's start moved by sixteenths of a beat, 0 to its beats x 16 - 1
+    int lengthQuarters = 0; // its loop in quarter beats, 1 up to its beats x 4. 0: all of it
+    bool operator== (const TakeControls&) const = default;
+};
+
+inline constexpr int kFilterSteps = 20;
+
+// The knobs of performing mode on the selected take: 1 LEVEL, 2 PITCH, 3 FILTER, 4 START, 5 LENGTH. `reset` (SHIFT +
+// a turn) puts the knob's control back. START wraps around the take in sixteenths of a beat. LENGTH halves and
+// doubles, from a quarter beat up to the beats the take recorded, never past them.
+inline TakeControls stepControl(TakeControls c, int knob, int steps, bool reset, int beats, int pitchRange) noexcept
+{
+    const int sixteenths = std::max(beats * 16, 1), quarters = std::max(beats * 4, 1);
+    switch (knob)
+    {
+    case 1: c.levelDb = reset ? 0 : std::clamp(c.levelDb + steps, TakeControls::kLevelOff, 6); break;
+    case 2: c.pitch = reset ? 0 : std::clamp(c.pitch + steps, -pitchRange, pitchRange); break;
+    case 3: c.filter = reset ? 0 : std::clamp(c.filter + steps, -kFilterSteps, kFilterSteps); break;
+    case 4: c.start16 = reset ? 0 : ((c.start16 + steps) % sixteenths + sixteenths) % sixteenths; break;
+    case 5:
+    {
+        int q = c.lengthQuarters <= 0 ? quarters : c.lengthQuarters;
+        for (int i = 0; ! reset && i < std::abs(steps); ++i)
+            if (steps > 0 && q * 2 <= quarters)
+                q *= 2;
+            else if (steps < 0 && q % 2 == 0)
+                q /= 2;
+        c.lengthQuarters = reset || q >= quarters ? 0 : q;
+        break;
+    }
+    default: break;
+    }
+    return c;
+}
+inline constexpr int kGrainFrames = 2048; // 46 ms at 44.1 kHz
+
+inline float levelGain(int db) noexcept
+{
+    return db <= TakeControls::kLevelOff ? 0.0f : std::pow(10.0f, static_cast<float>(db) / 20.0f);
+}
+inline float pitchRatio(int semitones) noexcept { return std::exp2(static_cast<float>(semitones) / 12.0f); }
+
+// The take's frames, stereo interleaved, one round of `frames` that loops on itself.
+struct TakeAudio
+{
+    const float* buffer = nullptr;
+    std::uint32_t frames = 0;
+
+    // Linear between frames, `pos` already in [0, frames).
+    void read(float pos, float& l, float& r) const noexcept
+    {
+        const auto i0 = static_cast<std::uint32_t>(pos);
+        const float frac = pos - static_cast<float>(i0);
+        const std::uint32_t i1 = i0 + 1 >= frames ? 0 : i0 + 1;
+        l = buffer[2 * i0] + (buffer[2 * i1] - buffer[2 * i0]) * frac;
+        r = buffer[2 * i0 + 1] + (buffer[2 * i1 + 1] - buffer[2 * i0 + 1]) * frac;
+    }
+};
+
+class GrainPitch
+{
+public:
+    void reset() noexcept
+    {
+        phase_ = 0;
+        ratio_ = 1;
+        anchor_[0] = anchor_[1] = 0;
+    }
+    // One frame: the take plays its frame `at` now (in [0, audio.frames)). `target` is the pitch's ratio.
+    void next(const TakeAudio& audio, std::uint32_t at, float target, float& l, float& r) noexcept
+    {
+        ratio_ += (target - ratio_) * kSmooth;
+        if (std::fabs(ratio_ - target) < 1e-5f)
+            ratio_ = target;
+        // The grains' phases run all the time, so a shift starts from grains already in place
+        constexpr int kHalf = kGrainFrames / 2;
+        if (phase_ == 0)
+            anchor_[0] = static_cast<float>(at);
+        if (phase_ == kHalf)
+            anchor_[1] = static_cast<float>(at);
+        const int phaseB = phase_ < kHalf ? phase_ + kHalf : phase_ - kHalf;
+        if (ratio_ == 1.0f)
+        {
+            audio.read(static_cast<float>(at), l, r);
+        }
+        else
+        {
+            float la, ra, lb, rb;
+            audio.read(wrap(anchor_[0] + static_cast<float>(phase_) * ratio_, audio.frames), la, ra);
+            audio.read(wrap(anchor_[1] + static_cast<float>(phaseB) * ratio_, audio.frames), lb, rb);
+            const float wa = 1.0f - std::fabs(static_cast<float>(phase_) - kHalf) / kHalf; // 0 at its ends, 1 halfway
+            l = la * wa + lb * (1 - wa);
+            r = ra * wa + rb * (1 - wa);
+        }
+        if (++phase_ == kGrainFrames)
+            phase_ = 0;
+    }
+    float ratio() const noexcept { return ratio_; }
+
+private:
+    static constexpr float kSmooth = 0.002f; // about 10 ms
+    static float wrap(float pos, std::uint32_t frames) noexcept
+    {
+        const auto n = static_cast<float>(frames);
+        while (pos >= n)
+            pos -= n;
+        return pos;
+    }
+    int phase_ = 0;
+    float ratio_ = 1;
+    float anchor_[2] {};
+};
+
+class DjFilter
+{
+public:
+    void reset() noexcept
+    {
+        value_ = 0;
+        mix_ = 0;
+        s_[0] = s_[1] = s_[2] = s_[3] = 0;
+        count_ = 0;
+    }
+    // One frame, in place. `step` is the knob: -kFilterSteps to kFilterSteps.
+    void next(int step, float rate, float& l, float& r) noexcept
+    {
+        const float target = static_cast<float>(step) / kFilterSteps;
+        value_ += (target - value_) * kSmooth;
+        if (std::fabs(value_ - target) < 1e-5f)
+            value_ = target;
+        // The filtered sound comes in over the first step from the centre, so the centre itself is the take as it is
+        const float wantMix = std::min(1.0f, std::fabs(value_) * kFilterSteps);
+        mix_ = wantMix;
+        if (mix_ == 0)
+        {
+            s_[0] = s_[1] = s_[2] = s_[3] = 0;
+            return;
+        }
+        if (count_-- <= 0) // the coefficients every 16 frames
+        {
+            count_ = 15;
+            const float fc = value_ < 0 ? 20000.0f * std::pow(60.0f / 20000.0f, -value_)
+                                        : 20.0f * std::pow(10000.0f / 20.0f, value_);
+            const float g = std::tan(3.14159265f * std::min(fc, 0.45f * rate) / rate);
+            constexpr float k = 1.0f / 0.8f; // Q 0.8: a slight lift at the cutoff, as DJ filters have
+            a1_ = 1.0f / (1.0f + g * (g + k));
+            a2_ = g * a1_;
+            a3_ = g * a2_;
+            k_ = k;
+            high_ = value_ > 0;
+        }
+        l = l * (1 - mix_) + band(l, s_[0], s_[1]) * mix_;
+        r = r * (1 - mix_) + band(r, s_[2], s_[3]) * mix_;
+    }
+
+private:
+    static constexpr float kSmooth = 0.002f;
+    float band(float v0, float& ic1, float& ic2) const noexcept
+    {
+        const float v3 = v0 - ic2;
+        const float v1 = a1_ * ic1 + a2_ * v3;
+        const float v2 = ic2 + a2_ * ic1 + a3_ * v3;
+        ic1 = 2 * v1 - ic1;
+        ic2 = 2 * v2 - ic2;
+        return high_ ? v0 - k_ * v1 - v2 : v2;
+    }
+    float value_ = 0, mix_ = 0;
+    float a1_ = 1, a2_ = 0, a3_ = 0, k_ = 1;
+    bool high_ = false;
+    float s_[4] {};
+    int count_ = 0;
+};
+} // namespace engine

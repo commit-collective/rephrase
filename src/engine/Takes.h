@@ -23,6 +23,7 @@
 
 #include "engine/BeatGrid.h"
 #include "engine/CaptureRing.h"
+#include "engine/TakeVoice.h"
 
 #include <array>
 #include <cstdint>
@@ -131,6 +132,9 @@ public:
     // on the master's next bar. Again before that: the change undone.
     void toggleMain(int slot) noexcept;
     void clear(int slot) noexcept;      // any take: gone, a playing one after a fade
+    // The knobs of performing mode, kept with the take until it is cut again (engine/TakeVoice.h). START and LENGTH
+    // move with a short crossfade, the others are smoothed.
+    void setControls(int slot, const TakeControls& c) noexcept;
 
     // One period: [first, first + frames). The ring already holds these frames. Adds the takes to the outputs.
     void process(const CaptureRing& ring, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
@@ -171,6 +175,13 @@ private:
         bool moveSeen = false;        // the last bar found it off by `move`
         std::int64_t move = 0;
         std::int64_t shift = 0;       // its top after the master's bar it is kept in line with: 0 once launched
+        TakeControls controls;        // the knobs
+        std::uint32_t loop = 0;       // frames in a round as it plays: its length, or less with LENGTH
+        std::uint32_t startAt = 0;    // where a round starts in its frames, moved with START
+        std::uint32_t oldLoop = 0, oldStartAt = 0; // during a jump
+        float level = 1;              // LEVEL's gain now
+        GrainPitch pitch;
+        DjFilter filter;
     };
 
     static std::size_t index(int slot) noexcept { return static_cast<std::size_t>(slot) % kTakes; }
@@ -187,6 +198,8 @@ private:
     // without the master's beats.
     double nextBar(double frame, std::int64_t packetNs) const noexcept;
     void launch(Take& t, double from) noexcept;
+    // A jump: the old place fades out over kJumpFrames while the new one fades in.
+    static void beginJump(Take& t) noexcept;
 
     TakeSettings settings_;
     Grid grid_, master_;

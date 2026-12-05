@@ -37,6 +37,17 @@ would. Rephrase takes the decks to be synced.
 | knob 3 | GRID, the boundaries: every 1, 2, 4, 8 or 16 beats |
 | knob 4 | where takes are cut, in ms, later when positive (**SHIFT**: 10 ms a step). It makes up for the delay between the link and the audio |
 
+Performing, knobs 1 to 5 shape the selected take, and each take keeps its own settings until it is cut again.
+**SHIFT** and a turn puts a knob back.
+
+| Knob, performing | |
+|---|---|
+| 1 LEVEL | its level, from off to +6 dB |
+| 2 PITCH | its pitch in semitones, its length and phase kept, as far as `pitch_range` allows (12 by default) |
+| 3 FILTER | a DJ filter: low-pass to the left, high-pass to the right, flat in the middle |
+| 4 START | where it starts, in sixteenths of a beat, around the take |
+| 5 LENGTH | halves or doubles its loop, from 1/4 beat up to what it recorded |
+
 Knobs 1 to 4 work in SAMPLING. Rephrase starts stopped. The bottom row of the screen shows what each knob does, and the
 header shows REC while SAMPLING. Lengths are in beats, as a CDJ shows a loop. Each mode keeps its own layout: SAMPLING
 starts on A and performing on C.

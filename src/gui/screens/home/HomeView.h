@@ -236,14 +236,22 @@ enum class Layout : std::uint8_t
 inline constexpr int kLayouts = 3;
 inline constexpr const char* kLayoutNames[kLayouts] = {"A", "B", "C"};
 
-// A length in beats as a CDJ shows a loop's: the number alone, 1/4, 1/2, 1, 2, 4 and so on.
+// A length in beats as a CDJ shows a loop's: the number alone, 1/4, 1/2, 1, 2, 4 and so on, and to the sixteenth
+// between them: 3/4, 1 1/2.
 inline std::string beatsText(float beats)
 {
-    if (std::fabs(beats - 0.25f) < 1e-3f)
-        return "1/4";
-    if (std::fabs(beats - 0.5f) < 1e-3f)
-        return "1/2";
-    return std::to_string(std::lround(beats));
+    const long s = std::lround(beats * 16);
+    const long whole = s / 16;
+    long num = s % 16, den = 16;
+    while (num != 0 && num % 2 == 0)
+    {
+        num /= 2;
+        den /= 2;
+    }
+    if (num == 0)
+        return std::to_string(whole);
+    const std::string part = std::to_string(num) + "/" + std::to_string(den);
+    return whole == 0 ? part : std::to_string(whole) + " " + part;
 }
 // The width the timeline is drawn at in each layout (app/Home fills it at that width).
 inline constexpr int kLayoutWidth[kLayouts] = {470, 470, 702};

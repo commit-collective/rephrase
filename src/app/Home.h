@@ -9,7 +9,8 @@
 //                    off, cued again from its top on the master's next bar. Again before then: undone
 //   SHIFT + a pad    empty, in both modes: a retro take of the beats that just played. Holding a take, held for a second: delete
 //                    it. The DJS has no delete button of its own
-//   KNOBS 1 TO 4     in SAMPLING. Performing, the strip shows the selected take
+//   KNOBS 1 TO 4     in SAMPLING. Performing, knobs 1 to 5 are the selected take's LEVEL, PITCH, FILTER, START and
+//                    LENGTH (engine/TakeVoice.h), SHIFT + a turn resets one
 //   KNOB 1           INPUT: MASTER, then the deck the input follows, 1 to 4. Fires input.select for the MIDI mapping,
 //                    in MASTER with each new master. A touch on a deck's tile, or its lane in layout B, does the same
 //   KNOB 2           LENGTH: LOOP learns it from the deck's loop, else 1, 2, 4, 8, 16 or 32 beats. Turning it sets it
@@ -33,6 +34,7 @@
 #include "app/Modes.h"
 #include "app/TakeName.h"
 #include "app/Timeline.h"
+#include "engine/Takes.h"
 #include "gui/screens/home/HomeView.h"
 #include "hal/Controls.h"
 #include "surface/LampRules.h"
@@ -67,6 +69,7 @@ struct HomeSettings
     ModeLayouts layouts; // each mode's layout, A, B or C (gui::home::Layout)
     bool inputMonitor = false; // LINE IN in PHONES
     bool sampling = false;     // the mode, performing on the first run (app/Modes.h)
+    int pitchRange = 12;       // PITCH's reach, in semitones
     std::string takeName {kDefaultTakeName}; // the takes' names (app/TakeName.h)
 };
 
@@ -87,6 +90,7 @@ public:
     void setInputMonitor(bool on);
     void setTakeName(std::string pattern) { takeName_ = std::move(pattern); }
     void setTimelineSpan(int backBars, int aheadBars);
+    void setPitchRange(int semitones) { pitchRange_ = std::clamp(semitones, 1, 24); }
     // Whether a layout, the mode or the input monitor changed since the last call, for the settings to remember them.
     bool takeKeptChange() { return std::exchange(keptChanged_, false); }
     const ModeLayouts& layouts() const noexcept { return layouts_; }
@@ -126,6 +130,9 @@ private:
     std::array<double, 4> peakAt_ {}; // IN left, right, OUT left, right
     double lastFrameMs_ = -1;
     ModeLayouts layouts_;
+    std::array<engine::TakeControls, engine::kTakes> controls_ {}; // performing mode's knobs, each take's
+    int pitchRange_ = 12;
+    void setControls(int slot, const engine::TakeControls& c);
     int picked_ = 0; // the player picked with SELECT, 0 for MASTER
     AutoSelect autoSelect_; // input.select in MASTER
     bool shift_ = false, quit_ = false;

@@ -247,6 +247,38 @@ void armAndLoop()
     CHECK(b.events().empty()); // in line: no move
 }
 
+// Performing mode's knobs on a playing take: LENGTH shortens its round, START moves where it reads, LEVEL scales it,
+// all in the take's phase on the bars.
+void knobs()
+{
+    Bench b;
+    b.runUntil(10000 + 5 * 22050 + 300);
+    CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+    b.runUntil(10000 + 20 * 22050 + 2000); // cut from beat 8, cued and playing in the headphones
+    engine::TakeControls k;
+    k.lengthQuarters = 4; // one beat: the downbeat over and over
+    b.bank.setControls(0, k);
+    b.runUntil(10000 + 26 * 22050);
+    const auto at = [&](int beat) { return b.phonesL[static_cast<std::size_t>(10000 + beat * 22050)]; };
+    CHECK(near(at(24), 1.0f, 1e-3) && near(at(25), 1.0f, 1e-3));
+    k.start16 = 16; // from its second beat
+    b.bank.setControls(0, k);
+    b.runUntil(10000 + 30 * 22050);
+    CHECK(near(at(28), 0.5f, 1e-3) && near(at(29), 0.5f, 1e-3));
+    k = {};
+    k.levelDb = -6;
+    b.bank.setControls(0, k);
+    b.runUntil(10000 + 34 * 22050);
+    CHECK(near(at(32), engine::levelGain(-6), 1e-3) && near(at(33), 0.5f * engine::levelGain(-6), 1e-3));
+    // Past its bounds: kept to the take, all four beats from its last sixteenth, so its top comes 1/16 beat later
+    k.lengthQuarters = 64;
+    k.start16 = 500;
+    b.bank.setControls(0, k);
+    b.runUntil(10000 + 38 * 22050);
+    const auto top = static_cast<std::size_t>(10000 + 36 * 22050 + 4 * 22050 - std::llround(63 * 22050 / 16.0));
+    CHECK(near(b.phonesL[top], engine::levelGain(-6), 1e-3));
+}
+
 void cancel()
 {
     Bench b;
@@ -677,6 +709,7 @@ int main()
     ring();
     grid();
     armAndLoop();
+    knobs();
     cancel();
     waitsForTheDeck();
     offsetAndGrace();

@@ -50,6 +50,7 @@ struct TakeCommand
         Settings, // length, grid, offset
         Play,     // the transport: launches the takes on air on the master's next bar, or stops
         Stop,     // the transport: the takes on air silent
+        Controls, // slot, controls: performing mode's knobs
     };
     Kind kind = Kind::Grid;
     int slot = 0;
@@ -67,6 +68,7 @@ struct TakeCommand
     int lengthBeats = 4, gridBeats = 4;
     bool learnLength = true;
     double offsetMs = 0;
+    TakeControls controls; // Controls
 };
 
 struct TakesSnapshot

@@ -236,7 +236,8 @@ void deckTouch()
     }
     // Lengths in beats, the number alone
     CHECK(gui::home::beatsText(0.25f) == "1/4" && gui::home::beatsText(0.5f) == "1/2" && gui::home::beatsText(1) == "1" &&
-          gui::home::beatsText(32) == "32");
+          gui::home::beatsText(32) == "32" && gui::home::beatsText(0.75f) == "3/4" &&
+          gui::home::beatsText(1.5f) == "1 1/2" && gui::home::beatsText(2.0625f) == "2 1/16");
     // SAMPLING gives the input's lane more of the timeline than performing
     CHECK(gui::home::inputLaneShare(true) > gui::home::inputLaneShare(false));
     // The IN meter switches the input monitor in every layout, and OUT, beside it, does not

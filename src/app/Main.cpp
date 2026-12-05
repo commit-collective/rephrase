@@ -311,6 +311,7 @@ int run(hal::PlatformSettings settings)
                                                 homeSettings.sampling);
     }
     homeSettings.takeName = get(settings, "take_name", std::string {app::kDefaultTakeName});
+    homeSettings.pitchRange = static_cast<int>(getNumber(settings, "pitch_range", 12));
     homeSettings.timelineAheadBars =
         static_cast<int>(getNumber(settings, "timeline_ahead", homeSettings.timelineAheadBars));
     Home home(engine, link.get(), homeSettings);
@@ -398,6 +399,8 @@ int run(hal::PlatformSettings settings)
                 home.setInputMonitor(v == "1");
             else if (key == "take_name")
                 home.setTakeName(v);
+            else if (key == "pitch_range")
+                home.setPitchRange(std::atoi(v.c_str()));
             else if (key == "timeline_back" || key == "timeline_ahead")
                 home.setTimelineSpan(std::atoi(settingsPage.value("timeline_back").c_str()),
                                      std::atoi(settingsPage.value("timeline_ahead").c_str()));

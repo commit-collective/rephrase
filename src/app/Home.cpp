@@ -124,6 +124,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) :
     view_.layout = static_cast<gui::home::Layout>(layouts_.of(defaults.sampling));
     aheadBars_ = std::clamp(defaults.timelineAheadBars, 1, 16);
     view_.sampling = defaults.sampling;
+    setPitchRange(defaults.pitchRange);
     view_.inputMonitor = defaults.inputMonitor;
     engine_.setInputMonitor(view_.inputMonitor);
     sendSettings();
@@ -197,6 +198,7 @@ void Home::pad(int slot, double nowMs)
     {
         if (emptyPad(view_.sampling, shift_) == EmptyPad::Nothing)
             return;
+        controls_[static_cast<std::size_t>(slot)] = {}; // a new take starts with its knobs at rest
         c.buffer = buffer(slot);
         if (c.buffer == nullptr)
         {
@@ -223,8 +225,16 @@ void Home::pad(int slot, double nowMs)
 void Home::turn(int knob, int steps)
 {
     auto& t = view_.takes;
-    if (! view_.sampling)
-        return; // performing: the knobs are kept for the selected take's controls
+    if (! view_.sampling) // performing: the selected take's own controls (engine/TakeVoice.h)
+    {
+        const int slot = t.selected;
+        if (slot < 0 || slot >= engine::kTakes || t.cells[static_cast<std::size_t>(slot)].state != gui::home::TakeCell::State::Playing)
+            return;
+        const auto& cell = t.cells[static_cast<std::size_t>(slot)];
+        setControls(slot, engine::stepControl(controls_[static_cast<std::size_t>(slot)], knob, steps, shift_, cell.beats,
+                                              pitchRange_));
+        return;
+    }
     if (knob == 1)
     {
         selectInput(steps);
@@ -264,20 +274,31 @@ void Home::fillEncoders()
         if (t.selected < 0 || t.cells[static_cast<std::size_t>(t.selected)].state == gui::home::TakeCell::State::Empty)
             return;
         const auto& cell = t.cells[static_cast<std::size_t>(t.selected)];
+        const auto& k = controls_[static_cast<std::size_t>(t.selected)];
+        if (k.levelDb <= engine::TakeControls::kLevelOff)
+            std::snprintf(text, sizeof text, "OFF");
+        else
+            std::snprintf(text, sizeof text, k.levelDb == 0 ? "0 DB" : "%+d DB", k.levelDb);
+        e[0] = {"LEVEL", text, k.levelDb == 0};
+        std::snprintf(text, sizeof text, k.pitch == 0 ? "0 ST" : "%+d ST", k.pitch);
+        e[1] = {"PITCH", text, k.pitch == 0};
+        if (k.filter == 0)
+            std::snprintf(text, sizeof text, "FLAT");
+        else
+            std::snprintf(text, sizeof text, "%s %d", k.filter < 0 ? "LP" : "HP", std::abs(k.filter));
+        e[2] = {"FILTER", text, k.filter == 0};
+        e[3] = {"START", k.start16 == 0 ? std::string {"0"} : "+" + gui::home::beatsText(static_cast<float>(k.start16) / 16), k.start16 == 0};
+        e[4] = {"LENGTH", gui::home::beatsText(k.lengthQuarters == 0 ? static_cast<float>(cell.beats) : static_cast<float>(k.lengthQuarters) / 4),
+                k.lengthQuarters == 0};
         std::snprintf(text, sizeof text, "TAKE %d", t.selected + 1);
-        e[0] = {text, cell.name, false};
-        if (cell.beats > 0)
-            e[1] = {"LENGTH", gui::home::beatsText(static_cast<float>(cell.beats)), false};
+        e[5] = {text, cell.name, false};
         return;
     }
     if (picked_ == 0)
-    {
         std::snprintf(text, sizeof text, "MASTER"); // the header marks which deck
-    }
     else
         std::snprintf(text, sizeof text, "DECK %d", picked_);
     e[0] = {"INPUT", text, picked_ == 0};
-    // LOOP when the deck's loop sets it, and the length it falls back on without one
     // The length the next take gets, in beats: LOOP when the deck's loop sets it
     if (t.learnLength && t.loopBeats != 0)
         std::snprintf(text, sizeof text, "LOOP %s", gui::home::beatsText(static_cast<float>(t.loopBeats)).c_str());
@@ -599,6 +620,19 @@ void Home::touch(int x, int y)
         view_.takes.selected = take; // selected only: nothing is cued or switched
     else if (const int deck = gui::home::deckAt(view_.layout, view_.timeline, x, y); deck != 0)
         setInput(deck);
+}
+
+void Home::setControls(int slot, const engine::TakeControls& k)
+{
+    auto& stored = controls_[static_cast<std::size_t>(slot)];
+    if (k == stored)
+        return;
+    engine::TakeCommand c;
+    c.kind = engine::TakeCommand::Kind::Controls;
+    c.slot = slot;
+    c.controls = k;
+    if (engine_.send(c))
+        stored = k;
 }
 
 void Home::setTimelineSpan(int backBars, int aheadBars)

@@ -16,7 +16,7 @@
 //   KNOB 2           LENGTH: LOOP learns it from the deck's loop, else 1, 2, 4, 8, 16 or 32 beats. Turning it sets it
 //                    by hand, over the loop. Turned down past 1 beat, it learns again
 //   KNOB 3           GRID, the boundaries: every 1, 2, 4, 8 or 16 beats
-//   KNOB 4           where takes are cut, in ms (SHIFT: 10 ms a step), later when positive
+//   KNOB 4           where takes are cut, in ms, later when positive. SHIFT + turn puts a knob back
 //   PLAY             stopped: launch the takes on air from their top on the master's next bar (at once without its
 //                    beats), always synced, never MASTER. Playing: pause, the takes on air muted but running on.
 //                    Paused: unmute them at once, where they are then
@@ -141,6 +141,7 @@ private:
     int pitchRange_ = 12;
     void setControls(int slot, const engine::TakeControls& c);
     int picked_ = 0; // the player picked with SELECT, 0 for MASTER
+    int startGrid_ = 4, startOffsetMs_ = 0; // GRID and OFFSET as the settings start them: SHIFT + turn goes back
     AutoSelect autoSelect_; // input.select in MASTER
     bool shift_ = false, quit_ = false;
     std::array<double, 16> deleteHeld_ {}; // when SHIFT and each pad were pressed, -1 when not

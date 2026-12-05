@@ -118,6 +118,8 @@ Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) :
     t.lengthBeats = step(kLengths, defaults.lengthBeats, 0);
     t.gridBeats = step(kGrids, defaults.gridBeats, 0);
     t.offsetMs = std::clamp(defaults.offsetMs, -kMaxOffsetMs, kMaxOffsetMs);
+    startGrid_ = t.gridBeats;
+    startOffsetMs_ = t.offsetMs;
     backBars_ = std::clamp(defaults.timelineBackBars, 1, 16);
     layouts_.sampling = std::clamp(defaults.layouts.sampling, 0, gui::home::kLayouts - 1);
     layouts_.performing = std::clamp(defaults.layouts.performing, 0, gui::home::kLayouts - 1);
@@ -235,6 +237,20 @@ void Home::turn(int knob, int steps)
                                               pitchRange_));
         return;
     }
+    if (shift_) // SHIFT + turn puts a knob back: MASTER, the deck's loop, and GRID and OFFSET as they started
+    {
+        if (knob == 1)
+            setInput(0);
+        else if (knob == 2)
+            t.learnLength = true;
+        else if (knob == 3)
+            t.gridBeats = startGrid_;
+        else if (knob == 4)
+            t.offsetMs = startOffsetMs_;
+        if (knob >= 2 && knob <= 4)
+            sendSettings();
+        return;
+    }
     if (knob == 1)
     {
         selectInput(steps);
@@ -255,7 +271,7 @@ void Home::turn(int knob, int steps)
     else if (knob == 3)
         t.gridBeats = step(kGrids, t.gridBeats, steps);
     else if (knob == 4)
-        t.offsetMs = std::clamp(t.offsetMs + steps * (shift_ ? 10 : 1), -kMaxOffsetMs, kMaxOffsetMs);
+        t.offsetMs = std::clamp(t.offsetMs + steps, -kMaxOffsetMs, kMaxOffsetMs);
     else
         return;
     sendSettings();

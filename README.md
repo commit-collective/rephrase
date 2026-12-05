@@ -64,7 +64,10 @@ Pulling the stick brings the official software back.
 | knob 1 | INPUT: the deck that LINE IN follows, 1 to 4, or MASTER below deck 1. It also fires `input.select` for the MIDI mapping, in MASTER with each new master. Touching a deck's tile, or its lane in layout B, picks it the same way |
 | knob 2 | LENGTH. It starts as **LOOP**: a deck's loop of 2 to 32 beats sets it, else the length shown. Turning it sets 1, 2, 4, 8, 16 or 32 beats by hand, over the loop. Below 70 BPM, a 32-beat take is shortened to fit. Turned down past 1 beat, it is **LOOP** again |
 | knob 3 | GRID, the boundaries: every 1, 2, 4, 8 or 16 beats |
-| knob 4 | where takes are cut, in ms, later when positive (**SHIFT**: 10 ms a step). It makes up for the delay between the link and the audio |
+| knob 4 | where takes are cut, in ms, later when positive. It makes up for the delay between the link and the audio |
+
+**SHIFT** and a turn puts a SAMPLING knob back: INPUT to MASTER, LENGTH to **LOOP**, GRID and OFFSET to where the
+settings start them.
 
 Performing, knobs 1 to 5 shape the selected take, and each take keeps its own settings until it is cut again.
 **SHIFT** and a turn puts a knob back.

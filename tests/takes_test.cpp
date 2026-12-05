@@ -399,6 +399,15 @@ void halfDouble()
         i = b.bank.info(0);
         CHECK(! i.onMain && i.tempoScale == 1.0f && i.beats == 4);
         CHECK(near(i.rate, 160.0 / 120.0, 0.01));
+        // A knob turned in the old count, as it launched: moved to the new count, the same audio
+        engine::TakeControls k;
+        k.lengthQuarters = 8;  // 2 of its 8 beats at double
+        k.start16 = on ? 64 : 32; // from the take's middle
+        b.bank.setControls(0, k, on ? 8 : 4);
+        b.runUntil(static_cast<std::uint64_t>(b.deckZero + 50 * b.masterFpb));
+        i = b.bank.info(0);
+        CHECK(near(i.roundBeats, on ? 1.0 : 2.0, 1e-3));          // 1 beat of 4 at its own tempo: the same audio
+        CHECK(near(i.roundStart, 0.5, 1e-3));                     // from the take's middle, as meant
     }
 }
 

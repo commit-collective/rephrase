@@ -71,6 +71,7 @@ struct TakeCommand
     bool halfDouble = false; // TEMPO MATCH HALF/DOUBLE
     double offsetMs = 0;
     TakeControls controls; // Controls
+    int countBeats = 0;    // Controls: the take's beats they were set in, 0 for as it is counted now
 };
 
 struct TakesSnapshot

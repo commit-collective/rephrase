@@ -145,7 +145,9 @@ public:
     void clear(int slot) noexcept;      // any take: gone, a playing one after a fade
     // The knobs of performing mode, kept with the take until it is cut again (engine/TakeVoice.h). START and LENGTH
     // move with a short crossfade, the others are smoothed.
-    void setControls(int slot, const TakeControls& c) noexcept;
+    // `countBeats`: the take's beats the UI counted them in. Counted anew since (TEMPO MATCH), they are moved to the
+    // new count, so a knob turned as a take launches keeps the audio it meant. 0: as it is counted now.
+    void setControls(int slot, const TakeControls& c, int countBeats = 0) noexcept;
 
     // One period: [first, first + frames). The ring already holds these frames. Adds the takes to the outputs.
     void process(const CaptureRing& ring, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,

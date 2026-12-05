@@ -660,6 +660,7 @@ void Home::setControls(int slot, const engine::TakeControls& k)
     c.kind = engine::TakeCommand::Kind::Controls;
     c.slot = slot;
     c.controls = k;
+    c.countBeats = view_.takes.cells[static_cast<std::size_t>(slot)].beats; // the count they were turned in
     if (engine_.send(c))
         stored = k;
 }

@@ -437,11 +437,12 @@ void TakeBank::beginJump(Take& t) noexcept
     t.rebase = true;
 }
 
-void TakeBank::setControls(int slot, const TakeControls& c) noexcept
+void TakeBank::setControls(int slot, const TakeControls& given, int countBeats) noexcept
 {
     auto& t = takes_[index(slot)];
     if (t.state == TakeState::Empty)
         return;
+    const TakeControls c = countBeats > 0 ? rescaleControls(given, countBeats, t.beats) : given;
     t.controls = c;
     t.controls.levelDb = std::clamp(c.levelDb, TakeControls::kLevelOff, 6);
     t.controls.pitch = std::clamp(c.pitch, -24, 24);

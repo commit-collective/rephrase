@@ -694,6 +694,7 @@ void Home::readTakes(double nowMs)
         c.bpm = in.bpm;
         c.progress = in.progress;
         c.roundBeats = in.roundBeats;
+        c.roundStart = in.roundStart;
         c.waitBeats = in.waitBeats;
         c.launchBeats = in.launchBeats;
         // Where it was cut, on this clock, as the engine says: a retro take can be whole before a frame sees it record

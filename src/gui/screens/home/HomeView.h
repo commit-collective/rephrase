@@ -111,8 +111,9 @@ struct TakeCell
     bool tempoOff = false;  // the master's tempo is off the take's by more than kTempoOffPercent
     int beats = 0;
     float roundBeats = 0;   // playing: its round in beats, LENGTH included
+    float roundStart = 0;   // playing: where its round starts in the take, a share of it (START)
     float bpm = 0;
-    float progress = 0;     // recording: the share cut. Playing: where it plays
+    float progress = 0;     // recording: the share cut. Playing: where it plays in its round
     float waitBeats = 0;    // armed: beats until it starts
     float launchBeats = -1; // playing: beats until it launches from its top, -1 when it does not wait to
     std::string name;       // playing: its name (app/TakeName.h)

@@ -573,20 +573,50 @@ void playhead(DrawList& dl, const tk::Palette& p, const Axis& a, float top, floa
 }
 
 // A take's waveform over a box: each pixel the part of the round it plays there.
+// The part of a take its round plays, as shares of the whole take: from its START, as long as LENGTH says
+float roundShare(const TakeCell& c)
+{
+    return c.beats > 0 && c.roundBeats > 0 ? std::clamp(c.roundBeats / static_cast<float>(c.beats), 0.0f, 1.0f) : 1.0f;
+}
+float wrapShare(float x)
+{
+    x = std::fmod(x, 1.0f);
+    return x < 0 ? x + 1 : x;
+}
+
+// The take's rounds as it plays them, one after the other from `roundFrom`: each the part of the take its round reads
 void takeWave(DrawList& dl, const TakeCell& cell, const RectF& r, float roundFrom, float pixelsPerRound,
               std::uint32_t colour)
 {
     const float round = std::max(pixelsPerRound, 1.0f);
+    const float share = roundShare(cell);
     for (float x = r.x; x < r.x + r.w; x += 1)
     {
-        float at = std::fmod((x - roundFrom) / round, 1.0f);
-        if (at < 0)
-            at += 1;
+        const float at = wrapShare(cell.roundStart + wrapShare((x - roundFrom) / round) * share);
         const auto k = std::min(static_cast<std::size_t>(at * TakeCell::kOverview),
                                 static_cast<std::size_t>(TakeCell::kOverview - 1));
         const float h = std::max(cell.overview[k] * (r.h * 0.5f - 1), 0.5f);
         dl.fill({x, r.y + r.h * 0.5f - h, 1, 2 * h}, colour);
     }
+}
+
+// The whole take across `r`, the part its round plays in `colour` and the rest in `dim`
+void wholeWave(DrawList& dl, const TakeCell& cell, const RectF& r, std::uint32_t colour, std::uint32_t dim)
+{
+    const float share = roundShare(cell);
+    for (float x = r.x; x < r.x + r.w; x += 1)
+    {
+        const float at = (x - r.x) / std::max(r.w, 1.0f);
+        const auto k = std::min(static_cast<std::size_t>(at * TakeCell::kOverview),
+                                static_cast<std::size_t>(TakeCell::kOverview - 1));
+        const float h = std::max(cell.overview[k] * (r.h * 0.5f - 1), 0.5f);
+        dl.fill({x, r.y + r.h * 0.5f - h, 1, 2 * h}, wrapShare(at - cell.roundStart) < share ? colour : dim);
+    }
+}
+// Where the take plays now across the whole take of `r`: it runs through its round and goes back to its start
+float playheadX(const TakeCell& cell, const RectF& r)
+{
+    return r.x + r.w * wrapShare(cell.roundStart + std::clamp(cell.progress, 0.0f, 1.0f) * roundShare(cell));
 }
 
 // The takes' clips in `rows`, a row for each take by pad, stretched to fill it: green on air, cyan in the headphones,
@@ -804,9 +834,9 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
             dl.stroke(cell, c.pending && blinkFast ? (c.onMain ? p.cue : p.on) : colour,
                       static_cast<float>(tk::borderFocus));
             const RectF band {cell.x + 4, top + 8, cell.w - 8, bottom - top - 16};
-            takeWave(dl, c, band, band.x, band.w, withAlpha(colour, 0.8f));
+            wholeWave(dl, c, band, withAlpha(colour, 0.8f), withAlpha(colour, 0.25f));
             if (c.launchBeats < 0)
-                dl.fill({band.x + band.w * std::clamp(c.progress, 0.0f, 1.0f) - 1, band.y, 2, band.h}, p.text);
+                dl.fill({playheadX(c, band) - 1, band.y, 2, band.h}, p.text);
             if (c.launchBeats >= 0)
             {
                 std::snprintf(text, sizeof text, "LAUNCH IN %.1f", static_cast<double>(c.launchBeats));

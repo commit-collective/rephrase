@@ -678,6 +678,9 @@ TakeInfo TakeBank::info(int slot) const noexcept
             i.progress = static_cast<float>(
                 wrapped(clockAt(t, static_cast<double>(now_) + settings_.roundTripFrames), t.loop) / t.loop);
         i.roundBeats = t.framesPerBeat > 0 ? static_cast<float>(t.loop / t.framesPerBeat) : 0;
+        i.roundStart = t.beats > 0 && t.framesPerBeat > 0
+                           ? static_cast<float>(t.startAt / (t.beats * t.framesPerBeat))
+                           : 0;
         i.rate = static_cast<float>(t.rate);
         break;
     }

@@ -75,6 +75,7 @@ struct TakeInfo
     float progress = 0;   // recording: the share cut. Playing: where it plays in its round
     float roundBeats = 0; // playing: its round in beats, shorter than `beats` when LENGTH halved it
     float rate = 1;       // playing: how fast it is read to keep the master's tempo, 1 at its own
+    float roundStart = 0; // playing: where its round starts in the take, a share of it, moved with START
     float waitBeats = 0;  // armed: beats until it starts
 };
 

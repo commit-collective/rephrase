@@ -32,15 +32,17 @@ void SettingsScreen::build(DrawList& dl, const SettingsView& view, const UiConte
         }
         dl.text(kRowsLeft + 12, y + 15, Align::Left, TextStyleId::BodyStrong, focus ? p.text : p.muted, r.label);
         dl.text(kRowsLeft + 12, y + 33, Align::Left, TextStyleId::Caption, p.muted, r.description);
+        // The value centred on the row's height, with its note under it when it has one
+        const float middle = y + kRowH * 0.5f, valueY = r.atStart ? middle - 8 : middle;
         if (focus && view.editing) // being changed: the value lit, between marks
         {
-            dl.fill({kRowsRight - 250, y + 4, 244, 22}, p.accent);
-            dl.text(kRowsRight - 12, y + 15, Align::Right, TextStyleId::BodyStrong, p.bg, "< " + r.value + " >");
+            dl.fill({kRowsRight - 250, valueY - 11, 244, 22}, p.accent);
+            dl.text(kRowsRight - 12, valueY, Align::Right, TextStyleId::BodyStrong, p.bg, "< " + r.value + " >");
         }
         else
-            dl.text(kRowsRight - 12, y + 15, Align::Right, TextStyleId::BodyStrong, focus ? p.accent : p.text, r.value);
+            dl.text(kRowsRight - 12, valueY, Align::Right, TextStyleId::BodyStrong, focus ? p.accent : p.text, r.value);
         if (r.atStart)
-            dl.text(kRowsRight - 12, y + 33, Align::Right, TextStyleId::Caption, r.changed ? p.warn : p.muted,
+            dl.text(kRowsRight - 12, middle + 10, Align::Right, TextStyleId::Caption, r.changed ? p.warn : p.muted,
                     r.changed ? "AT THE NEXT START" : "TAKEN AT START");
     }
     // Where the list stands, when it is longer than the screen

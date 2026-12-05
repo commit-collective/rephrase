@@ -30,4 +30,26 @@ struct TakeFields
 };
 
 std::string takeName(std::string_view pattern, const TakeFields& f);
+
+// Where a take comes from, kept when its cut begins: the track and deck then, whatever the input follows by the end
+struct TakeSource
+{
+    std::string title; // empty when the track's title is not known
+    double tempo = 0;  // the deck's, for a take whose own is not known
+    int deck = 0, drive = 0;
+    std::uint32_t id = 0;
+};
+// The fields of a take's name: its source as kept, its own tempo when it has one, its beats and its number
+inline TakeFields takeFields(const TakeSource& s, double bpm, int beats, int n) noexcept
+{
+    TakeFields f;
+    f.title = s.title;
+    f.bpm = bpm > 0 ? bpm : s.tempo;
+    f.beats = beats;
+    f.n = n;
+    f.deck = s.deck;
+    f.id = s.id;
+    f.drive = s.drive;
+    return f;
+}
 } // namespace app

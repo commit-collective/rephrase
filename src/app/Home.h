@@ -172,6 +172,7 @@ private:
     std::array<double, 16> deleteHeld_ {}; // when SHIFT and each pad were pressed, -1 when not
     std::string takeName_;
     std::array<std::string, 16> names_ {}; // each take's, given when it is whole
+    std::array<TakeSource, 16> sources_ {}; // each take's track and deck when its cut began
     int takesCut_ = 0;
     std::vector<Action> actions_;
     std::function<void(const Action&)> sink_;

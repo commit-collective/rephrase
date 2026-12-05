@@ -643,6 +643,16 @@ void Home::event(const engine::TakeEvent& e)
             again_[static_cast<std::size_t>(e.slot)] = false;
         APP_LOG_INFO("takes", "TAKE %d %s (%.0f)", pad, eventName(e.kind), e.value);
         break;
+    case K::Started: // what the input deck plays now, kept for the take's name
+    {
+        const auto& link = view_.link;
+        if (e.slot >= 0 && e.slot < engine::kTakes)
+            sources_[static_cast<std::size_t>(e.slot)] = {
+                link.titleState == gui::home::LinkView::Title::Found ? link.title : std::string {}, link.tempo,
+                link.followed, link.trackSource, link.trackId};
+        APP_LOG_INFO("takes", "TAKE %d %s (%.0f)", pad, eventName(e.kind), e.value);
+        break;
+    }
     case K::Finished:
     {
         if (auto& again = again_[static_cast<std::size_t>(e.slot)]; again) // the new take took the old one's place
@@ -658,17 +668,10 @@ void Home::event(const engine::TakeEvent& e)
         APP_LOG_INFO("takes", "TAKE %d finished: %d beats at %.2f BPM", pad, static_cast<int>(e.value),
                      static_cast<double>(i.bpm));
         hitsToLog_[static_cast<std::size_t>(e.slot)] = true; // once the snapshot shows it whole
-        // Its name, from what the input deck plays now
-        const auto& link = view_.link;
-        app::TakeFields f;
-        f.title = link.titleState == gui::home::LinkView::Title::Found ? std::string_view {link.title} : std::string_view {};
-        f.bpm = i.bpm > 0 ? static_cast<double>(i.bpm) : link.tempo;
-        f.beats = static_cast<int>(e.value);
-        f.n = ++takesCut_;
-        f.deck = link.followed;
-        f.id = link.trackId;
-        f.drive = link.trackSource;
-        names_[static_cast<std::size_t>(e.slot)] = app::takeName(takeName_, f);
+        // Its name, from what the input deck played when its cut began
+        names_[static_cast<std::size_t>(e.slot)] =
+            takeName(takeName_, takeFields(sources_[static_cast<std::size_t>(e.slot)], static_cast<double>(i.bpm),
+                                           static_cast<int>(e.value), ++takesCut_));
         APP_LOG_INFO("takes", "TAKE %d named %s", pad, names_[static_cast<std::size_t>(e.slot)].c_str());
         break;
     }

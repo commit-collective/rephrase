@@ -105,11 +105,14 @@ Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) :
     view_.name = APP_DISPLAY_NAME;
     view_.version = APP_VERSION;
     auto& t = view_.takes;
-    t.lengthBeats = alongList(param(ParamId::Length).list, defaults.lengthBeats, 0);
-    t.gridBeats = setParam(ParamId::Grid, defaults.gridBeats, {});
-    t.offsetMs = setParam(ParamId::Offset, defaults.offsetMs, {});
     sampleRate_ = defaults.sampleRate > 0 ? defaults.sampleRate : 44100;
     halfDouble_ = defaults.halfDouble;
+    // The settings' values, set as any edit sets them. LENGTH starts on the deck's loop: set, then put back to LOOP,
+    // so take_length is its length without a loop. GRID and OFFSET start where a tap puts them back.
+    edit({ParamId::Length, kNextTakes, ParamEdit::Kind::Set, defaults.lengthBeats, false});
+    edit({ParamId::Length, kNextTakes, ParamEdit::Kind::Reset, 0, false});
+    edit({ParamId::Grid, kNextTakes, ParamEdit::Kind::Set, defaults.gridBeats, false});
+    edit({ParamId::Offset, kNextTakes, ParamEdit::Kind::Set, defaults.offsetMs, false});
     startGrid_ = t.gridBeats;
     startOffsetMs_ = t.offsetMs;
     backBars_ = std::clamp(defaults.timelineBackBars, 1, 16);

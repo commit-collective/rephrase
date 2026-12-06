@@ -213,6 +213,7 @@ struct Bench
         }
         else
             send(resend && g.anchor.barBeat == 1 ? resent(g) : g);
+        bank.startPeriod();
         bank.process(ring, at, periodFrames, ml.data(), mr.data(), pl.data(), pr.data());
         mainL.insert(mainL.end(), ml.begin(), ml.end());
         phonesL.insert(phonesL.end(), pl.begin(), pl.end());
@@ -456,6 +457,26 @@ void offsetAndGrace()
     // Cut 100 frames late: the downbeat's click is 100 frames before the end of the round.
     const float* t = b.bank.frames(0);
     CHECK(near(t[2 * (4 * 22050 - 100)], 1.0f) && t[0] == 0.0f);
+}
+
+// The takes share one copying budget a period: two retro takes asked in one period, then the period played, copy no
+// more than it between them, command and processing together. They are whole a few periods later.
+void copyBudget()
+{
+    Bench b;
+    b.runUntil(10000 + 9 * 22050 + 500);
+    std::vector<float> second(2 * 44100 * 20);
+    b.bank.startPeriod();
+    CHECK(b.bank.retro(0, b.take.data(), 44100 * 20, b.ring) && b.bank.retro(1, second.data(), 44100 * 20, b.ring));
+    std::vector<float> l(256), r(256);
+    b.bank.process(b.ring, b.at, 256, l.data(), r.data(), l.data(), r.data());
+    const auto copied = [&](int slot) {
+        const auto i = b.bank.info(slot);
+        return static_cast<double>(i.progress) * 4 * 22050;
+    };
+    CHECK(copied(0) + copied(1) <= engine::kCopyFramesPerPeriod + 1);
+    b.runUntil(b.at + 20 * 256);
+    CHECK(b.bank.info(0).state == engine::TakeState::Playing && b.bank.info(1).state == engine::TakeState::Playing);
 }
 
 void retro()
@@ -1039,6 +1060,7 @@ void followsTheBar()
 int main()
 {
     transportCorners();
+    copyBudget();
     eventsAfterTheSnapshot();
     ring();
     grid();

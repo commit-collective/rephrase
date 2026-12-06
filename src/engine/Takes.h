@@ -42,7 +42,7 @@ inline constexpr int kRampFrames = 256;   // a take fading in or out of an outpu
 inline constexpr int kLaunchFadeFrames = 32; // a take starting from silence on its bar: no click, the hit kept
 inline constexpr int kJumpFrames = 256;   // the crossfade when a take moves back in line
 inline constexpr int kDriftFrames = 220;  // 5 ms: a take further from the deck's bar than this is moved
-inline constexpr int kChunkFrames = 16384; // the most a take copies from the ring in one period
+inline constexpr int kCopyFramesPerPeriod = 16384; // the most the takes copy from the ring in one period, all together
 
 enum class TakeState : std::uint8_t
 {
@@ -174,6 +174,8 @@ public:
     void process(const CaptureRing& ring, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
                  float* phonesR) noexcept;
 
+    // Once at the top of each audio period, before its commands: the takes' copying budget starts again
+    void startPeriod() noexcept { copyLeft_ = kCopyFramesPerPeriod; }
     TakeInfo info(int slot) const noexcept;
     bool popEvent(TakeEvent& out) noexcept;
 
@@ -283,5 +285,6 @@ private:
     std::array<Take, kTakes> takes_ {};
     std::array<TakeEvent, 64> events_ {};
     std::size_t eventHead_ = 0, eventTail_ = 0;
+    int copyLeft_ = kCopyFramesPerPeriod; // what the takes may still copy this period
 };
 } // namespace engine

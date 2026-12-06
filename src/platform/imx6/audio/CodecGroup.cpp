@@ -2,6 +2,7 @@
 #include "platform/imx6/audio/CodecGroup.h"
 
 #include "base/os/Time.h"
+#include "base/rt/RealtimeContract.h"
 #include "base/threads/Spawn.h"
 #include "platform/imx6/audio/AnalogLoop.h"
 #include "platform/imx6/audio/Output2.h"
@@ -491,7 +492,10 @@ void CodecGroup::run() noexcept
             std::fill(out, out + frames, 0.0f);
         }
         const std::int64_t begin = base::os::monotonicNs();
-        callback_->process(buffers_.io(index, wake));
+        {
+            const base::rt::ScopedRealtimeThread realtime; // the debug builds' allocation checks
+            callback_->process(buffers_.io(index, wake));
+        }
         const std::int64_t spent = base::os::monotonicNs() - begin;
         raisePeak(mainPeak_, peakOf(buffers_.output(0), buffers_.output(1), frames, options_.mainGain));
         if (options_.djs)

@@ -426,7 +426,11 @@ void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept
         push(TakeEvent::Kind::Lost, slot);
         return;
     }
-    const auto n = static_cast<std::size_t>(std::min<std::uint64_t>(end - from, kChunkFrames));
+    const auto n = static_cast<std::size_t>(
+        std::min<std::uint64_t>(end - from, static_cast<std::uint64_t>(std::max(copyLeft_, 0))));
+    if (n == 0) // the period's budget is spent: the rest next period
+        return;
+    copyLeft_ -= static_cast<int>(n);
     ring.read(from, n, t.buffer + 2 * static_cast<std::size_t>(t.copied));
     t.copied += static_cast<std::uint32_t>(n);
     if (t.copied < total)

@@ -177,6 +177,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
         if (outputs_[k] >= 0 && outputs_[k] < static_cast<int>(io.outputs.size()))
             out[k] = io.outputs[static_cast<std::size_t>(outputs_[k])];
 
+    bank_.startPeriod();
     for (TakeCommand c; commands_.pop(c);)
         command(c, first);
     // The takes' PHONES go through the alignment with the monitor, in parts the scratch buffers hold. MAIN's copy for

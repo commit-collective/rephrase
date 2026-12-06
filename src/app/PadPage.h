@@ -1,11 +1,11 @@
-// The pads' page: which take slot each of the 16 pads plays, and so which recorded take (its id). Everything that goes
-// from a pad to a take, or back, goes through it: the panel's pads, the screen's, their lamps and the timeline's rows.
+// The pads' page: which take slot each of the 16 pads plays, and so which recorded take (the slot's TakeInfo::id).
+// Everything that goes from a pad to a take, or back, goes through it: the panel's pads, the screen's, their lamps
+// and the timeline's rows.
 // One page of 16 for now, pad n on slot n. Plain code, tested on the host (tests/home_commands_test.cpp).
 #pragma once
 
-#include "engine/TakesSnapshot.h"
+#include "engine/Scheduler.h"
 
-#include <cstdint>
 
 namespace app
 {
@@ -25,12 +25,6 @@ public:
     {
         const int pad = slot - page_ * kPadsPerPage;
         return pad >= 0 && pad < kPadsPerPage ? pad : -1;
-    }
-    // The recorded take on a pad, 0 for none
-    std::uint32_t takeOf(int pad, const engine::TakesSnapshot& s) const noexcept
-    {
-        const int slot = slotOf(pad);
-        return slot < 0 ? 0 : s.takes[static_cast<std::size_t>(slot)].id;
     }
 
 private:

@@ -123,10 +123,11 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
     v.rowCount = 0;
     if (in.takes == nullptr)
         return;
-    std::vector<int> shown;
-    for (int i = 0; i < 16; ++i)
-        if (in.takes->cells[static_cast<std::size_t>(i)].state != TakeCell::State::Empty)
-            shown.push_back(i);
+    std::vector<int> shown; // pads
+    for (int pad = 0; pad < kPadsPerPage; ++pad)
+        if (const int slot = in.page.slotOf(pad);
+            slot >= 0 && in.takes->cells[static_cast<std::size_t>(slot)].state != TakeCell::State::Empty)
+            shown.push_back(pad);
     v.rowCount = static_cast<int>(shown.size());
 
     const auto toBeats = [&](double ms) { return static_cast<float>((ms - in.nowMs) / beatMs); };
@@ -139,11 +140,11 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
     using K = Clip::Kind;
     for (std::size_t row = 0; row < shown.size(); ++row)
     {
-        const int i = shown[row];
-        const auto& c = in.takes->cells[static_cast<std::size_t>(i)];
-        const auto& cut = in.cuts[static_cast<std::size_t>(i)];
+        const int pad = shown[row], slot = in.page.slotOf(pad);
+        const auto& c = in.takes->cells[static_cast<std::size_t>(slot)];
+        const auto& cut = in.cuts[static_cast<std::size_t>(slot)];
         Clip base;
-        base.pad = i + 1;
+        base.pad = pad + 1;
         base.row = static_cast<int>(row);
         base.onMain = c.onMain;
         const float length = static_cast<float>(c.beats > 0 ? c.beats : in.takes->lengthBeats);

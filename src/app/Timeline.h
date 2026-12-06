@@ -2,6 +2,7 @@
 // the past, and the takes as clips. Plain code with the time passed in, tested on the host (tests/timeline_test.cpp).
 #pragma once
 
+#include "app/PadPage.h"
 #include "engine/Scheduler.h"
 #include "gui/screens/home/HomeView.h"
 #include "link/Analysis.h"
@@ -64,7 +65,8 @@ struct TimelineInput
     std::array<DeckClock, 4> decks {};
     int backBars = 4, aheadBars = 4;
     const PeakHistory* history = nullptr;
-    const gui::home::TakesView* takes = nullptr;
+    const gui::home::TakesView* takes = nullptr; // by slot
+    PadPage page;                                // the pads' slots: a row for each pad, as the touch finds it
     gui::home::TransportView transport;
     std::array<CutMarks, 16> cuts {};
     CutMarks retro;                         // what a retro take would take now, -1 when none would be

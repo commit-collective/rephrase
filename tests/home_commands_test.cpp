@@ -62,8 +62,7 @@ void pads()
 {
     using app::PadAct;
     using S = engine::TakeState;
-    engine::TakesSnapshot snap;
-    auto& t = snap.takes[3];
+    engine::TakeInfo t; // as the snapshot shows it
     CHECK(app::padAct(t, false, false, false) == PadAct::Nothing); // performing: an empty pad does nothing
     CHECK(app::padAct(t, true, false, false) == PadAct::Record);
     CHECK(app::padAct(t, false, true, false) == PadAct::Retro);
@@ -83,10 +82,7 @@ void page()
 {
     app::PadPage p;
     CHECK(p.slotOf(0) == 0 && p.slotOf(15) == 15 && p.slotOf(16) == -1 && p.slotOf(-1) == -1);
-    CHECK(p.padOf(7) == 7);
-    engine::TakesSnapshot snap;
-    snap.takes[7].id = 42;
-    CHECK(p.takeOf(7, snap) == 42 && p.takeOf(8, snap) == 0);
+    CHECK(p.padOf(7) == 7 && p.padOf(16) == -1);
 }
 } // namespace
 

@@ -1001,6 +1001,7 @@ void Home::frame(double nowMs)
     in.master = {masterBeats_.valid, masterBeats_.beatMs, masterBeats_.barBeat, masterBeats_.bpm};
     clockTempo_.update(masterBeats_.valid, masterBeats_.bpm); // the scheduler's rule, from the master it is sent
     in.clockBpm = clockTempo_.bpm();
+    in.page = page_;
     in.decks = deckClocks_;
     in.widthPx = gui::home::kLayoutWidth[static_cast<std::size_t>(view_.layout)];
     in.backBars = zoomedBars(backBars_, zoom_);

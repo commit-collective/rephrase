@@ -15,6 +15,9 @@ ${CXX:-c++} $flags tests/scheduler_test.cpp src/engine/BeatGrid.cpp src/engine/S
 ${CXX:-c++} $flags tests/system_meter_test.cpp src/app/SystemMeter.cpp -o "$out/system_meter_test"
 ${CXX:-c++} $flags tests/net_test.cpp src/link/NetSetup.cpp -o "$out/net_test"
 ${CXX:-c++} $flags tests/midi_map_test.cpp src/midi/MidiMap.cpp -o "$out/midi_map_test"
+${CXX:-c++} $flags tests/file_writer_test.cpp src/app/FileWriter.cpp src/app/SettingsList.cpp src/app/TakeName.cpp \
+    src/base/threads/Spawn.cpp src/base/threads/ThreadMap.cpp src/base/os/linux/Thread.cpp \
+    src/base/os/posix/Memory.cpp -o "$out/file_writer_test"
 ${CXX:-c++} $flags tests/home_commands_test.cpp -o "$out/home_commands_test"
 ${CXX:-c++} $flags tests/timeline_test.cpp src/app/Timeline.cpp src/link/Analysis.cpp -o "$out/timeline_test"
 ${CXX:-c++} $flags tests/take_name_test.cpp src/app/TakeName.cpp -o "$out/take_name_test"
@@ -44,3 +47,4 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/take_voice_test"
 "$out/params_test"
 "$out/settings_list_test"
+"$out/file_writer_test"

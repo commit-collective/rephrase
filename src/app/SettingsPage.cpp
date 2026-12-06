@@ -107,22 +107,25 @@ void SettingsPage::frame(double nowMs)
     }
     if (dirtySinceMs_ >= 0 && nowMs - dirtySinceMs_ >= kSaveMs)
         save();
-    noteResults();
+    (void) noteResults();
 }
 
-void SettingsPage::flush()
+std::string SettingsPage::flush()
 {
     if (dirtySinceMs_ >= 0)
         save();
     writer_.flush();
-    noteResults();
+    return noteResults();
 }
 
 // What became of the writes: the page says when one failed
-void SettingsPage::noteResults()
+std::string SettingsPage::noteResults()
 {
+    std::string failed;
     for (FileWriter::Result r; writer_.popResult(r);)
     {
+        if (! r.ok && failed.empty())
+            failed = r.path + ": " + r.error;
         if (r.path != file_) // another file: only a failure is said, in the log
         {
             if (! r.ok)
@@ -140,6 +143,7 @@ void SettingsPage::noteResults()
             APP_LOG_WARN("app", "SETTINGS not saved to %s: %s", file_.c_str(), r.error.c_str());
         }
     }
+    return failed;
 }
 
 void SettingsPage::set(const std::string& key, const std::string& value)

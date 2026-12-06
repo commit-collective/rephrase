@@ -454,7 +454,8 @@ int run(hal::PlatformSettings settings)
         {
             const auto persist = [&]() -> base::Result<void>
             {
-                settingsPage.flush();
+                if (const auto failed = settingsPage.flush(); ! failed.empty())
+                    return base::Result<void>::failure("Settings not saved", failed);
                 platform.storage().syncAll(); // the app keeps nothing but the log, the settings and the touch calibration
                 return {};
             };
@@ -613,7 +614,8 @@ int run(hal::PlatformSettings settings)
         strip->stop();
     if (auto* panel = platform.panel())
         panel->stop();
-    settingsPage.flush();
+    if (const auto failed = settingsPage.flush(); ! failed.empty())
+        APP_LOG_WARN("app", "STOP with a file not written: %s", failed.c_str());
     gui.close(); // the renderer before its surface
     surface.reset();
     if (auto* display = platform.display())

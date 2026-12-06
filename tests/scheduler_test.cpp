@@ -30,7 +30,7 @@ engine::Grid bars(std::int64_t packetNs = 1)
 void withoutBars()
 {
     engine::Scheduler s;
-    CHECK(! s.hasBars() && s.bpm() == engine::Scheduler::kStartBpm);
+    CHECK(! s.hasBars() && s.bpm() == engine::ClockTempo::kStartBpm);
     s.requestLaunch(3, 5000);
     CHECK(s.launching(3) && ! s.launching(4) && ! s.stopping(3));
     CHECK(s.launchAt(3, 6000) == 5000); // at once: no bar to wait for
@@ -70,6 +70,13 @@ void newMaster()
 // The tempo stays when the source stops: what the timeline scales by
 void keptTempo()
 {
+    engine::ClockTempo t;
+    t.update(false, 140);
+    CHECK(t.bpm() == engine::ClockTempo::kStartBpm);
+    t.update(true, 140);
+    t.update(false, 0);
+    CHECK(t.bpm() == 140);
+
     engine::Scheduler s;
     auto g = bars();
     g.framesPerBeat = 44100 * 60.0 / 125;

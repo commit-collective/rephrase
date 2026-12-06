@@ -996,7 +996,8 @@ void Home::frame(double nowMs)
     TimelineInput in;
     in.nowMs = nowMs;
     in.master = {masterBeats_.valid, masterBeats_.beatMs, masterBeats_.barBeat, masterBeats_.bpm};
-    in.clockBpm = engine_.takes().clockBpm;
+    clockTempo_.update(masterBeats_.valid, masterBeats_.bpm); // the scheduler's rule, from the master it is sent
+    in.clockBpm = clockTempo_.bpm();
     in.decks = deckClocks_;
     in.widthPx = gui::home::kLayoutWidth[static_cast<std::size_t>(view_.layout)];
     in.backBars = zoomedBars(backBars_, zoom_);

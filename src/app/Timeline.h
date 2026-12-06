@@ -60,7 +60,7 @@ struct TimelineInput
     const PeakHistory* output = nullptr; // what Rephrase played on MAIN
     int widthPx = gui::home::kTimelinePx;
     MasterClock master;
-    double clockBpm = engine::Scheduler::kStartBpm; // the project clock's tempo, the launches': the scale without the master
+    double clockBpm = engine::ClockTempo::kStartBpm; // the project clock's tempo, the launches': the scale without the master
     std::array<DeckClock, 4> decks {};
     int backBars = 4, aheadBars = 4;
     const PeakHistory* history = nullptr;

@@ -174,6 +174,7 @@ private:
     AutoSelect autoSelect_; // input.select in MASTER
     bool shift_ = false, quit_ = false;
     PadPage page_; // the pads' slots
+    engine::ClockTempo clockTempo_; // the timeline's scale without the master
     std::array<double, 16> deleteHeld_ {}; // when SHIFT and each pad were pressed, -1 when not
     std::string takeName_;
     std::array<std::string, 16> names_ {}; // each take's, given when it is whole

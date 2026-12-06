@@ -8,8 +8,7 @@ namespace engine
 void Scheduler::setClock(const Grid& g) noexcept
 {
     clock_ = g;
-    if (g.valid && g.framesPerBeat > 0)
-        bpm_ = rate_ * 60.0 / g.framesPerBeat;
+    tempo_.update(g.valid && g.framesPerBeat > 0, g.framesPerBeat > 0 ? rate_ * 60.0 / g.framesPerBeat : 0);
 }
 
 double Scheduler::nextBar(double frame, std::int64_t packetNs) const noexcept

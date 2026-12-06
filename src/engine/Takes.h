@@ -141,8 +141,6 @@ public:
     void setMasterGrid(const Grid& g) noexcept;
     // Beats until the first take waiting to start starts, -1 when none waits.
     float startBeats() const noexcept;
-    // The project clock's tempo: the master's, the last it had, or the start tempo
-    double clockBpm() const noexcept { return scheduler_.bpm(); }
 
     // Arms an empty slot, or a new take of a playing one in another buffer: the old one plays until the new one is
     // whole. `buffer` holds 2 * capacity floats. `now` is the frame the pad was hit at.

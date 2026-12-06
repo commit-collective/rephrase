@@ -1,10 +1,10 @@
 // The project clock and the quantized launches and stops that fall on its bars. Plain code, run by the audio thread
 // with the frames passed in, tested on the host (tests/scheduler_test.cpp).
 //
-// The clock's source is the master deck's beats on Pro DJ Link for now. Its tempo is the source's, kept when the
-// source stops, and kStartBpm until a source first gives one. Without the source's beats there are no bars: a launch
-// or a stop falls at once. The timeline reads the same clock (TakesSnapshot), so what it draws and when a take
-// launches agree.
+// The clock's source is the master deck's beats on Pro DJ Link for now. Its tempo follows ClockTempo's rule. Without
+// the source's beats there are no bars: a launch or a stop falls at once. The timeline keeps its scale by the same
+// rule from the same source (app/Home), with or without the audio running, so what it draws and when a take launches
+// agree.
 //
 // A request belongs to a pad's slot, not to a take: a pad's new take that replaces its old one keeps what the old one
 // was asked to do.
@@ -19,17 +19,31 @@ namespace engine
 {
 inline constexpr int kTakes = 16; // the pads' slots
 
+// The project clock's tempo: its source's, kept when the source stops, and kStartBpm until a source first gives one
+class ClockTempo
+{
+public:
+    static constexpr double kStartBpm = 120;
+    void update(bool valid, double bpm) noexcept
+    {
+        if (valid && bpm > 0)
+            bpm_ = bpm;
+    }
+    double bpm() const noexcept { return bpm_; }
+
+private:
+    double bpm_ = kStartBpm;
+};
+
 class Scheduler
 {
 public:
-    static constexpr double kStartBpm = 120; // the clock's tempo until a source gives one
-
     void setRate(double rate) noexcept { rate_ = rate; }
     // The source's beats
     void setClock(const Grid& g) noexcept;
     const Grid& clock() const noexcept { return clock_; }
     bool hasBars() const noexcept { return clock_.valid; }
-    double bpm() const noexcept { return bpm_; }
+    double bpm() const noexcept { return tempo_.bpm(); }
 
     // Asked at the output frame `from`: on the clock's first bar at or after it
     void requestLaunch(int slot, double from) noexcept { launch_[index(slot)] = {true, from, clock_.packetNs}; }
@@ -60,7 +74,7 @@ private:
     std::int64_t due(Request& r, std::uint64_t base) const noexcept;
 
     Grid clock_;
-    double bpm_ = kStartBpm;
+    ClockTempo tempo_;
     double rate_ = 44100.0;
     std::array<Request, kTakes> launch_ {}, stop_ {};
 };

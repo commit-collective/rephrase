@@ -296,6 +296,7 @@ private:
     std::array<TakeEvent, 64> events_ {};
     std::size_t eventHead_ = 0, eventTail_ = 0;
     int copyLeft_ = kCopyFramesPerPeriod; // what the takes may still copy this period
+    int copyShare_ = kCopyFramesPerPeriod; // what each job may copy of it
     std::uint32_t lastId_ = 0;            // the last recorded take's id
 };
 } // namespace engine

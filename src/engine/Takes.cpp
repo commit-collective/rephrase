@@ -388,8 +388,8 @@ bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, cons
     scheduler_.cancelStop(slot);
     t.buffer = buffer;
     t.capacity = capacityFrames;
-    begin(t, slot, r.start, r.startFrame, r.beats);
-    copy(t, slot, ring);
+    begin(t, slot, r.start, r.startFrame, r.beats); // copied in the period, with the other jobs
+    (void) ring;
     return true;
 }
 
@@ -406,8 +406,8 @@ void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept
         push(TakeEvent::Kind::Lost, slot);
         return;
     }
-    const auto n = static_cast<std::size_t>(
-        std::min<std::uint64_t>(end - from, static_cast<std::uint64_t>(std::max(copyLeft_, 0))));
+    const auto n = static_cast<std::size_t>(std::min<std::uint64_t>(
+        end - from, static_cast<std::uint64_t>(std::max(std::min(copyLeft_, copyShare_), 0))));
     if (n == 0) // the period's budget is spent: the rest next period
         return;
     copyLeft_ -= static_cast<int>(n);
@@ -739,6 +739,15 @@ void TakeBank::process(const CaptureRing& ring, std::uint64_t first, int frames,
 {
     const std::uint64_t end = first + static_cast<std::uint64_t>(std::max(frames, 0));
     now_ = end;
+    // The period's copying, shared by every job that may copy in it: each one moves on every period, so none waits
+    // behind another until the ring lets its oldest frames go
+    int jobs = 0;
+    for (std::size_t i = 0; i < takes_.size(); ++i)
+    {
+        const auto& job = takes_[i].state == TakeState::Playing ? next_[i] : takes_[i];
+        jobs += job.state == TakeState::Armed || job.state == TakeState::Recording ? 1 : 0;
+    }
+    copyShare_ = copyLeft_ / std::max(jobs, 1);
     for (std::size_t i = 0; i < takes_.size(); ++i)
     {
         auto& t = takes_[i];

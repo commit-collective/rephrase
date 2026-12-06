@@ -482,6 +482,27 @@ void copyBudget()
     CHECK(b.bank.info(2).id == 0);
 }
 
+// Two long retro takes asked on the same bar, near the end of what the ring holds: they share each period's copying,
+// so the second never waits until its oldest frames are gone
+void sharedBudget()
+{
+    Bench b;
+    b.ring.attach(b.storage.data(), 44100 * 17);
+    engine::TakeSettings s;
+    s.lengthBeats = 32;
+    s.learnLength = false;
+    b.bank.setSettings(s);
+    b.runUntil(10000 + static_cast<std::uint64_t>(37.9 * 22050)); // 32 beats that ended on beat 36, a few periods from going
+    std::vector<float> second(2 * 44100 * 20);
+    b.events();
+    b.bank.startPeriod();
+    CHECK(b.bank.retro(0, b.take.data(), 44100 * 20, b.ring) && b.bank.retro(1, second.data(), 44100 * 20, b.ring));
+    b.runUntil(b.at + 120 * 256);
+    for (const auto& e : b.events())
+        CHECK(e.kind != engine::TakeEvent::Kind::Lost);
+    CHECK(b.bank.info(0).state == engine::TakeState::Playing && b.bank.info(1).state == engine::TakeState::Playing);
+}
+
 void retro()
 {
     Bench quiet; // no beats from the deck
@@ -1064,6 +1085,7 @@ int main()
 {
     transportCorners();
     copyBudget();
+    sharedBudget();
     eventsAfterTheSnapshot();
     ring();
     grid();

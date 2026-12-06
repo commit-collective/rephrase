@@ -96,10 +96,6 @@ inline Box bigPadBox(const Box& r, int i) noexcept
 }
 inline constexpr float kMiniLeft = 540, kMiniTop = 288, kMiniGap = 4, kMiniH = 32;
 inline constexpr float kMiniW = (760 - kMiniLeft - 3 * kMiniGap) / 4;
-// The line over the miniature pads: TAKES at its left, the hint or the coming take's state at its right. TAKES gives
-// way when they would meet.
-inline constexpr float kTakesLineY = 272; // its text's middle
-inline constexpr float kTakesLineLeft = kMiniLeft, kTakesLineRight = 760;
 inline Box miniPadBox(int i) noexcept
 {
     return {kMiniLeft + static_cast<float>(i % 4) * (kMiniW + kMiniGap),

@@ -100,8 +100,20 @@ std::string settingValue(const SettingDef& def, const std::string* given, std::s
         return std::to_string(std::clamp(static_cast<int>(std::lround(std::clamp(v, -1e9, 1e9))), def.min, def.max));
     }
     case K::Choice:
-        return std::find(def.choices.begin(), def.choices.end(), *given) != def.choices.end() ? *given
-                                                                                            : settingFallback(def, unit);
+    {
+        if (std::find(def.choices.begin(), def.choices.end(), *given) != def.choices.end())
+            return *given;
+        // A number written another way, 128.0 for 128, as a number setting reads it
+        double v = 0;
+        const auto r = std::from_chars(given->data(), given->data() + given->size(), v);
+        if (r.ec == std::errc {} && r.ptr == given->data() + given->size() && std::isfinite(v))
+        {
+            const auto n = std::to_string(std::lround(std::clamp(v, -1e9, 1e9)));
+            if (std::find(def.choices.begin(), def.choices.end(), n) != def.choices.end())
+                return n;
+        }
+        return settingFallback(def, unit);
+    }
     case K::Text: return *given;
     }
     return settingFallback(def, unit);

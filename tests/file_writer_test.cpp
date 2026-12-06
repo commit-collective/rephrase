@@ -4,6 +4,7 @@
 
 #include <cstdio>
 #include <string>
+#include <sys/stat.h>
 #include <unistd.h>
 
 // The unit's FPU switch (base/os/posix/Fpu.cpp is ARM's): nothing to switch for a file thread on the host
@@ -43,22 +44,34 @@ void writes()
     app::FileWriter w(map);
     w.replace(path, "# kept\na=1\n");
     w.edit(path, {{"a", "2"}, {"b", "3"}});
-    w.flush();
+    CHECK(w.flush().empty());
     CHECK(read(path) == "# kept\na=2\nb=3\n");
     app::FileWriter::Result r;
     CHECK(w.popResult(r) && r.ok && w.popResult(r) && r.ok && ! w.popResult(r));
     (void) ::unlink(path.c_str());
 }
 
-// A write that cannot be made says so: a quit or a standby hears of it
+// A write that cannot be made says so, and keeps saying so after the UI has read it: a later quit or standby writes
+// it again and hears of it until it is written
 void failure()
 {
+    const std::string folder = "build/host-tests/later-folder", path = folder + "/x.conf";
+    (void) ::unlink(path.c_str());
+    (void) ::rmdir(folder.c_str());
     base::threads::ThreadMap map;
     app::FileWriter w(map);
-    w.replace("build/host-tests/no-such-folder/x.conf", "a=1\n");
-    w.flush();
+    w.replace(path, "a=1\n");
+    CHECK(! w.flush().empty());
     app::FileWriter::Result r;
-    CHECK(w.popResult(r) && ! r.ok && ! r.error.empty());
+    while (w.popResult(r)) // the frame loop takes the result
+        CHECK(! r.ok && ! r.error.empty());
+    CHECK(w.flush().find(path) == 0); // still not written
+    CHECK(::mkdir(folder.c_str(), 0755) == 0);
+    CHECK(w.flush().empty());          // written on the retry
+    CHECK(read(path) == "a=1\n");
+    CHECK(w.flush().empty());
+    (void) ::unlink(path.c_str());
+    (void) ::rmdir(folder.c_str());
 }
 } // namespace
 

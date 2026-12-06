@@ -3,6 +3,7 @@
 #include "app/SettingsList.h"
 #include "base/threads/Spawn.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
@@ -52,9 +53,9 @@ FileWriter::Result writeWhole(const std::string& path, const std::string& text)
 }
 } // namespace
 
-FileWriter::Result FileWriter::perform(Job& job)
+FileWriter::Result FileWriter::perform(const Job& job)
 {
-    std::string text = std::move(job.text);
+    std::string text = job.text;
     if (! job.whole && ! readAll(job.path, text))
         return {job.path, false, "the file could not be read"};
     for (const auto& [key, value] : job.keys)
@@ -103,7 +104,7 @@ void FileWriter::push(Job job)
     if (threaded_)
         wake_.notify_one();
     else
-        flush();
+        (void) flush();
 }
 
 bool FileWriter::popResult(Result& out)
@@ -116,11 +117,28 @@ bool FileWriter::popResult(Result& out)
     return true;
 }
 
-void FileWriter::flush()
+void FileWriter::finish(const Job& job, Result r)
 {
+    if (r.ok)
+        failed_.erase(job.path);
+    else
+        failed_[job.path] = {job, r.error};
+    results_.push_back(std::move(r));
+}
+
+// A failed write goes again unless a newer one of that file waits
+void FileWriter::retryFailed()
+{
+    for (const auto& [path, f] : failed_)
+        if (std::none_of(jobs_.begin(), jobs_.end(), [&](const Job& j) { return j.path == path; }))
+            jobs_.push_back(f.first);
+}
+
+std::string FileWriter::flush()
+{
+    std::unique_lock lock(mutex_);
+    retryFailed();
     if (! threaded_) // no thread: written here
-    {
-        std::unique_lock lock(mutex_);
         while (! jobs_.empty())
         {
             Job job = std::move(jobs_.front());
@@ -128,12 +146,14 @@ void FileWriter::flush()
             lock.unlock();
             Result r = perform(job);
             lock.lock();
-            results_.push_back(std::move(r));
+            finish(job, std::move(r));
         }
-        return;
+    else
+    {
+        wake_.notify_one();
+        done_.wait(lock, [this] { return jobs_.empty() && ! busy_; });
     }
-    std::unique_lock lock(mutex_);
-    done_.wait(lock, [this] { return jobs_.empty() && ! busy_; });
+    return failed_.empty() ? std::string {} : failed_.begin()->first + ": " + failed_.begin()->second.second;
 }
 
 void FileWriter::run()
@@ -150,7 +170,7 @@ void FileWriter::run()
         lock.unlock();
         Result r = perform(job);
         lock.lock();
-        results_.push_back(std::move(r));
+        finish(job, std::move(r));
         busy_ = false;
         if (jobs_.empty())
             done_.notify_all();

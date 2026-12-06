@@ -71,6 +71,8 @@ void values()
     CHECK(app::settingOf({{"unit", "sp16"}}, "audio_periods") == "3" &&
           app::settingOf({{"unit", "djs1000"}}, "audio_periods") == "2");
     CHECK(app::settingOf({{"audio_periods", "8"}}, "audio_periods") == "8");
+    CHECK(app::settingOf({{"audio_period", "128.0"}}, "audio_period") == "128");
+    CHECK(app::settingOf({{"audio_period", "100"}}, "audio_period") == "256"); // not a period the device takes
     CHECK(app::settingsHelp().find("(default 256, 64 on djs1000)") != std::string::npos);
 }
 } // namespace

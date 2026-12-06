@@ -114,8 +114,9 @@ std::string SettingsPage::flush()
 {
     if (dirtySinceMs_ >= 0)
         save();
-    writer_.flush();
-    return noteResults();
+    const std::string failed = writer_.flush(); // a failure seen earlier counts until a write of it succeeds
+    (void) noteResults();
+    return failed;
 }
 
 // What became of the writes: the page says when one failed

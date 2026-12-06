@@ -17,10 +17,7 @@ SettingsPage::SettingsPage(const hal::PlatformSettings& settings, std::string fi
     : file_(std::move(file)), writer_(writer)
 {
     for (const auto& d : settingDefs())
-    {
-        const auto it = settings.find(d.key);
-        values_[d.key] = settingValue(d, it != settings.end() ? &it->second : nullptr);
-    }
+        values_[d.key] = settingOf(settings, d.key);
     const auto defs = settingDefs();
     for (std::size_t i = 0; i < defs.size(); ++i)
         if (defs[i].onPage)

@@ -132,6 +132,7 @@ int run(hal::PlatformSettings settings)
         return 1;
     }
     auto& platform = *created.value();
+    settings["unit"] = std::string(platform.board().id); // the unit's own fallbacks (app/SettingsList.h)
     const auto paths = platform.storage().paths();
     const std::string settingsFile = paths.data.empty() ? std::string {} : paths.data + "/" APP_NAME ".conf";
     if (! settingsFile.empty())
@@ -168,10 +169,8 @@ int run(hal::PlatformSettings settings)
         hal::AudioRequest request;
         request.id = "default";
         request.rate = 44100.0;
-        // The DJS-1000 runs its codecs as its own app does, two periods of 64 frames. The SP-16 keeps 256x3.
-        const bool djs = platform.board().id == "djs1000";
-        request.periodFrames = static_cast<int>(getNumber(settings, "audio_period", djs ? 64 : 256));
-        request.periods = static_cast<int>(getNumber(settings, "audio_periods", djs ? 2 : 3));
+        request.periodFrames = std::atoi(settingOf(settings, "audio_period").c_str());
+        request.periods = std::atoi(settingOf(settings, "audio_periods").c_str());
         // Every stream of the codec group by default (−1), as freesp16 opens them: MAIN, OUT 3-8, PHONES and the
         // analog filter's send. LINE IN and the filter's return. The engine plays the takes on MAIN and PHONES and
         // silence elsewhere. audio_outputs=10 / audio_inputs=0 open fewer.

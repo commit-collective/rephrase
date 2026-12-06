@@ -62,6 +62,16 @@ void values()
     CHECK(app::settingOf({}, "log_file") == "0");
     CHECK(app::settingOf(s, "unknown").empty());
     CHECK(app::settingsHelp().find("  pitch_range=1..24") != std::string::npos);
+    // A number written with a decimal part
+    CHECK(app::settingOf({{"pitch_range", "7.0"}}, "pitch_range") == "7");
+    CHECK(app::settingOf({{"timeline_back", "2.6"}}, "timeline_back") == "3");
+    CHECK(app::settingOf({{"timeline_back", "2x"}}, "timeline_back") == "4");
+    // A unit's own fallback, and one range for what the page and the device take
+    CHECK(app::settingOf({}, "audio_period") == "256" && app::settingOf({{"unit", "djs1000"}}, "audio_period") == "64");
+    CHECK(app::settingOf({{"unit", "sp16"}}, "audio_periods") == "3" &&
+          app::settingOf({{"unit", "djs1000"}}, "audio_periods") == "2");
+    CHECK(app::settingOf({{"audio_periods", "8"}}, "audio_periods") == "8");
+    CHECK(app::settingsHelp().find("(default 256, 64 on djs1000)") != std::string::npos);
 }
 } // namespace
 

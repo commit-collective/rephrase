@@ -20,6 +20,7 @@ class AnalogLoop;
 // The audio periods the internal device takes, in frames: the settings offer only these
 inline constexpr int kAudioPeriodChoices[] = {64, 128, 256, 512};
 inline constexpr int kMinPeriodFrames = kAudioPeriodChoices[0], kMaxPeriodFrames = 2048;
+inline constexpr int kMinPeriods = 2, kMaxPeriods = 8; // periods in the buffer
 
 enum class SampleFormat : std::uint8_t
 {

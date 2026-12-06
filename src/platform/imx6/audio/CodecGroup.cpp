@@ -161,7 +161,7 @@ base::Result<std::unique_ptr<CodecGroup>> CodecGroup::open(hal::AudioDeviceInfo 
         return R::failure("The internal audio device runs at 44.1 kHz only", std::to_string(request.rate));
     std::unique_ptr<CodecGroup> d(new CodecGroup(std::move(info), options, map));
     const auto period = static_cast<snd_pcm_uframes_t>(std::clamp(request.periodFrames, hal::kMinPeriodFrames, hal::kMaxPeriodFrames));
-    const auto periods = static_cast<unsigned>(std::clamp(request.periods, 2, 8));
+    const auto periods = static_cast<unsigned>(std::clamp(request.periods, hal::kMinPeriods, hal::kMaxPeriods));
     const auto mainFormat = options.djs ? SND_PCM_FORMAT_S24_LE : SND_PCM_FORMAT_S16_LE;
     const int mainChannels = options.djs ? 2 : boards::kMainPcmChannels;
     auto main =

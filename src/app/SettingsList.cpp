@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 
 namespace app
 {
@@ -38,9 +39,11 @@ const std::vector<SettingDef>& defs()
          K::Choice, "master", true, {"master", "thru", "keep"}, {"MASTER", "THRU", "KEEP"}},
         {"midi_map", "MIDI MAPPING", "The MIDI mapping file in the data folder, or none", K::Text, "midi-map.txt", true,
          {"midi-map.txt", "off"}, {"midi-map.txt", "OFF"}},
-        {"audio_period", "AUDIO PERIOD", "Frames in each audio period: fewer is quicker, more is safer", K::Choice, "64",
-         true, periodChoices()},
-        {"audio_periods", "AUDIO PERIODS", "Periods in the audio buffer", K::Number, "2", true, {}, {}, 2, 4},
+        // The DJS-1000 runs its codecs as its own app does, two periods of 64 frames. The SP-16 keeps 256x3.
+        {"audio_period", "AUDIO PERIOD", "Frames in each audio period: fewer is quicker, more is safer", K::Choice, "256",
+         true, periodChoices(), {}, 0, 0, "", true, {{"djs1000", "64"}}},
+        {"audio_periods", "AUDIO PERIODS", "Periods in the audio buffer", K::Number, "3", true, {}, {}, hal::kMinPeriods,
+         hal::kMaxPeriods, "", true, {{"djs1000", "2"}}},
         {"log_file", "LOG FILE", "Write a log to logs/ in the data folder", K::Choice, "0", true, {"0", "1"},
          {"OFF", "ON"}},
     };
@@ -74,25 +77,34 @@ const SettingDef* findSetting(std::string_view key) noexcept
     return nullptr;
 }
 
-std::string settingValue(const SettingDef& def, const std::string* given)
+std::string settingFallback(const SettingDef& def, std::string_view unit)
+{
+    for (const auto& [id, value] : def.unitFallbacks)
+        if (id == unit)
+            return value;
+    return def.fallback;
+}
+
+std::string settingValue(const SettingDef& def, const std::string* given, std::string_view unit)
 {
     if (given == nullptr)
-        return def.fallback;
+        return settingFallback(def, unit);
     switch (def.kind)
     {
     case K::Number:
     {
-        int v = 0;
+        double v = 0;
         const auto r = std::from_chars(given->data(), given->data() + given->size(), v);
-        if (r.ec != std::errc {} || r.ptr != given->data() + given->size())
-            return def.fallback;
-        return std::to_string(std::clamp(v, def.min, def.max));
+        if (r.ec != std::errc {} || r.ptr != given->data() + given->size() || ! std::isfinite(v))
+            return settingFallback(def, unit);
+        return std::to_string(std::clamp(static_cast<int>(std::lround(std::clamp(v, -1e9, 1e9))), def.min, def.max));
     }
     case K::Choice:
-        return std::find(def.choices.begin(), def.choices.end(), *given) != def.choices.end() ? *given : def.fallback;
+        return std::find(def.choices.begin(), def.choices.end(), *given) != def.choices.end() ? *given
+                                                                                            : settingFallback(def, unit);
     case K::Text: return *given;
     }
-    return def.fallback;
+    return settingFallback(def, unit);
 }
 
 std::string settingOf(const std::map<std::string, std::string>& settings, std::string_view key)
@@ -101,7 +113,9 @@ std::string settingOf(const std::map<std::string, std::string>& settings, std::s
     if (d == nullptr)
         return {};
     const auto it = settings.find(d->key);
-    return settingValue(*d, it != settings.end() ? &it->second : nullptr);
+    const auto unit = settings.find("unit");
+    return settingValue(*d, it != settings.end() ? &it->second : nullptr,
+                        unit != settings.end() ? std::string_view(unit->second) : std::string_view {});
 }
 
 std::string settingsHelp()
@@ -115,7 +129,10 @@ std::string settingsHelp()
         else
             for (const auto& c : d.choices)
                 values += (values.empty() ? "" : "|") + c;
-        out += "  " + std::string(d.key) + "=" + values + "\n      " + d.description + " (default " + d.fallback + ")\n";
+        std::string fallback = d.fallback;
+        for (const auto& [unit, value] : d.unitFallbacks)
+            fallback += ", " + value + " on " + unit;
+        out += "  " + std::string(d.key) + "=" + values + "\n      " + d.description + " (default " + fallback + ")\n";
     }
     return out;
 }

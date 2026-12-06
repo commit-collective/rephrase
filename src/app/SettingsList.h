@@ -5,6 +5,7 @@
 #pragma once
 
 #include <map>
+#include <utility>
 #include <span>
 #include <string>
 #include <string_view>
@@ -31,16 +32,22 @@ struct SettingDef
     int min = 0, max = 0;
     const char* unit = "";      // after a number
     bool onPage = true;         // on the settings page. A state the app keeps itself is only in the file
+    // Another fallback on some units: the unit's id ("djs1000", "sp16") and its value
+    std::vector<std::pair<std::string, std::string>> unitFallbacks {};
 };
+
+// The setting's value when the file has none, on the unit `unit` (the `unit` setting)
+std::string settingFallback(const SettingDef& def, std::string_view unit);
 
 // Every setting, in the page's order.
 std::span<const SettingDef> settingDefs();
 const SettingDef* findSetting(std::string_view key) noexcept;
 
-// A setting's value as the app uses it: `given` when the setting takes it, else its fallback. A number is brought
-// into its range. A text takes any value.
-std::string settingValue(const SettingDef& def, const std::string* given);
-// The listed setting `key` as the app uses it, from `settings`: missing or invalid at its fallback
+// A setting's value as the app uses it: `given` when the setting takes it, else its fallback on `unit`. A number is
+// brought into its range, rounded when written with a decimal part. A text takes any value.
+std::string settingValue(const SettingDef& def, const std::string* given, std::string_view unit);
+// The listed setting `key` as the app uses it, from `settings`: missing or invalid at its fallback on the unit that
+// `settings` names (the `unit` setting)
 std::string settingOf(const std::map<std::string, std::string>& settings, std::string_view key);
 // The help's lines for the listed settings: key, values, what it does and its fallback
 std::string settingsHelp();

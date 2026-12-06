@@ -31,7 +31,7 @@ const std::vector<SettingDef>& defs()
         {"tempo_match", "TEMPO MATCH", "NORMAL plays a take at the master's tempo. HALF/DOUBLE may count it at half or double",
          K::Choice, "normal", false, {"normal", "halfdouble"}, {"NORMAL", "HALF/DOUBLE"}},
         {"take_name", "TAKE NAME", "How a new take is named: {title} {bpm} {len} {n} {deck}", K::Text,
-         "{title} {bpm} {n}", false, {"{title} {bpm} {n}", "{title} {n}", "{bpm} {n}", "TAKE {n}"}},
+         kDefaultTakeName.data(), false, {std::string {kDefaultTakeName}, "{title} {n}", "{bpm} {n}", "TAKE {n}"}},
         {"timeline_back", "TIMELINE BACK", "Bars of the past on the timeline", K::Number, "4", false, {}, {}, 1, 16},
         {"timeline_ahead", "TIMELINE AHEAD", "Bars to come on the timeline", K::Number, "4", false, {}, {}, 1, 16},
         {"output2", "OUTPUT 2", "What the DJS-1000's second output plays: MAIN, LINE IN passed through, or as left",
@@ -72,6 +72,52 @@ const SettingDef* findSetting(std::string_view key) noexcept
         if (key == d.key)
             return &d;
     return nullptr;
+}
+
+std::string settingValue(const SettingDef& def, const std::string* given)
+{
+    if (given == nullptr)
+        return def.fallback;
+    switch (def.kind)
+    {
+    case K::Number:
+    {
+        int v = 0;
+        const auto r = std::from_chars(given->data(), given->data() + given->size(), v);
+        if (r.ec != std::errc {} || r.ptr != given->data() + given->size())
+            return def.fallback;
+        return std::to_string(std::clamp(v, def.min, def.max));
+    }
+    case K::Choice:
+        return std::find(def.choices.begin(), def.choices.end(), *given) != def.choices.end() ? *given : def.fallback;
+    case K::Text: return *given;
+    }
+    return def.fallback;
+}
+
+std::string settingOf(const std::map<std::string, std::string>& settings, std::string_view key)
+{
+    const auto* d = findSetting(key);
+    if (d == nullptr)
+        return {};
+    const auto it = settings.find(d->key);
+    return settingValue(*d, it != settings.end() ? &it->second : nullptr);
+}
+
+std::string settingsHelp()
+{
+    std::string out;
+    for (const auto& d : defs())
+    {
+        std::string values;
+        if (d.kind == K::Number)
+            values = std::to_string(d.min) + ".." + std::to_string(d.max);
+        else
+            for (const auto& c : d.choices)
+                values += (values.empty() ? "" : "|") + c;
+        out += "  " + std::string(d.key) + "=" + values + "\n      " + d.description + " (default " + d.fallback + ")\n";
+    }
+    return out;
 }
 
 std::string stepSetting(const SettingDef& def, const std::string& value, int steps)

@@ -11,6 +11,7 @@ add_custom_command(
     VERBATIM)
 
 add_executable(${APP_NAME}
+    FileWriter.cpp
     Gui.cpp
     Home.cpp
     Main.cpp

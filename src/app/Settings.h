@@ -37,5 +37,5 @@ void mergeEnvironment(std::span<const std::pair<std::string, std::string>> vars,
 std::string get(const hal::PlatformSettings& s, const std::string& key, std::string fallback = {});
 double getNumber(const hal::PlatformSettings& s, const std::string& key, double fallback);
 
-const char* usage() noexcept;
+std::string usage();
 } // namespace app

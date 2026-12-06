@@ -48,12 +48,28 @@ void configLines()
     CHECK(setConfigLine(" a = 0\r\nb=2\n", "a", "7") == "a=7\nb=2\n");
     CHECK(setConfigLine("ab=1\n", "a", "2") == "ab=1\na=2\n");
 }
+// The list alone says what a setting is when the file says nothing or something it does not take
+void values()
+{
+    std::map<std::string, std::string> s {{"pitch_range", "99"}, {"timeline_back", "x"}, {"tempo_match", "fast"},
+                                          {"take_name", "{n}"}};
+    CHECK(app::settingOf(s, "pitch_range") == "24");
+    CHECK(app::settingOf(s, "timeline_back") == "4");
+    CHECK(app::settingOf(s, "timeline_ahead") == "4");
+    CHECK(app::settingOf(s, "tempo_match") == "normal");
+    CHECK(app::settingOf(s, "take_name") == "{n}");
+    CHECK(app::settingOf({}, "take_name") == app::kDefaultTakeName);
+    CHECK(app::settingOf({}, "log_file") == "0");
+    CHECK(app::settingOf(s, "unknown").empty());
+    CHECK(app::settingsHelp().find("  pitch_range=1..24") != std::string::npos);
+}
 } // namespace
 
 int main()
 {
     steps();
     configLines();
+    values();
     if (failures == 0)
         std::printf("settings list: all passed\n");
     return failures == 0 ? 0 : 1;

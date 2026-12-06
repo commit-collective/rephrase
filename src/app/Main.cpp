@@ -7,9 +7,11 @@
 //      (GLES2, or the software fallback), the lamps
 //   4. quit on SHIFT + BACK or SIGTERM / SIGINT (the boot menu stops apps that way): exit code 0
 //      brings the boot menu back. POWER: the boot menu's standby handoff (exit code 76: the menu switches the unit off)
+#include "app/FileWriter.h"
 #include "app/Gui.h"
 #include "app/Home.h"
 #include "app/Settings.h"
+#include "app/SettingsList.h"
 #include "app/SettingsPage.h"
 #include "app/StandbyHandoff.h"
 #include "app/StripInput.h"
@@ -106,7 +108,7 @@ int run(hal::PlatformSettings settings)
 {
     if (settings.contains("help"))
     {
-        std::fputs(usage(), stdout);
+        std::fputs(usage().c_str(), stdout);
         return 0;
     }
     // <PREFIX>_<KEY> variables (the boot menu's prefix for the app's id when it started us), under the command line.
@@ -135,7 +137,7 @@ int run(hal::PlatformSettings settings)
     if (! settingsFile.empty())
         if (auto r = mergeConfigFile(settingsFile, settings); ! r)
             APP_LOG_WARN("app", "settings file %s: %s", settingsFile.c_str(), r.error().message.c_str());
-    if (get(settings, "log_file") == "1" && ! paths.logs.empty())
+    if (settingOf(settings, "log_file") == "1" && ! paths.logs.empty())
         log.openFile(paths.logs + "/" APP_NAME ".log");
     log.setLevel(levelFrom(get(settings, "log_level", "info")));
     APP_LOG_INFO("app", "START %s %s (%s) pid=%lld", APP_DISPLAY_NAME, APP_VERSION, APP_ID,
@@ -250,7 +252,7 @@ int run(hal::PlatformSettings settings)
     midi::MidiMap midiMap;
     std::vector<midi::MappedMessage> mapped;
     {
-        std::string file = get(settings, "midi_map", "midi-map.txt");
+        std::string file = settingOf(settings, "midi_map");
         if (file == "off")
             file.clear();
         else if (file.find('/') == std::string::npos) // a name alone: in the data folder
@@ -299,8 +301,7 @@ int run(hal::PlatformSettings settings)
     homeSettings.lengthBeats = static_cast<int>(getNumber(settings, "take_length", homeSettings.lengthBeats));
     homeSettings.gridBeats = static_cast<int>(getNumber(settings, "take_grid", homeSettings.gridBeats));
     homeSettings.offsetMs = static_cast<int>(std::lround(getNumber(settings, "take_offset_ms", 0)));
-    homeSettings.timelineBackBars =
-        static_cast<int>(getNumber(settings, "timeline_back", homeSettings.timelineBackBars));
+    homeSettings.timelineBackBars = std::atoi(settingOf(settings, "timeline_back").c_str());
     // The mode, its layouts and the input monitor: as last left, kept in the config folder, else from the settings
     const std::string layoutFile = paths.config.empty() ? std::string {} : paths.config + "/layout.conf";
     {
@@ -315,11 +316,10 @@ int run(hal::PlatformSettings settings)
                                                 app::layoutIndex(get(kept, "home_layout", get(settings, "home_layout", ""))),
                                                 homeSettings.sampling);
     }
-    homeSettings.takeName = get(settings, "take_name", std::string {app::kDefaultTakeName});
-    homeSettings.pitchRange = static_cast<int>(getNumber(settings, "pitch_range", 12));
-    homeSettings.halfDouble = get(settings, "tempo_match", "normal") == "halfdouble";
-    homeSettings.timelineAheadBars =
-        static_cast<int>(getNumber(settings, "timeline_ahead", homeSettings.timelineAheadBars));
+    homeSettings.takeName = settingOf(settings, "take_name");
+    homeSettings.pitchRange = std::atoi(settingOf(settings, "pitch_range").c_str());
+    homeSettings.halfDouble = settingOf(settings, "tempo_match") == "halfdouble";
+    homeSettings.timelineAheadBars = std::atoi(settingOf(settings, "timeline_ahead").c_str());
     Home home(engine, link.get(), homeSettings);
     const auto sendAction = [&](const Home::Action& a)
     {
@@ -337,9 +337,12 @@ int run(hal::PlatformSettings settings)
     // The settings page writes the file the boot menu hands the settings from, <stick>/<id>.conf, else the data
     // folder's
     const auto stick = base::os::environment("BOOTMENU_STICK");
-    SettingsPage settingsPage(settings, stick && ! stick->empty()
-                                            ? *stick + "/" + (appId && ! appId->empty() ? *appId : std::string {APP_NAME}) + ".conf"
-                                            : settingsFile);
+    FileWriter files(map);
+    SettingsPage settingsPage(settings,
+                              stick && ! stick->empty()
+                                  ? *stick + "/" + (appId && ! appId->empty() ? *appId : std::string {APP_NAME}) + ".conf"
+                                  : settingsFile,
+                              files);
     gui::settings::SettingsScreen settingsScreen;
     Gui gui;
     std::unique_ptr<hal::RenderSurface> surface;
@@ -372,7 +375,7 @@ int run(hal::PlatformSettings settings)
     std::vector<midi::InMessage> midiIn;
     // The system meter: once a second, and in the log file once a minute with each thread's share of a core.
     SystemMeter meter;
-    const bool logSystem = get(settings, "log_file") == "1";
+    const bool logSystem = settingOf(settings, "log_file") == "1";
     ThreadMeter threadMeter;
     if (logSystem)
         (void) threadMeter.read(start);
@@ -425,15 +428,13 @@ int run(hal::PlatformSettings settings)
                                      std::atoi(settingsPage.value("timeline_ahead").c_str()));
         }
         if (home.takeKeptChange() && ! layoutFile.empty())
-            if (std::FILE* f = std::fopen((layoutFile + ".new").c_str(), "w"))
-            {
-                std::fprintf(f, "layout_sampling=%s\nlayout_performing=%s\ninput_monitor=%d\nsampling=%d\nphones_mix=%d\n",
-                             gui::home::kLayoutNames[home.layouts().sampling], gui::home::kLayoutNames[home.layouts().performing],
-                             home.view().inputMonitor ? 1 : 0, home.view().sampling ? 1 : 0, home.phonesMix());
-                const bool written = std::fclose(f) == 0;
-                if (! written || std::rename((layoutFile + ".new").c_str(), layoutFile.c_str()) != 0)
-                    APP_LOG_WARN("app", "LAYOUT not kept: %s", std::strerror(errno));
-            }
+        {
+            char text[160];
+            std::snprintf(text, sizeof text, "layout_sampling=%s\nlayout_performing=%s\ninput_monitor=%d\nsampling=%d\nphones_mix=%d\n",
+                          gui::home::kLayoutNames[home.layouts().sampling], gui::home::kLayoutNames[home.layouts().performing],
+                          home.view().inputMonitor ? 1 : 0, home.view().sampling ? 1 : 0, home.phonesMix());
+            files.replace(layoutFile, text);
+        }
         if (midi)
         {
             if (now - lastMidiScan >= 1000.0) // MIDI hot-plug
@@ -631,7 +632,7 @@ int main(int argc, char** argv)
     if (! settings)
     {
         std::fprintf(stderr, APP_NAME ": %s: %s\n%s", settings.error().message.c_str(), settings.error().detail.c_str(),
-                     app::usage());
+                     app::usage().c_str());
         return 2;
     }
     return app::run(std::move(settings.value()));

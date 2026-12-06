@@ -4,6 +4,7 @@
 // host (tests/settings_list_test.cpp). A new setting is added to kSettings.
 #pragma once
 
+#include <map>
 #include <span>
 #include <string>
 #include <string_view>
@@ -35,6 +36,14 @@ struct SettingDef
 // Every setting, in the page's order.
 std::span<const SettingDef> settingDefs();
 const SettingDef* findSetting(std::string_view key) noexcept;
+
+// A setting's value as the app uses it: `given` when the setting takes it, else its fallback. A number is brought
+// into its range. A text takes any value.
+std::string settingValue(const SettingDef& def, const std::string* given);
+// The listed setting `key` as the app uses it, from `settings`: missing or invalid at its fallback
+std::string settingOf(const std::map<std::string, std::string>& settings, std::string_view key);
+// The help's lines for the listed settings: key, values, what it does and its fallback
+std::string settingsHelp();
 
 // The value `steps` away from `value`: a number moves and stops at its ends, a choice moves along the list and stops
 // at its ends. A text value not in its list steps to the list's first (up) or last (down).

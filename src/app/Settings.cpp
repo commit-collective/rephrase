@@ -1,5 +1,7 @@
 #include "app/Settings.h"
 
+#include "app/SettingsList.h"
+
 #include "base/os/File.h"
 
 #include <charconv>
@@ -125,21 +127,16 @@ double getNumber(const hal::PlatformSettings& s, const std::string& key, double 
     return r.ec == std::errc {} ? v : fallback;
 }
 
-const char* usage() noexcept
+std::string usage()
 {
     return "usage: " APP_NAME " [--<key>=<value>] ...\n"
            "  or <PREFIX>_<KEY>=<value> in the environment, or key=value lines in <data>/" APP_NAME ".conf\n"
            "  (the command line wins, then the environment, then the file)\n"
            "\n"
            "  audio=0               no audio\n"
-           "  audio_period=<frames> frames a period, 256 by default (64 on DJS-1000)\n"
-           "  audio_periods=<n>     periods in the buffer, 3 by default (2 on DJS-1000)\n"
            "  audio_outputs=<n>     output channels to open (default all, 12 on SP-16 or 4 on DJS-1000)\n"
            "  audio_inputs=<n>      input channels to open (default all, 4 on SP-16 or 2 on DJS-1000)\n"
-           "  output2=master|thru|keep  DJS-1000: OUTPUT 2 plays MAIN (default), LINE IN passed through,\n"
-           "                        or stays as the unit left it (keep)\n"
            "  midi=0                no MIDI ports\n"
-           "  midi_map=<file>       the MIDI mapping, <data>/midi-map.txt by default\n"
            "  link=0                not on Pro DJ Link\n"
            "  link_interface=<if>   the network of Pro DJ Link (default eth0)\n"
            "  link_address=<ip>     an address of its own instead, as 127.0.0.46 beside Deckbench's decks\n"
@@ -150,16 +147,14 @@ const char* usage() noexcept
            "  take_grid=<beats>     where takes start: 1, 2, 4 (the bar, default), 8 or 16 beats\n"
            "  take_offset_ms=<ms>   where takes are cut, later when positive (default 0)\n"
            "  bench_analysis=<dir>  a folder with ANLZ0000.DAT and .EXT, for decks that serve no drive\n"
-           "  take_name=<template>  the takes' names: {title} {bpm} {len} {n} {deck} {id} {drive} (default {title} {bpm} {n})\n"
            "  home_layout=A|B|C     the layout at start, until one is picked (kept in config/layout.conf)\n"
-           "  timeline_back=<bars>  the timeline's past, 1 to 16 bars (default 4)\n"
-           "  timeline_ahead=<bars> the timeline's future, 1 to 16 bars (default 4)\n"
            "  stat=<seconds>        a STAT line in the log every so often (default 10, 0 = never)\n"
            "  render=soft           the software renderer instead of GLES2\n"
            "  run_seconds=<s>       quit after s seconds (smoke tests)\n"
            "  log_level=debug|info|warn|error\n"
-           "  log_file=1            also log to <data>/logs/" APP_NAME ".log\n"
            "  unit=sp16|djs1000     override the detected model (command line or environment)\n"
-           "  platform: panel=0, strip=0, brightness=<0..1>, fb_device=<path>, data_dir=<dir>\n";
+           "  platform: panel=0, strip=0, brightness=<0..1>, fb_device=<path>, data_dir=<dir>\n"
+           "\n  the settings page's, also in the file:\n" +
+           settingsHelp();
 }
 } // namespace app

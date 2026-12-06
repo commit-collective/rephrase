@@ -1,0 +1,64 @@
+// Files written off the frame loop: the settings file and the kept layout. Each is written whole to a temporary file,
+// flushed to the stick and renamed over the old one, then the stick is synced. A write can take long on a slow stick,
+// so it runs on a thread of its own (Role::Files) and the frame loop never waits for one. The UI thread hands jobs
+// over and reads what became of them. flush() waits, for a quit or a standby.
+#pragma once
+
+#include "base/os/Thread.h"
+#include "base/threads/ThreadMap.h"
+
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace app
+{
+class FileWriter
+{
+public:
+    struct Result
+    {
+        std::string path;
+        bool ok = true;
+        std::string error; // why not, when not
+    };
+
+    explicit FileWriter(const base::threads::ThreadMap& map);
+    ~FileWriter();
+    FileWriter(const FileWriter&) = delete;
+    FileWriter& operator= (const FileWriter&) = delete;
+
+    // The whole file, as given
+    void replace(std::string path, std::string text);
+    // Keys set in the file as it is then, its other lines kept (app/SettingsList.h setConfigLine). A file that
+    // cannot be read to its end is left alone.
+    void edit(std::string path, std::vector<std::pair<std::string, std::string>> keys);
+    // What became of a job, in order
+    bool popResult(Result& out);
+    // Waits until every job handed over is written
+    void flush();
+
+private:
+    struct Job
+    {
+        std::string path;
+        bool whole = true;
+        std::string text;
+        std::vector<std::pair<std::string, std::string>> keys;
+    };
+    void run();
+    void push(Job job);
+    static Result perform(Job& job);
+
+    std::mutex mutex_;
+    std::condition_variable wake_, done_;
+    std::deque<Job> jobs_;
+    std::deque<Result> results_;
+    bool busy_ = false, stop_ = false;
+    base::os::Thread thread_;
+    bool threaded_ = false; // false when no thread could start: jobs are written at once
+};
+} // namespace app

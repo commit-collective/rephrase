@@ -17,13 +17,14 @@ enum class Role : std::uint8_t
     Panel,  // the unit's panel link (the pads' fast path)
     Strip,  // touch strip reader
     Link,   // Pro DJ Link: the sockets and the decks' state. Never real-time
+    Files,  // files written off the frame loop (app/FileWriter). Never real-time
     Count
 };
 
 inline constexpr std::size_t kRoleCount = static_cast<std::size_t>(Role::Count);
 
 inline constexpr std::array<std::string_view, kRoleCount> kRoleNames {
-    "ui", "audio", "midi_in", "panel", "strip", "link"};
+    "ui", "audio", "midi_in", "panel", "strip", "link", "files"};
 
 constexpr std::string_view roleName(Role r) noexcept { return kRoleNames[static_cast<std::size_t>(r)]; }
 

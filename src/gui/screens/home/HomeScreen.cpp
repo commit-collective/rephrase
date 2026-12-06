@@ -29,7 +29,7 @@ float tileX(int i) { return tileBox(i).x; }
 
 // What the three layouts share. The input's meter is a slim column at the left edge, L and R side by side. In A and
 // B the content sits between it and the miniature pads, with the transport above the pads.
-constexpr float kCaptionY = 272;
+constexpr float kCaptionY = kTakesLineY;
 constexpr float kSideW = kMeterW / 2;
 constexpr float kContentLeft = kLanesBox.x, kContentRight = 528;
 constexpr float kContentBottom = 430;
@@ -338,14 +338,21 @@ void encoders(DrawList& dl, const HomeView& view, const UiContext& ctx)
 
 
 // What the armed or recording take does, over the pads. Else what a pad does.
-void takeLine(DrawList& dl, const TakesView& t, const tk::Palette& p)
+void takeLine(DrawList& dl, const TakesView& t, const UiContext& ctx)
 {
     using S = TakeCell::State;
+    const auto& p = ctx.palette;
     char text[64];
-    dl.text(kTakesLeft, kCaptionY, Align::Left, TextStyleId::Label, p.muted, "TAKES");
+    // TAKES, where the line's text leaves it room
+    const auto label = [&](std::string_view right) {
+        const float room = kTakesLineRight - kTakesLineLeft - ctx.measure(TextStyleId::Caption, right) - tk::space[2];
+        if (ctx.measure(TextStyleId::Label, "TAKES") <= room)
+            dl.text(kTakesLineLeft, kTakesLineY, Align::Left, TextStyleId::Label, p.muted, "TAKES");
+    };
     if (t.focus < 0)
     {
-        dl.text(kRight, kCaptionY, Align::Right, TextStyleId::Caption, t.phonesPage ? p.cue : p.muted, t.hint);
+        label(t.hint);
+        dl.text(kTakesLineRight, kTakesLineY, Align::Right, TextStyleId::Caption, t.phonesPage ? p.cue : p.muted, t.hint);
         return;
     }
     const auto& f = t.cells[static_cast<std::size_t>(t.focus)];
@@ -365,7 +372,8 @@ void takeLine(DrawList& dl, const TakesView& t, const tk::Palette& p)
     else
         std::snprintf(text, sizeof text, "%d \xC2\xB7 REC %.1f / %d", t.focus + 1,
                       static_cast<double>(c.progress * static_cast<float>(c.beats)), c.beats);
-    dl.text(kRight, kCaptionY, Align::Right, TextStyleId::Caption, p.text, text);
+    label(text);
+    dl.text(kTakesLineRight, kTakesLineY, Align::Right, TextStyleId::Caption, p.text, text);
 }
 
 // The look of a pad (PadLook): its fill, its frame and the colour of what is written on it. A flash shows the look it
@@ -441,7 +449,7 @@ void cell(DrawList& dl, const TakeCell& c, int pad, float x, float y, const UiCo
 
 void takes(DrawList& dl, const TakesView& t, const UiContext& ctx)
 {
-    takeLine(dl, t, ctx.palette);
+    takeLine(dl, t, ctx);
     for (int i = 0; i < 16; ++i)
     {
         const Box b = miniPadBox(i);

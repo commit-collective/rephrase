@@ -32,7 +32,7 @@ using Clip = TimelineView::Clip;
 void fillTimeline(TimelineView& v, const TimelineInput& in)
 {
     const bool beats = in.master.valid && in.master.bpm > 0 && in.master.barBeat >= 1;
-    const double bpm = beats ? in.master.bpm : 120.0;
+    const double bpm = beats ? in.master.bpm : in.clockBpm;
     const double beatMs = 60000.0 / bpm;
     v.beats = beats;
     v.backBeats = static_cast<float>(4 * std::max(in.backBars, 1));

@@ -477,6 +477,9 @@ void copyBudget()
     CHECK(copied(0) + copied(1) <= engine::kCopyFramesPerPeriod + 1);
     b.runUntil(b.at + 20 * 256);
     CHECK(b.bank.info(0).state == engine::TakeState::Playing && b.bank.info(1).state == engine::TakeState::Playing);
+    // Each recorded take has an id of its own
+    CHECK(b.bank.info(0).id != 0 && b.bank.info(1).id != 0 && b.bank.info(0).id != b.bank.info(1).id);
+    CHECK(b.bank.info(2).id == 0);
 }
 
 void retro()

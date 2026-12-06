@@ -14,6 +14,8 @@ struct TakesSnapshot
 {
     std::array<TakeInfo, kTakes> takes {};
     float startBeats = -1; // the transport: beats until it plays, -1 when it does not wait to
+    // The project clock's tempo (engine/Scheduler.h): what the timeline scales by without the master
+    float clockBpm = static_cast<float>(Scheduler::kStartBpm);
     // What SHIFT + an empty pad would take now: from and to, in ms before now, or why it would be refused (-1: not)
     int retroWhy = 0;
     float retroFromAgoMs = 0, retroToAgoMs = 0;
@@ -30,6 +32,7 @@ void publishTakes(TakeBank& bank, base::rt::TripleBuffer<TakesSnapshot>& snapsho
     for (int i = 0; i < kTakes; ++i)
         s.takes[static_cast<std::size_t>(i)] = bank.info(i);
     s.startBeats = bank.startBeats();
+    s.clockBpm = static_cast<float>(bank.clockBpm());
     more(s);
     snapshot.publish();
     for (TakeEvent e; bank.popEvent(e);)

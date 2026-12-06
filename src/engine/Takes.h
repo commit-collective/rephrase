@@ -27,6 +27,7 @@
 
 #include "engine/BeatGrid.h"
 #include "engine/CaptureRing.h"
+#include "engine/Scheduler.h"
 #include "engine/TakeVoice.h"
 
 #include <algorithm>
@@ -36,7 +37,6 @@
 
 namespace engine
 {
-inline constexpr int kTakes = 16;
 inline constexpr int kSeamFrames = 128;   // recorded past the end and blended into the start: a loop without a click
 inline constexpr int kRampFrames = 256;   // a take fading in or out of an output
 inline constexpr int kLaunchFadeFrames = 32; // a take starting from silence on its bar: no click, the hit kept
@@ -70,6 +70,7 @@ struct TakeSettings
 struct TakeInfo
 {
     TakeState state = TakeState::Empty;
+    std::uint32_t id = 0;   // the recorded take's, from 1: a new one for each cut, 0 when empty
     bool onMain = false;    // plays on MAIN
     bool startWait = false; // starts from its top on the master's next bar
     bool stopWait = false;  // leaves MAIN on the master's next bar
@@ -140,6 +141,8 @@ public:
     void setMasterGrid(const Grid& g) noexcept;
     // Beats until the first take waiting to start starts, -1 when none waits.
     float startBeats() const noexcept;
+    // The project clock's tempo: the master's, the last it had, or the start tempo
+    double clockBpm() const noexcept { return scheduler_.bpm(); }
 
     // Arms an empty slot, or a new take of a playing one in another buffer: the old one plays until the new one is
     // whole. `buffer` holds 2 * capacity floats. `now` is the frame the pad was hit at.
@@ -184,21 +187,30 @@ public:
     std::uint32_t length(int slot) const noexcept { return takes_[index(slot)].length; }
 
 private:
-    struct Take
+    // What was recorded: its audio and where it was cut. Its id stays with it until it is cut again.
+    struct RecordedTake
     {
-        TakeState state = TakeState::Empty;
+        std::uint32_t id = 0;
         float* buffer = nullptr;
         std::uint32_t capacity = 0;
-        std::uint64_t armedAt = 0;
         Beat start;                   // the deck's beat it started on
         std::int64_t startFrame = 0;  // where it was cut
-        int beats = 0;                // as it is counted now: its cut beats, doubled or halved by TEMPO MATCH
-        double framesPerBeat = 0;
         int cutBeats = 0;             // as it was cut
         double cutFramesPerBeat = 0;
-        double tempoScale = 1;        // its beats over its cut beats: 0.5, 1 or 2
         std::uint32_t length = 0;     // frames in one round
+    };
+    // The cut while it is armed and recording
+    struct CaptureJob
+    {
+        std::uint64_t armedAt = 0;
         std::uint32_t copied = 0;
+    };
+    // How it plays once whole. Its launches and stops wait in the scheduler.
+    struct PlaybackVoice
+    {
+        int beats = 0;                // as it is counted now: its cut beats, doubled or halved by TEMPO MATCH
+        double framesPerBeat = 0;
+        double tempoScale = 1;        // its beats over its cut beats: 0.5, 1 or 2
         // Where it plays: `clock` of its frames since a top of the take, at the frame `clockFrame`. It runs on at
         // `rate` and is never wrapped, so every round, whole or shortened, is a fraction of it. `oldClock` is the old
         // place during a jump.
@@ -209,13 +221,7 @@ private:
         int fadePhones = 0, fadeMain = 0; // frames left of the short fade in from silence at a launch
         bool toMain = false;          // plays on MAIN
         bool inPhones = false;        // plays in the headphones
-        bool launch = false;          // starts from its top on the master's first bar at or after launchFrom, on MAIN
-        bool stopWait = false;        // leaves MAIN on the master's first bar at or after stopFrom
-        double stopFrom = 0;
-        std::int64_t stopPacket = 0;
         bool launched = false;        // has launched since it was cut: silent until then
-        double launchFrom = 0;
-        std::int64_t launchPacket = 0; // the master's anchor when it was asked
         bool clearing = false;
         bool moveSeen = false;        // the last bar found it off by `move`
         double move = 0;              // in output frames
@@ -236,6 +242,10 @@ private:
         DjFilter filter, oldFilter;   // the old one filters the old place during a jump
         bool freshMain = false;       // launched onto a silent MAIN: MAIN hears none of the old place in the jump
     };
+    struct Take : RecordedTake, CaptureJob, PlaybackVoice
+    {
+        TakeState state = TakeState::Empty;
+    };
 
     static std::size_t index(int slot) noexcept { return static_cast<std::size_t>(slot) % kTakes; }
     void push(TakeEvent::Kind kind, int slot, double value = 0) noexcept;
@@ -246,10 +256,9 @@ private:
     void render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
                 float* phonesR) noexcept;
     double searchFrom(const Take& t) const noexcept;
-    // The master's first bar at or after `frame`, asked when its anchor was the packet `packetNs`. `frame` itself
-    // without the master's beats.
-    double nextBar(double frame, std::int64_t packetNs) const noexcept;
-    void launch(Take& t, double from) noexcept;
+    const Grid& master() const noexcept { return scheduler_.clock(); }
+    // The slot's own take, not its new one or its old one fading out: the one the scheduler's requests are for
+    bool current(const Take& t, int slot) const noexcept { return &t == &takes_[index(slot)]; }
     void updateTransport() noexcept; // from the takes as they stand
     void advance(Take& t, int slot, const CaptureRing& ring, std::uint64_t end) noexcept; // armed and recording
     // A jump: the old place fades out over kJumpFrames while the new one fades in.
@@ -271,7 +280,8 @@ private:
     }
 
     TakeSettings settings_;
-    Grid grid_, master_;
+    Grid grid_;
+    Scheduler scheduler_; // the project clock, the master's beats: launches and stops wait on its bars
     Grid inputGrid_; // the input deck's grid as it came: grid_ is it without the loop when the length is not learnt
     Transport transport_ = Transport::Stopped;
     bool paused_ = false;
@@ -286,5 +296,6 @@ private:
     std::array<TakeEvent, 64> events_ {};
     std::size_t eventHead_ = 0, eventTail_ = 0;
     int copyLeft_ = kCopyFramesPerPeriod; // what the takes may still copy this period
+    std::uint32_t lastId_ = 0;            // the last recorded take's id
 };
 } // namespace engine

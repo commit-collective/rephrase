@@ -2,6 +2,7 @@
 // the past, and the takes as clips. Plain code with the time passed in, tested on the host (tests/timeline_test.cpp).
 #pragma once
 
+#include "engine/Scheduler.h"
 #include "gui/screens/home/HomeView.h"
 #include "link/Analysis.h"
 
@@ -59,6 +60,7 @@ struct TimelineInput
     const PeakHistory* output = nullptr; // what Rephrase played on MAIN
     int widthPx = gui::home::kTimelinePx;
     MasterClock master;
+    double clockBpm = engine::Scheduler::kStartBpm; // the project clock's tempo, the launches': the scale without the master
     std::array<DeckClock, 4> decks {};
     int backBars = 4, aheadBars = 4;
     const PeakHistory* history = nullptr;

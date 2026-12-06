@@ -1,0 +1,92 @@
+// The project clock and its quantized launches and stops (engine/Scheduler.h)
+#include "engine/Scheduler.h"
+
+#include <cstdio>
+
+namespace
+{
+int failures = 0;
+#define CHECK(x)                                                                                                       \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (! (x))                                                                                                     \
+        {                                                                                                              \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x);                                                   \
+            ++failures;                                                                                                \
+        }                                                                                                              \
+    } while (false)
+
+// 120 BPM at 44.1 kHz, a downbeat at frame 1000
+engine::Grid bars(std::int64_t packetNs = 1)
+{
+    engine::Grid g;
+    g.valid = true;
+    g.framesPerBeat = 22050;
+    g.anchor = {1000, 1, 0};
+    g.packetNs = packetNs;
+    return g;
+}
+
+void withoutBars()
+{
+    engine::Scheduler s;
+    CHECK(! s.hasBars() && s.bpm() == engine::Scheduler::kStartBpm);
+    s.requestLaunch(3, 5000);
+    CHECK(s.launching(3) && ! s.launching(4) && ! s.stopping(3));
+    CHECK(s.launchAt(3, 6000) == 5000); // at once: no bar to wait for
+    CHECK(s.beatsToLaunch(3, 5000) < 0);
+}
+
+void onTheBar()
+{
+    engine::Scheduler s;
+    s.setClock(bars());
+    CHECK(s.hasBars() && s.bpm() == 120);
+    s.requestLaunch(0, 2000);
+    CHECK(s.launchAt(0, 2000) == 1000 + 4 * 22050); // the next bar
+    CHECK(s.beatsToLaunch(0, 1000 + 2 * 22050) == 2);
+    s.requestStop(1, 1000 + 4 * 22050 + 10);
+    CHECK(s.stopAt(1, 2000) == 1000 + 8 * 22050);
+    s.cancelLaunch(0);
+    s.cancelStop(1);
+    CHECK(! s.launching(0) && ! s.stopping(1));
+    // Asked on the anchor's own packet, sent again a little later: that bar is gone by, the next one
+    s.requestLaunch(2, 1000);
+    CHECK(s.launchAt(2, 900) == 1000 + 4 * 22050);
+}
+
+// A bar that fell before the period was another master's: the new one's next bar from the period
+void newMaster()
+{
+    engine::Scheduler s;
+    s.setClock(bars());
+    s.requestLaunch(5, 2000);
+    auto later = bars(2'000'000'000);
+    later.anchor.frame = 200000;
+    s.setClock(later);
+    CHECK(s.launchAt(5, 210000) == 200000 + 4 * 22050);
+}
+
+// The tempo stays when the source stops: what the timeline scales by
+void keptTempo()
+{
+    engine::Scheduler s;
+    auto g = bars();
+    g.framesPerBeat = 44100 * 60.0 / 125;
+    s.setClock(g);
+    g.valid = false;
+    s.setClock(g);
+    CHECK(! s.hasBars() && s.bpm() > 124.99 && s.bpm() < 125.01);
+}
+} // namespace
+
+int main()
+{
+    withoutBars();
+    onTheBar();
+    newMaster();
+    keptTempo();
+    if (failures == 0)
+        std::printf("scheduler: all passed\n");
+    return failures == 0 ? 0 : 1;
+}

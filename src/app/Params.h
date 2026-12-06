@@ -1,6 +1,7 @@
 // The knobs' parameters, one descriptor each: name, unit, range, default, step, fine step, acceleration and how the
 // value is shown. Stepping, putting back, fine control and the encoder strip's labels all read this table. The pages
-// map their knobs to parameter ids. It lives on the UI side: the engine gets values and keeps its own limits
+// map their knobs to parameter ids. Every change of a parameter is one ParamEdit, keyed by parameter and target: a
+// knob's turn, a tap on its label, a value set outright by a setting or MIDI. It lives on the UI side: the engine gets values and keeps its own limits
 // (engine/TakeVoice.h), which the table takes as its ranges. Plain code, tested on the host (tests/params_test.cpp).
 #pragma once
 
@@ -136,19 +137,23 @@ inline int alongList(std::span<const int> list, int now, int steps) noexcept
     return list[static_cast<std::size_t>(std::clamp(at + steps, 0, static_cast<int>(list.size()) - 1))];
 }
 
+// A linear parameter's range: PITCH's is the PITCH RANGE setting's
+inline int clampParam(ParamId id, int value, const ParamContext& c) noexcept
+{
+    const Param& p = param(id);
+    int lo = p.min, hi = p.max;
+    if (id == ParamId::Pitch)
+        lo = -(hi = std::min(hi, c.pitchRange * 100));
+    return std::clamp(value, lo, hi);
+}
+
 // A value turned by `steps` clicks, finer with `fine` where the parameter has a finer step. Decks are the page's.
 inline int stepParam(ParamId id, int value, int steps, bool fine, const ParamContext& c) noexcept
 {
     const Param& p = param(id);
     switch (p.stepper)
     {
-    case Stepper::Linear:
-    {
-        int lo = p.min, hi = p.max;
-        if (id == ParamId::Pitch)
-            lo = -(hi = std::min(hi, c.pitchRange * 100));
-        return std::clamp(value + steps * (fine ? p.fine : p.step), lo, hi);
-    }
+    case Stepper::Linear: return clampParam(id, value + steps * (fine ? p.fine : p.step), c);
     case Stepper::List: return alongList(p.list, value, steps);
     case Stepper::ListOrLoop: // from the deck's loop when it set it. Turned down past the first, LOOP again
         if (value == 0)
@@ -191,59 +196,95 @@ inline int takeValue(const engine::TakeControls& k, ParamId id) noexcept
     }
 }
 
-// The knobs of performing mode on the selected take (kTakeKnobs). `reset` (a tap on its label) puts the knob's control
-// back. START picks a slice of the take as long as its LENGTH, and wraps around the take. LENGTH halves and doubles,
-// from a quarter beat up to the beats the take recorded, never past them, and takes START down to a slice of its new
-// length. POSITION moves by frames, `steps` already sped up by a fast turn.
-inline engine::TakeControls adjustControl(engine::TakeControls c, int knob, int steps, bool reset, bool fine, int beats,
-                                          int pitchRange) noexcept
+// A value set outright: the nearest the parameter takes. Decks, slices and halvings are the page's.
+inline int setParam(ParamId id, int value, const ParamContext& c) noexcept
 {
-    const int sixteenths = std::max(beats * 16, 1), quarters = std::max(beats * 4, 1);
-    const ParamId id = knobParam(kTakeKnobs, knob);
-    const ParamContext ctx {beats, pitchRange};
-    const auto linear = [&](int v) { return reset ? resetParam(id, 0) : stepParam(id, v, steps, fine, ctx); };
-    switch (id)
+    const Param& p = param(id);
+    switch (p.stepper)
     {
-    case ParamId::Level: c.level10 = linear(c.level10); break;
-    case ParamId::Pitch: c.cents = linear(c.cents); break;
-    case ParamId::Filter: c.filter = linear(c.filter); break;
-    case ParamId::Position: c.position = linear(c.position); break;
+    case Stepper::Linear: return clampParam(id, value, c);
+    case Stepper::List: return alongList(p.list, value, 0);
+    case Stepper::ListOrLoop: return value == 0 ? 0 : alongList(p.list, value, 0);
+    case Stepper::Slices:
+    case Stepper::Halving:
+    case Stepper::Decks: break;
+    }
+    return value;
+}
+
+// One change of one parameter, from a knob, a tap on its label, a setting or MIDI
+inline constexpr int kNextTakes = -1; // the target of SAMPLING's parameters: the takes to come
+struct ParamEdit
+{
+    enum class Kind : std::uint8_t
+    {
+        Step,  // turned by `value` clicks
+        Set,   // set to `value`
+        Reset, // put back
+    };
+    ParamId id = ParamId::None;
+    int target = kNextTakes; // the takes to come, or a take's slot
+    Kind kind = Kind::Step;
+    int value = 0;
+    bool fine = false; // SHIFT: the parameter's fine step
+};
+
+// A plain parameter's new value: stepped, set or put back to `start` (resetParam)
+inline int editParam(const ParamEdit& e, int value, int start, const ParamContext& c) noexcept
+{
+    switch (e.kind)
+    {
+    case ParamEdit::Kind::Step: return stepParam(e.id, value, e.value, e.fine, c);
+    case ParamEdit::Kind::Set: return setParam(e.id, e.value, c);
+    case ParamEdit::Kind::Reset: return resetParam(e.id, start);
+    }
+    return value;
+}
+
+// A take's controls after an edit (kTakeKnobs). `c.beats` is the take's. START picks a slice of the take as long as
+// its LENGTH, and wraps around the take. LENGTH halves and doubles, from a quarter beat up to the beats the take
+// recorded, never past them. Set outright, it takes the longest of those at or under the value. Either way START
+// comes down to a slice of the new length. POSITION moves by frames, a turn's clicks already sped up.
+inline engine::TakeControls editControl(engine::TakeControls k, const ParamEdit& e, const ParamContext& c) noexcept
+{
+    const int sixteenths = std::max(c.beats * 16, 1), quarters = std::max(c.beats * 4, 1);
+    const bool reset = e.kind == ParamEdit::Kind::Reset;
+    switch (e.id)
+    {
+    case ParamId::Level: k.level10 = editParam(e, k.level10, 0, c); break;
+    case ParamId::Pitch: k.cents = editParam(e, k.cents, 0, c); break;
+    case ParamId::Filter: k.filter = editParam(e, k.filter, 0, c); break;
+    case ParamId::Position: k.position = editParam(e, k.position, 0, c); break;
     case ParamId::Start:
     {
-        const int slice = (c.lengthQuarters <= 0 ? quarters : c.lengthQuarters) * 4;
+        const int slice = (k.lengthQuarters <= 0 ? quarters : k.lengthQuarters) * 4;
         const int slices = std::max(sixteenths / slice, 1);
-        c.start16 = reset ? 0 : ((c.start16 / slice + steps) % slices + slices) % slices * slice;
+        const int at = e.kind == ParamEdit::Kind::Set ? e.value / slice : k.start16 / slice + e.value;
+        k.start16 = reset ? 0 : (at % slices + slices) % slices * slice;
         break;
     }
     case ParamId::Loop:
     {
-        int q = c.lengthQuarters <= 0 ? quarters : c.lengthQuarters;
-        for (int i = 0; ! reset && i < std::abs(steps); ++i)
-            if (steps > 0 && q * 2 <= quarters)
-                q *= 2;
-            else if (steps < 0 && q % 2 == 0)
+        int q = k.lengthQuarters <= 0 ? quarters : k.lengthQuarters;
+        if (e.kind == ParamEdit::Kind::Set)
+            for (q = quarters; e.value > 0 && q > e.value && q % 2 == 0;)
                 q /= 2;
-        c.lengthQuarters = reset || q >= quarters ? 0 : q;
-        const int slice = (c.lengthQuarters <= 0 ? quarters : c.lengthQuarters) * 4;
-        c.start16 = c.start16 / slice * slice;
-        if (c.start16 + slice > sixteenths) // a slice that would run past the take's end
-            c.start16 = 0;
+        else
+            for (int i = 0; ! reset && i < std::abs(e.value); ++i)
+                if (e.value > 0 && q * 2 <= quarters)
+                    q *= 2;
+                else if (e.value < 0 && q % 2 == 0)
+                    q /= 2;
+        k.lengthQuarters = reset || q >= quarters ? 0 : q;
+        const int slice = (k.lengthQuarters <= 0 ? quarters : k.lengthQuarters) * 4;
+        k.start16 = k.start16 / slice * slice;
+        if (k.start16 + slice > sixteenths) // a slice that would run past the take's end
+            k.start16 = 0;
         break;
     }
     default: break;
     }
-    return c;
-}
-// A turn. `fine` (SHIFT) steps by the parameter's fine step where it has one.
-inline engine::TakeControls stepControl(const engine::TakeControls& c, int knob, int steps, bool fine, int beats,
-                                        int pitchRange) noexcept
-{
-    return adjustControl(c, knob, steps, false, fine, beats, pitchRange);
-}
-// A tap on the knob's label: back to where a take starts
-inline engine::TakeControls resetControl(const engine::TakeControls& c, int knob, int beats) noexcept
-{
-    return adjustControl(c, knob, 0, true, false, beats, 0);
+    return k;
 }
 
 // The value as the encoder strip shows it

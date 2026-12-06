@@ -124,6 +124,8 @@ public:
     void setActionSink(std::function<void(const Action&)> sink) { sink_ = std::move(sink); }
     // Forgets pads held for a delete: the settings page takes their releases.
     void cancelHolds() { deleteHeld_.fill(-1); }
+    // A parameter's change: every knob's turn and tap comes here, and a setting or MIDI can send one
+    void edit(const ParamEdit& e);
 
 private:
     BrowseCursor::Takes takesHeld() const noexcept; // the pads with a take, for the cursor

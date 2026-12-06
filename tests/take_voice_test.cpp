@@ -192,15 +192,51 @@ void filter()
     CHECK(jump < 0.02f);
 }
 
+// Performing mode's knob `knob` turned, or tapped, on a take of `beats` beats
+engine::TakeControls stepControl(const engine::TakeControls& c, int knob, int steps, bool fine, int beats, int range)
+{
+    app::ParamContext ctx;
+    ctx.beats = beats;
+    ctx.pitchRange = range;
+    return app::editControl(c, {app::knobParam(app::kTakeKnobs, knob), 0, app::ParamEdit::Kind::Step, steps, fine}, ctx);
+}
+
+engine::TakeControls resetControl(const engine::TakeControls& c, int knob, int beats)
+{
+    app::ParamContext ctx;
+    ctx.beats = beats;
+    return app::editControl(c, {app::knobParam(app::kTakeKnobs, knob), 0, app::ParamEdit::Kind::Reset, 0, false}, ctx);
+}
+
+// LENGTH set outright, as MIDI would, brings START down to a slice of it as a turn does
+void setLength()
+{
+    using app::ParamEdit;
+    using app::ParamId;
+    app::ParamContext ctx;
+    ctx.beats = 8;
+    engine::TakeControls c;
+    c = app::editControl(c, {ParamId::Loop, 0, ParamEdit::Kind::Set, 8, false}, ctx); // 2 beats
+    CHECK(c.lengthQuarters == 8);
+    c = app::editControl(c, {ParamId::Start, 0, ParamEdit::Kind::Set, 3 * 32, false}, ctx); // the fourth slice
+    CHECK(c.start16 == 96);
+    const auto turned = stepControl(c, 5, 1, false, 8, 12);
+    const auto set = app::editControl(c, {ParamId::Loop, 0, ParamEdit::Kind::Set, 16, false}, ctx);
+    CHECK(set == turned && set.lengthQuarters == 16 && set.start16 == 64);
+    CHECK(app::editControl(c, {ParamId::Loop, 0, ParamEdit::Kind::Set, 7, false}, ctx).lengthQuarters == 4);
+    CHECK(app::editControl(c, {ParamId::Loop, 0, ParamEdit::Kind::Set, 0, false}, ctx).lengthQuarters == 0);
+    CHECK(app::editControl(c, {ParamId::Loop, 0, ParamEdit::Kind::Set, 99, false}, ctx).lengthQuarters == 0);
+    CHECK(app::editControl(c, {ParamId::Pitch, 0, ParamEdit::Kind::Set, 5000, false}, ctx).cents == 1200);
+}
+
 void knobs()
 {
-    using app::stepControl;
     engine::TakeControls c;
     c = stepControl(c, 1, 10, false, 4, 12);
     CHECK(c.level10 == 60);
     c = stepControl(c, 1, -100, false, 4, 12);
     CHECK(c.level10 == engine::TakeControls::kLevelOff && engine::levelGain(c.level10) == 0);
-    c = app::resetControl(c, 1, 4); // a tap on its label: back to 0
+    c = resetControl(c, 1, 4); // a tap on its label: back to 0
     CHECK(c.level10 == 0);
     c = stepControl(c, 1, -3, true, 4, 12); // SHIFT: a tenth of a dB a click
     CHECK(c.level10 == -3 && std::fabs(engine::levelGain(c.level10) - std::pow(10.0f, -0.015f)) < 1e-6f);
@@ -268,7 +304,7 @@ void knobs()
     CHECK(q.position == engine::kPositionMax);
     q = stepControl(q, 6, -300000, false, 4, 12);
     CHECK(q.position == -engine::kPositionMax);
-    q = app::resetControl(q, 6, 4);
+    q = resetControl(q, 6, 4);
     CHECK(q.position == 0);
 }
 
@@ -446,6 +482,7 @@ int main()
     shortRound();
     filter();
     knobs();
+    setLength();
     bandLimit();
     bandLimitFaster();
     bandLimitFades();

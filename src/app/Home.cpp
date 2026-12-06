@@ -104,8 +104,8 @@ Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) :
     view_.version = APP_VERSION;
     auto& t = view_.takes;
     t.lengthBeats = alongList(param(ParamId::Length).list, defaults.lengthBeats, 0);
-    t.gridBeats = alongList(param(ParamId::Grid).list, defaults.gridBeats, 0);
-    t.offsetMs = std::clamp(defaults.offsetMs, param(ParamId::Offset).min, param(ParamId::Offset).max);
+    t.gridBeats = setParam(ParamId::Grid, defaults.gridBeats, {});
+    t.offsetMs = setParam(ParamId::Offset, defaults.offsetMs, {});
     sampleRate_ = defaults.sampleRate > 0 ? defaults.sampleRate : 44100;
     halfDouble_ = defaults.halfDouble;
     startGrid_ = t.gridBeats;
@@ -281,7 +281,6 @@ void Home::pad(int slot, double nowMs)
 
 void Home::turn(int knob, int steps)
 {
-    auto& t = view_.takes;
     const ParamId id = knobParam(view_.sampling ? kSamplingKnobs : kTakeKnobs, knob);
     if (id == ParamId::None)
         return;
@@ -291,29 +290,43 @@ void Home::turn(int knob, int steps)
     last = lastFrameMs_;
     if (! shift_)
         steps = accelerated(param(id), steps, since);
-    if (! view_.sampling) // performing: the selected take's own controls
+    edit({id, view_.sampling ? kNextTakes : view_.takes.selected, ParamEdit::Kind::Step, steps, shift_});
+}
+
+// Every change of a parameter: SAMPLING's on the takes to come, performing mode's on a playing take
+void Home::edit(const ParamEdit& e)
+{
+    auto& t = view_.takes;
+    if (e.target != kNextTakes)
     {
-        const int slot = t.selected;
+        const int slot = e.target;
         if (slot < 0 || slot >= engine::kTakes || t.cells[static_cast<std::size_t>(slot)].state != gui::home::TakeCell::State::Playing)
             return;
-        const auto& cell = t.cells[static_cast<std::size_t>(slot)];
-        setControls(slot, stepControl(shownControls(slot), knob, steps, shift_, cell.beats, pitchRange_));
+        ParamContext ctx = context();
+        ctx.beats = t.cells[static_cast<std::size_t>(slot)].beats;
+        setControls(slot, editControl(shownControls(slot), e, ctx));
         return;
     }
     const ParamContext ctx = context();
-    switch (id)
+    switch (e.id)
     {
-    case ParamId::Input: selectInput(steps); return;
-    case ParamId::Length: // LENGTH wins over the deck's loop. Turned down past 1 beat, it learns from the loop again
+    case ParamId::Input:
+        if (e.kind == ParamEdit::Kind::Step)
+            selectInput(e.value);
+        else
+            setInput(e.kind == ParamEdit::Kind::Set ? std::clamp(e.value, param(e.id).min, param(e.id).max)
+                                                    : resetParam(e.id, 0));
+        return;
+    case ParamId::Length: // LENGTH wins over the deck's loop. At 0 (LOOP), it learns from the loop again
     {
-        const int v = stepParam(id, t.learnLength ? 0 : t.lengthBeats, steps, shift_, ctx);
+        const int v = editParam(e, t.learnLength ? 0 : t.lengthBeats, 0, ctx);
         t.learnLength = v == 0;
         if (v != 0)
             t.lengthBeats = v;
         break;
     }
-    case ParamId::Grid: t.gridBeats = stepParam(id, t.gridBeats, steps, shift_, ctx); break;
-    case ParamId::Offset: t.offsetMs = stepParam(id, t.offsetMs, steps, shift_, ctx); break;
+    case ParamId::Grid: t.gridBeats = editParam(e, t.gridBeats, startGrid_, ctx); break;
+    case ParamId::Offset: t.offsetMs = editParam(e, t.offsetMs, startOffsetMs_, ctx); break;
     default: return;
     }
     sendSettings();
@@ -702,24 +715,9 @@ void Home::touch(int x, int y)
 // Performing: the selected take's knob as a take starts.
 void Home::resetKnob(int knob)
 {
-    auto& t = view_.takes;
-    if (! view_.sampling)
-    {
-        const int slot = t.selected;
-        if (slot >= 0 && slot < engine::kTakes &&
-            t.cells[static_cast<std::size_t>(slot)].state == gui::home::TakeCell::State::Playing)
-            setControls(slot, resetControl(shownControls(slot), knob, t.cells[static_cast<std::size_t>(slot)].beats));
-        return;
-    }
-    switch (const ParamId id = knobParam(kSamplingKnobs, knob))
-    {
-    case ParamId::Input: setInput(resetParam(id, 0)); return;
-    case ParamId::Length: t.learnLength = true; break;
-    case ParamId::Grid: t.gridBeats = resetParam(id, startGrid_); break;
-    case ParamId::Offset: t.offsetMs = resetParam(id, startOffsetMs_); break;
-    default: return;
-    }
-    sendSettings();
+    const ParamId id = knobParam(view_.sampling ? kSamplingKnobs : kTakeKnobs, knob);
+    if (id != ParamId::None)
+        edit({id, view_.sampling ? kNextTakes : view_.takes.selected, ParamEdit::Kind::Reset, 0, false});
 }
 
 engine::TakeControls Home::shownControls(int slot) const noexcept

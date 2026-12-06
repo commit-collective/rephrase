@@ -1,0 +1,101 @@
+// The home screen's commands from panel events and the takes' snapshots, and the pads' page (app/HomeCommands.h,
+// app/PadPage.h)
+#include "app/HomeCommands.h"
+#include "app/PadPage.h"
+
+#include <cstdio>
+
+namespace
+{
+int failures = 0;
+#define CHECK(x)                                                                                                       \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (! (x))                                                                                                     \
+        {                                                                                                              \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x);                                                   \
+            ++failures;                                                                                                \
+        }                                                                                                              \
+    } while (false)
+
+using app::HomeCommand;
+using H = HomeCommand::Kind;
+using K = hal::ControlEvent::Kind;
+using hal::Control;
+
+hal::ControlEvent ev(Control c, K k, int value = 0)
+{
+    hal::ControlEvent e;
+    e.control = c;
+    e.kind = k;
+    e.value = static_cast<std::int16_t>(value);
+    return e;
+}
+
+void panel()
+{
+    app::HomeCommandState s;
+    CHECK(app::homeCommand(ev(Control::Shift, K::Press), s).kind == H::Shift);
+    CHECK(app::homeCommand(ev(Control::Shift, K::Release), s).value == 0);
+    CHECK(app::homeCommand(ev(Control::Back, K::Press), s).kind == H::None); // BACK alone does nothing here
+    CHECK(app::homeCommand(ev(Control::Selector, K::Turn, -2), s).kind == H::Browse);
+    const auto pad = app::homeCommand(ev(hal::pad(5), K::Press), s);
+    CHECK(pad.kind == H::Pad && pad.value == 4);
+    CHECK(app::homeCommand(ev(hal::pad(16), K::Release), s).kind == H::PadUp);
+    const auto knob = app::homeCommand(ev(Control::Knob3, K::Turn, -1), s);
+    CHECK(knob.kind == H::Knob && knob.knob == 3 && knob.value == -1);
+    CHECK(app::homeCommand(ev(Control::Bar3, K::Press), s).value == 2);
+    // The strip is the PHONES blend on the PHONES page or with SHIFT only
+    CHECK(app::homeCommand(ev(Control::Strip, K::Value, 90), s).kind == H::None);
+    s.shift = true;
+    CHECK(app::homeCommand(ev(Control::Back, K::Press), s).kind == H::Quit);
+    CHECK(app::homeCommand(ev(Control::Selector, K::Turn, 1), s).kind == H::Zoom);
+    const auto mix = app::homeCommand(ev(Control::Strip, K::Value, 200), s);
+    CHECK(mix.kind == H::PhonesMix && mix.value == 127);
+    CHECK(app::homeCommand(ev(Control::Strip, K::Release), s).kind == H::None);
+    s.phonesMixMoved = true;
+    CHECK(app::homeCommand(ev(Control::Strip, K::Release), s).kind == H::PhonesMixEnd);
+}
+
+// A pad press against the take the snapshot shows on it
+void pads()
+{
+    using app::PadAct;
+    using S = engine::TakeState;
+    engine::TakesSnapshot snap;
+    auto& t = snap.takes[3];
+    CHECK(app::padAct(t, false, false, false) == PadAct::Nothing); // performing: an empty pad does nothing
+    CHECK(app::padAct(t, true, false, false) == PadAct::Record);
+    CHECK(app::padAct(t, false, true, false) == PadAct::Retro);
+    t.state = S::Armed;
+    CHECK(app::padAct(t, true, false, false) == PadAct::Cancel);
+    CHECK(app::padAct(t, true, false, true) == PadAct::Nothing);
+    t.state = S::Playing;
+    CHECK(app::padAct(t, false, false, false) == PadAct::Main);
+    CHECK(app::padAct(t, true, false, false) == PadAct::Again);
+    CHECK(app::padAct(t, false, true, false) == PadAct::HoldToDelete);
+    CHECK(app::padAct(t, true, false, true) == PadAct::Phones);
+    t.next = S::Recording;
+    CHECK(app::padAct(t, true, false, false) == PadAct::CancelAgain);
+}
+
+void page()
+{
+    app::PadPage p;
+    CHECK(p.slotOf(0) == 0 && p.slotOf(15) == 15 && p.slotOf(16) == -1 && p.slotOf(-1) == -1);
+    CHECK(p.padOf(7) == 7);
+    engine::TakesSnapshot snap;
+    snap.takes[7].id = 42;
+    CHECK(p.takeOf(7, snap) == 42 && p.takeOf(8, snap) == 0);
+}
+} // namespace
+
+int main()
+{
+    panel();
+    pads();
+    page();
+    if (failures == 0)
+        std::printf("home commands: all passed\n");
+    return failures == 0 ? 0 : 1;
+}

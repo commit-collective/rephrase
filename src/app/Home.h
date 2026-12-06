@@ -34,6 +34,8 @@
 #include "app/Modes.h"
 #include "app/TakeName.h"
 #include "app/Browse.h"
+#include "app/HomeCommands.h"
+#include "app/PadPage.h"
 #include "app/Params.h"
 #include "app/TakeNotice.h"
 #include "app/Timeline.h"
@@ -171,6 +173,7 @@ private:
     int startGrid_ = 4, startOffsetMs_ = 0; // GRID and OFFSET as the settings start them: SHIFT + turn goes back
     AutoSelect autoSelect_; // input.select in MASTER
     bool shift_ = false, quit_ = false;
+    PadPage page_; // the pads' slots
     std::array<double, 16> deleteHeld_ {}; // when SHIFT and each pad were pressed, -1 when not
     std::string takeName_;
     std::array<std::string, 16> names_ {}; // each take's, given when it is whole

@@ -1,5 +1,7 @@
 #include "app/Home.h"
 
+#include "gui/screens/home/HomeLayout.h"
+
 #include "base/Log.h"
 #include "engine/Engine.h"
 #include "gui/theme/Theme.h"
@@ -127,21 +129,20 @@ Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) :
 
 void Home::control(const hal::ControlEvent& e, double nowMs)
 {
-    using K = hal::ControlEvent::Kind;
-    if (e.control == hal::Control::Shift && (e.kind == K::Press || e.kind == K::Release))
+    using H = HomeCommand::Kind;
+    const HomeCommand c = homeCommand(e, {shift_, phonesPage_, phonesMixMoved_});
+    switch (c.kind)
     {
-        shift_ = e.kind == K::Press;
+    case H::None: break;
+    case H::Shift:
+        shift_ = c.value != 0;
         if (! shift_)
             deleteHeld_.fill(-1);
-    }
-    else if (e.control == hal::Control::Back && e.kind == K::Press && shift_)
-        quit_ = true;
-    else if (e.control == hal::Control::Selector && e.kind == K::Turn && shift_) // zoom: right in, left out
-        zoom_ = std::clamp(zoom_ - e.value, kZoomMin, kZoomMax);
-    else if (e.control == hal::Control::Selector && e.kind == K::Turn)
-        browse_.turn(e.value, takesHeld(), nowMs);
-    else if (e.control == hal::Control::SelectorPush && e.kind == K::Press)
-    {
+        break;
+    case H::Quit: quit_ = true; break;
+    case H::Zoom: zoom_ = std::clamp(zoom_ - c.value, kZoomMin, kZoomMax); break; // right in, left out
+    case H::Browse: browse_.turn(c.value, takesHeld(), nowMs); break;
+    case H::BrowsePush:
         if (browse_.shown(nowMs)) // acts on what the cursor is on
         {
             const BrowseAction a = browseAction(browse_.item());
@@ -151,44 +152,42 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
                 view_.takes.selected = a.select;
         }
         browse_.wake(takesHeld(), nowMs);
-    }
-    else if ((e.control == hal::Control::Bar1 || e.control == hal::Control::Bar2 || e.control == hal::Control::Bar3) &&
-             e.kind == K::Press)
-        setLayout(static_cast<int>(e.control) - static_cast<int>(hal::Control::Bar1));
-    else if (e.control == hal::Control::LiveSampling && e.kind == K::Press)
+        break;
+    case H::Layout: setLayout(c.value); break;
+    case H::Sampling:
     {
         const ModeState s = samplingPress({view_.sampling, view_.inputMonitor}, shift_);
         setSampling(s.sampling);
         if (s.monitor != view_.inputMonitor)
             setInputMonitor(s.monitor);
+        break;
     }
-    else if ((e.control == hal::Control::Play || e.control == hal::Control::Stop) && e.kind == K::Press)
+    case H::Play:
+    case H::Stop:
     {
-        engine::TakeCommand c;
-        c.kind = e.control == hal::Control::Play ? engine::TakeCommand::Kind::Play : engine::TakeCommand::Kind::Stop;
-        (void) engine_.send(c);
+        engine::TakeCommand t;
+        t.kind = c.kind == H::Play ? engine::TakeCommand::Kind::Play : engine::TakeCommand::Kind::Stop;
+        (void) engine_.send(t);
+        break;
     }
-    else if (e.control == hal::Control::Strip && (e.kind == K::Touch || e.kind == K::Value) && (phonesPage_ || shift_))
-    {
-        // PHONES between the cue (up) and MAIN (down), on the PHONES page or with SHIFT. It stays where it is left
-        phonesMix_ = std::clamp(static_cast<int>(e.value), 0, 127);
+    case H::PhonesMix: // PHONES between the cue (up) and MAIN (down). It stays where it is left
+        phonesMix_ = c.value;
         view_.phonesMix = static_cast<float>(phonesMix_) / 127.0f;
         engine_.setPhonesMix(view_.phonesMix);
         phonesMixMoved_ = true;
-    }
-    else if (e.control == hal::Control::Strip && e.kind == K::Release && phonesMixMoved_)
-    {
+        break;
+    case H::PhonesMixEnd:
         phonesMixMoved_ = false;
         keptChanged_ = true; // remembered across runs
+        break;
+    case H::PhonesPage: phonesPage_ = ! phonesPage_; break;
+    case H::Pad: pad(page_.slotOf(c.value), nowMs); break;
+    case H::PadUp:
+        if (const int slot = page_.slotOf(c.value); slot >= 0)
+            deleteHeld_[static_cast<std::size_t>(slot)] = -1;
+        break;
+    case H::Knob: turn(c.knob, c.value); break;
     }
-    else if (e.control == hal::Control::PadModeMute && e.kind == K::Press)
-        phonesPage_ = ! phonesPage_;
-    else if (hal::isPad(e.control) && e.kind == K::Press)
-        pad(hal::indexOf(e.control) - 1, nowMs);
-    else if (hal::isPad(e.control) && e.kind == K::Release)
-        deleteHeld_[static_cast<std::size_t>((hal::indexOf(e.control) - 1) % engine::kTakes)] = -1;
-    else if (hal::isKnob(e.control) && e.kind == K::Turn)
-        turn(hal::indexOf(e.control), e.value);
 }
 
 float* Home::spare(int slot)
@@ -227,40 +226,32 @@ void Home::pad(int slot, double nowMs)
     const auto state = take.state;
     engine::TakeCommand c;
     c.slot = slot;
-    if (state != S::Empty && shift_) // SHIFT and the pad held for a second: deleted (frame)
+    const PadAct act = padAct(take, view_.sampling, shift_, phonesPage_);
+    switch (act)
+    {
+    case PadAct::Nothing: return;
+    case PadAct::HoldToDelete: // deleted once held for a second (frame)
     {
         deleteHeld_[static_cast<std::size_t>(slot)] = nowMs;
         char text[40];
-        std::snprintf(text, sizeof text, "HOLD TO DELETE TAKE %d", slot + 1);
+        std::snprintf(text, sizeof text, "HOLD TO DELETE TAKE %d", page_.padOf(slot) + 1);
         notify(text);
         return;
     }
-    if (phonesPage_) // in or out of the headphones, nothing else
-    {
-        if (state != S::Playing)
-            return;
-        c.kind = C::Phones;
-    }
-    else if (state == S::Playing && view_.sampling) // recorded again: the take plays on until the new one is whole
-    {
-        if (take.next != S::Empty)
-            c.kind = C::Cancel;
-        else
+    case PadAct::Phones: c.kind = C::Phones; break;
+    case PadAct::CancelAgain: c.kind = C::Cancel; break;
+    case PadAct::Again: // the take plays on until the new one is whole
+        c.buffer = spare(slot);
+        if (c.buffer == nullptr)
         {
-            c.buffer = spare(slot);
-            if (c.buffer == nullptr)
-            {
-                notify("NO MEMORY LEFT FOR A TAKE");
-                return;
-            }
-            c.kind = C::Arm;
-            c.capacity = engine_.takeCapacity();
-        }
-    }
-    else if (state == S::Empty)
-    {
-        if (emptyPad(view_.sampling, shift_) == EmptyPad::Nothing)
+            notify("NO MEMORY LEFT FOR A TAKE");
             return;
+        }
+        c.kind = C::Arm;
+        c.capacity = engine_.takeCapacity();
+        break;
+    case PadAct::Record:
+    case PadAct::Retro:
         controls_[static_cast<std::size_t>(slot)] = {}; // a new take starts with its knobs at rest
         c.buffer = buffer(slot);
         if (c.buffer == nullptr)
@@ -268,11 +259,12 @@ void Home::pad(int slot, double nowMs)
             notify("NO MEMORY LEFT FOR A TAKE");
             return;
         }
-        c.kind = emptyPad(view_.sampling, shift_) == EmptyPad::Retro ? C::Retro : C::Arm;
+        c.kind = act == PadAct::Retro ? C::Retro : C::Arm;
         c.capacity = engine_.takeCapacity();
+        break;
+    case PadAct::Main: c.kind = C::Main; break;
+    case PadAct::Cancel: c.kind = C::Cancel; break;
     }
-    else
-        c.kind = state == S::Playing ? C::Main : C::Cancel;
     if (! engine_.send(c))
         notify("TOO MANY PRESSES AT ONCE");
     else if (c.kind == C::Arm && state == S::Playing)
@@ -705,8 +697,8 @@ void Home::touch(int x, int y)
         resetKnob(knob);
     else if (gui::home::inMeterAt(view_.layout, x, y))
         setInputMonitor(! view_.inputMonitor);
-    else if (const int take = gui::home::takeAt(view_.layout, view_.timeline, view_.sampling, x, y); take >= 0)
-        view_.takes.selected = take; // selected only: nothing is cued or switched
+    else if (const int pad = gui::home::takeAt(view_.layout, view_.timeline, view_.sampling, x, y); page_.slotOf(pad) >= 0)
+        view_.takes.selected = page_.slotOf(pad); // selected only: nothing is cued or switched
     else if (const int deck = gui::home::deckAt(view_.layout, view_.timeline, x, y); deck != 0)
         setInput(deck);
 }
@@ -914,10 +906,13 @@ void Home::lamps(surface::LampFrame& f) const
     using M = surface::LampMode;
     namespace lc = surface::lampcolour;
     using L = gui::home::PadLook;
-    for (int i = 0; i < engine::kTakes; ++i)
+    for (int pad = 0; pad < kPadsPerPage; ++pad)
     {
-        const auto& c = view_.takes.cells[static_cast<std::size_t>(i)];
-        auto& lamp = f[hal::pad(i + 1)];
+        const int slot = page_.slotOf(pad);
+        if (slot < 0)
+            continue;
+        const auto& c = view_.takes.cells[static_cast<std::size_t>(slot)];
+        auto& lamp = f[hal::pad(pad + 1)];
         if (phonesPage_) // in the headphones or not
         {
             if (c.state == S::Playing)

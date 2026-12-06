@@ -1,5 +1,7 @@
 #include "gui/screens/home/HomeScreen.h"
 
+#include "gui/screens/home/HomeLayout.h"
+
 #include "gui/theme/Theme.h"
 
 #include <algorithm>
@@ -18,18 +20,12 @@ namespace tk = ::gui::tokens;
 constexpr float kLeft = 40, kRight = 760;
 constexpr float kHeaderY = 26, kHeaderRuleY = 52;
 constexpr float kLinkY = 14, kMetersY = 40; // the header's right corner: Rephrase on the link, the system meter
-constexpr float kFooterRuleY = 438, kEncNameY = 450, kEncValueY = 467;
+constexpr float kFooterRuleY = kEncoderTop, kEncNameY = 450, kEncValueY = 467;
 
 // The decks as Deckbench shows them, 1 to 4, then Rephrase's own tile.
 constexpr float kTileTop = kTilesTop, kTileH = kTilesHeight, kTilePad = 6, kNumSize = 26;
 constexpr float kTileW = kTilesWidth;
 float tileX(int i) { return tileBox(i).x; }
-// The encoder strip at the bottom, one to a knob's width from the margin: the six knobs sit evenly under the screen.
-// The centre of each knob under the screen, 1 to 6, in the screen's pixels: the DJS-1000's face to scale, as the
-// emulator's virtual deck draws it. The knobs sit 139 pixels apart, the first 54 from the screen's left edge.
-constexpr float kKnobX[6] = {54, 193, 333, 472, 611, 751};
-constexpr float kKnobPitch = 139;
-float knobX(int knob) { return kKnobX[static_cast<std::size_t>(std::clamp(knob, 1, 6) - 1)]; }
 
 // What the three layouts share. The input's meter is a slim column at the left edge, L and R side by side. In A and
 // B the content sits between it and the miniature pads, with the transport above the pads.
@@ -43,8 +39,7 @@ constexpr float kLanesTop = 60;        // B has no tiles
 std::uint32_t withAlpha(std::uint32_t c, float a) { return ::gui::theme::withOpacity(c, a); }
 
 // The takes: the pads as they lie, pad 1 at the bottom left.
-constexpr float kTakesLeft = 540, kTakesTop = 288, kCellGap = 4;
-constexpr float kCellW = (kRight - kTakesLeft - 3 * kCellGap) / 4, kCellH = 32;
+constexpr float kTakesLeft = kMiniLeft, kCellW = kMiniW, kCellH = kMiniH;
 
 // The meter's range, and where amber and red start.
 constexpr float kFloorDb = -60, kWarnDb = -6, kClipDb = -1;

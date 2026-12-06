@@ -1,5 +1,6 @@
 // The timeline's contents: the master's bars around now, the input's loudness in the past, the takes as clips.
 #include "app/Timeline.h"
+#include "gui/screens/home/HomeLayout.h"
 
 #include <cmath>
 #include <cstdio>

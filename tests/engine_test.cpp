@@ -1,0 +1,139 @@
+// Host tests of the whole engine (scripts/host-tests.sh), in periods of 64 frames as on the DJS-1000: the input
+// monitor reaches PHONES, and a take recorded and sent to MAIN plays there.
+#include "engine/Engine.h"
+
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+namespace
+{
+int failures = 0;
+
+#define CHECK(x)                                                                                                       \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (! (x))                                                                                                     \
+        {                                                                                                              \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x);                                                   \
+            ++failures;                                                                                                \
+        }                                                                                                              \
+    } while (0)
+
+constexpr double kRate = 44100;
+constexpr int kPeriod = 64;
+constexpr double kFpb = 22050; // 120 BPM
+constexpr std::int64_t kStartNs = 1000000000;
+
+// LINE IN carries a tone. MAIN is outputs 0 and 1, PHONES 2 and 3. The deck at 120 BPM is the input and the master.
+struct Rig
+{
+    engine::Engine engine;
+    std::uint64_t at = 0;
+    std::vector<float> mainL, phonesL;
+
+    Rig()
+    {
+        engine.setLineIn(0, 1);
+        engine.setOutputs(0, 1, 2, 3);
+        hal::AudioFormat f;
+        f.rate = kRate;
+        f.periodFrames = kPeriod;
+        f.periods = 2;
+        f.inputChannels = 2;
+        f.outputChannels = 4;
+        engine.prepare(f);
+    }
+    std::int64_t ns(double frame) const { return kStartNs + static_cast<std::int64_t>(frame * 1e9 / kRate); }
+    void beat()
+    {
+        const double b = std::floor(static_cast<double>(at) / kFpb);
+        for (const auto kind : {engine::TakeCommand::Kind::Grid, engine::TakeCommand::Kind::MasterGrid})
+        {
+            engine::TakeCommand c;
+            c.kind = kind;
+            c.valid = true;
+            c.beatNs = ns(b * kFpb);
+            c.barBeat = static_cast<int>(static_cast<long>(b) % 4) + 1;
+            c.trackBeat = static_cast<std::uint32_t>(b) + 1;
+            c.bpm = 120;
+            c.deck = 1;
+            CHECK(engine.send(c));
+        }
+    }
+    void period()
+    {
+        std::array<float, kPeriod> l {}, r {}, ml {}, mr {}, pl {}, pr {};
+        for (int i = 0; i < kPeriod; ++i)
+            l[static_cast<std::size_t>(i)] = r[static_cast<std::size_t>(i)] =
+                0.5f * static_cast<float>(std::sin(static_cast<double>(at + static_cast<std::uint64_t>(i)) * 0.05));
+        const std::array<const float*, 2> in {l.data(), r.data()};
+        const std::array<float*, 4> out {ml.data(), mr.data(), pl.data(), pr.data()};
+        hal::AudioIO io;
+        io.inputs = in;
+        io.outputs = out;
+        io.frames = kPeriod;
+        io.wakeNs = ns(static_cast<double>(at));
+        if (at > 0)
+            beat();
+        engine.process(io);
+        mainL.insert(mainL.end(), ml.begin(), ml.end());
+        phonesL.insert(phonesL.end(), pl.begin(), pl.end());
+        at += kPeriod;
+    }
+    void runUntil(double frame)
+    {
+        while (static_cast<double>(at) < frame)
+            period();
+    }
+};
+
+float loudest(const std::vector<float>& v, double from, double to)
+{
+    float m = 0;
+    for (auto i = static_cast<std::size_t>(from); i < static_cast<std::size_t>(to) && i < v.size(); ++i)
+        m = std::max(m, std::fabs(v[i]));
+    return m;
+}
+
+void monitorInPhones()
+{
+    Rig rig;
+    rig.engine.setInputMonitor(true);
+    rig.runUntil(kRate);
+    CHECK(loudest(rig.phonesL, kRate / 2, kRate) > 0.1f);
+    CHECK(loudest(rig.mainL, 0, kRate) == 0.0f);
+}
+
+void takeOnMain()
+{
+    Rig rig;
+    std::vector<float> buffer(2 * static_cast<std::size_t>(rig.engine.takeCapacity()));
+    rig.runUntil(kFpb / 2);
+    engine::TakeCommand arm;
+    arm.kind = engine::TakeCommand::Kind::Arm;
+    arm.slot = 0;
+    arm.buffer = buffer.data();
+    arm.capacity = rig.engine.takeCapacity();
+    CHECK(rig.engine.send(arm));
+    rig.runUntil(9 * kFpb); // recorded from beat 4 to 8
+    CHECK(rig.engine.takes().takes[0].state == engine::TakeState::Playing);
+    engine::TakeCommand main;
+    main.kind = engine::TakeCommand::Kind::Main;
+    main.slot = 0;
+    CHECK(rig.engine.send(main));
+    rig.runUntil(16 * kFpb); // on MAIN from beat 12
+    CHECK(loudest(rig.mainL, 12.5 * kFpb, 16 * kFpb) > 0.1f);
+}
+} // namespace
+
+int main()
+{
+    monitorInPhones();
+    takeOnMain();
+    if (failures != 0)
+        return 1;
+    std::printf("engine_test: ok\n");
+    return 0;
+}

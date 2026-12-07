@@ -11,6 +11,8 @@ ${CXX:-c++} $flags tests/link_test.cpp src/link/Packets.cpp src/link/LoopTracker
     -o "$out/link_test"
 ${CXX:-c++} $flags tests/takes_test.cpp src/engine/BeatGrid.cpp src/engine/Scheduler.cpp src/engine/Takes.cpp \
     -o "$out/takes_test"
+${CXX:-c++} $flags tests/engine_test.cpp src/engine/Engine.cpp src/engine/BeatGrid.cpp src/engine/Scheduler.cpp \
+    src/engine/Takes.cpp src/base/os/posix/Memory.cpp src/base/os/posix/Time.cpp -o "$out/engine_test"
 ${CXX:-c++} $flags tests/scheduler_test.cpp src/engine/BeatGrid.cpp src/engine/Scheduler.cpp -o "$out/scheduler_test"
 ${CXX:-c++} $flags tests/system_meter_test.cpp src/app/SystemMeter.cpp -o "$out/system_meter_test"
 ${CXX:-c++} $flags tests/net_test.cpp src/link/NetSetup.cpp -o "$out/net_test"
@@ -32,6 +34,7 @@ ${CXX:-c++} $flags tests/settings_list_test.cpp src/app/SettingsList.cpp src/app
 ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp src/base/os/linux/Udp.cpp     -o "$out/titles_test"
 "$out/link_test"
 "$out/takes_test"
+"$out/engine_test"
 "$out/scheduler_test"
 "$out/system_meter_test"
 "$out/net_test"

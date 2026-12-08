@@ -75,7 +75,6 @@ struct HomeSettings
     int timelineBackBars = 4, timelineAheadBars = 4; // the timeline's span around now
     ModeLayouts layouts; // each mode's layout, A, B or C (gui::home::Layout)
     bool inputMonitor = false; // LINE IN in PHONES
-    int phonesMix = 64;        // the strip's PHONES blend, 0 MAIN to 127 the cue
     bool sampling = false;     // the mode, performing on the first run (app/Modes.h)
     int pitchRange = 12;       // PITCH's reach, in semitones
     double sampleRate = 44100; // the audio's, for POSITION in ms
@@ -109,7 +108,6 @@ public:
     // Whether a layout, the mode or the input monitor changed since the last call, for the settings to remember them.
     bool takeKeptChange() { return std::exchange(keptChanged_, false); }
     const ModeLayouts& layouts() const noexcept { return layouts_; }
-    int phonesMix() const noexcept { return phonesMix_; }
     void setStatus(std::string status) { view_.status = std::move(status); }
     void notify(std::string text) { view_.note = std::move(text); }
     void setSystem(const gui::home::SystemView& s) { view_.system = s; }
@@ -213,11 +211,10 @@ private:
     std::array<std::vector<float>, 16> buffers_; // a take's frames, made the first time its pad is used
     std::array<std::vector<float>, 16> spares_;  // a new take of a playing pad, made the first time it is cut again
     std::array<bool, 16> again_ {};              // a new take of the pad records in its spare
-    bool phonesPage_ = false;
+    bool phonesPage_ = false; // MUTE: the pads put takes in and out of the headphones
     BrowseCursor browse_; // the browse knob's cursor
     int zoom_ = 0;        // SHIFT + browse: the timeline's span, zoomedBars()
-    int phonesMix_ = 64;          // the strip's PHONES blend, 0 MAIN to 127 the cue
-    bool phonesMixMoved_ = false; // since the finger came down                    // MUTE: the pads put takes in and out of the headphones
+    int phonesMix_ = 64;  // the strip's PHONES blend, 0 MAIN to 127 the cue, in the middle on every run
     std::array<bool, 16> hitsToLog_ {};          // a take just finished: log where its hits fall
     std::array<bool, 16> overviewDone_ {};       // its overview is drawn from its frames
     std::array<CutMarks, 16> cuts_ {};           // where each take was cut, for the timeline

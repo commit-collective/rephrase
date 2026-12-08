@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <string>
 #include <string_view>
 
 namespace app
@@ -75,6 +76,16 @@ inline ModeLayouts keptLayouts(int sampling, int performing, int single, bool in
         l.performing = performing;
     return l;
 }
+
+// What layout.conf keeps across runs: each mode's layout, the input monitor and the mode. The PHONES blend is not
+// kept, so it starts in the middle on every run. Keys an older file still has are read by no one.
+inline std::string keptText(const ModeLayouts& layouts, bool inputMonitor, bool sampling)
+{
+    const auto letter = [](int layout) { return std::string(1, static_cast<char>('A' + std::clamp(layout, 0, 2))); };
+    return "layout_sampling=" + letter(layouts.sampling) + "\nlayout_performing=" + letter(layouts.performing) +
+           "\ninput_monitor=" + (inputMonitor ? "1" : "0") + "\nsampling=" + (sampling ? "1" : "0") + "\n";
+}
+
 // The strip's eight lamps, from the bottom, showing the PHONES blend (0 MAIN to 127 the cue): none in the middle, a
 // bar from the middle up toward the cue, or down toward MAIN, as far as the blend goes.
 inline std::array<bool, 8> phonesStripLamps(int mix) noexcept

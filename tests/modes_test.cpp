@@ -57,6 +57,8 @@ void layouts()
     CHECK(l.sampling == 2 && l.performing == 0);
     l.set(false, 1);
     CHECK(l.of(false) == 1 && l.of(true) == 2);
+    // The kept file: the PHONES blend is not in it
+    CHECK(app::keptText(l, true, false) == "layout_sampling=C\nlayout_performing=B\ninput_monitor=1\nsampling=0\n");
 }
 } // namespace
 

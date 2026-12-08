@@ -53,8 +53,6 @@ void panel()
     const auto mix = app::homeCommand(ev(Control::Strip, K::Value, 200), s);
     CHECK(mix.kind == H::PhonesMix && mix.value == 127);
     CHECK(app::homeCommand(ev(Control::Strip, K::Release), s).kind == H::None);
-    s.phonesMixMoved = true;
-    CHECK(app::homeCommand(ev(Control::Strip, K::Release), s).kind == H::PhonesMixEnd);
 }
 
 // A pad press against the take the snapshot shows on it

@@ -27,7 +27,6 @@ struct HomeCommand
         Play,
         Stop,
         PhonesMix,    // the strip on the PHONES page or with SHIFT: value 0 (MAIN) to 127 (the cue)
-        PhonesMixEnd, // the strip let go after a move
         PhonesPage,   // PAD MODE MUTE
         Pad,          // value: the pad, 0 to 15
         PadUp,        // value: the pad, 0 to 15
@@ -43,7 +42,6 @@ struct HomeCommandState
 {
     bool shift = false;
     bool phonesPage = false;
-    bool phonesMixMoved = false; // the strip moved the PHONES blend since it was touched
 };
 
 inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandState& s) noexcept
@@ -70,8 +68,6 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandStat
         return {H::Stop};
     if (e.control == C::Strip && (e.kind == K::Touch || e.kind == K::Value) && (s.phonesPage || s.shift))
         return {H::PhonesMix, std::clamp(static_cast<int>(e.value), 0, 127)};
-    if (e.control == C::Strip && e.kind == K::Release && s.phonesMixMoved)
-        return {H::PhonesMixEnd};
     if (e.control == C::PadModeMute && press)
         return {H::PhonesPage};
     if (hal::isPad(e.control) && press)

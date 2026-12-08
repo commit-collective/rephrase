@@ -124,7 +124,6 @@ Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) :
     setPitchRange(defaults.pitchRange);
     view_.inputMonitor = defaults.inputMonitor;
     engine_.setInputMonitor(view_.inputMonitor);
-    phonesMix_ = std::clamp(defaults.phonesMix, 0, 127);
     view_.phonesMix = static_cast<float>(phonesMix_) / 127.0f;
     engine_.setPhonesMix(view_.phonesMix);
     sendSettings();
@@ -133,7 +132,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) :
 void Home::control(const hal::ControlEvent& e, double nowMs)
 {
     using H = HomeCommand::Kind;
-    const HomeCommand c = homeCommand(e, {shift_, phonesPage_, phonesMixMoved_});
+    const HomeCommand c = homeCommand(e, {shift_, phonesPage_});
     switch (c.kind)
     {
     case H::None: break;
@@ -177,11 +176,6 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         phonesMix_ = c.value;
         view_.phonesMix = static_cast<float>(phonesMix_) / 127.0f;
         engine_.setPhonesMix(view_.phonesMix);
-        phonesMixMoved_ = true;
-        break;
-    case H::PhonesMixEnd:
-        phonesMixMoved_ = false;
-        keptChanged_ = true; // remembered across runs
         break;
     case H::PhonesPage: phonesPage_ = ! phonesPage_; break;
     case H::Pad: pad(page_.slotOf(c.value), nowMs); break;

@@ -309,7 +309,6 @@ int run(hal::PlatformSettings settings)
             (void) mergeConfigFile(layoutFile, kept);
         homeSettings.inputMonitor = get(kept, "input_monitor", get(settings, "input_monitor", "0")) == "1";
         homeSettings.sampling = get(kept, "sampling", "0") == "1";
-        homeSettings.phonesMix = std::atoi(get(kept, "phones_mix", "64").c_str());
         homeSettings.layouts = app::keptLayouts(app::layoutIndex(get(kept, "layout_sampling", "")),
                                                 app::layoutIndex(get(kept, "layout_performing", "")),
                                                 app::layoutIndex(get(kept, "home_layout", get(settings, "home_layout", ""))),
@@ -427,13 +426,7 @@ int run(hal::PlatformSettings settings)
                                      std::atoi(settingsPage.value("timeline_ahead").c_str()));
         }
         if (home.takeKeptChange() && ! layoutFile.empty())
-        {
-            char text[160];
-            std::snprintf(text, sizeof text, "layout_sampling=%s\nlayout_performing=%s\ninput_monitor=%d\nsampling=%d\nphones_mix=%d\n",
-                          gui::home::kLayoutNames[home.layouts().sampling], gui::home::kLayoutNames[home.layouts().performing],
-                          home.view().inputMonitor ? 1 : 0, home.view().sampling ? 1 : 0, home.phonesMix());
-            files.replace(layoutFile, text);
-        }
+            files.replace(layoutFile, app::keptText(home.layouts(), home.view().inputMonitor, home.view().sampling));
         if (midi)
         {
             if (now - lastMidiScan >= 1000.0) // MIDI hot-plug

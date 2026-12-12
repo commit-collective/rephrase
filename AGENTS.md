@@ -27,6 +27,12 @@ The code stays maintainable, scalable and safe.
 - A new feature is built on the structures already there, not as a special case.
 - When a feature would only fit as a special case, propose a refactor to the owner first.
 
+## The manual
+
+Keep `docs/manual.md` current with each change to how someone uses Rephrase. Cover the controls, what the
+player sees or hears, defaults and limits. Keep proposals out of the manual. The README introduces the app
+and covers setup and building. Link to the manual for detailed instructions.
+
 ## Writing style
 
 Whatever is written for a person to read (replies, READMEs, docs, changelogs, release notes, code comments and commit

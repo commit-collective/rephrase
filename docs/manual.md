@@ -1,0 +1,285 @@
+# Rephrase manual
+
+Rephrase turns the DJS-1000 into a live looper for a Pro DJ Link setup. Each of the 16 pads holds one
+recording, called a **take**. Catch a phrase, audition it in headphones, then bring it back on a downbeat.
+
+This manual covers the current DJS-1000 preview. **Takes live in memory. Quitting or powering down clears
+all 16 pads.** Settings and screen layouts stay on the USB stick.
+
+[Setup](#setup) · [First take](#your-first-take) · [Sampling](#sampling) · [Headphones](#headphones) ·
+[Performing](#performing) · [Screen](#screen) · [Things to try](#three-things-to-try) ·
+[Settings](#settings) · [MIDI](#midi) · [Troubleshooting](#troubleshooting)
+
+## Setup
+
+Follow the [USB and boot menu instructions](../README.md#run-it) to start Rephrase.
+
+| Connection | What it carries |
+|---|---|
+| LINK | Timing and track information from the players |
+| LINE IN | The sound you want to record, from a player or mixer send |
+| MAIN | The takes you launch, to a separate channel on your mixer |
+| PHONES | Your cue mix and a monitoring copy of MAIN |
+
+If you use a mixer send, leave Rephrase's return channel out of that send to avoid a feedback loop.
+Keep the original deck audible through the mixer. Rephrase doesn't add LINE IN to MAIN.
+
+Two decks can have different jobs. The **input deck** tells Rephrase where to cut. The **tempo master**
+tells it when to launch and how fast to play. Keep the two synced. For example, you can sample a vocal
+from deck 2 while deck 1 keeps the room in time.
+
+**INPUT selects timing.** If you choose deck 2 but feed deck 1 into LINE IN, you'll record deck 1 on
+deck 2's grid. Match the audio route to your selection, manually or with a [MIDI mapping](#midi).
+
+## Your first take
+
+Start with a playing deck, a steady beat and no active CDJ loop. Check that the IN meter moves.
+
+1. Press **LIVE SAMPLING** so it lights up. Check that **MUTE** is off.
+2. Turn knob 1 to the player feeding LINE IN. Set **LENGTH** and **GRID** to 4 beats.
+3. Press an empty pad before the next downbeat. It blinks red while waiting and stays red for one bar.
+4. When the pad dims, listen in PHONES. The take is looping privately. The audience still hears the
+   original deck through the mixer.
+5. Press **LIVE SAMPLING** to turn it off. The six knobs now control the selected take.
+6. Press the pad. It flashes, then turns green as the take starts from the top on the master's next bar.
+   Bring up the Rephrase channel on the mixer.
+7. Press the pad again to stop it on the next bar. Press it once more before the bar to cancel the stop.
+
+Missed the phrase? Hold **SHIFT** and press an empty pad. Rephrase can take the last complete phrase
+from audio it already heard, even if you were performing.
+
+## Sampling
+
+**LIVE SAMPLING** switches between sampling and performing. Entering sampling turns the input monitor
+on. Leaving turns it off. The bottom row of the screen shows what the knobs control in each mode.
+
+### Set up the next recording
+
+| Knob | What to set |
+|---|---|
+| 1 INPUT | Choose player 1–4. Turn below 1 for MASTER to follow changes of tempo master. |
+| 2 LENGTH | Choose 1, 2, 4, 8, 16 or 32 beats. Turn below 1 to return to LOOP. |
+| 3 GRID | Choose a recording boundary every 1, 2, 4, 8 or 16 beats. |
+| 4 OFFSET | Move the cut up to 500 ms either way. Positive cuts later. Each click is 5 ms, or 1 ms with SHIFT. |
+
+**LENGTH** is how much you catch. **GRID** is where the recording can begin. For a two-bar phrase
+starting on any downbeat, set LENGTH to 8 and GRID to 4. Below 70 BPM, a 32-beat take may be shortened
+to fit.
+
+Rephrase starts in **LOOP** for length. When the player reports a 2, 4, 8, 16 or 32 beat loop, Rephrase
+uses its length and, when known, its start. Otherwise it uses the fallback length, initially 4 beats.
+Choose a fixed length to ignore the player's loop and use your own grid.
+
+Tap a knob's name or value to reset it. INPUT returns to MASTER, LENGTH to LOOP, and GRID and OFFSET
+to their startup values. Knobs 5 and 6 have no sampling assignments.
+
+### Record, replace or cancel
+
+With **MUTE** off and **LIVE SAMPLING** lit, press an empty pad to arm a recording. Aim just before
+the boundary. A press up to about 60 ms late can still catch it. Press the pad again while it's waiting
+or recording to cancel.
+
+Press a pad that already holds a take to record a replacement. The old take keeps playing until the
+new recording is complete. The replacement inherits the old take's MAIN and PHONES routing. **If the
+old take is live, the replacement goes live too.** Use an empty pad to audition an alternative privately.
+
+### Catch something that just played
+
+Hold **SHIFT** and press an **empty** pad with the PHONES page closed. This works in either mode.
+A retro take ends at the last available grid boundary. With LENGTH 8 and GRID 4, you get the two bars
+ending on the last downbeat, even if you're halfway through the next bar.
+
+In sampling mode, layout A shades the exact range available for a retro take. A numbered line marks
+a change of input deck. Let the new source play for the whole phrase before catching it.
+
+**To delete a take**, hold SHIFT and its occupied pad for one second. Release early to cancel.
+Check the pad first. SHIFT on an occupied pad means delete, even on the PHONES page.
+
+## Headphones
+
+A new take loops in PHONES before you launch it on MAIN. A dim pad can still be audible in your headphones.
+
+- **MUTE** opens the PHONES page. Press a pad to add or remove its take from the cue immediately,
+  without restarting it or changing MAIN. Press MUTE again to return to normal pad controls.
+- **SHIFT + LIVE SAMPLING** toggles LINE IN in the cue without changing modes. Tapping the IN meter
+  does the same. The meter lights up when monitoring is on.
+- **Touch strip** blends cue and MAIN on the PHONES page. On the regular performance or sampling
+  screen, hold SHIFT to use the strip. The top is cue only, the bottom is MAIN only, and the middle
+  lets you hear both. The blend starts in the middle every time you start Rephrase.
+
+The header shows the blend between CUE and MAIN. The strip lamps show its direction from the middle.
+Turning down the cue blend doesn't remove any take from your cue selection.
+
+## Performing
+
+Turn off **LIVE SAMPLING** and close the PHONES page. Press a recorded pad to launch it from the top
+or stop it on the master's next bar. Press again while it flashes to cancel the request.
+
+To edit a take without launching it, tap its clip or pad on the screen. Look for the outline around
+the selected take. Pressing a physical pad also selects it, but runs that pad's action.
+
+### Shape the selected take
+
+| Knob | What it changes | With SHIFT |
+|---|---|---|
+| 1 LEVEL | Off to +6 dB, in 1 dB steps | 0.1 dB steps |
+| 2 PITCH | Transpose in semitones while keeping loop length and phase | Cents |
+| 3 FILTER | Turn left for low-pass, right for high-pass, centre for flat | Same |
+| 4 START | Choose a slice in steps of the current loop length, keeping the beat | Same |
+| 5 LENGTH | Halve or double the loop from ¼ beat to the full recording | Same |
+| 6 POSITION | Slide the audio inside the loop by up to half a second either way. Turn faster for larger moves. | One sample per click |
+
+Tap a knob's name or value to reset that parameter. **START** picks a part of the recording.
+**POSITION** nudges the sound within it. Neither moves the master's grid.
+
+### Control all takes on MAIN
+
+| Button | Result |
+|---|---|
+| PLAY while playing | Silence MAIN immediately. The loops keep moving. |
+| PLAY while paused | Hear the loops again where they would have been. |
+| STOP | Cancel queued launches and stop live takes on the next bar. |
+| PLAY before that stop | Cancel the pending group stop. |
+| STOP again, or STOP while paused | Stop immediately. |
+| PLAY after a stop | Restart the takes that STOP stopped, from the top on the next bar. |
+
+STOP leaves your cue selection alone. Rephrase follows the tempo master and never takes over as master.
+
+### When the tempo changes
+
+The take speeds up or slows down like a record. Its pitch follows the speed change. The PITCH knob
+lets you transpose it separately. **TEMPO** warns when playback speed differs by more than 8% from
+the recorded speed.
+
+With **TEMPO MATCH** set to HALF/DOUBLE, launching from the top chooses the closest of half, original
+or double tempo. The pad shows /2 or x2 when applicable. That choice holds until the next launch.
+If the master pauses, existing loops continue. When its beats return, they realign on a bar.
+
+## Screen
+
+Press **BAR 1**, **2** or **3**, or tap **A**, **B** or **C** on the right. Each mode remembers its
+own view. Sampling starts on A and performing on C.
+
+| View | What to look for |
+|---|---|
+| A · Timeline | The input track, LINE IN waveform and take clips against the master's bars. Tap a take row to select it. |
+| B · Deck lanes | Players 1–4, their bars and the MAIN lane. The input is outlined in red. Tap a player lane to pick it. |
+| C · Pads | Large pads with take names, lengths, waveforms and progress. Tap one to select it. |
+
+When the player's rekordbox export is readable, Rephrase can show title and artist. With track analysis
+available, the blue waveform extends ahead of the playhead. On a shared lane, the track is above the
+centre line and the live audio below. IN measures LINE IN. OUT measures Rephrase's MAIN mix.
+
+Turn **SELECT** to reveal the white cursor corners, then browse the four deck tiles followed by occupied
+pads. Push to choose the highlighted input or select a take. The cursor hides after five seconds.
+The first turn or push wakes it at its last position. You can also tap a deck tile directly.
+
+Hold **SHIFT** and turn SELECT right to zoom in or left to zoom out. The visible span ranges from
+a quarter to four times the span set in Settings.
+
+### Pad colours
+
+| Appearance | Meaning |
+|---|---|
+| Dark | Empty |
+| Blinking red | Armed |
+| Solid red | Recording |
+| Dim | Recorded and stopped on MAIN |
+| Green | Playing on MAIN |
+| Fast flash | Waiting to start or stop |
+| Cyan corner on screen | Included in the headphone cue |
+
+On the PHONES page, cyan means in the cue and dim means out. A strip along the bottom of a screen pad
+shows progress through its loop.
+
+## Three things to try
+
+### Keep the outgoing track's percussion
+
+Catch eight beats of percussion from the outgoing deck. Leave the take in PHONES while you mix in the
+next track. Switch to performing, turn FILTER right to thin out the kick, then launch the pad on a
+downbeat. The new master sets the pace.
+
+### Turn a vocal into a fill
+
+Record four beats. In performing mode, shorten LENGTH to one beat and turn START to find a syllable.
+Try ½ or ¼ beat for the last part of the bar. Tap LENGTH and START to return to the full phrase.
+
+### Compare two takes without sending either to MAIN
+
+Record the same passage on two empty pads with different OFFSET values. Open MUTE, set the strip to
+cue only, and switch between the takes. Listen against LINE IN with the input monitor on. Use POSITION
+for small corrections to one take and OFFSET to change where future recordings are cut.
+
+## Settings
+
+Hold **HOME** for half a second. Turn SELECT to browse, push to edit, turn to change the value and push
+again to keep it. BACK cancels an edit. HOME or BACK leaves the page. Settings are written to
+`rephrase.conf` on the USB stick.
+
+| Setting | Choices or starting value |
+|---|---|
+| PITCH RANGE | 1–24 semitones in either direction. Starts at 12. |
+| TEMPO MATCH | NORMAL or HALF/DOUBLE. Starts at NORMAL. |
+| TAKE NAME | Starts with `{title} {bpm} {n}`. Choose a preset or edit the template on USB. |
+| TIMELINE BACK / TIMELINE AHEAD | 1–16 bars each. Starts at 4 bars on each side. |
+
+The following changes take effect the next time you start Rephrase.
+
+| Setting | Choices or starting value |
+|---|---|
+| OUTPUT 2 | MASTER mirrors MAIN, THRU passes LINE IN through, KEEP leaves the switch as it was. Starts at MASTER. |
+| MIDI MAPPING | `midi-map.txt` or OFF |
+| AUDIO PERIOD | 64, 128, 256 or 512 frames. Starts at 64 on the DJS-1000. |
+| AUDIO PERIODS | 2–8 periods. Starts at 2. Larger buffers add latency. |
+| LOG FILE | OFF by default. Turn on to write diagnostics under `rephrase-data/rephrase/logs/`. |
+
+The stick also remembers the last mode, the layout in each mode and the monitor switch.
+To change **INPUT MONITOR**, tap IN on the main screen or use SHIFT + LIVE SAMPLING.
+To set recording defaults, edit `take_length`, `take_grid` and `take_offset_ms` in `rephrase.conf`.
+They start at 4 beats, 4 beats and 0 ms. Use one lowercase `key=value` per line.
+
+For custom names, set `take_name` using `{title}`, `{bpm}`, `{len}`, `{n}`, `{deck}`, `{id}` and `{drive}`.
+The counter starts over each session. The title falls back to `take`. The last two fields identify
+the rekordbox track and the player holding the media.
+
+## MIDI
+
+Rephrase can send MIDI when you select an input or change transport state. Copy the
+[example map](../resources/midi/midi-map.example.txt) to `rephrase-data/rephrase/midi-map.txt`
+and adapt it to your receiving device. Restart Rephrase to load it.
+
+```text
+input.select  cc  channel=16 controller=102 value=arg-1 out=din
+```
+
+Choosing deck 2 sends CC 102 with value 1 on MIDI channel 16 over DIN. In MASTER mode the mapping
+also follows changes of tempo master among players 1–4. Your external device has to interpret that
+message and switch the audio route. Other actions are `play` and `stop`. The example file lists
+control change, note and program change syntax and the available outputs.
+
+## Preview limits
+
+- Rephrase needs a playing input deck sending beats over LINK to record. It doesn't detect beats from LINE IN.
+- You can pick players 1–4 directly. MASTER follows the network tempo master. Keep the audio feed in sync
+  with that choice when the master changes.
+- Tempo changes affect pitch. There is no key lock.
+- There is no save or export for recorded takes. The USB stick keeps your preferences only.
+
+## Troubleshooting
+
+| What you see or hear | What to check |
+|---|---|
+| NO CABLE or ADDRESS... | Check LINK and the switch. Allow a few seconds for automatic addressing. |
+| NO BEATS | Check INPUT and start the selected deck. Rephrase needs beats over LINK to record. |
+| TOO SHORT | There isn't enough audio in memory yet. Wait or choose a shorter length. |
+| TOO SOON | The deck hasn't played for the requested duration. Let it play through another boundary. |
+| IN moves but you hear nothing | Turn on the input monitor and move the PHONES blend toward CUE. |
+| A pad changes the cue instead of launching | Close the PHONES page with MUTE. Check that LIVE SAMPLING is off. |
+| A take loops privately but OUT stays dark | Launch the pad in performing mode and check that PLAY hasn't paused MAIN. |
+| The wrong track was recorded | Check the mixer send and INPUT together. LINK carries no audio. |
+| No blue waveform | Check whether the player's media has a readable rekordbox export with analysis. |
+| A loop drifts against the mix | Check that the input deck and tempo master are synced. POSITION adjusts a fixed offset. |
+
+When you're finished, **SHIFT + BACK** returns to the boot menu. **POWER** requests standby.
+Both end the session and clear the takes.

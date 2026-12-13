@@ -1192,6 +1192,27 @@ void replacementOwnsItsFrames(int periodFrames)
     CHECK(b.bank.info(0).nextBuffer == nullptr && check() == first);
 }
 
+// Knobs turned for a take that another one replaced before they arrived: the new take ignores them.
+void controlsForAnotherTake()
+{
+    Bench b;
+    std::vector<float> second(b.take.size());
+    b.runUntil(10000 + 3 * 22050);
+    CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+    b.runUntil(10000 + 8.5 * 22050);
+    const auto old = b.bank.info(0).id;
+    CHECK(old != 0 && b.bank.arm(0, second.data(), 44100 * 20, b.at));
+    while (b.bank.info(0).id == old && b.at < 10000 + 30 * 22050)
+        b.period();
+    const auto now = b.bank.info(0).id;
+    CHECK(now != old);
+    engine::TakeControls k;
+    k.level10 = -60;
+    CHECK(! b.bank.setControls(0, k, 0, old));
+    CHECK(b.bank.setControls(0, k, 0, now));
+    CHECK(b.bank.setControls(0, k)); // for whichever plays
+}
+
 int main()
 {
     transportCorners();
@@ -1230,6 +1251,7 @@ int main()
         masterGoesAway(offset);
     for (const int period : {64, 256})
         replacementOwnsItsFrames(period);
+    controlsForAnotherTake();
     if (failures != 0)
     {
         std::printf("%d failed\n", failures);

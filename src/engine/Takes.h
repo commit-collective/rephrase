@@ -173,7 +173,9 @@ public:
     // move with a short crossfade, the others are smoothed.
     // `countBeats`: the take's beats the UI counted them in. Counted anew since (TEMPO MATCH), they are moved to the
     // new count, so a knob turned as a take launches keeps the audio it meant. 0: as it is counted now.
-    void setControls(int slot, const TakeControls& c, int countBeats = 0) noexcept;
+    // `take`: the take they were set for. Another take in its place by now ignores them. 0: whichever plays.
+    // False when ignored.
+    bool setControls(int slot, const TakeControls& c, int countBeats = 0, std::uint32_t take = 0) noexcept;
 
     // One period: [first, first + frames). The ring already holds these frames. Adds the takes to the outputs.
     void process(const CaptureRing& ring, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,

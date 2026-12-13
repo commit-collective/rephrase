@@ -478,14 +478,15 @@ void TakeBank::beginJump(Take& t) noexcept
     t.rebase = true;
 }
 
-void TakeBank::setControls(int slot, const TakeControls& given, int countBeats) noexcept
+bool TakeBank::setControls(int slot, const TakeControls& given, int countBeats, std::uint32_t take) noexcept
 {
     auto& t = takes_[index(slot)];
-    if (t.state == TakeState::Empty)
-        return;
+    if (t.state == TakeState::Empty || (take != 0 && take != t.id))
+        return false;
     t.given = given;
     t.givenBeats = countBeats > 0 ? countBeats : t.beats;
     fitControls(t, rescaleControls(given, t.givenBeats, t.beats));
+    return true;
 }
 
 void TakeBank::fitControls(Take& t, const TakeControls& c) noexcept

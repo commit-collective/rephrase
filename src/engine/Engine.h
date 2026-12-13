@@ -75,6 +75,7 @@ struct TakeCommand
     double offsetMs = 0;
     TakeControls controls; // Controls
     int countBeats = 0;    // Controls: the take's beats they were set in, 0 for as it is counted now
+    std::uint32_t take = 0; // Controls: the take they were set for, 0 for whichever plays
 };
 
 class Engine final : public hal::AudioCallback

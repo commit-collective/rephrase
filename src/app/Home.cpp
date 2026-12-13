@@ -688,6 +688,7 @@ void Home::setControls(int slot, const engine::TakeControls& k)
     c.slot = slot;
     c.controls = kept.controls;
     c.countBeats = kept.beats; // the count they were set in
+    c.take = seen_[i];         // a take that replaced it since ignores them
     if (engine_.send(c))
     {
         controls_[i] = c.controls;

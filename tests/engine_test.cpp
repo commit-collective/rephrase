@@ -29,7 +29,7 @@ constexpr int kPeriod = 64;
 constexpr double kFpb = 22050; // 120 BPM
 constexpr std::int64_t kStartNs = 1000000000;
 constexpr int kClickFrames = 16;
-constexpr float kClick = 0.8f;
+constexpr std::array<float, 4> kClicks{0.8f, 0.6f, 0.4f, 0.2f}; // a level for each beat of the bar, to tell them apart
 
 // LINE IN carries a tone or clicks. MAIN is outputs 0 and 1, PHONES 2 and 3. The deck at 120 BPM is the input and the
 // master.
@@ -38,10 +38,10 @@ struct Rig
     engine::Engine engine;
     std::uint64_t at = 0;
     int inputLatency = 0;
-    // LINE IN: a click on each of the deck's beats on the left until frame clicksEnd, and silence on the right. Else a
-    // tone on both.
+    // LINE IN: a click on each of the deck's beats on the left, at its beat's level in the bar, and silence on the
+    // right. Else a tone on both. Quiet from frame inputEnd.
     bool clicks = false;
-    std::int64_t clicksEnd = INT64_MAX;
+    std::int64_t inputEnd = INT64_MAX;
     std::vector<float> mainL, mainR, phonesL, phonesR;
 
     explicit Rig(int inputFrames = 0, int roundTrip = 0) : inputLatency(inputFrames)
@@ -81,9 +81,12 @@ struct Rig
         {
             const auto frame = static_cast<std::int64_t>(at) + i, sinceBeat = frame - inputLatency;
             const auto k = static_cast<std::size_t>(i);
+            const auto fpb = static_cast<std::int64_t>(kFpb);
+            if (frame >= inputEnd)
+                continue;
             if (clicks)
-                l[k] = sinceBeat >= 0 && frame < clicksEnd && sinceBeat % static_cast<std::int64_t>(kFpb) < kClickFrames
-                           ? kClick
+                l[k] = sinceBeat >= 0 && sinceBeat % fpb < kClickFrames
+                           ? kClicks[static_cast<std::size_t>(sinceBeat / fpb % 4)]
                            : 0.0f;
             else
                 l[k] = r[k] = 0.5f * static_cast<float>(std::sin(static_cast<double>(frame) * 0.05));
@@ -210,9 +213,22 @@ void everyTakeAtOnce()
         c.kind = Kind::Controls;
         c.slot = slot;
         c.controls.cents = slot % 2 == 0 ? 1200 : -700;
-        c.controls.filter = slot % 4 - 2;
+        c.controls.filter = slot % 2 == 0 ? 12 : -12;
         CHECK(rig.engine.send(c));
     }
+    rig.runUntil(24 * kFpb);
+    // The replacements start with their knobs at rest: turned again. The input goes quiet, so what PHONES has is takes.
+    for (int slot = 0; slot < 8; ++slot)
+    {
+        CHECK(rig.engine.takes().takes[static_cast<std::size_t>(slot)].id != first[static_cast<std::size_t>(slot)]);
+        engine::TakeCommand c;
+        c.kind = Kind::Controls;
+        c.slot = slot;
+        c.controls.cents = slot % 2 == 0 ? 1200 : -700;
+        c.controls.filter = slot % 2 == 0 ? 12 : -12;
+        CHECK(rig.engine.send(c));
+    }
+    rig.inputEnd = static_cast<std::int64_t>(rig.at);
     rig.runUntil(30 * kFpb);
     for (int slot = 0; slot < engine::kTakes; ++slot)
     {
@@ -221,82 +237,114 @@ void everyTakeAtOnce()
         CHECK(t.onMain == (slot < 12));
         CHECK(slot < 8 ? t.id != first[static_cast<std::size_t>(slot)] : t.id != 0); // replaced, kept or retro
     }
-    CHECK(loudest(rig.mainL, 20 * kFpb, 30 * kFpb) > 0.1f);
-    CHECK(loudest(rig.phonesL, 20 * kFpb, 30 * kFpb) > 0.1f);
+    CHECK(loudest(rig.mainL, 25 * kFpb, 30 * kFpb) > 0.1f);
+    CHECK(loudest(rig.phonesL, 25 * kFpb, 30 * kFpb) > 0.1f);
     bool finite = true;
-    for (const float s : rig.mainL)
-        finite = finite && std::isfinite(s);
+    for (const auto* channel : {&rig.mainL, &rig.mainR, &rig.phonesL, &rig.phonesR})
+        for (const float s : *channel)
+            finite = finite && std::isfinite(s);
     CHECK(finite);
 }
-// Where each sound starts: the frames that pass `threshold` after at least a beat's half of quiet
-std::vector<std::int64_t> onsets(const std::vector<float>& v, float threshold = 0.1f)
-{
-    std::vector<std::int64_t> out;
-    std::int64_t quiet = static_cast<std::int64_t>(kFpb);
-    for (std::size_t i = 0; i < v.size(); ++i)
-    {
-        if (std::fabs(v[i]) >= threshold && quiet >= static_cast<std::int64_t>(kFpb / 2))
-            out.push_back(static_cast<std::int64_t>(i));
-        quiet = std::fabs(v[i]) >= threshold ? 0 : quiet + 1;
-    }
-    return out;
-}
-
-// A playing pad cut and cancelled again and again, under the real-time guard: it plays on as it was, on MAIN.
+// A playing pad cut and cancelled again and again, under the real-time guard, some while the new take waits for its
+// bar and some while it records: MAIN and PHONES are what they are with no cut at all.
 void cancelledAgain()
 {
-    Rig rig;
-    std::vector<float> first(2 * static_cast<std::size_t>(rig.engine.takeCapacity()));
-    std::vector<float> second(first.size());
-    rig.runUntil(kFpb / 2);
-    send(rig, engine::TakeCommand::Kind::Arm, 0, &first, rig.engine.takeCapacity());
-    rig.runUntil(9.5 * kFpb);
-    send(rig, engine::TakeCommand::Kind::Main, 0);
-    rig.runUntil(13 * kFpb); // on MAIN from beat 12
+    using Kind = engine::TakeCommand::Kind;
+    Rig rig, reference;
+    std::vector<float> first(2 * static_cast<std::size_t>(rig.engine.takeCapacity())), second(first.size());
+    std::vector<float> referenceFirst(first.size());
+    for (auto* r : {&rig, &reference})
+    {
+        r->runUntil(kFpb / 2);
+        send(*r, Kind::Arm, 0, r == &rig ? &first : &referenceFirst, r->engine.takeCapacity());
+        r->runUntil(9.5 * kFpb);
+        send(*r, Kind::Main, 0);
+        r->engine.setInputMonitor(true);
+        send(*r, Kind::Phones, 0);
+        r->runUntil(13 * kFpb); // on MAIN from beat 12
+    }
     const auto played = rig.engine.takes().takes[0];
     CHECK(played.state == engine::TakeState::Playing && played.onMain);
-    for (int i = 0; i < 200; ++i)
+    const std::size_t from = rig.mainL.size();
+    int armed = 0, recording = 0;
+    for (int i = 0; i < 40; ++i)
     {
-        send(rig, engine::TakeCommand::Kind::Arm, 0, &second, rig.engine.takeCapacity());
+        send(rig, Kind::Arm, 0, &second, rig.engine.takeCapacity());
+        const int periods = 64 + i * 97 % 600; // from a fifth of a beat to almost two
+        for (int k = 0; k < periods; ++k)
+        {
+            rig.period();
+            reference.period();
+        }
+        const auto next = rig.engine.takes().takes[0].next;
+        CHECK(next == engine::TakeState::Armed || next == engine::TakeState::Recording);
+        armed += next == engine::TakeState::Armed;
+        recording += next == engine::TakeState::Recording;
+        send(rig, Kind::Cancel, 0);
         rig.period();
-        send(rig, engine::TakeCommand::Kind::Cancel, 0);
-        rig.period();
+        reference.period();
     }
+    rig.runUntil(rig.at + 8 * kFpb);
+    reference.runUntil(reference.at + 8 * kFpb);
+    CHECK(armed > 5 && recording > 5);
     const auto now = rig.engine.takes().takes[0];
     CHECK(now.state == engine::TakeState::Playing && now.id == played.id && now.onMain);
     CHECK(now.next == engine::TakeState::Empty);
-    const double from = rig.mainL.size() - 4 * kFpb;
-    CHECK(loudest(rig.mainL, from, static_cast<double>(rig.mainL.size())) > 0.1f);
+    float apart = 0.0f;
+    for (std::size_t i = from; i < rig.mainL.size(); ++i)
+        apart = std::max(
+            {apart, std::fabs(rig.mainL[i] - reference.mainL[i]), std::fabs(rig.phonesL[i] - reference.phonesL[i])});
+    CHECK(apart == 0.0f);
+    CHECK(loudest(rig.mainL, static_cast<double>(from), static_cast<double>(rig.mainL.size())) > 0.1f);
 }
 
-// Whether every sound in v from beat `from` to `to` starts within `tolerance` frames of its beat moved by `offset`
-// frames, one per beat
-bool landsOn(const std::vector<float>& v, int from, int to, int offset, int tolerance)
+// Whether `v` holds the clicks of beats `from` to `to`, each at frame beat x kFpb + offset within `tolerance`:
+// positive, at its beat's level in the bar times `gain` (but the first, which may fade in) and silent around them. Each
+// beat is looked at from half a beat before its click to half a beat after.
+bool clicksAt(const std::vector<float>& v, int from, int to, int offset, int tolerance, float gain = 1.0f)
 {
-    int found = 0;
-    for (const auto o : onsets(v))
+    for (int beat = from; beat <= to; ++beat)
     {
-        const double beat = std::round(static_cast<double>(o - offset) / kFpb);
-        if (beat < from || beat > to)
-            continue;
-        if (std::fabs(static_cast<double>(o) - (beat * kFpb + offset)) > tolerance)
+        const double click = beat * kFpb + offset;
+        const auto start = static_cast<std::size_t>(click - kFpb / 2), end = static_cast<std::size_t>(click + kFpb / 2);
+        if (end > v.size())
             return false;
-        ++found;
+        float peak = 0.0f, low = 0.0f, outside = 0.0f;
+        for (std::size_t i = start; i < end; ++i)
+        {
+            const double d = static_cast<double>(i) - click;
+            if (d >= -tolerance && d < kClickFrames + tolerance)
+            {
+                peak = std::max(peak, v[i]);
+                low = std::min(low, v[i]);
+            }
+            else
+                outside = std::max(outside, std::fabs(v[i]));
+        }
+        const float level = gain * kClicks[static_cast<std::size_t>(beat % 4)];
+        if (low < -1e-4f || outside > 1e-4f || peak < 0.1f || (beat > from && std::fabs(peak - level) > 0.01f))
+            return false;
     }
-    return found == to - from + 1;
+    return true;
 }
 
 // The audio regression: clicks on the deck's beats at 44.1 kHz in periods of 64, with the unit's latencies. A take
 // plays its clicks a round trip ahead of where the input brings them, minus the input's latency, so they are heard on
 // the beat. With the input monitor on, the take in PHONES is held back to land with the input. The input goes quiet
-// once the take is cut, so PHONES has only the take until it goes to MAIN, which PHONES then carries as well.
+// once the take is cut, so PHONES has only the take, at the cue's share of the blend in the middle, until it goes to
+// MAIN, which PHONES then carries as well. Copies
+// of what came out, each wrong in one way, prove the check sees it.
 void clicksLandOnTheBeat()
 {
     constexpr int kInput = 64, kRoundTrip = 192, kTolerance = 4; // a launch fades in over kLaunchFadeFrames
     constexpr int kAhead = kInput - kRoundTrip;
+    std::printf("engine_test: %s, %.0f Hz, period %d, latency %d/%d, tolerance %d frames\n", __VERSION__, kRate,
+                kPeriod, kInput, kRoundTrip, kTolerance);
     Rig rig(kInput, kRoundTrip);
     rig.clicks = true;
-    rig.clicksEnd = static_cast<std::int64_t>(9 * kFpb);
+    rig.inputEnd = static_cast<std::int64_t>(9 * kFpb);
+    rig.engine.setPhonesMix(0.5f);
+    const float cue = engine::phonesBlend(0.5f).cue;
     std::vector<float> buffer(2 * static_cast<std::size_t>(rig.engine.takeCapacity()));
     rig.runUntil(kFpb / 2);
     send(rig, engine::TakeCommand::Kind::Arm, 0, &buffer, rig.engine.takeCapacity());
@@ -306,19 +354,49 @@ void clicksLandOnTheBeat()
     send(rig, engine::TakeCommand::Kind::Main, 0);
     rig.runUntil(24 * kFpb); // on MAIN from beat 16
 
-    CHECK(landsOn(rig.phonesL, 9, 10, kAhead, kTolerance));
-    CHECK(landsOn(rig.phonesL, 11, 15, kInput, kTolerance));
-    CHECK(landsOn(rig.mainL, 16, 23, kAhead, kTolerance));
-    // A shift of one period is caught
-    CHECK(! landsOn(rig.phonesL, 11, 15, kInput - kPeriod, kTolerance));
-    CHECK(! landsOn(rig.mainL, 16, 23, kAhead + kPeriod, kTolerance));
-    // Silent before the launch and between the clicks, at the click's level on them, nothing on the right
-    const double click = 19 * kFpb + kAhead;
+    CHECK(clicksAt(rig.phonesL, 9, 10, kAhead, kTolerance, cue));
+    CHECK(clicksAt(rig.phonesL, 11, 15, kInput, kTolerance, cue));
+    CHECK(clicksAt(rig.mainL, 16, 23, kAhead, kTolerance));
     CHECK(loudest(rig.mainL, 0, 16 * kFpb + kAhead - kTolerance) == 0.0f);
-    CHECK(std::fabs(loudest(rig.mainL, click, click + kClickFrames + kTolerance) - kClick) < 0.01f);
-    CHECK(loudest(rig.mainL, click + 2 * kClickFrames + engine::kSeamFrames, click + kFpb - kTolerance) < 1e-4f);
     CHECK(loudest(rig.mainR, 0, static_cast<double>(rig.mainR.size())) == 0.0f);
     CHECK(loudest(rig.phonesR, 0, static_cast<double>(rig.phonesR.size())) == 0.0f);
+
+    // Wrong by a period, a click twice, upside down, a beat late, or at another gain: each is caught
+    CHECK(! clicksAt(rig.phonesL, 11, 15, kInput - kPeriod, kTolerance, cue));
+    CHECK(! clicksAt(rig.mainL, 16, 23, kAhead + kPeriod, kTolerance));
+    const auto wrong = [&](const std::vector<float>& v, auto change, int from, int to, int offset, float gain = 1.0f)
+    {
+        std::vector<float> copy = v;
+        change(copy);
+        return ! clicksAt(copy, from, to, offset, kTolerance, gain);
+    };
+    const auto twice = [](std::vector<float>& c)
+    {
+        for (std::size_t i = c.size() - 1; i >= kPeriod; --i)
+            c[i] += c[i - kPeriod];
+    };
+    const auto inverted = [](std::vector<float>& c)
+    {
+        for (auto& s : c)
+            s = -s;
+    };
+    const auto beatLate = [](std::vector<float>& c)
+    {
+        const auto fpb = static_cast<std::size_t>(kFpb);
+        std::copy_backward(c.begin(), c.end() - static_cast<std::ptrdiff_t>(fpb), c.end());
+        std::fill(c.begin(), c.begin() + static_cast<std::ptrdiff_t>(fpb), 0.0f);
+    };
+    const auto quieter = [](std::vector<float>& c)
+    {
+        for (auto& s : c)
+            s *= 0.9f;
+    };
+    CHECK(wrong(rig.mainL, twice, 16, 23, kAhead));
+    CHECK(wrong(rig.mainL, inverted, 16, 23, kAhead));
+    CHECK(wrong(rig.mainL, beatLate, 16, 23, kAhead));
+    CHECK(wrong(rig.mainL, quieter, 16, 23, kAhead));
+    CHECK(wrong(rig.phonesL, twice, 11, 15, kInput, cue));
+    CHECK(wrong(rig.phonesL, quieter, 11, 15, kInput, cue));
 }
 } // namespace
 

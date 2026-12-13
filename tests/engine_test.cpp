@@ -28,19 +28,27 @@ constexpr double kRate = 44100;
 constexpr int kPeriod = 64;
 constexpr double kFpb = 22050; // 120 BPM
 constexpr std::int64_t kStartNs = 1000000000;
+constexpr int kClickFrames = 16;
+constexpr float kClick = 0.8f;
 
-// LINE IN carries a tone. MAIN is outputs 0 and 1, PHONES 2 and 3. The deck at 120 BPM is the input and the master.
+// LINE IN carries a tone or clicks. MAIN is outputs 0 and 1, PHONES 2 and 3. The deck at 120 BPM is the input and the
+// master.
 struct Rig
 {
     engine::Engine engine;
     std::uint64_t at = 0;
-    std::vector<float> mainL, phonesL;
+    int inputLatency = 0;
+    // LINE IN: a click on each of the deck's beats on the left until frame clicksEnd, and silence on the right. Else a
+    // tone on both.
+    bool clicks = false;
+    std::int64_t clicksEnd = INT64_MAX;
+    std::vector<float> mainL, mainR, phonesL, phonesR;
 
-    explicit Rig(int inputLatency = 0, int roundTrip = 0)
+    explicit Rig(int inputFrames = 0, int roundTrip = 0) : inputLatency(inputFrames)
     {
         engine.setLineIn(0, 1);
         engine.setOutputs(0, 1, 2, 3);
-        engine.setLatency(inputLatency, roundTrip);
+        engine.setLatency(inputFrames, roundTrip);
         hal::AudioFormat f;
         f.rate = kRate;
         f.periodFrames = kPeriod;
@@ -70,8 +78,16 @@ struct Rig
     {
         std::array<float, kPeriod> l{}, r{}, ml{}, mr{}, pl{}, pr{};
         for (int i = 0; i < kPeriod; ++i)
-            l[static_cast<std::size_t>(i)] = r[static_cast<std::size_t>(i)] =
-                0.5f * static_cast<float>(std::sin(static_cast<double>(at + static_cast<std::uint64_t>(i)) * 0.05));
+        {
+            const auto frame = static_cast<std::int64_t>(at) + i, sinceBeat = frame - inputLatency;
+            const auto k = static_cast<std::size_t>(i);
+            if (clicks)
+                l[k] = sinceBeat >= 0 && frame < clicksEnd && sinceBeat % static_cast<std::int64_t>(kFpb) < kClickFrames
+                           ? kClick
+                           : 0.0f;
+            else
+                l[k] = r[k] = 0.5f * static_cast<float>(std::sin(static_cast<double>(frame) * 0.05));
+        }
         const std::array<const float*, 2> in{l.data(), r.data()};
         const std::array<float*, 4> out{ml.data(), mr.data(), pl.data(), pr.data()};
         hal::AudioIO io;
@@ -86,7 +102,9 @@ struct Rig
             engine.process(io);
         }
         mainL.insert(mainL.end(), ml.begin(), ml.end());
+        mainR.insert(mainR.end(), mr.begin(), mr.end());
         phonesL.insert(phonesL.end(), pl.begin(), pl.end());
+        phonesR.insert(phonesR.end(), pr.begin(), pr.end());
         at += kPeriod;
     }
     void runUntil(double frame)
@@ -210,6 +228,71 @@ void everyTakeAtOnce()
         finite = finite && std::isfinite(s);
     CHECK(finite);
 }
+// Where each sound starts: the frames that pass `threshold` after at least a beat's half of quiet
+std::vector<std::int64_t> onsets(const std::vector<float>& v, float threshold = 0.1f)
+{
+    std::vector<std::int64_t> out;
+    std::int64_t quiet = static_cast<std::int64_t>(kFpb);
+    for (std::size_t i = 0; i < v.size(); ++i)
+    {
+        if (std::fabs(v[i]) >= threshold && quiet >= static_cast<std::int64_t>(kFpb / 2))
+            out.push_back(static_cast<std::int64_t>(i));
+        quiet = std::fabs(v[i]) >= threshold ? 0 : quiet + 1;
+    }
+    return out;
+}
+
+// Whether every sound in v from beat `from` to `to` starts within `tolerance` frames of its beat moved by `offset`
+// frames, one per beat
+bool landsOn(const std::vector<float>& v, int from, int to, int offset, int tolerance)
+{
+    int found = 0;
+    for (const auto o : onsets(v))
+    {
+        const double beat = std::round(static_cast<double>(o - offset) / kFpb);
+        if (beat < from || beat > to)
+            continue;
+        if (std::fabs(static_cast<double>(o) - (beat * kFpb + offset)) > tolerance)
+            return false;
+        ++found;
+    }
+    return found == to - from + 1;
+}
+
+// The audio regression: clicks on the deck's beats at 44.1 kHz in periods of 64, with the unit's latencies. A take
+// plays its clicks a round trip ahead of where the input brings them, minus the input's latency, so they are heard on
+// the beat. With the input monitor on, the take in PHONES is held back to land with the input. The input goes quiet
+// once the take is cut, so PHONES has only the take until it goes to MAIN, which PHONES then carries as well.
+void clicksLandOnTheBeat()
+{
+    constexpr int kInput = 64, kRoundTrip = 192, kTolerance = 4; // a launch fades in over kLaunchFadeFrames
+    constexpr int kAhead = kInput - kRoundTrip;
+    Rig rig(kInput, kRoundTrip);
+    rig.clicks = true;
+    rig.clicksEnd = static_cast<std::int64_t>(9 * kFpb);
+    std::vector<float> buffer(2 * static_cast<std::size_t>(rig.engine.takeCapacity()));
+    rig.runUntil(kFpb / 2);
+    send(rig, engine::TakeCommand::Kind::Arm, 0, &buffer, rig.engine.takeCapacity());
+    rig.runUntil(10.5 * kFpb); // recorded from beat 4 to 8, then playing in PHONES from beat 9
+    rig.engine.setInputMonitor(true);
+    rig.runUntil(13 * kFpb);
+    send(rig, engine::TakeCommand::Kind::Main, 0);
+    rig.runUntil(24 * kFpb); // on MAIN from beat 16
+
+    CHECK(landsOn(rig.phonesL, 9, 10, kAhead, kTolerance));
+    CHECK(landsOn(rig.phonesL, 11, 15, kInput, kTolerance));
+    CHECK(landsOn(rig.mainL, 16, 23, kAhead, kTolerance));
+    // A shift of one period is caught
+    CHECK(! landsOn(rig.phonesL, 11, 15, kInput - kPeriod, kTolerance));
+    CHECK(! landsOn(rig.mainL, 16, 23, kAhead + kPeriod, kTolerance));
+    // Silent before the launch and between the clicks, at the click's level on them, nothing on the right
+    const double click = 19 * kFpb + kAhead;
+    CHECK(loudest(rig.mainL, 0, 16 * kFpb + kAhead - kTolerance) == 0.0f);
+    CHECK(std::fabs(loudest(rig.mainL, click, click + kClickFrames + kTolerance) - kClick) < 0.01f);
+    CHECK(loudest(rig.mainL, click + 2 * kClickFrames + engine::kSeamFrames, click + kFpb - kTolerance) < 1e-4f);
+    CHECK(loudest(rig.mainR, 0, static_cast<double>(rig.mainR.size())) == 0.0f);
+    CHECK(loudest(rig.phonesR, 0, static_cast<double>(rig.phonesR.size())) == 0.0f);
+}
 } // namespace
 
 int main()
@@ -218,6 +301,7 @@ int main()
     monitorInPhones();
     takeOnMain();
     everyTakeAtOnce();
+    clicksLandOnTheBeat();
     if (failures != 0)
         return 1;
     std::printf("engine_test: ok\n");

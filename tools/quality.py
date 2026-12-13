@@ -154,11 +154,11 @@ def module_of(path: str) -> str | None:
 
 
 def project_header(path: str, header: str, quoted: bool) -> str:
-    """The header as a normal path under src/. A quoted one is looked for next to the including file first, as the
-    compiler does."""
+    """The header as a normal path under src/. A quoted one that is next to the including file is taken from
+    there, as the compiler does. Any other is taken from the include folders."""
     if quoted:
         beside = posixpath.normpath(posixpath.join(posixpath.dirname(path), header))
-        if header.startswith(("./", "../")) or (ROOT / beside).is_file():
+        if (ROOT / beside).is_file():
             return beside[len("src/"):] if beside.startswith("src/") else beside
     return posixpath.normpath(header)
 

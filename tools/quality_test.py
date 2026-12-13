@@ -85,6 +85,8 @@ class Includes(unittest.TestCase):
         self.assertTrue(self.problems("src/engine/Engine.cpp", "<./app/Home.h>"))
         self.assertTrue(self.problems("src/engine/Engine.cpp", '"base/../app/Home.h"'))
         self.assertTrue(self.problems("src/gui/render/SoftRasterizer.cpp", '"hal/./Audio.h"'))
+        self.assertTrue(self.problems("src/engine/Engine.cpp", '"./app/Home.h"'))
+        self.assertTrue(self.problems("src/engine/Engine.cpp", '"./unistd.h"'))
 
     def test_a_single_forbidden_header(self):
         self.assertTrue(self.problems("src/gui/render/SoftRasterizer.cpp", '"hal/Audio.h"'))

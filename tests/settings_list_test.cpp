@@ -1,4 +1,5 @@
 // The settings page's list (app/SettingsList.h): stepping values and rewriting rephrase.conf.
+#include "app/Settings.h"
 #include "app/SettingsList.h"
 #include "app/TakeName.h"
 
@@ -47,6 +48,24 @@ void configLines()
     CHECK(setConfigLine("a=0\n# a=5\nenv=X=1\n", "a", "1") == "a=1\n# a=5\nenv=X=1\n");
     CHECK(setConfigLine(" a = 0\r\nb=2\n", "a", "7") == "a=7\nb=2\n");
     CHECK(setConfigLine("ab=1\n", "a", "2") == "ab=1\na=2\n");
+    // Keys as the reader takes them: any case, a comment after the value kept
+    CHECK(setConfigLine("A=0\n", "a", "1") == "a=1\n");
+    CHECK(setConfigLine("a=0 # mine\n", "a", "1") == "a=1 # mine\n");
+    CHECK(setConfigLine("#a=0\n=3\n", "a", "1") == "#a=0\n=3\na=1\n");
+}
+
+// A setting saved from the page is the one read on the next start, its comments and the other keys as they were
+void roundTrip()
+{
+    const std::string file = "# Rephrase\nPITCH_RANGE=12 # semitones\nother=x\n";
+    hal::PlatformSettings before, after;
+    app::mergeConfigText(file, before);
+    CHECK(app::settingOf(before, "pitch_range") == "12");
+    const std::string saved = app::setConfigLine(file, "pitch_range", "24");
+    CHECK(saved == "# Rephrase\npitch_range=24 # semitones\nother=x\n");
+    app::mergeConfigText(saved, after);
+    CHECK(app::settingOf(after, "pitch_range") == "24");
+    CHECK(after.at("other") == "x");
 }
 // The list alone says what a setting is when the file says nothing or something it does not take
 void values()
@@ -81,6 +100,7 @@ int main()
 {
     steps();
     configLines();
+    roundTrip();
     values();
     if (failures == 0)
         std::printf("settings list: all passed\n");

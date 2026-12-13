@@ -58,7 +58,17 @@ std::string stepSetting(const SettingDef& def, const std::string& value, int ste
 // What the page shows for a value.
 std::string settingText(const SettingDef& def, const std::string& value);
 
+// One line of a key=value file, as the program reads it: the key in lower case, the value and the comment ('#' to
+// the end of the line) trimmed. The key is empty when the line sets none.
+struct ConfigLine
+{
+    std::string key;
+    std::string_view value, comment;
+};
+ConfigLine parseConfigLine(std::string_view line);
+
 // `text` (a key=value file) with `key` set to `value`: its last line for the key is rewritten in place, else a line
-// is added at the end. Comments, blank lines and other keys are kept as they are.
+// is added at the end. A key matches in any case, as the program reads it. Comments, blank lines and other keys are
+// kept as they are.
 std::string setConfigLine(std::string_view text, std::string_view key, std::string_view value);
 } // namespace app

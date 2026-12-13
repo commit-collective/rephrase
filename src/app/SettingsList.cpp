@@ -175,9 +175,27 @@ std::string settingText(const SettingDef& def, const std::string& value)
     return value;
 }
 
+ConfigLine parseConfigLine(std::string_view line)
+{
+    ConfigLine out;
+    if (const auto hash = line.find('#'); hash != std::string_view::npos)
+    {
+        out.comment = trim(line.substr(hash));
+        line = line.substr(0, hash);
+    }
+    const auto eq = line.find('=');
+    if (eq == std::string_view::npos)
+        return out;
+    for (const char c : trim(line.substr(0, eq)))
+        out.key += c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+    out.value = trim(line.substr(eq + 1));
+    return out;
+}
+
 std::string setConfigLine(std::string_view text, std::string_view key, std::string_view value)
 {
     // The last line that sets the key: a file read from the top keeps the first one it finds, so all are rewritten
+    const std::string wanted = parseConfigLine(std::string(key) + "=").key;
     std::string out;
     bool set = false;
     std::size_t at = 0;
@@ -188,11 +206,12 @@ std::string setConfigLine(std::string_view text, std::string_view key, std::stri
         if (last)
             end = text.size();
         const std::string_view line = text.substr(at, end - at);
-        const std::string_view t = trim(line);
-        const auto eq = t.find('=');
-        if (! t.empty() && t.front() != '#' && eq != std::string_view::npos && trim(t.substr(0, eq)) == key)
+        const ConfigLine parsed = parseConfigLine(line);
+        if (! parsed.key.empty() && parsed.key == wanted)
         {
             out.append(key).append("=").append(value);
+            if (! parsed.comment.empty())
+                out.append(" ").append(parsed.comment);
             set = true;
         }
         else

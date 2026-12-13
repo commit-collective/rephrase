@@ -9,18 +9,6 @@
 
 namespace app
 {
-namespace
-{
-std::string_view trim(std::string_view s) noexcept
-{
-    while (! s.empty() && (s.front() == ' ' || s.front() == '\t'))
-        s.remove_prefix(1);
-    while (! s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\r'))
-        s.remove_suffix(1);
-    return s;
-}
-} // namespace
-
 base::Result<hal::PlatformSettings> parseCommandLine(std::span<const char* const> args)
 {
     hal::PlatformSettings s;
@@ -54,20 +42,10 @@ void mergeConfigText(std::string_view text, hal::PlatformSettings& out)
     while (! text.empty())
     {
         const auto nl = text.find('\n');
-        auto line = text.substr(0, nl);
+        ConfigLine line = parseConfigLine(text.substr(0, nl));
         text = nl == std::string_view::npos ? std::string_view {} : text.substr(nl + 1);
-        if (const auto hash = line.find('#'); hash != std::string_view::npos)
-            line = line.substr(0, hash);
-        const auto eq = line.find('=');
-        if (eq == std::string_view::npos)
-            continue;
-        std::string key(trim(line.substr(0, eq)));
-        if (key.empty())
-            continue;
-        for (char& c : key)
-            if (c >= 'A' && c <= 'Z')
-                c = static_cast<char>(c - 'A' + 'a');
-        out.emplace(std::move(key), std::string(trim(line.substr(eq + 1))));
+        if (! line.key.empty())
+            out.emplace(std::move(line.key), std::string(line.value));
     }
 }
 

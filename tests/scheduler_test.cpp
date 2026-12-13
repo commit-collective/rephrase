@@ -1,6 +1,7 @@
 // The project clock and its quantized launches and stops (engine/Scheduler.h)
 #include "engine/Scheduler.h"
 
+#include <cmath>
 #include <cstdio>
 
 namespace
@@ -33,7 +34,7 @@ void withoutBars()
     CHECK(! s.hasBars() && s.bpm() == engine::ClockTempo::kStartBpm);
     s.requestLaunch(3, 5000);
     CHECK(s.launching(3) && ! s.launching(4) && ! s.stopping(3));
-    CHECK(s.launchAt(3, 6000) == 5000); // at once: no bar to wait for
+    CHECK(s.launchAt(3, 6000) == 6000); // at once, from the period: no bar to wait for
     CHECK(s.beatsToLaunch(3, 5000) < 0);
 }
 
@@ -67,6 +68,46 @@ void newMaster()
     CHECK(s.launchAt(5, 210000) == 200000 + 4 * 22050);
 }
 
+// A downbeat between two frames falls on the frame it rounds to, in whichever period asks. A bar that rounds to a frame
+// before the period was missed and waits for the next one.
+void fractionalDownbeat()
+{
+    for (const int period : {64, 256})
+        for (const double downbeat : {63999.75, 64000 - 0.49, 64000 - 0.51})
+        {
+            auto g = bars(0);
+            g.anchor = {downbeat - 2 * 22050, 3, 0}; // two beats before the downbeat
+            engine::Scheduler s;
+            s.setClock(g);
+            s.requestLaunch(0, 62000);
+            s.requestStop(1, 62000);
+            const std::int64_t on = std::llround(downbeat);
+            const auto before = static_cast<std::uint64_t>(64000 - period);
+            CHECK(s.launchAt(0, before) == on && s.stopAt(1, before) == on);
+            if (on >= 64000)
+                CHECK(s.launchAt(0, 64000) == on && s.stopAt(1, 64000) == on);
+            else // fell in the period before: missed if that period did not play it
+                CHECK(s.launchAt(0, 64000) == std::llround(downbeat + 4 * 22050));
+        }
+}
+
+// The master goes away with a launch and a stop waiting: they fall at once, at the period's first frame
+void masterGone()
+{
+    engine::Scheduler s;
+    auto g = bars(0);
+    s.setClock(g);
+    s.requestLaunch(0, 62000);
+    s.requestStop(1, 62000);
+    g.valid = false;
+    s.setClock(g);
+    CHECK(s.launchAt(0, 63000) == 63000 && s.stopAt(1, 63000) == 63000);
+    // Back before the period: the next bar from the request
+    s.requestLaunch(2, 62000);
+    s.setClock(bars(0));
+    CHECK(s.launchAt(2, 62100) == 1000 + 4 * 22050);
+}
+
 // The tempo stays when the source stops: what the timeline scales by
 void keptTempo()
 {
@@ -93,6 +134,8 @@ int main()
     onTheBar();
     newMaster();
     keptTempo();
+    fractionalDownbeat();
+    masterGone();
     if (failures == 0)
         std::printf("scheduler: all passed\n");
     return failures == 0 ? 0 : 1;

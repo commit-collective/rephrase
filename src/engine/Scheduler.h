@@ -52,8 +52,8 @@ public:
     void cancelStop(int slot) noexcept { stop_[index(slot)].pending = false; }
     bool launching(int slot) const noexcept { return launch_[index(slot)].pending; }
     bool stopping(int slot) const noexcept { return stop_[index(slot)].pending; }
-    // The frame a launch or a stop falls on, for a period from `base`. One that would have fallen before `base` was
-    // asked of another master: it falls on that master's next bar from `base`.
+    // The frame a launch or a stop falls on, for a period from `base`. One that would fall before `base` was asked of
+    // another master, or before the bars went: it falls on the next bar from `base`, or at `base` without bars.
     std::int64_t launchAt(int slot, std::uint64_t base) noexcept { return due(launch_[index(slot)], base); }
     std::int64_t stopAt(int slot, std::uint64_t base) noexcept { return due(stop_[index(slot)], base); }
     // Clock beats from the output frame `at` to a launch, -1 without the clock's tempo

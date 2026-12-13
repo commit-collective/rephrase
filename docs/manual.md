@@ -153,7 +153,8 @@ the recorded speed.
 
 With **TEMPO MATCH** set to HALF/DOUBLE, launching from the top chooses the closest of half, original
 or double tempo. The pad shows /2 or x2 when applicable. That choice holds until the next launch.
-If the master pauses, existing loops continue. When its beats return, they realign on a bar.
+If the master pauses, existing loops continue. A start or stop waiting for its bar happens at once,
+with the take from its top. When its beats return, loops realign on a bar.
 
 ## Screen
 

@@ -148,6 +148,7 @@ struct Bench
     int masterShift = 0;
     // With masterFpb, the master is another deck at its own tempo, its beat 0 on deckZero.
     double masterFpb = 0;
+    bool masterGone = false; // with masterFpb: the master's beats stop
     int deck = 1; // the input deck
     void send(engine::Grid g)
     {
@@ -202,7 +203,7 @@ struct Bench
             bank.setGrid(g);
             const double mbeat = std::floor((static_cast<double>(at + n) - deckZero) / masterFpb);
             engine::Grid m;
-            m.valid = mbeat >= 0;
+            m.valid = mbeat >= 0 && ! masterGone;
             m.framesPerBeat = masterFpb;
             m.anchor.frame = deckZero + mbeat * masterFpb;
             m.anchor.barBeat = static_cast<int>(static_cast<long>(mbeat) % 4) + 1;
@@ -1081,6 +1082,47 @@ void followsTheBar()
 }
 } // namespace
 
+// The master goes away with a start waiting: the take starts at once from its top. A stop waiting
+// falls at once too, and a start once the master is back waits for its bar again.
+void masterGoesAway(int offset)
+{
+    Bench b;
+    b.masterFpb = Bench::kFpb;
+    engine::TakeSettings s;
+    s.offsetFrames = offset;
+    b.bank.setSettings(s);
+    b.runUntil(10000 + 3 * 22050);
+    b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+    b.runUntil(10000 + 8.5 * 22050);
+    CHECK(b.bank.info(0).state == engine::TakeState::Playing);
+    b.bank.toggleMain(0); // waits for the bar at 12
+    b.runUntil(10000 + 10.2 * 22050);
+    CHECK(b.bank.info(0).startWait && ! b.bank.info(0).onMain);
+    b.masterGone = true;
+    const auto gone = static_cast<std::size_t>(b.at);
+    b.period();
+    CHECK(b.bank.info(0).onMain);
+    // The take's downbeat, cut `offset` frames late, on the period's first frame
+    CHECK(near(b.mainL[gone], 1.0f / engine::kLaunchFadeFrames, 1e-4) && std::fabs(b.mainL[gone + 1]) < 1e-3f);
+    // A stop waiting while the master goes falls at once
+    b.masterGone = false;
+    b.runUntil(10000 + 13.2 * 22050);
+    b.events();
+    b.bank.toggleMain(0);
+    CHECK(b.bank.info(0).stopWait);
+    b.masterGone = true;
+    b.period();
+    CHECK(! b.bank.info(0).onMain && ! b.bank.info(0).stopWait);
+    // Back: a start waits for the master's next bar
+    b.masterGone = false;
+    b.runUntil(10000 + 17.2 * 22050);
+    b.bank.toggleMain(0);
+    b.runUntil(10000 + 19.9 * 22050);
+    CHECK(b.bank.info(0).startWait && ! b.bank.info(0).onMain);
+    b.runUntil(10000 + 20.5 * 22050);
+    CHECK(b.bank.info(0).onMain);
+}
+
 int main()
 {
     transportCorners();
@@ -1112,6 +1154,8 @@ int main()
     for (const int period : {64, 256})
         for (const bool retroTake : {false, true})
             firstRoundOnTheGrid(period, retroTake);
+    for (const int offset : {0, 100})
+        masterGoesAway(offset);
     if (failures != 0)
     {
         std::printf("%d failed\n", failures);

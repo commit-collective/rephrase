@@ -290,17 +290,17 @@ void cancelledAgain()
     const auto now = rig.engine.takes().takes[0];
     CHECK(now.state == engine::TakeState::Playing && now.id == played.id && now.onMain);
     CHECK(now.next == engine::TakeState::Empty);
-    float apart = 0.0f;
-    for (std::size_t i = from; i < rig.mainL.size(); ++i)
-        apart = std::max(
-            {apart, std::fabs(rig.mainL[i] - reference.mainL[i]), std::fabs(rig.phonesL[i] - reference.phonesL[i])});
-    CHECK(apart == 0.0f);
+    std::size_t apart = 0; // samples that differ, NaN included
+    for (const auto out : {&Rig::mainL, &Rig::mainR, &Rig::phonesL, &Rig::phonesR})
+        for (std::size_t i = from; i < (rig.*out).size(); ++i)
+            apart += ! ((rig.*out)[i] == (reference.*out)[i]);
+    CHECK(apart == 0);
     CHECK(loudest(rig.mainL, static_cast<double>(from), static_cast<double>(rig.mainL.size())) > 0.1f);
 }
 
 // Whether `v` holds the clicks of beats `from` to `to`, each at frame beat x kFpb + offset within `tolerance`:
-// positive, at its beat's level in the bar times `gain` (but the first, which may fade in) and silent around them. Each
-// beat is looked at from half a beat before its click to half a beat after.
+// positive, at its beat's level in the bar times `gain` (but the first, which may fade in), starting and ending where
+// a click does, and silent around them. Each beat is looked at from half a beat before its click to half a beat after.
 bool clicksAt(const std::vector<float>& v, int from, int to, int offset, int tolerance, float gain = 1.0f)
 {
     for (int beat = from; beat <= to; ++beat)
@@ -310,6 +310,7 @@ bool clicksAt(const std::vector<float>& v, int from, int to, int offset, int tol
         if (end > v.size())
             return false;
         float peak = 0.0f, low = 0.0f, outside = 0.0f;
+        double first = 1e9, last = -1e9; // where it is heard, from the click's start
         for (std::size_t i = start; i < end; ++i)
         {
             const double d = static_cast<double>(i) - click;
@@ -317,12 +318,19 @@ bool clicksAt(const std::vector<float>& v, int from, int to, int offset, int tol
             {
                 peak = std::max(peak, v[i]);
                 low = std::min(low, v[i]);
+                if (v[i] > 1e-3f)
+                {
+                    first = std::min(first, d);
+                    last = d;
+                }
             }
             else
                 outside = std::max(outside, std::fabs(v[i]));
         }
         const float level = gain * kClicks[static_cast<std::size_t>(beat % 4)];
         if (low < -1e-4f || outside > 1e-4f || peak < 0.1f || (beat > from && std::fabs(peak - level) > 0.01f))
+            return false;
+        if (std::fabs(first) > tolerance || std::fabs(last - (kClickFrames - 1)) > tolerance)
             return false;
     }
     return true;
@@ -361,7 +369,7 @@ void clicksLandOnTheBeat()
     CHECK(loudest(rig.mainR, 0, static_cast<double>(rig.mainR.size())) == 0.0f);
     CHECK(loudest(rig.phonesR, 0, static_cast<double>(rig.phonesR.size())) == 0.0f);
 
-    // Wrong by a period, a click twice, upside down, a beat late, or at another gain: each is caught
+    // Wrong by a period, a click twice, upside down, a beat late, at another gain or cut short: each is caught
     CHECK(! clicksAt(rig.phonesL, 11, 15, kInput - kPeriod, kTolerance, cue));
     CHECK(! clicksAt(rig.mainL, 16, 23, kAhead + kPeriod, kTolerance));
     const auto wrong = [&](const std::vector<float>& v, auto change, int from, int to, int offset, float gain = 1.0f)
@@ -386,6 +394,13 @@ void clicksLandOnTheBeat()
         std::copy_backward(c.begin(), c.end() - static_cast<std::ptrdiff_t>(fpb), c.end());
         std::fill(c.begin(), c.begin() + static_cast<std::ptrdiff_t>(fpb), 0.0f);
     };
+    const auto shorter = [](std::vector<float>& c) // each click cut to its first half
+    {
+        for (std::size_t i = 1; i < c.size(); ++i)
+            if (c[i] != 0.0f && c[i - 1] == 0.0f)
+                std::fill(c.begin() + static_cast<std::ptrdiff_t>(i + kClickFrames / 2),
+                          c.begin() + static_cast<std::ptrdiff_t>(std::min(c.size(), i + kClickFrames)), 0.0f);
+    };
     const auto quieter = [](std::vector<float>& c)
     {
         for (auto& s : c)
@@ -395,6 +410,7 @@ void clicksLandOnTheBeat()
     CHECK(wrong(rig.mainL, inverted, 16, 23, kAhead));
     CHECK(wrong(rig.mainL, beatLate, 16, 23, kAhead));
     CHECK(wrong(rig.mainL, quieter, 16, 23, kAhead));
+    CHECK(wrong(rig.mainL, shorter, 16, 23, kAhead));
     CHECK(wrong(rig.phonesL, twice, 11, 15, kInput, cue));
     CHECK(wrong(rig.phonesL, quieter, 11, 15, kInput, cue));
 }

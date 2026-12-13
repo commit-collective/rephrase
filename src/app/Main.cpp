@@ -382,12 +382,19 @@ int run(hal::PlatformSettings settings)
     float minuteDspPeak = 0, ramPeakMb = 0;
     double frameSumMs = 0, frameMaxMs = 0;
     int frameCount = 0;
+    long panelDropped = 0; // the panel's lost events, as last seen
     while (! home.quitRequested())
     {
         const double now = nowMs();
         if (auto* panel = platform.panel())
             for (hal::ControlEvent e; panel->pop(e);)
             {
+                if (const long lost = panel->dropped(); lost != panelDropped)
+                {
+                    APP_LOG_WARN("input", "%ld panel events lost", lost - panelDropped);
+                    panelDropped = lost;
+                    home.inputLost();
+                }
                 APP_LOG_DEBUG("input", "%s %s %d", hal::kindName(e.kind).data(), hal::nameOf(e.control).data(), e.value);
                 if (e.control == hal::Control::Power && e.kind == hal::ControlEvent::Kind::Press)
                 {

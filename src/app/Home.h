@@ -37,6 +37,7 @@
 #include "app/HomeCommands.h"
 #include "app/PadPage.h"
 #include "app/Params.h"
+#include "app/DeleteHolds.h"
 #include "app/TakeBuffers.h"
 #include "app/TakeNotice.h"
 #include "app/Timeline.h"
@@ -124,7 +125,13 @@ public:
     // selector before the grid of the deck it selects. Without a sink they wait for takeActions().
     void setActionSink(std::function<void(const Action&)> sink) { sink_ = std::move(sink); }
     // Forgets pads held for a delete: the settings page takes their releases.
-    void cancelHolds() { deleteHeld_.fill(-1); }
+    void cancelHolds() { holds_.cancel(); }
+    // Panel events were lost: a release may be among them, so no hold goes on and SHIFT counts as up
+    void inputLost()
+    {
+        holds_.cancel();
+        shift_ = false;
+    }
     // A parameter's change: every knob's turn and tap comes here, and a setting or MIDI can send one
     void edit(const ParamEdit& e);
 
@@ -174,7 +181,8 @@ private:
     bool shift_ = false, quit_ = false;
     PadPage page_; // the pads' slots
     engine::ClockTempo clockTempo_; // the timeline's scale without the master
-    std::array<double, 16> deleteHeld_ {}; // when SHIFT and each pad were pressed, -1 when not
+    DeleteHolds holds_;
+    bool settingsSent_ = false; // whether the engine has the last take settings
     std::string takeName_;
     std::array<std::string, 16> names_ {}; // each take's, given when it is whole
     std::array<TakeSource, 16> sources_ {}; // each take's track and deck when its cut began

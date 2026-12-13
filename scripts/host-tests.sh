@@ -21,6 +21,7 @@ ${CXX:-c++} $flags tests/file_writer_test.cpp src/app/FileWriter.cpp src/app/Set
     src/base/threads/Spawn.cpp src/base/threads/ThreadMap.cpp src/base/os/linux/Thread.cpp \
     src/base/os/posix/Memory.cpp -o "$out/file_writer_test"
 ${CXX:-c++} $flags tests/home_commands_test.cpp -o "$out/home_commands_test"
+${CXX:-c++} $flags tests/delete_holds_test.cpp -o "$out/delete_holds_test"
 ${CXX:-c++} $flags tests/timeline_test.cpp src/app/Timeline.cpp src/link/Analysis.cpp -o "$out/timeline_test"
 ${CXX:-c++} $flags tests/take_name_test.cpp src/app/TakeName.cpp -o "$out/take_name_test"
 ${CXX:-c++} $flags tests/analysis_test.cpp src/link/Analysis.cpp -o "$out/analysis_test"
@@ -45,6 +46,7 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/take_name_test"
 "$out/timeline_test"
 "$out/home_commands_test"
+"$out/delete_holds_test"
 "$out/monitor_test"
 "$out/input_pick_test"
 "$out/modes_test"

@@ -80,6 +80,8 @@ public:
     virtual void commitLamps() noexcept {}
     // Mutes the analog outputs in hardware (the unit) at once. [any]
     virtual void hardMute(bool /*on*/) noexcept {}
+    // The control events lost since start, the queue being full. [ui]
+    virtual long dropped() const noexcept { return 0; }
 };
 
 struct StripEvent

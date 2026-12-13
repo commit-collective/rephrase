@@ -81,6 +81,7 @@ public:
     void setLamp(hal::Control c, hal::Rgb rgb, std::uint8_t level) noexcept override { staged_.setLamp(c, rgb, level); }
     void commitLamps() noexcept override;
     void hardMute(bool on) noexcept override;
+    long dropped() const noexcept override { return dropped_.load(std::memory_order_relaxed); }
 
     hal::TouchInput& touch() noexcept { return touch_; }
     // The standby flag (with HardMute, every lamp dark) on every frame from now on, as after the stock application's

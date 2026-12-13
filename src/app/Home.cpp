@@ -19,7 +19,6 @@ float toDb(float linear) noexcept
     return linear > 1e-6f ? 20.0f * std::log10(linear) : gui::home::kSilentDb;
 }
 
-constexpr double kDeleteHoldMs = 1000;
 constexpr std::uint32_t kCue = 0x00C8E0; // the pads' cyan: in the headphones
 
 const char* eventName(engine::TakeEvent::Kind k) noexcept
@@ -99,7 +98,6 @@ void logHits(int slot, const float* frames, std::uint32_t n, int beats, double r
 
 Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) : engine_(engine), link_(link)
 {
-    deleteHeld_.fill(-1);
     takeName_ = defaults.takeName;
     view_.name = APP_DISPLAY_NAME;
     view_.version = APP_VERSION;
@@ -138,7 +136,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::Shift:
         shift_ = c.value != 0;
         if (! shift_)
-            deleteHeld_.fill(-1);
+            holds_.cancel();
         break;
     case H::Quit: quit_ = true; break;
     case H::Zoom: zoom_ = std::clamp(zoom_ - c.value, kZoomMin, kZoomMax); break; // right in, left out
@@ -168,7 +166,8 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     {
         engine::TakeCommand t;
         t.kind = c.kind == H::Play ? engine::TakeCommand::Kind::Play : engine::TakeCommand::Kind::Stop;
-        (void) engine_.send(t);
+        if (! engine_.send(t))
+            notify("TOO MANY PRESSES AT ONCE");
         break;
     }
     case H::PhonesMix: // PHONES between the cue (up) and MAIN (down). It stays where it is left
@@ -179,8 +178,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::PhonesPage: phonesPage_ = ! phonesPage_; break;
     case H::Pad: pad(page_.slotOf(c.value), nowMs); break;
     case H::PadUp:
-        if (const int slot = page_.slotOf(c.value); slot >= 0)
-            deleteHeld_[static_cast<std::size_t>(slot)] = -1;
+        holds_.release(page_.slotOf(c.value));
         break;
     case H::Knob: turn(c.knob, c.value); break;
     }
@@ -201,7 +199,7 @@ void Home::pad(int slot, double nowMs)
     case PadAct::Nothing: return;
     case PadAct::HoldToDelete: // deleted once held for a second (frame)
     {
-        deleteHeld_[static_cast<std::size_t>(slot)] = nowMs;
+        holds_.press(slot, nowMs);
         char text[40];
         std::snprintf(text, sizeof text, "HOLD TO DELETE TAKE %d", page_.padOf(slot) + 1);
         notify(text);
@@ -355,7 +353,7 @@ void Home::sendSettings()
     c.gridBeats = view_.takes.gridBeats;
     c.offsetMs = view_.takes.offsetMs;
     c.halfDouble = halfDouble_;
-    (void) engine_.send(c); // the queue holds 64: full only if the audio stopped
+    settingsSent_ = engine_.send(c); // the queue holds 64: full only if the audio stopped. frame() sends it again
 }
 
 // The followed deck's last beat to the engine, when it changed.
@@ -936,12 +934,10 @@ void Home::frame(double nowMs)
     for (engine::TakeEvent e; engine_.popTakeEvent(e);)
         event(e);
     readTakes(nowMs);
-    for (int i = 0; i < engine::kTakes; ++i) // SHIFT and a pad held for kDeleteHoldMs
+    if (! settingsSent_)
+        sendSettings();
+    for (int i; (i = holds_.due(nowMs)) >= 0;)
     {
-        auto& held = deleteHeld_[static_cast<std::size_t>(i)];
-        if (held < 0 || nowMs - held < kDeleteHoldMs)
-            continue;
-        held = -1;
         engine::TakeCommand c;
         c.kind = engine::TakeCommand::Kind::Clear;
         c.slot = i;

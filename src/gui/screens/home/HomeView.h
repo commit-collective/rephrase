@@ -1,5 +1,6 @@
 // What the home screen shows: the app's name and version, the players on Pro DJ Link and the one it follows, LINE IN's
-// waveform and meter, the takes on the pads and the knobs' settings, and the status row. The app fills it once per frame (app/Home), and the screen reads only this.
+// waveform and meter, the takes on the pads and the knobs' settings, and the status row. The app fills it once per
+// frame (app/Home), and the screen reads only this.
 #pragma once
 
 #include <algorithm>
@@ -29,7 +30,7 @@ struct Wave
     {
         float lo = 0, hi = 0;
     };
-    std::array<std::array<Column, kWaveColumns>, 2> columns {};
+    std::array<std::array<Column, kWaveColumns>, 2> columns{};
     int next = 0;
 };
 
@@ -38,24 +39,24 @@ struct LinkView
 {
     enum class Phase : std::uint8_t
     {
-        Off,       // link=0, or its ports could not be had
+        Off,        // link=0, or its ports could not be had
         NoNetwork,  // the network has no address
         NoCable,    // the LINK port is not connected
         Addressing, // the network is getting an address
-        Listening, // the first 2 s, before it announces itself
-        On,        // on the link as `number`
-        NoNumber,  // no number free to announce itself with
+        Listening,  // the first 2 s, before it announces itself
+        On,         // on the link as `number`
+        NoNumber,   // no number free to announce itself with
     };
     Phase phase = Phase::Off;
     int number = 0;
-    std::array<std::uint8_t, 4> address {};
+    std::array<std::uint8_t, 4> address{};
 
     struct Chip
     {
         int number = 0;
         bool master = false, onAir = false, playing = false;
     };
-    std::array<Chip, 6> players {}; // the players on the link, by number
+    std::array<Chip, 6> players{}; // the players on the link, by number
     int playerCount = 0;
 
     // Decks 1 to 4 for the header, [0] deck 1, whether on the link or not.
@@ -65,21 +66,21 @@ struct LinkView
         bool playing = false, master = false, onAir = false, sync = false;
         double tempo = 0; // BPM, 0 unknown
         int barBeat = 0;  // 1 to 4, 0 unknown
-        std::array<char, 21> model {};
+        std::array<char, 21> model{};
     };
-    std::array<Deck, 4> decks {};
+    std::array<Deck, 4> decks{};
     int devices = 0; // other devices: mixers, computers
 
     bool autoPick = true; // follows the tempo master
     int followed = 0;     // the player it follows, 0 for none
 
     // The followed player.
-    std::array<char, 21> model {};
+    std::array<char, 21> model{};
     bool present = false, hasStatus = false, hasTrack = false;
     bool playing = false, onAir = false, master = false, sync = false, looping = false;
-    double tempo = 0, pitch = 0; // BPM (0 unknown), percent
-    std::uint32_t beat = 0;      // in the track, 0 unknown
-    int barBeat = 0;             // 1 to 4, 0 unknown
+    double tempo = 0, pitch = 0;                // BPM (0 unknown), percent
+    std::uint32_t beat = 0;                     // in the track, 0 unknown
+    int barBeat = 0;                            // 1 to 4, 0 unknown
     std::uint32_t loopBeats = 0, loopFirst = 0; // 0 when not known
     // Its track, as the drive it is on names it (link/Titles.h).
     enum class Title : std::uint8_t
@@ -106,22 +107,22 @@ struct TakeCell
         Playing,
     };
     State state = State::Empty;
-    bool onMain = false;    // plays on MAIN
+    bool onMain = false;                      // plays on MAIN
     bool startWait = false, stopWait = false; // starts or stops on the master's next bar
-    bool inPhones = false;  // in the headphones
+    bool inPhones = false;                    // in the headphones
     // A new take of a playing pad, armed or recording: it replaces this one once whole
     State next = State::Empty;
     bool nextWaiting = false;
     int nextBeats = 0;
     float nextProgress = 0, nextWaitBeats = 0;
-    bool waiting = false;   // armed, but the deck gives no beats
-    bool tempoOff = false;  // the master's tempo is off the take's by more than kTempoOffPercent
+    bool waiting = false;  // armed, but the deck gives no beats
+    bool tempoOff = false; // the master's tempo is off the take's by more than kTempoOffPercent
     int beats = 0;
-    float roundBeats = 0;   // playing: its round in beats, LENGTH included
-    float roundStart = 0;   // playing: where its round starts in the take, a share of it (START)
-    float tempoScale = 1;   // playing: 2 counted at double its tempo, 0.5 at half (TEMPO MATCH)
+    float roundBeats = 0;    // playing: its round in beats, LENGTH included
+    float roundStart = 0;    // playing: where its round starts in the take, a share of it (START)
+    float tempoScale = 1;    // playing: 2 counted at double its tempo, 0.5 at half (TEMPO MATCH)
     float positionShare = 0; // playing: POSITION, a share of the whole take, later when positive
-    std::string notice;     // why a take could not be made, for a moment (app/TakeNotice.h)
+    std::string notice;      // why a take could not be made, for a moment (app/TakeNotice.h)
     float bpm = 0;
     float progress = 0;     // recording: the share cut. Playing: where it plays in its round
     float waitBeats = 0;    // armed: beats until it starts
@@ -129,7 +130,7 @@ struct TakeCell
     std::string name;       // playing: its name (app/TakeName.h)
     // Playing: the loudest sample of each of kOverview parts of one round, for its clips on the timeline
     static constexpr int kOverview = 96;
-    std::array<float, kOverview> overview {};
+    std::array<float, kOverview> overview{};
 };
 
 // What a pad shows of its take, the same on the screen's pads, big or small, and on the panel's: one look for each.
@@ -149,10 +150,14 @@ inline PadLook padLook(const TakeCell& c) noexcept
     using S = TakeCell::State;
     switch (c.state == S::Playing && c.next != S::Empty ? c.next : c.state)
     {
-    case S::Empty: return PadLook::Empty;
-    case S::Armed: return PadLook::Armed;
-    case S::Recording: return PadLook::Recording;
-    case S::Playing: break;
+    case S::Empty:
+        return PadLook::Empty;
+    case S::Armed:
+        return PadLook::Armed;
+    case S::Recording:
+        return PadLook::Recording;
+    case S::Playing:
+        break;
     }
     if (c.startWait)
         return PadLook::Starting;
@@ -167,18 +172,18 @@ inline constexpr float kTempoOffPercent = 8.0f;
 
 struct TakesView
 {
-    std::array<TakeCell, 16> cells {}; // pad 1 first
-    int focus = -1;          // the armed or recording take, or a new take of a playing pad, else -1
-    bool phonesPage = false; // the pads put takes in and out of the headphones
-    std::string_view hint;   // what a pad does now
-    int browseTake = -1;     // the browse knob's cursor on a take, else -1
-    int selected = -1;       // the last pad pressed, its name shown in the strip
-    float deckTempo = 0;     // the followed deck's
-    int lengthBeats = 4;     // KNOB 2: a take's length when the deck has no loop, or always when set by hand
-    bool learnLength = true; // the deck's loop sets it
-    int loopBeats = 0;       // the deck's loop when a take takes its length, else 0
-    int gridBeats = 4;       // KNOB 3: the boundaries
-    int offsetMs = 0;        // KNOB 4: where takes are cut
+    std::array<TakeCell, 16> cells{}; // pad 1 first
+    int focus = -1;                   // the armed or recording take, or a new take of a playing pad, else -1
+    bool phonesPage = false;          // the pads put takes in and out of the headphones
+    std::string_view hint;            // what a pad does now
+    int browseTake = -1;              // the browse knob's cursor on a take, else -1
+    int selected = -1;                // the last pad pressed, its name shown in the strip
+    float deckTempo = 0;              // the followed deck's
+    int lengthBeats = 4;              // KNOB 2: a take's length when the deck has no loop, or always when set by hand
+    bool learnLength = true;          // the deck's loop sets it
+    int loopBeats = 0;                // the deck's loop when a take takes its length, else 0
+    int gridBeats = 4;                // KNOB 3: the boundaries
+    int offsetMs = 0;                 // KNOB 4: where takes are cut
 };
 
 // Rephrase's own transport, a CDJ's: PLAY starts on the master's next bar, pauses, and unmutes after a pause.
@@ -189,7 +194,7 @@ struct TransportView
         Stopped,  // no take plays on MAIN
         Starting, // a take waits for the master's next bar to play
         Playing,
-        Paused,   // the takes on air muted, running on
+        Paused, // the takes on air muted, running on
     };
     State state = State::Stopped;
     float startBeats = -1; // Starting: beats until it plays
@@ -197,38 +202,38 @@ struct TransportView
 
 // Where Rephrase stands among the decks: the master's bars across, now fixed, the input's waveform in the past, and
 // the takes as clips, where they were cut and where they play next. Places are in beats from now (app/Timeline.h).
-inline constexpr int kTimelinePx = 720; // its widest on the screen
+inline constexpr int kTimelinePx = 720;  // its widest on the screen
 inline constexpr int kTimelineRows = 16; // the clips' rows: one for each take, by pad
 struct TimelineView
 {
-    bool beats = false;       // the master's grid is known. Else the scale is 120 BPM and there are no bars
+    bool beats = false; // the master's grid is known. Else the scale is 120 BPM and there are no bars
     float backBeats = 16, aheadBeats = 16;
-    float phase = 0;          // now, in beats from the master's last downbeat: 0 to 4
+    float phase = 0; // now, in beats from the master's last downbeat: 0 to 4
     // The bar now is in, counted since Rephrase started: a bar's shade is tied to its number, so it travels with it
     std::int64_t bar = 0;
     // The counts, by deck (the master at 0), and the phase each was last seen at. fillTimeline's own
-    std::array<std::int64_t, 5> barCount {};
-    std::array<float, 5> lastPhase {};
-    int widthPx = kTimelinePx; // the width it is drawn at
-    int nowPx = 0;            // where now is, from the left
-    std::array<float, kTimelinePx> past {}; // the input's loudest sample on each pixel left of now, 0 to 1
-    std::array<float, kTimelinePx> output {}; // MAIN's, what Rephrase played, the same way
+    std::array<std::int64_t, 5> barCount{};
+    std::array<float, 5> lastPhase{};
+    int widthPx = kTimelinePx;               // the width it is drawn at
+    int nowPx = 0;                           // where now is, from the left
+    std::array<float, kTimelinePx> past{};   // the input's loudest sample on each pixel left of now, 0 to 1
+    std::array<float, kTimelinePx> output{}; // MAIN's, what Rephrase played, the same way
     // A lane for each deck on the link, as Deckbench draws them (layout B): its own beats on the master's.
     struct Lane
     {
         int number = 0;
-        bool beats = false;    // its beats come
-        float phase = 0;       // now, in beats from its last downbeat
-        std::int64_t bar = 0;  // the bar now is in, as TimelineView::bar
+        bool beats = false;   // its beats come
+        float phase = 0;      // now, in beats from its last downbeat
+        std::int64_t bar = 0; // the bar now is in, as TimelineView::bar
         bool master = false, input = false, playing = false, onAir = false;
         double tempo = 0;
-        float beatScale = 1;   // one of its beats, in the master's beats: its bars at its own tempo
-        std::array<char, 21> model {};
+        float beatScale = 1; // one of its beats, in the master's beats: its bars at its own tempo
+        std::array<char, 21> model{};
         // Its track's waveform at each pixel, past and ahead, 0 to 1, when its analysis was read
         bool hasWave = false;
-        std::array<float, kTimelinePx> wave {};
+        std::array<float, kTimelinePx> wave{};
     };
-    std::array<Lane, 4> lanes {};
+    std::array<Lane, 4> lanes{};
     // SAMPLING: what SHIFT + an empty pad would take now, in beats from now, on the input's lane
     bool retroShown = false;
     float retroFrom = 0, retroTo = 0;
@@ -239,7 +244,7 @@ struct TimelineView
         float at = 0;
         int deck = 0;
     };
-    std::array<Switch, kMaxSwitches> switches {};
+    std::array<Switch, kMaxSwitches> switches{};
     int switchCount = 0;
     int laneCount = 0;
     struct Clip
@@ -253,14 +258,14 @@ struct TimelineView
         };
         Kind kind = Kind::Plays;
         int pad = 0, row = 0;
-        float from = 0, to = 0;           // beats from now
+        float from = 0, to = 0;               // beats from now
         float roundStart = 0, roundBeats = 0; // Plays: where a round starts and its length
         bool onMain = false;
-        bool silent = false;  // on air while the transport is stopped
+        bool silent = false; // on air while the transport is stopped
     };
     static constexpr int kMaxClips = 2 * kTimelineRows; // a row holds a cut and what plays, or what records and comes
-    int rowCount = 0; // the takes shown: every pad with a take
-    std::array<Clip, kMaxClips> clips {};
+    int rowCount = 0;                                   // the takes shown: every pad with a take
+    std::array<Clip, kMaxClips> clips{};
     int clipCount = 0;
 };
 
@@ -277,11 +282,11 @@ struct SystemView
     bool valid = false;
     float cpu = 0, busiestCore = 0; // shares of the time, 0 to 1
     float ramUsedMb = 0, ramTotalMb = 0, ramPeakMb = 0;
-    float dsp = 0, dspPeak = 0;     // the engine's share of each period over the last second, on average and at most
+    float dsp = 0, dspPeak = 0;        // the engine's share of each period over the last second, on average and at most
     float frameMs = 0, frameMaxMs = 0; // a frame's drawing time over the last second, on average and at most
     float fps = 0;
-    std::uint64_t xruns = 0;        // since start
-    bool xrunLately = false;        // one in the last minute
+    std::uint64_t xruns = 0; // since start
+    bool xrunLately = false; // one in the last minute
 };
 
 // The home screen's three layouts, picked on the screen or with BAR 1 to 3.
@@ -316,20 +321,20 @@ struct HomeView
     Layout layout = Layout::Timeline;
     std::string_view name, version;
     LinkView link;
-    bool lineIn = false;               // the device opened LINE IN
-    std::array<Level, 2> lineInLevel;  // left, right
-    std::array<Level, 2> mainLevel;    // left, right: what Rephrase plays on MAIN
-    bool inputMonitor = false;         // LINE IN is in PHONES
-    float phonesMix = 0.5f;            // PHONES on the strip: 1 the cue alone, 0 MAIN alone
-    int browseDeck = 0;                // the browse knob's cursor on a deck tile, 1 to 4, else 0
-    bool sampling = false;             // the mode: SAMPLING (recording) or performing (app/Modes.h)
-    Wave wave;                         // LINE IN's last 4 seconds
+    bool lineIn = false;              // the device opened LINE IN
+    std::array<Level, 2> lineInLevel; // left, right
+    std::array<Level, 2> mainLevel;   // left, right: what Rephrase plays on MAIN
+    bool inputMonitor = false;        // LINE IN is in PHONES
+    float phonesMix = 0.5f;           // PHONES on the strip: 1 the cue alone, 0 MAIN alone
+    int browseDeck = 0;               // the browse knob's cursor on a deck tile, 1 to 4, else 0
+    bool sampling = false;            // the mode: SAMPLING (recording) or performing (app/Modes.h)
+    Wave wave;                        // LINE IN's last 4 seconds
     TakesView takes;
     TransportView transport;
     TimelineView timeline;
     std::array<EncoderView, 6> encoders; // knob 1 first
     SystemView system;
-    std::string status;                // the renderer: "DJS-1000 · GLES2"
-    std::string note;                  // a message for the DJ, shown beside the title until replaced
+    std::string status; // the renderer: "DJS-1000 · GLES2"
+    std::string note;   // a message for the DJ, shown beside the title until replaced
 };
 } // namespace gui::home

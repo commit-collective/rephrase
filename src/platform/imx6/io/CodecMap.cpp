@@ -17,7 +17,7 @@ bool parseTdmMap(std::string_view text, boards::TdmMap& base) noexcept
     {
         const auto comma = text.find(',');
         const auto field = text.substr(0, comma);
-        text = comma == std::string_view::npos ? std::string_view {} : text.substr(comma + 1);
+        text = comma == std::string_view::npos ? std::string_view{} : text.substr(comma + 1);
         if (field.empty())
             continue;
         const auto colon = field.find(':'), slash = field.find('/');
@@ -32,7 +32,7 @@ bool parseTdmMap(std::string_view text, boards::TdmMap& base) noexcept
         const auto ls = field.substr(colon + 1, slash - colon - 1), rs = field.substr(slash + 1);
         const auto lr = std::from_chars(ls.data(), ls.data() + ls.size(), l);
         const auto rr = std::from_chars(rs.data(), rs.data() + rs.size(), r);
-        if (port < 0 || lr.ec != std::errc {} || lr.ptr != ls.data() + ls.size() || rr.ec != std::errc {} ||
+        if (port < 0 || lr.ec != std::errc{} || lr.ptr != ls.data() + ls.size() || rr.ec != std::errc{} ||
             rr.ptr != rs.data() + rs.size() || l < 0 || r < 0 || l >= boards::kMainPcmChannels ||
             r >= boards::kMainPcmChannels)
             return false;

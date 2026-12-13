@@ -22,7 +22,7 @@ struct TouchEvent
         Up,
     };
     Kind kind = Kind::Down;
-    int x = 0, y = 0;     // logical screen coordinates (800 × 480 space)
+    int x = 0, y = 0; // logical screen coordinates (800 × 480 space)
     int finger = 0;
     std::int64_t timeNs = 0;
 };
@@ -55,12 +55,12 @@ public:
 struct Rgb
 {
     std::uint8_t r = 0, g = 0, b = 0;
-    bool operator== (const Rgb&) const noexcept = default;
+    bool operator==(const Rgb&) const noexcept = default;
 };
 
 struct PanelCaps
 {
-    bool padPressure = false;  // pads report pressure after the hit
+    bool padPressure = false; // pads report pressure after the hit
     bool lamps = false;
     bool absoluteKnobs = false; // AFS knobs, MAIN VOLUME
     bool hardMute = false;

@@ -42,8 +42,8 @@ struct RateLayout
 
 struct AudioDeviceInfo
 {
-    std::string id;    // "default" (= "int"): the internal codecs
-    std::string name;  // shown to the user
+    std::string id;   // "default" (= "int"): the internal codecs
+    std::string name; // shown to the user
     std::vector<RateLayout> layouts;
 };
 
@@ -53,7 +53,7 @@ struct AudioRequest
     double rate = 44100.0;
     int periodFrames = 256;
     int periods = 3;
-    int inputChannels = -1;  // −1 = all the device has at that rate
+    int inputChannels = -1; // −1 = all the device has at that rate
     int outputChannels = -1;
 };
 
@@ -76,18 +76,18 @@ struct ChannelInfo
 // One period of audio, de-interleaved.
 struct AudioIO
 {
-    std::span<const float* const> inputs;  // inputChannels pointers, `frames` samples each
-    std::span<float* const> outputs;       // outputChannels pointers; the callback writes every sample
+    std::span<const float* const> inputs; // inputChannels pointers, `frames` samples each
+    std::span<float* const> outputs;      // outputChannels pointers; the callback writes every sample
     int frames = 0;
-    std::uint64_t periodIndex = 0;         // periods since start
-    std::int64_t wakeNs = 0;               // monotonic time the period thread woke for this period (DLL input)
+    std::uint64_t periodIndex = 0; // periods since start
+    std::int64_t wakeNs = 0;       // monotonic time the period thread woke for this period (DLL input)
 };
 
 class AudioCallback
 {
 public:
     virtual ~AudioCallback() = default;
-    virtual void prepare(const AudioFormat& format) = 0; // [message] before start
+    virtual void prepare(const AudioFormat& format) = 0;  // [message] before start
     virtual void process(const AudioIO& io) noexcept = 0; // [rt]
     virtual void stopped() noexcept {}                    // [rt] or [message]: the device stopped (an error)
 };
@@ -98,27 +98,27 @@ struct AudioStats
     std::uint64_t xruns = 0;
     std::int64_t outputLatencyFrames = 0; // device queue + converter, as the device reports it
     std::int64_t inputLatencyFrames = 0;
-    float load = 0.0f;                    // fraction of the period spent in process()
-    std::uint64_t auxDrops = 0;           // periods a secondary stream (PHONES, FILTER SEND) could not take
-    std::uint64_t captureGaps = 0;        // periods an input delivered silence (an overrun, a late read)
-    std::uint64_t errors = 0;             // write or restart errors other than xruns
-    int lastError = 0;                    // the last error of the main stream, a negative errno (0 = none)
+    float load = 0.0f;             // fraction of the period spent in process()
+    std::uint64_t auxDrops = 0;    // periods a secondary stream (PHONES, FILTER SEND) could not take
+    std::uint64_t captureGaps = 0; // periods an input delivered silence (an overrun, a late read)
+    std::uint64_t errors = 0;      // write or restart errors other than xruns
+    int lastError = 0;             // the last error of the main stream, a negative errno (0 = none)
 };
 
 class AudioDevice
 {
 public:
     virtual ~AudioDevice() = default;
-    virtual const AudioDeviceInfo& info() const noexcept = 0;                 // [any]
-    virtual const AudioFormat& format() const noexcept = 0;                   // [any]
-    virtual std::span<const ChannelInfo> inputs() const noexcept = 0;         // [any]
-    virtual std::span<const ChannelInfo> outputs() const noexcept = 0;        // [any]
-    virtual base::Result<void> start(AudioCallback& callback) = 0;            // [message]
-    virtual void stop() = 0;                                                  // [message] joins the period thread
-    virtual AudioStats stats() const noexcept = 0;                            // [any]
-    virtual bool lost() const noexcept = 0;                                   // [any] a fatal error
-    virtual AnalogLoop* analogLoop() noexcept { return nullptr; }             // the unit's filter loop
-    virtual std::string describe() const { return {}; }                        // [any] the streams, for the log
+    virtual const AudioDeviceInfo& info() const noexcept = 0;          // [any]
+    virtual const AudioFormat& format() const noexcept = 0;            // [any]
+    virtual std::span<const ChannelInfo> inputs() const noexcept = 0;  // [any]
+    virtual std::span<const ChannelInfo> outputs() const noexcept = 0; // [any]
+    virtual base::Result<void> start(AudioCallback& callback) = 0;     // [message]
+    virtual void stop() = 0;                                           // [message] joins the period thread
+    virtual AudioStats stats() const noexcept = 0;                     // [any]
+    virtual bool lost() const noexcept = 0;                            // [any] a fatal error
+    virtual AnalogLoop* analogLoop() noexcept { return nullptr; }      // the unit's filter loop
+    virtual std::string describe() const { return {}; }                // [any] the streams, for the log
     // [message] For the log once a minute: the peak handed to each output since the last call, and the streams' state.
     virtual std::string watch() noexcept { return {}; }
 };
@@ -127,8 +127,8 @@ class AudioSystem
 {
 public:
     virtual ~AudioSystem() = default;
-    virtual std::vector<AudioDeviceInfo> list() = 0;                                              // [message]
-    virtual base::Result<std::unique_ptr<AudioDevice>> open(const AudioRequest& request) = 0;   // [message]
+    virtual std::vector<AudioDeviceInfo> list() = 0;                                          // [message]
+    virtual base::Result<std::unique_ptr<AudioDevice>> open(const AudioRequest& request) = 0; // [message]
 };
 
 // The unit's analog filter send/return switches and CV.

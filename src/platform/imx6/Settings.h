@@ -22,7 +22,7 @@ inline int settingInt(const hal::PlatformSettings& s, const std::string& key, in
     int v = fallback;
     const auto* b = it->second.data();
     const auto r = std::from_chars(b, b + it->second.size(), v);
-    return r.ec == std::errc {} && r.ptr == b + it->second.size() ? v : fallback;
+    return r.ec == std::errc{} && r.ptr == b + it->second.size() ? v : fallback;
 }
 
 inline double settingDouble(const hal::PlatformSettings& s, const std::string& key, double fallback)
@@ -33,7 +33,7 @@ inline double settingDouble(const hal::PlatformSettings& s, const std::string& k
     double v = fallback;
     const auto* b = it->second.data();
     const auto r = std::from_chars(b, b + it->second.size(), v);
-    return r.ec == std::errc {} && r.ptr == b + it->second.size() ? v : fallback;
+    return r.ec == std::errc{} && r.ptr == b + it->second.size() ? v : fallback;
 }
 
 inline bool settingBool(const hal::PlatformSettings& s, const std::string& key, bool fallback)

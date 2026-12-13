@@ -12,7 +12,8 @@ namespace app
 template <typename Dispatch, typename Lost>
 void drainPanel(hal::Panel& panel, long& seenDropped, Dispatch&& dispatch, Lost&& lost)
 {
-    const auto fresh = [&] {
+    const auto fresh = [&]
+    {
         const long n = panel.dropped(), count = n - seenDropped;
         seenDropped = n;
         return count;

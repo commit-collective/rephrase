@@ -8,7 +8,7 @@ namespace app
 {
 namespace
 {
-constexpr double kHoldMs = 500; // HOME held this long opens the page
+constexpr double kHoldMs = 500;  // HOME held this long opens the page
 constexpr double kSaveMs = 1500; // a change is written this long after the last one
 
 } // namespace
@@ -64,7 +64,7 @@ bool SettingsPage::control(const hal::ControlEvent& e, double nowMs)
     if (e.control == C::Back && e.kind == K::Press)
     {
         if (shift_)
-            return false; // SHIFT + BACK still quits
+            return false;  // SHIFT + BACK still quits
         if (view_.editing) // cancelled: the value it had
         {
             view_.editing = false;
@@ -107,7 +107,7 @@ void SettingsPage::frame(double nowMs)
     }
     if (dirtySinceMs_ >= 0 && nowMs - dirtySinceMs_ >= kSaveMs)
         save();
-    (void) noteResults();
+    (void)noteResults();
 }
 
 std::string SettingsPage::flush()
@@ -115,7 +115,7 @@ std::string SettingsPage::flush()
     if (dirtySinceMs_ >= 0)
         save();
     const std::string failed = writer_.flush(); // a failure seen earlier counts until a write of it succeeds
-    (void) noteResults();
+    (void)noteResults();
     return failed;
 }
 

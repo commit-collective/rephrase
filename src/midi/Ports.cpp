@@ -9,11 +9,12 @@
 
 namespace midi
 {
-Ports::Ports(hal::MidiSystem& system, const base::threads::ThreadMap& map) : system_(system), map_(map)
-{
-}
+Ports::Ports(hal::MidiSystem& system, const base::threads::ThreadMap& map) : system_(system), map_(map) {}
 
-Ports::~Ports() { stop(); }
+Ports::~Ports()
+{
+    stop();
+}
 
 void Ports::stop()
 {
@@ -102,11 +103,11 @@ void Ports::read(Port& p) noexcept
 {
     base::os::Poller poller;
     constexpr std::uint64_t kPortTag = 1, kQuitTag = 2;
-    (void) poller.add(p.port->inputHandle(), base::os::kReadable, kPortTag);
-    (void) poller.add(p.wake.nativeHandle(), base::os::kReadable, kQuitTag);
+    (void)poller.add(p.port->inputHandle(), base::os::kReadable, kPortTag);
+    (void)poller.add(p.wake.nativeHandle(), base::os::kReadable, kQuitTag);
     Parser parser;
-    std::array<std::uint8_t, 256> buffer {};
-    std::array<base::os::PollReady, 2> ready {};
+    std::array<std::uint8_t, 256> buffer{};
+    std::array<base::os::PollReady, 2> ready{};
     const auto sink = [&](const Message& m)
     {
         if (m.kind != Message::Kind::Short || m.bytes.empty() || m.bytes[0] >= 0xF0)
@@ -115,7 +116,7 @@ void Ports::read(Port& p) noexcept
         in.size = static_cast<std::uint8_t>(std::min<std::size_t>(m.bytes.size(), 3));
         std::copy_n(m.bytes.begin(), in.size, in.bytes);
         in.port = p.index;
-        (void) toUi_.push(in);
+        (void)toUi_.push(in);
     };
     while (! stopping_.load(std::memory_order_relaxed) && ! p.gone.load(std::memory_order_relaxed))
     {

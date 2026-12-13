@@ -3,11 +3,13 @@
 //
 //   SELECT (turn)    the player to follow: MASTER (the tempo master), then each player on the link by number
 //   LIVE SAMPLING    the mode: SAMPLING (lit) records, performing plays (app/Modes.h). SHIFT: the input monitor alone
-//   a pad            empty, in SAMPLING: arm a take, which starts on the input deck's next boundary. Once whole it is cued: it
+//   a pad            empty, in SAMPLING: arm a take, which starts on the input deck's next boundary. Once whole it is
+//   cued: it
 //                    plays on in the headphones straight from its end. Armed or recording: cancel it.
 //                    Cued: send it to MAIN at its next line, in its phase (at once while stopped). On air: take it
 //                    off, cued again from its top on the master's next bar. Again before then: undone
-//   SHIFT + a pad    empty, in both modes: a retro take of the beats that just played. Holding a take, held for a second: delete
+//   SHIFT + a pad    empty, in both modes: a retro take of the beats that just played. Holding a take, held for a
+//   second: delete
 //                    it. The DJS has no delete button of its own
 //   KNOBS 1 TO 4     in SAMPLING. Performing, knobs 1 to 5 are the selected take's LEVEL, PITCH, FILTER, START and
 //                    LENGTH (engine/TakeVoice.h), SHIFT + a turn resets one
@@ -30,15 +32,15 @@
 // for its line blinks fast in the colour it goes to.
 #pragma once
 
+#include "app/Browse.h"
+#include "app/DeleteHolds.h"
+#include "app/HomeCommands.h"
 #include "app/InputPick.h"
 #include "app/Modes.h"
-#include "app/TakeName.h"
-#include "app/Browse.h"
-#include "app/HomeCommands.h"
 #include "app/PadPage.h"
 #include "app/Params.h"
-#include "app/DeleteHolds.h"
 #include "app/TakeBuffers.h"
+#include "app/TakeName.h"
 #include "app/TakeNotice.h"
 #include "app/Timeline.h"
 #include "engine/Takes.h"
@@ -48,8 +50,8 @@
 
 #include <algorithm>
 #include <array>
-#include <functional>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -75,13 +77,13 @@ struct HomeSettings
     int gridBeats = 4;
     int offsetMs = 0;
     int timelineBackBars = 4, timelineAheadBars = 4; // the timeline's span around now
-    ModeLayouts layouts; // each mode's layout, A, B or C (gui::home::Layout)
-    bool inputMonitor = false; // LINE IN in PHONES
-    bool sampling = false;     // the mode, performing on the first run (app/Modes.h)
-    int pitchRange = 12;       // PITCH's reach, in semitones
-    double sampleRate = 44100; // the audio's, for POSITION in ms
-    bool halfDouble = false;   // TEMPO MATCH HALF/DOUBLE
-    std::string takeName {kDefaultTakeName}; // the takes' names (app/TakeName.h)
+    ModeLayouts layouts;                             // each mode's layout, A, B or C (gui::home::Layout)
+    bool inputMonitor = false;                       // LINE IN in PHONES
+    bool sampling = false;                           // the mode, performing on the first run (app/Modes.h)
+    int pitchRange = 12;                             // PITCH's reach, in semitones
+    double sampleRate = 44100;                       // the audio's, for POSITION in ms
+    bool halfDouble = false;                         // TEMPO MATCH HALF/DOUBLE
+    std::string takeName{kDefaultTakeName};          // the takes' names (app/TakeName.h)
 };
 
 class Home
@@ -159,33 +161,33 @@ private:
     engine::Engine& engine_;
     prolink::Link* link_;
     gui::home::HomeView view_;
-    std::array<double, 4> peakAt_ {}; // IN left, right, OUT left, right
+    std::array<double, 4> peakAt_{}; // IN left, right, OUT left, right
     double lastFrameMs_ = -1;
     ModeLayouts layouts_;
     // The knobs of a take as last set, in the beats it was counted in then. Shown and turned in its count now.
-    std::array<int, engine::kTakes> controlsBeats_ {};
+    std::array<int, engine::kTakes> controlsBeats_{};
     engine::TakeControls shownControls(int slot) const noexcept;
-    std::array<engine::TakeControls, engine::kTakes> controls_ {}; // performing mode's knobs, each take's
+    std::array<engine::TakeControls, engine::kTakes> controls_{}; // performing mode's knobs, each take's
     int pitchRange_ = 12;
     bool halfDouble_ = false;
     void setControls(int slot, const engine::TakeControls& c);
     int picked_ = 0; // the player picked with SELECT, 0 for MASTER
     double sampleRate_ = 44100;
-    std::array<double, 6> turnMs_ {-1, -1, -1, -1, -1, -1}; // each knob's last turn: a fast turn moves further
-    std::array<double, 16> noticeUntilMs_ {};  // a pad's refusal shows until then
-    int inputDeck_ = 0;                         // the deck the input follows, for its switches
-    std::array<TimelineInput::Switch, gui::home::TimelineView::kMaxSwitches> switches_ {};
+    std::array<double, 6> turnMs_{-1, -1, -1, -1, -1, -1}; // each knob's last turn: a fast turn moves further
+    std::array<double, 16> noticeUntilMs_{};               // a pad's refusal shows until then
+    int inputDeck_ = 0;                                    // the deck the input follows, for its switches
+    std::array<TimelineInput::Switch, gui::home::TimelineView::kMaxSwitches> switches_{};
     int nextSwitch_ = 0;
     int startGrid_ = 4, startOffsetMs_ = 0; // GRID and OFFSET as the settings start them: SHIFT + turn goes back
-    AutoSelect autoSelect_; // input.select in MASTER
+    AutoSelect autoSelect_;                 // input.select in MASTER
     bool shift_ = false, quit_ = false;
-    PadPage page_; // the pads' slots
+    PadPage page_;                  // the pads' slots
     engine::ClockTempo clockTempo_; // the timeline's scale without the master
     DeleteHolds holds_;
     bool settingsSent_ = false; // whether the engine has the last take settings
     std::string takeName_;
-    std::array<std::string, 16> names_ {}; // each take's, given when it is whole
-    std::array<TakeSource, 16> sources_ {}; // each take's track and deck when its cut began
+    std::array<std::string, 16> names_{};  // each take's, given when it is whole
+    std::array<TakeSource, 16> sources_{}; // each take's track and deck when its cut began
     int takesCut_ = 0;
     std::vector<Action> actions_;
     std::function<void(const Action&)> sink_;
@@ -208,7 +210,7 @@ private:
         std::uint32_t loopBeats = 0, loopFirst = 0;
         int deck = 0;
         std::uint64_t track = 0; // engine/BeatGrid.h Grid::track
-        bool operator== (const Beats&) const noexcept = default;
+        bool operator==(const Beats&) const noexcept = default;
     };
     static Beats beatsOf(const prolink::Player& p, int number, double nowMs);
     Beats beats_, masterBeats_; // the input deck's and the master's
@@ -218,20 +220,20 @@ private:
         bool once = false;
     };
     Sent sentInput_, sentMaster_;
-    TakeBuffers frames_;                         // the takes' frames
-    std::array<std::uint32_t, 16> seen_ {};      // the playing take the pad's knobs are for, 0 for the next one
-    bool phonesPage_ = false; // MUTE: the pads put takes in and out of the headphones
-    BrowseCursor browse_; // the browse knob's cursor
-    int zoom_ = 0;        // SHIFT + browse: the timeline's span, zoomedBars()
-    int phonesMix_ = 64;  // the strip's PHONES blend, 0 MAIN to 127 the cue, in the middle on every run
-    std::array<bool, 16> hitsToLog_ {};          // a take just finished: log where its hits fall
-    std::array<bool, 16> overviewDone_ {};       // its overview is drawn from its frames
-    std::array<CutMarks, 16> cuts_ {};           // where each take was cut, for the timeline
-    PeakHistory history_;                        // LINE IN's loudness, for the timeline
+    TakeBuffers frames_;                   // the takes' frames
+    std::array<std::uint32_t, 16> seen_{}; // the playing take the pad's knobs are for, 0 for the next one
+    bool phonesPage_ = false;              // MUTE: the pads put takes in and out of the headphones
+    BrowseCursor browse_;                  // the browse knob's cursor
+    int zoom_ = 0;                         // SHIFT + browse: the timeline's span, zoomedBars()
+    int phonesMix_ = 64;                  // the strip's PHONES blend, 0 MAIN to 127 the cue, in the middle on every run
+    std::array<bool, 16> hitsToLog_{};    // a take just finished: log where its hits fall
+    std::array<bool, 16> overviewDone_{}; // its overview is drawn from its frames
+    std::array<CutMarks, 16> cuts_{};     // where each take was cut, for the timeline
+    PeakHistory history_;                 // LINE IN's loudness, for the timeline
     int backBars_ = 4, aheadBars_ = 4;
-    std::array<DeckClock, 4> deckClocks_ {};
-    PeakHistory mainHistory_; // what the takes played on MAIN
-    std::array<std::shared_ptr<const prolink::TrackWave>, 4> waves_ {}; // what deckClocks_ points to
+    std::array<DeckClock, 4> deckClocks_{};
+    PeakHistory mainHistory_;                                          // what the takes played on MAIN
+    std::array<std::shared_ptr<const prolink::TrackWave>, 4> waves_{}; // what deckClocks_ points to
     bool keptChanged_ = false;
 };
 } // namespace app

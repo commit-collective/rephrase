@@ -13,8 +13,7 @@
 
 namespace base::rt
 {
-template <typename T, std::size_t Capacity>
-class MpscQueue
+template <typename T, std::size_t Capacity> class MpscQueue
 {
     static_assert((Capacity & (Capacity - 1)) == 0 && Capacity >= 2, "capacity must be a power of two");
     static_assert(std::is_trivially_copyable_v<T>, "payloads cross threads by copy");
@@ -69,11 +68,11 @@ public:
 private:
     struct Cell
     {
-        std::atomic<std::size_t> sequence {0};
-        T value {};
+        std::atomic<std::size_t> sequence{0};
+        T value{};
     };
-    alignas(kCacheLine) std::array<Cell, Capacity> cells_ {};
-    alignas(kCacheLine) std::atomic<std::size_t> head_ {0};
+    alignas(kCacheLine) std::array<Cell, Capacity> cells_{};
+    alignas(kCacheLine) std::atomic<std::size_t> head_{0};
     alignas(kCacheLine) std::size_t tail_ = 0;
 };
 } // namespace base::rt

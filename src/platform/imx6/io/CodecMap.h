@@ -15,7 +15,7 @@
 
 namespace platform::imx6::io
 {
-constexpr int kTdmPairs = 4;              // MAIN, OUT 3-4, OUT 5-6, OUT 7-8 on the TDM PCM
+constexpr int kTdmPairs = 4; // MAIN, OUT 3-4, OUT 5-6, OUT 7-8 on the TDM PCM
 constexpr int kLogicalPairsMain = kTdmPairs;
 constexpr int kPhonesFirst = 2 * kTdmPairs; // logical output channel of PHONES L
 constexpr int kSendFirst = kPhonesFirst + 2;
@@ -38,7 +38,13 @@ void unpackS24(const std::int32_t* interleaved, int frames, float* left, float* 
 constexpr int kDacMin = 4, kDacMax = 3276;
 unsigned hpCutoffDacCode(int value1023) noexcept;
 // The filter select line's level: active low (0 = the filter in the loop, 1 = THRU).
-constexpr unsigned char filterSelectLevel(bool filterIn) noexcept { return filterIn ? 0 : 1; }
+constexpr unsigned char filterSelectLevel(bool filterIn) noexcept
+{
+    return filterIn ? 0 : 1;
+}
 // The vendor DAC driver's synchronous write returns 0 on success, a generic one 2: both are a sent word.
-constexpr bool dacWriteOk(long result) noexcept { return result == 0 || result == 2; }
+constexpr bool dacWriteOk(long result) noexcept
+{
+    return result == 0 || result == 2;
+}
 } // namespace platform::imx6::io

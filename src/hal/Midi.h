@@ -27,10 +27,10 @@ struct MidiPortInfo
     MidiPortKind kind = MidiPortKind::UsbHost;
     bool input = false;
     bool output = false;
-    int fixedSlot = -1;       // the manual's ports: 0 = DIN, 1 = USB-B (the unit); −1 = none
-    bool hardwareThru = false; // OUT socket can be switched to THRU in hardware
+    int fixedSlot = -1;         // the manual's ports: 0 = DIN, 1 = USB-B (the unit); −1 = none
+    bool hardwareThru = false;  // OUT socket can be switched to THRU in hardware
     bool realtimeQueue = false; // realtime bytes can jump the output queue
-    int bytesPerSecond = 0;   // 3125 for DIN; 0 = no limit known
+    int bytesPerSecond = 0;     // 3125 for DIN; 0 = no limit known
 };
 
 class MidiPort
@@ -57,8 +57,8 @@ class MidiSystem
 {
 public:
     virtual ~MidiSystem() = default;
-    virtual std::vector<MidiPortInfo> list() = 0;                                       // [message]
-    virtual base::Result<std::unique_ptr<MidiPort>> open(const std::string& id) = 0;   // [message]
+    virtual std::vector<MidiPortInfo> list() = 0;                                    // [message]
+    virtual base::Result<std::unique_ptr<MidiPort>> open(const std::string& id) = 0; // [message]
     virtual int changeHandle() const noexcept { return -1; }
     virtual std::uint64_t changeCount() noexcept { return 0; }
 };

@@ -37,9 +37,9 @@ public:
 
 struct TuningReport
 {
-    std::string text;           // one line per step, for the log
+    std::string text; // one line per step, for the log
     bool realtimeGranted = false;
-    int realtimeLimit = 0;      // highest FIFO priority available
+    int realtimeLimit = 0; // highest FIFO priority available
 };
 
 class SystemTuning

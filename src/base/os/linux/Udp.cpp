@@ -21,7 +21,7 @@ namespace
 {
 sockaddr_in socketAddress(Ipv4 address, std::uint16_t port) noexcept
 {
-    sockaddr_in sa {};
+    sockaddr_in sa{};
     sa.sin_family = AF_INET;
     sa.sin_port = htons(port);
     std::memcpy(&sa.sin_addr, address.b.data(), 4);
@@ -106,9 +106,12 @@ UdpSocket::~UdpSocket()
         ::close(handle_);
 }
 
-UdpSocket::UdpSocket(UdpSocket&& o) noexcept : handle_(o.handle_) { o.handle_ = -1; }
+UdpSocket::UdpSocket(UdpSocket&& o) noexcept : handle_(o.handle_)
+{
+    o.handle_ = -1;
+}
 
-UdpSocket& UdpSocket::operator= (UdpSocket&& o) noexcept
+UdpSocket& UdpSocket::operator=(UdpSocket&& o) noexcept
 {
     if (this != &o)
     {
@@ -129,11 +132,11 @@ Result<UdpSocket> UdpSocket::open(Ipv4 address, std::uint16_t port, bool shared,
     const int one = 1;
     if (shared)
     {
-        (void) ::setsockopt(s.handle_, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-        (void) ::setsockopt(s.handle_, SOL_SOCKET, SO_REUSEPORT, &one, sizeof one);
+        (void)::setsockopt(s.handle_, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+        (void)::setsockopt(s.handle_, SOL_SOCKET, SO_REUSEPORT, &one, sizeof one);
     }
     if (broadcast)
-        (void) ::setsockopt(s.handle_, SOL_SOCKET, SO_BROADCAST, &one, sizeof one);
+        (void)::setsockopt(s.handle_, SOL_SOCKET, SO_BROADCAST, &one, sizeof one);
     const auto sa = socketAddress(address, port);
     if (::bind(s.handle_, reinterpret_cast<const sockaddr*>(&sa), sizeof sa) != 0)
         return Result<UdpSocket>::failure("Cannot listen on the network",
@@ -143,7 +146,7 @@ Result<UdpSocket> UdpSocket::open(Ipv4 address, std::uint16_t port, bool shared,
 
 int UdpSocket::receive(std::span<std::uint8_t> buffer, Ipv4& from, std::uint16_t& fromPort) noexcept
 {
-    sockaddr_in sa {};
+    sockaddr_in sa{};
     socklen_t length = sizeof sa;
     const auto n = ::recvfrom(handle_, buffer.data(), buffer.size(), 0, reinterpret_cast<sockaddr*>(&sa), &length);
     if (n < 0)

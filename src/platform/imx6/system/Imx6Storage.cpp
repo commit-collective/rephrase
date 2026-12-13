@@ -35,5 +35,8 @@ Imx6Storage::Imx6Storage(const hal::PlatformSettings& settings)
         std::filesystem::create_directories(*dir, ec);
 }
 
-void Imx6Storage::syncAll() noexcept { ::sync(); }
+void Imx6Storage::syncAll() noexcept
+{
+    ::sync();
+}
 } // namespace platform::imx6

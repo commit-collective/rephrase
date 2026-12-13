@@ -7,7 +7,8 @@
 //
 // The kernel sets neither. The unit's own app mutes, selects 50 ms later and unmutes 500 ms after that, and so does
 // apply(). In keep mode it writes nothing. It logs the mode and both lines' registers before and after, read
-// through /dev/mem (read only, never written). DJS-1000 only: on the SP-16 line 133 is the analog filter's select (AnalogLoop.h).
+// through /dev/mem (read only, never written). DJS-1000 only: on the SP-16 line 133 is the analog filter's select
+// (AnalogLoop.h).
 #pragma once
 
 #include <string>

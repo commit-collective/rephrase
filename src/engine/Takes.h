@@ -1,6 +1,7 @@
 // The takes: a pad is a slot. An empty slot is armed, starts on the input deck's next boundary, is cut from LINE IN's
-// ring as it arrives, then loops on the master deck's bars, as a normal CDJ plays. Plain code, run by the audio thread with the frames passed
-// in, so it is tested on the host (tests/takes_test.cpp). Nothing here allocates: the UI hands each take its buffer.
+// ring as it arrives, then loops on the master deck's bars, as a normal CDJ plays. Plain code, run by the audio thread
+// with the frames passed in, so it is tested on the host (tests/takes_test.cpp). Nothing here allocates: the UI hands
+// each take its buffer.
 //
 // Frames. Everything is counted in LINE IN's frames (CaptureRing). The grid's beats are already moved to the frames
 // that carry them (the engine adds the input's latency). A take plays ahead by the round trip, the input's latency
@@ -37,11 +38,11 @@
 
 namespace engine
 {
-inline constexpr int kSeamFrames = 128;   // recorded past the end and blended into the start: a loop without a click
-inline constexpr int kRampFrames = 256;   // a take fading in or out of an output
+inline constexpr int kSeamFrames = 128;      // recorded past the end and blended into the start: a loop without a click
+inline constexpr int kRampFrames = 256;      // a take fading in or out of an output
 inline constexpr int kLaunchFadeFrames = 32; // a take starting from silence on its bar: no click, the hit kept
-inline constexpr int kJumpFrames = 256;   // the crossfade when a take moves back in line
-inline constexpr int kDriftFrames = 220;  // 5 ms: a take further from the deck's bar than this is moved
+inline constexpr int kJumpFrames = 256;      // the crossfade when a take moves back in line
+inline constexpr int kDriftFrames = 220;     // 5 ms: a take further from the deck's bar than this is moved
 inline constexpr int kCopyFramesPerPeriod = 16384; // the most the takes copy from the ring in one period, all together
 
 enum class TakeState : std::uint8_t
@@ -55,14 +56,15 @@ enum class TakeState : std::uint8_t
 struct TakeSettings
 {
     double rate = 44100.0;
-    int lengthBeats = 4; // a take's length when the deck has no loop, or always when not learnt
+    int lengthBeats = 4;     // a take's length when the deck has no loop, or always when not learnt
     bool learnLength = true; // a deck's loop sets the length and where takes start
-    int gridBeats = 4;   // the boundaries: 1, 2, 4 (the bar), 8 or 16 beats
-    int offsetFrames = 0; // where takes are cut, later when positive
+    int gridBeats = 4;       // the boundaries: 1, 2, 4 (the bar), 8 or 16 beats
+    int offsetFrames = 0;    // where takes are cut, later when positive
     int roundTripFrames = 0;
     int graceFrames = 0; // a pad hit this late after a boundary still takes it
-    // TEMPO MATCH. Off (NORMAL), a take plays at the master's tempo over its own. On (HALF/DOUBLE), a launch from its top
-    // picks half, its own or double its tempo, whichever is nearest the master's, and keeps it until it launches again.
+    // TEMPO MATCH. Off (NORMAL), a take plays at the master's tempo over its own. On (HALF/DOUBLE), a launch from its
+    // top picks half, its own or double its tempo, whichever is nearest the master's, and keeps it until it launches
+    // again.
     bool halfDouble = false;
 };
 
@@ -80,19 +82,19 @@ struct TakeInfo
     bool nextWaiting = false;
     int nextBeats = 0;
     float nextProgress = 0, nextWaitBeats = 0;
-    bool waiting = false; // armed, but the deck gives no beats: it does not play, or is not followed
+    bool waiting = false;   // armed, but the deck gives no beats: it does not play, or is not followed
     float launchBeats = -1; // playing: beats until it launches from its top, -1 when it does not wait to
     float cutAgoMs = -1;    // recording or playing: how long ago its cut started
     int beats = 0;
     std::uint32_t frames = 0; // one round
-    float bpm = 0;        // the tempo it was cut at
-    float progress = 0;   // recording: the share cut. Playing: where it plays in its round
-    float roundBeats = 0; // playing: its round in beats, shorter than `beats` when LENGTH halved it
-    float rate = 1;       // playing: how fast it is read to keep the master's tempo, 1 at its own
-    float roundStart = 0; // playing: where its round starts in the take, a share of it, moved with START
-    float tempoScale = 1; // playing: 2 counted at double its tempo, 0.5 at half (TEMPO MATCH HALF/DOUBLE), else 1
-    float positionShare = 0; // playing: POSITION as a share of the whole take, later when positive
-    float waitBeats = 0;  // armed: beats until it starts
+    float bpm = 0;            // the tempo it was cut at
+    float progress = 0;       // recording: the share cut. Playing: where it plays in its round
+    float roundBeats = 0;     // playing: its round in beats, shorter than `beats` when LENGTH halved it
+    float rate = 1;           // playing: how fast it is read to keep the master's tempo, 1 at its own
+    float roundStart = 0;     // playing: where its round starts in the take, a share of it, moved with START
+    float tempoScale = 1;     // playing: 2 counted at double its tempo, 0.5 at half (TEMPO MATCH HALF/DOUBLE), else 1
+    float positionShare = 0;  // playing: POSITION as a share of the whole take, later when positive
+    float waitBeats = 0;      // armed: beats until it starts
     // The frames the pad's takes use: its own take's, and its new take's or its old one's as it fades out. nullptr
     // for none. The UI cuts a new take into neither, and reads a playing take's frames from `buffer`.
     const float* buffer = nullptr;
@@ -103,8 +105,8 @@ struct TakeEvent
 {
     enum class Kind : std::uint8_t
     {
-        Started,   // value: the start's place in the bar
-        Finished,  // value: its length in beats
+        Started,  // value: the start's place in the bar
+        Finished, // value: its length in beats
         Cancelled,
         Lost,      // the ring no longer held its frames
         Refused,   // a retro take: value 0 when the deck gives no beats, 1 when the ring does not reach back far
@@ -163,12 +165,12 @@ public:
         std::int64_t startFrame = 0, endFrame = 0;
     };
     RetroRange retroRange(std::uint32_t capacityFrames, const CaptureRing& ring) const noexcept;
-    void cancel(int slot) noexcept;     // an armed or recording take, or a playing one's new take: dropped
+    void cancel(int slot) noexcept; // an armed or recording take, or a playing one's new take: dropped
     // A stopped take starts from its top on the master's next bar, on MAIN. A take on MAIN leaves it on that bar.
     // Again before that: undone.
     void toggleMain(int slot) noexcept;
     void togglePhones(int slot) noexcept; // in or out of the headphones, at once, in its phase
-    void clear(int slot) noexcept;      // any take: gone, a playing one after a fade
+    void clear(int slot) noexcept;        // any take: gone, a playing one after a fade
     // The knobs of performing mode, kept with the take until it is cut again (engine/TakeVoice.h). START and LENGTH
     // move with a short crossfade, the others are smoothed.
     // `countBeats`: the take's beats the UI counted them in. Counted anew since (TEMPO MATCH), they are moved to the
@@ -197,11 +199,11 @@ private:
         std::uint32_t id = 0;
         float* buffer = nullptr;
         std::uint32_t capacity = 0;
-        Beat start;                   // the deck's beat it started on
-        std::int64_t startFrame = 0;  // where it was cut
-        int cutBeats = 0;             // as it was cut
+        Beat start;                  // the deck's beat it started on
+        std::int64_t startFrame = 0; // where it was cut
+        int cutBeats = 0;            // as it was cut
         double cutFramesPerBeat = 0;
-        std::uint32_t length = 0;     // frames in one round
+        std::uint32_t length = 0; // frames in one round
     };
     // The cut while it is armed and recording
     struct CaptureJob
@@ -212,39 +214,40 @@ private:
     // How it plays once whole. Its launches and stops wait in the scheduler.
     struct PlaybackVoice
     {
-        int beats = 0;                // as it is counted now: its cut beats, doubled or halved by TEMPO MATCH
+        int beats = 0; // as it is counted now: its cut beats, doubled or halved by TEMPO MATCH
         double framesPerBeat = 0;
-        double tempoScale = 1;        // its beats over its cut beats: 0.5, 1 or 2
+        double tempoScale = 1; // its beats over its cut beats: 0.5, 1 or 2
         // Where it plays: `clock` of its frames since a top of the take, at the frame `clockFrame`. It runs on at
         // `rate` and is never wrapped, so every round, whole or shortened, is a fraction of it. `oldClock` is the old
         // place during a jump.
         double clock = 0, oldClock = 0;
         std::int64_t clockFrame = 0;
         int jumpLeft = 0;
-        float phones = 0, main = 0;   // gains now
+        float phones = 0, main = 0;       // gains now
         int fadePhones = 0, fadeMain = 0; // frames left of the short fade in from silence at a launch
-        bool toMain = false;          // plays on MAIN
-        bool inPhones = false;        // plays in the headphones
-        bool launched = false;        // has launched since it was cut: silent until then
+        bool toMain = false;              // plays on MAIN
+        bool inPhones = false;            // plays in the headphones
+        bool launched = false;            // has launched since it was cut: silent until then
         bool clearing = false;
-        bool moveSeen = false;        // the last bar found it off by `move`
-        double move = 0;              // in output frames
-        int shiftBeats = 0;           // its top this many beats after a bar of the master: 0 once launched
-        TakeControls controls;        // the knobs, in its beats as counted now
-        TakeControls given;           // the knobs as last set, in `givenBeats`: what a new count rescales
+        bool moveSeen = false; // the last bar found it off by `move`
+        double move = 0;       // in output frames
+        int shiftBeats = 0;    // its top this many beats after a bar of the master: 0 once launched
+        TakeControls controls; // the knobs, in its beats as counted now
+        TakeControls given;    // the knobs as last set, in `givenBeats`: what a new count rescales
         int givenBeats = 0;
-        double loop = 0;              // frames in a round as it plays: its beats, or fewer with LENGTH
-        std::uint32_t startAt = 0;    // where a round starts in its frames, moved with START
-        double oldLoop = 0;           // during a jump
+        double loop = 0;           // frames in a round as it plays: its beats, or fewer with LENGTH
+        std::uint32_t startAt = 0; // where a round starts in its frames, moved with START
+        double oldLoop = 0;        // during a jump
         std::uint32_t oldStartAt = 0;
         double position = 0, oldPosition = 0; // POSITION in frames, as it plays and during a jump
-        float level = 1;              // LEVEL's gain now
-        double rate = 1, oldRate = 1; // tempo follow: its frames a frame of the master's, the master's tempo over its own
-        double pull = 0;              // its frames it still has to come back by, a little each period, inaudibly
-        GrainPitch pitch, oldPitch;   // the old one plays the old place during a jump
-        bool rebase = false;          // a jump began: the grains go on from the new place
-        DjFilter filter, oldFilter;   // the old one filters the old place during a jump
-        bool freshMain = false;       // launched onto a silent MAIN: MAIN hears none of the old place in the jump
+        float level = 1;                      // LEVEL's gain now
+        double rate = 1,
+               oldRate = 1;         // tempo follow: its frames a frame of the master's, the master's tempo over its own
+        double pull = 0;            // its frames it still has to come back by, a little each period, inaudibly
+        GrainPitch pitch, oldPitch; // the old one plays the old place during a jump
+        bool rebase = false;        // a jump began: the grains go on from the new place
+        DjFilter filter, oldFilter; // the old one filters the old place during a jump
+        bool freshMain = false;     // launched onto a silent MAIN: MAIN hears none of the old place in the jump
     };
     struct Take : RecordedTake, CaptureJob, PlaybackVoice
     {
@@ -294,17 +297,17 @@ private:
     bool stopping_ = false;    // STOP waits for its bar: a second STOP is at once, PLAY undoes it
     std::uint32_t resume_ = 0; // the takes STOP stopped, one bit each: PLAY starts them again
     void setTransport(Transport t) noexcept;
-    double playingSince_ = 0; // the first beat of the deck's current run of beats
-    std::int64_t audioSince_ = 0; // the first input frame of the deck and track that play now, 0 when not known
-    std::uint64_t lastTrack_ = 0;  // the last track the input deck named, 0 for none yet
-    double lastBar_ = -1;     // the frame of the master's last downbeat seen, -1 when its beats stopped
-    std::uint64_t now_ = 0; // the end of the last period
-    std::array<Take, kTakes> next_ {}; // a playing pad's new take, then the old one as it fades out
-    std::array<Take, kTakes> takes_ {};
-    std::array<TakeEvent, 64> events_ {};
+    double playingSince_ = 0;         // the first beat of the deck's current run of beats
+    std::int64_t audioSince_ = 0;     // the first input frame of the deck and track that play now, 0 when not known
+    std::uint64_t lastTrack_ = 0;     // the last track the input deck named, 0 for none yet
+    double lastBar_ = -1;             // the frame of the master's last downbeat seen, -1 when its beats stopped
+    std::uint64_t now_ = 0;           // the end of the last period
+    std::array<Take, kTakes> next_{}; // a playing pad's new take, then the old one as it fades out
+    std::array<Take, kTakes> takes_{};
+    std::array<TakeEvent, 64> events_{};
     std::size_t eventHead_ = 0, eventTail_ = 0;
-    int copyLeft_ = kCopyFramesPerPeriod; // what the takes may still copy this period
+    int copyLeft_ = kCopyFramesPerPeriod;  // what the takes may still copy this period
     int copyShare_ = kCopyFramesPerPeriod; // what each job may copy of it
-    std::uint32_t lastId_ = 0;            // the last recorded take's id
+    std::uint32_t lastId_ = 0;             // the last recorded take's id
 };
 } // namespace engine

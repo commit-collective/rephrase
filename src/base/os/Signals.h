@@ -12,7 +12,7 @@ public:
     TerminationRequests() noexcept;
     ~TerminationRequests();
     TerminationRequests(const TerminationRequests&) = delete;
-    TerminationRequests& operator= (const TerminationRequests&) = delete;
+    TerminationRequests& operator=(const TerminationRequests&) = delete;
 
     bool valid() const noexcept { return handle_ >= 0; }
     int nativeHandle() const noexcept { return handle_; }

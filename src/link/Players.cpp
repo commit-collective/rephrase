@@ -4,7 +4,10 @@ namespace prolink
 {
 namespace
 {
-bool known(int number) noexcept { return number >= 1 && number <= kMaxPlayer; }
+bool known(int number) noexcept
+{
+    return number >= 1 && number <= kMaxPlayer;
+}
 } // namespace
 
 Player* Players::heard(int number, Address from, double nowMs) noexcept

@@ -1,5 +1,6 @@
-// Thread roles (freesp16 v2 base/threads/Role.h, the template's subset). Every long-lived thread of the program has one; the platform's ThreadMap says what
-// scheduling each role gets on that platform, and base::threads::spawn applies it before the thread does any work.
+// Thread roles (freesp16 v2 base/threads/Role.h, the template's subset). Every long-lived thread of the program has
+// one; the platform's ThreadMap says what scheduling each role gets on that platform, and base::threads::spawn applies
+// it before the thread does any work.
 #pragma once
 
 #include <array>
@@ -23,10 +24,13 @@ enum class Role : std::uint8_t
 
 inline constexpr std::size_t kRoleCount = static_cast<std::size_t>(Role::Count);
 
-inline constexpr std::array<std::string_view, kRoleCount> kRoleNames {
-    "ui", "audio", "midi_in", "panel", "strip", "link", "files"};
+inline constexpr std::array<std::string_view, kRoleCount> kRoleNames{"ui",    "audio", "midi_in", "panel",
+                                                                     "strip", "link",  "files"};
 
-constexpr std::string_view roleName(Role r) noexcept { return kRoleNames[static_cast<std::size_t>(r)]; }
+constexpr std::string_view roleName(Role r) noexcept
+{
+    return kRoleNames[static_cast<std::size_t>(r)];
+}
 
 constexpr std::optional<Role> roleFromName(std::string_view name) noexcept
 {
@@ -37,5 +41,8 @@ constexpr std::optional<Role> roleFromName(std::string_view name) noexcept
 }
 
 // Roles whose threads run DSP: denormals are flushed to zero on them.
-constexpr bool runsDsp(Role r) noexcept { return r == Role::Audio; }
+constexpr bool runsDsp(Role r) noexcept
+{
+    return r == Role::Audio;
+}
 } // namespace base::threads

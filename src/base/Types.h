@@ -10,8 +10,7 @@
 namespace base
 {
 // A bounded index 0 ≤ value < N with its own type per Tag.
-template <typename Tag, int N>
-class Index
+template <typename Tag, int N> class Index
 {
 public:
     static constexpr int kCount = N;
@@ -25,10 +24,10 @@ public:
     // 1-based number as the instrument shows it ("TRACK 3").
     constexpr int number() const noexcept { return value_ + 1; }
 
-    static constexpr Index none() noexcept { return Index {}; }
-    static constexpr Index fromNumber(int oneBased) noexcept { return Index {oneBased - 1}; }
+    static constexpr Index none() noexcept { return Index{}; }
+    static constexpr Index fromNumber(int oneBased) noexcept { return Index{oneBased - 1}; }
 
-    constexpr auto operator<=> (const Index&) const noexcept = default;
+    constexpr auto operator<=>(const Index&) const noexcept = default;
 
 private:
     static_assert(N > 0 && N <= 127);
@@ -49,21 +48,19 @@ using PadIndex = Index<PadTag, kPads>;
 using MidiChannel = Index<MidiChannelTag, kMidiChannels>; // 0-based; number() is CH1..CH16
 
 // Iterate every value of an index type: for (auto t : all<TrackIndex>()) …
-template <typename I>
-struct IndexRange
+template <typename I> struct IndexRange
 {
     struct It
     {
         int v;
-        constexpr I operator* () const noexcept { return I {v}; }
-        constexpr It& operator++ () noexcept { return ++v, *this; }
-        constexpr bool operator!= (const It& o) const noexcept { return v != o.v; }
+        constexpr I operator*() const noexcept { return I{v}; }
+        constexpr It& operator++() noexcept { return ++v, *this; }
+        constexpr bool operator!=(const It& o) const noexcept { return v != o.v; }
     };
     constexpr It begin() const noexcept { return {0}; }
     constexpr It end() const noexcept { return {I::kCount}; }
 };
-template <typename I>
-constexpr IndexRange<I> all() noexcept
+template <typename I> constexpr IndexRange<I> all() noexcept
 {
     return {};
 }
@@ -72,8 +69,8 @@ constexpr IndexRange<I> all() noexcept
 // (send/master FX, BPM) have a scene; track parameters have both.
 struct Scope
 {
-    SceneIndex scene {};
-    TrackIndex track {};
+    SceneIndex scene{};
+    TrackIndex track{};
 
     static constexpr Scope project() noexcept { return {}; }
     static constexpr Scope ofScene(SceneIndex s) noexcept { return {s, {}}; }
@@ -94,28 +91,28 @@ struct Scope
     }
     static constexpr int kKeys = 1 + kScenes + kScenes * kTracks;
 
-    constexpr auto operator<=> (const Scope&) const noexcept = default;
+    constexpr auto operator<=>(const Scope&) const noexcept = default;
 };
 
 // A count of sample frames at the engine rate (44.1 kHz).
 struct Frames
 {
     std::int64_t value = 0;
-    constexpr auto operator<=> (const Frames&) const noexcept = default;
-    constexpr Frames operator+ (Frames o) const noexcept { return {value + o.value}; }
-    constexpr Frames operator- (Frames o) const noexcept { return {value - o.value}; }
+    constexpr auto operator<=>(const Frames&) const noexcept = default;
+    constexpr Frames operator+(Frames o) const noexcept { return {value + o.value}; }
+    constexpr Frames operator-(Frames o) const noexcept { return {value - o.value}; }
 };
 
 // Musical units.
 struct Cents
 {
     float value = 0.0f;
-    constexpr auto operator<=> (const Cents&) const noexcept = default;
+    constexpr auto operator<=>(const Cents&) const noexcept = default;
 };
 struct Semitones
 {
     int value = 0;
-    constexpr auto operator<=> (const Semitones&) const noexcept = default;
+    constexpr auto operator<=>(const Semitones&) const noexcept = default;
     constexpr Cents cents() const noexcept { return {static_cast<float>(value) * 100.0f}; }
 };
 // MIDI clock position in ticks at kPpqn plus a fraction (1/65536 tick).
@@ -124,6 +121,6 @@ struct Ppq
     std::int64_t ticks16 = 0; // ticks × 65536
     static constexpr Ppq ofTicks(std::int64_t t) noexcept { return {t * 65536}; }
     constexpr double quarters() const noexcept { return static_cast<double>(ticks16) / (65536.0 * kPpqn); }
-    constexpr auto operator<=> (const Ppq&) const noexcept = default;
+    constexpr auto operator<=>(const Ppq&) const noexcept = default;
 };
 } // namespace base

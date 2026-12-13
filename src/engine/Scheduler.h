@@ -76,6 +76,6 @@ private:
     Grid clock_;
     ClockTempo tempo_;
     double rate_ = 44100.0;
-    std::array<Request, kTakes> launch_ {}, stop_ {};
+    std::array<Request, kTakes> launch_{}, stop_{};
 };
 } // namespace engine

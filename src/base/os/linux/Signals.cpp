@@ -1,8 +1,8 @@
 #include "base/os/Signals.h"
 
 #include <csignal>
-#include <initializer_list>
 #include <cstring>
+#include <initializer_list>
 #include <sys/signalfd.h>
 #include <unistd.h>
 
@@ -28,7 +28,7 @@ TerminationRequests::~TerminationRequests()
 
 int TerminationRequests::consume() noexcept
 {
-    signalfd_siginfo info {};
+    signalfd_siginfo info{};
     if (handle_ < 0 || ::read(handle_, &info, sizeof info) != static_cast<ssize_t>(sizeof info))
         return 0;
     return static_cast<int>(info.ssi_signo);
@@ -67,7 +67,9 @@ void installCrashReporter(int fd, const char* const* context) noexcept
 {
     crashFd = fd;
     crashContext = context;
-    struct sigaction sa {};
+    struct sigaction sa
+    {
+    };
     sa.sa_handler = &onCrash;
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = SA_RESETHAND;

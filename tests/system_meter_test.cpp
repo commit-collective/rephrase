@@ -18,7 +18,10 @@ int failures = 0;
         }                                                                                                              \
     } while (false)
 
-bool near(float a, float b) { return a - b < 0.001f && b - a < 0.001f; }
+bool near(float a, float b)
+{
+    return a - b < 0.001f && b - a < 0.001f;
+}
 } // namespace
 
 int main()
@@ -60,8 +63,8 @@ int main()
     CHECK(odd && odd->name == "a (b) c" && odd->ticks == 10);
     CHECK(! app::parseThreadStat("garbage"));
     CHECK(! app::parseThreadStat("5 (short) S 1 2"));
-    const std::vector<app::ThreadTimes> t0 {{1, "app-main", 1000}, {2, "audio", 500}};
-    const std::vector<app::ThreadTimes> t1 {{1, "app-main", 1300}, {2, "audio", 6500}, {3, "link", 60}};
+    const std::vector<app::ThreadTimes> t0{{1, "app-main", 1000}, {2, "audio", 500}};
+    const std::vector<app::ThreadTimes> t1{{1, "app-main", 1300}, {2, "audio", 6500}, {3, "link", 60}};
     const auto use = app::threadUse(t0, t1, 6000.0); // a minute at 100 ticks a second
     CHECK(use.size() == 3 && use[0].name == "audio" && near(use[0].share, 1.0f));
     CHECK(use[1].name == "app-main" && near(use[1].share, 0.05f) && use[2].tid == 3 && near(use[2].share, 0.01f));

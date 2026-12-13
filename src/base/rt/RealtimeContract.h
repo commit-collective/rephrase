@@ -28,7 +28,7 @@ public:
     ScopedRealtimeThread() noexcept;
     ~ScopedRealtimeThread();
     ScopedRealtimeThread(const ScopedRealtimeThread&) = delete;
-    ScopedRealtimeThread& operator= (const ScopedRealtimeThread&) = delete;
+    ScopedRealtimeThread& operator=(const ScopedRealtimeThread&) = delete;
 
 private:
     bool previous_;
@@ -40,7 +40,7 @@ public:
     ScopedAllowAllocation() noexcept;
     ~ScopedAllowAllocation();
     ScopedAllowAllocation(const ScopedAllowAllocation&) = delete;
-    ScopedAllowAllocation& operator= (const ScopedAllowAllocation&) = delete;
+    ScopedAllowAllocation& operator=(const ScopedAllowAllocation&) = delete;
 
 private:
     bool previous_;

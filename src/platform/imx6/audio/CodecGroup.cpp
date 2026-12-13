@@ -107,16 +107,26 @@ const char* stateName(snd_pcm_state_t s) noexcept
 {
     switch (s)
     {
-    case SND_PCM_STATE_OPEN: return "OPEN";
-    case SND_PCM_STATE_SETUP: return "SETUP";
-    case SND_PCM_STATE_PREPARED: return "PREPARED";
-    case SND_PCM_STATE_RUNNING: return "RUNNING";
-    case SND_PCM_STATE_XRUN: return "XRUN";
-    case SND_PCM_STATE_DRAINING: return "DRAINING";
-    case SND_PCM_STATE_PAUSED: return "PAUSED";
-    case SND_PCM_STATE_SUSPENDED: return "SUSPENDED";
-    case SND_PCM_STATE_DISCONNECTED: return "DISCONNECTED";
-    default: return "?";
+    case SND_PCM_STATE_OPEN:
+        return "OPEN";
+    case SND_PCM_STATE_SETUP:
+        return "SETUP";
+    case SND_PCM_STATE_PREPARED:
+        return "PREPARED";
+    case SND_PCM_STATE_RUNNING:
+        return "RUNNING";
+    case SND_PCM_STATE_XRUN:
+        return "XRUN";
+    case SND_PCM_STATE_DRAINING:
+        return "DRAINING";
+    case SND_PCM_STATE_PAUSED:
+        return "PAUSED";
+    case SND_PCM_STATE_SUSPENDED:
+        return "SUSPENDED";
+    case SND_PCM_STATE_DISCONNECTED:
+        return "DISCONNECTED";
+    default:
+        return "?";
     }
 }
 
@@ -136,13 +146,15 @@ void raisePeak(std::atomic<float>& peak, float p) noexcept
         peak.store(p, std::memory_order_relaxed);
 }
 
-const char* const kOutputNames[] = {"MAIN L", "MAIN R",   "OUT 3",         "OUT 4",        "OUT 5", "OUT 6",
-                                    "OUT 7",  "OUT 8",    "PHONES L",      "PHONES R",     "FILTER SEND L",
-                                    "FILTER SEND R"};
+const char* const kOutputNames[] = {"MAIN L", "MAIN R", "OUT 3",    "OUT 4",    "OUT 5",         "OUT 6",
+                                    "OUT 7",  "OUT 8",  "PHONES L", "PHONES R", "FILTER SEND L", "FILTER SEND R"};
 const char* const kInputNames[] = {"LINE IN L", "LINE IN R", "FILTER RETURN L", "FILTER RETURN R"};
 
 // Whether a request for `asked` channels (−1 = all) reaches past the first `upTo`.
-bool wants(int asked, int upTo) noexcept { return asked < 0 || asked > upTo; }
+bool wants(int asked, int upTo) noexcept
+{
+    return asked < 0 || asked > upTo;
+}
 } // namespace
 
 CodecGroup::CodecGroup(hal::AudioDeviceInfo info, const CodecOptions& options, const base::threads::ThreadMap& map)
@@ -150,7 +162,10 @@ CodecGroup::CodecGroup(hal::AudioDeviceInfo info, const CodecOptions& options, c
 {
 }
 
-CodecGroup::~CodecGroup() { stop(); }
+CodecGroup::~CodecGroup()
+{
+    stop();
+}
 
 base::Result<std::unique_ptr<CodecGroup>> CodecGroup::open(hal::AudioDeviceInfo info, const hal::AudioRequest& request,
                                                            const CodecOptions& options,
@@ -160,7 +175,8 @@ base::Result<std::unique_ptr<CodecGroup>> CodecGroup::open(hal::AudioDeviceInfo 
     if (std::abs(request.rate - 44100.0) > 0.5)
         return R::failure("The internal audio device runs at 44.1 kHz only", std::to_string(request.rate));
     std::unique_ptr<CodecGroup> d(new CodecGroup(std::move(info), options, map));
-    const auto period = static_cast<snd_pcm_uframes_t>(std::clamp(request.periodFrames, hal::kMinPeriodFrames, hal::kMaxPeriodFrames));
+    const auto period =
+        static_cast<snd_pcm_uframes_t>(std::clamp(request.periodFrames, hal::kMinPeriodFrames, hal::kMaxPeriodFrames));
     const auto periods = static_cast<unsigned>(std::clamp(request.periods, hal::kMinPeriods, hal::kMaxPeriods));
     const auto mainFormat = options.djs ? SND_PCM_FORMAT_S24_LE : SND_PCM_FORMAT_S16_LE;
     const int mainChannels = options.djs ? 2 : boards::kMainPcmChannels;
@@ -212,8 +228,8 @@ base::Result<std::unique_ptr<CodecGroup>> CodecGroup::open(hal::AudioDeviceInfo 
     // The filter loop follows PHONES and LINE IN (its channels come after theirs).
     if (! options.loopPcm.empty() && d->phones_ && wants(request.outputChannels, io::kSendFirst))
     {
-        if (auto p = openPcm(options.loopPcm, SND_PCM_STREAM_PLAYBACK, SND_PCM_FORMAT_S24_LE, 2, 44100, period,
-                             periods, false))
+        if (auto p = openPcm(options.loopPcm, SND_PCM_STREAM_PLAYBACK, SND_PCM_FORMAT_S24_LE, 2, 44100, period, periods,
+                             false))
         {
             d->send_ = std::move(p.value());
             d->format_.outputChannels += 2;
@@ -223,8 +239,8 @@ base::Result<std::unique_ptr<CodecGroup>> CodecGroup::open(hal::AudioDeviceInfo 
     }
     if (! options.loopPcm.empty() && d->lineIn_ && wants(request.inputChannels, 2))
     {
-        if (auto c = openPcm(options.loopPcm, SND_PCM_STREAM_CAPTURE, SND_PCM_FORMAT_S24_LE, 2, 44100, period,
-                             periods, false))
+        if (auto c = openPcm(options.loopPcm, SND_PCM_STREAM_CAPTURE, SND_PCM_FORMAT_S24_LE, 2, 44100, period, periods,
+                             false))
         {
             d->return_ = std::move(c.value());
             d->format_.inputChannels += 2;
@@ -248,7 +264,10 @@ base::Result<std::unique_ptr<CodecGroup>> CodecGroup::open(hal::AudioDeviceInfo 
     return d;
 }
 
-hal::AnalogLoop* CodecGroup::analogLoop() noexcept { return options_.loop; }
+hal::AnalogLoop* CodecGroup::analogLoop() noexcept
+{
+    return options_.loop;
+}
 
 std::string CodecGroup::describe() const
 {
@@ -311,7 +330,7 @@ int CodecGroup::prefill() noexcept
 {
     // One period of silence ahead of the first computed one (the write below then blocks one period at most).
     std::fill(mainBytes_.begin(), mainBytes_.end(), 0);
-    std::fill(tdm_.begin(), tdm_.end(), std::int16_t {0});
+    std::fill(tdm_.begin(), tdm_.end(), std::int16_t{0});
     std::fill(phonesBytes_.begin(), phonesBytes_.end(), 0);
     std::fill(sendBytes_.begin(), sendBytes_.end(), 0);
     const auto period = static_cast<snd_pcm_uframes_t>(format_.periodFrames);
@@ -339,9 +358,9 @@ int CodecGroup::prefill() noexcept
     (void)snd_pcm_writei(
         main_->pcm, options_.djs ? static_cast<void*>(mainBytes_.data()) : static_cast<void*>(tdm_.data()), period);
     if (phones_)
-        (void) snd_pcm_writei(phones_->pcm, phonesBytes_.data(), period);
+        (void)snd_pcm_writei(phones_->pcm, phonesBytes_.data(), period);
     if (send_)
-        (void) snd_pcm_writei(send_->pcm, sendBytes_.data(), period);
+        (void)snd_pcm_writei(send_->pcm, sendBytes_.data(), period);
     return 0;
 }
 
@@ -475,7 +494,7 @@ void CodecGroup::readCapture(Pcm& p, std::int32_t* bytes, int firstInput) noexce
 void CodecGroup::run() noexcept
 {
     const int frames = format_.periodFrames;
-    std::array<const float*, 2 * io::kTdmPairs> logical {};
+    std::array<const float*, 2 * io::kTdmPairs> logical{};
     std::uint64_t index = 0;
     // The panel releases its mute once audio runs: on the DJS-1000 about a second later, as its own app does.
     const std::uint64_t liveAt = options_.djs ? static_cast<std::uint64_t>(44100 / frames) : 0;
@@ -509,9 +528,9 @@ void CodecGroup::run() noexcept
         if (phones_)
         {
             const float level = options_.phonesLevel ? options_.phonesLevel->load(std::memory_order_relaxed) : 1.0f;
-            raisePeak(phonesPeak_, peakOf(buffers_.output(options_.phonesFirst()),
-                                          buffers_.output(options_.phonesFirst() + 1), frames,
-                                          options_.phonesGain * level));
+            raisePeak(phonesPeak_,
+                      peakOf(buffers_.output(options_.phonesFirst()), buffers_.output(options_.phonesFirst() + 1),
+                             frames, options_.phonesGain * level));
             io::packS24(buffers_.output(options_.phonesFirst()), buffers_.output(options_.phonesFirst() + 1), frames,
                         options_.phonesGain * level, phonesBytes_.data());
             writeAux(*phones_, phonesBytes_.data());
@@ -545,7 +564,8 @@ void CodecGroup::run() noexcept
 std::string CodecGroup::watch() noexcept
 {
     // The peaks are reset here. The state and delay come from the driver (hw devices answer from any thread).
-    auto stream = [](const char* name, Pcm* p, std::atomic<float>* peak) {
+    auto stream = [](const char* name, Pcm* p, std::atomic<float>* peak)
+    {
         std::string s = name;
         if (peak != nullptr)
         {

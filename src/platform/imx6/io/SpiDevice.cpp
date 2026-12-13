@@ -11,12 +11,15 @@
 
 namespace platform::imx6::io
 {
-int systemIoctl(int fd, unsigned long request, void* arg) noexcept { return ::ioctl(fd, request, arg); }
+int systemIoctl(int fd, unsigned long request, void* arg) noexcept
+{
+    return ::ioctl(fd, request, arg);
+}
 
 void SpiDevice::timer(bool on) noexcept
 {
     std::uint8_t v = on ? 1 : 0;
-    (void) ioctl_(fd_, kReqSetTimer, &v);
+    (void)ioctl_(fd_, kReqSetTimer, &v);
 }
 
 bool SpiDevice::step(const SpiStep& s, std::string& error) noexcept
@@ -112,7 +115,7 @@ int SpiDevice::read(std::uint8_t* buffer, int bytes) noexcept
 
 bool SpiDevice::transmit(const std::uint8_t* frame, int bytes) noexcept
 {
-    SpiTransfer t {0, 0, 0, 1, static_cast<std::uint32_t>(bytes), reinterpret_cast<std::uintptr_t>(frame)};
+    SpiTransfer t{0, 0, 0, 1, static_cast<std::uint32_t>(bytes), reinterpret_cast<std::uintptr_t>(frame)};
     return ioctl_(fd_, kReqTransfer, &t) == 0;
 }
 } // namespace platform::imx6::io

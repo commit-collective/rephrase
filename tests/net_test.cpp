@@ -28,9 +28,9 @@ using prolink::NetSetup;
 using Bytes = std::vector<std::uint8_t>;
 using State = NetSetup::State;
 
-constexpr Mac kMac {0xc8, 0x3d, 0xfc, 0x0a, 0x12, 0x34};
-constexpr Mac kOther {0x00, 0x11, 0x22, 0x33, 0x44, 0x55};
-constexpr Address kServer {192, 168, 1, 1}, kLeased {192, 168, 1, 50};
+constexpr Mac kMac{0xc8, 0x3d, 0xfc, 0x0a, 0x12, 0x34};
+constexpr Mac kOther{0x00, 0x11, 0x22, 0x33, 0x44, 0x55};
+constexpr Address kServer{192, 168, 1, 1}, kLeased{192, 168, 1, 50};
 
 // What a DHCP server answers to the client's packet `p`.
 Bytes answer(const std::uint8_t* p, std::uint8_t type, std::uint32_t lease)
@@ -43,9 +43,32 @@ Bytes answer(const std::uint8_t* p, std::uint8_t type, std::uint32_t lease)
     if (type != prolink::dhcp::kNak)
         std::memcpy(&r[16], kLeased.data(), 4);
     std::memcpy(&r[28], p + 28, 6);
-    const std::uint8_t tail[] = {99,  130, 83, 99, 53, 1, type, 54, 4, 192, 168, 1, 1, 1, 4, 255, 255, 255, 0, 51, 4,
-                                 static_cast<std::uint8_t>(lease >> 24), static_cast<std::uint8_t>(lease >> 16),
-                                 static_cast<std::uint8_t>(lease >> 8), static_cast<std::uint8_t>(lease), 255};
+    const std::uint8_t tail[] = {99,
+                                 130,
+                                 83,
+                                 99,
+                                 53,
+                                 1,
+                                 type,
+                                 54,
+                                 4,
+                                 192,
+                                 168,
+                                 1,
+                                 1,
+                                 1,
+                                 4,
+                                 255,
+                                 255,
+                                 255,
+                                 0,
+                                 51,
+                                 4,
+                                 static_cast<std::uint8_t>(lease >> 24),
+                                 static_cast<std::uint8_t>(lease >> 16),
+                                 static_cast<std::uint8_t>(lease >> 8),
+                                 static_cast<std::uint8_t>(lease),
+                                 255};
     std::memcpy(&r[236], tail, sizeof tail);
     return r;
 }
@@ -56,9 +79,9 @@ public:
     int cableIs = 1;
     bool exists = true, may = true, server = false, nak = false;
     std::uint32_t lease = 3600;
-    Info is {true, {}, {}, {}};
+    Info is{true, {}, {}, {}};
     int sets = 0, clears = 0, discovers = 0, requests = 0, probes = 0, announcements = 0;
-    Address taken {};           // a machine that answers ARP for this address
+    Address taken{}; // a machine that answers ARP for this address
     std::deque<Bytes> dhcpIn, arpIn;
     std::vector<std::string> lines;
     bool dhcpIsOpen = false, arpIsOpen = false;
@@ -103,9 +126,10 @@ public:
         else
             ++requests;
         if (server)
-            dhcpIn.push_back(answer(p.data(), type == prolink::dhcp::kDiscover ? prolink::dhcp::kOffer
-                                              : nak                            ? prolink::dhcp::kNak
-                                                                               : prolink::dhcp::kAck,
+            dhcpIn.push_back(answer(p.data(),
+                                    type == prolink::dhcp::kDiscover ? prolink::dhcp::kOffer
+                                    : nak                            ? prolink::dhcp::kNak
+                                                                     : prolink::dhcp::kAck,
                                     lease));
         return true;
     }
@@ -119,11 +143,11 @@ public:
         Address sender, target;
         std::memcpy(sender.data(), &p[14], 4);
         std::memcpy(target.data(), &p[24], 4);
-        if (sender == Address {})
+        if (sender == Address{})
             ++probes;
         else
             ++announcements;
-        if (target == taken && sender == Address {})
+        if (target == taken && sender == Address{})
         {
             const auto reply = prolink::arp::make(kOther, taken, target);
             arpIn.emplace_back(reply.begin(), reply.end());
@@ -155,7 +179,7 @@ double run(NetSetup& s, double from, double to, double peerMs = -1)
 
 void testAddressFromMac()
 {
-    CHECK((prolink::linkLocalAddress(kMac, 0) == Address {169, 254, 0x12, 0x34}));
+    CHECK((prolink::linkLocalAddress(kMac, 0) == Address{169, 254, 0x12, 0x34}));
     Mac zero = kMac;
     zero[4] = 0;
     for (int attempt = 0; attempt < 50; ++attempt)
@@ -178,13 +202,13 @@ void testPackets()
     const auto offer = answer(d.data(), prolink::dhcp::kOffer, 600);
     const auto r = prolink::dhcp::parse(offer, 0x01020304, kMac);
     CHECK(r && r->type == prolink::dhcp::kOffer && r->address == kLeased && r->server == kServer);
-    CHECK(r && (r->netmask == Address {255, 255, 255, 0}) && r->leaseS == 600);
+    CHECK(r && (r->netmask == Address{255, 255, 255, 0}) && r->leaseS == 600);
     CHECK(! prolink::dhcp::parse(offer, 0x01020305, kMac)); // another client's
     CHECK(! prolink::dhcp::parse(offer, 0x01020304, kOther));
     const auto req = prolink::dhcp::make(prolink::dhcp::kRequest, 7, kMac, {}, kLeased, kServer);
     CHECK(req[243] == 50 && req[249] == 54);
 
-    const Address candidate {169, 254, 18, 52};
+    const Address candidate{169, 254, 18, 52};
     const auto probe = prolink::arp::make(kMac, {}, candidate);
     CHECK(! prolink::arp::conflicts(probe, kMac, candidate)); // its own
     CHECK(prolink::arp::conflicts(prolink::arp::make(kOther, {}, candidate), kMac, candidate));
@@ -200,8 +224,8 @@ void testKeepsLinkLocal()
     NetSetup s(port, kMac, true);
     run(s, 0, 10000);
     CHECK(s.state() == State::Ready);
-    CHECK((s.address() == Address {169, 254, 7, 9}));
-    CHECK((s.broadcast() == Address {169, 254, 255, 255}));
+    CHECK((s.address() == Address{169, 254, 7, 9}));
+    CHECK((s.broadcast() == Address{169, 254, 255, 255}));
     CHECK(port.sets == 0 && port.clears == 0 && port.discovers == 0);
 }
 
@@ -218,8 +242,8 @@ void testNoAddressTakesLinkLocal()
     run(s, 4000, 7000);
     CHECK(port.probes == 3 && port.announcements == 2);
     CHECK(s.state() == State::Ready);
-    CHECK((s.address() == Address {169, 254, 0x12, 0x34}));
-    CHECK((port.is.netmask == Address {255, 255, 0, 0}) && (port.is.broadcast == Address {169, 254, 255, 255}));
+    CHECK((s.address() == Address{169, 254, 0x12, 0x34}));
+    CHECK((port.is.netmask == Address{255, 255, 0, 0}) && (port.is.broadcast == Address{169, 254, 255, 255}));
     CHECK(! port.dhcpIsOpen && ! port.arpIsOpen);
 }
 
@@ -231,7 +255,7 @@ void testDhcp()
     NetSetup s(port, kMac, true);
     run(s, 0, 1000);
     CHECK(s.state() == State::Ready && s.address() == kLeased);
-    CHECK((s.broadcast() == Address {192, 168, 1, 255}));
+    CHECK((s.broadcast() == Address{192, 168, 1, 255}));
     CHECK(port.discovers == 1 && port.requests == 1 && port.probes == 0);
     const unsigned generation = s.generation();
     run(s, 1100, 32000); // renews at half the lease
@@ -239,7 +263,7 @@ void testDhcp()
     port.server = false;
     run(s, 32100, 99000); // no renewal: the lease runs out and it sets up again
     CHECK(port.clears == 1);
-    CHECK(s.state() == State::Ready && (s.address() == Address {169, 254, 0x12, 0x34}));
+    CHECK(s.state() == State::Ready && (s.address() == Address{169, 254, 0x12, 0x34}));
 }
 
 void testFoundAddress()
@@ -250,10 +274,10 @@ void testFoundAddress()
         port.is.netmask = {255, 255, 255, 0};
         NetSetup s(port, kMac, true);
         run(s, 0, 2000);
-        CHECK(s.state() == State::Ready && (s.address() == Address {192, 168, 0, 10}));
+        CHECK(s.state() == State::Ready && (s.address() == Address{192, 168, 0, 10}));
         run(s, 2100, 3000, 2500); // a device spoke on its network
         run(s, 3100, 20000, 2500);
-        CHECK(s.state() == State::Ready && (s.address() == Address {192, 168, 0, 10}) && port.clears == 0);
+        CHECK(s.state() == State::Ready && (s.address() == Address{192, 168, 0, 10}) && port.clears == 0);
     }
     {
         FakePort port;
@@ -285,7 +309,7 @@ void testCable()
     CHECK(s.state() == State::NoCable && port.discovers == 0);
     port.cableIs = 1;
     run(s, 3100, 12000);
-    CHECK(s.state() == State::Ready && (s.address() == Address {169, 254, 0x12, 0x34}));
+    CHECK(s.state() == State::Ready && (s.address() == Address{169, 254, 0x12, 0x34}));
     const int discovers = port.discovers;
     port.cableIs = 0;
     run(s, 12100, 14000);
@@ -296,7 +320,7 @@ void testCable()
     CHECK(s.state() == State::Addressing && port.clears == 1);
     run(s, 15100, 24000);
     CHECK(port.discovers == discovers + 4);
-    CHECK(s.state() == State::Ready && (s.address() == Address {169, 254, 0x12, 0x34}));
+    CHECK(s.state() == State::Ready && (s.address() == Address{169, 254, 0x12, 0x34}));
 }
 
 void testCableUnknown()
@@ -317,7 +341,7 @@ void testFollows()
         port.is.netmask = {255, 255, 240, 0};
         NetSetup s(port, kMac, true);
         run(s, 0, 20000);
-        CHECK(s.state() == State::Ready && (s.address() == Address {172, 20, 1, 2}));
+        CHECK(s.state() == State::Ready && (s.address() == Address{172, 20, 1, 2}));
         CHECK(port.clears == 0 && port.sets == 0 && port.discovers == 0);
     }
     {
@@ -327,7 +351,7 @@ void testFollows()
         CHECK(s.state() == State::NoAddress && port.discovers == 0);
         port.is.address = {169, 254, 1, 1};
         run(s, 5100, 7000);
-        CHECK(s.state() == State::Ready && (s.address() == Address {169, 254, 1, 1}));
+        CHECK(s.state() == State::Ready && (s.address() == Address{169, 254, 1, 1}));
         port.exists = false;
         run(s, 7100, 9000);
         CHECK(s.state() == State::NoAddress);
@@ -373,7 +397,7 @@ void testHeldMaskChange()
     port.is.netmask = {255, 255, 255, 0};
     run(s, 7100, 10000);
     CHECK(s.generation() != before);
-    CHECK(s.state() == State::Ready && (s.address() == Address {169, 254, 0x12, 0x34}));
+    CHECK(s.state() == State::Ready && (s.address() == Address{169, 254, 0x12, 0x34}));
 }
 } // namespace
 

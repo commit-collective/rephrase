@@ -32,8 +32,8 @@ public:
     // Every role normal, nice 0, inherited cores.
     ThreadMap() = default;
 
-    RoleSpec& operator[] (Role r) noexcept { return specs_[static_cast<std::size_t>(r)]; }
-    const RoleSpec& operator[] (Role r) const noexcept { return specs_[static_cast<std::size_t>(r)]; }
+    RoleSpec& operator[](Role r) noexcept { return specs_[static_cast<std::size_t>(r)]; }
+    const RoleSpec& operator[](Role r) const noexcept { return specs_[static_cast<std::size_t>(r)]; }
 
     // Applies the entries of `text` over this map. False when an entry does not parse; the entries that do are
     // applied and `note` names the others.
@@ -46,7 +46,7 @@ public:
     void fitToLimit(int limit);
 
 private:
-    std::array<RoleSpec, kRoleCount> specs_ {};
+    std::array<RoleSpec, kRoleCount> specs_{};
 };
 
 // The SP-16's core map (i.MX6Q, 4 cores): the UI on core 0, the audio alone on core 1, the input readers on core 2.

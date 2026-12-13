@@ -88,7 +88,7 @@ struct Counter
     Control control;
 };
 inline constexpr Counter kCounters[] = {
-    {48, 1, Control::Knob1}, {50, 1, Control::Knob2}, {52, 1, Control::Knob3}, {54, 1, Control::Knob4},
+    {48, 1, Control::Knob1}, {50, 1, Control::Knob2}, {52, 1, Control::Knob3},    {54, 1, Control::Knob4},
     {56, 1, Control::Knob5}, {58, 1, Control::Knob6}, {60, 1, Control::Selector},
 };
 
@@ -129,27 +129,37 @@ struct LampRole
 };
 // pads, steps, mono keys and indicators, strip LEDs, BAR keys, bar position lamps
 constexpr std::size_t kLampCount = base::kPads + base::kPads + 16 + 8 + 4 + 4; // lint-ok: mono lamp count, not pads
-inline constexpr auto kLamps = [] {
-    std::array<LampRole, kLampCount> t {};
+inline constexpr auto kLamps = []
+{
+    std::array<LampRole, kLampCount> t{};
     std::size_t k = 0;
     for (int i = 1; i <= base::kPads; ++i)
         t[k++] = {hal::pad(i), true, static_cast<std::uint8_t>(0x10 + i - 1)};
     for (int i = 1; i <= base::kPads; ++i)
         t[k++] = {hal::step(i), true, static_cast<std::uint8_t>(i - 1)};
     const LampRole mono[] = {
-        {Control::PadModeTrack, false, 0},     {Control::PadModeMute, false, 1},
-        {Control::PadModeSlice, false, 2},     {Control::PadModeScale, false, 3},
-        {Control::Rec, false, 5},              {Control::Stop, false, 6},
-        {Control::Play, false, 7},             {Control::Scene, false, 8},
-        {Control::Pattern, false, 9},          {Control::StripHold, false, 10},
-        {Control::StripModeRepeat, false, 11}, {Control::StripModePitch, false, 12},
-        {Control::StripModeUser1, false, 13},  {Control::StripModeUser2, false, 14},
-        {Control::AfsActive, false, 23},       {Control::AfsOver, false, 34},
+        {Control::PadModeTrack, false, 0},
+        {Control::PadModeMute, false, 1},
+        {Control::PadModeSlice, false, 2},
+        {Control::PadModeScale, false, 3},
+        {Control::Rec, false, 5},
+        {Control::Stop, false, 6},
+        {Control::Play, false, 7},
+        {Control::Scene, false, 8},
+        {Control::Pattern, false, 9},
+        {Control::StripHold, false, 10},
+        {Control::StripModeRepeat, false, 11},
+        {Control::StripModePitch, false, 12},
+        {Control::StripModeUser1, false, 13},
+        {Control::StripModeUser2, false, 14},
+        {Control::AfsActive, false, 23},
+        {Control::AfsOver, false, 34},
     };
     for (const auto& m : mono)
         t[k++] = m;
     for (int i = 0; i < 8; ++i)
-        t[k++] = {static_cast<Control>(static_cast<int>(Control::StripLed1) + i), false, static_cast<std::uint8_t>(15 + i)};
+        t[k++] = {static_cast<Control>(static_cast<int>(Control::StripLed1) + i), false,
+                  static_cast<std::uint8_t>(15 + i)};
     const Control bars[] = {Control::Bar1, Control::Bar2, Control::Bar3, Control::Bar4};
     for (int i = 0; i < 4; ++i)
         t[k++] = {bars[i], false, static_cast<std::uint8_t>(26 + i)};
@@ -160,8 +170,9 @@ inline constexpr auto kLamps = [] {
 }();
 
 // Control → index into kLamps, −1 = no lamp on this panel.
-inline constexpr auto kLampIndex = [] {
-    std::array<std::int8_t, hal::kControlCount> t {};
+inline constexpr auto kLampIndex = []
+{
+    std::array<std::int8_t, hal::kControlCount> t{};
     t.fill(-1);
     for (std::size_t i = 0; i < kLamps.size(); ++i)
         t[static_cast<std::size_t>(kLamps[i].control)] = static_cast<std::int8_t>(i);

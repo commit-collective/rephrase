@@ -14,7 +14,10 @@ CdcStrip::CdcStrip(const base::threads::ThreadMap& map, std::string device, Ioct
 {
 }
 
-CdcStrip::~CdcStrip() { stop(); }
+CdcStrip::~CdcStrip()
+{
+    stop();
+}
 
 base::Result<void> CdcStrip::start()
 {
@@ -50,7 +53,7 @@ void CdcStrip::run() noexcept
     std::uint8_t frame[kStripFrameBytes];
     while (! quit_.load(std::memory_order_acquire))
     {
-        pollfd p {device_.fd(), POLLIN, 0};
+        pollfd p{device_.fd(), POLLIN, 0};
         if (::poll(&p, 1, 100) <= 0)
             continue;
         const int n = device_.read(frame, kStripFrameBytes);

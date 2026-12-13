@@ -24,7 +24,7 @@ void SettingsScreen::build(DrawList& dl, const SettingsView& view, const UiConte
         const auto& r = view.rows[static_cast<std::size_t>(i)];
         const float y = kRowsTop + static_cast<float>(i - view.top) * kRowH;
         const bool focus = i == view.focus;
-        const RectF box {kRowsLeft, y + 2, kRowsRight - kRowsLeft, kRowH - 4};
+        const RectF box{kRowsLeft, y + 2, kRowsRight - kRowsLeft, kRowH - 4};
         if (focus)
         {
             dl.fill(box, p.unlit);
@@ -50,7 +50,8 @@ void SettingsScreen::build(DrawList& dl, const SettingsView& view, const UiConte
     {
         const float h = kVisibleRows * kRowH, y0 = kRowsTop;
         const float thumbH = h * static_cast<float>(kVisibleRows) / static_cast<float>(count);
-        const float thumbY = y0 + (h - thumbH) * static_cast<float>(view.top) / static_cast<float>(count - kVisibleRows);
+        const float thumbY =
+            y0 + (h - thumbH) * static_cast<float>(view.top) / static_cast<float>(count - kVisibleRows);
         dl.fill({kRowsRight + 6, y0, 3, h}, p.unlit);
         dl.fill({kRowsRight + 6, thumbY, 3, thumbH}, p.muted);
     }

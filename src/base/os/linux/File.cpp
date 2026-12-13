@@ -15,7 +15,7 @@ namespace
 {
 Error ioError(const char* what, const std::string& path)
 {
-    return Error {what, path + ": " + std::strerror(errno)};
+    return Error{what, path + ": " + std::strerror(errno)};
 }
 
 bool writeAll(int fd, const std::byte* p, std::size_t n) noexcept
@@ -137,7 +137,9 @@ Result<void> replaceFile(const std::string& from, const std::string& to)
 
 Result<std::uint64_t> freeBytes(const std::string& path)
 {
-    struct statvfs s {};
+    struct statvfs s
+    {
+    };
     if (::statvfs(path.c_str(), &s) != 0)
         return ioError("Could not read the free space", path);
     return static_cast<std::uint64_t>(s.f_bavail) * s.f_frsize;
@@ -171,8 +173,8 @@ std::string fileSystemType(const std::string& path)
         if (std::sscanf(dash + 3, "%63s", fstype) != 1)
             continue;
         const std::string mp = unescape(mount);
-        const bool prefix = target.compare(0, mp.size(), mp) == 0
-                         && (target.size() == mp.size() || mp == "/" || target[mp.size()] == '/');
+        const bool prefix = target.compare(0, mp.size(), mp) == 0 &&
+                            (target.size() == mp.size() || mp == "/" || target[mp.size()] == '/');
         if (prefix && mp.size() >= best.size())
         {
             best = mp;
@@ -188,7 +190,9 @@ Result<MappedFile> MappedFile::open(const std::string& path)
     const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
     if (fd < 0)
         return ioError("Could not read a file", path);
-    struct stat st {};
+    struct stat st
+    {
+    };
     if (::fstat(fd, &st) != 0)
     {
         const auto err = ioError("Could not read a file", path);
@@ -224,7 +228,7 @@ MappedFile::MappedFile(MappedFile&& o) noexcept : data_(o.data_), size_(o.size_)
     o.size_ = 0;
 }
 
-MappedFile& MappedFile::operator= (MappedFile&& o) noexcept
+MappedFile& MappedFile::operator=(MappedFile&& o) noexcept
 {
     if (this != &o)
     {

@@ -34,11 +34,12 @@ struct PanelLinkOptions
     std::string device = kPanelDevice;
     IoctlFn ioctl = &systemIoctl;
     int adoptFd = -1; // tests: run over this descriptor instead of opening `device`
-    DecoderConfig decoder {};
+    DecoderConfig decoder{};
     std::atomic<float>* phonesLevel = nullptr;
     std::atomic<bool>* audioLive = nullptr;
-    TouchContact touch {};
-    // Called on the starting thread once the driver's timer runs (the unit pins the driver's kthread then). May be null.
+    TouchContact touch{};
+    // Called on the starting thread once the driver's timer runs (the unit pins the driver's kthread then). May be
+    // null.
     std::function<void()> afterStart;
 };
 
@@ -72,7 +73,7 @@ public:
     PanelLink(const base::threads::ThreadMap& map, PanelLinkOptions options = {});
     ~PanelLink() override;
     PanelLink(const PanelLink&) = delete;
-    PanelLink& operator= (const PanelLink&) = delete;
+    PanelLink& operator=(const PanelLink&) = delete;
 
     hal::PanelCaps caps() const noexcept override { return {true, true, true, true}; }
     base::Result<void> start(hal::TriggerSink* triggers) override;
@@ -107,10 +108,10 @@ private:
     EventBatch batch_;
     bool answered_ = false;
     base::rt::SpscQueue<hal::ControlEvent, 1024> queue_;
-    std::atomic<hal::TriggerSink*> triggers_ {nullptr};
+    std::atomic<hal::TriggerSink*> triggers_{nullptr};
     int wakeRead_ = -1, wakeWrite_ = -1;
     base::os::Thread thread_;
-    std::atomic<bool> quit_ {false}, running_ {false};
-    std::atomic<long> frames_ {0}, badCrc_ {0}, shortReads_ {0}, txFrames_ {0}, txErrors_ {0}, dropped_ {0};
+    std::atomic<bool> quit_{false}, running_{false};
+    std::atomic<long> frames_{0}, badCrc_{0}, shortReads_{0}, txFrames_{0}, txErrors_{0}, dropped_{0};
 };
 } // namespace platform::imx6::io

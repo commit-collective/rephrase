@@ -22,7 +22,7 @@ public:
     explicit Imx6Display(const hal::PlatformSettings& settings);
     ~Imx6Display() override;
     Imx6Display(const Imx6Display&) = delete;
-    Imx6Display& operator= (const Imx6Display&) = delete;
+    Imx6Display& operator=(const Imx6Display&) = delete;
 
     hal::DisplayMode mode() const noexcept override { return {size_, 60.0}; }
     base::Result<std::unique_ptr<hal::RenderSurface>> createSurface(hal::RenderBackend backend) override;
@@ -38,7 +38,7 @@ private:
 
     std::string fbDevice_, backlightDir_, note_;
     int fb_ = -1; // kept open for restore()
-    hal::Size size_ {800, 480};
+    hal::Size size_{800, 480};
     int backlightMax_ = 0;
     float level_ = 1.0f;
 };

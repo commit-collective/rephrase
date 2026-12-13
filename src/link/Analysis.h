@@ -33,7 +33,7 @@ struct TrackWave
     bool detailed = false;
 };
 
-inline constexpr std::size_t kMostBeats = 16384;          // over an hour at 200 BPM
+inline constexpr std::size_t kMostBeats = 16384;           // over an hour at 200 BPM
 inline constexpr std::size_t kMostColumns = 150 * 60 * 40; // 40 minutes of detail
 inline constexpr std::size_t kLargestAnalysis = 8u << 20;  // bytes of a file read
 

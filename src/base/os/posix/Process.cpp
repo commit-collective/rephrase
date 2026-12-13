@@ -69,9 +69,12 @@ Child::~Child()
     }
 }
 
-Child::Child(Child&& o) noexcept : pid_(o.pid_), reaped_(o.reaped_) { o.pid_ = -1; }
+Child::Child(Child&& o) noexcept : pid_(o.pid_), reaped_(o.reaped_)
+{
+    o.pid_ = -1;
+}
 
-Child& Child::operator= (Child&& o) noexcept
+Child& Child::operator=(Child&& o) noexcept
 {
     if (this != &o)
     {
@@ -126,7 +129,10 @@ std::string executablePath()
     return n > 0 ? std::string(buf, static_cast<std::size_t>(n)) : std::string();
 }
 
-std::int64_t processId() noexcept { return ::getpid(); }
+std::int64_t processId() noexcept
+{
+    return ::getpid();
+}
 
 std::optional<std::string> environment(const char* name)
 {
@@ -149,8 +155,14 @@ std::vector<std::pair<std::string, std::string>> environmentWithPrefix(std::stri
     }
     return out;
 }
-int standardInputHandle() noexcept { return STDIN_FILENO; }
-bool standardInputIsTerminal() noexcept { return ::isatty(STDIN_FILENO) == 1; }
+int standardInputHandle() noexcept
+{
+    return STDIN_FILENO;
+}
+bool standardInputIsTerminal() noexcept
+{
+    return ::isatty(STDIN_FILENO) == 1;
+}
 
 std::optional<std::string> readStandardInputLine()
 {

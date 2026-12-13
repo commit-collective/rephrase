@@ -15,10 +15,10 @@
 #pragma once
 
 #include "base/os/Event.h"
+#include "base/os/Poller.h"
 #include "base/os/Thread.h"
 #include "base/os/Udp.h"
 #include "base/rt/TripleBuffer.h"
-#include "base/os/Poller.h"
 #include "base/threads/ThreadMap.h"
 #include "link/NetSetup.h"
 #include "link/Players.h"
@@ -51,13 +51,13 @@ struct LinkState
         NoNetwork,  // the interface has no address, and none is coming
         NoCable,    // the LINK port is not connected
         Addressing, // the interface is getting an address
-        Listening, // the first 2 s
-        On,        // announcing itself as `number`
-        NoNumber,  // every number from 7 to 15 is taken
+        Listening,  // the first 2 s
+        On,         // announcing itself as `number`
+        NoNumber,   // every number from 7 to 15 is taken
     };
     Phase phase = Phase::Off;
     int number = 0;
-    Address address {};
+    Address address{};
 };
 
 struct LinkSnapshot
@@ -72,7 +72,7 @@ public:
     explicit Link(LinkSettings settings);
     ~Link();
     Link(const Link&) = delete;
-    Link& operator= (const Link&) = delete;
+    Link& operator=(const Link&) = delete;
 
     base::Result<void> start(const base::threads::ThreadMap& map);
     void stop() noexcept;
@@ -104,10 +104,10 @@ private:
     Players players_;
     LinkState state_;
     base::os::Ipv4 own_, broadcast_, netmask_;
-    Mac mac_ {};
+    Mac mac_{};
     base::os::UdpSocket announceIn_, beatIn_, statusIn_, statusOwn_, out_;
     double resolvedMs_ = -1, triedMs_ = -1, lastKeepaliveMs_ = -1, peerMs_ = -1;
-    Address peer_ {};
+    Address peer_{};
     bool missing_ = false;
 };
 } // namespace prolink

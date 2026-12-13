@@ -26,7 +26,10 @@ int failures = 0;
         }                                                                                                              \
     } while (0)
 
-bool near(double a, double b, double within = 1e-6) { return std::fabs(a - b) <= within; }
+bool near(double a, double b, double within = 1e-6)
+{
+    return std::fabs(a - b) <= within;
+}
 
 void ring()
 {
@@ -121,7 +124,7 @@ void grid()
     CHECK(engine::takeBeats(0, 2) == 2);
 
     // Which beat of a take a beat of the deck is.
-    const engine::Beat start {0, 1, 33};
+    const engine::Beat start{0, 1, 33};
     CHECK(engine::takeBeatOf({0, 1, 41}, start, 8, 0) == 0);
     CHECK(engine::takeBeatOf({0, 1, 37}, start, 8, 0) == 4);
     CHECK(engine::takeBeatOf({0, 1, 0}, start, 8, 3.6) == 4); // by the bar, the nearest
@@ -333,11 +336,11 @@ void followsTheTempo()
     Bench b;
     b.runUntil(10000 + 5 * 22050 + 300);
     CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
-    b.runUntil(10000 + 13 * 22050); // cut and cued, playing in the headphones
+    b.runUntil(10000 + 13 * 22050);            // cut and cued, playing in the headphones
     b.masterFpb = Bench::kFpb * 126.0 / 128.0; // the master at 128 for a take at 126: 1.6 % faster
-    b.deckZero = 10000 + 16 * 22050;            // its beat 0 on the next bar of the old tempo
+    b.deckZero = 10000 + 16 * 22050;           // its beat 0 on the next bar of the old tempo
     b.runUntil(static_cast<std::uint64_t>(b.deckZero + 8 * b.masterFpb));
-    (void) b.events();
+    (void)b.events();
     b.runUntil(static_cast<std::uint64_t>(b.deckZero + 400 * b.masterFpb)); // 100 bars, 100 rounds
     CHECK(realigned(b) == 0);
     CHECK(clicksOnBars(b, 90, 100) == 10);
@@ -362,7 +365,7 @@ void shortRoundsFollowTheTempo()
     k.lengthQuarters = 1;
     b.bank.setControls(0, k);
     b.runUntil(static_cast<std::uint64_t>(b.deckZero + 8 * b.masterFpb));
-    (void) b.events();
+    (void)b.events();
     b.runUntil(static_cast<std::uint64_t>(b.deckZero + 400 * b.masterFpb));
     CHECK(realigned(b) == 0);
     CHECK(clicksOnBars(b, 90, 100) == 10);
@@ -389,7 +392,8 @@ void halfDouble()
         b.runUntil(10000 + 20 * 22050);
         CHECK(near(b.bank.info(0).rate, on ? 230.0 / 240.0 : 230.0 / 120.0, 0.01));
         // The master moves to 160: the choice stays
-        b.deckZero = std::floor((static_cast<double>(b.at) - b.deckZero) / (4 * b.masterFpb) + 1) * 4 * b.masterFpb + b.deckZero;
+        b.deckZero =
+            std::floor((static_cast<double>(b.at) - b.deckZero) / (4 * b.masterFpb) + 1) * 4 * b.masterFpb + b.deckZero;
         b.masterFpb = Bench::kFpb * 120.0 / 160.0;
         b.runUntil(static_cast<std::uint64_t>(b.deckZero + 16 * b.masterFpb));
         i = b.bank.info(0);
@@ -403,13 +407,13 @@ void halfDouble()
         CHECK(near(i.rate, 160.0 / 120.0, 0.01));
         // A knob turned in the old count, as it launched: moved to the new count, the same audio
         engine::TakeControls k;
-        k.lengthQuarters = 8;  // 2 of its 8 beats at double
+        k.lengthQuarters = 8;     // 2 of its 8 beats at double
         k.start16 = on ? 64 : 32; // from the take's middle
         b.bank.setControls(0, k, on ? 8 : 4);
         b.runUntil(static_cast<std::uint64_t>(b.deckZero + 50 * b.masterFpb));
         i = b.bank.info(0);
-        CHECK(near(i.roundBeats, on ? 1.0 : 2.0, 1e-3));          // 1 beat of 4 at its own tempo: the same audio
-        CHECK(near(i.roundStart, 0.5, 1e-3));                     // from the take's middle, as meant
+        CHECK(near(i.roundBeats, on ? 1.0 : 2.0, 1e-3)); // 1 beat of 4 at its own tempo: the same audio
+        CHECK(near(i.roundStart, 0.5, 1e-3));            // from the take's middle, as meant
     }
 }
 
@@ -474,7 +478,8 @@ void copyBudget()
     CHECK(b.bank.retro(0, b.take.data(), 44100 * 20, b.ring) && b.bank.retro(1, second.data(), 44100 * 20, b.ring));
     std::vector<float> l(256), r(256);
     b.bank.process(b.ring, b.at, 256, l.data(), r.data(), l.data(), r.data());
-    const auto copied = [&](int slot) {
+    const auto copied = [&](int slot)
+    {
         const auto i = b.bank.info(slot);
         return static_cast<double>(i.progress) * 4 * 22050;
     };
@@ -496,7 +501,8 @@ void sharedBudget()
     s.lengthBeats = 32;
     s.learnLength = false;
     b.bank.setSettings(s);
-    b.runUntil(10000 + static_cast<std::uint64_t>(37.9 * 22050)); // 32 beats that ended on beat 36, a few periods from going
+    b.runUntil(10000 +
+               static_cast<std::uint64_t>(37.9 * 22050)); // 32 beats that ended on beat 36, a few periods from going
     std::vector<float> second(2 * 44100 * 20);
     b.events();
     b.bank.startPeriod();
@@ -686,7 +692,9 @@ void transport()
     b.runUntil(10000 + 13.5 * 22050);
     i = b.bank.info(0);
     CHECK(i.onMain && ! i.startWait && b.bank.transport() == Tr::Playing);
-    CHECK(main(9, 11.95) == 0.0f && near(b.mainL[static_cast<std::size_t>(at(12))], 1.0f / engine::kLaunchFadeFrames, 1e-4) && main(12.9, 13.1) > 0.4f);
+    CHECK(main(9, 11.95) == 0.0f &&
+          near(b.mainL[static_cast<std::size_t>(at(12))], 1.0f / engine::kLaunchFadeFrames, 1e-4) &&
+          main(12.9, 13.1) > 0.4f);
     // STOP at 13.5: off MAIN on the bar at 16, still in the headphones
     b.bank.stop();
     CHECK(b.bank.info(0).stopWait);
@@ -697,7 +705,8 @@ void transport()
     b.bank.play();
     CHECK(b.bank.transport() == Tr::Starting);
     b.runUntil(10000 + 20.5 * 22050);
-    CHECK(main(16.5, 19.95) == 0.0f && near(b.mainL[static_cast<std::size_t>(at(20))], 1.0f / engine::kLaunchFadeFrames, 1e-4));
+    CHECK(main(16.5, 19.95) == 0.0f &&
+          near(b.mainL[static_cast<std::size_t>(at(20))], 1.0f / engine::kLaunchFadeFrames, 1e-4));
     // STOP twice: at once
     b.bank.stop();
     b.bank.stop();
@@ -742,7 +751,8 @@ void pauses()
     CHECK(b.bank.transport() == engine::Transport::Playing);
     b.runUntil(10000 + 30 * 22050);
     const auto at = [](double beat) { return static_cast<std::size_t>(10000 + beat * 22050); };
-    const auto around = [&](double beat) { return loudest(b.mainL, 10000 + (beat - 0.05) * 22050, 10000 + (beat + 0.05) * 22050); };
+    const auto around = [&](double beat)
+    { return loudest(b.mainL, 10000 + (beat - 0.05) * 22050, 10000 + (beat + 0.05) * 22050); };
     CHECK(near(around(17), 0.5f, 1e-3) && near(b.mainL[at(20)], 1.0f, 1e-3) && near(b.mainL[at(28)], 1.0f, 1e-3));
     CHECK(around(16.75) == 0.0f);
     for (const auto& e : b.events())
@@ -755,7 +765,8 @@ void pauses()
     b.bank.play();
     CHECK(b.bank.transport() == engine::Transport::Starting);
     b.runUntil(10000 + 34 * 22050);
-    CHECK(loudest(b.mainL, 10000 + 30.1 * 22050, 10000 + 31.95 * 22050) == 0.0f && near(b.mainL[at(32)], 1.0f / engine::kLaunchFadeFrames, 1e-4));
+    CHECK(loudest(b.mainL, 10000 + 30.1 * 22050, 10000 + 31.95 * 22050) == 0.0f &&
+          near(b.mainL[at(32)], 1.0f / engine::kLaunchFadeFrames, 1e-4));
 }
 
 // A pad with a take records a new one beside it: the old one plays on until the new one is whole, then the new one
@@ -872,8 +883,8 @@ void transportCorners()
         b.runUntil(at(10.5));
         b.masterShift = 2;
         b.runUntil(at(15.5));
-        CHECK(loudest(b.mainL, at(10.5), at(13.95)) == 0.0f && near(b.mainL[at(14)], 1.0f / engine::kLaunchFadeFrames, 1e-4) &&
-              near(b.mainL[at(15)], 0.5f, 1e-3));
+        CHECK(loudest(b.mainL, at(10.5), at(13.95)) == 0.0f &&
+              near(b.mainL[at(14)], 1.0f / engine::kLaunchFadeFrames, 1e-4) && near(b.mainL[at(15)], 0.5f, 1e-3));
     }
     {
         // Launched from silence: a short fade in on the bar, full from the next beat
@@ -941,13 +952,14 @@ void playsOnTheMastersBars()
     b.runUntil(10000 + 12.5 * 22050);
     const auto at = [](double beat) { return static_cast<std::size_t>(10000 + beat * 22050); };
     // It plays on from its end in the input's phase: its top at 8 and 12, between the master's bars
-    CHECK(near(b.phonesL[at(9)], 0.5f, 1e-3) && near(b.phonesL[at(12)], 1.0f, 1e-3) && near(b.phonesL[at(11)], 0.5f, 1e-3));
+    CHECK(near(b.phonesL[at(9)], 0.5f, 1e-3) && near(b.phonesL[at(12)], 1.0f, 1e-3) &&
+          near(b.phonesL[at(11)], 0.5f, 1e-3));
     // Started: from its top on the master's next bar, at 14
     b.bank.toggleMain(0);
     CHECK(b.bank.info(0).startWait && b.bank.info(0).launchBeats > 0);
     b.runUntil(10000 + 17.5 * 22050);
-    CHECK(b.bank.info(0).onMain && b.mainL[at(13)] == 0.0f && near(b.mainL[at(14)], 1.0f / engine::kLaunchFadeFrames, 1e-4) &&
-          near(b.mainL[at(17)], 0.5f, 1e-3));
+    CHECK(b.bank.info(0).onMain && b.mainL[at(13)] == 0.0f &&
+          near(b.mainL[at(14)], 1.0f / engine::kLaunchFadeFrames, 1e-4) && near(b.mainL[at(17)], 0.5f, 1e-3));
     // Stopped: off MAIN on the master's next bar, at 18, in the headphones from its top at 14, 18 and 22
     b.events();
     b.bank.toggleMain(0);
@@ -1202,7 +1214,8 @@ void replacementOwnsItsFrames(int periodFrames)
     app::TakeBuffers buffers;
     constexpr std::uint32_t capacity = 44100 * 20;
     constexpr std::size_t floats = 2 * capacity;
-    const auto check = [&] {
+    const auto check = [&]
+    {
         const auto i = b.bank.info(0);
         float* f = buffers.free(0, i, floats);
         CHECK(f == nullptr || (f != i.buffer && f != i.nextBuffer));

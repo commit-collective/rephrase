@@ -18,7 +18,7 @@ namespace
 {
 void sleepMs(long ms) noexcept
 {
-    timespec t {ms / 1000, (ms % 1000) * 1'000'000};
+    timespec t{ms / 1000, (ms % 1000) * 1'000'000};
     while (::nanosleep(&t, &t) != 0 && errno == EINTR)
     {
     }
@@ -112,9 +112,9 @@ void DjsOutput2::apply() noexcept
     if (write(fd, kMuteLine, 1, "mute"))
     {
         sleepMs(50);
-        (void) write(fd, kSelectLine, master ? 1 : 0, master ? "select MASTER" : "select INPUT THRU");
+        (void)write(fd, kSelectLine, master ? 1 : 0, master ? "select MASTER" : "select INPUT THRU");
         sleepMs(500);
-        (void) write(fd, kMuteLine, 0, "unmute"); // even if the select failed, so OUTPUT 2 is never left muted
+        (void)write(fd, kMuteLine, 0, "unmute"); // even if the select failed, so OUTPUT 2 is never left muted
     }
     ::close(fd);
     logLevels("after");

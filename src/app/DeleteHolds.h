@@ -41,6 +41,6 @@ public:
 
 private:
     static bool valid(int slot) noexcept { return slot >= 0 && slot < engine::kTakes; }
-    std::array<double, engine::kTakes> since_ {}; // when each hold began, -1 for none
+    std::array<double, engine::kTakes> since_{}; // when each hold began, -1 for none
 };
 } // namespace app

@@ -14,7 +14,10 @@ namespace
 constexpr int kRawLeft = 940, kRawRight = 72, kRawTop = 87, kRawBottom = 866;
 constexpr int kSpanX = 720, kSpanY = 405, kOffsetX = 40, kOffsetY = 29;
 constexpr int kScreenW = 800, kScreenH = 480; // the panel's own LCD (this is the unit's platform)
-inline int be16(const std::uint8_t* p) noexcept { return p[0] << 8 | p[1]; }
+inline int be16(const std::uint8_t* p) noexcept
+{
+    return p[0] << 8 | p[1];
+}
 } // namespace
 
 hal::TouchCalibration factoryTouchCalibration() noexcept
@@ -46,7 +49,8 @@ bool solveTouchCalibration(const int raw[3][2], const int screen[3][2], hal::Tou
     const double det = x1 * (y2 - y3) - y1 * (x2 - x3) + (x2 * y3 - x3 * y2);
     if (std::abs(det) < 1e-9)
         return false;
-    auto solve = [&](int k, float& p, float& q, float& r) {
+    auto solve = [&](int k, float& p, float& q, float& r)
+    {
         const double v1 = screen[0][k], v2 = screen[1][k], v3 = screen[2][k];
         p = static_cast<float>((v1 * (y2 - y3) - y1 * (v2 - v3) + (v2 * y3 - v3 * y2)) / det);
         q = static_cast<float>((x1 * (v2 - v3) - v1 * (x2 - x3) + (x2 * v3 - x3 * v2)) / det);
@@ -72,7 +76,8 @@ bool TouchDecoder::decode(const std::uint8_t* f, std::int64_t t, hal::TouchEvent
     const bool steady = std::max(std::abs(rx - lastRawX_), std::abs(ry - lastRawY_)) <= r.jumpMax;
     lastRawX_ = rx;
     lastRawY_ = ry;
-    auto emit = [&](hal::TouchEvent::Kind k) {
+    auto emit = [&](hal::TouchEvent::Kind k)
+    {
         out = {k, x_, y_, 0, t};
         return true;
     };

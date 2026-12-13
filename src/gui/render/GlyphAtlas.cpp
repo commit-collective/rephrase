@@ -13,7 +13,8 @@ constexpr std::uint32_t kFormat = 3; // v1's atlas cache format
 constexpr char kMagic[8] = {'S', 'X', 'A', 'T', 'L', 'A', 'S', '\0'};
 constexpr std::size_t kStyles = static_cast<std::size_t>(TextStyleId::Count);
 static_assert(std::is_trivially_copyable_v<GlyphAtlas::Glyph> && sizeof(GlyphAtlas::Glyph) == 20);
-static_assert(std::is_trivially_copyable_v<GlyphAtlas::StyleMetrics> && sizeof(GlyphAtlas::StyleMetrics) == 16); // lint-ok: struct size in bytes
+static_assert(std::is_trivially_copyable_v<GlyphAtlas::StyleMetrics> &&
+              sizeof(GlyphAtlas::StyleMetrics) == 16); // lint-ok: struct size in bytes
 
 // FNV-1a over 64-bit words (byte tail): the file checksum.
 std::uint64_t fnv(const unsigned char* p, std::size_t n) noexcept
@@ -100,7 +101,8 @@ bool GlyphAtlas::loadBytes(std::span<const unsigned char> in, float scale, const
         return error = "atlas " + path + ": written for another scale", false;
     std::array<StyleMetrics, kStyles> metrics{};
     std::array<StyleGlyphs, kStyles> styles{};
-    if (! get(&w, 4) || ! get(&h, 4) || w <= 0 || h <= 0 || w > 8192 || h > 8192 || ! get(metrics.data(), sizeof metrics))
+    if (! get(&w, 4) || ! get(&h, 4) || w <= 0 || h <= 0 || w > 8192 || h > 8192 ||
+        ! get(metrics.data(), sizeof metrics))
         return error = "atlas " + path + ": truncated", false;
     for (auto& st : styles)
     {
@@ -172,8 +174,7 @@ std::size_t GlyphAtlas::glyphCount() const noexcept
 std::string GlyphAtlas::describe() const
 {
     char buf[96];
-    std::snprintf(buf, sizeof buf, "%dx%d %s %zu glyphs", width_, height_, std::string(kFontSet).c_str(),
-                  glyphCount());
+    std::snprintf(buf, sizeof buf, "%dx%d %s %zu glyphs", width_, height_, std::string(kFontSet).c_str(), glyphCount());
     return std::string(buf) + ", " + path_;
 }
 } // namespace gui

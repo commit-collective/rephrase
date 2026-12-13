@@ -50,16 +50,19 @@ public:
     int releaseWord() const noexcept { return release_; } // a held pad lets go below this (half the threshold)
 
 private:
-    static std::size_t clamp(int w) noexcept { return static_cast<std::size_t>(w < 0 ? 0 : (w > kWordMax ? kWordMax : w)); }
+    static std::size_t clamp(int w) noexcept
+    {
+        return static_cast<std::size_t>(w < 0 ? 0 : (w > kWordMax ? kWordMax : w));
+    }
     int release_ = 84;
-    std::array<std::uint8_t, kWordMax + 1> velocity_ {}, pressure_ {};
+    std::array<std::uint8_t, kWordMax + 1> velocity_{}, pressure_{};
 };
 
 // The events of one frame (fixed capacity: every button, pad, counter, pot at once).
 struct EventBatch
 {
     static constexpr int kCapacity = 96;
-    std::array<hal::ControlEvent, kCapacity> events {};
+    std::array<hal::ControlEvent, kCapacity> events{};
     int count = 0;
     void push(const hal::ControlEvent& e) noexcept
     {
@@ -70,7 +73,7 @@ struct EventBatch
 
 struct DecoderConfig
 {
-    PadCalibration pads {};
+    PadCalibration pads{};
     // A pot reports a change of ≥ 4 LSB (a unit's pots toggle by 2 LSB at rest), and readings within analogEndZone of
     // a stop read as the stop. analogEndZone must stay ≤ analogDeadband − 2.
     int analogDeadband = 4;
@@ -102,14 +105,14 @@ private:
     PadCurve curve_;
     hal::TriggerSink* triggers_ = nullptr;
     bool haveFrame_ = false;
-    std::array<std::uint16_t, std::size(kCounters)> counters_ {};
+    std::array<std::uint16_t, std::size(kCounters)> counters_{};
     std::array<std::uint8_t, 7> buttons_{};
     int powerLevel_ = -1;
     std::int64_t powerSinceNs_ = 0;
     bool powerUpSeen_ = false, powerDown_ = false;
-    std::array<bool, base::kPads> padDown_ {};
-    std::array<std::uint8_t, base::kPads> padPressure_ {};
-    std::array<int, std::size(kAnalog)> analog_ {-1, -1, -1};
+    std::array<bool, base::kPads> padDown_{};
+    std::array<std::uint8_t, base::kPads> padPressure_{};
+    std::array<int, std::size(kAnalog)> analog_{-1, -1, -1};
 };
 
 // TX lamp frame (E4/E7).
@@ -135,12 +138,12 @@ public:
     void finish() noexcept; // brightness, marker, CRC
     const std::uint8_t* data() const noexcept { return bytes_.data(); }
     const std::array<std::uint8_t, kFrameBytes>& bytes() const noexcept { return bytes_; }
-    bool operator== (const TxFrame& o) const noexcept { return bytes_ == o.bytes_; }
+    bool operator==(const TxFrame& o) const noexcept { return bytes_ == o.bytes_; }
 
     static constexpr std::uint8_t kMonoDimBelow = 160;
 
 private:
     bool djs_;
-    std::array<std::uint8_t, kFrameBytes> bytes_ {};
+    std::array<std::uint8_t, kFrameBytes> bytes_{};
 };
 } // namespace platform::imx6::io

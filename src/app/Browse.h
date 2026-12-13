@@ -21,7 +21,7 @@ struct BrowseItem
     };
     Kind kind = Kind::None;
     int index = 0;
-    bool operator== (const BrowseItem&) const = default;
+    bool operator==(const BrowseItem&) const = default;
 };
 
 // What a press does: the deck becomes the input, or the take is selected for the knobs. -1 for nothing.
@@ -48,7 +48,7 @@ public:
     // A turn. The first one after the cursor hid shows it where it was, on deck 1 the very first time.
     void turn(int steps, const Takes& takes, double nowMs) noexcept
     {
-        std::array<BrowseItem, 20> items {};
+        std::array<BrowseItem, 20> items{};
         const int count = list(takes, items);
         int at = place(items, count);
         if (shown(nowMs))
@@ -80,7 +80,8 @@ private:
     {
         if (item_.kind == BrowseItem::Kind::None)
             return 0;
-        const auto order = [](const BrowseItem& b) { return b.kind == BrowseItem::Kind::Deck ? b.index - 1 : 4 + b.index; };
+        const auto order = [](const BrowseItem& b)
+        { return b.kind == BrowseItem::Kind::Deck ? b.index - 1 : 4 + b.index; };
         for (int i = 0; i < count; ++i)
             if (order(items[static_cast<std::size_t>(i)]) >= order(item_))
                 return i;

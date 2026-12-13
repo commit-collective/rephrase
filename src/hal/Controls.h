@@ -141,7 +141,7 @@ enum class Control : std::uint16_t
 #define APP_X(e, name, kind, lamp, max, group, ref) e,
     APP_HAL_CONTROLS(APP_X)
 #undef APP_X
-    Count
+        Count
 };
 
 inline constexpr std::size_t kControlCount = static_cast<std::size_t>(Control::Count);
@@ -156,14 +156,20 @@ struct ControlInfo
     bool reference;
 };
 
-inline constexpr std::array<ControlInfo, kControlCount> kControls {{
+inline constexpr std::array<ControlInfo, kControlCount> kControls{{
 #define APP_X(e, name, kind, lamp, max, group, ref) {name, ControlKind::kind, LampKind::lamp, max, group, ref},
     APP_HAL_CONTROLS(APP_X)
 #undef APP_X
 }};
 
-constexpr const ControlInfo& info(Control c) noexcept { return kControls[static_cast<std::size_t>(c)]; }
-constexpr std::string_view nameOf(Control c) noexcept { return info(c).name; }
+constexpr const ControlInfo& info(Control c) noexcept
+{
+    return kControls[static_cast<std::size_t>(c)];
+}
+constexpr std::string_view nameOf(Control c) noexcept
+{
+    return info(c).name;
+}
 
 constexpr std::optional<Control> controlFromName(std::string_view name) noexcept
 {
@@ -174,18 +180,36 @@ constexpr std::optional<Control> controlFromName(std::string_view name) noexcept
 }
 
 // Groups addressed by 1-based number.
-constexpr Control pad(int n) noexcept { return static_cast<Control>(static_cast<int>(Control::Pad1) + n - 1); }
-constexpr Control step(int n) noexcept { return static_cast<Control>(static_cast<int>(Control::Step1) + n - 1); }
-constexpr Control knob(int n) noexcept { return static_cast<Control>(static_cast<int>(Control::Knob1) + n - 1); }
-constexpr bool isPad(Control c) noexcept { return c >= Control::Pad1 && c <= Control::Pad16; }
-constexpr bool isStep(Control c) noexcept { return c >= Control::Step1 && c <= Control::Step16; }
-constexpr bool isKnob(Control c) noexcept { return c >= Control::Knob1 && c <= Control::Knob6; }
+constexpr Control pad(int n) noexcept
+{
+    return static_cast<Control>(static_cast<int>(Control::Pad1) + n - 1);
+}
+constexpr Control step(int n) noexcept
+{
+    return static_cast<Control>(static_cast<int>(Control::Step1) + n - 1);
+}
+constexpr Control knob(int n) noexcept
+{
+    return static_cast<Control>(static_cast<int>(Control::Knob1) + n - 1);
+}
+constexpr bool isPad(Control c) noexcept
+{
+    return c >= Control::Pad1 && c <= Control::Pad16;
+}
+constexpr bool isStep(Control c) noexcept
+{
+    return c >= Control::Step1 && c <= Control::Step16;
+}
+constexpr bool isKnob(Control c) noexcept
+{
+    return c >= Control::Knob1 && c <= Control::Knob6;
+}
 // 1-based index within its group (pad.5 → 5), 0 for single controls.
 constexpr int indexOf(Control c) noexcept
 {
     return isPad(c)    ? static_cast<int>(c) - static_cast<int>(Control::Pad1) + 1
-         : isStep(c)   ? static_cast<int>(c) - static_cast<int>(Control::Step1) + 1
-         : isKnob(c)   ? static_cast<int>(c) - static_cast<int>(Control::Knob1) + 1
+           : isStep(c) ? static_cast<int>(c) - static_cast<int>(Control::Step1) + 1
+           : isKnob(c) ? static_cast<int>(c) - static_cast<int>(Control::Knob1) + 1
                        : 0;
 }
 
@@ -203,16 +227,16 @@ struct ControlEvent
     };
     Kind kind = Kind::Press;
     Control control = Control::Count;
-    std::int16_t value = 0;   // velocity, detents, absolute value, strip position
-    std::uint8_t source = 0;  // ControlSource below
-    std::int64_t timeNs = 0;  // monotonic
+    std::int16_t value = 0;    // velocity, detents, absolute value, strip position
+    std::uint8_t source = 0;   // ControlSource below
+    std::int64_t timeNs = 0;   // monotonic
     std::int16_t x = 0, y = 0; // Touch on Control::Screen: the logical 800 × 480 point (UI-110)
 };
 
 enum ControlSource : std::uint8_t
 {
-    kSourcePanel = 0, // the panel link (pads, keys, encoders, knobs)
-    kSourceStrip = 3, // the touch strip
+    kSourcePanel = 0,  // the panel link (pads, keys, encoders, knobs)
+    kSourceStrip = 3,  // the touch strip
     kSourceScreen = 5, // the LCD touch, as a control event (the app's own translation)
 };
 

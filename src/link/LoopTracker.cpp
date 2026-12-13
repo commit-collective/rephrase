@@ -4,7 +4,10 @@ namespace prolink
 {
 namespace
 {
-bool powerOfTwo(std::uint32_t n) noexcept { return n != 0 && (n & (n - 1)) == 0; }
+bool powerOfTwo(std::uint32_t n) noexcept
+{
+    return n != 0 && (n & (n - 1)) == 0;
+}
 
 // 5, 9, 17 or 33: a loop of 4, 8, 16 or 32 whose end is just after a beat.
 bool powerOfTwoAndOne(std::uint32_t n) noexcept

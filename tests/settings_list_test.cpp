@@ -9,14 +9,14 @@
 namespace
 {
 int failures = 0;
-#define CHECK(x)                                                    \
-    do                                                              \
-    {                                                               \
-        if (! (x))                                                  \
-        {                                                           \
-            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); \
-            ++failures;                                             \
-        }                                                           \
+#define CHECK(x)                                                                                                       \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (! (x))                                                                                                     \
+        {                                                                                                              \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x);                                                   \
+            ++failures;                                                                                                \
+        }                                                                                                              \
     } while (0)
 
 void steps()
@@ -70,8 +70,8 @@ void roundTrip()
 // The list alone says what a setting is when the file says nothing or something it does not take
 void values()
 {
-    std::map<std::string, std::string> s {{"pitch_range", "99"}, {"timeline_back", "x"}, {"tempo_match", "fast"},
-                                          {"take_name", "{n}"}};
+    std::map<std::string, std::string> s{
+        {"pitch_range", "99"}, {"timeline_back", "x"}, {"tempo_match", "fast"}, {"take_name", "{n}"}};
     CHECK(app::settingOf(s, "pitch_range") == "24");
     CHECK(app::settingOf(s, "timeline_back") == "4");
     CHECK(app::settingOf(s, "timeline_ahead") == "4");

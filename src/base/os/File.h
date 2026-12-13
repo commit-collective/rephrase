@@ -35,9 +35,9 @@ public:
     MappedFile() noexcept = default;
     ~MappedFile();
     MappedFile(const MappedFile&) = delete;
-    MappedFile& operator= (const MappedFile&) = delete;
+    MappedFile& operator=(const MappedFile&) = delete;
     MappedFile(MappedFile&& o) noexcept;
-    MappedFile& operator= (MappedFile&& o) noexcept;
+    MappedFile& operator=(MappedFile&& o) noexcept;
 
     static Result<MappedFile> open(const std::string& path);
     std::span<const std::byte> bytes() const noexcept { return {static_cast<const std::byte*>(data_), size_}; }

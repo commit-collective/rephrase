@@ -64,12 +64,12 @@ struct Rig
     }
     void period()
     {
-        std::array<float, kPeriod> l {}, r {}, ml {}, mr {}, pl {}, pr {};
+        std::array<float, kPeriod> l{}, r{}, ml{}, mr{}, pl{}, pr{};
         for (int i = 0; i < kPeriod; ++i)
             l[static_cast<std::size_t>(i)] = r[static_cast<std::size_t>(i)] =
                 0.5f * static_cast<float>(std::sin(static_cast<double>(at + static_cast<std::uint64_t>(i)) * 0.05));
-        const std::array<const float*, 2> in {l.data(), r.data()};
-        const std::array<float*, 4> out {ml.data(), mr.data(), pl.data(), pr.data()};
+        const std::array<const float*, 2> in{l.data(), r.data()};
+        const std::array<float*, 4> out{ml.data(), mr.data(), pl.data(), pr.data()};
         hal::AudioIO io;
         io.inputs = in;
         io.outputs = out;

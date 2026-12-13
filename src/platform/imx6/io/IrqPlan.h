@@ -27,7 +27,10 @@ struct IrqRule
 };
 // UART2 is irq 59 (32 + 27, MX6Q_INT_UART2): every i.MX UART asks for its interrupt under the same driver name.
 inline constexpr IrqRule kIrqRules[] = {
-    {"sdma", -1, 1}, {nullptr, 59, 2}, {"spi_imx", -1, 2}, {"ehci", -1, 2},
+    {"sdma", -1, 1},
+    {nullptr, 59, 2},
+    {"spi_imx", -1, 2},
+    {"ehci", -1, 2},
 };
 // The core of one line under kIrqRules (0 when no rule matches).
 int irqCore(const IrqLine& line) noexcept;

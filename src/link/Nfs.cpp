@@ -62,15 +62,14 @@ std::string errorText(const char* what, std::uint32_t status)
 
 NfsClient::NfsClient(base::os::Ipv4 bind, base::os::Ipv4 player, std::uint16_t portmapPort,
                      const std::atomic<bool>* cancel)
-    : player_(player), portmapPort_(portmapPort), cancel_(cancel), xid_(std::random_device {}())
+    : player_(player), portmapPort_(portmapPort), cancel_(cancel), xid_(std::random_device{}())
 {
     if (auto s = base::os::UdpSocket::open(bind, 0, false, false))
         socket_ = std::move(s.value());
 }
 
-base::Result<std::vector<NfsClient::Bytes>> NfsClient::calls(std::uint16_t port, std::uint32_t prog,
-                                                             std::uint32_t vers, std::uint32_t proc,
-                                                             const std::vector<Bytes>& args)
+base::Result<std::vector<NfsClient::Bytes>> NfsClient::calls(std::uint16_t port, std::uint32_t prog, std::uint32_t vers,
+                                                             std::uint32_t proc, const std::vector<Bytes>& args)
 {
     using R = base::Result<std::vector<Bytes>>;
     if (! socket_.valid())
@@ -99,7 +98,7 @@ base::Result<std::vector<NfsClient::Bytes>> NfsClient::calls(std::uint16_t port,
             for (const std::uint32_t v : {xid, 0u, 2u, prog, vers, proc, 0u, 0u, 0u, 0u})
                 rpc::put32(p, v);
             p.insert(p.end(), args[next].begin(), args[next].end());
-            (void) socket_.send(p, player_, port);
+            (void)socket_.send(p, player_, port);
             waiting[xid] = {next++, std::move(p), now + timeoutMs, 1};
         }
         double soonest = now + 2000;
@@ -111,12 +110,12 @@ base::Result<std::vector<NfsClient::Bytes>> NfsClient::calls(std::uint16_t port,
                     return R::failure("The player does not answer", player_.text());
                 ++w.tries;
                 w.due = now + std::min(timeoutMs * double(1 << (w.tries - 1)), 2000.0);
-                (void) socket_.send(w.packet, player_, port);
+                (void)socket_.send(w.packet, player_, port);
             }
             soonest = std::min(soonest, w.due);
         }
-        pollfd fd {socket_.nativeHandle(), POLLIN, 0};
-        (void) ::poll(&fd, 1, std::max(1, static_cast<int>(std::min(soonest - now, 100.0))));
+        pollfd fd{socket_.nativeHandle(), POLLIN, 0};
+        (void)::poll(&fd, 1, std::max(1, static_cast<int>(std::min(soonest - now, 100.0))));
         base::os::Ipv4 from;
         std::uint16_t fromPort = 0;
         // A few at a time: a flood of datagrams does not keep it from its deadlines and from being cancelled.
@@ -171,7 +170,8 @@ base::Result<NfsClient::File> NfsClient::lookup(const Bytes& folder, std::string
         return R::failure(got.size() >= 4 ? errorText("No such file", rpc::get32(got.data())) : "No such file");
     File f;
     f.handle.assign(got.begin() + 4, got.begin() + 4 + kHandle);
-    const std::uint8_t* attributes = got.data() + 4 + kHandle; // 17 words: the size is the 6th, mtime's seconds the 14th
+    const std::uint8_t* attributes =
+        got.data() + 4 + kHandle; // 17 words: the size is the 6th, mtime's seconds the 14th
     f.size = rpc::get32(attributes + 4 * 5);
     f.mtime = rpc::get32(attributes + 4 * 13);
     return f;
@@ -209,7 +209,7 @@ base::Result<NfsClient::File> NfsClient::open(int slot, std::string_view path)
     {
         const auto cut = path.find('/');
         const auto part = path.substr(0, cut);
-        path = cut == std::string_view::npos ? std::string_view {} : path.substr(cut + 1);
+        path = cut == std::string_view::npos ? std::string_view{} : path.substr(cut + 1);
         if (part.empty())
             continue;
         bool missing = false;

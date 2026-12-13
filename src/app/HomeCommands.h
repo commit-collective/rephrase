@@ -17,20 +17,20 @@ struct HomeCommand
     enum class Kind : std::uint8_t
     {
         None,
-        Shift,        // value: 1 down, 0 up
-        Quit,         // SHIFT + BACK
-        Zoom,         // SHIFT + the browse knob: value, the clicks, in when negative
-        Browse,       // the browse knob: value, the clicks
-        BrowsePush,   // the browse knob pushed
-        Layout,       // BAR 1 to 3: value 0 to 2
-        Sampling,     // LIVE SAMPLING
+        Shift,      // value: 1 down, 0 up
+        Quit,       // SHIFT + BACK
+        Zoom,       // SHIFT + the browse knob: value, the clicks, in when negative
+        Browse,     // the browse knob: value, the clicks
+        BrowsePush, // the browse knob pushed
+        Layout,     // BAR 1 to 3: value 0 to 2
+        Sampling,   // LIVE SAMPLING
         Play,
         Stop,
-        PhonesMix,    // the strip on the PHONES page or with SHIFT: value 0 (MAIN) to 127 (the cue)
-        PhonesPage,   // PAD MODE MUTE
-        Pad,          // value: the pad, 0 to 15
-        PadUp,        // value: the pad, 0 to 15
-        Knob,         // knob 1 to 6 turned by value clicks
+        PhonesMix,  // the strip on the PHONES page or with SHIFT: value 0 (MAIN) to 127 (the cue)
+        PhonesPage, // PAD MODE MUTE
+        Pad,        // value: the pad, 0 to 15
+        PadUp,      // value: the pad, 0 to 15
+        Knob,       // knob 1 to 6 turned by value clicks
     };
     Kind kind = Kind::None;
     int value = 0;
@@ -105,9 +105,12 @@ inline PadAct padAct(const engine::TakeInfo& take, bool sampling, bool shift, bo
     if (take.state == S::Empty)
         switch (emptyPad(sampling, shift))
         {
-        case EmptyPad::Nothing: return PadAct::Nothing;
-        case EmptyPad::Retro: return PadAct::Retro;
-        default: return PadAct::Record;
+        case EmptyPad::Nothing:
+            return PadAct::Nothing;
+        case EmptyPad::Retro:
+            return PadAct::Retro;
+        default:
+            return PadAct::Record;
         }
     return take.state == S::Playing ? PadAct::Main : PadAct::Cancel;
 }

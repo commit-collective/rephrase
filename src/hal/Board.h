@@ -20,7 +20,7 @@ enum class OutputPort : std::uint8_t
     Count
 };
 
-inline constexpr std::array<std::string_view, static_cast<std::size_t>(OutputPort::Count)> kOutputPortNames {
+inline constexpr std::array<std::string_view, static_cast<std::size_t>(OutputPort::Count)> kOutputPortNames{
     "MAIN", "OUT 3-4", "OUT 5-6", "OUT 7-8", "PHONES", "FILTER SEND"};
 
 enum class InputPort : std::uint8_t
@@ -32,10 +32,10 @@ enum class InputPort : std::uint8_t
 
 struct BoardProfile
 {
-    std::string_view id;          // "sp16" or "djs1000"
+    std::string_view id; // "sp16" or "djs1000"
     std::string_view name;
-    std::uint32_t outputs = 0;    // bit per OutputPort present
-    std::uint32_t inputs = 0;     // bit per InputPort present
+    std::uint32_t outputs = 0; // bit per OutputPort present
+    std::uint32_t inputs = 0;  // bit per InputPort present
     bool analogLoop = false;
     int displayWidth = 800, displayHeight = 480;
 
@@ -43,6 +43,12 @@ struct BoardProfile
     constexpr bool has(InputPort p) const noexcept { return (inputs >> static_cast<int>(p) & 1u) != 0; }
 };
 
-constexpr std::uint32_t bit(OutputPort p) noexcept { return 1u << static_cast<int>(p); }
-constexpr std::uint32_t bit(InputPort p) noexcept { return 1u << static_cast<int>(p); }
+constexpr std::uint32_t bit(OutputPort p) noexcept
+{
+    return 1u << static_cast<int>(p);
+}
+constexpr std::uint32_t bit(InputPort p) noexcept
+{
+    return 1u << static_cast<int>(p);
+}
 } // namespace hal

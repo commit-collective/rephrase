@@ -13,9 +13,9 @@ public:
     Event() noexcept;
     ~Event();
     Event(const Event&) = delete;
-    Event& operator= (const Event&) = delete;
+    Event& operator=(const Event&) = delete;
     Event(Event&& o) noexcept;
-    Event& operator= (Event&& o) noexcept;
+    Event& operator=(Event&& o) noexcept;
 
     bool valid() const noexcept { return handle_ >= 0; }
     void signal() noexcept;

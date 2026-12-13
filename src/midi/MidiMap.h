@@ -22,7 +22,7 @@ namespace midi
 struct MappedMessage
 {
     std::string port; // "" for every output
-    std::array<std::uint8_t, 3> bytes {};
+    std::array<std::uint8_t, 3> bytes{};
     std::uint8_t size = 0;
 };
 

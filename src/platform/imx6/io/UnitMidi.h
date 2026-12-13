@@ -28,7 +28,10 @@ enum class UnitPort : std::uint8_t
 // Which of the unit's ports an ALSA card is, by its id ("snddinmidi", "gmidi") or its name ("snd-din-midi", "g_midi").
 UnitPort classifyMidiCard(std::string_view cardId, std::string_view cardName) noexcept;
 // The manual's slots: DIN = 0 (port A, the default SYNC PORT), USB-B = 1; −1 = any other port.
-constexpr int unitFixedSlot(UnitPort p) noexcept { return p == UnitPort::Din ? 0 : p == UnitPort::Usb ? 1 : -1; }
+constexpr int unitFixedSlot(UnitPort p) noexcept
+{
+    return p == UnitPort::Din ? 0 : p == UnitPort::Usb ? 1 : -1;
+}
 inline constexpr std::string_view kDinPortId = "din", kUsbPortId = "usb-b";
 inline constexpr std::string_view kDinPortName = "MIDI DIN", kUsbPortName = "MIDI USB";
 inline constexpr int kDinBytesPerSecond = 3125;

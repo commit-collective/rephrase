@@ -65,7 +65,10 @@ void TakeBank::updateTransport() noexcept
         paused_ = false;
     if (! waiting)
         stopping_ = false;
-    setTransport(paused_ ? Transport::Paused : on ? Transport::Playing : starting ? Transport::Starting : Transport::Stopped);
+    setTransport(paused_    ? Transport::Paused
+                 : on       ? Transport::Playing
+                 : starting ? Transport::Starting
+                            : Transport::Stopped);
 }
 
 void TakeBank::play() noexcept
@@ -178,10 +181,9 @@ void TakeBank::setMasterGrid(const Grid& g) noexcept
     // A new bar: the packet of another downbeat, more than a quarter of a beat from the last one. The same packet
     // sent again is not one: its arrival time says so, where the frame clock's latest estimate could have moved.
     const bool timed = g.packetNs != 0 && master().packetNs != 0 && g.framesPerBeat > 0;
-    const double apartBeats = timed ? std::fabs(static_cast<double>(g.packetNs - master().packetNs)) * 1e-9 *
-                                          settings_.rate / g.framesPerBeat
-                                    : std::fabs(g.anchor.frame - master().anchor.frame) /
-                                          (g.framesPerBeat > 0 ? g.framesPerBeat : 1.0);
+    const double apartBeats =
+        timed ? std::fabs(static_cast<double>(g.packetNs - master().packetNs)) * 1e-9 * settings_.rate / g.framesPerBeat
+              : std::fabs(g.anchor.frame - master().anchor.frame) / (g.framesPerBeat > 0 ? g.framesPerBeat : 1.0);
     const bool newBar = g.valid && g.anchor.barBeat == 1 && (! master().valid || apartBeats > 0.25);
     // A move needs two bars in a row that agree: the beats stopping, or a bar missed, starts over.
     const bool missed = newBar && lastBar_ >= 0 && g.anchor.frame - lastBar_ > g.framesPerBeat * 4.5;
@@ -206,8 +208,8 @@ void TakeBank::setMasterGrid(const Grid& g) noexcept
         const double every = std::min(t.beats, 4) * t.framesPerBeat;
         const double from = -t.shiftBeats * t.framesPerBeat;
         const double target = from + std::round((at - from) / every) * every;
-        const double delta = target - at;              // its frames, ahead when positive
-        const double deltaOut = delta / t.rate;        // the output's
+        const double delta = target - at;       // its frames, ahead when positive
+        const double deltaOut = delta / t.rate; // the output's
         if (std::fabs(deltaOut) <= kDriftFrames)
         {
             t.moveSeen = false;
@@ -372,7 +374,7 @@ TakeBank::RetroRange TakeBank::retroRange(std::uint32_t capacityFrames, const Ca
         r.why = 0;
         return r;
     }
-    Take sized {};
+    Take sized{};
     sized.capacity = capacityFrames;
     r.beats = fittingBeats(sized);
     const auto k = std::llround((end->frame - grid_.anchor.frame) / grid_.framesPerBeat);
@@ -403,7 +405,7 @@ bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, cons
     t.buffer = buffer;
     t.capacity = capacityFrames;
     begin(t, slot, r.start, r.startFrame, r.beats); // copied in the period, with the other jobs
-    (void) ring;
+    (void)ring;
     return true;
 }
 
@@ -420,8 +422,8 @@ void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept
         push(TakeEvent::Kind::Lost, slot);
         return;
     }
-    const auto n = static_cast<std::size_t>(std::min<std::uint64_t>(
-        end - from, static_cast<std::uint64_t>(std::max(std::min(copyLeft_, copyShare_), 0))));
+    const auto n = static_cast<std::size_t>(
+        std::min<std::uint64_t>(end - from, static_cast<std::uint64_t>(std::max(std::min(copyLeft_, copyShare_), 0))));
     if (n == 0) // the period's budget is spent: the rest next period
         return;
     copyLeft_ -= static_cast<int>(n);
@@ -463,7 +465,8 @@ void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept
     {
         const double bar = master().anchor.frame - (master().anchor.barBeat - 1) * master().framesPerBeat;
         t.shiftBeats = static_cast<int>(mod(
-            std::llround((static_cast<double>(t.startFrame - settings_.offsetFrames) - bar) / master().framesPerBeat), 4));
+            std::llround((static_cast<double>(t.startFrame - settings_.offsetFrames) - bar) / master().framesPerBeat),
+            4));
     }
     push(TakeEvent::Kind::Finished, slot, t.beats);
 }
@@ -576,12 +579,13 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     }
     // START and LENGTH: a change moves where the take reads with a crossfade, its phase on the bars kept
     {
-        const double loop = t.controls.lengthQuarters <= 0
-                                ? t.beats * t.framesPerBeat
-                                : std::min(std::max(t.controls.lengthQuarters * t.framesPerBeat / 4, 1.0),
-                                           t.beats * t.framesPerBeat);
+        const double loop =
+            t.controls.lengthQuarters <= 0
+                ? t.beats * t.framesPerBeat
+                : std::min(std::max(t.controls.lengthQuarters * t.framesPerBeat / 4, 1.0), t.beats * t.framesPerBeat);
         const std::uint32_t startAt =
-            static_cast<std::uint32_t>(std::llround(t.controls.start16 * t.framesPerBeat / 16)) % std::max(t.length, 1u);
+            static_cast<std::uint32_t>(std::llround(t.controls.start16 * t.framesPerBeat / 16)) %
+            std::max(t.length, 1u);
         const double position = t.controls.position; // POSITION: the audio moves, the loop stays
         if ((loop != t.loop || startAt != t.startAt || position != t.position) && t.jumpLeft == 0)
         {
@@ -592,9 +596,9 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
         }
     }
     const std::uint32_t whole = t.length;
-    const TakeAudio audio {t.buffer, whole};
-    const TakeLoop round {audio, t.startAt, static_cast<float>(t.loop)};
-    TakeLoop oldRound {audio, t.oldStartAt, static_cast<float>(t.oldLoop)};
+    const TakeAudio audio{t.buffer, whole};
+    const TakeLoop round{audio, t.startAt, static_cast<float>(t.loop)};
+    TakeLoop oldRound{audio, t.oldStartAt, static_cast<float>(t.oldLoop)};
     const float ratio = pitchRatio(static_cast<float>(t.controls.cents) / 100), gain = levelGain(t.controls.level10);
     double step = t.rate + extra;
     // Where the audio is read in the round: its place, less POSITION, around the round
@@ -704,9 +708,8 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
         }
         t.phones = toward(t.phones, phones);
         t.main = toward(t.main, main);
-        const auto fade = [](int& left) {
-            return left > 0 ? static_cast<float>(kLaunchFadeFrames - --left) / kLaunchFadeFrames : 1.0f;
-        };
+        const auto fade = [](int& left)
+        { return left > 0 ? static_cast<float>(kLaunchFadeFrames - --left) / kLaunchFadeFrames : 1.0f; };
         const float pg = t.phones * fade(t.fadePhones), mg = t.main * fade(t.fadeMain);
         if (phonesL != nullptr)
             phonesL[i] += l * pg;
@@ -804,12 +807,13 @@ TakeInfo TakeBank::info(int slot) const noexcept
     i.bpm = t.framesPerBeat > 0 ? static_cast<float>(settings_.rate * 60.0 / t.framesPerBeat) : 0.0f;
     switch (t.state)
     {
-    case TakeState::Empty: break;
+    case TakeState::Empty:
+        break;
     case TakeState::Armed:
         i.waiting = ! grid_.valid;
         if (const auto b = nextStart(grid_, searchFrom(t), settings_.gridBeats))
-            i.waitBeats = static_cast<float>(std::max(0.0, (b->frame - static_cast<double>(now_)) /
-                                                               grid_.framesPerBeat));
+            i.waitBeats =
+                static_cast<float>(std::max(0.0, (b->frame - static_cast<double>(now_)) / grid_.framesPerBeat));
         break;
     case TakeState::Recording:
         i.progress = t.length > 0 ? std::min(1.0f, static_cast<float>(t.copied) / static_cast<float>(t.length)) : 0;
@@ -829,8 +833,8 @@ TakeInfo TakeBank::info(int slot) const noexcept
             if (n.state == TakeState::Armed)
             {
                 if (const auto b = nextStart(grid_, searchFrom(n), settings_.gridBeats))
-                    i.nextWaitBeats = static_cast<float>(
-                        std::max(0.0, (b->frame - static_cast<double>(now_)) / grid_.framesPerBeat));
+                    i.nextWaitBeats =
+                        static_cast<float>(std::max(0.0, (b->frame - static_cast<double>(now_)) / grid_.framesPerBeat));
             }
             else if (n.length > 0)
                 i.nextProgress = std::min(1.0f, static_cast<float>(n.copied) / static_cast<float>(n.length));
@@ -844,9 +848,8 @@ TakeInfo TakeBank::info(int slot) const noexcept
             i.progress = static_cast<float>(
                 wrapped(clockAt(t, static_cast<double>(now_) + settings_.roundTripFrames), t.loop) / t.loop);
         i.roundBeats = t.framesPerBeat > 0 ? static_cast<float>(t.loop / t.framesPerBeat) : 0;
-        i.roundStart = t.beats > 0 && t.framesPerBeat > 0
-                           ? static_cast<float>(t.startAt / (t.beats * t.framesPerBeat))
-                           : 0;
+        i.roundStart =
+            t.beats > 0 && t.framesPerBeat > 0 ? static_cast<float>(t.startAt / (t.beats * t.framesPerBeat)) : 0;
         i.rate = static_cast<float>(t.rate);
         i.tempoScale = static_cast<float>(t.tempoScale);
         if (t.beats > 0 && t.framesPerBeat > 0)

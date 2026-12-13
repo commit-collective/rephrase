@@ -16,10 +16,14 @@ constexpr int brightnessScale(LampBrightness b) noexcept // out of 255
 {
     switch (b)
     {
-    case LampBrightness::Normal: return 255;
-    case LampBrightness::Dimmed1: return 128;
-    case LampBrightness::Dimmed2: return 84;
-    case LampBrightness::Dimmed3: return 64;
+    case LampBrightness::Normal:
+        return 255;
+    case LampBrightness::Dimmed1:
+        return 128;
+    case LampBrightness::Dimmed2:
+        return 84;
+    case LampBrightness::Dimmed3:
+        return 64;
     }
     return 255;
 }
@@ -51,15 +55,24 @@ int steadyLevel(const LampState& s, double nowMs) noexcept // every state but Fl
 {
     switch (s.mode)
     {
-    case LampMode::Off: return 0;
-    case LampMode::On: return 255;
-    case LampMode::Dim: return kDimLevel;
-    case LampMode::Faint: return kFaintLevel;
-    case LampMode::Level: return s.level;
-    case LampMode::Pulse: return static_cast<int>(std::lround(s.level + (255 - s.level) * pulse(nowMs)));
-    case LampMode::BlinkSlow: return blinkOn(nowMs, s.sinceMs, kBlinkSlowHz) ? 255 : 0;
-    case LampMode::BlinkFast: return blinkOn(nowMs, s.sinceMs, kBlinkFastHz) ? 255 : 0;
-    case LampMode::Flash: break;
+    case LampMode::Off:
+        return 0;
+    case LampMode::On:
+        return 255;
+    case LampMode::Dim:
+        return kDimLevel;
+    case LampMode::Faint:
+        return kFaintLevel;
+    case LampMode::Level:
+        return s.level;
+    case LampMode::Pulse:
+        return static_cast<int>(std::lround(s.level + (255 - s.level) * pulse(nowMs)));
+    case LampMode::BlinkSlow:
+        return blinkOn(nowMs, s.sinceMs, kBlinkSlowHz) ? 255 : 0;
+    case LampMode::BlinkFast:
+        return blinkOn(nowMs, s.sinceMs, kBlinkFastHz) ? 255 : 0;
+    case LampMode::Flash:
+        break;
     }
     return 255;
 }
@@ -76,7 +89,7 @@ LampOutput resolve(const LampState& s, double nowMs, LampBrightness b) noexcept
         // Full white at the hit, eased back to the settle state: (1 − t)⁴ of the hit's light is left.
         const double t = std::clamp((nowMs - s.sinceMs) / kFlashMs, 0.0, 1.0);
         const double e = (1.0 - t) * (1.0 - t) * (1.0 - t) * (1.0 - t);
-        const LampState base {s.settle == LampMode::Flash ? LampMode::On : s.settle, s.rgb, s.sinceMs, s.level};
+        const LampState base{s.settle == LampMode::Flash ? LampMode::On : s.settle, s.rgb, s.sinceMs, s.level};
         const int settled = s.rgb == 0 ? 0 : steadyLevel(base, nowMs);
         rgb = blend(s.rgb, lampcolour::white, e);
         level = static_cast<int>(std::lround(settled + (255 - settled) * e));
@@ -87,7 +100,7 @@ LampOutput resolve(const LampState& s, double nowMs, LampBrightness b) noexcept
     if (rgb == 0)
         level = 0;
     level = shape == LampMode::Faint && level > 0 ? std::max(1, level * brightnessScale(b) / 255)
-                                                   : level * brightnessScale(b) / 255;
+                                                  : level * brightnessScale(b) / 255;
     return {level == 0 ? 0u : rgb, static_cast<std::uint8_t>(level)};
 }
 
@@ -99,8 +112,9 @@ void apply(const LampFrame& frame, double nowMs, LampBrightness b, hal::Panel& p
         if (hal::info(c).lamp == hal::LampKind::None)
             continue;
         const auto out = resolve(frame.lamps[i], nowMs, b);
-        panel.setLamp(c, hal::Rgb {static_cast<std::uint8_t>(out.rgb >> 16), static_cast<std::uint8_t>(out.rgb >> 8),
-                                   static_cast<std::uint8_t>(out.rgb)},
+        panel.setLamp(c,
+                      hal::Rgb{static_cast<std::uint8_t>(out.rgb >> 16), static_cast<std::uint8_t>(out.rgb >> 8),
+                               static_cast<std::uint8_t>(out.rgb)},
                       out.level);
     }
     panel.commitLamps();

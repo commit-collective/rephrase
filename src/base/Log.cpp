@@ -13,10 +13,14 @@ const char* levelName(LogLevel l) noexcept
 {
     switch (l)
     {
-    case LogLevel::Debug: return "DEBUG";
-    case LogLevel::Info: return "INFO";
-    case LogLevel::Warn: return "WARN";
-    case LogLevel::Error: return "ERROR";
+    case LogLevel::Debug:
+        return "DEBUG";
+    case LogLevel::Info:
+        return "INFO";
+    case LogLevel::Warn:
+        return "WARN";
+    case LogLevel::Error:
+        return "ERROR";
     }
     return "?";
 }
@@ -83,7 +87,7 @@ void Log::realtime(LogLevel level, const char* tag, const char* format, ...) noe
 {
     if (level < level_)
         return;
-    RtMessage m {};
+    RtMessage m{};
     m.level = level;
     std::strncpy(m.tag, tag, sizeof m.tag - 1);
     va_list args;

@@ -15,11 +15,11 @@ namespace base::os
 {
 struct Ipv4
 {
-    std::array<std::uint8_t, 4> b {};
+    std::array<std::uint8_t, 4> b{};
 
     bool empty() const noexcept { return b[0] == 0 && b[1] == 0 && b[2] == 0 && b[3] == 0; }
     bool loopback() const noexcept { return b[0] == 127; }
-    bool operator== (const Ipv4&) const = default;
+    bool operator==(const Ipv4&) const = default;
     std::string text() const;
     static std::optional<Ipv4> parse(std::string_view text) noexcept;
 };
@@ -27,7 +27,7 @@ struct Ipv4
 struct Interface
 {
     Ipv4 address, broadcast;
-    std::array<std::uint8_t, 6> mac {};
+    std::array<std::uint8_t, 6> mac{};
 };
 
 // The address, broadcast address and MAC of a network interface ("eth0"), or nothing while it has no address.
@@ -39,9 +39,9 @@ public:
     UdpSocket() noexcept = default;
     ~UdpSocket();
     UdpSocket(const UdpSocket&) = delete;
-    UdpSocket& operator= (const UdpSocket&) = delete;
+    UdpSocket& operator=(const UdpSocket&) = delete;
     UdpSocket(UdpSocket&& o) noexcept;
-    UdpSocket& operator= (UdpSocket&& o) noexcept;
+    UdpSocket& operator=(UdpSocket&& o) noexcept;
 
     // A socket bound to `address` (empty: every address) and `port` (0: any). `shared` lets other programs bind the
     // same port (SO_REUSEADDR, and SO_REUSEPORT where the kernel has it), as every Pro DJ Link program must.

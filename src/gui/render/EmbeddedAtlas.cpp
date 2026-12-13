@@ -22,7 +22,7 @@ std::span<const unsigned char> GlyphAtlas::embedded(float scale) noexcept
     if (scale == 1.0f)
         return {freesp16_atlas_1_begin, freesp16_atlas_1_end};
 #endif
-    (void) scale;
+    (void)scale;
     return {};
 }
 } // namespace gui

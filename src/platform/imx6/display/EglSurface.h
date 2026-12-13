@@ -36,8 +36,8 @@ struct EglTarget
     bool rgb565 = false; // a 16-bit screen (the unit's frame buffer): ask for a 5/6/5 configuration
 };
 
-// Creates the context and the window surface (vsync on); loads the driver if loadDriver() has not. The context is current on the calling thread afterwards;
-// call makeCurrent() on the render thread before drawing.
+// Creates the context and the window surface (vsync on); loads the driver if loadDriver() has not. The context is
+// current on the calling thread afterwards; call makeCurrent() on the render thread before drawing.
 base::Result<std::unique_ptr<hal::RenderSurface>> makeEglSurface(const EglTarget& target, const GlDriver& driver);
 
 // The flavour loaded in this process (nullptr before the first makeEglSurface).

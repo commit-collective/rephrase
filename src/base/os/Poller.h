@@ -26,7 +26,7 @@ public:
     Poller() noexcept;
     ~Poller();
     Poller(const Poller&) = delete;
-    Poller& operator= (const Poller&) = delete;
+    Poller& operator=(const Poller&) = delete;
 
     bool valid() const noexcept { return handle_ >= 0; }
     bool add(int nativeHandle, std::uint32_t mask, std::uint64_t tag) noexcept;

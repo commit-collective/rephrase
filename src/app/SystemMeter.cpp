@@ -14,7 +14,7 @@ std::string_view nextLine(std::string_view& text) noexcept
 {
     const auto nl = text.find('\n');
     const auto line = text.substr(0, nl);
-    text = nl == std::string_view::npos ? std::string_view {} : text.substr(nl + 1);
+    text = nl == std::string_view::npos ? std::string_view{} : text.substr(nl + 1);
     return line;
 }
 
@@ -32,7 +32,7 @@ std::vector<std::uint64_t> numbers(std::string_view line)
             ++p;
         std::uint64_t v = 0;
         const auto r = std::from_chars(p, end, v);
-        if (r.ec != std::errc {})
+        if (r.ec != std::errc{})
             break;
         out.push_back(v);
         p = r.ptr;
@@ -146,7 +146,7 @@ std::optional<ThreadTimes> parseThreadStat(std::string_view stat)
     if (open == std::string_view::npos || close == std::string_view::npos || close < open)
         return std::nullopt;
     ThreadTimes t;
-    if (std::from_chars(stat.data(), stat.data() + open, t.tid).ec != std::errc {})
+    if (std::from_chars(stat.data(), stat.data() + open, t.tid).ec != std::errc{})
         return std::nullopt;
     t.name = std::string(stat.substr(open + 1, close - open - 1));
     const char* p = stat.data() + close + 1;
@@ -161,9 +161,9 @@ std::optional<ThreadTimes> parseThreadStat(std::string_view stat)
             ++p;
         if (start == p)
             return std::nullopt;
-        if (field == 14 && std::from_chars(start, p, utime).ec != std::errc {})
+        if (field == 14 && std::from_chars(start, p, utime).ec != std::errc{})
             return std::nullopt;
-        if (field == 15 && std::from_chars(start, p, stime).ec != std::errc {})
+        if (field == 15 && std::from_chars(start, p, stime).ec != std::errc{})
             return std::nullopt;
     }
     t.ticks = utime + stime;

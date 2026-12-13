@@ -34,7 +34,7 @@ std::vector<Port> ports()
     std::vector<Port> out;
     for (auto& e : alsa::listRawMidi())
     {
-        Port p {e.info, e.device};
+        Port p{e.info, e.device};
         switch (io::classifyMidiCard(cardIdOf(e.device), e.info.name))
         {
         case io::UnitPort::Din:
@@ -52,7 +52,8 @@ std::vector<Port> ports()
             p.info.kind = hal::MidiPortKind::UsbGadget;
             p.info.fixedSlot = io::unitFixedSlot(io::UnitPort::Usb);
             break;
-        case io::UnitPort::None: break;
+        case io::UnitPort::None:
+            break;
         }
         out.push_back(std::move(p));
     }
@@ -84,9 +85,13 @@ public:
         if (code >= 0 && queue_ >= 0 && queueOn_.load(std::memory_order_relaxed))
             switch (io::queueDinRealtime(queue_, code))
             {
-            case io::QueueResult::Queued: return true;
-            case io::QueueResult::RawThisTime: break;
-            case io::QueueResult::Disable: queueOn_.store(false, std::memory_order_relaxed); break;
+            case io::QueueResult::Queued:
+                return true;
+            case io::QueueResult::RawThisTime:
+                break;
+            case io::QueueResult::Disable:
+                queueOn_.store(false, std::memory_order_relaxed);
+                break;
             }
         return raw_->write({&byte, 1}) == 1;
     }
@@ -96,7 +101,7 @@ public:
 private:
     std::unique_ptr<hal::MidiPort> raw_;
     int queue_ = -1;
-    std::atomic<bool> queueOn_ {true};
+    std::atomic<bool> queueOn_{true};
 };
 } // namespace
 

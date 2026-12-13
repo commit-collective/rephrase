@@ -10,14 +10,14 @@
 namespace
 {
 int failures = 0;
-#define CHECK(x)                                                    \
-    do                                                              \
-    {                                                               \
-        if (! (x))                                                  \
-        {                                                           \
-            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); \
-            ++failures;                                             \
-        }                                                           \
+#define CHECK(x)                                                                                                       \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (! (x))                                                                                                     \
+        {                                                                                                              \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x);                                                   \
+            ++failures;                                                                                                \
+        }                                                                                                              \
     } while (0)
 
 using Bytes = std::vector<std::uint8_t>;
@@ -48,7 +48,7 @@ Bytes tag(const char* name, const std::vector<std::uint32_t>& words, const Bytes
 
 Bytes file(const std::vector<Bytes>& tags)
 {
-    Bytes f {'P', 'M', 'A', 'I'};
+    Bytes f{'P', 'M', 'A', 'I'};
     put32(f, 28);
     put32(f, 0); // its length, below
     f.resize(28);
@@ -115,20 +115,20 @@ void readsBoth()
 void refusesBroken()
 {
     prolink::TrackWave w;
-    CHECK(! prolink::readAnalysis(Bytes {}, 1000, w));
-    CHECK(! prolink::readAnalysis(Bytes {'P', 'M', 'A', 'X', 0, 0, 0, 28}, 1000, w));
+    CHECK(! prolink::readAnalysis(Bytes{}, 1000, w));
+    CHECK(! prolink::readAnalysis(Bytes{'P', 'M', 'A', 'X', 0, 0, 0, 28}, 1000, w));
     // Cut anywhere: false or a part, never past the end
     const Bytes d = dat(), e = ext();
     for (std::size_t cut = 0; cut < d.size(); cut += 7)
     {
         prolink::TrackWave p;
-        (void) prolink::readAnalysis(std::span(d).first(cut), 1000, p);
+        (void)prolink::readAnalysis(std::span(d).first(cut), 1000, p);
         CHECK(p.grid.size() <= 64 && p.heights.size() <= 400);
     }
     for (std::size_t cut = 0; cut < e.size(); cut += 13)
     {
         prolink::TrackWave p;
-        (void) prolink::readAnalysis(std::span(e).first(cut), 1000, p);
+        (void)prolink::readAnalysis(std::span(e).first(cut), 1000, p);
         CHECK(p.heights.size() <= 1500);
     }
     // A section claiming more entries than it holds, or than ever needed

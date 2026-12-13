@@ -89,11 +89,12 @@ void releasesLost()
     panel.send(C::Pad3, K::Press);
     for (int i = 0; i < 4; ++i)
         panel.send(C::Knob1, K::Turn);
-    panel.send(C::Pad3, K::Release); // lost
+    panel.send(C::Pad3, K::Release);  // lost
     panel.send(C::Shift, K::Release); // lost
     CHECK(panel.dropped() >= 2);
 
-    const auto dispatch = [&](const hal::ControlEvent& e) {
+    const auto dispatch = [&](const hal::ControlEvent& e)
+    {
         if (e.control == C::Shift)
             shift = e.kind == K::Press;
         else if (e.control == C::Pad3 && e.kind == K::Press)
@@ -105,11 +106,13 @@ void releasesLost()
         else if (e.control == C::Pad3 && e.kind == K::Release)
             holds.release(2);
     };
-    app::drainPanel(panel, seen, dispatch, [&](long n) {
-        lost += static_cast<int>(n);
-        holds.cancel();
-        shift = false;
-    });
+    app::drainPanel(panel, seen, dispatch,
+                    [&](long n)
+                    {
+                        lost += static_cast<int>(n);
+                        holds.cancel();
+                        shift = false;
+                    });
     CHECK(lost == panel.dropped() && seen == panel.dropped());
     CHECK(! shift);
     CHECK(holds.due(5000) == -1);
@@ -138,7 +141,8 @@ void shiftLostBeforeBack()
     CHECK(panel.dropped() >= 1);
     app::drainPanel(
         panel, seen,
-        [&](const hal::ControlEvent& e) {
+        [&](const hal::ControlEvent& e)
+        {
             if (! sentBack) // the panel's thread goes on while the app drains
             {
                 panel.send(C::Back, K::Press);

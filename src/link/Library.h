@@ -19,11 +19,11 @@ struct TrackText
     std::uint32_t durationMs = 0;
 };
 
-// The title, the artist and the analysis file of the track `id` (its rekordbox id, as a status gives it). Nothing when the file does not
-// read or has no such track.
+// The title, the artist and the analysis file of the track `id` (its rekordbox id, as a status gives it). Nothing when
+// the file does not read or has no such track.
 std::optional<TrackText> findTrack(std::span<const std::uint8_t> pdb, std::uint32_t id);
 
-// A DeviceSQL string at `at` in `data`, as UTF-8: short ASCII, long ASCII or long UTF-16LE. Empty when it does not read.
-// Cut after about 256 bytes.
+// A DeviceSQL string at `at` in `data`, as UTF-8: short ASCII, long ASCII or long UTF-16LE. Empty when it does not
+// read. Cut after about 256 bytes.
 std::string deviceString(std::span<const std::uint8_t> data, std::size_t at);
 } // namespace prolink

@@ -8,17 +8,20 @@
 namespace
 {
 int failures = 0;
-#define CHECK(x)                                                    \
-    do                                                              \
-    {                                                               \
-        if (! (x))                                                  \
-        {                                                           \
-            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); \
-            ++failures;                                             \
-        }                                                           \
+#define CHECK(x)                                                                                                       \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (! (x))                                                                                                     \
+        {                                                                                                              \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x);                                                   \
+            ++failures;                                                                                                \
+        }                                                                                                              \
     } while (0)
 
-bool near(float a, float b) { return std::fabs(a - b) < 1e-5f; }
+bool near(float a, float b)
+{
+    return std::fabs(a - b) < 1e-5f;
+}
 
 void routing()
 {
@@ -67,7 +70,8 @@ void alignment()
         lined = lined && near(outL[static_cast<std::size_t>(i)], input[static_cast<std::size_t>(i)]);
     CHECK(lined);
     // Off again
-    align.process(take.data() + 5120, take.data() + 5120, outL.data() + 5120, outR.data() + 5120, n - 5120, false, trip);
+    align.process(take.data() + 5120, take.data() + 5120, outL.data() + 5120, outR.data() + 5120, n - 5120, false,
+                  trip);
     CHECK(near(outL[7000], input[7000 + trip]));
     // No step anywhere larger than the tone's own and the crossfade's
     float most = 0;

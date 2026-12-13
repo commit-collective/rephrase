@@ -18,7 +18,10 @@ PanelLink::PanelLink(const base::threads::ThreadMap& map, PanelLinkOptions optio
     staged_.finish();
 }
 
-PanelLink::~PanelLink() { stop(); }
+PanelLink::~PanelLink()
+{
+    stop();
+}
 
 base::Result<void> PanelLink::start(hal::TriggerSink* triggers)
 {
@@ -80,7 +83,7 @@ void PanelLink::wake() noexcept
     if (wakeWrite_ >= 0)
     {
         const char b = 1;
-        (void) ! ::write(wakeWrite_, &b, 1);
+        (void)! ::write(wakeWrite_, &b, 1);
     }
 }
 

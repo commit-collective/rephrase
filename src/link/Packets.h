@@ -54,16 +54,16 @@ enum PlayState : std::uint8_t
 struct Keepalive
 {
     int number = 0;
-    Name name {};
-    Address address {};
-    Mac mac {};
+    Name name{};
+    Address address{};
+    Mac mac{};
     bool mixer = false; // a DJM says 2 at 0x25 and 3 at 0x34
 };
 
 struct Status
 {
     int number = 0;
-    Name name {};
+    Name name{};
     std::uint32_t trackId = 0; // the rekordbox id, 0 for none
     int source = 0, slot = 0;  // the player the track came from, and its slot
     int state = kNoTrack;

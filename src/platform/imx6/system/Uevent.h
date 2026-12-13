@@ -1,5 +1,6 @@
 // Kernel hot-plug events: a NETLINK_KOBJECT_UEVENT socket on the kernel's multicast group (the unit's
-// 3.0.101 has it; there is no udev on the unit). The owner polls handle() and re-lists its devices only when an event for its subsystem arrived.
+// 3.0.101 has it; there is no udev on the unit). The owner polls handle() and re-lists its devices only when an event
+// for its subsystem arrived.
 //
 // A kernel message is "<action>@<devpath>\0KEY=VALUE\0…" (ACTION, DEVPATH, SUBSYSTEM, SEQNUM, then the subsystem's
 // own keys). Messages from udev (group 2, "libudev" magic) and from any sender but the kernel are ignored.
@@ -39,9 +40,9 @@ public:
     UeventListener() noexcept = default;
     ~UeventListener();
     UeventListener(const UeventListener&) = delete;
-    UeventListener& operator= (const UeventListener&) = delete;
+    UeventListener& operator=(const UeventListener&) = delete;
     UeventListener(UeventListener&& o) noexcept;
-    UeventListener& operator= (UeventListener&& o) noexcept;
+    UeventListener& operator=(UeventListener&& o) noexcept;
 
     static base::Result<UeventListener> open();
 

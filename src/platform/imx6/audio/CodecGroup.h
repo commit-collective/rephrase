@@ -1,7 +1,7 @@
-// The unit's internal audio device (freesp16 v2 CodecGroup): the AK4458 TDM16 PCM is the master and paces the period thread with blocking writes; the AK4452,0
-// PHONES playback (S24_LE, best-effort snd_pcm_link to the master) and LINE IN capture (S24_LE, never linked: a
-// linked capture's overrun stops the whole group, seen on a unit) run beside it non-blocking, one 44.1 kHz domain.
-// The capture is kept one period behind, never more than two (snd_pcm_forward).
+// The unit's internal audio device (freesp16 v2 CodecGroup): the AK4458 TDM16 PCM is the master and paces the period
+// thread with blocking writes; the AK4452,0 PHONES playback (S24_LE, best-effort snd_pcm_link to the master) and LINE
+// IN capture (S24_LE, never linked: a linked capture's overrun stops the whole group, seen on a unit) run beside it
+// non-blocking, one 44.1 kHz domain. The capture is kept one period behind, never more than two (snd_pcm_forward).
 //
 // The analog filter's insert loop is the AK4452,1 pair: FILTER SEND playback and FILTER RETURN capture, both
 // non-blocking and unlinked like PHONES and LINE IN (the loop PCM takes its clocks from the AK4452,0 streams).
@@ -15,8 +15,8 @@
 #include "base/os/Thread.h"
 #include "base/threads/ThreadMap.h"
 #include "hal/Audio.h"
-#include "platform/imx6/boards/Sp16Board.h"
 #include "platform/imx6/audio/PlanarBuffers.h"
+#include "platform/imx6/boards/Sp16Board.h"
 
 #include <atomic>
 #include <memory>
@@ -88,12 +88,12 @@ private:
     PlanarBuffers buffers_;
     hal::AudioCallback* callback_ = nullptr;
     base::os::Thread thread_;
-    std::atomic<bool> quit_ {false}, lost_ {false};
-    std::atomic<std::uint64_t> periods_ {0}, xruns_ {0}, auxDrops_ {0}, captureGaps_ {0};
-    std::atomic<std::uint64_t> errors_ {0};
-    std::atomic<int> lastError_ {0};
-    std::atomic<std::uint32_t> loadPermille_ {0};
-    std::atomic<float> mainPeak_ {0}, phonesPeak_ {0}; // since the last watch(), 1 = full scale
+    std::atomic<bool> quit_{false}, lost_{false};
+    std::atomic<std::uint64_t> periods_{0}, xruns_{0}, auxDrops_{0}, captureGaps_{0};
+    std::atomic<std::uint64_t> errors_{0};
+    std::atomic<int> lastError_{0};
+    std::atomic<std::uint32_t> loadPermille_{0};
+    std::atomic<float> mainPeak_{0}, phonesPeak_{0}; // since the last watch(), 1 = full scale
     std::string note_;
 };
 } // namespace platform::imx6

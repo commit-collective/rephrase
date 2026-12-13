@@ -42,7 +42,7 @@ Poller::~Poller()
 
 bool Poller::add(int fd, std::uint32_t mask, std::uint64_t tag) noexcept
 {
-    epoll_event ev {};
+    epoll_event ev{};
     ev.events = toEpoll(mask);
     ev.data.u64 = tag;
     return ::epoll_ctl(handle_, EPOLL_CTL_ADD, fd, &ev) == 0;
@@ -50,7 +50,7 @@ bool Poller::add(int fd, std::uint32_t mask, std::uint64_t tag) noexcept
 
 bool Poller::modify(int fd, std::uint32_t mask, std::uint64_t tag) noexcept
 {
-    epoll_event ev {};
+    epoll_event ev{};
     ev.events = toEpoll(mask);
     ev.data.u64 = tag;
     return ::epoll_ctl(handle_, EPOLL_CTL_MOD, fd, &ev) == 0;
@@ -58,14 +58,14 @@ bool Poller::modify(int fd, std::uint32_t mask, std::uint64_t tag) noexcept
 
 bool Poller::remove(int fd) noexcept
 {
-    epoll_event ev {}; // kernels before 2.6.9 need a non-null pointer
+    epoll_event ev{}; // kernels before 2.6.9 need a non-null pointer
     return ::epoll_ctl(handle_, EPOLL_CTL_DEL, fd, &ev) == 0;
 }
 
 int Poller::wait(std::span<PollReady> ready, std::int64_t timeoutNs) noexcept
 {
     constexpr int kMax = 32;
-    std::array<epoll_event, kMax> events {};
+    std::array<epoll_event, kMax> events{};
     const int max = ready.size() < kMax ? static_cast<int>(ready.size()) : kMax;
     if (max == 0)
         return 0;

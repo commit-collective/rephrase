@@ -66,8 +66,14 @@ base::Result<void> loadDriver(const GlDriver& want)
 
 namespace
 {
-const base::os::DynLib& eglLib() { return *static_cast<base::os::DynLib*>(driver().egl); }
-const base::os::DynLib& glesLib() { return *static_cast<base::os::DynLib*>(driver().gles); }
+const base::os::DynLib& eglLib()
+{
+    return *static_cast<base::os::DynLib*>(driver().egl);
+}
+const base::os::DynLib& glesLib()
+{
+    return *static_cast<base::os::DynLib*>(driver().gles);
+}
 } // namespace
 
 void* eglSymbol(const char* name) noexcept
@@ -80,8 +86,7 @@ void* eglSymbol(const char* name) noexcept
 namespace
 {
 
-template <typename T, typename V>
-T nativeCast(V v) noexcept
+template <typename T, typename V> T nativeCast(V v) noexcept
 {
     if constexpr (std::is_pointer_v<T>)
         return reinterpret_cast<T>(v);
@@ -97,8 +102,8 @@ struct Egl
     X(terminate, eglTerminate, EGLBoolean, (EGLDisplay))                                                               \
     X(bindApi, eglBindAPI, EGLBoolean, (EGLenum))                                                                      \
     X(chooseConfig, eglChooseConfig, EGLBoolean, (EGLDisplay, const EGLint*, EGLConfig*, EGLint, EGLint*))             \
-    X(createWindowSurface, eglCreateWindowSurface, EGLSurface, (EGLDisplay, EGLConfig, EGLNativeWindowType,            \
-                                                                const EGLint*))                                        \
+    X(createWindowSurface, eglCreateWindowSurface, EGLSurface,                                                         \
+      (EGLDisplay, EGLConfig, EGLNativeWindowType, const EGLint*))                                                     \
     X(createContext, eglCreateContext, EGLContext, (EGLDisplay, EGLConfig, EGLContext, const EGLint*))                 \
     X(destroySurface, eglDestroySurface, EGLBoolean, (EGLDisplay, EGLSurface))                                         \
     X(destroyContext, eglDestroyContext, EGLBoolean, (EGLDisplay, EGLContext))                                         \
@@ -160,15 +165,23 @@ public:
         APP_LOG_INFO("display", "EGL %d.%d initialised", static_cast<int>(major), static_cast<int>(minor));
         egl_.bindApi(EGL_OPENGL_ES_API);
         const EGLint rb = target_.rgb565 ? 5 : 8, g = target_.rgb565 ? 6 : 8;
-        const EGLint attribs[] = {EGL_SURFACE_TYPE, EGL_WINDOW_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
-                                  EGL_RED_SIZE,     rb,             EGL_GREEN_SIZE,      g,
-                                  EGL_BLUE_SIZE,    rb,             EGL_NONE};
+        const EGLint attribs[] = {EGL_SURFACE_TYPE,
+                                  EGL_WINDOW_BIT,
+                                  EGL_RENDERABLE_TYPE,
+                                  EGL_OPENGL_ES2_BIT,
+                                  EGL_RED_SIZE,
+                                  rb,
+                                  EGL_GREEN_SIZE,
+                                  g,
+                                  EGL_BLUE_SIZE,
+                                  rb,
+                                  EGL_NONE};
         EGLConfig config = nullptr;
         EGLint count = 0;
         if (! egl_.chooseConfig(display_, attribs, &config, 1, &count) || count < 1)
             return R::failure("No GLES2 configuration on this display", eglError(egl_, "eglChooseConfig"));
-        surface_ = egl_.createWindowSurface(display_, config, nativeCast<EGLNativeWindowType>(target_.nativeWindow),
-                                            nullptr);
+        surface_ =
+            egl_.createWindowSurface(display_, config, nativeCast<EGLNativeWindowType>(target_.nativeWindow), nullptr);
         if (surface_ == EGL_NO_SURFACE)
             return R::failure("Cannot draw on the window with GLES2", eglError(egl_, "eglCreateWindowSurface"));
         const EGLint contextAttribs[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
@@ -193,7 +206,7 @@ public:
     }
 
     hal::RenderBackend backend() const noexcept override { return hal::RenderBackend::Gles2; }
-    hal::Size size() const noexcept override { return target_.size ? target_.size() : hal::Size {}; }
+    hal::Size size() const noexcept override { return target_.size ? target_.size() : hal::Size{}; }
     bool makeCurrent() noexcept override { return egl_.makeCurrent(display_, surface_, surface_, context_) != 0; }
     const hal::Gles2Api* gles() const noexcept override { return &api_; }
     void present(std::span<const hal::Rect>) override { egl_.swapBuffers(display_, surface_); }

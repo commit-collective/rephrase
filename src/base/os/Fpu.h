@@ -15,7 +15,7 @@ public:
     ScopedDenormalsOff() noexcept : previous_(denormalsFlushToZero()) { setDenormalsFlushToZero(true); }
     ~ScopedDenormalsOff() { setDenormalsFlushToZero(previous_); }
     ScopedDenormalsOff(const ScopedDenormalsOff&) = delete;
-    ScopedDenormalsOff& operator= (const ScopedDenormalsOff&) = delete;
+    ScopedDenormalsOff& operator=(const ScopedDenormalsOff&) = delete;
 
 private:
     bool previous_;

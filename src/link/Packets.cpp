@@ -20,11 +20,14 @@ std::uint32_t u32(std::span<const std::uint8_t> p, std::size_t at) noexcept
            static_cast<std::uint32_t>(p[at + 2]) << 8 | p[at + 3];
 }
 
-int u16(std::span<const std::uint8_t> p, std::size_t at) noexcept { return p[at] << 8 | p[at + 1]; }
+int u16(std::span<const std::uint8_t> p, std::size_t at) noexcept
+{
+    return p[at] << 8 | p[at + 1];
+}
 
 Name name(std::span<const std::uint8_t> p, std::size_t at) noexcept
 {
-    Name n {};
+    Name n{};
     for (std::size_t i = 0; i < n.size() - 1 && at + i < p.size(); ++i)
     {
         const auto c = p[at + i];
@@ -35,7 +38,10 @@ Name name(std::span<const std::uint8_t> p, std::size_t at) noexcept
     return n;
 }
 
-int bpm(int field) noexcept { return field == 0xffff ? -1 : field; }
+int bpm(int field) noexcept
+{
+    return field == 0xffff ? -1 : field;
+}
 } // namespace
 
 double Status::tempo() const noexcept
@@ -107,7 +113,7 @@ std::optional<Beat> parseBeat(std::span<const std::uint8_t> p) noexcept
 std::array<std::uint8_t, 0x36> makeKeepalive(std::string_view name, int number, Address address, Mac mac,
                                              int peers) noexcept
 {
-    std::array<std::uint8_t, 0x36> p {};
+    std::array<std::uint8_t, 0x36> p{};
     std::copy(std::begin(kMagic), std::end(kMagic), p.begin());
     p[0x0a] = 0x06;
     std::copy_n(name.begin(), std::min<std::size_t>(name.size(), 20), p.begin() + 0x0c);

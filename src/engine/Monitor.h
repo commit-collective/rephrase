@@ -79,11 +79,11 @@ public:
 
 private:
     static constexpr std::size_t kMask = kMaxDelay - 1;
-    std::array<std::array<float, 2>, kMaxDelay> buffer_ {};
+    std::array<std::array<float, 2>, kMaxDelay> buffer_{};
     std::size_t write_ = 0;
     bool held_ = false; // held back by the delay
     float gain_ = 1;
-    int wait_ = 0;      // frames still silent after the switch to held back
+    int wait_ = 0; // frames still silent after the switch to held back
 };
 
 // What PHONES hears, between the cue and MAIN, set on the touch strip: `share` 1 is the cue alone (the takes in PHONES
@@ -105,7 +105,8 @@ class PhonesMix
 public:
     static constexpr float kStep = 1.0f / 2048;
 
-    void process(float* phonesL, float* phonesR, const float* mainL, const float* mainR, int frames, float share) noexcept
+    void process(float* phonesL, float* phonesR, const float* mainL, const float* mainR, int frames,
+                 float share) noexcept
     {
         const PhonesBlend to = phonesBlend(share);
         if (! started_) // the first period starts where it was left

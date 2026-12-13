@@ -26,7 +26,7 @@ public:
              int adoptFd = -1, std::function<void()> afterStart = {});
     ~CdcStrip() override;
     CdcStrip(const CdcStrip&) = delete;
-    CdcStrip& operator= (const CdcStrip&) = delete;
+    CdcStrip& operator=(const CdcStrip&) = delete;
 
     base::Result<void> start() override;
     void stop() override;
@@ -43,7 +43,7 @@ private:
     StripDecoder decoder_;
     base::rt::SpscQueue<hal::StripEvent, 256> queue_;
     base::os::Thread thread_;
-    std::atomic<bool> quit_ {false};
-    std::atomic<long> frames_ {0}, dropped_ {0};
+    std::atomic<bool> quit_{false};
+    std::atomic<long> frames_{0}, dropped_{0};
 };
 } // namespace platform::imx6::io

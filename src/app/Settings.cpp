@@ -43,7 +43,7 @@ void mergeConfigText(std::string_view text, hal::PlatformSettings& out)
     {
         const auto nl = text.find('\n');
         ConfigLine line = parseConfigLine(text.substr(0, nl));
-        text = nl == std::string_view::npos ? std::string_view {} : text.substr(nl + 1);
+        text = nl == std::string_view::npos ? std::string_view{} : text.substr(nl + 1);
         if (! line.key.empty())
             out.emplace(std::move(line.key), std::string(line.value));
     }
@@ -102,7 +102,7 @@ double getNumber(const hal::PlatformSettings& s, const std::string& key, double 
     double v = fallback;
     const auto* b = it->second.data();
     const auto r = std::from_chars(b, b + it->second.size(), v);
-    return r.ec == std::errc {} ? v : fallback;
+    return r.ec == std::errc{} ? v : fallback;
 }
 
 std::string usage()

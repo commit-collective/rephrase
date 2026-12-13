@@ -26,14 +26,22 @@ const char* eventName(engine::TakeEvent::Kind k) noexcept
     using K = engine::TakeEvent::Kind;
     switch (k)
     {
-    case K::Started: return "started";
-    case K::Finished: return "finished";
-    case K::Cancelled: return "cancelled";
-    case K::Lost: return "lost";
-    case K::Realigned: return "moved back in line";
-    case K::OnAir: return "on air";
-    case K::Refused: return "refused";
-    case K::Transport: return "transport";
+    case K::Started:
+        return "started";
+    case K::Finished:
+        return "finished";
+    case K::Cancelled:
+        return "cancelled";
+    case K::Lost:
+        return "lost";
+    case K::Realigned:
+        return "moved back in line";
+    case K::OnAir:
+        return "on air";
+    case K::Refused:
+        return "refused";
+    case K::Transport:
+        return "transport";
     }
     return "?";
 }
@@ -132,15 +140,22 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     const HomeCommand c = homeCommand(e, {shift_, phonesPage_});
     switch (c.kind)
     {
-    case H::None: break;
+    case H::None:
+        break;
     case H::Shift:
         shift_ = c.value != 0;
         if (! shift_)
             holds_.cancel();
         break;
-    case H::Quit: quit_ = true; break;
-    case H::Zoom: zoom_ = std::clamp(zoom_ - c.value, kZoomMin, kZoomMax); break; // right in, left out
-    case H::Browse: browse_.turn(c.value, takesHeld(), nowMs); break;
+    case H::Quit:
+        quit_ = true;
+        break;
+    case H::Zoom:
+        zoom_ = std::clamp(zoom_ - c.value, kZoomMin, kZoomMax);
+        break; // right in, left out
+    case H::Browse:
+        browse_.turn(c.value, takesHeld(), nowMs);
+        break;
     case H::BrowsePush:
         if (browse_.shown(nowMs)) // acts on what the cursor is on
         {
@@ -152,7 +167,9 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         }
         browse_.wake(takesHeld(), nowMs);
         break;
-    case H::Layout: setLayout(c.value); break;
+    case H::Layout:
+        setLayout(c.value);
+        break;
     case H::Sampling:
     {
         const ModeState s = samplingPress({view_.sampling, view_.inputMonitor}, shift_);
@@ -175,12 +192,18 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         view_.phonesMix = static_cast<float>(phonesMix_) / 127.0f;
         engine_.setPhonesMix(view_.phonesMix);
         break;
-    case H::PhonesPage: phonesPage_ = ! phonesPage_; break;
-    case H::Pad: pad(page_.slotOf(c.value), nowMs); break;
+    case H::PhonesPage:
+        phonesPage_ = ! phonesPage_;
+        break;
+    case H::Pad:
+        pad(page_.slotOf(c.value), nowMs);
+        break;
     case H::PadUp:
         holds_.release(page_.slotOf(c.value));
         break;
-    case H::Knob: turn(c.knob, c.value); break;
+    case H::Knob:
+        turn(c.knob, c.value);
+        break;
     }
 }
 
@@ -196,7 +219,8 @@ void Home::pad(int slot, double nowMs)
     const PadAct act = padAct(take, view_.sampling, shift_, phonesPage_);
     switch (act)
     {
-    case PadAct::Nothing: return;
+    case PadAct::Nothing:
+        return;
     case PadAct::HoldToDelete: // deleted once held for a second (frame)
     {
         holds_.press(slot, nowMs);
@@ -205,8 +229,12 @@ void Home::pad(int slot, double nowMs)
         notify(text);
         return;
     }
-    case PadAct::Phones: c.kind = C::Phones; break;
-    case PadAct::CancelAgain: c.kind = C::Cancel; break;
+    case PadAct::Phones:
+        c.kind = C::Phones;
+        break;
+    case PadAct::CancelAgain:
+        c.kind = C::Cancel;
+        break;
     case PadAct::Again: // the take plays on until the new one is whole
         c.buffer = frames_.free(slot, take, 2 * static_cast<std::size_t>(engine_.takeCapacity()));
         if (c.buffer == nullptr)
@@ -230,8 +258,12 @@ void Home::pad(int slot, double nowMs)
         c.kind = act == PadAct::Retro ? C::Retro : C::Arm;
         c.capacity = engine_.takeCapacity();
         break;
-    case PadAct::Main: c.kind = C::Main; break;
-    case PadAct::Cancel: c.kind = C::Cancel; break;
+    case PadAct::Main:
+        c.kind = C::Main;
+        break;
+    case PadAct::Cancel:
+        c.kind = C::Cancel;
+        break;
     }
     if (! engine_.send(c))
         notify("TOO MANY PRESSES AT ONCE");
@@ -258,7 +290,8 @@ void Home::edit(const ParamEdit& e)
     if (e.target != kNextTakes)
     {
         const int slot = e.target;
-        if (slot < 0 || slot >= engine::kTakes || t.cells[static_cast<std::size_t>(slot)].state != gui::home::TakeCell::State::Playing)
+        if (slot < 0 || slot >= engine::kTakes ||
+            t.cells[static_cast<std::size_t>(slot)].state != gui::home::TakeCell::State::Playing)
             return;
         ParamContext ctx = context();
         ctx.beats = t.cells[static_cast<std::size_t>(slot)].beats;
@@ -283,9 +316,14 @@ void Home::edit(const ParamEdit& e)
             t.lengthBeats = v;
         break;
     }
-    case ParamId::Grid: t.gridBeats = editParam(e, t.gridBeats, startGrid_, ctx); break;
-    case ParamId::Offset: t.offsetMs = editParam(e, t.offsetMs, startOffsetMs_, ctx); break;
-    default: return;
+    case ParamId::Grid:
+        t.gridBeats = editParam(e, t.gridBeats, startGrid_, ctx);
+        break;
+    case ParamId::Offset:
+        t.offsetMs = editParam(e, t.offsetMs, startOffsetMs_, ctx);
+        break;
+    default:
+        return;
     }
     sendSettings();
 }
@@ -327,11 +365,20 @@ void Home::fillEncoders()
         int value = 0;
         switch (id)
         {
-        case ParamId::Input: value = picked_; break;
-        case ParamId::Length: value = t.learnLength ? 0 : t.lengthBeats; break; // LOOP when the deck's loop sets it
-        case ParamId::Grid: value = t.gridBeats; break;
-        case ParamId::Offset: value = t.offsetMs; break;
-        default: continue;
+        case ParamId::Input:
+            value = picked_;
+            break;
+        case ParamId::Length:
+            value = t.learnLength ? 0 : t.lengthBeats;
+            break; // LOOP when the deck's loop sets it
+        case ParamId::Grid:
+            value = t.gridBeats;
+            break;
+        case ParamId::Offset:
+            value = t.offsetMs;
+            break;
+        default:
+            continue;
         }
         e[static_cast<std::size_t>(knob - 1)] = encoderView(id, value, ctx);
     }
@@ -360,7 +407,8 @@ void Home::sendSettings()
 // The input deck's beats, where takes are cut, and the master's, where they play.
 void Home::sendGrid()
 {
-    const auto send = [this](engine::TakeCommand::Kind kind, const Beats& b, Sent& sent) {
+    const auto send = [this](engine::TakeCommand::Kind kind, const Beats& b, Sent& sent)
+    {
         if (sent.once && b == sent.beats)
             return;
         engine::TakeCommand c;
@@ -384,7 +432,7 @@ void Home::sendGrid()
 // MASTER, then the players on the link by number. A picked player that left stays in the list until another is picked.
 BrowseCursor::Takes Home::takesHeld() const noexcept
 {
-    BrowseCursor::Takes held {};
+    BrowseCursor::Takes held{};
     for (std::size_t i = 0; i < held.size(); ++i)
         held[i] = view_.takes.cells[i].state != gui::home::TakeCell::State::Empty;
     return held;
@@ -430,13 +478,27 @@ void Home::readLink(double nowMs)
     using LP = prolink::LinkState::Phase;
     switch (s.state.phase)
     {
-    case LP::Off: v.phase = Phase::Off; break;
-    case LP::NoNetwork: v.phase = Phase::NoNetwork; break;
-    case LP::NoCable: v.phase = Phase::NoCable; break;
-    case LP::Addressing: v.phase = Phase::Addressing; break;
-    case LP::Listening: v.phase = Phase::Listening; break;
-    case LP::On: v.phase = Phase::On; break;
-    case LP::NoNumber: v.phase = Phase::NoNumber; break;
+    case LP::Off:
+        v.phase = Phase::Off;
+        break;
+    case LP::NoNetwork:
+        v.phase = Phase::NoNetwork;
+        break;
+    case LP::NoCable:
+        v.phase = Phase::NoCable;
+        break;
+    case LP::Addressing:
+        v.phase = Phase::Addressing;
+        break;
+    case LP::Listening:
+        v.phase = Phase::Listening;
+        break;
+    case LP::On:
+        v.phase = Phase::On;
+        break;
+    case LP::NoNumber:
+        v.phase = Phase::NoNumber;
+        break;
     }
     v.number = s.state.number;
     v.address = s.state.address;
@@ -507,7 +569,7 @@ void Home::readLink(double nowMs)
         inputDeck_ = v.followed;
     }
     // The decks' tracks' waveforms, read from the drives they are on
-    std::array<prolink::TrackKey, prolink::Titles::kWaves> keys {};
+    std::array<prolink::TrackKey, prolink::Titles::kWaves> keys{};
     for (int n = 1; n <= 4; ++n)
     {
         const auto& d = s.link.players[static_cast<std::size_t>(n)];
@@ -518,7 +580,7 @@ void Home::readLink(double nowMs)
             keys[static_cast<std::size_t>(n - 1)] = {source.address, d.trackSlot, d.trackId};
     }
     auto& titles = link_->titles();
-    titles.wantWaves(base::os::Ipv4 {s.state.address}, keys);
+    titles.wantWaves(base::os::Ipv4{s.state.address}, keys);
     for (int n = 1; n <= 4; ++n) // the lanes of layout B
     {
         const auto& d = s.link.players[static_cast<std::size_t>(n)];
@@ -609,7 +671,7 @@ void Home::event(const engine::TakeEvent& e)
         notify(std::string("NO RETRO TAKE: ") + kWhy[why]);
         APP_LOG_INFO("takes", "TAKE %d refused: %s", pad, kWhy[why]);
     }
-        break;
+    break;
     case K::Realigned:
         APP_LOG_INFO("takes", "TAKE %d %s by %+.1f ms", pad, eventName(e.kind), e.value * 1000.0 / engine_.rate());
         break;
@@ -622,7 +684,7 @@ void Home::event(const engine::TakeEvent& e)
         const auto& link = view_.link;
         if (e.slot >= 0 && e.slot < engine::kTakes)
             sources_[static_cast<std::size_t>(e.slot)] = {
-                link.titleState == gui::home::LinkView::Title::Found ? link.title : std::string {}, link.tempo,
+                link.titleState == gui::home::LinkView::Title::Found ? link.title : std::string{}, link.tempo,
                 link.followed, link.trackSource, link.trackId};
         APP_LOG_INFO("takes", "TAKE %d %s (%.0f)", pad, eventName(e.kind), e.value);
         break;
@@ -656,14 +718,15 @@ void Home::touch(int x, int y)
         resetKnob(knob);
     else if (gui::home::inMeterAt(view_.layout, x, y))
         setInputMonitor(! view_.inputMonitor);
-    else if (const int pad = gui::home::takeAt(view_.layout, view_.timeline, view_.sampling, x, y); page_.slotOf(pad) >= 0)
+    else if (const int pad = gui::home::takeAt(view_.layout, view_.timeline, view_.sampling, x, y);
+             page_.slotOf(pad) >= 0)
         view_.takes.selected = page_.slotOf(pad); // selected only: nothing is cued or switched
     else if (const int deck = gui::home::deckAt(view_.layout, view_.timeline, x, y); deck != 0)
         setInput(deck);
 }
 
-// A tap on a knob's label or value puts it back. SAMPLING: MASTER, the deck's loop, and GRID and OFFSET as they started.
-// Performing: the selected take's knob as a take starts.
+// A tap on a knob's label or value puts it back. SAMPLING: MASTER, the deck's loop, and GRID and OFFSET as they
+// started. Performing: the selected take's knob as a take starts.
 void Home::resetKnob(int knob)
 {
     const ParamId id = knobParam(view_.sampling ? kSamplingKnobs : kTakeKnobs, knob);
@@ -771,7 +834,8 @@ void Home::readTakes(double nowMs)
         c.roundStart = in.roundStart;
         c.tempoScale = in.tempoScale;
         c.positionShare = in.positionShare;
-        if (! c.notice.empty() && (nowMs >= noticeUntilMs_[static_cast<std::size_t>(i)] || in.state != engine::TakeState::Empty))
+        if (! c.notice.empty() &&
+            (nowMs >= noticeUntilMs_[static_cast<std::size_t>(i)] || in.state != engine::TakeState::Empty))
             c.notice.clear();
         c.waitBeats = in.waitBeats;
         c.launchBeats = in.launchBeats;
@@ -854,7 +918,7 @@ void Home::readTitle()
             key = {source.address, p.trackSlot, p.trackId};
     }
     auto& titles = link_->titles();
-    titles.want(base::os::Ipv4 {s.state.address}, key);
+    titles.want(base::os::Ipv4{s.state.address}, key);
     const auto a = titles.answer();
     v.title.clear();
     v.artist.clear();
@@ -863,14 +927,19 @@ void Home::readTitle()
         return;
     switch (a.state)
     {
-    case prolink::TitleAnswer::State::None: break;
-    case prolink::TitleAnswer::State::Reading: v.titleState = T::Reading; break;
+    case prolink::TitleAnswer::State::None:
+        break;
+    case prolink::TitleAnswer::State::Reading:
+        v.titleState = T::Reading;
+        break;
     case prolink::TitleAnswer::State::Found:
         v.titleState = T::Found;
         v.title = a.text.title;
         v.artist = a.text.artist;
         break;
-    case prolink::TitleAnswer::State::Failed: v.titleState = T::Failed; break;
+    case prolink::TitleAnswer::State::Failed:
+        v.titleState = T::Failed;
+        break;
     }
 }
 
@@ -896,18 +965,29 @@ void Home::lamps(surface::LampFrame& f) const
         }
         switch (gui::home::padLook(c))
         {
-        case L::Empty: break;
-        case L::Armed: lamp = {M::BlinkSlow, lc::red}; break;
-        case L::Recording: lamp = {M::On, lc::red}; break;
-        case L::Stopped: lamp = {M::Dim, c.inPhones ? kCue : lc::white}; break;
+        case L::Empty:
+            break;
+        case L::Armed:
+            lamp = {M::BlinkSlow, lc::red};
+            break;
+        case L::Recording:
+            lamp = {M::On, lc::red};
+            break;
+        case L::Stopped:
+            lamp = {M::Dim, c.inPhones ? kCue : lc::white};
+            break;
         case L::Starting:
-        case L::Stopping: lamp = {M::BlinkFast, lc::green}; break;
-        case L::Playing: lamp = {M::On, lc::green}; break;
+        case L::Stopping:
+            lamp = {M::BlinkFast, lc::green};
+            break;
+        case L::Playing:
+            lamp = {M::On, lc::green};
+            break;
         }
     }
     using T = gui::home::TransportView::State;
     const auto t = view_.transport.state;
-    f[hal::Control::Play] = {t == T::Playing   ? M::On
+    f[hal::Control::Play] = {t == T::Playing    ? M::On
                              : t == T::Starting ? M::BlinkFast
                              : t == T::Paused   ? M::BlinkSlow
                                                 : M::Off,
@@ -995,7 +1075,8 @@ void Home::frame(double nowMs)
     const float fallDb = dtS * 20.0f * 1000.0f / static_cast<float>(tk::motionMeterReleaseMs);
     for (int ch = 0; ch < 4; ++ch) // IN left and right, then OUT
     {
-        auto& level = ch < 2 ? view_.lineInLevel[static_cast<std::size_t>(ch)] : view_.mainLevel[static_cast<std::size_t>(ch - 2)];
+        auto& level = ch < 2 ? view_.lineInLevel[static_cast<std::size_t>(ch)]
+                             : view_.mainLevel[static_cast<std::size_t>(ch - 2)];
         const float now = toDb(ch < 2 ? engine_.takeLineInPeak(ch) : engine_.takeMainPeak(ch - 2));
         level.db = std::max(now, level.db - fallDb);
         if (level.db < -90.0f)

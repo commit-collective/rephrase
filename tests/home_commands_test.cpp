@@ -60,7 +60,7 @@ void pads()
 {
     using app::PadAct;
     using S = engine::TakeState;
-    engine::TakeInfo t; // as the snapshot shows it
+    engine::TakeInfo t;                                            // as the snapshot shows it
     CHECK(app::padAct(t, false, false, false) == PadAct::Nothing); // performing: an empty pad does nothing
     CHECK(app::padAct(t, true, false, false) == PadAct::Record);
     CHECK(app::padAct(t, false, true, false) == PadAct::Retro);

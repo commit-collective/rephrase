@@ -43,9 +43,12 @@ UeventListener::~UeventListener()
         ::close(handle_);
 }
 
-UeventListener::UeventListener(UeventListener&& o) noexcept : handle_(o.handle_) { o.handle_ = -1; }
+UeventListener::UeventListener(UeventListener&& o) noexcept : handle_(o.handle_)
+{
+    o.handle_ = -1;
+}
 
-UeventListener& UeventListener::operator= (UeventListener&& o) noexcept
+UeventListener& UeventListener::operator=(UeventListener&& o) noexcept
 {
     if (this != &o)
     {
@@ -62,10 +65,10 @@ base::Result<UeventListener> UeventListener::open()
     const int fd = ::socket(AF_NETLINK, SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK, NETLINK_KOBJECT_UEVENT);
     if (fd < 0)
         return base::Result<UeventListener>::failure("Hot-plug events are not available", std::strerror(errno));
-    sockaddr_nl addr {};
+    sockaddr_nl addr{};
     addr.nl_family = AF_NETLINK;
     addr.nl_groups = 1; // the kernel's group (udev re-broadcasts on 2)
-    sockaddr local {};
+    sockaddr local{};
     std::memcpy(&local, &addr, sizeof addr < sizeof local ? sizeof addr : sizeof local);
     if (::bind(fd, &local, sizeof addr) != 0)
     {
@@ -83,9 +86,9 @@ std::optional<Uevent> UeventListener::next()
     char buffer[8192];
     for (;;)
     {
-        sockaddr_nl from {};
-        iovec iov {buffer, sizeof buffer};
-        msghdr msg {};
+        sockaddr_nl from{};
+        iovec iov{buffer, sizeof buffer};
+        msghdr msg{};
         msg.msg_name = &from;
         msg.msg_namelen = sizeof from;
         msg.msg_iov = &iov;

@@ -2,7 +2,8 @@
 //
 //   1. the settings (command line, <PREFIX>_<KEY> variables, <data>/<name>.conf) and the platform (hal::createPlatform:
 //      the SP-16's i.MX6 board)
-//   2. the engine on the codecs (LINE IN kept and measured, the takes out), the panel, the strip, MIDI, Pro DJ Link, the display
+//   2. the engine on the codecs (LINE IN kept and measured, the takes out), the panel, the strip, MIDI, Pro DJ Link,
+//   the display
 //   3. every frame: control and strip events → the home screen, its model → the screen's DrawList → the renderer
 //      (GLES2, or the software fallback), the lamps
 //   4. quit on SHIFT + BACK or SIGTERM / SIGINT (the boot menu stops apps that way): exit code 0
@@ -49,7 +50,10 @@ namespace app
 {
 namespace
 {
-double nowMs() noexcept { return static_cast<double>(base::os::monotonicNs()) / 1e6; }
+double nowMs() noexcept
+{
+    return static_cast<double>(base::os::monotonicNs()) / 1e6;
+}
 
 base::LogLevel levelFrom(const std::string& name)
 {
@@ -135,7 +139,7 @@ int run(hal::PlatformSettings settings)
     auto& platform = *created.value();
     settings["unit"] = std::string(platform.board().id); // the unit's own fallbacks (app/SettingsList.h)
     const auto paths = platform.storage().paths();
-    const std::string settingsFile = paths.data.empty() ? std::string {} : paths.data + "/" APP_NAME ".conf";
+    const std::string settingsFile = paths.data.empty() ? std::string{} : paths.data + "/" APP_NAME ".conf";
     if (! settingsFile.empty())
         if (auto r = mergeConfigFile(settingsFile, settings); ! r)
             APP_LOG_WARN("app", "settings file %s: %s", settingsFile.c_str(), r.error().message.c_str());
@@ -156,10 +160,10 @@ int run(hal::PlatformSettings settings)
         const auto nl = text.find('\n');
         const auto line = text.substr(0, nl);
         APP_LOG_INFO("tuning", "%.*s", static_cast<int>(line.size()), line.data());
-        text = nl == std::string_view::npos ? std::string_view {} : text.substr(nl + 1);
+        text = nl == std::string_view::npos ? std::string_view{} : text.substr(nl + 1);
     }
 
-    (void) base::threads::adopt(map, base::threads::Role::Ui, "app-main");
+    (void)base::threads::adopt(map, base::threads::Role::Ui, "app-main");
 
     // 2. The parts.
     engine::Engine engine;
@@ -191,7 +195,7 @@ int run(hal::PlatformSettings settings)
             }
             engine.setLineIn(left, right);
             const auto outputs = opened.value()->outputs();
-            std::array<int, 4> out {-1, -1, -1, -1};
+            std::array<int, 4> out{-1, -1, -1, -1};
             static constexpr const char* kOut[] = {"MAIN L", "MAIN R", "PHONES L", "PHONES R"};
             for (std::size_t i = 0; i < outputs.size(); ++i)
                 for (std::size_t k = 0; k < out.size(); ++k)
@@ -256,7 +260,7 @@ int run(hal::PlatformSettings settings)
         if (file == "off")
             file.clear();
         else if (file.find('/') == std::string::npos) // a name alone: in the data folder
-            file = paths.data.empty() ? std::string {} : paths.data + "/" + file;
+            file = paths.data.empty() ? std::string{} : paths.data + "/" + file;
         if (std::FILE* f = file.empty() ? nullptr : std::fopen(file.c_str(), "r"))
         {
             std::string text;
@@ -303,17 +307,16 @@ int run(hal::PlatformSettings settings)
     homeSettings.offsetMs = static_cast<int>(std::lround(getNumber(settings, "take_offset_ms", 0)));
     homeSettings.timelineBackBars = std::atoi(settingOf(settings, "timeline_back").c_str());
     // The mode, its layouts and the input monitor: as last left, kept in the config folder, else from the settings
-    const std::string layoutFile = paths.config.empty() ? std::string {} : paths.config + "/layout.conf";
+    const std::string layoutFile = paths.config.empty() ? std::string{} : paths.config + "/layout.conf";
     {
         hal::PlatformSettings kept;
         if (! layoutFile.empty())
-            (void) mergeConfigFile(layoutFile, kept);
+            (void)mergeConfigFile(layoutFile, kept);
         homeSettings.inputMonitor = get(kept, "input_monitor", get(settings, "input_monitor", "0")) == "1";
         homeSettings.sampling = get(kept, "sampling", "0") == "1";
-        homeSettings.layouts = app::keptLayouts(app::layoutIndex(get(kept, "layout_sampling", "")),
-                                                app::layoutIndex(get(kept, "layout_performing", "")),
-                                                app::layoutIndex(get(kept, "home_layout", get(settings, "home_layout", ""))),
-                                                homeSettings.sampling);
+        homeSettings.layouts = app::keptLayouts(
+            app::layoutIndex(get(kept, "layout_sampling", "")), app::layoutIndex(get(kept, "layout_performing", "")),
+            app::layoutIndex(get(kept, "home_layout", get(settings, "home_layout", ""))), homeSettings.sampling);
     }
     homeSettings.takeName = settingOf(settings, "take_name");
     homeSettings.pitchRange = std::atoi(settingOf(settings, "pitch_range").c_str());
@@ -339,7 +342,8 @@ int run(hal::PlatformSettings settings)
     FileWriter files(map);
     SettingsPage settingsPage(settings,
                               stick && ! stick->empty()
-                                  ? *stick + "/" + (appId && ! appId->empty() ? *appId : std::string {APP_NAME}) + ".conf"
+                                  ? *stick + "/" + (appId && ! appId->empty() ? *appId : std::string{APP_NAME}) +
+                                        ".conf"
                                   : settingsFile,
                               files);
     gui::settings::SettingsScreen settingsScreen;
@@ -377,7 +381,7 @@ int run(hal::PlatformSettings settings)
     const bool logSystem = settingOf(settings, "log_file") == "1";
     ThreadMeter threadMeter;
     if (logSystem)
-        (void) threadMeter.read(start);
+        (void)threadMeter.read(start);
     double lastMeter = start, lastSystemLog = start, lastAudioLog = start, lastXrunAt = -1e12;
     std::uint64_t xrunsSeen = 0;
     float minuteDspPeak = 0, ramPeakMb = 0;
@@ -390,7 +394,8 @@ int run(hal::PlatformSettings settings)
         if (auto* panel = platform.panel())
             drainPanel(
                 *panel, panelDropped,
-                [&](const hal::ControlEvent& e) {
+                [&](const hal::ControlEvent& e)
+                {
                     APP_LOG_DEBUG("input", "%s %s %d", hal::kindName(e.kind).data(), hal::nameOf(e.control).data(),
                                   e.value);
                     if (e.control == hal::Control::Power && e.kind == hal::ControlEvent::Kind::Press)
@@ -402,7 +407,8 @@ int run(hal::PlatformSettings settings)
                     if (! settingsPage.control(e, now))
                         home.control(e, now);
                 },
-                [&](long lost) {
+                [&](long lost)
+                {
                     APP_LOG_WARN("input", "%ld panel events lost", lost);
                     settingsPage.inputLost();
                     home.inputLost();
@@ -458,7 +464,8 @@ int run(hal::PlatformSettings settings)
             {
                 if (const auto failed = settingsPage.flush(); ! failed.empty())
                     return base::Result<void>::failure("Settings not saved", failed);
-                platform.storage().syncAll(); // the app keeps nothing but the log, the settings and the touch calibration
+                platform.storage()
+                    .syncAll(); // the app keeps nothing but the log, the settings and the touch calibration
                 return {};
             };
             if (const auto r = standby.prepare(persist); r)
@@ -471,14 +478,15 @@ int run(hal::PlatformSettings settings)
         }
 
         home.frame(now);
-        if (! gui.frame([&](gui::DrawList& dl)
-                        {
-                            const gui::UiContext ctx {gui::theme::palette(), gui.measure(), now, focus};
-                            if (settingsPage.isOpen())
-                                settingsScreen.build(dl, settingsPage.view(), ctx);
-                            else
-                                screen.build(dl, home.view(), ctx);
-                        }))
+        if (! gui.frame(
+                [&](gui::DrawList& dl)
+                {
+                    const gui::UiContext ctx{gui::theme::palette(), gui.measure(), now, focus};
+                    if (settingsPage.isOpen())
+                        settingsScreen.build(dl, settingsPage.view(), ctx);
+                    else
+                        screen.build(dl, home.view(), ctx);
+                }))
         {
             APP_LOG_ERROR("app", "FATAL the display surface is gone");
             break;
@@ -495,7 +503,7 @@ int run(hal::PlatformSettings settings)
 
         if (++frames == 1 || frames == 60)
         {
-            const auto st = audio ? audio->stats() : hal::AudioStats {};
+            const auto st = audio ? audio->stats() : hal::AudioStats{};
             APP_LOG_INFO("app", "FRAME %ld ok (%.0f ms after start); audio periods=%llu xruns=%llu errors=%llu", frames,
                          nowMs() - start, static_cast<unsigned long long>(st.periods),
                          static_cast<unsigned long long>(st.xruns), static_cast<unsigned long long>(st.errors));
@@ -503,7 +511,8 @@ int run(hal::PlatformSettings settings)
         if (audio && audio->lost() && ! audioLostLogged)
         {
             const auto st = audio->stats();
-            APP_LOG_ERROR("audio", "AUDIO lost after %llu periods: %s (xruns=%llu errors=%llu); no sound until a restart",
+            APP_LOG_ERROR("audio",
+                          "AUDIO lost after %llu periods: %s (xruns=%llu errors=%llu); no sound until a restart",
                           static_cast<unsigned long long>(st.periods),
                           st.lastError != 0 ? std::strerror(-st.lastError) : "no error code",
                           static_cast<unsigned long long>(st.xruns), static_cast<unsigned long long>(st.errors));
@@ -520,7 +529,7 @@ int run(hal::PlatformSettings settings)
         {
             const auto r = meter.read();
             const auto load = engine.takeMeterLoad();
-            const auto st = audio ? audio->stats() : hal::AudioStats {};
+            const auto st = audio ? audio->stats() : hal::AudioStats{};
             if (st.xruns != xrunsSeen)
                 lastXrunAt = now;
             xrunsSeen = st.xruns;
@@ -568,15 +577,14 @@ int run(hal::PlatformSettings settings)
         }
         if (statMs > 0 && now - lastStat >= statMs)
         {
-            const auto st = audio ? audio->stats() : hal::AudioStats {};
+            const auto st = audio ? audio->stats() : hal::AudioStats{};
             APP_LOG_INFO("app",
                          "STAT fps=%.0f dsp=%.1f%% dsp_max=%.1f%% midi_in=%d midi_out=%d | audio periods=%llu "
                          "xruns=%llu errors=%llu last_error=%s aux_drops=%llu capture_gaps=%llu%s",
                          static_cast<double>(fps), static_cast<double>(engine.loadAverage() * 100),
-                         static_cast<double>(engine.takeLoadMax() * 100),
-                         midi ? midi->inputCount() : 0, midi ? midi->outputCount() : 0,
-                         static_cast<unsigned long long>(st.periods), static_cast<unsigned long long>(st.xruns),
-                         static_cast<unsigned long long>(st.errors),
+                         static_cast<double>(engine.takeLoadMax() * 100), midi ? midi->inputCount() : 0,
+                         midi ? midi->outputCount() : 0, static_cast<unsigned long long>(st.periods),
+                         static_cast<unsigned long long>(st.xruns), static_cast<unsigned long long>(st.errors),
                          st.lastError != 0 ? std::strerror(-st.lastError) : "none",
                          static_cast<unsigned long long>(st.auxDrops), static_cast<unsigned long long>(st.captureGaps),
                          audio && audio->lost() ? " LOST" : "");
@@ -603,9 +611,11 @@ int run(hal::PlatformSettings settings)
     if (powerOff)
         platform.power().muteOutputs(true); // silent before anything stops: no click when the power goes
     APP_LOG_INFO("app", "STOP after %.1f s, %ld frames (%s)", (nowMs() - start) / 1000.0, frames,
-                 powerOff ? "standby" : signal != 0 ? "signal" : "quit");
+                 powerOff      ? "standby"
+                 : signal != 0 ? "signal"
+                               : "quit");
     if (auto* panel = platform.panel())
-        surface::apply(surface::LampFrame {}, nowMs(), surface::LampBrightness::Normal, *panel);
+        surface::apply(surface::LampFrame{}, nowMs(), surface::LampBrightness::Normal, *panel);
     if (audio)
         audio->stop();
     if (link)

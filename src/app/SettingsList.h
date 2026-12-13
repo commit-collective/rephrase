@@ -5,10 +5,10 @@
 #pragma once
 
 #include <map>
-#include <utility>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace app
@@ -25,15 +25,15 @@ struct SettingDef
     const char* label;
     const char* description;
     Kind kind;
-    const char* fallback;       // the value when the file has none
-    bool atStart = false;       // taken at the next start, not at once
-    std::vector<std::string> choices {};
-    std::vector<std::string> names {};
+    const char* fallback; // the value when the file has none
+    bool atStart = false; // taken at the next start, not at once
+    std::vector<std::string> choices{};
+    std::vector<std::string> names{};
     int min = 0, max = 0;
-    const char* unit = "";      // after a number
-    bool onPage = true;         // on the settings page. A state the app keeps itself is only in the file
+    const char* unit = ""; // after a number
+    bool onPage = true;    // on the settings page. A state the app keeps itself is only in the file
     // Another fallback on some units: the unit's id ("djs1000", "sp16") and its value
-    std::vector<std::pair<std::string, std::string>> unitFallbacks {};
+    std::vector<std::pair<std::string, std::string>> unitFallbacks{};
 };
 
 // The setting's value when the file has none, on the unit `unit` (the `unit` setting)

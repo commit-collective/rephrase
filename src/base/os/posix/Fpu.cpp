@@ -12,9 +12,18 @@ unsigned readFpscr() noexcept
     __asm__ volatile("vmrs %0, fpscr" : "=r"(v));
     return v;
 }
-void writeFpscr(unsigned v) noexcept { __asm__ volatile("vmsr fpscr, %0" : : "r"(v)); }
+void writeFpscr(unsigned v) noexcept
+{
+    __asm__ volatile("vmsr fpscr, %0" : : "r"(v));
+}
 constexpr unsigned kFz = (1u << 24) | (1u << 25); // FZ, DN
 } // namespace
-void setDenormalsFlushToZero(bool on) noexcept { writeFpscr(on ? (readFpscr() | kFz) : (readFpscr() & ~kFz)); }
-bool denormalsFlushToZero() noexcept { return (readFpscr() & kFz) != 0; }
+void setDenormalsFlushToZero(bool on) noexcept
+{
+    writeFpscr(on ? (readFpscr() | kFz) : (readFpscr() & ~kFz));
+}
+bool denormalsFlushToZero() noexcept
+{
+    return (readFpscr() & kFz) != 0;
+}
 } // namespace base::os

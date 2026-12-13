@@ -6,7 +6,6 @@
 
 #include "engine/Scheduler.h"
 
-
 namespace app
 {
 inline constexpr int kPadsPerPage = 16;

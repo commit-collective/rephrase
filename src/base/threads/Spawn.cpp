@@ -20,7 +20,8 @@ os::ThreadSpec specFor(const ThreadMap& map, Role role, std::string name)
 Result<os::Thread> spawn(const ThreadMap& map, Role role, std::function<void()> body, std::string name,
                          std::function<void(const os::Applied&)> onApplied)
 {
-    auto wrapped = [role, body = std::move(body)]() {
+    auto wrapped = [role, body = std::move(body)]()
+    {
         if (runsDsp(role))
             os::setDenormalsFlushToZero(true);
         body();

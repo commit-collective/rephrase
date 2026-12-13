@@ -14,9 +14,9 @@ public:
     DynLib() noexcept = default;
     ~DynLib();
     DynLib(const DynLib&) = delete;
-    DynLib& operator= (const DynLib&) = delete;
+    DynLib& operator=(const DynLib&) = delete;
     DynLib(DynLib&& o) noexcept;
-    DynLib& operator= (DynLib&& o) noexcept;
+    DynLib& operator=(DynLib&& o) noexcept;
 
     // `path` may be a file name searched the system's way ("libEGL.so") or a path. `stayLoaded`: close() and the
     // destructor drop the handle but never unmap the library (for libraries whose global state must outlive us).
@@ -25,11 +25,7 @@ public:
 
     bool loaded() const noexcept { return handle_ != nullptr; }
     void* symbol(const char* name) const noexcept;
-    template <typename Fn>
-    Fn function(const char* name) const noexcept
-    {
-        return reinterpret_cast<Fn>(symbol(name));
-    }
+    template <typename Fn> Fn function(const char* name) const noexcept { return reinterpret_cast<Fn>(symbol(name)); }
     // Unloads now (normally only at exit).
     void close() noexcept;
 

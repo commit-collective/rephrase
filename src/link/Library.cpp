@@ -13,9 +13,18 @@ constexpr std::size_t kLongest = 256;              // bytes of a name kept: a br
 
 using Bytes = std::span<const std::uint8_t>;
 
-bool has(Bytes d, std::size_t at, std::size_t n) noexcept { return at <= d.size() && n <= d.size() - at; }
-std::uint32_t u8(Bytes d, std::size_t at) noexcept { return has(d, at, 1) ? d[at] : 0; }
-std::uint32_t u16(Bytes d, std::size_t at) noexcept { return has(d, at, 2) ? d[at] | d[at + 1] << 8 : 0; }
+bool has(Bytes d, std::size_t at, std::size_t n) noexcept
+{
+    return at <= d.size() && n <= d.size() - at;
+}
+std::uint32_t u8(Bytes d, std::size_t at) noexcept
+{
+    return has(d, at, 1) ? d[at] : 0;
+}
+std::uint32_t u16(Bytes d, std::size_t at) noexcept
+{
+    return has(d, at, 2) ? d[at] | d[at + 1] << 8 : 0;
+}
 std::uint32_t u32(Bytes d, std::size_t at) noexcept
 {
     return has(d, at, 4) ? static_cast<std::uint32_t>(d[at] | d[at + 1] << 8 | d[at + 2] << 16) |
@@ -48,8 +57,7 @@ void appendUtf8(std::string& out, char32_t c)
 }
 
 // Calls row(page, start) for each row present in the table of `type`, until it returns true.
-template <typename Row>
-void eachRow(Bytes pdb, std::uint32_t type, Row row)
+template <typename Row> void eachRow(Bytes pdb, std::uint32_t type, Row row)
 {
     const std::size_t size = u32(pdb, 4), tables = u32(pdb, 8);
     if (size < 0x100 || size > 0x10000 || tables > 64)
@@ -145,24 +153,28 @@ std::optional<TrackText> findTrack(Bytes pdb, std::uint32_t id)
 {
     std::optional<TrackText> track;
     std::uint32_t artist = 0;
-    eachRow(pdb, kTracks, [&](Bytes page, std::size_t start) {
-        if (! has(page, start, 0x5e + 2 * 21) || u32(page, start + 0x48) != id)
-            return false;
-        track.emplace();
-        track->title = deviceString(page, start + u16(page, start + 0x5e + 2 * kTitle));
-        track->analysis = deviceString(page, start + u16(page, start + 0x5e + 2 * kAnalysis));
-        track->durationMs = u16(page, start + 0x54) * 1000;
-        artist = u32(page, start + 0x44);
-        return true;
-    });
+    eachRow(pdb, kTracks,
+            [&](Bytes page, std::size_t start)
+            {
+                if (! has(page, start, 0x5e + 2 * 21) || u32(page, start + 0x48) != id)
+                    return false;
+                track.emplace();
+                track->title = deviceString(page, start + u16(page, start + 0x5e + 2 * kTitle));
+                track->analysis = deviceString(page, start + u16(page, start + 0x5e + 2 * kAnalysis));
+                track->durationMs = u16(page, start + 0x54) * 1000;
+                artist = u32(page, start + 0x44);
+                return true;
+            });
     if (track && artist != 0)
-        eachRow(pdb, kArtists, [&](Bytes page, std::size_t start) {
-            if (! has(page, start, 0x0c) || u32(page, start + 4) != artist)
-                return false;
-            const bool far = u16(page, start) == 0x64; // a name further than 255 bytes into the row
-            track->artist = deviceString(page, start + (far ? u16(page, start + 0x0a) : u8(page, start + 9)));
-            return true;
-        });
+        eachRow(pdb, kArtists,
+                [&](Bytes page, std::size_t start)
+                {
+                    if (! has(page, start, 0x0c) || u32(page, start + 4) != artist)
+                        return false;
+                    const bool far = u16(page, start) == 0x64; // a name further than 255 bytes into the row
+                    track->artist = deviceString(page, start + (far ? u16(page, start + 0x0a) : u8(page, start + 9)));
+                    return true;
+                });
     return track;
 }
 } // namespace prolink

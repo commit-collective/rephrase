@@ -26,7 +26,10 @@ enum Tag : std::uint64_t
     kStatusOwn,
 };
 
-double nowMs() noexcept { return static_cast<double>(base::os::monotonicNs()) / 1e6; }
+double nowMs() noexcept
+{
+    return static_cast<double>(base::os::monotonicNs()) / 1e6;
+}
 
 base::os::UdpSocket listen(base::os::Ipv4 address, std::uint16_t port)
 {
@@ -39,7 +42,10 @@ base::os::UdpSocket listen(base::os::Ipv4 address, std::uint16_t port)
     return std::move(s.value());
 }
 
-base::os::Ipv4 ipv4(Address a) noexcept { return {a}; }
+base::os::Ipv4 ipv4(Address a) noexcept
+{
+    return {a};
+}
 
 // The system under NetSetup: base/os on the link's interface.
 class SystemPort final : public NetPort
@@ -74,7 +80,7 @@ public:
         const auto s = base::os::interfaceState(name_);
         if (! s)
             return std::nullopt;
-        return Info {s->up, s->address.b, s->netmask.b, s->broadcast.b};
+        return Info{s->up, s->address.b, s->netmask.b, s->broadcast.b};
     }
 
     bool mayConfigure() override { return report(base::os::mayConfigure(name_)); }
@@ -162,7 +168,10 @@ private:
 
 Link::Link(LinkSettings settings) : settings_(std::move(settings)) {}
 
-Link::~Link() { stop(); }
+Link::~Link()
+{
+    stop();
+}
 
 base::Result<void> Link::start(const base::threads::ThreadMap& map)
 {
@@ -204,7 +213,7 @@ bool Link::openOn(base::os::Ipv4 address, base::os::Ipv4 broadcast, base::os::Ip
     // even when other programs listen on the port too.
     statusOwn_ = listen(address, kStatusPort);
     if (statusOwn_.valid())
-        (void) poller_.add(statusOwn_.nativeHandle(), base::os::kReadable, kStatusOwn);
+        (void)poller_.add(statusOwn_.nativeHandle(), base::os::kReadable, kStatusOwn);
     own_ = address;
     broadcast_ = broadcast;
     netmask_ = netmask;
@@ -216,7 +225,7 @@ bool Link::openOn(base::os::Ipv4 address, base::os::Ipv4 broadcast, base::os::Ip
 void Link::closeOwn() noexcept
 {
     if (statusOwn_.valid())
-        (void) poller_.remove(statusOwn_.nativeHandle());
+        (void)poller_.remove(statusOwn_.nativeHandle());
     statusOwn_ = {};
     out_ = {};
     own_ = {};
@@ -242,11 +251,11 @@ void Link::network(double now)
             else
             {
                 const auto broadcast = base::os::Ipv4::parse(settings_.broadcast);
-                (void) openOn(*address,
-                              broadcast              ? *broadcast
-                              : address->loopback() ? base::os::Ipv4 {{127, 255, 255, 255}}
-                                                     : base::os::Ipv4 {{255, 255, 255, 255}},
-                              {});
+                (void)openOn(*address,
+                             broadcast             ? *broadcast
+                             : address->loopback() ? base::os::Ipv4{{127, 255, 255, 255}}
+                                                   : base::os::Ipv4{{255, 255, 255, 255}},
+                             {});
             }
         }
         ready = out_.valid();
@@ -285,15 +294,23 @@ void Link::network(double now)
         else if (! out_.valid() && setup_->state() == NetSetup::State::Ready && now - triedMs_ >= kRetryMs)
         {
             triedMs_ = now;
-            (void) openOn(ipv4(setup_->address()), ipv4(setup_->broadcast()), ipv4(setup_->netmask()));
+            (void)openOn(ipv4(setup_->address()), ipv4(setup_->broadcast()), ipv4(setup_->netmask()));
         }
         using S = NetSetup::State;
         switch (setup_->state())
         {
-        case S::Ready: ready = out_.valid(); break;
-        case S::NoCable: state_.phase = Phase::NoCable; break;
-        case S::Addressing: state_.phase = Phase::Addressing; break;
-        case S::NoAddress: state_.phase = Phase::NoNetwork; break;
+        case S::Ready:
+            ready = out_.valid();
+            break;
+        case S::NoCable:
+            state_.phase = Phase::NoCable;
+            break;
+        case S::Addressing:
+            state_.phase = Phase::Addressing;
+            break;
+        case S::NoAddress:
+            state_.phase = Phase::NoNetwork;
+            break;
         }
         if (setup_->state() == S::Ready && ! ready)
             state_.phase = Phase::NoNetwork;
@@ -374,15 +391,15 @@ void Link::announce(double now)
 
 void Link::run()
 {
-    (void) poller_.add(stop_.nativeHandle(), base::os::kReadable, kStop);
+    (void)poller_.add(stop_.nativeHandle(), base::os::kReadable, kStop);
     if (announceIn_.valid())
-        (void) poller_.add(announceIn_.nativeHandle(), base::os::kReadable, kAnnounce);
+        (void)poller_.add(announceIn_.nativeHandle(), base::os::kReadable, kAnnounce);
     if (beatIn_.valid())
-        (void) poller_.add(beatIn_.nativeHandle(), base::os::kReadable, kBeat);
+        (void)poller_.add(beatIn_.nativeHandle(), base::os::kReadable, kBeat);
     if (statusIn_.valid())
-        (void) poller_.add(statusIn_.nativeHandle(), base::os::kReadable, kStatus);
+        (void)poller_.add(statusIn_.nativeHandle(), base::os::kReadable, kStatus);
     state_.phase = LinkState::Phase::NoNetwork;
-    std::array<bool, kMaxPlayer + 1> present {};
+    std::array<bool, kMaxPlayer + 1> present{};
     std::array<base::os::PollReady, 8> ready;
     for (;;)
     {

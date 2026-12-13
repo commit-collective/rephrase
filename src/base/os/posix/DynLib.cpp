@@ -17,11 +17,17 @@ Result<DynLib> DynLib::open(const std::string& path, bool stayLoaded, bool globa
     return lib;
 }
 
-DynLib::~DynLib() { close(); }
+DynLib::~DynLib()
+{
+    close();
+}
 
-DynLib::DynLib(DynLib&& o) noexcept : handle_(o.handle_) { o.handle_ = nullptr; }
+DynLib::DynLib(DynLib&& o) noexcept : handle_(o.handle_)
+{
+    o.handle_ = nullptr;
+}
 
-DynLib& DynLib::operator= (DynLib&& o) noexcept
+DynLib& DynLib::operator=(DynLib&& o) noexcept
 {
     if (this != &o)
     {
@@ -32,7 +38,10 @@ DynLib& DynLib::operator= (DynLib&& o) noexcept
     return *this;
 }
 
-void* DynLib::symbol(const char* name) const noexcept { return handle_ != nullptr ? ::dlsym(handle_, name) : nullptr; }
+void* DynLib::symbol(const char* name) const noexcept
+{
+    return handle_ != nullptr ? ::dlsym(handle_, name) : nullptr;
+}
 
 void DynLib::close() noexcept
 {

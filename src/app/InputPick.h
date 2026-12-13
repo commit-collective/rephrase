@@ -7,8 +7,8 @@
 namespace app
 {
 // The deck knob 1 picks, 1 to 4, or 0 for MASTER. Below deck 1 it goes back to MASTER. From MASTER, a turn up takes
-// the deck MASTER follows (else deck 1) and a turn down stays in MASTER. From a player past 4, picked with SELECT, a turn
-// takes the deck MASTER follows.
+// the deck MASTER follows (else deck 1) and a turn down stays in MASTER. From a player past 4, picked with SELECT, a
+// turn takes the deck MASTER follows.
 inline int knobInput(int picked, int followed, int steps) noexcept
 {
     if (picked >= 1 && picked <= 4)

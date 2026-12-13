@@ -31,7 +31,7 @@ public:
             ::close(fd_);
     }
     Control(const Control&) = delete;
-    Control& operator= (const Control&) = delete;
+    Control& operator=(const Control&) = delete;
 
     bool valid() const noexcept { return fd_ >= 0; }
     bool request(unsigned long request, ifreq& r) const noexcept { return ::ioctl(fd_, request, &r) == 0; }
@@ -57,7 +57,7 @@ Ipv4 addressOf(const sockaddr& sa) noexcept
 
 void setAddressOf(sockaddr& sa, Ipv4 a) noexcept
 {
-    sockaddr_in in {};
+    sockaddr_in in{};
     in.sin_family = AF_INET;
     std::memcpy(&in.sin_addr, a.b.data(), 4);
     std::memcpy(&sa, &in, sizeof in);
@@ -174,7 +174,7 @@ Result<void> clearAddress(const std::string& name)
     Control c;
     if (! c.valid())
         return failed("No socket", name);
-    return setOne(c, name, SIOCSIFADDR, Ipv4 {}, "Cannot clear the address"); // 0.0.0.0 removes it
+    return setOne(c, name, SIOCSIFADDR, Ipv4{}, "Cannot clear the address"); // 0.0.0.0 removes it
 }
 
 ArpSocket::~ArpSocket()
@@ -183,9 +183,12 @@ ArpSocket::~ArpSocket()
         ::close(handle_);
 }
 
-ArpSocket::ArpSocket(ArpSocket&& o) noexcept : handle_(o.handle_), index_(o.index_) { o.handle_ = -1; }
+ArpSocket::ArpSocket(ArpSocket&& o) noexcept : handle_(o.handle_), index_(o.index_)
+{
+    o.handle_ = -1;
+}
 
-ArpSocket& ArpSocket::operator= (ArpSocket&& o) noexcept
+ArpSocket& ArpSocket::operator=(ArpSocket&& o) noexcept
 {
     if (this != &o)
     {
@@ -207,7 +210,7 @@ Result<ArpSocket> ArpSocket::open(const std::string& name)
     s.handle_ = ::socket(AF_PACKET, SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK, htons(ETH_P_ARP));
     if (s.handle_ < 0)
         return Result<ArpSocket>::failure("No ARP socket", std::strerror(errno));
-    sockaddr_ll sa {};
+    sockaddr_ll sa{};
     sa.sll_family = AF_PACKET;
     sa.sll_protocol = htons(ETH_P_ARP);
     sa.sll_ifindex = s.index_;
@@ -218,7 +221,7 @@ Result<ArpSocket> ArpSocket::open(const std::string& name)
 
 bool ArpSocket::send(std::span<const std::uint8_t> packet) noexcept
 {
-    sockaddr_ll sa {};
+    sockaddr_ll sa{};
     sa.sll_family = AF_PACKET;
     sa.sll_protocol = htons(ETH_P_ARP);
     sa.sll_ifindex = index_;

@@ -2,8 +2,8 @@
 #include "platform/imx6/audio/Imx6AudioSystem.h"
 
 #include "base/Log.h"
-#include "platform/imx6/io/CodecMap.h"
 #include "platform/imx6/Settings.h"
+#include "platform/imx6/io/CodecMap.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -67,7 +67,8 @@ hal::AudioDeviceInfo Imx6AudioSystem::internal() const
     hal::AudioDeviceInfo i;
     i.id = "default";
     i.name = codec_.djs ? "Internal (MAIN, PHONES, LINE IN)" : "Internal (MAIN, OUT 3-8, PHONES, LINE IN, FILTER LOOP)";
-    const bool phones = ! codec_.phonesPcm.empty(), lineIn = ! codec_.lineInPcm.empty(), loop = ! codec_.loopPcm.empty();
+    const bool phones = ! codec_.phonesPcm.empty(), lineIn = ! codec_.lineInPcm.empty(),
+               loop = ! codec_.loopPcm.empty();
     i.layouts = {{44100.0,
                   lineIn ? (loop ? 4 : 2) : 0,
                   codec_.phonesFirst() + (phones ? (loop ? 4 : 2) : 0),
@@ -77,7 +78,10 @@ hal::AudioDeviceInfo Imx6AudioSystem::internal() const
     return i;
 }
 
-std::vector<hal::AudioDeviceInfo> Imx6AudioSystem::list() { return {internal()}; }
+std::vector<hal::AudioDeviceInfo> Imx6AudioSystem::list()
+{
+    return {internal()};
+}
 
 base::Result<std::unique_ptr<hal::AudioDevice>> Imx6AudioSystem::open(const hal::AudioRequest& request)
 {

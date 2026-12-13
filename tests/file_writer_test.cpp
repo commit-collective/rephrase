@@ -43,7 +43,7 @@ std::string read(const std::string& path)
 void writes()
 {
     const std::string path = "build/host-tests/file_writer.conf";
-    (void) ::unlink(path.c_str());
+    (void)::unlink(path.c_str());
     base::threads::ThreadMap map;
     app::FileWriter w(map);
     w.replace(path, "# kept\na=1\n");
@@ -52,7 +52,7 @@ void writes()
     CHECK(read(path) == "# kept\na=2\nb=3\n");
     app::FileWriter::Result r;
     CHECK(w.popResult(r) && r.ok && w.popResult(r) && r.ok && ! w.popResult(r));
-    (void) ::unlink(path.c_str());
+    (void)::unlink(path.c_str());
 }
 
 // A write that cannot be made says so, and keeps saying so after the UI has read it: a later quit or standby writes
@@ -60,8 +60,8 @@ void writes()
 void failure()
 {
     const std::string folder = "build/host-tests/later-folder", path = folder + "/x.conf";
-    (void) ::unlink(path.c_str());
-    (void) ::rmdir(folder.c_str());
+    (void)::unlink(path.c_str());
+    (void)::rmdir(folder.c_str());
     base::threads::ThreadMap map;
     app::FileWriter w(map);
     w.replace(path, "a=1\n");
@@ -71,11 +71,11 @@ void failure()
         CHECK(! r.ok && ! r.error.empty());
     CHECK(w.flush().find(path) == 0); // still not written
     CHECK(::mkdir(folder.c_str(), 0755) == 0);
-    CHECK(w.flush().empty());          // written on the retry
+    CHECK(w.flush().empty()); // written on the retry
     CHECK(read(path) == "a=1\n");
     CHECK(w.flush().empty());
-    (void) ::unlink(path.c_str());
-    (void) ::rmdir(folder.c_str());
+    (void)::unlink(path.c_str());
+    (void)::rmdir(folder.c_str());
 }
 // A folder of its own under /tmp: a FIFO cannot be made on every disk (not on a Windows one under WSL)
 std::string tempFolder()
@@ -91,7 +91,7 @@ struct Held
     int fd = -1;
     explicit Held(std::string p) : path(std::move(p))
     {
-        (void) ::unlink(path.c_str());
+        (void)::unlink(path.c_str());
         CHECK(::mkfifo(path.c_str(), 0644) == 0);
     }
     void waitRead() { fd = ::open(path.c_str(), O_WRONLY); } // returns once the writer reads it
@@ -123,8 +123,8 @@ struct Flushing
 void staleRetry()
 {
     const std::string temp = tempFolder(), folder = temp + "/later", path = folder + "/x.conf";
-    (void) ::unlink(path.c_str());
-    (void) ::rmdir(folder.c_str());
+    (void)::unlink(path.c_str());
+    (void)::rmdir(folder.c_str());
     base::threads::ThreadMap map;
     app::FileWriter w(map);
     w.replace(path, "a=1\n");
@@ -141,9 +141,9 @@ void staleRetry()
     CHECK(read(path) == "a=4\nb=3\n");
     CHECK(w.flush().empty());
     CHECK(read(path) == "a=4\nb=3\n");
-    (void) ::unlink(path.c_str());
-    (void) ::rmdir(folder.c_str());
-    (void) ::rmdir(temp.c_str());
+    (void)::unlink(path.c_str());
+    (void)::rmdir(folder.c_str());
+    (void)::rmdir(temp.c_str());
 }
 
 // A failed file is written again while another file is in flight
@@ -151,8 +151,8 @@ void independentFiles()
 {
     const std::string temp = tempFolder(), folder = temp + "/later", failing = folder + "/x.conf",
                       held = temp + "/held.conf";
-    (void) ::unlink(failing.c_str());
-    (void) ::rmdir(folder.c_str());
+    (void)::unlink(failing.c_str());
+    (void)::rmdir(folder.c_str());
     base::threads::ThreadMap map;
     app::FileWriter w(map);
     w.replace(failing, "x=1\n");
@@ -166,10 +166,10 @@ void independentFiles()
     CHECK(flushing.join().empty());
     CHECK(read(failing) == "x=1\n");
     CHECK(read(held) == "y=2\n");
-    (void) ::unlink(failing.c_str());
-    (void) ::unlink(held.c_str());
-    (void) ::rmdir(folder.c_str());
-    (void) ::rmdir(temp.c_str());
+    (void)::unlink(failing.c_str());
+    (void)::unlink(held.c_str());
+    (void)::rmdir(folder.c_str());
+    (void)::rmdir(temp.c_str());
 }
 } // namespace
 

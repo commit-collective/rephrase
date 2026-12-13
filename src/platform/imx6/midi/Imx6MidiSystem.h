@@ -21,6 +21,6 @@ public:
     std::uint64_t changeCount() noexcept override { return watch_.count(); }
 
 private:
-    sys::HotplugWatch watch_ {"sound"};
+    sys::HotplugWatch watch_{"sound"};
 };
 } // namespace platform::imx6

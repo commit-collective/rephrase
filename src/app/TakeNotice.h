@@ -20,10 +20,14 @@ inline std::string_view takeNotice(const engine::TakeEvent& e) noexcept
         return {};
     switch (static_cast<int>(e.value))
     {
-    case 0: return "NO BEATS";  // the input deck gives none: stopped, or not on the link
-    case 1: return "TOO SHORT"; // not that much of its audio is held yet
-    case 2: return "TOO SOON";  // the deck has not played that long since it started
-    default: return "REFUSED";
+    case 0:
+        return "NO BEATS"; // the input deck gives none: stopped, or not on the link
+    case 1:
+        return "TOO SHORT"; // not that much of its audio is held yet
+    case 2:
+        return "TOO SOON"; // the deck has not played that long since it started
+    default:
+        return "REFUSED";
     }
 }
 } // namespace app

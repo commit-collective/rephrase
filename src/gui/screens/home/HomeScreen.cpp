@@ -25,7 +25,10 @@ constexpr float kFooterRuleY = kEncoderTop, kEncNameY = 450, kEncValueY = 467;
 // The decks as Deckbench shows them, 1 to 4, then Rephrase's own tile.
 constexpr float kTileTop = kTilesTop, kTileH = kTilesHeight, kTilePad = 6, kNumSize = 26;
 constexpr float kTileW = kTilesWidth;
-float tileX(int i) { return tileBox(i).x; }
+float tileX(int i)
+{
+    return tileBox(i).x;
+}
 
 // What the three layouts share. The input's meter is a slim column at the left edge, L and R side by side. In A and
 // B the content sits between it and the miniature pads, with the transport above the pads.
@@ -33,10 +36,13 @@ constexpr float kCaptionY = 272;
 constexpr float kSideW = kMeterW / 2;
 constexpr float kContentLeft = kLanesBox.x, kContentRight = 528;
 constexpr float kContentBottom = 430;
-constexpr float kBelowTiles = 146;     // the first free line under the deck tiles
-constexpr float kLanesTop = 60;        // B has no tiles
+constexpr float kBelowTiles = 146; // the first free line under the deck tiles
+constexpr float kLanesTop = 60;    // B has no tiles
 
-std::uint32_t withAlpha(std::uint32_t c, float a) { return ::gui::theme::withOpacity(c, a); }
+std::uint32_t withAlpha(std::uint32_t c, float a)
+{
+    return ::gui::theme::withOpacity(c, a);
+}
 
 // The takes: the pads as they lie, pad 1 at the bottom left.
 constexpr float kTakesLeft = kMiniLeft, kCellW = kMiniW, kCellH = kMiniH;
@@ -93,8 +99,8 @@ void meters(DrawList& dl, const HomeView& view, const tk::Palette& p)
     {
         const Box b = meterBox(view.layout, which);
         const bool in = which == 0;
-        const Column m {b.y + kMeterLabelH, b.y + b.h};
-        const std::uint32_t back = in && ! view.lineIn ? withAlpha(p.warn, 0.4f)
+        const Column m{b.y + kMeterLabelH, b.y + b.h};
+        const std::uint32_t back = in && ! view.lineIn       ? withAlpha(p.warn, 0.4f)
                                    : in && view.inputMonitor ? withAlpha(p.cue, 0.45f)
                                                              : p.unlit;
         dl.text(b.x + b.w / 2, b.y + kMeterLabelH / 2 - 1, Align::Centre, TextStyleId::Caption,
@@ -113,8 +119,8 @@ void meters(DrawList& dl, const HomeView& view, const tk::Palette& p)
 // Without a draw list it only measures.
 constexpr float kMeterW = 26, kMeterH = 8;
 
-void meter(DrawList* dl, const tk::Palette& p, float& x, const UiContext& ctx, const char* label, float bar,
-           float line, float amber, float red)
+void meter(DrawList* dl, const tk::Palette& p, float& x, const UiContext& ctx, const char* label, float bar, float line,
+           float amber, float red)
 {
     const auto level = [&](float v, std::uint32_t fine) { return v >= red ? p.danger : v >= amber ? p.warn : fine; };
     if (dl != nullptr)
@@ -151,7 +157,6 @@ float systemMeter(DrawList* dl, const SystemView& s, float x, const UiContext& c
     return x + ctx.measure(TextStyleId::Caption, text);
 }
 
-
 // Rephrase's own place on the link, at the right of the header. Returns where its text starts.
 float linkStatus(DrawList& dl, const LinkView& link, const UiContext& ctx)
 {
@@ -160,12 +165,24 @@ float linkStatus(DrawList& dl, const LinkView& link, const UiContext& ctx)
     char text[96];
     switch (link.phase)
     {
-    case Phase::Off: std::snprintf(text, sizeof text, "PRO DJ LINK OFF"); break;
-    case Phase::NoNetwork: std::snprintf(text, sizeof text, "PRO DJ LINK \xC2\xB7 NO NETWORK"); break;
-    case Phase::NoCable: std::snprintf(text, sizeof text, "PRO DJ LINK \xC2\xB7 NO CABLE"); break;
-    case Phase::Addressing: std::snprintf(text, sizeof text, "PRO DJ LINK \xC2\xB7 ADDRESS..."); break;
-    case Phase::Listening: std::snprintf(text, sizeof text, "PRO DJ LINK \xC2\xB7 LISTENING"); break;
-    case Phase::NoNumber: std::snprintf(text, sizeof text, "PRO DJ LINK \xC2\xB7 NO FREE NUMBER"); break;
+    case Phase::Off:
+        std::snprintf(text, sizeof text, "PRO DJ LINK OFF");
+        break;
+    case Phase::NoNetwork:
+        std::snprintf(text, sizeof text, "PRO DJ LINK \xC2\xB7 NO NETWORK");
+        break;
+    case Phase::NoCable:
+        std::snprintf(text, sizeof text, "PRO DJ LINK \xC2\xB7 NO CABLE");
+        break;
+    case Phase::Addressing:
+        std::snprintf(text, sizeof text, "PRO DJ LINK \xC2\xB7 ADDRESS...");
+        break;
+    case Phase::Listening:
+        std::snprintf(text, sizeof text, "PRO DJ LINK \xC2\xB7 LISTENING");
+        break;
+    case Phase::NoNumber:
+        std::snprintf(text, sizeof text, "PRO DJ LINK \xC2\xB7 NO FREE NUMBER");
+        break;
     case Phase::On:
         std::snprintf(text, sizeof text, "PRO DJ LINK \xC2\xB7 AS %d \xC2\xB7 %u.%u.%u.%u", link.number,
                       link.address[0], link.address[1], link.address[2], link.address[3]);
@@ -186,7 +203,7 @@ void insideStroke(DrawList& dl, const RectF& r, std::uint32_t argb, float width)
 
 void tileFrame(DrawList& dl, const tk::Palette& p, float x, bool input)
 {
-    const RectF r {x, kTileTop, kTileW, kTileH};
+    const RectF r{x, kTileTop, kTileW, kTileH};
     if (input)
     {
         dl.fill(r, p.surface);
@@ -196,10 +213,9 @@ void tileFrame(DrawList& dl, const tk::Palette& p, float x, bool input)
         dl.stroke(r, p.line, static_cast<float>(tk::borderHairline));
 }
 
-void numberBox(DrawList& dl, float x, std::string_view label, std::uint32_t fill,
-               std::uint32_t colour, bool filled)
+void numberBox(DrawList& dl, float x, std::string_view label, std::uint32_t fill, std::uint32_t colour, bool filled)
 {
-    const RectF n {x + kTilePad, kTileTop + kTilePad, kNumSize, kNumSize};
+    const RectF n{x + kTilePad, kTileTop + kTilePad, kNumSize, kNumSize};
     if (filled)
         dl.fill(n, fill);
     else
@@ -247,8 +263,8 @@ void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const Lin
     constexpr float kSquare = 8, kSquareGap = 3;
     for (int b = 1; b <= 4; ++b)
     {
-        const RectF q {x + kTilePad + static_cast<float>(b - 1) * (kSquare + kSquareGap), kTileTop + kTileH - 18,
-                       kSquare, kSquare};
+        const RectF q{x + kTilePad + static_cast<float>(b - 1) * (kSquare + kSquareGap), kTileTop + kTileH - 18,
+                      kSquare, kSquare};
         if (d.playing && d.barBeat == b)
             dl.fill(q, b == 1 ? p.text : p.muted);
         else
@@ -277,13 +293,19 @@ void ownTile(DrawList& dl, const HomeView& view, const UiContext& ctx, float x)
     const float rowTwo = kTileTop + 46;
     switch (state)
     {
-    case State::Playing: dl.text(x + kTilePad, rowTwo, Align::Left, TextStyleId::Label, p.on, "PLAYING"); break;
+    case State::Playing:
+        dl.text(x + kTilePad, rowTwo, Align::Left, TextStyleId::Label, p.on, "PLAYING");
+        break;
     case State::Starting:
         dl.text(x + kTilePad, rowTwo, Align::Left, TextStyleId::Label,
                 ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs) ? p.text : p.muted, "NEXT BAR");
         break;
-    case State::Stopped: dl.text(x + kTilePad, rowTwo, Align::Left, TextStyleId::Label, p.muted, "STOPPED"); break;
-    case State::Paused: dl.text(x + kTilePad, rowTwo, Align::Left, TextStyleId::Label, p.warn, "PAUSED"); break;
+    case State::Stopped:
+        dl.text(x + kTilePad, rowTwo, Align::Left, TextStyleId::Label, p.muted, "STOPPED");
+        break;
+    case State::Paused:
+        dl.text(x + kTilePad, rowTwo, Align::Left, TextStyleId::Label, p.warn, "PAUSED");
+        break;
     }
     dl.text(x + kTileW - kTilePad, kTileTop + kTileH - 14, Align::Right, TextStyleId::Caption, p.sync, "SYNC");
 }
@@ -315,7 +337,6 @@ void decks(DrawList& dl, const HomeView& view, const UiContext& ctx)
         browseMark(dl, {tileX(view.browseDeck - 1), kTileTop, kTileW, kTileH}, ctx.palette);
 }
 
-
 std::string fitted(const UiContext& ctx, TextStyleId style, const std::string& text, float width);
 
 // The encoder strip: each knob's name and value centred over it, when it does something on the page. Each keeps to
@@ -330,12 +351,12 @@ void encoders(DrawList& dl, const HomeView& view, const UiContext& ctx)
             continue;
         const float x = knobX(k), edge = std::min(x, static_cast<float>(tk::canvasWidth) - x) - 4;
         const float width = std::min(kKnobPitch - tk::space[3], 2 * edge);
-        dl.text(x, kEncNameY, Align::Centre, TextStyleId::Caption, p.muted, fitted(ctx, TextStyleId::Caption, e.name, width));
+        dl.text(x, kEncNameY, Align::Centre, TextStyleId::Caption, p.muted,
+                fitted(ctx, TextStyleId::Caption, e.name, width));
         dl.text(x, kEncValueY, Align::Centre, TextStyleId::Label, e.dim ? p.muted : p.text,
                 fitted(ctx, TextStyleId::Label, e.value, width));
     }
 }
-
 
 // What the armed or recording take does, over the pads. Else what a pad does.
 void takeLine(DrawList& dl, const TakesView& t, const tk::Palette& p)
@@ -380,16 +401,24 @@ PadColours padColours(PadLook look, const UiContext& ctx, float fillAlpha)
     const bool fast = ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs);
     const bool slow = ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkSlowMs);
     const auto hair = static_cast<float>(tk::borderHairline), focus = static_cast<float>(tk::borderFocus);
-    const PadColours stopped {p.surface, p.muted, p.muted, hair}, playing {withAlpha(p.on, fillAlpha), p.on, p.text, focus};
+    const PadColours stopped{p.surface, p.muted, p.muted, hair},
+        playing{withAlpha(p.on, fillAlpha), p.on, p.text, focus};
     switch (look)
     {
-    case PadLook::Empty: return {0, p.line, p.muted, hair};
-    case PadLook::Armed: return {0, slow ? p.danger : p.line, p.danger, focus};
-    case PadLook::Recording: return {withAlpha(p.danger, fillAlpha), p.danger, p.text, focus};
-    case PadLook::Stopped: return stopped;
-    case PadLook::Starting: return fast ? playing : stopped;
-    case PadLook::Playing: return playing;
-    case PadLook::Stopping: return fast ? stopped : playing;
+    case PadLook::Empty:
+        return {0, p.line, p.muted, hair};
+    case PadLook::Armed:
+        return {0, slow ? p.danger : p.line, p.danger, focus};
+    case PadLook::Recording:
+        return {withAlpha(p.danger, fillAlpha), p.danger, p.text, focus};
+    case PadLook::Stopped:
+        return stopped;
+    case PadLook::Starting:
+        return fast ? playing : stopped;
+    case PadLook::Playing:
+        return playing;
+    case PadLook::Stopping:
+        return fast ? stopped : playing;
     }
     return stopped;
 }
@@ -406,7 +435,7 @@ void cell(DrawList& dl, const TakeCell& c, int pad, float x, float y, const UiCo
 {
     using S = TakeCell::State;
     const auto& p = ctx.palette;
-    const RectF r {x, y, kCellW, kCellH};
+    const RectF r{x, y, kCellW, kCellH};
     const PadLook look = padLook(c);
     const PadColours k = padColours(look, ctx, 0.85f);
     if (k.fill != 0)
@@ -501,7 +530,8 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y)
         if (link.artist.empty())
             return;
         const float ax = x + ctx.measure(TextStyleId::Label, title) + tk::space[4];
-        dl.text(ax, y, Align::Left, TextStyleId::Label, p.muted, fitted(ctx, TextStyleId::Label, link.artist, right - ax));
+        dl.text(ax, y, Align::Left, TextStyleId::Label, p.muted,
+                fitted(ctx, TextStyleId::Label, link.artist, right - ax));
         return;
     }
     static constexpr const char* kSlots[] = {"", "", "SD", "USB"};
@@ -575,9 +605,15 @@ void waveColumn(DrawList& dl, float x, const RectF& r, float level, Half half, s
     const float h = std::max(level * r.h * 0.45f, 0.5f);
     switch (half)
     {
-    case Half::Both: dl.fill({x, mid - h, 1, 2 * h}, ink); break;
-    case Half::Up: dl.fill({x, mid - h, 1, h}, ink); break;
-    case Half::Down: dl.fill({x, mid, 1, h}, ink); break;
+    case Half::Both:
+        dl.fill({x, mid - h, 1, 2 * h}, ink);
+        break;
+    case Half::Up:
+        dl.fill({x, mid - h, 1, h}, ink);
+        break;
+    case Half::Down:
+        dl.fill({x, mid, 1, h}, ink);
+        break;
     }
 }
 
@@ -604,7 +640,8 @@ void trackWave(DrawList& dl, const tk::Palette& p, const TimelineView& t, const 
     const std::uint32_t past = withAlpha(p.sync, 0.45f), ahead = withAlpha(p.sync, 0.9f);
     for (int px = 0; px < static_cast<int>(r.w); ++px)
     {
-        const int at = std::min(static_cast<int>(static_cast<float>(px) * static_cast<float>(t.widthPx) / r.w), t.widthPx - 1);
+        const int at =
+            std::min(static_cast<int>(static_cast<float>(px) * static_cast<float>(t.widthPx) / r.w), t.widthPx - 1);
         const float x = r.x + static_cast<float>(px);
         waveColumn(dl, x, r, l.wave[static_cast<std::size_t>(at)], half, x < a.nowX ? past : ahead);
     }
@@ -646,8 +683,8 @@ void takeWave(DrawList& dl, const TakeCell& cell, const RectF& r, float roundFro
     for (float x = r.x; x < r.x + r.w; x += 1)
     {
         // POSITION moves the audio inside the round: what plays here is that much earlier in the take
-        const float at =
-            wrapShare(cell.roundStart + wrapShare(wrapShare((x - roundFrom) / round) - cell.positionShare / share) * share);
+        const float at = wrapShare(cell.roundStart +
+                                   wrapShare(wrapShare((x - roundFrom) / round) - cell.positionShare / share) * share);
         const auto k = std::min(static_cast<std::size_t>(at * TakeCell::kOverview),
                                 static_cast<std::size_t>(TakeCell::kOverview - 1));
         const float h = std::max(cell.overview[k] * (r.h * 0.5f - 1), 0.5f);
@@ -665,7 +702,8 @@ void wholeWave(DrawList& dl, const TakeCell& cell, const RectF& r, std::uint32_t
         const float into = wrapShare(at - cell.roundStart);
         const bool plays = into < share;
         // In its round, POSITION moves the audio: what plays here is that much earlier in the take, around the round
-        const float from = plays ? wrapShare(cell.roundStart + wrapShare((into - cell.positionShare) / share) * share) : at;
+        const float from =
+            plays ? wrapShare(cell.roundStart + wrapShare((into - cell.positionShare) / share) * share) : at;
         const auto k = std::min(static_cast<std::size_t>(from * TakeCell::kOverview),
                                 static_cast<std::size_t>(TakeCell::kOverview - 1));
         const float h = std::max(cell.overview[k] * (r.h * 0.5f - 1), 0.5f);
@@ -687,7 +725,7 @@ void clipRows(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ax
 {
     const auto& p = ctx.palette;
     const auto& t = view.timeline;
-    const Box rowsBox {rows.x, rows.y, rows.w, rows.h};
+    const Box rowsBox{rows.x, rows.y, rows.w, rows.h};
     using K = TimelineView::Clip::Kind;
     for (int i = 0; i < t.clipCount; ++i)
     {
@@ -707,8 +745,12 @@ void clipRows(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ax
             if (cutBand.h > 0)
                 dl.fill({x0, cutBand.y, x1 - x0, cutBand.h}, withAlpha(colour, 0.12f));
             break;
-        case K::Recording: dl.fill({x0, y, x1 - x0, rowH}, p.text); break;
-        case K::Coming: dl.stroke({x0, y, x1 - x0, rowH}, p.text, 1); break;
+        case K::Recording:
+            dl.fill({x0, y, x1 - x0, rowH}, p.text);
+            break;
+        case K::Coming:
+            dl.stroke({x0, y, x1 - x0, rowH}, p.text, 1);
+            break;
         case K::Plays:
         {
             const float alpha = c.silent ? 0.35f : 1.0f;
@@ -745,7 +787,7 @@ void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
     // bars and now
     constexpr float kGap = 6;
     const float waveH = std::round(r.h * inputLaneShare(view.sampling));
-    const RectF wave {r.x, r.y, r.w, waveH}, rows {r.x, r.y + waveH + kGap, r.w, r.h - waveH - kGap};
+    const RectF wave{r.x, r.y, r.w, waveH}, rows{r.x, r.y + waveH + kGap, r.w, r.h - waveH - kGap};
     dl.fill(wave, p.unlit);
     dl.fill(rows, p.unlit);
     if (t.beats)
@@ -788,7 +830,7 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
     const auto& t = view.timeline;
-    const RectF r {kLanesBox.x, kLanesBox.y, kLanesBox.w, kLanesBox.h};
+    const RectF r{kLanesBox.x, kLanesBox.y, kLanesBox.w, kLanesBox.h};
     const Axis a = axisOf(t, r);
     constexpr float kLabelH = 14;
     const int n = t.laneCount;
@@ -801,9 +843,9 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         const auto& l = t.lanes[static_cast<std::size_t>(i)];
         const auto& d = view.link.decks[static_cast<std::size_t>(l.number - 1)];
         const Box b = laneBox(i, n);
-        const RectF lane {b.x, b.y, b.w, b.h};
+        const RectF lane{b.x, b.y, b.w, b.h};
         dl.fill(lane, p.unlit);
-        const RectF body {lane.x, lane.y + kLabelH, lane.w, lane.h - kLabelH};
+        const RectF body{lane.x, lane.y + kLabelH, lane.w, lane.h - kLabelH};
         if (l.beats)
             beatGrid(dl, p, t, a, body, l.phase, l.bar, l.beatScale);
         trackWave(dl, p, t, l, a, body, l.input ? Half::Up : Half::Both);
@@ -816,8 +858,8 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
             std::snprintf(text, sizeof text, "%d  %s  %.1f", l.number, d.model.data(), d.tempo);
         else
             std::snprintf(text, sizeof text, "%d  %s", l.number, d.model.data());
-        dl.text(lane.x + 4, lane.y + kLabelH * 0.5f + 1, Align::Left, TextStyleId::Caption, d.playing ? p.text : p.muted,
-                text);
+        dl.text(lane.x + 4, lane.y + kLabelH * 0.5f + 1, Align::Left, TextStyleId::Caption,
+                d.playing ? p.text : p.muted, text);
         const float tagRight = lane.x + lane.w - 4;
         if (d.master)
             dl.text(tagRight, lane.y + kLabelH * 0.5f + 1, Align::Right, TextStyleId::Caption, p.master, "MASTER");
@@ -826,9 +868,9 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
     }
     // Rephrase's output: what it played on MAIN, up to now
     const Box o = outputLaneBox();
-    const RectF out {o.x, o.y, o.w, o.h};
+    const RectF out{o.x, o.y, o.w, o.h};
     dl.fill(out, p.unlit);
-    const RectF body {out.x, out.y + kLabelH, out.w, out.h - kLabelH};
+    const RectF body{out.x, out.y + kLabelH, out.w, out.h - kLabelH};
     if (t.beats)
         beatGrid(dl, p, t, a, body, t.phase, t.bar);
     const std::uint32_t ink = withAlpha(p.on, 0.85f);
@@ -870,7 +912,7 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
     {
         const auto& c = view.takes.cells[static_cast<std::size_t>(i)];
         const Box b = bigPadBox({r.x, r.y, r.w, r.h}, i);
-        const RectF cell {b.x, b.y, b.w, b.h};
+        const RectF cell{b.x, b.y, b.w, b.h};
         if (i == view.takes.selected && c.state != TakeCell::State::Empty) // the selected take, outlined
             dl.stroke({cell.x - 3, cell.y - 3, cell.w + 6, cell.h + 6}, p.accent, static_cast<float>(tk::borderFocus));
         if (i == view.takes.browseTake)
@@ -886,7 +928,7 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         std::string_view state;
         if (c.state == S::Playing)
         {
-            const RectF band {cell.x + 4, top + 8, cell.w - 8, bottom - top - 16};
+            const RectF band{cell.x + 4, top + 8, cell.w - 8, bottom - top - 16};
             wholeWave(dl, c, band, withAlpha(p.text, 0.8f), withAlpha(p.text, 0.25f));
             if (c.launchBeats < 0)
                 dl.fill({playheadX(c, band) - 1, band.y, 2, band.h}, p.text);
@@ -905,7 +947,8 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
                 state = "WAITS FOR BEATS";
             else
             {
-                std::snprintf(text, sizeof text, "REC IN %.1f", static_cast<double>(again ? c.nextWaitBeats : c.waitBeats));
+                std::snprintf(text, sizeof text, "REC IN %.1f",
+                              static_cast<double>(again ? c.nextWaitBeats : c.waitBeats));
                 state = text;
             }
             break;
@@ -914,17 +957,24 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
             const float done = std::clamp(again ? c.nextProgress : c.progress, 0.0f, 1.0f);
             const int beats = again ? c.nextBeats : c.beats;
             dl.fill({cell.x, cell.y + cell.h - 4, cell.w * done, 4}, p.text);
-            std::snprintf(text, sizeof text, "REC %.1f / %d", static_cast<double>(done * static_cast<float>(beats)), beats);
+            std::snprintf(text, sizeof text, "REC %.1f / %d", static_cast<double>(done * static_cast<float>(beats)),
+                          beats);
             state = text;
             break;
         }
-        case PadLook::Stopped: state = "STOPPED"; break;
+        case PadLook::Stopped:
+            state = "STOPPED";
+            break;
         case PadLook::Starting:
             std::snprintf(text, sizeof text, "STARTS IN %.1f", static_cast<double>(std::max(c.launchBeats, 0.0f)));
             state = text;
             break;
-        case PadLook::Playing: state = "PLAYING"; break;
-        case PadLook::Stopping: state = "STOPS AT THE BAR"; break;
+        case PadLook::Playing:
+            state = "PLAYING";
+            break;
+        case PadLook::Stopping:
+            state = "STOPS AT THE BAR";
+            break;
         }
         char number[8];
         std::snprintf(number, sizeof number, "%d", i + 1);
@@ -936,7 +986,9 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         {
             char beats[24];
             std::snprintf(beats, sizeof beats, "%s%s", beatsText(static_cast<float>(c.beats)).c_str(),
-                          c.tempoScale > 1.5f ? " x2" : c.tempoScale < 0.75f ? " /2" : "");
+                          c.tempoScale > 1.5f    ? " x2"
+                          : c.tempoScale < 0.75f ? " /2"
+                                                 : "");
             dl.text(nameRight, top, Align::Right, TextStyleId::Caption, colour, beats);
             nameRight -= ctx.measure(TextStyleId::Caption, beats) + tk::space[3];
         }
@@ -962,13 +1014,19 @@ void transportBox(DrawList& dl, const HomeView& view, const UiContext& ctx, cons
     const float y = r.y + 18;
     switch (view.transport.state)
     {
-    case State::Playing: dl.text(r.x, y, Align::Left, TextStyleId::Title, p.on, "PLAYING"); break;
-    case State::Stopped: dl.text(r.x, y, Align::Left, TextStyleId::Title, p.muted, "STOPPED"); break;
-    case State::Paused: dl.text(r.x, y, Align::Left, TextStyleId::Title, p.warn, "PAUSED"); break;
+    case State::Playing:
+        dl.text(r.x, y, Align::Left, TextStyleId::Title, p.on, "PLAYING");
+        break;
+    case State::Stopped:
+        dl.text(r.x, y, Align::Left, TextStyleId::Title, p.muted, "STOPPED");
+        break;
+    case State::Paused:
+        dl.text(r.x, y, Align::Left, TextStyleId::Title, p.warn, "PAUSED");
+        break;
     case State::Starting:
         std::snprintf(text, sizeof text, "IN %.1f", static_cast<double>(std::max(view.transport.startBeats, 0.0f)));
-        dl.text(r.x, y, Align::Left, TextStyleId::Title, ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs) ? p.text : p.muted,
-                text);
+        dl.text(r.x, y, Align::Left, TextStyleId::Title,
+                ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs) ? p.text : p.muted, text);
         break;
     }
     int master = 0;
@@ -976,7 +1034,8 @@ void transportBox(DrawList& dl, const HomeView& view, const UiContext& ctx, cons
         if (view.link.decks[static_cast<std::size_t>(n - 1)].master)
             master = n;
     if (master != 0 && view.link.decks[static_cast<std::size_t>(master - 1)].tempo > 0)
-        std::snprintf(text, sizeof text, "MASTER %d  %.1f BPM", master, view.link.decks[static_cast<std::size_t>(master - 1)].tempo);
+        std::snprintf(text, sizeof text, "MASTER %d  %.1f BPM", master,
+                      view.link.decks[static_cast<std::size_t>(master - 1)].tempo);
     else
         std::snprintf(text, sizeof text, "NO MASTER");
     dl.text(r.x, y + 34, Align::Left, TextStyleId::Caption, master != 0 ? p.master : p.muted, text);
@@ -1001,14 +1060,14 @@ void layoutSelector(DrawList& dl, const HomeView& view, const UiContext& ctx)
     const auto& p = ctx.palette;
     for (int i = 0; i < kLayouts; ++i)
     {
-        const RectF box {kLayoutBoxX, layoutBoxTop(i), kLayoutBoxSize, kLayoutBoxSize};
+        const RectF box{kLayoutBoxX, layoutBoxTop(i), kLayoutBoxSize, kLayoutBoxSize};
         const bool on = static_cast<int>(view.layout) == i;
         if (on)
             dl.fill(box, p.accent);
         else
             dl.stroke(box, p.line, static_cast<float>(tk::borderHairline));
-        dl.text(box.x + box.w * 0.5f, box.y + box.h * 0.5f, Align::Centre, TextStyleId::Caption, on ? p.onAccent : p.muted,
-                kLayoutNames[i]);
+        dl.text(box.x + box.w * 0.5f, box.y + box.h * 0.5f, Align::Centre, TextStyleId::Caption,
+                on ? p.onAccent : p.muted, kLayoutNames[i]);
     }
 }
 } // namespace
@@ -1025,14 +1084,15 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
     dl.text(versionX, kHeaderY, Align::Left, TextStyleId::ValueS, p.accent, version);
     dl.text(versionX + ctx.measure(TextStyleId::ValueS, version) + tk::space[4], kHeaderY, Align::Left,
             TextStyleId::Caption, p.muted, view.status);
-    (void) linkStatus(dl, view.link, ctx);
+    (void)linkStatus(dl, view.link, ctx);
     const float meterW = systemMeter(nullptr, view.system, 0, ctx);
-    (void) systemMeter(&dl, view.system, kRight - meterW, ctx);
+    (void)systemMeter(&dl, view.system, kRight - meterW, ctx);
     // The mode, left of the system meter: REC on red while SAMPLING, else PERFORM, in a box that fits either
     {
         const char* mode = view.sampling ? "REC" : "PERFORM";
-        const float w = std::max(ctx.measure(TextStyleId::BodyStrong, "REC"), ctx.measure(TextStyleId::BodyStrong, "PERFORM")) +
-                        2 * tk::space[2];
+        const float w =
+            std::max(ctx.measure(TextStyleId::BodyStrong, "REC"), ctx.measure(TextStyleId::BodyStrong, "PERFORM")) +
+            2 * tk::space[2];
         const float x = kRight - meterW - tk::space[5] - w;
         if (view.sampling)
             dl.fill({x, kHeaderY - 11, w, 22}, p.danger);

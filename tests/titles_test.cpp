@@ -44,7 +44,7 @@ void le32(Bytes& b, std::size_t at, std::uint32_t v)
 
 Bytes shortAscii(const std::string& s)
 {
-    Bytes b {static_cast<std::uint8_t>(((s.size() + 1) << 1) | 1)};
+    Bytes b{static_cast<std::uint8_t>(((s.size() + 1) << 1) | 1)};
     b.insert(b.end(), s.begin(), s.end());
     return b;
 }
@@ -124,7 +124,8 @@ Bytes makePdb()
     le32(pdb, 0x2c + 8, 2);
     le32(pdb, 0x2c + 12, 2);
     dataPage(pdb, 1, 0,
-             {trackRow(41, 7, shortAscii("Plain Title"), "/PIONEER/USBANLZ/P016/0000875E/ANLZ0000.DAT"), trackRow(4097, 8, longUtf16(u"Café 音"))});
+             {trackRow(41, 7, shortAscii("Plain Title"), "/PIONEER/USBANLZ/P016/0000875E/ANLZ0000.DAT"),
+              trackRow(4097, 8, longUtf16(u"Café 音"))});
     dataPage(pdb, 2, 2, {artistRow(7, "Some Artist"), artistRow(8, "Other")});
     return pdb;
 }
@@ -167,7 +168,7 @@ struct FakePlayer
     int fd = -1;
     std::uint16_t port = 0;
     Bytes file;
-    std::atomic<bool> stop {false};
+    std::atomic<bool> stop{false};
     bool shortReads = false; // a read says it holds more than it does
     bool otherPort = false;  // answers from another socket
     int other = ::socket(AF_INET, SOCK_DGRAM, 0);
@@ -177,10 +178,10 @@ struct FakePlayer
     explicit FakePlayer(Bytes f) : file(std::move(f))
     {
         fd = ::socket(AF_INET, SOCK_DGRAM, 0);
-        sockaddr_in a {};
+        sockaddr_in a{};
         a.sin_family = AF_INET;
         a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-        (void) ::bind(fd, reinterpret_cast<sockaddr*>(&a), sizeof a);
+        (void)::bind(fd, reinterpret_cast<sockaddr*>(&a), sizeof a);
         socklen_t len = sizeof a;
         ::getsockname(fd, reinterpret_cast<sockaddr*>(&a), &len);
         port = ntohs(a.sin_port);
@@ -220,10 +221,10 @@ struct FakePlayer
         std::uint8_t in[2048];
         while (! stop)
         {
-            pollfd p {fd, POLLIN, 0};
+            pollfd p{fd, POLLIN, 0};
             if (::poll(&p, 1, 20) <= 0)
                 continue;
-            sockaddr_in from {};
+            sockaddr_in from{};
             socklen_t len = sizeof from;
             const auto n = ::recvfrom(fd, in, sizeof in, 0, reinterpret_cast<sockaddr*>(&from), &len);
             if (n < 40)
@@ -240,7 +241,7 @@ struct FakePlayer
             else if (prog == 100005) // MNT
             {
                 const Bytes path = name(args + 4, get32(args));
-                const bool usb = path == Bytes {'/', 'C', '/'};
+                const bool usb = path == Bytes{'/', 'C', '/'};
                 put32(out, usb ? 0 : 13);
                 if (usb)
                 {
@@ -253,7 +254,8 @@ struct FakePlayer
                 const std::uint8_t folder = args[0];
                 const Bytes part = name(args + 36, get32(args + 32));
                 const char* want[] = {"", "PIONEER", "rekordbox", "export.pdb"};
-                const bool ok = folder >= 1 && folder <= 3 && part == Bytes(want[folder], want[folder] + std::strlen(want[folder]));
+                const bool ok =
+                    folder >= 1 && folder <= 3 && part == Bytes(want[folder], want[folder] + std::strlen(want[folder]));
                 put32(out, ok ? 0 : 2);
                 if (ok)
                 {
@@ -276,7 +278,7 @@ struct FakePlayer
             }
             else
                 put32(out, 1);
-            (void) ::sendto(otherPort ? other : fd, out.data(), out.size(), 0, reinterpret_cast<sockaddr*>(&from), len);
+            (void)::sendto(otherPort ? other : fd, out.data(), out.size(), 0, reinterpret_cast<sockaddr*>(&from), len);
         }
     }
 };

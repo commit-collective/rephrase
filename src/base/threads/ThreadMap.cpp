@@ -21,7 +21,7 @@ bool parseInt(std::string_view s, int lo, int hi, int& out) noexcept
 {
     int v = 0;
     const auto r = std::from_chars(s.data(), s.data() + s.size(), v);
-    if (r.ec != std::errc {} || r.ptr != s.data() + s.size() || v < lo || v > hi)
+    if (r.ec != std::errc{} || r.ptr != s.data() + s.size() || v < lo || v > hi)
         return false;
     out = v;
     return true;
@@ -47,7 +47,7 @@ bool parseCores(std::string_view s, std::uint64_t& out) noexcept
         if (! parseInt(s.substr(0, plus), 0, 63, core))
             return false;
         mask |= 1ull << core;
-        s = plus == std::string_view::npos ? std::string_view {} : s.substr(plus + 1);
+        s = plus == std::string_view::npos ? std::string_view{} : s.substr(plus + 1);
     }
     out = mask;
     return mask != 0;
@@ -66,8 +66,14 @@ std::string coresText(std::uint64_t mask)
     return out;
 }
 
-RoleSpec fifo(int prio, std::uint64_t cores) { return {true, prio, cores}; }
-RoleSpec normal(int nice, std::uint64_t cores) { return {false, nice, cores}; }
+RoleSpec fifo(int prio, std::uint64_t cores)
+{
+    return {true, prio, cores};
+}
+RoleSpec normal(int nice, std::uint64_t cores)
+{
+    return {false, nice, cores};
+}
 } // namespace
 
 bool ThreadMap::apply(std::string_view text, std::string& note)
@@ -77,7 +83,7 @@ bool ThreadMap::apply(std::string_view text, std::string& note)
     {
         const auto comma = text.find(',');
         const std::string_view entry = trim(text.substr(0, comma));
-        text = comma == std::string_view::npos ? std::string_view {} : text.substr(comma + 1);
+        text = comma == std::string_view::npos ? std::string_view{} : text.substr(comma + 1);
         if (entry.empty())
             continue;
         const auto colon = entry.find(':');
@@ -110,8 +116,8 @@ std::string ThreadMap::describe() const
     for (std::size_t i = 0; i < kRoleCount; ++i)
     {
         const RoleSpec& s = specs_[i];
-        out += (out.empty() ? "" : " ") + std::string(kRoleNames[i]) + ":" + coresText(s.cores) + "@"
-             + (s.realtime ? "" : "nice") + std::to_string(s.priority);
+        out += (out.empty() ? "" : " ") + std::string(kRoleNames[i]) + ":" + coresText(s.cores) + "@" +
+               (s.realtime ? "" : "nice") + std::to_string(s.priority);
     }
     return out;
 }
@@ -129,7 +135,7 @@ void ThreadMap::fitToLimit(int limit)
     for (const auto& s : specs_)
         if (s.realtime)
             levels.push_back(s.priority);
-    std::sort(levels.begin(), levels.end(), std::greater<> {});
+    std::sort(levels.begin(), levels.end(), std::greater<>{});
     levels.erase(std::unique(levels.begin(), levels.end()), levels.end());
     if (levels.empty() || levels.front() <= limit)
         return; // everything fits as planned

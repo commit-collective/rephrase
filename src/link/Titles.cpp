@@ -14,7 +14,7 @@ namespace
 constexpr std::size_t kLargestPdb = 64u << 20; // a library of tens of thousands of tracks
 constexpr std::size_t kDrivesKept = 6;
 constexpr std::size_t kWavesKept = 8;
-constexpr std::chrono::seconds kFirstRetry {2};
+constexpr std::chrono::seconds kFirstRetry{2};
 
 // A local file whole, up to `limit` bytes. Empty when it does not read.
 std::vector<std::uint8_t> readLocal(const std::string& path, std::size_t limit)
@@ -32,10 +32,16 @@ std::vector<std::uint8_t> readLocal(const std::string& path, std::size_t limit)
     return out;
 }
 
-std::chrono::steady_clock::duration retryAfter(int failures) { return kFirstRetry * (1 << (failures - 1)); } // 2 s to a minute
+std::chrono::steady_clock::duration retryAfter(int failures)
+{
+    return kFirstRetry * (1 << (failures - 1));
+} // 2 s to a minute
 } // namespace
 
-Titles::~Titles() { stop(); }
+Titles::~Titles()
+{
+    stop();
+}
 
 base::Result<void> Titles::start(const base::threads::ThreadMap& map)
 {
@@ -66,7 +72,8 @@ void Titles::want(base::os::Ipv4 own, const TrackKey& key)
         if (key == wanted_ && own == own_)
         {
             // A failed one is asked again now and then: the drive may answer later
-            if (answer_.state != TitleAnswer::State::Failed || std::chrono::steady_clock::now() < retryAt_ || titleAsked_)
+            if (answer_.state != TitleAnswer::State::Failed || std::chrono::steady_clock::now() < retryAt_ ||
+                titleAsked_)
                 return;
             asked_ = titleAsked_ = true;
             wake_.notify_all();
@@ -139,7 +146,7 @@ void Titles::wantWaves(base::os::Ipv4 own, const std::array<TrackKey, kWaves>& k
 WaveAnswer Titles::wave(int i) const
 {
     std::lock_guard lock(mutex_);
-    return i >= 0 && i < kWaves ? waves_[static_cast<std::size_t>(i)].answer : WaveAnswer {};
+    return i >= 0 && i < kWaves ? waves_[static_cast<std::size_t>(i)].answer : WaveAnswer{};
 }
 
 void Titles::publishWave(int i, const TrackKey& key, std::shared_ptr<const TrackWave> wave)
@@ -164,7 +171,7 @@ void Titles::run()
         base::os::Ipv4 own, waveOwn;
         TrackKey key;
         bool title = false;
-        std::array<TrackKey, kWaves> waves {};
+        std::array<TrackKey, kWaves> waves{};
         {
             std::unique_lock lock(mutex_);
             wake_.wait(lock, [this] { return stopping_ || asked_; });
@@ -209,11 +216,11 @@ const std::vector<std::uint8_t>* Titles::database(NfsClient& nfs, const TrackKey
             return nullptr;
         }
         cached = {file.value().size, file.value().mtime, std::move(data.value())};
-        APP_LOG_INFO("titles", "TITLE read the database of %u.%u.%u.%u slot %d, %u bytes", key.player[0],
-                     key.player[1], key.player[2], key.player[3], key.slot, cached.size);
+        APP_LOG_INFO("titles", "TITLE read the database of %u.%u.%u.%u slot %d, %u bytes", key.player[0], key.player[1],
+                     key.player[2], key.player[3], key.slot, cached.size);
         while (cache_.size() > kDrivesKept)
             for (auto it = cache_.begin(); it != cache_.end(); ++it)
-                if (it->first != std::tuple {key.player, key.slot})
+                if (it->first != std::tuple{key.player, key.slot})
                 {
                     cache_.erase(it);
                     break;
@@ -224,7 +231,7 @@ const std::vector<std::uint8_t>* Titles::database(NfsClient& nfs, const TrackKey
 
 void Titles::readWave(base::os::Ipv4 own, int i, const TrackKey& key)
 {
-    const std::tuple id {key.player, key.slot, key.id};
+    const std::tuple id{key.player, key.slot, key.id};
     if (const auto it = waveCache_.find(id); it != waveCache_.end())
     {
         publishWave(i, key, it->second);
@@ -235,18 +242,18 @@ void Titles::readWave(base::os::Ipv4 own, int i, const TrackKey& key)
         auto wave = std::make_shared<TrackWave>();
         const bool read = readAnalysis(readLocal(benchAnalysis + "/ANLZ0000.DAT", kLargestAnalysis), 0, *wave) &&
                           readAnalysis(readLocal(benchAnalysis + "/ANLZ0000.EXT", kLargestAnalysis), 0, *wave);
-        APP_LOG_INFO("titles", "WAVE the bench's analysis for track %u: %zu columns, %zu beats", static_cast<unsigned>(key.id),
-                     wave->heights.size(), wave->grid.size());
+        APP_LOG_INFO("titles", "WAVE the bench's analysis for track %u: %zu columns, %zu beats",
+                     static_cast<unsigned>(key.id), wave->heights.size(), wave->grid.size());
         publishWave(i, key, read && ! wave->heights.empty() ? std::move(wave) : nullptr);
         return;
     }
-    NfsClient nfs(own, base::os::Ipv4 {key.player}, portmapPort, &cancel_);
+    NfsClient nfs(own, base::os::Ipv4{key.player}, portmapPort, &cancel_);
     std::string error;
     const auto* pdb = database(nfs, key, error);
     const auto track = pdb != nullptr ? findTrack(*pdb, key.id) : std::nullopt;
     auto wave = std::make_shared<TrackWave>();
     // "/PIONEER/USBANLZ/P016/0000875E/ANLZ0000.DAT": the .DAT has the grid and the preview, the .EXT the detail
-    std::string path = track ? track->analysis : std::string {};
+    std::string path = track ? track->analysis : std::string{};
     while (! path.empty() && path.front() == '/')
         path.erase(0, 1);
     const bool named = path.size() > 4 && path.compare(path.size() - 4, 4, ".DAT") == 0;
@@ -257,22 +264,26 @@ void Titles::readWave(base::os::Ipv4 own, int i, const TrackKey& key)
             break;
         path.replace(path.size() - 4, 4, ext);
         auto file = nfs.open(key.slot, path);
-        auto data = file ? nfs.read(file.value(), kLargestAnalysis) : base::Result<std::vector<std::uint8_t>>::failure("");
+        auto data =
+            file ? nfs.read(file.value(), kLargestAnalysis) : base::Result<std::vector<std::uint8_t>>::failure("");
         if (data && readAnalysis(data.value(), track->durationMs, *wave))
             read = true;
         else
             APP_LOG_INFO("titles", "WAVE %s not read: %s", path.c_str(),
-                         file ? (data ? "not an analysis file" : data.error().message.c_str()) : file.error().message.c_str());
+                         file ? (data ? "not an analysis file" : data.error().message.c_str())
+                              : file.error().message.c_str());
     }
     if (! read || wave->heights.empty())
     {
         APP_LOG_INFO("titles", "WAVE no waveform for track %u: %s", static_cast<unsigned>(key.id),
-                     ! track ? (pdb ? "not in the database" : error.c_str()) : named ? "no analysis read" : "no analysis file named");
+                     ! track ? (pdb ? "not in the database" : error.c_str())
+                     : named ? "no analysis read"
+                             : "no analysis file named");
         publishWave(i, key, nullptr);
         return;
     }
-    APP_LOG_INFO("titles", "WAVE track %u: %zu columns%s, %zu beats", static_cast<unsigned>(key.id), wave->heights.size(),
-                 wave->detailed ? " of detail" : " of preview", wave->grid.size());
+    APP_LOG_INFO("titles", "WAVE track %u: %zu columns%s, %zu beats", static_cast<unsigned>(key.id),
+                 wave->heights.size(), wave->detailed ? " of detail" : " of preview", wave->grid.size());
     std::shared_ptr<const TrackWave> done = std::move(wave);
     if (waveCache_.size() >= kWavesKept)
         waveCache_.erase(waveCache_.begin());
@@ -285,7 +296,7 @@ void Titles::lookUp(base::os::Ipv4 own, const TrackKey& key)
     TitleAnswer a;
     a.key = key;
     a.state = TitleAnswer::State::Failed;
-    NfsClient nfs(own, base::os::Ipv4 {key.player}, portmapPort, &cancel_);
+    NfsClient nfs(own, base::os::Ipv4{key.player}, portmapPort, &cancel_);
     const auto* pdb = database(nfs, key, a.error);
     if (pdb == nullptr)
     {

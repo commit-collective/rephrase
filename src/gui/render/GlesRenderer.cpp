@@ -251,7 +251,8 @@ private:
     static std::uint32_t background(const DrawList& list) noexcept
     {
         const auto cmds = list.commands();
-        if (! cmds.empty() && cmds.front().op == DrawCmd::Op::Fill && cmds.front().rect.x <= 0 && cmds.front().rect.y <= 0)
+        if (! cmds.empty() && cmds.front().op == DrawCmd::Op::Fill && cmds.front().rect.x <= 0 &&
+            cmds.front().rect.y <= 0)
             return cmds.front().argb;
         return 0;
     }
@@ -265,8 +266,8 @@ private:
         const float xs[kQuad] = {x0, x1, x0, x0, x1, x1}, ys[kQuad] = {y0, y0, y1, y1, y0, y1};
         const float us[kQuad] = {u0, u1, u0, u0, u1, u1}, vs[kQuad] = {v0, v0, v1, v1, v0, v1};
         for (int k = 0; k < kQuad; ++k)
-            verts_.push_back({xs[k], ys[k], us[k], vs[k], xs[k] - cx, ys[k] - cy, hw, hh, r, sw,
-                              {c[0], c[1], c[2], c[3]}, 0});
+            verts_.push_back(
+                {xs[k], ys[k], us[k], vs[k], xs[k] - cx, ys[k] - cy, hw, hh, r, sw, {c[0], c[1], c[2], c[3]}, 0});
     }
 
     void build(const DrawList& list)
@@ -276,7 +277,7 @@ private:
         const float s = atlas_.scale();
         const float ox = std::round((static_cast<float>(w_) - 800.0f * s) * 0.5f); // lint-ok: the canvas size
         const float oy = std::round((static_cast<float>(h_) - 480.0f * s) * 0.5f); // lint-ok: the canvas size
-        const CanvasTransform t {s, ox, oy};
+        const CanvasTransform t{s, ox, oy};
         const float aw = 1.0f / static_cast<float>(atlas_.width()), ah = 1.0f / static_cast<float>(atlas_.height());
         for (const auto& c : list.commands())
         {

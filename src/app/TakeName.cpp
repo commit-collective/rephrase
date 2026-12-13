@@ -9,7 +9,8 @@ std::string takeName(std::string_view pattern, const TakeFields& f)
     std::string out;
     for (std::size_t i = 0; i < pattern.size();)
     {
-        const auto field = [&](std::string_view name) {
+        const auto field = [&](std::string_view name)
+        {
             if (pattern.compare(i, name.size(), name) != 0)
                 return false;
             i += name.size();
@@ -18,7 +19,7 @@ std::string takeName(std::string_view pattern, const TakeFields& f)
         if (pattern[i] != '{')
             out += pattern[i++];
         else if (field("{title}"))
-            out += f.title.empty() ? std::string_view {"take"} : f.title;
+            out += f.title.empty() ? std::string_view{"take"} : f.title;
         else if (field("{bpm}"))
             out += std::to_string(std::lround(f.bpm));
         else if (field("{len}"))
@@ -35,8 +36,7 @@ std::string takeName(std::string_view pattern, const TakeFields& f)
             out += pattern[i++];
     }
     for (char& c : out)
-        if (std::string_view {"/\\:*?\"<>|"}.find(c) != std::string_view::npos ||
-            static_cast<unsigned char>(c) < 0x20)
+        if (std::string_view{"/\\:*?\"<>|"}.find(c) != std::string_view::npos || static_cast<unsigned char>(c) < 0x20)
             c = '-';
     if (out.size() > kLongestTakeName)
     {

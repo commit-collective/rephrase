@@ -6,17 +6,17 @@
 
 namespace base
 {
-inline constexpr int kScenes = 16;            // BM: 16 scenes per project
-inline constexpr int kTracks = 16;            // BM: 16 tracks per scene
-inline constexpr int kPatterns = 16;          // A: 16 patterns per scene (stock files store 4 PatternData nodes)
-inline constexpr int kStepsPerPattern = 64;   // BM: up to 64 steps
-inline constexpr int kMinPatternSteps = 4;    // A p.83: minimum pattern length 4 steps
-inline constexpr int kKnobs = 6;              // the six parameter encoders under the screen
-inline constexpr int kInsertsPerTrack = 2;    // FX1, FX2
+inline constexpr int kScenes = 16;          // BM: 16 scenes per project
+inline constexpr int kTracks = 16;          // BM: 16 tracks per scene
+inline constexpr int kPatterns = 16;        // A: 16 patterns per scene (stock files store 4 PatternData nodes)
+inline constexpr int kStepsPerPattern = 64; // BM: up to 64 steps
+inline constexpr int kMinPatternSteps = 4;  // A p.83: minimum pattern length 4 steps
+inline constexpr int kKnobs = 6;            // the six parameter encoders under the screen
+inline constexpr int kInsertsPerTrack = 2;  // FX1, FX2
 inline constexpr int kPads = 16;
 inline constexpr int kMidiChannels = 16;
-inline constexpr int kMidiNotesPerStep = 4;   // NOTE + NOTE2..4
-inline constexpr int kArrangerRows = 999;     // A: arranger rows
+inline constexpr int kMidiNotesPerStep = 4; // NOTE + NOTE2..4
+inline constexpr int kArrangerRows = 999;   // A: arranger rows
 
 inline constexpr double kEngineRate = 44100.0; // the engine's only sample rate (the codec domain)
 inline constexpr int kBlockFrames = 64;        // the engine's fixed block (the stock firmware also renders 64)

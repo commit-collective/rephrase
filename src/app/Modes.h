@@ -90,7 +90,7 @@ inline std::string keptText(const ModeLayouts& layouts, bool inputMonitor, bool 
 // bar from the middle up toward the cue, or down toward MAIN, as far as the blend goes.
 inline std::array<bool, 8> phonesStripLamps(int mix) noexcept
 {
-    std::array<bool, 8> lit {};
+    std::array<bool, 8> lit{};
     const int v = std::clamp(mix, 0, 127);
     const int up = v > 64 ? ((v - 64) * 4 + 31) / 63 : 0;   // 0 to 4 lamps above the middle
     const int down = v < 64 ? ((64 - v) * 4 + 32) / 64 : 0; // 0 to 4 below

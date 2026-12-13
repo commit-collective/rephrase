@@ -18,7 +18,7 @@ int pollHandle(snd_rawmidi_t* h) noexcept
 {
     if (h == nullptr)
         return -1;
-    pollfd fd {};
+    pollfd fd{};
     return snd_rawmidi_poll_descriptors(h, &fd, 1) == 1 ? fd.fd : -1;
 }
 
@@ -40,7 +40,7 @@ public:
         }
     }
     RawMidiPort(const RawMidiPort&) = delete;
-    RawMidiPort& operator= (const RawMidiPort&) = delete;
+    RawMidiPort& operator=(const RawMidiPort&) = delete;
 
     const hal::MidiPortInfo& info() const noexcept override { return info_; }
     int inputHandle() const noexcept override { return inHandle_; }
@@ -85,7 +85,7 @@ private:
     snd_rawmidi_t* in_;
     snd_rawmidi_t* out_;
     int inHandle_, outHandle_;
-    std::atomic<bool> lost_ {false};
+    std::atomic<bool> lost_{false};
 };
 
 struct Found

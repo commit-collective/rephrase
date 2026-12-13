@@ -47,9 +47,10 @@ struct SpiStep
 };
 
 // The configuration sequences (between timer off and timer on).
-inline constexpr SpiStep kPanelSteps[] = {
-    {"set bits", kReqSetBits, 32, 2},     {"set endian", kReqSetEndian, 1, 1},
-    {"set bytes", kReqSetBytes, 128, 4},  {"set interval", kReqSetInterval, 3, 4}};
+inline constexpr SpiStep kPanelSteps[] = {{"set bits", kReqSetBits, 32, 2},
+                                          {"set endian", kReqSetEndian, 1, 1},
+                                          {"set bytes", kReqSetBytes, 128, 4},
+                                          {"set interval", kReqSetInterval, 3, 4}};
 inline constexpr SpiStep kStripSteps[] = {
     {"strip reset", kReqStripReset, 1, 1}, {"set bytes", kReqSetBytes, 4, 4}, {"set interval", kReqSetInterval, 3, 4}};
 
@@ -62,7 +63,7 @@ public:
     }
     ~SpiDevice() { close(); }
     SpiDevice(const SpiDevice&) = delete;
-    SpiDevice& operator= (const SpiDevice&) = delete;
+    SpiDevice& operator=(const SpiDevice&) = delete;
 
     // Opens (or takes the adopted descriptor), timer off, `steps`, timer on.
     base::Result<void> open(std::span<const SpiStep> steps, bool keepRunning = false);

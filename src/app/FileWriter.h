@@ -31,7 +31,7 @@ public:
     explicit FileWriter(const base::threads::ThreadMap& map);
     ~FileWriter();
     FileWriter(const FileWriter&) = delete;
-    FileWriter& operator= (const FileWriter&) = delete;
+    FileWriter& operator=(const FileWriter&) = delete;
 
     // The whole file, as given
     void replace(std::string path, std::string text);
@@ -63,7 +63,7 @@ private:
     std::deque<Job> jobs_;
     std::deque<Result> results_;
     std::map<std::string, std::pair<Job, std::string>> failed_; // by path: the last write that failed and why
-    std::string writing_; // the file the thread writes now, empty when none
+    std::string writing_;                                       // the file the thread writes now, empty when none
     bool stop_ = false;
     base::os::Thread thread_;
     bool threaded_ = false; // false when no thread could start: jobs are written at once

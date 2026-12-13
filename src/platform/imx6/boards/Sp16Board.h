@@ -20,7 +20,7 @@
 
 namespace platform::imx6::boards
 {
-inline constexpr hal::BoardProfile kSp16 {
+inline constexpr hal::BoardProfile kSp16{
     "sp16",
     "TORAIZ SP-16",
     hal::bit(hal::OutputPort::Main) | hal::bit(hal::OutputPort::Out34) | hal::bit(hal::OutputPort::Out56) |
@@ -31,7 +31,7 @@ inline constexpr hal::BoardProfile kSp16 {
     480,
 };
 
-inline constexpr hal::BoardProfile kDjs1000 {
+inline constexpr hal::BoardProfile kDjs1000{
     "djs1000",
     "DJS-1000",
     hal::bit(hal::OutputPort::Main) | hal::bit(hal::OutputPort::Phones),
@@ -54,8 +54,8 @@ struct TdmSlot
     int left, right; // channels of the 16; −1 = not on this PCM
 };
 using TdmMap = std::array<TdmSlot, 4>;
-inline constexpr TdmMap kTdmMap {{{hal::OutputPort::Main, 12, 14},
-                                  {hal::OutputPort::Out34, 8, 10},
-                                  {hal::OutputPort::Out56, 4, 6},
-                                  {hal::OutputPort::Out78, 0, 2}}};
+inline constexpr TdmMap kTdmMap{{{hal::OutputPort::Main, 12, 14},
+                                 {hal::OutputPort::Out34, 8, 10},
+                                 {hal::OutputPort::Out56, 4, 6},
+                                 {hal::OutputPort::Out78, 0, 2}}};
 } // namespace platform::imx6::boards

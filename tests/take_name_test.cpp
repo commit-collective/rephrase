@@ -6,14 +6,14 @@
 namespace
 {
 int failures = 0;
-#define CHECK(x)                                                    \
-    do                                                              \
-    {                                                               \
-        if (! (x))                                                  \
-        {                                                           \
-            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); \
-            ++failures;                                             \
-        }                                                           \
+#define CHECK(x)                                                                                                       \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (! (x))                                                                                                     \
+        {                                                                                                              \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x);                                                   \
+            ++failures;                                                                                                \
+        }                                                                                                              \
     } while (0)
 
 void names()
@@ -50,7 +50,7 @@ void names()
 // A take is named from its source as kept when its cut began, not from what the input follows when it is whole
 void keptSource()
 {
-    const app::TakeSource kept {"First Track", 124, 1, 2, 77}; // when the cut began
+    const app::TakeSource kept{"First Track", 124, 1, 2, 77}; // when the cut began
     auto f = app::takeFields(kept, 0, 8, 5);
     CHECK(app::takeName("{title} {bpm} {deck}-{id}@{drive} {len} {n}", f) == "First Track 124 1-77@2 8beat 5");
     f = app::takeFields({"", 124, 1, 2, 77}, 126.4, 4, 6); // its own tempo wins, no title

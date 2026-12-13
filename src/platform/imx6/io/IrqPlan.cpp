@@ -1,8 +1,8 @@
 // IRQ and kthread placement (see IrqPlan.h). Pure.
 #include "platform/imx6/io/IrqPlan.h"
 
-#include <charconv>
 #include <cctype>
+#include <charconv>
 
 namespace platform::imx6::io
 {
@@ -13,13 +13,13 @@ std::vector<IrqLine> parseInterrupts(std::string_view text)
     {
         const auto nl = text.find('\n');
         std::string_view line = text.substr(0, nl);
-        text = nl == std::string_view::npos ? std::string_view {} : text.substr(nl + 1);
+        text = nl == std::string_view::npos ? std::string_view{} : text.substr(nl + 1);
         std::size_t i = 0;
         while (i < line.size() && line[i] == ' ')
             ++i;
         int irq = -1;
         const auto r = std::from_chars(line.data() + i, line.data() + line.size(), irq);
-        if (r.ec != std::errc {} || r.ptr >= line.data() + line.size() || *r.ptr != ':')
+        if (r.ec != std::errc{} || r.ptr >= line.data() + line.size() || *r.ptr != ':')
             continue;
         // After the per-CPU counts and the controller name come the action names, the last field(s).
         std::string_view rest = line.substr(static_cast<std::size_t>(r.ptr - line.data()) + 1);
@@ -70,7 +70,7 @@ ThreadStat parseStat(std::string_view s)
             t.ok = true;
             break;
         }
-        rest = end == std::string_view::npos ? std::string_view {} : rest.substr(end);
+        rest = end == std::string_view::npos ? std::string_view{} : rest.substr(end);
     }
     return t;
 }

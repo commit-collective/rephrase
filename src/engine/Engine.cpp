@@ -40,8 +40,7 @@ void Engine::setLatency(int inputFrames, int roundTripFrames) noexcept
 
 std::uint32_t Engine::takeCapacity() const noexcept
 {
-    return static_cast<std::uint32_t>(std::ceil(kLongestTake * framesPerBeat(kSlowestBpm, sampleRate_))) +
-           kSeamFrames;
+    return static_cast<std::uint32_t>(std::ceil(kLongestTake * framesPerBeat(kSlowestBpm, sampleRate_))) + kSeamFrames;
 }
 
 void Engine::prepare(const hal::AudioFormat& format)
@@ -74,15 +73,33 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
     using K = TakeCommand::Kind;
     switch (c.kind)
     {
-    case K::Arm: (void) bank_.arm(c.slot, c.buffer, c.capacity, now); break;
-    case K::Retro: (void) bank_.retro(c.slot, c.buffer, c.capacity, ring_); break;
-    case K::Cancel: bank_.cancel(c.slot); break;
-    case K::Main: bank_.toggleMain(c.slot); break;
-    case K::Phones: bank_.togglePhones(c.slot); break;
-    case K::Clear: bank_.clear(c.slot); break;
-    case K::Play: bank_.play(); break;
-    case K::Stop: bank_.stop(); break;
-    case K::Controls: (void) bank_.setControls(c.slot, c.controls, c.countBeats, c.take); break;
+    case K::Arm:
+        (void)bank_.arm(c.slot, c.buffer, c.capacity, now);
+        break;
+    case K::Retro:
+        (void)bank_.retro(c.slot, c.buffer, c.capacity, ring_);
+        break;
+    case K::Cancel:
+        bank_.cancel(c.slot);
+        break;
+    case K::Main:
+        bank_.toggleMain(c.slot);
+        break;
+    case K::Phones:
+        bank_.togglePhones(c.slot);
+        break;
+    case K::Clear:
+        bank_.clear(c.slot);
+        break;
+    case K::Play:
+        bank_.play();
+        break;
+    case K::Stop:
+        bank_.stop();
+        break;
+    case K::Controls:
+        (void)bank_.setControls(c.slot, c.controls, c.countBeats, c.take);
+        break;
     case K::Grid:
     case K::MasterGrid:
     {
@@ -115,7 +132,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
 void Engine::process(const hal::AudioIO& io) noexcept
 {
     const auto t0 = base::os::monotonicNs();
-    std::array<const float*, 2> in {};
+    std::array<const float*, 2> in{};
     for (std::size_t c = 0; c < 2; ++c)
     {
         const int ch = lineIn_[c];
@@ -138,7 +155,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
     if (in[0] != nullptr || in[1] != nullptr)
     {
         // The period in runs that end where a column ends. Each run widens the column's range and the meter's peak.
-        std::array<float, 2> peak {};
+        std::array<float, 2> peak{};
         for (int i = 0; i < io.frames;)
         {
             const int n = std::min(io.frames - i, waveFrames_ - waveFilled_);
@@ -160,7 +177,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
             waveFilled_ += n;
             if (waveFilled_ >= waveFrames_)
             {
-                (void) wave_.push(column_); // full only when the UI stalls: the column is dropped
+                (void)wave_.push(column_); // full only when the UI stalls: the column is dropped
                 column_ = {};
                 waveFilled_ = 0;
             }
@@ -173,7 +190,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
     for (float* out : io.outputs) // the callback writes every sample: silence, then the takes on top
         if (out != nullptr)
             std::fill(out, out + io.frames, 0.0f);
-    std::array<float*, 4> out {};
+    std::array<float*, 4> out{};
     for (std::size_t k = 0; k < out.size(); ++k)
         if (outputs_[k] >= 0 && outputs_[k] < static_cast<int>(io.outputs.size()))
             out[k] = io.outputs[static_cast<std::size_t>(outputs_[k])];
@@ -214,7 +231,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
         done += n;
     }
     // MAIN's columns and meter, for the screen: the takes are all that Rephrase puts there
-    std::array<float, 2> mainSide {};
+    std::array<float, 2> mainSide{};
     for (int i = 0; i < io.frames; ++i)
     {
         for (std::size_t c = 0; c < 2; ++c)
@@ -225,25 +242,29 @@ void Engine::process(const hal::AudioIO& io) noexcept
             }
         if (++mainFilled_ >= waveFrames_)
         {
-            (void) mainWave_.push(mainPeak_); // full only when the UI stalls
+            (void)mainWave_.push(mainPeak_); // full only when the UI stalls
             mainPeak_ = 0;
             mainFilled_ = 0;
         }
     }
     for (std::size_t c = 0; c < 2; ++c)
         raise(mainPeaks_[c], mainSide[c]);
-    publishTakes(bank_, snapshot_, events_, [&](TakesSnapshot& s) {
-        const auto r = bank_.retroRange(takeCapacity(), ring_);
-        const double end = static_cast<double>(first) + io.frames;
-        s.retroWhy = r.why;
-        s.retroFromAgoMs = static_cast<float>((end - static_cast<double>(r.startFrame)) * 1000.0 / sampleRate_);
-        s.retroToAgoMs = static_cast<float>((end - static_cast<double>(r.endFrame)) * 1000.0 / sampleRate_);
-    });
+    publishTakes(bank_, snapshot_, events_,
+                 [&](TakesSnapshot& s)
+                 {
+                     const auto r = bank_.retroRange(takeCapacity(), ring_);
+                     const double end = static_cast<double>(first) + io.frames;
+                     s.retroWhy = r.why;
+                     s.retroFromAgoMs =
+                         static_cast<float>((end - static_cast<double>(r.startFrame)) * 1000.0 / sampleRate_);
+                     s.retroToAgoMs =
+                         static_cast<float>((end - static_cast<double>(r.endFrame)) * 1000.0 / sampleRate_);
+                 });
 
     if (io.frames > 0)
     {
-        const auto load = static_cast<float>(static_cast<double>(base::os::monotonicNs() - t0) * 1e-9 * sampleRate_ /
-                                             io.frames);
+        const auto load =
+            static_cast<float>(static_cast<double>(base::os::monotonicNs() - t0) * 1e-9 * sampleRate_ / io.frames);
         loadAvg_.store(loadAvg_.load(std::memory_order_relaxed) * 0.99f + load * 0.01f, std::memory_order_relaxed);
         raise(loadMax_, load);
         raise(meterMax_, load);

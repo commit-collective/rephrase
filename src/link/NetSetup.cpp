@@ -15,7 +15,7 @@ constexpr double kProbeGapMs = 500;   // between two ARP probes
 constexpr double kProbeEndMs = 1500;  // after the first probe, the address is free
 constexpr double kRetryMs = 10000;    // after a failed step, and between renewals
 constexpr int kDiscovers = 4, kRequests = 3, kProbes = 3, kCandidates = 10, kNaks = 2;
-constexpr Address kLinkLocalMask {255, 255, 0, 0}, kLinkLocalBroadcast {169, 254, 255, 255};
+constexpr Address kLinkLocalMask{255, 255, 0, 0}, kLinkLocalBroadcast{169, 254, 255, 255};
 constexpr std::uint8_t kCookie[] = {99, 130, 83, 99};
 
 enum Option : std::uint8_t
@@ -37,11 +37,14 @@ struct Text
     explicit Text(Address a) noexcept { std::snprintf(s, sizeof s, "%u.%u.%u.%u", a[0], a[1], a[2], a[3]); }
 };
 
-bool empty(Address a) noexcept { return a[0] == 0 && a[1] == 0 && a[2] == 0 && a[3] == 0; }
+bool empty(Address a) noexcept
+{
+    return a[0] == 0 && a[1] == 0 && a[2] == 0 && a[3] == 0;
+}
 
 std::uint32_t get32(std::span<const std::uint8_t> p, std::size_t at) noexcept
 {
-    return std::uint32_t {p[at]} << 24 | std::uint32_t {p[at + 1]} << 16 | std::uint32_t {p[at + 2]} << 8 | p[at + 3];
+    return std::uint32_t{p[at]} << 24 | std::uint32_t{p[at + 1]} << 16 | std::uint32_t{p[at + 2]} << 8 | p[at + 3];
 }
 
 Address getAddress(std::span<const std::uint8_t> p, std::size_t at) noexcept
@@ -58,7 +61,10 @@ Address broadcastOf(Address a, Address netmask) noexcept
 }
 } // namespace
 
-bool isLinkLocal(Address a) noexcept { return a[0] == 169 && a[1] == 254; }
+bool isLinkLocal(Address a) noexcept
+{
+    return a[0] == 169 && a[1] == 254;
+}
 
 Address linkLocalAddress(const Mac& mac, int attempt) noexcept
 {
@@ -85,7 +91,7 @@ namespace dhcp
 std::array<std::uint8_t, kSize> make(Type type, std::uint32_t xid, const Mac& mac, Address client, Address requested,
                                      Address server) noexcept
 {
-    std::array<std::uint8_t, kSize> p {};
+    std::array<std::uint8_t, kSize> p{};
     p[0] = 1; // a request
     p[1] = 1; // Ethernet
     p[2] = 6;
@@ -166,7 +172,7 @@ namespace arp
 {
 std::array<std::uint8_t, kSize> make(const Mac& mac, Address sender, Address target) noexcept
 {
-    std::array<std::uint8_t, kSize> p {};
+    std::array<std::uint8_t, kSize> p{};
     p[1] = 1;    // Ethernet
     p[2] = 0x08; // IPv4
     p[4] = 6;
@@ -440,7 +446,7 @@ void NetSetup::bound(const dhcp::Reply& r, double now)
 {
     port_.dhcpClose();
     dhcpOpen_ = false;
-    const Address netmask = empty(r.netmask) ? Address {255, 255, 255, 0} : r.netmask;
+    const Address netmask = empty(r.netmask) ? Address{255, 255, 255, 0} : r.netmask;
     const Address broadcast = empty(r.broadcast) ? broadcastOf(r.address, netmask) : r.broadcast;
     if (! port_.setAddress(r.address, netmask, broadcast))
     {
@@ -523,8 +529,8 @@ void NetSetup::assign(double now)
     if (arpOpen_)
     {
         const auto p = arp::make(mac_, candidate_, candidate_);
-        (void) port_.arpSend(p);
-        (void) port_.arpSend(p);
+        (void)port_.arpSend(p);
+        (void)port_.arpSend(p);
         port_.arpClose();
         arpOpen_ = false;
     }
@@ -598,7 +604,7 @@ void NetSetup::renewTick(double now)
     if (dhcpOpen_)
     {
         say(false, "NET asks DHCP to renew %s", Text(address_).s);
-        (void) port_.dhcpSend(dhcp::make(dhcp::kRequest, xid_, mac_, address_, {}, {}));
+        (void)port_.dhcpSend(dhcp::make(dhcp::kRequest, xid_, mac_, address_, {}, {}));
     }
     renewMs_ = now + kRetryMs;
 }

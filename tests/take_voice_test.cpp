@@ -11,14 +11,14 @@
 namespace
 {
 int failures = 0;
-#define CHECK(x)                                                    \
-    do                                                              \
-    {                                                               \
-        if (! (x))                                                  \
-        {                                                           \
-            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); \
-            ++failures;                                             \
-        }                                                           \
+#define CHECK(x)                                                                                                       \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (! (x))                                                                                                     \
+        {                                                                                                              \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x);                                                   \
+            ++failures;                                                                                                \
+        }                                                                                                              \
     } while (0)
 
 constexpr float kRate = 44100;
@@ -44,7 +44,7 @@ void pitch()
 {
     constexpr std::uint32_t n = 44100; // a second, looping
     auto buf = sine(n, 441);
-    const engine::TakeLoop audio {{buf.data(), n}, 0, static_cast<float>(n)};
+    const engine::TakeLoop audio{{buf.data(), n}, 0, static_cast<float>(n)};
     // Pitch 0: the take as it is, frame for frame
     {
         engine::GrainPitch g;
@@ -80,7 +80,7 @@ void pitch()
         std::vector<float> marks(2 * n, 0.0f);
         for (int i = 0; i < 200; ++i)
             marks[2 * static_cast<std::size_t>(i)] = marks[2 * static_cast<std::size_t>(i) + 1] = 1;
-        const engine::TakeLoop m {{marks.data(), n}, 0, static_cast<float>(n)};
+        const engine::TakeLoop m{{marks.data(), n}, 0, static_cast<float>(n)};
         engine::GrainPitch g;
         float early = 0, late = 0;
         for (std::uint32_t round = 0; round < 2; ++round)
@@ -106,7 +106,7 @@ void shortRound()
         ramp[2 * i] = ramp[2 * i + 1] = static_cast<float>(i) / n;
     for (std::uint32_t i = 30000; i < 30200; ++i) // a hit well past the round
         ramp[2 * i] = ramp[2 * i + 1] = 5;
-    const engine::TakeLoop round {{ramp.data(), n}, 1000, 4000};
+    const engine::TakeLoop round{{ramp.data(), n}, 1000, 4000};
     for (const int st : {0, 12})
     {
         engine::GrainPitch g;
@@ -159,8 +159,8 @@ void filter()
     engine::DjFilter lp, hp;
     CHECK(level(lp, -engine::kFilterSteps, 5000) < 0.01f); // low-pass closed: the highs gone
     lp.reset();
-    CHECK(level(lp, -engine::kFilterSteps, 40) > 0.8f);    // the lows kept
-    CHECK(level(hp, engine::kFilterSteps, 100) < 0.05f);   // high-pass closed: the lows gone
+    CHECK(level(lp, -engine::kFilterSteps, 40) > 0.8f);  // the lows kept
+    CHECK(level(hp, engine::kFilterSteps, 100) < 0.05f); // high-pass closed: the lows gone
     hp.reset();
     CHECK(level(hp, engine::kFilterSteps, 15000) > 0.8f);
     // Turned at once to the end, it moves there smoothly: no step bigger than the sine's own
@@ -198,7 +198,8 @@ engine::TakeControls stepControl(const engine::TakeControls& c, int knob, int st
     app::ParamContext ctx;
     ctx.beats = beats;
     ctx.pitchRange = range;
-    return app::editControl(c, {app::knobParam(app::kTakeKnobs, knob), 0, app::ParamEdit::Kind::Step, steps, fine}, ctx);
+    return app::editControl(c, {app::knobParam(app::kTakeKnobs, knob), 0, app::ParamEdit::Kind::Step, steps, fine},
+                            ctx);
 }
 
 engine::TakeControls resetControl(const engine::TakeControls& c, int knob, int beats)
@@ -273,7 +274,7 @@ void knobs()
     CHECK(c.lengthQuarters == 2);
     c = stepControl(c, 5, 5, false, 4, 12);
     CHECK(c.lengthQuarters == 0);
-    c = stepControl(engine::TakeControls {}, 5, -5, false, 3, 12); // 3 beats: 1 1/2, 3/4, then no further
+    c = stepControl(engine::TakeControls{}, 5, -5, false, 3, 12); // 3 beats: 1 1/2, 3/4, then no further
     CHECK(c.lengthQuarters == 3);
     // START in slices of LENGTH: an 8-beat take at 2 beats starts on beat 1, 3, 5 or 7, and wraps
     engine::TakeControls s;
@@ -313,12 +314,12 @@ void cost()
 {
     constexpr std::uint32_t n = 44100;
     auto buf = sine(n, 441);
-    const engine::TakeLoop audio {{buf.data(), n}, 0, static_cast<float>(n)};
+    const engine::TakeLoop audio{{buf.data(), n}, 0, static_cast<float>(n)};
     const struct
     {
         const char* what;
         float ratio;
-    } cases[] {{"as it is", 1.0f}, {"pitched down", 0.8f}, {"pitched up, band-limited", 1.5f}};
+    } cases[]{{"as it is", 1.0f}, {"pitched down", 0.8f}, {"pitched up, band-limited", 1.5f}};
     for (const auto& c : cases)
     {
         engine::GrainPitch g;
@@ -342,10 +343,10 @@ void cost()
 void bandLimit()
 {
     constexpr std::uint32_t n = 44100;
-    for (const auto& [hz, quiet] : {std::pair {18000.0f, true}, std::pair {2000.0f, false}})
+    for (const auto& [hz, quiet] : {std::pair{18000.0f, true}, std::pair{2000.0f, false}})
     {
         auto buf = sine(n, hz);
-        const engine::TakeLoop audio {{buf.data(), n}, 0, static_cast<float>(n)};
+        const engine::TakeLoop audio{{buf.data(), n}, 0, static_cast<float>(n)};
         engine::GrainPitch g;
         double at = 0, power = 0;
         for (int i = 0; i < 16384; ++i)
@@ -368,7 +369,7 @@ void bandLimitFaster()
 {
     constexpr std::uint32_t n = 44100;
     auto buf = sine(n, 20000.0f);
-    const engine::TakeLoop audio {{buf.data(), n}, 0, static_cast<float>(n)};
+    const engine::TakeLoop audio{{buf.data(), n}, 0, static_cast<float>(n)};
     engine::GrainPitch g;
     double at = 0, power = 0;
     for (int i = 0; i < 16384; ++i)
@@ -395,7 +396,7 @@ void bandLimitFades()
         if (i == 1000)
             a.engage(1.0f);
         float l = i % 2 == 0 ? 1.0f : -1.0f, r = l;
-        const float more[3] {l, l, l};
+        const float more[3]{l, l, l};
         a.next(l, r, more, more);
         if (i == 999)
             before = std::fabs(l);
@@ -413,7 +414,7 @@ void anchoredFromTheStart()
     std::vector<float> ramp(2 * n);
     for (std::uint32_t i = 0; i < n; ++i)
         ramp[2 * i] = ramp[2 * i + 1] = static_cast<float>(i) / n;
-    const engine::TakeLoop audio {{ramp.data(), n}, 0, static_cast<float>(n)};
+    const engine::TakeLoop audio{{ramp.data(), n}, 0, static_cast<float>(n)};
     engine::GrainPitch g;
     double at = 20000;
     float l = 0, r = 0, most = 0;
@@ -434,7 +435,7 @@ void speedBend()
     std::vector<float> ramp(2 * n);
     for (std::uint32_t i = 0; i < n; ++i)
         ramp[2 * i] = ramp[2 * i + 1] = static_cast<float>(i) / n;
-    const engine::TakeLoop audio {{ramp.data(), n}, 0, static_cast<float>(n)};
+    const engine::TakeLoop audio{{ramp.data(), n}, 0, static_cast<float>(n)};
     engine::GrainPitch g;
     double at = 0;
     float prev = -1, most = 0;
@@ -460,11 +461,11 @@ void rescale()
     k.start16 = 4; // the second quarter of 8 beats
     const auto half = engine::rescaleControls(k, 8, 4);
     CHECK(half.lengthQuarters == 1 && half.start16 == 0);
-    CHECK(engine::rescaleControls(k, 8, 16) == (engine::TakeControls {0, 0, 0, 8, 2, 0}));
+    CHECK(engine::rescaleControls(k, 8, 16) == (engine::TakeControls{0, 0, 0, 8, 2, 0}));
     CHECK(engine::rescaleControls(k, 8, 8) == k);
     {
         // LEVEL turned at half count keeps a quarter-beat LENGTH as set, in its own count
-        const engine::TakeControls q {0, 0, 0, 0, 1, 0};
+        const engine::TakeControls q{0, 0, 0, 0, 1, 0};
         auto level = engine::rescaleControls(q, 8, 4);
         level.level10 = -60;
         const auto kept = engine::keepControls(q, 8, level, 4);

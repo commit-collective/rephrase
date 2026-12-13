@@ -15,7 +15,7 @@ struct Size
 {
     int width = 0;
     int height = 0;
-    bool operator== (const Size&) const noexcept = default;
+    bool operator==(const Size&) const noexcept = default;
 };
 
 struct Rect
@@ -62,7 +62,7 @@ public:
 
 struct DisplayMode
 {
-    Size size;            // physical pixels (the unit: 800 × 480)
+    Size size; // physical pixels (the unit: 800 × 480)
     double refreshHz = 60.0;
 };
 

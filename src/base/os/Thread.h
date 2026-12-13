@@ -18,12 +18,12 @@ enum class SchedClass
 
 struct ThreadSpec
 {
-    std::string name;                  // ≤ 15 characters are visible in ps/top
+    std::string name; // ≤ 15 characters are visible in ps/top
     std::size_t stackBytes = 256 * 1024;
     SchedClass sched = SchedClass::Normal;
     int priority = 0;
-    std::uint64_t cores = 0;           // bit n = core n; 0 = keep the inherited mask
-    bool prefaultStack = false;        // touch the stack once at start (real-time threads: no page faults later)
+    std::uint64_t cores = 0;    // bit n = core n; 0 = keep the inherited mask
+    bool prefaultStack = false; // touch the stack once at start (real-time threads: no page faults later)
 };
 
 // What the OS actually granted (best effort: without real-time rights a thread runs Normal).
@@ -41,9 +41,9 @@ public:
     Thread() noexcept = default;
     ~Thread(); // joins if still joinable
     Thread(const Thread&) = delete;
-    Thread& operator= (const Thread&) = delete;
+    Thread& operator=(const Thread&) = delete;
     Thread(Thread&& o) noexcept;
-    Thread& operator= (Thread&& o) noexcept;
+    Thread& operator=(Thread&& o) noexcept;
 
     // Starts `body` on a new thread with `spec` applied before `body` runs. `onApplied` (optional) is called on the
     // new thread with the result, before `body`.

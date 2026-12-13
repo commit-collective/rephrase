@@ -9,8 +9,8 @@
 //                      running status
 //   SysEx F0 … F7      collected in a fixed buffer and emitted whole when it fits (≤ kSysexChunk bytes); a longer one
 //                      is emitted in chunks, first / last flagged, so the merge can keep it together on an output
-//                      (atomic forwarding, A.2). A status byte other than realtime ends a SysEx early: its last chunk is
-//                      flagged `aborted` (receivers drop it), and the new status starts its message.
+//                      (atomic forwarding, A.2). A status byte other than realtime ends a SysEx early: its last chunk
+//                      is flagged `aborted` (receivers drop it), and the new status starts its message.
 //
 // Every message carries the arrival time of its first byte (the reader stamps each read; a message that spans two
 // reads keeps the first read's time).
@@ -24,8 +24,12 @@ namespace midi
 {
 struct Message
 {
-    enum class Kind : std::uint8_t { Short, Sysex } kind = Kind::Short;
-    std::span<const std::uint8_t> bytes {}; // Short: 1–3 bytes; Sysex: this chunk (F0 … F7 included where present)
+    enum class Kind : std::uint8_t
+    {
+        Short,
+        Sysex
+    } kind = Kind::Short;
+    std::span<const std::uint8_t> bytes{}; // Short: 1–3 bytes; Sysex: this chunk (F0 … F7 included where present)
     std::int64_t timeNs = 0;
     bool first = true, last = true, aborted = false; // Sysex chunks
 };
@@ -51,12 +55,12 @@ private:
     template <class Sink> void byte(std::uint8_t b, std::int64_t t, Sink& sink) noexcept;
     template <class Sink> void flushSysex(std::int64_t t, bool last, bool aborted, Sink& sink) noexcept;
 
-    std::array<std::uint8_t, 3> msg_ {};
+    std::array<std::uint8_t, 3> msg_{};
     int have_ = 0, need_ = 0;
     std::uint8_t running_ = 0;
     std::int64_t msgTime_ = 0;
     bool inSysex_ = false, sysexFirst_ = true;
-    std::array<std::uint8_t, kSysexChunk> sysex_ {};
+    std::array<std::uint8_t, kSysexChunk> sysex_{};
     std::size_t sysexLen_ = 0;
     std::int64_t sysexTime_ = 0;
     std::uint64_t dropped_ = 0, aborted_ = 0;
@@ -74,22 +78,29 @@ inline int Parser::dataBytes(std::uint8_t s) noexcept
 {
     switch (s & 0xF0)
     {
-        case 0x80:
-        case 0x90:
-        case 0xA0:
-        case 0xB0:
-        case 0xE0: return 2;
-        case 0xC0:
-        case 0xD0: return 1;
-        default: break;
+    case 0x80:
+    case 0x90:
+    case 0xA0:
+    case 0xB0:
+    case 0xE0:
+        return 2;
+    case 0xC0:
+    case 0xD0:
+        return 1;
+    default:
+        break;
     }
     switch (s)
     {
-        case 0xF1:
-        case 0xF3: return 1;
-        case 0xF2: return 2;
-        case 0xF6: return 0;
-        default: return -1; // F0 / F7 (SysEx), F4 / F5 undefined
+    case 0xF1:
+    case 0xF3:
+        return 1;
+    case 0xF2:
+        return 2;
+    case 0xF6:
+        return 0;
+    default:
+        return -1; // F0 / F7 (SysEx), F4 / F5 undefined
     }
 }
 
@@ -117,7 +128,7 @@ template <class Sink> void Parser::byte(std::uint8_t b, std::int64_t t, Sink& si
             return;
         }
         Message m; // a local copy: the partial message in msg_ stays as it is
-        const std::array<std::uint8_t, 1> one {b};
+        const std::array<std::uint8_t, 1> one{b};
         m.bytes = {one.data(), 1};
         m.timeNs = t;
         sink(static_cast<const Message&>(m));

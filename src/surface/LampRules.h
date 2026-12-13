@@ -18,7 +18,18 @@ class Panel;
 namespace surface
 {
 // Level: a steady `level`. Pulse: breathes between `level` and full over kPulseMs, in phase for every lamp.
-enum class LampMode : std::uint8_t { Off, On, Dim, BlinkSlow, BlinkFast, Flash, Faint, Level, Pulse };
+enum class LampMode : std::uint8_t
+{
+    Off,
+    On,
+    Dim,
+    BlinkSlow,
+    BlinkFast,
+    Flash,
+    Faint,
+    Level,
+    Pulse
+};
 
 struct LampState
 {
@@ -27,7 +38,7 @@ struct LampState
     double sinceMs = 0;             // flash start, blink phase origin
     std::uint8_t level = 255;       // Level: the level. Pulse: the lowest level. Flash: the level it settles at
     LampMode settle = LampMode::On; // Flash: the state it fades back to
-    bool operator== (const LampState&) const noexcept = default;
+    bool operator==(const LampState&) const noexcept = default;
 };
 
 struct LampOutput
@@ -36,7 +47,13 @@ struct LampOutput
     std::uint8_t level = 0; // 0 = off … 255 = full
 };
 
-enum class LampBrightness : std::uint8_t { Normal, Dimmed1, Dimmed2, Dimmed3 };
+enum class LampBrightness : std::uint8_t
+{
+    Normal,
+    Dimmed1,
+    Dimmed2,
+    Dimmed3
+};
 
 namespace lampcolour // fixed signal colours
 {
@@ -44,19 +61,19 @@ inline constexpr std::uint32_t white = 0xFFFFFF, blue = 0x2050FF, red = 0xFF1E28
 }
 
 inline constexpr double kBlinkSlowHz = 2.0, kBlinkFastHz = 6.0;
-inline constexpr double kFlashMs = 1000.0;      // a flash is back to its base colour in about 1 s
-inline constexpr double kPulseMs = 1500.0;      // one breath of a pulsing lamp
-inline constexpr std::uint8_t kDimLevel = 90;   // "dim", about 35 %
-inline constexpr std::uint8_t kFaintLevel = 6;  // the smallest light that still shows
+inline constexpr double kFlashMs = 1000.0;     // a flash is back to its base colour in about 1 s
+inline constexpr double kPulseMs = 1500.0;     // one breath of a pulsing lamp
+inline constexpr std::uint8_t kDimLevel = 90;  // "dim", about 35 %
+inline constexpr std::uint8_t kFaintLevel = 6; // the smallest light that still shows
 
 LampOutput resolve(const LampState&, double nowMs, LampBrightness = LampBrightness::Normal) noexcept;
 
 // One state per control (only controls with a lamp are sent).
 struct LampFrame
 {
-    std::array<LampState, hal::kControlCount> lamps {};
-    LampState& operator[] (hal::Control c) noexcept { return lamps[static_cast<std::size_t>(c)]; }
-    const LampState& operator[] (hal::Control c) const noexcept { return lamps[static_cast<std::size_t>(c)]; }
+    std::array<LampState, hal::kControlCount> lamps{};
+    LampState& operator[](hal::Control c) noexcept { return lamps[static_cast<std::size_t>(c)]; }
+    const LampState& operator[](hal::Control c) const noexcept { return lamps[static_cast<std::size_t>(c)]; }
 };
 
 // Resolves every lamp control and stages it on the panel, then commitLamps().

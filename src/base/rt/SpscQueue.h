@@ -18,8 +18,7 @@
 
 namespace base::rt
 {
-template <typename T, std::size_t Capacity>
-class SpscQueue
+template <typename T, std::size_t Capacity> class SpscQueue
 {
     static_assert((Capacity & (Capacity - 1)) == 0 && Capacity >= 2, "capacity must be a power of two");
     static_assert(std::is_trivially_copyable_v<T>, "payloads cross threads by copy");
@@ -91,14 +90,14 @@ private:
             std::abort();
         }
     }
-    std::atomic<const void*> producer_ {nullptr};
-    std::atomic<const void*> consumer_ {nullptr};
+    std::atomic<const void*> producer_{nullptr};
+    std::atomic<const void*> consumer_{nullptr};
 #endif
     // Producer and consumer indices on separate cache lines (Cortex-A9: 32-byte lines; 64 is safe everywhere).
-    alignas(kCacheLine) std::atomic<std::size_t> head_ {0};
+    alignas(kCacheLine) std::atomic<std::size_t> head_{0};
     std::size_t tailCache_ = 0; // producer's view of tail_
-    alignas(kCacheLine) std::atomic<std::size_t> tail_ {0};
+    alignas(kCacheLine) std::atomic<std::size_t> tail_{0};
     std::size_t headCache_ = 0; // consumer's view of head_
-    alignas(kCacheLine) std::array<T, Capacity> slots_ {};
+    alignas(kCacheLine) std::array<T, Capacity> slots_{};
 };
 } // namespace base::rt

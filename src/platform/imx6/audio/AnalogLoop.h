@@ -29,7 +29,7 @@ public:
     }
     ~Imx6AnalogLoop() override;
     Imx6AnalogLoop(const Imx6AnalogLoop&) = delete;
-    Imx6AnalogLoop& operator= (const Imx6AnalogLoop&) = delete;
+    Imx6AnalogLoop& operator=(const Imx6AnalogLoop&) = delete;
 
     void setRouting(bool viaFilter) override;
     void setLimiter(bool on) override;

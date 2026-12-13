@@ -1,8 +1,8 @@
 // The GLES2 entry points the GUI may call, as a typed table the platform fills from the one driver it loaded (freesp16
 // v2 hal/Gles2.h). The set of calls is fixed, so a table of function pointers resolved at run time is enough: the
 // program links no GL library, the one-driver-flavour-per-process rule of the Vivante GC2000 holds, and no GL header
-// leaks above the platform. Types are the GLES2 ABI's: GLenum/GLbitfield/GLuint = unsigned, GLint/GLsizei = int, GLfloat = float,
-// GLboolean = unsigned char, GLintptr/GLsizeiptr = std::ptrdiff_t.
+// leaks above the platform. Types are the GLES2 ABI's: GLenum/GLbitfield/GLuint = unsigned, GLint/GLsizei = int,
+// GLfloat = float, GLboolean = unsigned char, GLintptr/GLsizeiptr = std::ptrdiff_t.
 //
 // A row: X(member, "glName", return type, (parameter list)). Add a row to use a new GL function.
 #pragma once

@@ -9,11 +9,18 @@ namespace
 {
 using Bytes = std::span<const std::uint8_t>;
 
-bool has(Bytes d, std::size_t at, std::size_t n) noexcept { return at <= d.size() && n <= d.size() - at; }
-std::uint32_t be16(Bytes d, std::size_t at) noexcept { return has(d, at, 2) ? d[at] << 8 | d[at + 1] : 0; }
+bool has(Bytes d, std::size_t at, std::size_t n) noexcept
+{
+    return at <= d.size() && n <= d.size() - at;
+}
+std::uint32_t be16(Bytes d, std::size_t at) noexcept
+{
+    return has(d, at, 2) ? d[at] << 8 | d[at + 1] : 0;
+}
 std::uint32_t be32(Bytes d, std::size_t at) noexcept
 {
-    return has(d, at, 4) ? static_cast<std::uint32_t>(d[at]) << 24 | static_cast<std::uint32_t>(d[at + 1] << 16 | d[at + 2] << 8 | d[at + 3])
+    return has(d, at, 4) ? static_cast<std::uint32_t>(d[at]) << 24 |
+                               static_cast<std::uint32_t>(d[at + 1] << 16 | d[at + 2] << 8 | d[at + 3])
                          : 0;
 }
 bool tagIs(Bytes d, std::size_t at, const char (&name)[5]) noexcept
@@ -37,8 +44,8 @@ bool grid(Bytes tag, std::size_t header, TrackWave& wave)
     for (std::size_t i = 0; i < count; ++i)
     {
         const std::size_t at = header + 8 * i;
-        const GridBeat b {be32(tag, at + 4), static_cast<std::uint16_t>(be16(tag, at + 2)),
-                          static_cast<std::uint8_t>(std::clamp<std::uint32_t>(be16(tag, at), 0, 4))};
+        const GridBeat b{be32(tag, at + 4), static_cast<std::uint16_t>(be16(tag, at + 2)),
+                         static_cast<std::uint8_t>(std::clamp<std::uint32_t>(be16(tag, at), 0, 4))};
         if (! wave.grid.empty() && b.timeMs < wave.grid.back().timeMs) // the times only go forward
             return false;
         wave.grid.push_back(b);
@@ -47,7 +54,8 @@ bool grid(Bytes tag, std::size_t header, TrackWave& wave)
 }
 
 // The heights of `count` columns of `size` bytes, the height in `shift` and the five bits above it.
-bool columns(Bytes tag, std::size_t header, std::size_t count, std::size_t size, int shift, std::vector<std::uint8_t>& out)
+bool columns(Bytes tag, std::size_t header, std::size_t count, std::size_t size, int shift,
+             std::vector<std::uint8_t>& out)
 {
     if (! entries(tag, header, count, size, kMostColumns))
         return false;

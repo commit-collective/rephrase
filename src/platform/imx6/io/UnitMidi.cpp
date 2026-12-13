@@ -22,17 +22,27 @@ int dinRealtimeCode(std::uint8_t status) noexcept
 {
     switch (status)
     {
-    case 0xF8: return 0; // timing clock
-    case 0xFA: return 1; // start
-    case 0xFB: return 2; // continue
-    case 0xFC: return 3; // stop
-    case 0xFE: return 4; // active sensing
-    case 0xFF: return 5; // system reset
-    default: return -1;
+    case 0xF8:
+        return 0; // timing clock
+    case 0xFA:
+        return 1; // start
+    case 0xFB:
+        return 2; // continue
+    case 0xFC:
+        return 3; // stop
+    case 0xFE:
+        return 4; // active sensing
+    case 0xFF:
+        return 5; // system reset
+    default:
+        return -1;
     }
 }
 
-int dinIoctlSubmit(int fd, std::uint32_t* code) noexcept { return ::ioctl(fd, kDinRealtimeIoctl, code); }
+int dinIoctlSubmit(int fd, std::uint32_t* code) noexcept
+{
+    return ::ioctl(fd, kDinRealtimeIoctl, code);
+}
 
 QueueResult queueDinRealtime(int fd, int code, QueueSubmit submit) noexcept
 {

@@ -29,7 +29,7 @@ namespace engine
 // The lowest and highest sample of LINE IN left [0] and right [1] over one column of the waveform.
 struct WaveColumn
 {
-    std::array<float, 2> lo {}, hi {};
+    std::array<float, 2> lo{}, hi{};
 };
 
 inline constexpr int kWaveColumnsPerSecond = 100;
@@ -42,18 +42,18 @@ struct TakeCommand
 {
     enum class Kind : std::uint8_t
     {
-        Arm,      // slot, buffer, capacity: an empty pad, or a new take of a playing one
-        Retro,    // slot, buffer, capacity: the beats that just played
-        Cancel,   // slot
-        Main,     // slot: starts from its top or stops, on the master's next bar
-        Phones,   // slot: in or out of the headphones
-        Clear,    // slot
-        Grid,     // the input deck: where takes are cut
+        Arm,        // slot, buffer, capacity: an empty pad, or a new take of a playing one
+        Retro,      // slot, buffer, capacity: the beats that just played
+        Cancel,     // slot
+        Main,       // slot: starts from its top or stops, on the master's next bar
+        Phones,     // slot: in or out of the headphones
+        Clear,      // slot
+        Grid,       // the input deck: where takes are cut
         MasterGrid, // the master: where takes play
-        Settings, // length, grid, offset
-        Play,     // the transport: pauses, goes on, or starts again what STOP stopped
-        Stop,     // the transport: the takes on MAIN stop on the next bar, at once the second time
-        Controls, // slot, controls: performing mode's knobs
+        Settings,   // length, grid, offset
+        Play,       // the transport: pauses, goes on, or starts again what STOP stopped
+        Stop,       // the transport: the takes on MAIN stop on the next bar, at once the second time
+        Controls,   // slot, controls: performing mode's knobs
     };
     Kind kind = Kind::Grid;
     int slot = 0;
@@ -73,8 +73,8 @@ struct TakeCommand
     bool learnLength = true;
     bool halfDouble = false; // TEMPO MATCH HALF/DOUBLE
     double offsetMs = 0;
-    TakeControls controls; // Controls
-    int countBeats = 0;    // Controls: the take's beats they were set in, 0 for as it is counted now
+    TakeControls controls;  // Controls
+    int countBeats = 0;     // Controls: the take's beats they were set in, 0 for as it is counted now
     std::uint32_t take = 0; // Controls: the take they were set for, 0 for whichever plays
 };
 
@@ -96,7 +96,10 @@ public:
     // LINE IN's highest absolute sample since the last call, channel 0 left, 1 right. [UI]
     float takeLineInPeak(int channel) noexcept { return peaks_[static_cast<std::size_t>(channel & 1)].exchange(0.0f); }
     // MAIN's peak on one side since the last call: what Rephrase plays there, for the OUT meter.
-    float takeMainPeak(int channel) noexcept { return mainPeaks_[static_cast<std::size_t>(channel & 1)].exchange(0.0f); }
+    float takeMainPeak(int channel) noexcept
+    {
+        return mainPeaks_[static_cast<std::size_t>(channel & 1)].exchange(0.0f);
+    }
     // The input monitor: LINE IN in PHONES with the cued takes, never in MAIN (engine/Monitor.h).
     void setInputMonitor(bool on) noexcept { monitor_.store(on, std::memory_order_relaxed); }
     // PHONES between the cue (1) and MAIN (0), engine/Monitor.h
@@ -125,32 +128,32 @@ private:
     void command(const TakeCommand& c, std::uint64_t now) noexcept;
     double frameAt(std::int64_t ns) const noexcept;
 
-    std::array<int, 2> lineIn_ {-1, -1};
-    std::array<int, 4> outputs_ {-1, -1, -1, -1}; // MAIN L, R, PHONES L, R
+    std::array<int, 2> lineIn_{-1, -1};
+    std::array<int, 4> outputs_{-1, -1, -1, -1}; // MAIN L, R, PHONES L, R
     int inputLatency_ = 0, roundTrip_ = 0;
     double sampleRate_ = 44100.0;
     int waveFrames_ = 441; // frames in one column
     int waveFilled_ = 0;   // frames already in column_
-    WaveColumn column_ {};
+    WaveColumn column_{};
     base::rt::SpscQueue<WaveColumn, 256> wave_; // 2.5 s of columns. The UI takes them every frame
     int mainFilled_ = 0;
     float mainPeak_ = 0;
     base::rt::SpscQueue<float, 256> mainWave_;
-    std::array<std::atomic<float>, 2> peaks_ {};
-    std::array<std::atomic<float>, 2> mainPeaks_ {};
-    std::atomic<bool> monitor_ {false};
+    std::array<std::atomic<float>, 2> peaks_{};
+    std::array<std::atomic<float>, 2> mainPeaks_{};
+    std::atomic<bool> monitor_{false};
     float monitorGain_ = 0; // the audio thread's, ramps toward monitor_
     static constexpr int kScratchFrames = 1024;
-    std::array<float, kScratchFrames> phonesL_ {}, phonesR_ {}; // the takes' PHONES before the alignment
-    std::array<float, kScratchFrames> mainL_ {}, mainR_ {};     // the takes' MAIN
-    std::array<float, kScratchFrames> mainHeldL_ {}, mainHeldR_ {}; // and as the blend hears it
+    std::array<float, kScratchFrames> phonesL_{}, phonesR_{};     // the takes' PHONES before the alignment
+    std::array<float, kScratchFrames> mainL_{}, mainR_{};         // the takes' MAIN
+    std::array<float, kScratchFrames> mainHeldL_{}, mainHeldR_{}; // and as the blend hears it
     PhonesAlign phonesAlign_;
     PhonesAlign mainAlign_; // MAIN for the blend, held back as the cue is
     PhonesMix phonesMix_;
-    std::atomic<float> phonesShare_ {0.5f};
-    std::atomic<float> loadAvg_ {0}, loadMax_ {0}, meterMax_ {0};
+    std::atomic<float> phonesShare_{0.5f};
+    std::atomic<float> loadAvg_{0}, loadMax_{0}, meterMax_{0};
     // The sum of the periods' loads in units of 1/10000 and their count. They wrap: the meter takes differences.
-    std::atomic<std::uint32_t> loadSum_ {0}, loadCount_ {0};
+    std::atomic<std::uint32_t> loadSum_{0}, loadCount_{0};
     std::uint32_t meterSum_ = 0, meterCount_ = 0; // their values at the meter's last reading [UI]
 
     std::vector<float> ringStorage_; // sized in prepare(), never again

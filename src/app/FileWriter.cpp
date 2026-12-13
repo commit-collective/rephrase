@@ -32,7 +32,7 @@ bool readAll(const std::string& path, std::string& out)
 // Through a temporary file, flushed to the stick, then renamed over the old one
 FileWriter::Result writeWhole(const std::string& path, const std::string& text)
 {
-    FileWriter::Result r {path, true, {}};
+    FileWriter::Result r{path, true, {}};
     const std::string temp = path + ".new";
     std::FILE* f = std::fopen(temp.c_str(), "wb");
     bool ok = f != nullptr && std::fwrite(text.data(), 1, text.size(), f) == text.size();
@@ -84,7 +84,10 @@ FileWriter::~FileWriter()
         thread_.join();
 }
 
-void FileWriter::replace(std::string path, std::string text) { push({std::move(path), true, std::move(text), {}}); }
+void FileWriter::replace(std::string path, std::string text)
+{
+    push({std::move(path), true, std::move(text), {}});
+}
 
 void FileWriter::edit(std::string path, std::vector<std::pair<std::string, std::string>> keys)
 {
@@ -104,7 +107,7 @@ void FileWriter::push(Job job)
     if (threaded_)
         wake_.notify_one();
     else
-        (void) flush();
+        (void)flush();
 }
 
 bool FileWriter::popResult(Result& out)
@@ -130,8 +133,7 @@ void FileWriter::finish(const Job& job, Result r)
 void FileWriter::retryFailed()
 {
     for (const auto& [path, f] : failed_)
-        if (path != writing_
-            && std::none_of(jobs_.begin(), jobs_.end(), [&](const Job& j) { return j.path == path; }))
+        if (path != writing_ && std::none_of(jobs_.begin(), jobs_.end(), [&](const Job& j) { return j.path == path; }))
             jobs_.push_back(f.first);
 }
 
@@ -154,7 +156,7 @@ std::string FileWriter::flush()
         wake_.notify_one();
         done_.wait(lock, [this] { return jobs_.empty() && writing_.empty(); });
     }
-    return failed_.empty() ? std::string {} : failed_.begin()->first + ": " + failed_.begin()->second.second;
+    return failed_.empty() ? std::string{} : failed_.begin()->first + ": " + failed_.begin()->second.second;
 }
 
 void FileWriter::run()

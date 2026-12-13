@@ -1,8 +1,9 @@
 // The knobs' parameters, one descriptor each: name, unit, range, default, step, fine step, acceleration and how the
 // value is shown. Stepping, putting back, fine control and the encoder strip's labels all read this table. The pages
 // map their knobs to parameter ids. Every change of a parameter is one ParamEdit, keyed by parameter and target: a
-// knob's turn, a tap on its label, a value set outright by a setting or MIDI. It lives on the UI side: the engine gets values and keeps its own limits
-// (engine/TakeVoice.h), which the table takes as its ranges. Plain code, tested on the host (tests/params_test.cpp).
+// knob's turn, a tap on its label, a value set outright by a setting or MIDI. It lives on the UI side: the engine gets
+// values and keeps its own limits (engine/TakeVoice.h), which the table takes as its ranges. Plain code, tested on the
+// host (tests/params_test.cpp).
 #pragma once
 
 #include "engine/TakeVoice.h"
@@ -28,12 +29,12 @@ enum class ParamId : std::uint8_t
     Grid,   // beats
     Offset, // ms
     // Performing: the selected take's own (engine::TakeControls)
-    Level,     // tenths of a dB
-    Pitch,     // cents
-    Filter,    // steps, low-pass below 0, high-pass above
-    Start,     // sixteenths of a beat, in slices of the loop
-    Loop,      // quarter beats, 0 all of the take
-    Position,  // frames
+    Level,    // tenths of a dB
+    Pitch,    // cents
+    Filter,   // steps, low-pass below 0, high-pass above
+    Start,    // sixteenths of a beat, in slices of the loop
+    Loop,     // quarter beats, 0 all of the take
+    Position, // frames
     Count,
 };
 
@@ -52,15 +53,15 @@ enum class Stepper : std::uint8_t
 // How a value is shown on the encoder strip
 enum class Show : std::uint8_t
 {
-    Deck,     // MASTER or DECK n
-    Beats,    // beats, LOOP n when the deck's loop sets it
-    Ms,       // +n MS
-    Db,       // OFF, 0 DB, +n DB or +n.n DB
+    Deck,      // MASTER or DECK n
+    Beats,     // beats, LOOP n when the deck's loop sets it
+    Ms,        // +n MS
+    Db,        // OFF, 0 DB, +n DB or +n.n DB
     Semitones, // 0 ST, +n ST or +n.nn ST
-    Filter,   // FLAT, LP n or HP n
+    Filter,    // FLAT, LP n or HP n
     StartBeat, // the beat the loop starts on
-    Quarters, // the loop's beats, all of the take at 0
-    FramesMs, // frames shown in ms
+    Quarters,  // the loop's beats, all of the take at 0
+    FramesMs,  // frames shown in ms
 };
 
 inline constexpr int kLengthBeats[] = {1, 2, 4, 8, 16, 32};
@@ -79,31 +80,74 @@ struct Param
     bool dims = true; // shown dim at its default
 };
 
-inline constexpr std::array<Param, static_cast<std::size_t>(ParamId::Count)> kParams {{
+inline constexpr std::array<Param, static_cast<std::size_t>(ParamId::Count)> kParams{{
     {},
     {ParamId::Input, "INPUT", "deck", 0, 4, 0, 1, 1, false, Stepper::Decks, {}, Show::Deck},
     {ParamId::Length, "LENGTH", "beats", 0, 32, 4, 1, 1, false, Stepper::ListOrLoop, kLengthBeats, Show::Beats},
     {ParamId::Grid, "GRID", "beats", 1, 16, 4, 1, 1, false, Stepper::List, kGridBeats, Show::Beats, false},
     {ParamId::Offset, "OFFSET", "ms", -500, 500, 0, 5, 1, false, Stepper::Linear, {}, Show::Ms},
-    {ParamId::Level, "LEVEL", "0.1 dB", engine::TakeControls::kLevelOff, engine::kLevelMax10, 0, 10, 1, false,
-     Stepper::Linear, {}, Show::Db},
-    {ParamId::Pitch, "PITCH", "cents", -engine::kCentsMax, engine::kCentsMax, 0, 100, 1, false, Stepper::Linear, {},
+    {ParamId::Level,
+     "LEVEL",
+     "0.1 dB",
+     engine::TakeControls::kLevelOff,
+     engine::kLevelMax10,
+     0,
+     10,
+     1,
+     false,
+     Stepper::Linear,
+     {},
+     Show::Db},
+    {ParamId::Pitch,
+     "PITCH",
+     "cents",
+     -engine::kCentsMax,
+     engine::kCentsMax,
+     0,
+     100,
+     1,
+     false,
+     Stepper::Linear,
+     {},
      Show::Semitones},
-    {ParamId::Filter, "FILTER", "step", -engine::kFilterSteps, engine::kFilterSteps, 0, 1, 1, false, Stepper::Linear, {},
+    {ParamId::Filter,
+     "FILTER",
+     "step",
+     -engine::kFilterSteps,
+     engine::kFilterSteps,
+     0,
+     1,
+     1,
+     false,
+     Stepper::Linear,
+     {},
      Show::Filter},
     {ParamId::Start, "START", "1/16 beat", 0, 0, 0, 1, 1, false, Stepper::Slices, {}, Show::StartBeat},
     {ParamId::Loop, "LENGTH", "1/4 beat", 0, 0, 0, 1, 1, false, Stepper::Halving, {}, Show::Quarters},
-    {ParamId::Position, "POSITION", "frames", -engine::kPositionMax, engine::kPositionMax, 0, 1, 1, true,
-     Stepper::Linear, {}, Show::FramesMs},
+    {ParamId::Position,
+     "POSITION",
+     "frames",
+     -engine::kPositionMax,
+     engine::kPositionMax,
+     0,
+     1,
+     1,
+     true,
+     Stepper::Linear,
+     {},
+     Show::FramesMs},
 }};
 
-inline const Param& param(ParamId id) noexcept { return kParams[static_cast<std::size_t>(id)]; }
+inline const Param& param(ParamId id) noexcept
+{
+    return kParams[static_cast<std::size_t>(id)];
+}
 
 // Each page's knobs, 1 to 6
-inline constexpr std::array<ParamId, 6> kSamplingKnobs {ParamId::Input, ParamId::Length, ParamId::Grid, ParamId::Offset,
-                                                        ParamId::None, ParamId::None};
-inline constexpr std::array<ParamId, 6> kTakeKnobs {ParamId::Level, ParamId::Pitch, ParamId::Filter, ParamId::Start,
-                                                    ParamId::Loop, ParamId::Position};
+inline constexpr std::array<ParamId, 6> kSamplingKnobs{ParamId::Input,  ParamId::Length, ParamId::Grid,
+                                                       ParamId::Offset, ParamId::None,   ParamId::None};
+inline constexpr std::array<ParamId, 6> kTakeKnobs{ParamId::Level, ParamId::Pitch, ParamId::Filter,
+                                                   ParamId::Start, ParamId::Loop,  ParamId::Position};
 inline ParamId knobParam(const std::array<ParamId, 6>& page, int knob) noexcept
 {
     return knob >= 1 && knob <= 6 ? page[static_cast<std::size_t>(knob - 1)] : ParamId::None;
@@ -153,8 +197,10 @@ inline int stepParam(ParamId id, int value, int steps, bool fine, const ParamCon
     const Param& p = param(id);
     switch (p.stepper)
     {
-    case Stepper::Linear: return clampParam(id, value + steps * (fine ? p.fine : p.step), c);
-    case Stepper::List: return alongList(p.list, value, steps);
+    case Stepper::Linear:
+        return clampParam(id, value + steps * (fine ? p.fine : p.step), c);
+    case Stepper::List:
+        return alongList(p.list, value, steps);
     case Stepper::ListOrLoop: // from the deck's loop when it set it. Turned down past the first, LOOP again
         if (value == 0)
             return alongList(p.list, c.loopBeats != 0 ? c.loopBeats : c.lengthBeats, steps);
@@ -163,7 +209,8 @@ inline int stepParam(ParamId id, int value, int steps, bool fine, const ParamCon
         return alongList(p.list, value, steps);
     case Stepper::Slices:
     case Stepper::Halving:
-    case Stepper::Decks: break;
+    case Stepper::Decks:
+        break;
     }
     return value;
 }
@@ -174,10 +221,13 @@ inline int resetParam(ParamId id, int start) noexcept
 {
     switch (id)
     {
-    case ParamId::Length: return 0;
+    case ParamId::Length:
+        return 0;
     case ParamId::Grid:
-    case ParamId::Offset: return start;
-    default: return param(id).def;
+    case ParamId::Offset:
+        return start;
+    default:
+        return param(id).def;
     }
 }
 
@@ -186,13 +236,20 @@ inline int takeValue(const engine::TakeControls& k, ParamId id) noexcept
 {
     switch (id)
     {
-    case ParamId::Level: return k.level10;
-    case ParamId::Pitch: return k.cents;
-    case ParamId::Filter: return k.filter;
-    case ParamId::Start: return k.start16;
-    case ParamId::Loop: return k.lengthQuarters;
-    case ParamId::Position: return k.position;
-    default: return 0;
+    case ParamId::Level:
+        return k.level10;
+    case ParamId::Pitch:
+        return k.cents;
+    case ParamId::Filter:
+        return k.filter;
+    case ParamId::Start:
+        return k.start16;
+    case ParamId::Loop:
+        return k.lengthQuarters;
+    case ParamId::Position:
+        return k.position;
+    default:
+        return 0;
     }
 }
 
@@ -202,12 +259,16 @@ inline int setParam(ParamId id, int value, const ParamContext& c) noexcept
     const Param& p = param(id);
     switch (p.stepper)
     {
-    case Stepper::Linear: return clampParam(id, value, c);
-    case Stepper::List: return alongList(p.list, value, 0);
-    case Stepper::ListOrLoop: return value == 0 ? 0 : alongList(p.list, value, 0);
+    case Stepper::Linear:
+        return clampParam(id, value, c);
+    case Stepper::List:
+        return alongList(p.list, value, 0);
+    case Stepper::ListOrLoop:
+        return value == 0 ? 0 : alongList(p.list, value, 0);
     case Stepper::Slices:
     case Stepper::Halving:
-    case Stepper::Decks: break;
+    case Stepper::Decks:
+        break;
     }
     return value;
 }
@@ -234,9 +295,12 @@ inline int editParam(const ParamEdit& e, int value, int start, const ParamContex
 {
     switch (e.kind)
     {
-    case ParamEdit::Kind::Step: return stepParam(e.id, value, e.value, e.fine, c);
-    case ParamEdit::Kind::Set: return setParam(e.id, e.value, c);
-    case ParamEdit::Kind::Reset: return resetParam(e.id, start);
+    case ParamEdit::Kind::Step:
+        return stepParam(e.id, value, e.value, e.fine, c);
+    case ParamEdit::Kind::Set:
+        return setParam(e.id, e.value, c);
+    case ParamEdit::Kind::Reset:
+        return resetParam(e.id, start);
     }
     return value;
 }
@@ -251,10 +315,18 @@ inline engine::TakeControls editControl(engine::TakeControls k, const ParamEdit&
     const bool reset = e.kind == ParamEdit::Kind::Reset;
     switch (e.id)
     {
-    case ParamId::Level: k.level10 = editParam(e, k.level10, 0, c); break;
-    case ParamId::Pitch: k.cents = editParam(e, k.cents, 0, c); break;
-    case ParamId::Filter: k.filter = editParam(e, k.filter, 0, c); break;
-    case ParamId::Position: k.position = editParam(e, k.position, 0, c); break;
+    case ParamId::Level:
+        k.level10 = editParam(e, k.level10, 0, c);
+        break;
+    case ParamId::Pitch:
+        k.cents = editParam(e, k.cents, 0, c);
+        break;
+    case ParamId::Filter:
+        k.filter = editParam(e, k.filter, 0, c);
+        break;
+    case ParamId::Position:
+        k.position = editParam(e, k.position, 0, c);
+        break;
     case ParamId::Start:
     {
         const int slice = (k.lengthQuarters <= 0 ? quarters : k.lengthQuarters) * 4;
@@ -282,7 +354,8 @@ inline engine::TakeControls editControl(engine::TakeControls k, const ParamEdit&
             k.start16 = 0;
         break;
     }
-    default: break;
+    default:
+        break;
     }
     return k;
 }
@@ -305,7 +378,9 @@ inline std::string showParam(ParamId id, int value, const ParamContext& c)
         if (c.loopBeats != 0)
             return "LOOP " + gui::home::beatsText(static_cast<float>(c.loopBeats));
         return gui::home::beatsText(static_cast<float>(c.lengthBeats));
-    case Show::Ms: std::snprintf(text, sizeof text, "%+d MS", value); return text;
+    case Show::Ms:
+        std::snprintf(text, sizeof text, "%+d MS", value);
+        return text;
     case Show::Db:
         if (value <= p.min)
             return "OFF";
@@ -329,7 +404,8 @@ inline std::string showParam(ParamId id, int value, const ParamContext& c)
             return "FLAT";
         std::snprintf(text, sizeof text, "%s %d", value < 0 ? "LP" : "HP", std::abs(value));
         return text;
-    case Show::StartBeat: return gui::home::beatsText(1 + static_cast<float>(value) / 16); // the loop's first beat
+    case Show::StartBeat:
+        return gui::home::beatsText(1 + static_cast<float>(value) / 16); // the loop's first beat
     case Show::Quarters:
         return gui::home::beatsText(value == 0 ? static_cast<float>(c.beats) : static_cast<float>(value) / 4);
     case Show::FramesMs:

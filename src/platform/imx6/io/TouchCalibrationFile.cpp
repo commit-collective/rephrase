@@ -39,7 +39,7 @@ std::optional<hal::TouchCalibration> parseTouchCalibration(std::string_view text
             return std::nullopt;
         p = end;
     }
-    const hal::TouchCalibration c {v[0], v[1], v[2], v[3], v[4], v[5]};
+    const hal::TouchCalibration c{v[0], v[1], v[2], v[3], v[4], v[5]};
     if (std::fabs(c.a * c.e - c.b * c.d) < 1e-6f)
         return std::nullopt;
     const TouchContact rect;

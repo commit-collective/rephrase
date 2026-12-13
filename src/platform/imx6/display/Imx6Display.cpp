@@ -2,9 +2,9 @@
 #include "platform/imx6/display/Imx6Display.h"
 
 #include "base/Log.h"
-#include "platform/imx6/io/ScreenMath.h"
 #include "platform/imx6/Settings.h"
 #include "platform/imx6/display/EglSurface.h"
+#include "platform/imx6/io/ScreenMath.h"
 
 #include <fcntl.h>
 #include <linux/fb.h>
@@ -24,7 +24,7 @@ namespace platform::imx6
 
 namespace
 {
-constexpr gl::GlDriver kVivanteFb {"vivante-fb", "libGAL-fb.so", "libEGL-fb.so", "libGLESv2-fb.so.2.0.0"};
+constexpr gl::GlDriver kVivanteFb{"vivante-fb", "libGAL-fb.so", "libEGL-fb.so", "libGLESv2-fb.so.2.0.0"};
 
 int readInt(const std::string& path, int fallback)
 {
@@ -40,8 +40,8 @@ class FbSoftSurface final : public hal::RenderSurface
 {
 public:
     FbSoftSurface(int fd, void* map, std::size_t mapBytes, int strideBytes, hal::Size size)
-        : fd_(fd), map_(static_cast<std::uint16_t*>(map)), mapBytes_(mapBytes), stridePixels_(strideBytes / 2), size_(size),
-          pixels_(static_cast<std::size_t>(size.width) * static_cast<std::size_t>(size.height))
+        : fd_(fd), map_(static_cast<std::uint16_t*>(map)), mapBytes_(mapBytes), stridePixels_(strideBytes / 2),
+          size_(size), pixels_(static_cast<std::size_t>(size.width) * static_cast<std::size_t>(size.height))
     {
         back_.pixels = pixels_.data();
         back_.strideBytes = size.width * 4;
@@ -55,19 +55,19 @@ public:
     hal::FrameBuffer* backBuffer() noexcept override { return &back_; }
     void present(std::span<const hal::Rect> damage) override
     {
-        const hal::Rect whole {0, 0, size_.width, size_.height};
+        const hal::Rect whole{0, 0, size_.width, size_.height};
         const std::span<const hal::Rect> rects = damage.empty() ? std::span<const hal::Rect>(&whole, 1) : damage;
         int arg = 0;
-        (void) ::ioctl(fd_, FBIO_WAITFORVSYNC, &arg); // best effort: copy right after the vertical blank
+        (void)::ioctl(fd_, FBIO_WAITFORVSYNC, &arg); // best effort: copy right after the vertical blank
         for (const auto& r : rects)
         {
             const int x0 = std::clamp(r.x, 0, size_.width), x1 = std::clamp(r.x + r.width, 0, size_.width);
             const int y0 = std::clamp(r.y, 0, size_.height), y1 = std::clamp(r.y + r.height, 0, size_.height);
             for (int y = y0; y < y1; ++y)
                 io::toRgb565(pixels_.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(size_.width) +
-                             static_cast<std::size_t>(x0),
-                         map_ + static_cast<std::size_t>(y) * static_cast<std::size_t>(stridePixels_) + x0,
-                         x1 - x0);
+                                 static_cast<std::size_t>(x0),
+                             map_ + static_cast<std::size_t>(y) * static_cast<std::size_t>(stridePixels_) + x0,
+                             x1 - x0);
         }
     }
 
@@ -87,7 +87,7 @@ Imx6Display::Imx6Display(const hal::PlatformSettings& settings)
       backlightDir_(setting(settings, "backlight", "/sys/class/backlight/pwm-backlight.1"))
 {
     fb_ = ::open(fbDevice_.c_str(), O_RDWR | O_CLOEXEC);
-    fb_var_screeninfo var {};
+    fb_var_screeninfo var{};
     if (fb_ >= 0 && ::ioctl(fb_, FBIOGET_VSCREENINFO, &var) == 0 && var.xres > 0 && var.yres > 0)
         size_ = {static_cast<int>(var.xres), static_cast<int>(var.yres)};
     if (backlightDir_ != "none")
@@ -118,8 +118,8 @@ base::Result<std::unique_ptr<hal::RenderSurface>> Imx6Display::createGles2()
     using R = base::Result<std::unique_ptr<hal::RenderSurface>>;
     // Two pages (vsynced flips) only when video memory already has room; a value set in the environment wins. Always
     // set, as the boot menu does: the driver's own default is not relied upon.
-    fb_var_screeninfo var {};
-    fb_fix_screeninfo fix {};
+    fb_var_screeninfo var{};
+    fb_fix_screeninfo fix{};
     const bool two = fb_ >= 0 && ::ioctl(fb_, FBIOGET_VSCREENINFO, &var) == 0 &&
                      ::ioctl(fb_, FBIOGET_FSCREENINFO, &fix) == 0 && var.yres_virtual >= 2 * var.yres &&
                      fix.smem_len >= 2u * fix.line_length * var.yres;
@@ -147,7 +147,7 @@ base::Result<std::unique_ptr<hal::RenderSurface>> Imx6Display::createGles2()
     gl::EglTarget target;
     target.nativeDisplay = display;
     target.nativeWindow = reinterpret_cast<std::uintptr_t>(window);
-    const hal::Size size {w, h};
+    const hal::Size size{w, h};
     target.size = [size] { return size; };
     target.rgb565 = true;
     auto s = gl::makeEglSurface(target, kVivanteFb);
@@ -161,8 +161,8 @@ base::Result<std::unique_ptr<hal::RenderSurface>> Imx6Display::createSoft()
     using R = base::Result<std::unique_ptr<hal::RenderSurface>>;
     if (fb_ < 0)
         return R::failure("No frame buffer", fbDevice_);
-    fb_var_screeninfo var {};
-    fb_fix_screeninfo fix {};
+    fb_var_screeninfo var{};
+    fb_fix_screeninfo fix{};
     if (::ioctl(fb_, FBIOGET_VSCREENINFO, &var) != 0 || ::ioctl(fb_, FBIOGET_FSCREENINFO, &fix) != 0)
         return R::failure("Cannot read the frame buffer's mode", fbDevice_);
     if (var.bits_per_pixel != 16)
@@ -172,8 +172,8 @@ base::Result<std::unique_ptr<hal::RenderSurface>> Imx6Display::createSoft()
     if (map == MAP_FAILED)
         return R::failure("Cannot map the frame buffer", fbDevice_);
     note_ = "soft RGB565";
-    return std::unique_ptr<hal::RenderSurface>(std::make_unique<FbSoftSurface>(
-        fb_, map, fix.smem_len, static_cast<int>(fix.line_length), size_));
+    return std::unique_ptr<hal::RenderSurface>(
+        std::make_unique<FbSoftSurface>(fb_, map, fix.smem_len, static_cast<int>(fix.line_length), size_));
 }
 
 void Imx6Display::setBacklight(float level01)
@@ -191,11 +191,11 @@ void Imx6Display::restore() noexcept
 {
     if (fb_ < 0)
         return;
-    fb_var_screeninfo var {};
+    fb_var_screeninfo var{};
     if (::ioctl(fb_, FBIOGET_VSCREENINFO, &var) != 0 || (var.xoffset == 0 && var.yoffset == 0))
         return;
     var.xoffset = 0;
     var.yoffset = 0;
-    (void) ::ioctl(fb_, FBIOPAN_DISPLAY, &var);
+    (void)::ioctl(fb_, FBIOPAN_DISPLAY, &var);
 }
 } // namespace platform::imx6

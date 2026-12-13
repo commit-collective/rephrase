@@ -9,14 +9,14 @@
 namespace
 {
 int failures = 0;
-#define CHECK(x)                                                    \
-    do                                                              \
-    {                                                               \
-        if (! (x))                                                  \
-        {                                                           \
-            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); \
-            ++failures;                                             \
-        }                                                           \
+#define CHECK(x)                                                                                                       \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (! (x))                                                                                                     \
+        {                                                                                                              \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x);                                                   \
+            ++failures;                                                                                                \
+        }                                                                                                              \
     } while (0)
 
 void pads()
@@ -93,24 +93,24 @@ void browse()
 {
     using K = app::BrowseItem::Kind;
     app::BrowseCursor c;
-    app::BrowseCursor::Takes takes {};
+    app::BrowseCursor::Takes takes{};
     takes[2] = takes[9] = true;
     CHECK(! c.shown(0));
     c.turn(1, takes, 0); // the first turn shows it on deck 1
-    CHECK(c.shown(0) && c.item() == (app::BrowseItem {K::Deck, 1}));
+    CHECK(c.shown(0) && c.item() == (app::BrowseItem{K::Deck, 1}));
     c.turn(4, takes, 100); // past the decks: pad 3
-    CHECK(c.item() == (app::BrowseItem {K::Take, 2}));
+    CHECK(c.item() == (app::BrowseItem{K::Take, 2}));
     c.turn(5, takes, 200); // kept to the last: pad 10
-    CHECK(c.item() == (app::BrowseItem {K::Take, 9}));
+    CHECK(c.item() == (app::BrowseItem{K::Take, 9}));
     c.turn(-2, takes, 300);
-    CHECK(c.item() == (app::BrowseItem {K::Deck, 4}));
+    CHECK(c.item() == (app::BrowseItem{K::Deck, 4}));
     CHECK(c.shown(300 + app::kBrowseIdleMs - 1) && ! c.shown(300 + app::kBrowseIdleMs));
     c.turn(1, takes, 10000); // hidden: shown again where it was
-    CHECK(c.item() == (app::BrowseItem {K::Deck, 4}));
+    CHECK(c.item() == (app::BrowseItem{K::Deck, 4}));
     c.turn(1, takes, 10100);
     takes[2] = false; // its take deleted: the next one
     c.turn(0, takes, 10200);
-    CHECK(c.item() == (app::BrowseItem {K::Take, 9}));
+    CHECK(c.item() == (app::BrowseItem{K::Take, 9}));
     const auto deck = app::browseAction({K::Deck, 3}), take = app::browseAction({K::Take, 9});
     CHECK(deck.input == 3 && deck.select == -1 && take.input == -1 && take.select == 9);
     CHECK(app::browseAction({}).input == -1 && app::browseAction({}).select == -1);
@@ -121,7 +121,13 @@ void browse()
 // The strip's lamps for the PHONES blend: none in the middle, a bar up for the cue and down for MAIN
 void stripLamps()
 {
-    const auto count = [](const std::array<bool, 8>& l) { int n = 0; for (bool b : l) n += b ? 1 : 0; return n; };
+    const auto count = [](const std::array<bool, 8>& l)
+    {
+        int n = 0;
+        for (bool b : l)
+            n += b ? 1 : 0;
+        return n;
+    };
     CHECK(count(app::phonesStripLamps(64)) == 0);
     const auto cue = app::phonesStripLamps(127), main = app::phonesStripLamps(0);
     CHECK(count(cue) == 4 && cue[4] && cue[7] && ! cue[3]);

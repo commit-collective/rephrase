@@ -25,8 +25,8 @@ public:
     std::uint32_t length() const noexcept { return length_; } // in beats, 0 for no loop found
 
 private:
-    std::uint32_t last_ = 0;              // the last beat seen, 0 for none
-    std::uint32_t lo_ = 0, hi_ = 0;       // the beats seen since it last went back
+    std::uint32_t last_ = 0;                // the last beat seen, 0 for none
+    std::uint32_t lo_ = 0, hi_ = 0;         // the beats seen since it last went back
     std::uint32_t candLo_ = 0, candHi_ = 0; // the round before: the same twice is a loop
     std::uint32_t first_ = 0, length_ = 0;
 };

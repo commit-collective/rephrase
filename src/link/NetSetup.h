@@ -33,7 +33,7 @@ public:
     struct Info
     {
         bool up = false;
-        Address address {}, netmask {}, broadcast {};
+        Address address{}, netmask{}, broadcast{};
     };
 
     virtual ~NetPort() = default;
@@ -78,7 +78,7 @@ inline constexpr std::uint32_t kForever = 0xffffffff;
 struct Reply
 {
     Type type = kOffer;
-    Address address {}, server {}, netmask {}, broadcast {};
+    Address address{}, server{}, netmask{}, broadcast{};
     std::uint32_t leaseS = 0;
 };
 
@@ -132,10 +132,10 @@ private:
         Probation, // an address it found, waiting for a device on its network
         Discover,  // DHCP
         Request,
-        Probe,     // ARP probes for a link-local address
-        Held,      // has its address
-        Wait,      // a step failed: tries again later
-        Follow,    // may not change anything
+        Probe,  // ARP probes for a link-local address
+        Held,   // has its address
+        Wait,   // a step failed: tries again later
+        Follow, // may not change anything
     };
     enum class Kind : std::uint8_t
     {
@@ -168,15 +168,15 @@ private:
     State state_ = State::NoAddress;
     bool started_ = false, dhcpOpen_ = false, arpOpen_ = false;
     int cable_ = 2; // not read yet
-    NetPort::Info seen_ {};
+    NetPort::Info seen_{};
     bool exists_ = false;
-    Address address_ {}, netmask_ {}, broadcast_ {};
+    Address address_{}, netmask_{}, broadcast_{};
     unsigned generation_ = 0;
     double checkedMs_ = -1, stepMs_ = -1, beganMs_ = -1;
     int sends_ = 0, naks_ = 0, attempt_ = 0;
     std::uint32_t xid_ = 0;
-    dhcp::Reply offer_ {};
-    Address candidate_ {}, lastLinkLocal_ {};
+    dhcp::Reply offer_{};
+    Address candidate_{}, lastLinkLocal_{};
     double leaseEndMs_ = -1, renewMs_ = -1;
 };
 } // namespace prolink

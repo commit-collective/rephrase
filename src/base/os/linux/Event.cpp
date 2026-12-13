@@ -13,9 +13,12 @@ Event::~Event()
         ::close(handle_);
 }
 
-Event::Event(Event&& o) noexcept : handle_(o.handle_) { o.handle_ = -1; }
+Event::Event(Event&& o) noexcept : handle_(o.handle_)
+{
+    o.handle_ = -1;
+}
 
-Event& Event::operator= (Event&& o) noexcept
+Event& Event::operator=(Event&& o) noexcept
 {
     if (this != &o)
     {

@@ -95,12 +95,15 @@ Bytes beat(int number, int barBeat, int bpm100)
     return p;
 }
 
-bool near(double a, double b) { return std::fabs(a - b) < 1e-6; }
+bool near(double a, double b)
+{
+    return std::fabs(a - b) < 1e-6;
+}
 
 void keepalives()
 {
-    const prolink::Address at {127, 0, 0, 46};
-    const prolink::Mac mac {1, 2, 3, 4, 5, 6};
+    const prolink::Address at{127, 0, 0, 46};
+    const prolink::Mac mac{1, 2, 3, 4, 5, 6};
     const auto bytes = prolink::makeKeepalive("rephrase", 7, at, mac, 3);
     CHECK(bytes.size() == 0x36);
     CHECK(bytes[0x0a] == 0x06 && bytes[0x21] == 0x02 && bytes[0x23] == 0x36 && bytes[0x34] == 0x01);
@@ -195,7 +198,7 @@ void loops()
 void players()
 {
     prolink::Players table;
-    const prolink::Address a2 {127, 0, 0, 2}, a3 {127, 0, 0, 3}, own {127, 0, 0, 46};
+    const prolink::Address a2{127, 0, 0, 2}, a3{127, 0, 0, 3}, own{127, 0, 0, 46};
     const auto k2 = prolink::makeKeepalive("CDJ-2000NXS2", 2, a2, {}, 2);
     table.keepalive(*prolink::parseKeepalive(k2), a2, 0);
     CHECK(table.count() == 1 && ! table.snapshot().players[2].hasStatus);

@@ -26,9 +26,9 @@ public:
     static constexpr std::int64_t kMinGapNs = 10'000'000;
 
     explicit LampSchedule(bool djs1000 = false);
-    void publish(const TxFrame& frame) noexcept;            // one writer thread (UI)
-    void setHardMute(bool on) noexcept;                     // any thread
-    void enterStandby() noexcept;                           // any thread
+    void publish(const TxFrame& frame) noexcept; // one writer thread (UI)
+    void setHardMute(bool on) noexcept;          // any thread
+    void enterStandby() noexcept;                // any thread
     bool standby() const noexcept { return standby_.load(std::memory_order_acquire); }
     bool hardMuted() const noexcept { return hardMute_.load(std::memory_order_acquire); }
     // Sender thread only. `waitNs` = how long until take() should be asked again.
@@ -36,8 +36,8 @@ public:
 
 private:
     base::rt::TripleBuffer<TxFrame> frames_;
-    std::atomic<bool> hardMute_ {false}, standby_ {false};
-    std::atomic<std::uint32_t> flags_ {0}; // bumped by setHardMute / enterStandby so the sender sends at once
+    std::atomic<bool> hardMute_{false}, standby_{false};
+    std::atomic<std::uint32_t> flags_{0}; // bumped by setHardMute / enterStandby so the sender sends at once
     // sender state
     TxFrame current_;
     std::uint32_t flagsSeen_ = 0;

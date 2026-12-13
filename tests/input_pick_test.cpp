@@ -6,14 +6,14 @@
 namespace
 {
 int failures = 0;
-#define CHECK(x)                                                    \
-    do                                                              \
-    {                                                               \
-        if (! (x))                                                  \
-        {                                                           \
-            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); \
-            ++failures;                                             \
-        }                                                           \
+#define CHECK(x)                                                                                                       \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (! (x))                                                                                                     \
+        {                                                                                                              \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x);                                                   \
+            ++failures;                                                                                                \
+        }                                                                                                              \
     } while (0)
 
 void knob()
@@ -40,7 +40,7 @@ void autoSelect()
     CHECK(a.follow(3) == 0); // and back: not a change
     CHECK(a.follow(5) == 0); // a player past 4 never fires
     CHECK(a.follow(2) == 2);
-    a.enter();               // MASTER again, from a picked deck
+    a.enter(); // MASTER again, from a picked deck
     CHECK(a.follow(2) == 2);
 }
 } // namespace

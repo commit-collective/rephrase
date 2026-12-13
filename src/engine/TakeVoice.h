@@ -21,18 +21,18 @@ namespace engine
 struct TakeControls
 {
     static constexpr int kLevelOff = -400; // the lowest LEVEL step: silent
-    int level10 = 0;        // LEVEL in tenths of a dB, kLevelOff to +60
-    int cents = 0;          // PITCH in cents
-    int filter = 0;         // -20 (low-pass, closed) to +20 (high-pass, closed), 0 flat
+    int level10 = 0;                       // LEVEL in tenths of a dB, kLevelOff to +60
+    int cents = 0;                         // PITCH in cents
+    int filter = 0;                        // -20 (low-pass, closed) to +20 (high-pass, closed), 0 flat
     int start16 = 0;        // where its loop starts in the take, in sixteenths of a beat: a multiple of its LENGTH
     int lengthQuarters = 0; // its loop in quarter beats, 1 up to its beats x 4. 0: all of it
     int position = 0;       // POSITION: its audio moved inside its loop, in frames, later when positive
-    bool operator== (const TakeControls&) const = default;
+    bool operator==(const TakeControls&) const = default;
 };
 
 // The engine's limits on what the knobs set. The knobs' table (app/Params.h) takes them as its ranges.
-inline constexpr int kLevelMax10 = 60;     // LEVEL's top, +6 dB
-inline constexpr int kCentsMax = 2400;     // PITCH's reach either way
+inline constexpr int kLevelMax10 = 60; // LEVEL's top, +6 dB
+inline constexpr int kCentsMax = 2400; // PITCH's reach either way
 inline constexpr int kFilterSteps = 20;
 inline constexpr int kPositionMax = 22050; // POSITION's reach either way, in frames: half a second at 44.1 kHz
 
@@ -59,7 +59,8 @@ struct KeptControls
     TakeControls controls;
     int beats = 0;
 };
-inline KeptControls keepControls(const TakeControls& set, int setBeats, const TakeControls& wanted, int nowBeats) noexcept
+inline KeptControls keepControls(const TakeControls& set, int setBeats, const TakeControls& wanted,
+                                 int nowBeats) noexcept
 {
     const TakeControls shown = rescaleControls(set, setBeats, nowBeats);
     if (setBeats <= 0 || wanted.start16 != shown.start16 || wanted.lengthQuarters != shown.lengthQuarters)
@@ -76,7 +77,10 @@ inline float levelGain(int tenths) noexcept
 {
     return tenths <= TakeControls::kLevelOff ? 0.0f : std::pow(10.0f, static_cast<float>(tenths) / 200.0f);
 }
-inline float pitchRatio(float semitones) noexcept { return std::exp2(semitones / 12.0f); }
+inline float pitchRatio(float semitones) noexcept
+{
+    return std::exp2(semitones / 12.0f);
+}
 
 // The take's frames, stereo interleaved, one round of `frames` that loops on itself.
 struct TakeAudio
@@ -130,9 +134,9 @@ struct TakeLoop
 };
 
 // A take read faster than it was cut would fold its highs back into the band. Read that fast, the voice reads two
-// times a frame, or four above twice the speed, evenly through the frame's step, through a fourth-order low-pass at 0.42
-// of the output's rate, and keeps the first. It fades in and out over kFadeFrames, so it never cuts to the dry read.
-// Faster than four times, the highs still fold.
+// times a frame, or four above twice the speed, evenly through the frame's step, through a fourth-order low-pass at
+// 0.42 of the output's rate, and keeps the first. It fades in and out over kFadeFrames, so it never cuts to the dry
+// read. Faster than four times, the highs still fold.
 class AntiAlias
 {
 public:
@@ -177,8 +181,8 @@ public:
         const float fl = run(0, l), fr = run(1, r);
         for (int k = 0; k < reads_ - 1; ++k)
         {
-            (void) run(0, moreL[k]);
-            (void) run(1, moreR[k]);
+            (void)run(0, moreL[k]);
+            (void)run(1, moreR[k]);
         }
         last_[0] = fl;
         last_[1] = fr;
@@ -195,8 +199,9 @@ private:
         float b0, a1, a2;
     };
     // Butterworth, two biquads, cutoff 0.21 of the doubled rate and 0.105 of the quadrupled
-    static constexpr Stage kStages[2][2] {{{0.19825012f, -0.26248974f, 0.05549020f}, {0.27406859f, -0.36287592f, 0.45915030f}},
-                                          {{0.06698952f, -1.00897540f, 0.27693349f}, {0.08498850f, -1.28007033f, 0.62002431f}}};
+    static constexpr Stage kStages[2][2]{
+        {{0.19825012f, -0.26248974f, 0.05549020f}, {0.27406859f, -0.36287592f, 0.45915030f}},
+        {{0.06698952f, -1.00897540f, 0.27693349f}, {0.08498850f, -1.28007033f, 0.62002431f}}};
     const Stage* stages() const noexcept { return kStages[reads_ == 4 ? 1 : 0]; }
     float run(int c, float x) noexcept
     {
@@ -223,8 +228,8 @@ private:
     bool on_ = false, fresh_ = false;
     int reads_ = 2;
     float fade_ = 0;
-    float last_[2] {};
-    float s_[2][2][2] {};
+    float last_[2]{};
+    float s_[2][2][2]{};
 };
 
 class GrainPitch
@@ -255,7 +260,8 @@ public:
         ratio_ += (target - ratio_) * kSmooth;
         if (std::fabs(ratio_ - target) < 1e-5f)
             ratio_ = target;
-        // The grains' phases run all the time, so a shift starts from grains already in place. Both start where it plays.
+        // The grains' phases run all the time, so a shift starts from grains already in place. Both start where it
+        // plays.
         if (! anchored_)
             rebase(at, round.loop, speed);
         if (phase_ == 0)
@@ -310,7 +316,7 @@ private:
     }
     int phase_ = 0;
     float ratio_ = 1;
-    double head_[2] {};
+    double head_[2]{};
     bool anchored_ = false;
     AntiAlias alias_;
 };
@@ -373,7 +379,7 @@ private:
     float value_ = 0, mix_ = 0;
     float a1_ = 1, a2_ = 0, a3_ = 0, k_ = 1;
     bool high_ = false;
-    float s_[4] {};
+    float s_[4]{};
     int count_ = 0;
 };
 } // namespace engine

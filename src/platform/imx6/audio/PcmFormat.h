@@ -17,9 +17,17 @@
 
 namespace platform::imx6
 {
-enum class PcmFormat : std::uint8_t { S16, S24, S32 };
+enum class PcmFormat : std::uint8_t
+{
+    S16,
+    S24,
+    S32
+};
 
-constexpr std::size_t pcmBytes(PcmFormat f) noexcept { return f == PcmFormat::S16 ? 2 : 4; }
+constexpr std::size_t pcmBytes(PcmFormat f) noexcept
+{
+    return f == PcmFormat::S16 ? 2 : 4;
+}
 constexpr const char* pcmName(PcmFormat f) noexcept
 {
     return f == PcmFormat::S16 ? "S16_LE" : (f == PcmFormat::S24 ? "S24_LE" : "S32_LE");
@@ -48,13 +56,19 @@ inline std::int32_t toS32(float x) noexcept
     return static_cast<std::int32_t>(x * 2147483520.0f);
 }
 
-inline float fromS16(std::int16_t v) noexcept { return static_cast<float>(v) * (1.0f / 32768.0f); }
+inline float fromS16(std::int16_t v) noexcept
+{
+    return static_cast<float>(v) * (1.0f / 32768.0f);
+}
 // The padding byte is ignored: bit 23 is the sign whatever the SSI/SDMA put above it.
 inline float fromS24(std::int32_t v) noexcept
 {
     return static_cast<float>(static_cast<std::int32_t>(static_cast<std::uint32_t>(v) << 8) >> 8) * (1.0f / 8388608.0f);
 }
-inline float fromS32(std::int32_t v) noexcept { return static_cast<float>(v) * (1.0f / 2147483648.0f); }
+inline float fromS32(std::int32_t v) noexcept
+{
+    return static_cast<float>(v) * (1.0f / 2147483648.0f);
+}
 
 // Channels [first, first + count) of `frames` interleaved frames of `channels` channels in `format` → planar float
 // dst[0 … count) (each `frames` long). Audio thread: no allocation.

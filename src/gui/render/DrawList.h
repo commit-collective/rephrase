@@ -1,5 +1,5 @@
-// A frame's drawing commands in canvas coordinates (lpx on the 800 x 480 canvas, one lpx a pixel of the LCD). Screens and
-// widgets only ever append to a DrawList; every Renderer backend (GLES2, the software rasteriser) consumes the same
+// A frame's drawing commands in canvas coordinates (lpx on the 800 x 480 canvas, one lpx a pixel of the LCD). Screens
+// and widgets only ever append to a DrawList; every Renderer backend (GLES2, the software rasteriser) consumes the same
 // list, so backends are interchangeable and comparable. Ported from v1 ui/render/DrawList.h unchanged.
 //
 // Colours are 0xAARRGGBB with straight alpha (theme tokens). Text is UTF-8, positioned by its vertical centre line

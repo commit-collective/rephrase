@@ -7,8 +7,8 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-#include <cerrno>
 #include <algorithm>
+#include <cerrno>
 #include <cstring>
 
 namespace platform::imx6
@@ -68,8 +68,9 @@ void Imx6AnalogLoop::setHighpassCv(std::uint16_t value)
         APP_LOG_WARN("afs", "hp cutoff: cannot open %s: %s", dacPath_.c_str(), std::strerror(errno));
         return;
     }
-    const unsigned char bytes[2] = {static_cast<unsigned char>(code & 0xFF),
-                                    static_cast<unsigned char>((code >> 8) & 0x0F)}; // lint-ok: the DAC word's 12-bit high nibble
+    const unsigned char bytes[2] = {
+        static_cast<unsigned char>(code & 0xFF),
+        static_cast<unsigned char>((code >> 8) & 0x0F)}; // lint-ok: the DAC word's 12-bit high nibble
     if (! io::dacWriteOk(::write(dacFd_, bytes, 2)))
     {
         if (++dacErrors_ >= kDacRetries)

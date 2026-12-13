@@ -26,7 +26,8 @@ inline constexpr float kTilesLeft = 40, kTilesRight = 760, kTilesTop = 60, kTile
 inline constexpr float kTilesWidth = (kTilesRight - kTilesLeft - 4 * kTilesGap) / 5;
 inline Box tileBox(int i) noexcept
 {
-    return {std::round(kTilesLeft + static_cast<float>(i) * (kTilesWidth + kTilesGap)), kTilesTop, kTilesWidth, kTilesHeight};
+    return {std::round(kTilesLeft + static_cast<float>(i) * (kTilesWidth + kTilesGap)), kTilesTop, kTilesWidth,
+            kTilesHeight};
 }
 // The meters at the left edge, a pair in every layout: IN (LINE IN) then OUT (MAIN, what Rephrase plays). Each is a
 // label over a column of two thin sides, L and R. They start under the title row and end with the content.
@@ -38,26 +39,35 @@ inline constexpr float meterTop(Layout layout) noexcept
 }
 inline constexpr Box meterBox(Layout layout, int which) noexcept // 0 IN, 1 OUT, label included
 {
-    return {kMeterX + static_cast<float>(which) * kMeterPitch, meterTop(layout), kMeterW, kMeterBottom - meterTop(layout)};
+    return {kMeterX + static_cast<float>(which) * kMeterPitch, meterTop(layout), kMeterW,
+            kMeterBottom - meterTop(layout)};
 }
 // A touch on the IN meter, with a finger's width round it, but not into OUT.
 inline bool inMeterAt(Layout layout, int x, int y) noexcept
 {
     const Box m = meterBox(layout, 0);
-    return Box {m.x - 8, m.y - 4, m.w + 13, m.h + 8}.holds(x, y);
+    return Box{m.x - 8, m.y - 4, m.w + 13, m.h + 8}.holds(x, y);
 }
 
 // The share of layout A's timeline that the input's lane takes: more while SAMPLING, the takes' rows have the rest.
-inline constexpr float inputLaneShare(bool sampling) noexcept { return sampling ? 0.45f : 0.25f; }
+inline constexpr float inputLaneShare(bool sampling) noexcept
+{
+    return sampling ? 0.45f : 0.25f;
+}
 
 // Layout B's lanes: a lane for each deck on the link, then Rephrase's output at the bottom.
-inline constexpr Box kLanesBox {78, 86, 450, 344};
+inline constexpr Box kLanesBox{78, 86, 450, 344};
 inline constexpr float kLanesGap = 4;
-inline float outputLaneHeight() noexcept { return std::clamp(kLanesBox.h * 0.26f, 52.0f, 90.0f); }
+inline float outputLaneHeight() noexcept
+{
+    return std::clamp(kLanesBox.h * 0.26f, 52.0f, 90.0f);
+}
 inline Box laneBox(int i, int count) noexcept
 {
     const float decks = kLanesBox.h - outputLaneHeight() - kLanesGap;
-    const float h = count <= 0 ? 0 : std::min(90.0f, (decks - static_cast<float>(count - 1) * kLanesGap) / static_cast<float>(count));
+    const float h =
+        count <= 0 ? 0
+                   : std::min(90.0f, (decks - static_cast<float>(count - 1) * kLanesGap) / static_cast<float>(count));
     return {kLanesBox.x, kLanesBox.y + static_cast<float>(i) * (h + kLanesGap), kLanesBox.w, h};
 }
 inline Box outputLaneBox() noexcept
@@ -66,7 +76,7 @@ inline Box outputLaneBox() noexcept
 }
 
 // Layout A's timeline: the input's lane at the top (a share of the height, kLaneGap under it), then a row per take.
-inline constexpr Box kTimelineBox {78, 166, 450, 264};
+inline constexpr Box kTimelineBox{78, 166, 450, 264};
 inline constexpr float kLaneGap = 6;
 inline Box timelineRowsBox(bool sampling) noexcept
 {
@@ -86,7 +96,7 @@ inline Box rowBox(const Box& rows, int count, int row) noexcept
     return {rows.x, rows.y + static_cast<float>(row) * (h + gap), rows.w, h};
 }
 // Layout C's pads, four by four as on the panel (pad 1 bottom left), and the miniature pads of A and B.
-inline constexpr Box kBigPadsBox {78, 206, 682, 224};
+inline constexpr Box kBigPadsBox{78, 206, 682, 224};
 inline constexpr float kBigPadGap = 6;
 inline Box bigPadBox(const Box& r, int i) noexcept
 {
@@ -133,7 +143,10 @@ inline int takeAt(Layout layout, const TimelineView& t, bool sampling, int x, in
 inline constexpr float kEncoderTop = 438;
 inline constexpr float kKnobX[6] = {54, 193, 333, 472, 611, 751};
 inline constexpr float kKnobPitch = 139;
-inline float knobX(int knob) noexcept { return kKnobX[static_cast<std::size_t>(std::clamp(knob, 1, 6) - 1)]; }
+inline float knobX(int knob) noexcept
+{
+    return kKnobX[static_cast<std::size_t>(std::clamp(knob, 1, 6) - 1)];
+}
 // The knob whose label or value is under a touch, 1 to 6, or 0: the nearest knob's column
 inline int encoderAt(int x, int y) noexcept
 {
@@ -145,7 +158,10 @@ inline int encoderAt(int x, int y) noexcept
 
 // The layout selector, in the screen's right margin above the encoder strip: three boxes, one over the other.
 inline constexpr float kLayoutBoxX = 772, kLayoutBoxY = 350, kLayoutBoxSize = 22, kLayoutBoxGap = 4;
-inline constexpr float layoutBoxTop(int i) noexcept { return kLayoutBoxY + static_cast<float>(i) * (kLayoutBoxSize + kLayoutBoxGap); }
+inline constexpr float layoutBoxTop(int i) noexcept
+{
+    return kLayoutBoxY + static_cast<float>(i) * (kLayoutBoxSize + kLayoutBoxGap);
+}
 // The layout under a touch, or -1. A finger gets a few pixels round each box.
 inline int layoutAt(int x, int y) noexcept
 {

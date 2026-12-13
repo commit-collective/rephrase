@@ -41,12 +41,14 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
     const double span = v.backBeats + v.aheadBeats, perBeat = v.widthPx / span;
     v.nowPx = static_cast<int>(std::lround(static_cast<double>(v.backBeats) * perBeat));
     // Where now is in a bar, from a deck's last beat, at its own tempo
-    const auto phaseOf = [&](const MasterClock& c) {
+    const auto phaseOf = [&](const MasterClock& c)
+    {
         const double since = std::max(0.0, (in.nowMs - c.beatMs) * c.bpm / 60000.0);
         return static_cast<float>(std::fmod(c.barBeat - 1 + since, 4.0));
     };
     // A bar counted each time the phase wraps round: forward past 4, or back when the deck goes back
-    const auto count = [&](std::size_t i, float phase) {
+    const auto count = [&](std::size_t i, float phase)
+    {
         const float last = v.lastPhase[i];
         if (phase < last - 2)
             ++v.barCount[i];
@@ -89,12 +91,14 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
 
     // The past, LINE IN's and MAIN's: each pixel the loudest of the columns it covers.
     v.nowPx = std::min(v.nowPx, v.widthPx);
-    const auto fillPast = [&](const PeakHistory* h, std::array<float, gui::home::kTimelinePx>& out) {
+    const auto fillPast = [&](const PeakHistory* h, std::array<float, gui::home::kTimelinePx>& out)
+    {
         out.fill(0);
         if (h != nullptr)
             for (int px = 0; px < v.nowPx; ++px)
             {
-                const double olderMs = (v.nowPx - px) / perBeat * beatMs, newerMs = (v.nowPx - px - 1) / perBeat * beatMs;
+                const double olderMs = (v.nowPx - px) / perBeat * beatMs,
+                             newerMs = (v.nowPx - px - 1) / perBeat * beatMs;
                 const auto newer = static_cast<int>(std::floor(newerMs / PeakHistory::kColumnMs));
                 const auto older = std::max(newer, static_cast<int>(std::ceil(olderMs / PeakHistory::kColumnMs)) - 1);
                 out[static_cast<std::size_t>(px)] = h->loudest(newer, older);
@@ -131,7 +135,8 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
     v.rowCount = static_cast<int>(shown.size());
 
     const auto toBeats = [&](double ms) { return static_cast<float>((ms - in.nowMs) / beatMs); };
-    const auto add = [&](Clip c) {
+    const auto add = [&](Clip c)
+    {
         c.from = std::max(c.from, -v.backBeats);
         c.to = std::min(c.to, v.aheadBeats);
         if (c.to > c.from && v.clipCount < TimelineView::kMaxClips)
@@ -150,7 +155,8 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
         const float length = static_cast<float>(c.beats > 0 ? c.beats : in.takes->lengthBeats);
         switch (c.state)
         {
-        case TakeCell::State::Empty: break;
+        case TakeCell::State::Empty:
+            break;
         case TakeCell::State::Armed:
         {
             Clip a = base;

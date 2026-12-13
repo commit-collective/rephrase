@@ -3,10 +3,10 @@
 // the software rasteriser into the soft surface's back buffer), and one DrawList per frame. UI thread.
 #pragma once
 
+#include "gui/core/Widget.h"
 #include "gui/render/DrawList.h"
 #include "gui/render/GlyphAtlas.h"
 #include "gui/render/Renderer.h"
-#include "gui/core/Widget.h"
 #include "hal/Display.h"
 
 #include <functional>
@@ -23,8 +23,8 @@ public:
 
     // Loads the atlas and makes the renderer for `surface`; false (and `error`) when neither is possible.
     bool open(hal::RenderSurface& surface, std::string& error);
-    std::string_view rendererName() const noexcept { return renderer_ ? renderer_->name() : std::string_view {"none"}; }
-    std::string describe() const { return renderer_ ? renderer_->describe() : std::string {}; }
+    std::string_view rendererName() const noexcept { return renderer_ ? renderer_->name() : std::string_view{"none"}; }
+    std::string describe() const { return renderer_ ? renderer_->describe() : std::string{}; }
 
     // Text measurement in canvas lpx for the widgets.
     const gui::TextMeasure& measure() const noexcept { return measure_; }

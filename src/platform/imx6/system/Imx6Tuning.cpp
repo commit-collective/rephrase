@@ -4,8 +4,8 @@
 #include "base/Log.h"
 #include "base/os/Memory.h"
 #include "base/os/Thread.h"
-#include "platform/imx6/io/IrqPlan.h"
 #include "platform/imx6/Settings.h"
+#include "platform/imx6/io/IrqPlan.h"
 
 #include <sched.h>
 
@@ -39,7 +39,8 @@ bool writeText(const std::string& path, const std::string& text)
 hal::TuningReport Imx6Tuning::apply(base::threads::ThreadMap& map)
 {
     hal::TuningReport r;
-    r.text += base::os::widenCurrentAffinity() ? "cores: every online core\n" : "cores: the mask could not be widened\n";
+    r.text +=
+        base::os::widenCurrentAffinity() ? "cores: every online core\n" : "cores: the mask could not be widened\n";
     const bool wantRealtime = settingBool(settings_, "realtime", true);
     const int limit = wantRealtime ? std::min(base::os::realtimePriorityLimit(), 98) : 0;
     map.fitToLimit(limit);
@@ -79,7 +80,8 @@ hal::TuningReport Imx6Tuning::apply(base::threads::ThreadMap& map)
                   (refused > 0 ? ", " + std::to_string(refused) + " refused" : "") + "\n";
     }
     if (settingBool(settings_, "lock_memory", true))
-        r.text += base::os::lockAllMemory() ? "memory locked (the pages mapped at start-up)\n" : "memory lock refused\n";
+        r.text +=
+            base::os::lockAllMemory() ? "memory locked (the pages mapped at start-up)\n" : "memory lock refused\n";
     return r;
 }
 
@@ -121,7 +123,7 @@ int Imx6Tuning::pinInputDriverThreads(std::uint64_t cores) noexcept
 void Imx6Tuning::restore() noexcept
 {
     for (const int irq : movedIrqs_)
-        (void) writeText(proc_ + "/irq/" + std::to_string(irq) + "/smp_affinity", "1\n");
+        (void)writeText(proc_ + "/irq/" + std::to_string(irq) + "/smp_affinity", "1\n");
     movedIrqs_.clear();
 }
 } // namespace platform::imx6

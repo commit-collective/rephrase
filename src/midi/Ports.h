@@ -28,7 +28,7 @@ namespace midi
 {
 struct InMessage
 {
-    std::uint8_t bytes[3] {};
+    std::uint8_t bytes[3]{};
     std::uint8_t size = 0;
     std::uint8_t port = 0; // index into Ports::names()
 };
@@ -39,12 +39,12 @@ public:
     Ports(hal::MidiSystem& system, const base::threads::ThreadMap& map);
     ~Ports();
     Ports(const Ports&) = delete;
-    Ports& operator= (const Ports&) = delete;
+    Ports& operator=(const Ports&) = delete;
 
     // UI thread: a hot-plug pass when something changed (always the first time); `log` gets one line per change.
     void refresh(std::vector<std::string>& log);
-    void poll(std::vector<InMessage>& out);              // UI thread: the input since the last call
-    void send(std::span<const std::uint8_t> message);    // UI thread: to every output
+    void poll(std::vector<InMessage>& out);           // UI thread: the input since the last call
+    void send(std::span<const std::uint8_t> message); // UI thread: to every output
     void send(std::span<const std::uint8_t> message, std::string_view portId); // to that port's output, "" every one
     void stop();
 
@@ -60,7 +60,7 @@ private:
         std::unique_ptr<hal::MidiPort> port;
         base::os::Thread reader;
         base::os::Event wake; // ends the reader
-        std::atomic<bool> gone {false};
+        std::atomic<bool> gone{false};
     };
     void read(Port& p) noexcept;
     std::uint8_t indexOf(const std::string& name);
@@ -70,7 +70,7 @@ private:
     std::vector<std::unique_ptr<Port>> ports_;
     std::vector<std::string> names_;
     base::rt::MpscQueue<InMessage, 1024> toUi_; // reader threads → UI
-    std::atomic<bool> stopping_ {false};
-    std::uint64_t seenChanges_ = ~std::uint64_t {0};
+    std::atomic<bool> stopping_{false};
+    std::uint64_t seenChanges_ = ~std::uint64_t{0};
 };
 } // namespace midi

@@ -9,10 +9,14 @@ namespace platform::imx6::io
 {
 namespace
 {
-inline std::uint16_t be16(const std::uint8_t* p) noexcept { return static_cast<std::uint16_t>(p[0] << 8 | p[1]); }
+inline std::uint16_t be16(const std::uint8_t* p) noexcept
+{
+    return static_cast<std::uint16_t>(p[0] << 8 | p[1]);
+}
 
-constexpr auto kCrcTable = [] {
-    std::array<std::uint16_t, 256> t {};
+constexpr auto kCrcTable = []
+{
+    std::array<std::uint16_t, 256> t{};
     for (int b = 0; b < 256; ++b)
     {
         auto crc = static_cast<std::uint16_t>(b);
@@ -111,7 +115,7 @@ void PanelDecoder::decode(const std::uint8_t* f, std::int64_t t, EventBatch& out
     {
         const auto ui = static_cast<std::size_t>(i);
         const int pressure = word(f + pressureOffset + 2 * i), contact = word(f + contactOffset + 2 * i);
-        const auto pad = base::PadIndex {i};
+        const auto pad = base::PadIndex{i};
         if (! padDown_[ui])
         {
             const int velocity = contact >= cal.contactMin ? curve_.velocity(pressure) : 0;
@@ -175,7 +179,8 @@ void PanelDecoder::decode(const std::uint8_t* f, std::int64_t t, EventBatch& out
         else if (v >= kAnalogFullScale - config_.analogEndZone)
             v = kAnalogFullScale;
         const int last = analog_[i];
-        if (last < 0 || (v != last && (std::abs(v - last) >= config_.analogDeadband || v == 0 || v == kAnalogFullScale)))
+        if (last < 0 ||
+            (v != last && (std::abs(v - last) >= config_.analogDeadband || v == 0 || v == kAnalogFullScale)))
         {
             analog_[i] = v;
             event(Kind::Value, a.control, v);
@@ -252,7 +257,8 @@ void TxFrame::setMono(int channel, bool lit, bool dim) noexcept
     const auto mask = static_cast<std::uint8_t>(1u << m.bit);
     bytes_[m.byte] = static_cast<std::uint8_t>(lit ? bytes_[m.byte] | mask : bytes_[m.byte] & ~mask);
     if (m.flagByte != 0)
-        bytes_[m.flagByte] = static_cast<std::uint8_t>(lit && dim ? bytes_[m.flagByte] | mask : bytes_[m.flagByte] & ~mask);
+        bytes_[m.flagByte] =
+            static_cast<std::uint8_t>(lit && dim ? bytes_[m.flagByte] | mask : bytes_[m.flagByte] & ~mask);
 }
 
 bool TxFrame::setLamp(Control c, hal::Rgb rgb, std::uint8_t level) noexcept
@@ -265,7 +271,8 @@ bool TxFrame::setLamp(Control c, hal::Rgb rgb, std::uint8_t level) noexcept
     if (role.rgb)
     {
         // colour × level, scaled to the panel's full scale (0x4a): integer, rounded; a lit channel stays lit.
-        auto chan = [&](unsigned v) {
+        auto chan = [&](unsigned v)
+        {
             const unsigned o = (v * level * kRgbFullScale + 255u * 255u / 2) / (255u * 255u);
             return static_cast<std::uint8_t>(o == 0 && v != 0 && level != 0 ? 1u : o);
         };

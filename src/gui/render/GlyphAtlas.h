@@ -49,8 +49,8 @@ public:
     bool loadBytes(std::span<const unsigned char> bytes, float scale, const std::string& name, std::string& error);
     // <dir>/<fileName(scale)>; when that file is missing, the copy built into the program for that scale (embedded()).
     bool loadFrom(std::string_view dir, float scale, std::string& error);
-    // The atlas built into the program for `scale` (empty: none). The unit's build carries its scale 1 atlas, so it draws
-    // text wherever it is started from (a boot menu runs it from a RAM disk, far from resources/).
+    // The atlas built into the program for `scale` (empty: none). The unit's build carries its scale 1 atlas, so it
+    // draws text wherever it is started from (a boot menu runs it from a RAM disk, far from resources/).
     static std::span<const unsigned char> embedded(float scale) noexcept;
     static std::string fileName(float scale); // "atlas-spacegrotesk-jetbrainsmono-1.bin"
     // The scales resources/atlas carries, ascending.

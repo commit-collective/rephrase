@@ -13,7 +13,7 @@ bool number(std::string_view s, int& out)
     if (! s.empty() && s.front() == '+')
         s.remove_prefix(1);
     const auto r = std::from_chars(s.data(), s.data() + s.size(), out);
-    return r.ec == std::errc {} && r.ptr == s.data() + s.size();
+    return r.ec == std::errc{} && r.ptr == s.data() + s.size();
 }
 
 std::vector<std::string_view> words(std::string_view line)
@@ -46,7 +46,7 @@ void MidiMap::parse(std::string_view text, std::vector<std::string>& errors)
     {
         const auto nl = text.find('\n');
         std::string_view line = text.substr(0, nl);
-        text = nl == std::string_view::npos ? std::string_view {} : text.substr(nl + 1);
+        text = nl == std::string_view::npos ? std::string_view{} : text.substr(nl + 1);
         ++lineNumber;
         if (const auto hash = line.find('#'); hash != std::string_view::npos)
             line = line.substr(0, hash);
@@ -76,7 +76,7 @@ void MidiMap::parse(std::string_view text, std::vector<std::string>& errors)
             }
             const auto key = w[i].substr(0, eq), val = w[i].substr(eq + 1);
             if (key == "out")
-                r.port = val == "all" ? std::string {} : std::string(val);
+                r.port = val == "all" ? std::string{} : std::string(val);
             else if (key == "channel")
                 ok = number(val, channel) && channel >= 1 && channel <= 16;
             else if (key == "controller" || key == "note")

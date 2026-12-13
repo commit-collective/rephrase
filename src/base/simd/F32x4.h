@@ -1,8 +1,9 @@
 // Four floats, one source (freesp16 v2 base/simd): NEON on the Cortex-A9, plain scalar with APP_SIMD_SCALAR.
 // Kernels are written once as templates over this type.
 //
-// Masks (M32x4: a lane is all ones or all zeros) come from the comparisons and drive select(); I32x4 carries the integer
-// lanes of index arithmetic (ring positions, table lookups) with truncating conversions as the reference's vcvt.
+// Masks (M32x4: a lane is all ones or all zeros) come from the comparisons and drive select(); I32x4 carries the
+// integer lanes of index arithmetic (ring positions, table lookups) with truncating conversions as the reference's
+// vcvt.
 //
 // "No-fuse" rule: there is no fused multiply-add. mulAdd(a, b, c) is a multiply followed by a separate add on every
 // architecture (never vmla/vfma), and the build passes -ffp-contract=off, so the scalar and NEON paths of a kernel
@@ -16,10 +17,10 @@
 #include <cstring>
 
 #if ! defined(APP_SIMD_SCALAR) && (defined(__ARM_NEON) || defined(__ARM_NEON__))
- #include <arm_neon.h>
- #define APP_SIMD_NEON 1
+#include <arm_neon.h>
+#define APP_SIMD_NEON 1
 #else
- #define APP_SIMD_PLAIN 1
+#define APP_SIMD_PLAIN 1
 #endif
 
 namespace base::simd
@@ -140,27 +141,45 @@ struct I32x4
 };
 
 #if APP_SIMD_NEON
- #define APP_SIMD_BIN(name, neon, op)                                                                             \
-     APP_ALWAYS_INLINE F32x4 name(F32x4 a, F32x4 b) noexcept { return {neon(a.v, b.v)}; }
+#define APP_SIMD_BIN(name, neon, op)                                                                                   \
+    APP_ALWAYS_INLINE F32x4 name(F32x4 a, F32x4 b) noexcept                                                            \
+    {                                                                                                                  \
+        return {neon(a.v, b.v)};                                                                                       \
+    }
 #else
- #define APP_SIMD_BIN(name, neon, op)                                                                             \
-     APP_ALWAYS_INLINE F32x4 name(F32x4 a, F32x4 b) noexcept                                                       \
-     {                                                                                                               \
-         F32x4 r;                                                                                                    \
-         for (int i = 0; i < 4; ++i)                                                                                 \
-             r.v[i] = op(a.v[i], b.v[i]);                                                                            \
-         return r;                                                                                                   \
-     }
+#define APP_SIMD_BIN(name, neon, op)                                                                                   \
+    APP_ALWAYS_INLINE F32x4 name(F32x4 a, F32x4 b) noexcept                                                            \
+    {                                                                                                                  \
+        F32x4 r;                                                                                                       \
+        for (int i = 0; i < 4; ++i)                                                                                    \
+            r.v[i] = op(a.v[i], b.v[i]);                                                                               \
+        return r;                                                                                                      \
+    }
 #endif
 
 namespace detail
 {
-constexpr float add(float a, float b) noexcept { return a + b; }
-constexpr float sub(float a, float b) noexcept { return a - b; }
-constexpr float mul(float a, float b) noexcept { return a * b; }
+constexpr float add(float a, float b) noexcept
+{
+    return a + b;
+}
+constexpr float sub(float a, float b) noexcept
+{
+    return a - b;
+}
+constexpr float mul(float a, float b) noexcept
+{
+    return a * b;
+}
 // min/max with the NEON semantics for ordinary values (NaN handling is not relied upon anywhere).
-constexpr float min(float a, float b) noexcept { return a < b ? a : b; }
-constexpr float max(float a, float b) noexcept { return a > b ? a : b; }
+constexpr float min(float a, float b) noexcept
+{
+    return a < b ? a : b;
+}
+constexpr float max(float a, float b) noexcept
+{
+    return a > b ? a : b;
+}
 } // namespace detail
 
 APP_SIMD_BIN(add, vaddq_f32, detail::add)
@@ -170,14 +189,29 @@ APP_SIMD_BIN(min, vminq_f32, detail::min)
 APP_SIMD_BIN(max, vmaxq_f32, detail::max)
 #undef APP_SIMD_BIN
 
-APP_ALWAYS_INLINE F32x4 operator+ (F32x4 a, F32x4 b) noexcept { return add(a, b); }
-APP_ALWAYS_INLINE F32x4 operator- (F32x4 a, F32x4 b) noexcept { return sub(a, b); }
-APP_ALWAYS_INLINE F32x4 operator* (F32x4 a, F32x4 b) noexcept { return mul(a, b); }
+APP_ALWAYS_INLINE F32x4 operator+(F32x4 a, F32x4 b) noexcept
+{
+    return add(a, b);
+}
+APP_ALWAYS_INLINE F32x4 operator-(F32x4 a, F32x4 b) noexcept
+{
+    return sub(a, b);
+}
+APP_ALWAYS_INLINE F32x4 operator*(F32x4 a, F32x4 b) noexcept
+{
+    return mul(a, b);
+}
 
 // a·b + c as two rounded operations (never fused).
-APP_ALWAYS_INLINE F32x4 mulAdd(F32x4 a, F32x4 b, F32x4 c) noexcept { return add(mul(a, b), c); }
+APP_ALWAYS_INLINE F32x4 mulAdd(F32x4 a, F32x4 b, F32x4 c) noexcept
+{
+    return add(mul(a, b), c);
+}
 
-APP_ALWAYS_INLINE F32x4 clamp(F32x4 x, F32x4 lo, F32x4 hi) noexcept { return min(max(x, lo), hi); }
+APP_ALWAYS_INLINE F32x4 clamp(F32x4 x, F32x4 lo, F32x4 hi) noexcept
+{
+    return min(max(x, lo), hi);
+}
 
 // Sum of the four lanes, in the fixed order ((l0 + l1) + (l2 + l3)) on every architecture.
 APP_ALWAYS_INLINE float horizontalSum(F32x4 a) noexcept
@@ -251,21 +285,27 @@ APP_ALWAYS_INLINE F32x4 swapHalves(F32x4 a) noexcept
 }
 
 // a * s (vmulq_n_f32): the same rounding as a * splat(s).
-APP_ALWAYS_INLINE F32x4 operator* (F32x4 a, float s) noexcept { return mul(a, F32x4::splat(s)); }
+APP_ALWAYS_INLINE F32x4 operator*(F32x4 a, float s) noexcept
+{
+    return mul(a, F32x4::splat(s));
+}
 
 // ---- comparisons (ordinary values: NaN handling is not relied upon anywhere) ----
 #if APP_SIMD_NEON
- #define APP_SIMD_CMP(name, neon, op)                                                                             \
-     APP_ALWAYS_INLINE M32x4 name(F32x4 a, F32x4 b) noexcept { return {neon(a.v, b.v)}; }
+#define APP_SIMD_CMP(name, neon, op)                                                                                   \
+    APP_ALWAYS_INLINE M32x4 name(F32x4 a, F32x4 b) noexcept                                                            \
+    {                                                                                                                  \
+        return {neon(a.v, b.v)};                                                                                       \
+    }
 #else
- #define APP_SIMD_CMP(name, neon, op)                                                                             \
-     APP_ALWAYS_INLINE M32x4 name(F32x4 a, F32x4 b) noexcept                                                       \
-     {                                                                                                               \
-         M32x4 r;                                                                                                    \
-         for (int i = 0; i < 4; ++i)                                                                                 \
-             r.v[i] = a.v[i] op b.v[i] ? ~0u : 0u;                                                                   \
-         return r;                                                                                                   \
-     }
+#define APP_SIMD_CMP(name, neon, op)                                                                                   \
+    APP_ALWAYS_INLINE M32x4 name(F32x4 a, F32x4 b) noexcept                                                            \
+    {                                                                                                                  \
+        M32x4 r;                                                                                                       \
+        for (int i = 0; i < 4; ++i)                                                                                    \
+            r.v[i] = a.v[i] op b.v[i] ? ~0u : 0u;                                                                      \
+        return r;                                                                                                      \
+    }
 #endif
 APP_SIMD_CMP(lessThan, vcltq_f32, <)
 APP_SIMD_CMP(lessEqual, vcleq_f32, <=)
@@ -296,7 +336,7 @@ APP_ALWAYS_INLINE I32x4 select(M32x4 m, I32x4 a, I32x4 b) noexcept
     return r;
 #endif
 }
-APP_ALWAYS_INLINE M32x4 operator| (M32x4 a, M32x4 b) noexcept
+APP_ALWAYS_INLINE M32x4 operator|(M32x4 a, M32x4 b) noexcept
 {
 #if APP_SIMD_NEON
     return {vorrq_u32(a.v, b.v)};
@@ -307,7 +347,7 @@ APP_ALWAYS_INLINE M32x4 operator| (M32x4 a, M32x4 b) noexcept
     return r;
 #endif
 }
-APP_ALWAYS_INLINE M32x4 operator& (M32x4 a, M32x4 b) noexcept
+APP_ALWAYS_INLINE M32x4 operator&(M32x4 a, M32x4 b) noexcept
 {
 #if APP_SIMD_NEON
     return {vandq_u32(a.v, b.v)};
@@ -330,7 +370,7 @@ APP_ALWAYS_INLINE bool any(M32x4 m) noexcept
 }
 
 // ---- integer lanes ----
-APP_ALWAYS_INLINE I32x4 operator+ (I32x4 a, I32x4 b) noexcept
+APP_ALWAYS_INLINE I32x4 operator+(I32x4 a, I32x4 b) noexcept
 {
 #if APP_SIMD_NEON
     return {vaddq_s32(a.v, b.v)};
@@ -341,7 +381,7 @@ APP_ALWAYS_INLINE I32x4 operator+ (I32x4 a, I32x4 b) noexcept
     return r;
 #endif
 }
-APP_ALWAYS_INLINE I32x4 operator- (I32x4 a, I32x4 b) noexcept
+APP_ALWAYS_INLINE I32x4 operator-(I32x4 a, I32x4 b) noexcept
 {
 #if APP_SIMD_NEON
     return {vsubq_s32(a.v, b.v)};
@@ -374,7 +414,10 @@ APP_ALWAYS_INLINE M32x4 greaterThan(I32x4 a, I32x4 b) noexcept
     return r;
 #endif
 }
-APP_ALWAYS_INLINE M32x4 lessThan(I32x4 a, I32x4 b) noexcept { return greaterThan(b, a); }
+APP_ALWAYS_INLINE M32x4 lessThan(I32x4 a, I32x4 b) noexcept
+{
+    return greaterThan(b, a);
+}
 APP_ALWAYS_INLINE M32x4 greaterEqual(I32x4 a, I32x4 b) noexcept
 {
 #if APP_SIMD_NEON

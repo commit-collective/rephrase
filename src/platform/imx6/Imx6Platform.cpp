@@ -3,9 +3,9 @@
 #include "base/Log.h"
 #include "base/os/File.h"
 #include "base/os/Process.h"
+#include "platform/imx6/Settings.h"
 #include "platform/imx6/boards/Sp16Board.h"
 #include "platform/imx6/io/TouchCalibrationFile.h"
-#include "platform/imx6/Settings.h"
 
 #include <cstdlib>
 #include <span>
@@ -30,7 +30,7 @@ std::unique_ptr<io::PanelLink> makePanel(const hal::PlatformSettings& s, const b
     }
     o.decoder.powerActiveLow = setting(s, "power_key") != "high";
     // The driver's transfer kthread exists once its timer runs: beside the panel thread.
-    o.afterStart = [&tuning, &map] { (void) tuning.pinInputDriverThreads(map[base::threads::Role::Panel].cores); };
+    o.afterStart = [&tuning, &map] { (void)tuning.pinInputDriverThreads(map[base::threads::Role::Panel].cores); };
     return std::make_unique<io::PanelLink>(map, std::move(o));
 }
 
@@ -39,8 +39,9 @@ std::unique_ptr<io::CdcStrip> makeStrip(const hal::PlatformSettings& s, const ba
 {
     if (! settingBool(s, "strip", true))
         return nullptr;
-    return std::make_unique<io::CdcStrip>(map, io::kStripDevice, &io::systemIoctl, -1, [&tuning, &map]
-                                          { (void) tuning.pinInputDriverThreads(map[base::threads::Role::Strip].cores); });
+    return std::make_unique<io::CdcStrip>(
+        map, io::kStripDevice, &io::systemIoctl, -1,
+        [&tuning, &map] { (void)tuning.pinInputDriverThreads(map[base::threads::Role::Strip].cores); });
 }
 } // namespace
 
@@ -65,7 +66,10 @@ UnitTouch::UnitTouch(io::PanelLink* panel, std::string configDir)
         note_ = "touch: factory calibration (" + file_ + " ignored)";
 }
 
-bool UnitTouch::pop(hal::TouchEvent& out) noexcept { return panel_ != nullptr && panel_->touch().pop(out); }
+bool UnitTouch::pop(hal::TouchEvent& out) noexcept
+{
+    return panel_ != nullptr && panel_->touch().pop(out);
+}
 
 void UnitTouch::setCalibration(const hal::TouchCalibration& c)
 {

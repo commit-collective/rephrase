@@ -9,22 +9,28 @@ namespace
 {
 std::int64_t read(clockid_t id) noexcept
 {
-    timespec ts {};
+    timespec ts{};
     ::clock_gettime(id, &ts);
     return static_cast<std::int64_t>(ts.tv_sec) * 1'000'000'000 + ts.tv_nsec;
 }
 
 timespec toTimespec(std::int64_t ns) noexcept
 {
-    timespec ts {};
+    timespec ts{};
     ts.tv_sec = static_cast<time_t>(ns / 1'000'000'000);
     ts.tv_nsec = static_cast<long>(ns % 1'000'000'000);
     return ts;
 }
 } // namespace
 
-std::int64_t monotonicNs() noexcept { return read(CLOCK_MONOTONIC); }
-std::int64_t wallNs() noexcept { return read(CLOCK_REALTIME); }
+std::int64_t monotonicNs() noexcept
+{
+    return read(CLOCK_MONOTONIC);
+}
+std::int64_t wallNs() noexcept
+{
+    return read(CLOCK_REALTIME);
+}
 
 void sleepUntilNs(std::int64_t deadline) noexcept
 {

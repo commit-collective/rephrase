@@ -9,16 +9,23 @@ namespace base::os
 {
 std::size_t pageSize() noexcept
 {
-    static const std::size_t size = [] {
+    static const std::size_t size = []
+    {
         const long p = ::sysconf(_SC_PAGESIZE);
-        return p > 0 ? static_cast<std::size_t>(p) : std::size_t {4096};
+        return p > 0 ? static_cast<std::size_t>(p) : std::size_t{4096};
     }();
     return size;
 }
 
-bool lockAllMemory() noexcept { return ::mlockall(MCL_CURRENT) == 0; }
+bool lockAllMemory() noexcept
+{
+    return ::mlockall(MCL_CURRENT) == 0;
+}
 
-bool lockMemory(const void* address, std::size_t bytes) noexcept { return ::mlock(address, bytes) == 0; }
+bool lockMemory(const void* address, std::size_t bytes) noexcept
+{
+    return ::mlock(address, bytes) == 0;
+}
 
 void prefault(void* address, std::size_t bytes) noexcept
 {

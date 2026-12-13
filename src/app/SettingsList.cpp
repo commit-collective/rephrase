@@ -25,26 +25,96 @@ std::vector<std::string> periodChoices()
 const std::vector<SettingDef>& defs()
 {
     static const std::vector<SettingDef> list = {
-        {"input_monitor", "INPUT MONITOR", "LINE IN in the headphones. SAMPLING turns it on, performing turns it off",
-         K::Choice, "0", false, {"0", "1"}, {"OFF", "ON"}, 0, 0, "", false},
-        {"pitch_range", "PITCH RANGE", "How far the PITCH knob moves a take, up and down", K::Number, "12", false, {}, {},
-         1, 24, " ST"},
-        {"tempo_match", "TEMPO MATCH", "NORMAL plays a take at the master's tempo. HALF/DOUBLE may count it at half or double",
-         K::Choice, "normal", false, {"normal", "halfdouble"}, {"NORMAL", "HALF/DOUBLE"}},
-        {"take_name", "TAKE NAME", "How a new take is named: {title} {bpm} {len} {n} {deck}", K::Text,
-         kDefaultTakeName.data(), false, {std::string {kDefaultTakeName}, "{title} {n}", "{bpm} {n}", "TAKE {n}"}},
+        {"input_monitor",
+         "INPUT MONITOR",
+         "LINE IN in the headphones. SAMPLING turns it on, performing turns it off",
+         K::Choice,
+         "0",
+         false,
+         {"0", "1"},
+         {"OFF", "ON"},
+         0,
+         0,
+         "",
+         false},
+        {"pitch_range",
+         "PITCH RANGE",
+         "How far the PITCH knob moves a take, up and down",
+         K::Number,
+         "12",
+         false,
+         {},
+         {},
+         1,
+         24,
+         " ST"},
+        {"tempo_match",
+         "TEMPO MATCH",
+         "NORMAL plays a take at the master's tempo. HALF/DOUBLE may count it at half or double",
+         K::Choice,
+         "normal",
+         false,
+         {"normal", "halfdouble"},
+         {"NORMAL", "HALF/DOUBLE"}},
+        {"take_name",
+         "TAKE NAME",
+         "How a new take is named: {title} {bpm} {len} {n} {deck}",
+         K::Text,
+         kDefaultTakeName.data(),
+         false,
+         {std::string{kDefaultTakeName}, "{title} {n}", "{bpm} {n}", "TAKE {n}"}},
         {"timeline_back", "TIMELINE BACK", "Bars of the past on the timeline", K::Number, "4", false, {}, {}, 1, 16},
         {"timeline_ahead", "TIMELINE AHEAD", "Bars to come on the timeline", K::Number, "4", false, {}, {}, 1, 16},
-        {"output2", "OUTPUT 2", "What the DJS-1000's second output plays: MAIN, LINE IN passed through, or as left",
-         K::Choice, "master", true, {"master", "thru", "keep"}, {"MASTER", "THRU", "KEEP"}},
-        {"midi_map", "MIDI MAPPING", "The MIDI mapping file in the data folder, or none", K::Text, "midi-map.txt", true,
-         {"midi-map.txt", "off"}, {"midi-map.txt", "OFF"}},
+        {"output2",
+         "OUTPUT 2",
+         "What the DJS-1000's second output plays: MAIN, LINE IN passed through, or as left",
+         K::Choice,
+         "master",
+         true,
+         {"master", "thru", "keep"},
+         {"MASTER", "THRU", "KEEP"}},
+        {"midi_map",
+         "MIDI MAPPING",
+         "The MIDI mapping file in the data folder, or none",
+         K::Text,
+         "midi-map.txt",
+         true,
+         {"midi-map.txt", "off"},
+         {"midi-map.txt", "OFF"}},
         // The DJS-1000 runs its codecs as its own app does, two periods of 64 frames. The SP-16 keeps 256x3.
-        {"audio_period", "AUDIO PERIOD", "Frames in each audio period: fewer is quicker, more is safer", K::Choice, "256",
-         true, periodChoices(), {}, 0, 0, "", true, {{"djs1000", "64"}}},
-        {"audio_periods", "AUDIO PERIODS", "Periods in the audio buffer", K::Number, "3", true, {}, {}, hal::kMinPeriods,
-         hal::kMaxPeriods, "", true, {{"djs1000", "2"}}},
-        {"log_file", "LOG FILE", "Write a log to logs/ in the data folder", K::Choice, "0", true, {"0", "1"},
+        {"audio_period",
+         "AUDIO PERIOD",
+         "Frames in each audio period: fewer is quicker, more is safer",
+         K::Choice,
+         "256",
+         true,
+         periodChoices(),
+         {},
+         0,
+         0,
+         "",
+         true,
+         {{"djs1000", "64"}}},
+        {"audio_periods",
+         "AUDIO PERIODS",
+         "Periods in the audio buffer",
+         K::Number,
+         "3",
+         true,
+         {},
+         {},
+         hal::kMinPeriods,
+         hal::kMaxPeriods,
+         "",
+         true,
+         {{"djs1000", "2"}}},
+        {"log_file",
+         "LOG FILE",
+         "Write a log to logs/ in the data folder",
+         K::Choice,
+         "0",
+         true,
+         {"0", "1"},
          {"OFF", "ON"}},
     };
     return list;
@@ -54,7 +124,7 @@ int toInt(const std::string& s, int fallback)
 {
     int v = fallback;
     const auto r = std::from_chars(s.data(), s.data() + s.size(), v);
-    return r.ec == std::errc {} ? v : fallback;
+    return r.ec == std::errc{} ? v : fallback;
 }
 
 std::string_view trim(std::string_view s)
@@ -67,7 +137,10 @@ std::string_view trim(std::string_view s)
 }
 } // namespace
 
-std::span<const SettingDef> settingDefs() { return defs(); }
+std::span<const SettingDef> settingDefs()
+{
+    return defs();
+}
 
 const SettingDef* findSetting(std::string_view key) noexcept
 {
@@ -95,7 +168,7 @@ std::string settingValue(const SettingDef& def, const std::string* given, std::s
     {
         double v = 0;
         const auto r = std::from_chars(given->data(), given->data() + given->size(), v);
-        if (r.ec != std::errc {} || r.ptr != given->data() + given->size() || ! std::isfinite(v))
+        if (r.ec != std::errc{} || r.ptr != given->data() + given->size() || ! std::isfinite(v))
             return settingFallback(def, unit);
         return std::to_string(std::clamp(static_cast<int>(std::lround(std::clamp(v, -1e9, 1e9))), def.min, def.max));
     }
@@ -106,7 +179,7 @@ std::string settingValue(const SettingDef& def, const std::string* given, std::s
         // A number written another way, 128.0 for 128, as a number setting reads it
         double v = 0;
         const auto r = std::from_chars(given->data(), given->data() + given->size(), v);
-        if (r.ec == std::errc {} && r.ptr == given->data() + given->size() && std::isfinite(v))
+        if (r.ec == std::errc{} && r.ptr == given->data() + given->size() && std::isfinite(v))
         {
             const auto n = std::to_string(std::lround(std::clamp(v, -1e9, 1e9)));
             if (std::find(def.choices.begin(), def.choices.end(), n) != def.choices.end())
@@ -114,7 +187,8 @@ std::string settingValue(const SettingDef& def, const std::string* given, std::s
         }
         return settingFallback(def, unit);
     }
-    case K::Text: return *given;
+    case K::Text:
+        return *given;
     }
     return settingFallback(def, unit);
 }
@@ -127,7 +201,7 @@ std::string settingOf(const std::map<std::string, std::string>& settings, std::s
     const auto it = settings.find(d->key);
     const auto unit = settings.find("unit");
     return settingValue(*d, it != settings.end() ? &it->second : nullptr,
-                        unit != settings.end() ? std::string_view(unit->second) : std::string_view {});
+                        unit != settings.end() ? std::string_view(unit->second) : std::string_view{});
 }
 
 std::string settingsHelp()
@@ -158,8 +232,8 @@ std::string stepSetting(const SettingDef& def, const std::string& value, int ste
     const auto it = std::find(def.choices.begin(), def.choices.end(), value);
     if (it == def.choices.end())
         return steps > 0 ? def.choices.front() : def.choices.back();
-    const auto at = std::clamp(static_cast<int>(it - def.choices.begin()) + steps, 0,
-                               static_cast<int>(def.choices.size()) - 1);
+    const auto at =
+        std::clamp(static_cast<int>(it - def.choices.begin()) + steps, 0, static_cast<int>(def.choices.size()) - 1);
     return def.choices[static_cast<std::size_t>(at)];
 }
 

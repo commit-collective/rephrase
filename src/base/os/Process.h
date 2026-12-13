@@ -18,9 +18,9 @@ public:
     Child() noexcept = default;
     ~Child(); // kills and reaps a child still running
     Child(const Child&) = delete;
-    Child& operator= (const Child&) = delete;
+    Child& operator=(const Child&) = delete;
     Child(Child&& o) noexcept;
-    Child& operator= (Child&& o) noexcept;
+    Child& operator=(Child&& o) noexcept;
 
     // Starts `exe` with `args` (args[0] is not the program name: it is added). stdout/stderr go to `outputPath`
     // when given (truncated), else are inherited.

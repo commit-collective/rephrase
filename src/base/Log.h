@@ -61,7 +61,7 @@ private:
     std::FILE* file_ = nullptr;
     std::mutex mutex_;
     rt::MpscQueue<RtMessage, 256> rtQueue_;
-    std::atomic<std::uint64_t> dropped_ {0};
+    std::atomic<std::uint64_t> dropped_{0};
 };
 
 #define APP_LOG_INFO(tag, ...) ::base::Log::instance().write(::base::LogLevel::Info, tag, __VA_ARGS__)

@@ -18,7 +18,7 @@ struct InterfaceState
 {
     bool up = false;
     Ipv4 address, netmask, broadcast; // empty while it has no address
-    std::array<std::uint8_t, 6> mac {};
+    std::array<std::uint8_t, 6> mac{};
 };
 
 // Nothing when there is no such interface.
@@ -48,9 +48,9 @@ public:
     ArpSocket() noexcept = default;
     ~ArpSocket();
     ArpSocket(const ArpSocket&) = delete;
-    ArpSocket& operator= (const ArpSocket&) = delete;
+    ArpSocket& operator=(const ArpSocket&) = delete;
     ArpSocket(ArpSocket&& o) noexcept;
-    ArpSocket& operator= (ArpSocket&& o) noexcept;
+    ArpSocket& operator=(ArpSocket&& o) noexcept;
 
     static Result<ArpSocket> open(const std::string& name);
     bool send(std::span<const std::uint8_t> packet) noexcept;

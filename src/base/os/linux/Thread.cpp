@@ -18,13 +18,13 @@ namespace base::os
 {
 struct Thread::Impl
 {
-    pthread_t handle {};
+    pthread_t handle{};
     std::uint64_t tid = 0;
     ThreadSpec spec;
     std::function<void()> body;
     std::function<void(const Applied&)> onApplied;
     // The new thread publishes its tid here before running the body (id() may be called right after start()).
-    std::atomic<std::uint64_t> publishedTid {0};
+    std::atomic<std::uint64_t> publishedTid{0};
 };
 
 namespace
@@ -81,11 +81,17 @@ Result<Thread> Thread::start(ThreadSpec spec, std::function<void()> body, std::f
     return t;
 }
 
-Thread::~Thread() { join(); }
+Thread::~Thread()
+{
+    join();
+}
 
-Thread::Thread(Thread&& o) noexcept : impl_(o.impl_) { o.impl_ = nullptr; }
+Thread::Thread(Thread&& o) noexcept : impl_(o.impl_)
+{
+    o.impl_ = nullptr;
+}
 
-Thread& Thread::operator= (Thread&& o) noexcept
+Thread& Thread::operator=(Thread&& o) noexcept
 {
     if (this != &o)
     {
@@ -120,12 +126,15 @@ std::uint64_t Thread::id() const noexcept
 
 void setCurrentThreadName(const char* name) noexcept
 {
-    char buf[16] {};
+    char buf[16]{};
     std::strncpy(buf, name, sizeof buf - 1);
     ::prctl(PR_SET_NAME, buf, 0, 0, 0);
 }
 
-std::uint64_t currentThreadId() noexcept { return static_cast<std::uint64_t>(::syscall(SYS_gettid)); }
+std::uint64_t currentThreadId() noexcept
+{
+    return static_cast<std::uint64_t>(::syscall(SYS_gettid));
+}
 
 bool widenCurrentAffinity() noexcept
 {
@@ -161,7 +170,7 @@ int computeRealtimeLimit() noexcept
         limit = 98;
     else
     {
-        rlimit rl {};
+        rlimit rl{};
         if (::getrlimit(RLIMIT_RTPRIO, &rl) == 0)
             limit = rl.rlim_cur == RLIM_INFINITY ? 98 : static_cast<int>(rl.rlim_cur > 98 ? 98 : rl.rlim_cur);
     }
@@ -169,9 +178,9 @@ int computeRealtimeLimit() noexcept
         return 0;
     // Rights can still be refused (a cgroup without real-time runtime): try FIFO 1 on this thread and put it back.
     const int policy = ::sched_getscheduler(0);
-    sched_param previous {};
+    sched_param previous{};
     ::sched_getparam(0, &previous);
-    sched_param probe {};
+    sched_param probe{};
     probe.sched_priority = 1;
     if (::sched_setscheduler(0, SCHED_FIFO, &probe) != 0)
         return 0;
@@ -187,7 +196,10 @@ int ownRealtimeLimit() noexcept
 } // namespace
 
 // Highest FIFO priority this process can really use.
-int realtimePriorityLimit() noexcept { return ownRealtimeLimit(); }
+int realtimePriorityLimit() noexcept
+{
+    return ownRealtimeLimit();
+}
 
 Applied applyToCurrentThread(const ThreadSpec& spec) noexcept
 {
@@ -203,7 +215,7 @@ Applied applyToCurrentThread(const ThreadSpec& spec) noexcept
         int prio = spec.priority < 1 ? 1 : (spec.priority > 98 ? 98 : spec.priority);
         if (limit > 0 && prio > limit)
             prio = limit; // keep the role order inside a smaller granted range is the caller's job (ThreadMap)
-        sched_param sp {};
+        sched_param sp{};
         sp.sched_priority = prio;
         if (limit > 0 && ::pthread_setschedparam(::pthread_self(), SCHED_FIFO, &sp) == 0)
         {

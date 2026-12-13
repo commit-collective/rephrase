@@ -18,7 +18,10 @@ int failures = 0;
         }                                                                                                              \
     } while (0)
 
-bool near(double a, double b, double within = 1e-3) { return std::fabs(a - b) <= within; }
+bool near(double a, double b, double within = 1e-3)
+{
+    return std::fabs(a - b) <= within;
+}
 
 using gui::home::TakeCell;
 using Clip = gui::home::TimelineView::Clip;
@@ -74,7 +77,8 @@ void barsAndPast()
     {
         const auto& l = v.lanes[1];
         const float perBeat = 720.0f / 32;
-        const auto at = [&](float beats) { return l.wave[static_cast<std::size_t>(std::lround(static_cast<float>(v.nowPx) + beats * perBeat))]; };
+        const auto at = [&](float beats)
+        { return l.wave[static_cast<std::size_t>(std::lround(static_cast<float>(v.nowPx) + beats * perBeat))]; };
         CHECK(l.hasWave && near(at(-0.5f), 0) && near(at(1.2f), 1) && near(at(2.8f), 1) && near(at(3.3f), 0));
         // At +6 % pitch, it comes sooner
         in.decks[2].rate = 1.06;
@@ -185,9 +189,10 @@ void clips()
         }
     app::fillTimeline(v, in);
     CHECK(v.rowCount == 16 && v.clipCount <= gui::home::TimelineView::kMaxClips);
-    bool seen[16] {};
+    bool seen[16]{};
     for (int k = 0; k < v.clipCount; ++k)
-        seen[v.clips[static_cast<std::size_t>(k)].pad - 1] = v.clips[static_cast<std::size_t>(k)].row == v.clips[static_cast<std::size_t>(k)].pad - 1;
+        seen[v.clips[static_cast<std::size_t>(k)].pad - 1] =
+            v.clips[static_cast<std::size_t>(k)].row == v.clips[static_cast<std::size_t>(k)].pad - 1;
     for (bool s : seen)
         CHECK(s);
 
@@ -225,8 +230,10 @@ void output()
     in.output = &main;
     app::fillTimeline(v, in);
     const float perBeat = 720.0f / 32;
-    const auto at = [&](float beats) { return v.output[static_cast<std::size_t>(std::lround(static_cast<float>(v.nowPx) - beats * perBeat))]; };
-    CHECK(near(at(0.5f), 0) && near(at(2), 0.8f) && near(at(3.5f), 0) && near(v.past[static_cast<std::size_t>(v.nowPx - 30)], 0));
+    const auto at = [&](float beats)
+    { return v.output[static_cast<std::size_t>(std::lround(static_cast<float>(v.nowPx) - beats * perBeat))]; };
+    CHECK(near(at(0.5f), 0) && near(at(2), 0.8f) && near(at(3.5f), 0) &&
+          near(v.past[static_cast<std::size_t>(v.nowPx - 30)], 0));
 }
 
 // A touch on a deck's tile in A and C, on its lane in B
@@ -245,19 +252,22 @@ void deckTouch()
         tv.clips[1].row = 1;
         const auto rows = gui::home::timelineRowsBox(false);
         const auto second = gui::home::rowBox(rows, 2, 1);
-        CHECK(gui::home::takeAt(Layout::Timeline, tv, false, 200, static_cast<int>(second.y + 2)) == 8); // clip pads count from 1, takes from 0
+        CHECK(gui::home::takeAt(Layout::Timeline, tv, false, 200, static_cast<int>(second.y + 2)) ==
+              8); // clip pads count from 1, takes from 0
         CHECK(gui::home::takeAt(Layout::Timeline, tv, false, 200, static_cast<int>(rows.y + 2)) == 2);
         CHECK(gui::home::takeAt(Layout::Timeline, tv, false, 200, 170) == -1); // the input's lane
         CHECK(gui::home::takeAt(Layout::Lanes, tv, false, 200, static_cast<int>(second.y + 2)) == -1);
         const auto pad1 = gui::home::bigPadBox(gui::home::kBigPadsBox, 0);
         CHECK(pad1.y > gui::home::bigPadBox(gui::home::kBigPadsBox, 12).y); // pad 1 at the bottom
-        CHECK(gui::home::takeAt(Layout::Pads, tv, false, static_cast<int>(pad1.x + 5), static_cast<int>(pad1.y + 5)) == 0);
+        CHECK(gui::home::takeAt(Layout::Pads, tv, false, static_cast<int>(pad1.x + 5), static_cast<int>(pad1.y + 5)) ==
+              0);
         const auto mini = gui::home::miniPadBox(5);
-        CHECK(gui::home::takeAt(Layout::Lanes, tv, false, static_cast<int>(mini.x + 3), static_cast<int>(mini.y + 3)) == 5);
+        CHECK(gui::home::takeAt(Layout::Lanes, tv, false, static_cast<int>(mini.x + 3), static_cast<int>(mini.y + 3)) ==
+              5);
     }
     // Lengths in beats, the number alone
-    CHECK(gui::home::beatsText(0.25f) == "1/4" && gui::home::beatsText(0.5f) == "1/2" && gui::home::beatsText(1) == "1" &&
-          gui::home::beatsText(32) == "32" && gui::home::beatsText(0.75f) == "3/4" &&
+    CHECK(gui::home::beatsText(0.25f) == "1/4" && gui::home::beatsText(0.5f) == "1/2" &&
+          gui::home::beatsText(1) == "1" && gui::home::beatsText(32) == "32" && gui::home::beatsText(0.75f) == "3/4" &&
           gui::home::beatsText(1.5f) == "1 1/2" && gui::home::beatsText(2.0625f) == "2 1/16");
     // SAMPLING gives the input's lane more of the timeline than performing
     CHECK(gui::home::inputLaneShare(true) > gui::home::inputLaneShare(false));
@@ -287,7 +297,8 @@ void barCount()
 {
     gui::home::TimelineView v;
     app::TimelineInput in;
-    const auto at = [&](double ms, int barBeat) {
+    const auto at = [&](double ms, int barBeat)
+    {
         in.nowMs = ms;
         in.master = {true, ms - 100, barBeat, 120};
         app::fillTimeline(v, in);
@@ -320,13 +331,13 @@ void retroAndSwitches()
     app::TimelineInput in;
     in.nowMs = 10000;
     in.master = {true, 9750, 3, 120};
-    in.retro = {8000, 9500};                 // 4 beats to 1 beat ago at 120
-    in.switches[0] = {7000, 1};              // 6 beats ago, to deck 1
-    in.switches[1] = {1000, 2};              // beyond the 16 beats shown
+    in.retro = {8000, 9500};    // 4 beats to 1 beat ago at 120
+    in.switches[0] = {7000, 1}; // 6 beats ago, to deck 1
+    in.switches[1] = {1000, 2}; // beyond the 16 beats shown
     app::fillTimeline(v, in);
     CHECK(v.retroShown && near(v.retroFrom, -4) && near(v.retroTo, -1));
     CHECK(v.switchCount == 1 && near(v.switches[0].at, -6) && v.switches[0].deck == 1);
-    in.retro = {};                           // none: a retro take would be refused
+    in.retro = {}; // none: a retro take would be refused
     app::fillTimeline(v, in);
     CHECK(! v.retroShown);
 }

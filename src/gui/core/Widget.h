@@ -32,7 +32,7 @@ inline TextStyleId fitStyle(const TextMeasure& m, std::initializer_list<TextStyl
 // Focus and two-tap state of the current screen (UID-150…181).
 struct FocusState
 {
-    std::string_view screen {};
+    std::string_view screen{};
     int focused = -1;        // focus ring index, −1 = none
     bool stripBound = false; // first tap bound the knob strip (two-tap model)
 };
@@ -54,7 +54,7 @@ public:
     virtual bool handle(const hal::ControlEvent&, UiContext&) { return false; } // encoder, push, touch
     virtual bool dirty(double nowMs) const
     {
-        (void) nowMs;
+        (void)nowMs;
         return false;
     }
 };

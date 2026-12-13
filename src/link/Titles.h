@@ -16,11 +16,11 @@
 #include "link/Library.h"
 #include "link/Packets.h"
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
-#include <array>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -33,10 +33,10 @@ namespace prolink
 // A track on the link: the address of the player whose drive has it, the slot, the rekordbox id.
 struct TrackKey
 {
-    Address player {};
+    Address player{};
     int slot = 0;
     std::uint32_t id = 0;
-    bool operator== (const TrackKey&) const = default;
+    bool operator==(const TrackKey&) const = default;
 };
 
 struct TitleAnswer
@@ -46,7 +46,7 @@ struct TitleAnswer
         None,    // nothing asked
         Reading, // the drive's database is being read
         Found,
-        Failed,  // not read, or the track is not in it: `error` says which
+        Failed, // not read, or the track is not in it: `error` says which
     };
     TrackKey key;
     State state = State::None;
@@ -69,7 +69,7 @@ public:
     Titles() = default;
     ~Titles();
     Titles(const Titles&) = delete;
-    Titles& operator= (const Titles&) = delete;
+    Titles& operator=(const Titles&) = delete;
 
     base::Result<void> start(const base::threads::ThreadMap& map);
     void stop() noexcept;
@@ -101,21 +101,21 @@ private:
     mutable std::mutex mutex_;
     std::condition_variable wake_;
     bool stopping_ = false, asked_ = false;
-    std::atomic<bool> cancel_ {false};
+    std::atomic<bool> cancel_{false};
     base::os::Ipv4 own_;
     TrackKey wanted_;
     TitleAnswer answer_;
     int failures_ = 0; // in a row for this track
-    std::chrono::steady_clock::time_point retryAt_ {};
+    std::chrono::steady_clock::time_point retryAt_{};
     bool titleAsked_ = false;
 
     struct WaveJob
     {
         WaveAnswer answer;
         int failures = 0;
-        std::chrono::steady_clock::time_point retryAt {};
+        std::chrono::steady_clock::time_point retryAt{};
     };
-    std::array<WaveJob, kWaves> waves_ {};
+    std::array<WaveJob, kWaves> waves_{};
     base::os::Ipv4 waveOwn_;
     std::map<std::tuple<Address, int, std::uint32_t>, std::shared_ptr<const TrackWave>> waveCache_; // the worker's own
 

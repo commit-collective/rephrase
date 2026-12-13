@@ -17,19 +17,19 @@ struct Player
 {
     bool present = false;   // heard from in the last kGoneMs
     bool hasStatus = false; // its status has come (a player sends it only to devices that announce themselves)
-    Name name {};
-    Address address {};
+    Name name{};
+    Address address{};
     int state = kNoTrack;
     bool hasTrack = false;
     // Its track: the rekordbox id (0 for none), the player whose drive has it and the slot (link/Titles.h)
     std::uint32_t trackId = 0;
     int trackSource = 0, trackSlot = 0;
     bool playing = false, onAir = false, master = false, sync = false;
-    double tempo = 0;   // what it plays at, BPM. 0 when unknown
-    double pitch = 0;   // percent
+    double tempo = 0;       // what it plays at, BPM. 0 when unknown
+    double pitch = 0;       // percent
     std::uint32_t beat = 0; // in the track, from 1. 0 when unknown
-    int barBeat = 0;    // 1 to 4, 0 when unknown
-    double barBeatMs = 0; // when the beat in the bar last changed (a beat packet is on the beat)
+    int barBeat = 0;        // 1 to 4, 0 when unknown
+    double barBeatMs = 0;   // when the beat in the bar last changed (a beat packet is on the beat)
     // The last beat packet: when it came, its beat in the bar, and its beat in the track from the statuses around it
     // (0 when they do not say). The takes are timed from it.
     double beatMs = 0;
@@ -44,8 +44,8 @@ struct Player
 
 struct Snapshot
 {
-    std::array<Player, kMaxPlayer + 1> players {}; // by number, [0] unused
-    int devices = 0; // other devices on the link: mixers, computers
+    std::array<Player, kMaxPlayer + 1> players{}; // by number, [0] unused
+    int devices = 0;                              // other devices on the link: mixers, computers
 };
 
 class Players
@@ -67,18 +67,18 @@ private:
     Player* heard(int number, Address from, double nowMs) noexcept;
 
     Snapshot snapshot_;
-    std::array<LoopTracker, kMaxPlayer + 1> loops_ {};
+    std::array<LoopTracker, kMaxPlayer + 1> loops_{};
     struct Counted // a player's last status's beat in the track and in the bar
     {
         std::uint32_t beat = 0;
         int barBeat = 0;
     };
-    std::array<Counted, kMaxPlayer + 1> counted_ {};
+    std::array<Counted, kMaxPlayer + 1> counted_{};
     struct Device
     {
-        Address address {};
+        Address address{};
         double heardMs = -1;
     };
-    std::array<Device, 128> devices_ {}; // every number announced, players too
+    std::array<Device, 128> devices_{}; // every number announced, players too
 };
 } // namespace prolink

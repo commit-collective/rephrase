@@ -16,7 +16,8 @@ master.
 
 - 16 pads, each a take of LINE IN cut on the input deck's beats, live or retro with SHIFT
 - A pad says why for a moment when a take cannot be made
-- New takes loop in the headphones. Performing, a pad starts a take from its top or stops it, on the master's next bar
+- New takes loop in the headphones. Performing, a pad starts a take from its top or stops it, on the master's next bar,
+  or at once when the master stops giving beats
 - In SAMPLING, a pad with a take records it again, the old take playing until the new one is whole
 - A PHONES page on MUTE puts takes in the headphones or takes them out, in phase
 - The touch strip blends the headphones between the cue and MAIN, on the PHONES page or with SHIFT. It starts in the middle on every run

@@ -1,5 +1,7 @@
 // Host tests of the whole engine (scripts/host-tests.sh), in periods of 64 frames as on the DJS-1000: the input
-// monitor reaches PHONES, and a take recorded and sent to MAIN plays there.
+// monitor reaches PHONES, and a take recorded and sent to MAIN plays there. Built with APP_RT_CHECKS, so an
+// allocation in the callback aborts the test, as on the unit's debug builds.
+#include "base/rt/RealtimeContract.h"
 #include "engine/Engine.h"
 
 #include <array>
@@ -77,7 +79,10 @@ struct Rig
         io.wakeNs = ns(static_cast<double>(at));
         if (at > 0)
             beat();
-        engine.process(io);
+        {
+            const base::rt::ScopedRealtimeThread realtime; // as the codec callback does
+            engine.process(io);
+        }
         mainL.insert(mainL.end(), ml.begin(), ml.end());
         phonesL.insert(phonesL.end(), pl.begin(), pl.end());
         at += kPeriod;
@@ -95,6 +100,19 @@ float loudest(const std::vector<float>& v, double from, double to)
     for (auto i = static_cast<std::size_t>(from); i < static_cast<std::size_t>(to) && i < v.size(); ++i)
         m = std::max(m, std::fabs(v[i]));
     return m;
+}
+
+// The guard is on in this build: an allocation in a real-time scope counts as a violation
+void guardCatchesAllocation()
+{
+    base::rt::setAbortOnViolation(false);
+    const std::size_t before = base::rt::violationCount();
+    {
+        const base::rt::ScopedRealtimeThread realtime;
+        delete new volatile int(1);
+    }
+    CHECK(base::rt::violationCount() > before);
+    base::rt::setAbortOnViolation(true);
 }
 
 void monitorInPhones()
@@ -130,6 +148,7 @@ void takeOnMain()
 
 int main()
 {
+    guardCatchesAllocation();
     monitorInPhones();
     takeOnMain();
     if (failures != 0)

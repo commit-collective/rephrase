@@ -85,6 +85,24 @@ build goes to `build/unit-armel-local` and gets the same checks.
 REPHRASE_TOOLCHAIN=~/armel/cross.cmake scripts/build-unit.sh
 ```
 
+### Checks
+
+`tools/quality.py` runs the same checks on Windows and Linux. It needs Python 3 and clang-format 18.1.8. Set
+`QUALITY_CLANG_FORMAT` to the executable when it is not on the `PATH` as `clang-format-18` or `clang-format`. A
+missing tool or another version fails the check.
+
+```bash
+python tools/quality.py format        # rewrite the C++ sources in the style of .clang-format
+python tools/quality.py format-check  # list what differs, write nothing
+python tools/quality.py deps          # keep the includes inside the module boundaries
+python tools/quality.py test          # the host tests, through WSL on Windows
+python tools/quality.py check         # all three checks
+```
+
+The tests need a C++20 compiler with the address and undefined behaviour sanitizers. The tree was formatted in one
+commit, listed in `.git-blame-ignore-revs`. Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once so
+`git blame` skips it.
+
 ## How it is made
 
 The code is in layers, each a static library under `src/`: `base` (types, threads, queues, the log), `hal` (the

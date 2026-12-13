@@ -19,6 +19,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install clang-format==18.1.8
+      - run: echo "QUALITY_CLANG_FORMAT=$(python -c 'import sysconfig; print(sysconfig.get_path("scripts"))')/clang-format" >> "$GITHUB_ENV"
       - run: python tools/quality.py format-check
       - run: python tools/quality.py deps
   unit:

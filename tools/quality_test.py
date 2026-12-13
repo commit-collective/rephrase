@@ -81,12 +81,19 @@ class Includes(unittest.TestCase):
         self.assertTrue(self.problems("src/engine/Engine.cpp", '"../gui/theme/Theme.h"'))
         self.assertEqual(self.problems("src/engine/Engine.cpp", '"./Takes.h"'), [])
 
+    def test_a_roundabout_path_is_normalized(self):
+        self.assertTrue(self.problems("src/engine/Engine.cpp", "<./app/Home.h>"))
+        self.assertTrue(self.problems("src/engine/Engine.cpp", '"base/../app/Home.h"'))
+        self.assertTrue(self.problems("src/gui/render/SoftRasterizer.cpp", '"hal/./Audio.h"'))
+
     def test_a_single_forbidden_header(self):
         self.assertTrue(self.problems("src/gui/render/SoftRasterizer.cpp", '"hal/Audio.h"'))
 
     def test_os_headers_stay_in_the_os_layer(self):
         self.assertTrue(self.problems("src/engine/Engine.cpp", "<unistd.h>"))
         self.assertTrue(self.problems("src/gui/Gui.cpp", "<sys/mman.h>"))
+        self.assertTrue(self.problems("src/engine/Engine.cpp", '"unistd.h"'))
+        self.assertTrue(self.problems("src/engine/Engine.cpp", '"sys/mman.h"'))
         self.assertEqual(self.problems("src/base/os/linux/File.cpp", "<unistd.h>"), [])
         self.assertEqual(self.problems("src/platform/imx6/io/PanelLink.cpp", "<sys/ioctl.h>"), [])
         self.assertEqual(self.problems("src/app/FileWriter.cpp", "<unistd.h>"), [])

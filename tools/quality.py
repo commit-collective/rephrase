@@ -21,6 +21,7 @@ import argparse
 import concurrent.futures
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -85,13 +86,16 @@ def is_pinned(version: str) -> bool:
     return re.search(rf"\bversion {re.escape(LLVM_VERSION)}\b", version) is not None
 
 
-def on_path(name: str) -> list[str]:
-    """Every executable called name on PATH, in order."""
+def on_path(names: list[str]) -> list[str]:
+    """The executables with one of these names on PATH, folder by folder, and the names in order in each."""
+    suffixes = os.environ.get("PATHEXT", ".EXE").lower().split(os.pathsep) if os.name == "nt" else [""]
     found = []
-    for folder in os.environ.get("PATH", "").split(os.pathsep):
-        tool = shutil.which(name, path=folder) if folder else None
-        if tool and tool not in found:
-            found.append(tool)
+    for folder in filter(None, os.environ.get("PATH", "").split(os.pathsep)):
+        for name in names:
+            for suffix in suffixes:
+                tool = os.path.join(folder, name + suffix)
+                if os.path.isfile(tool) and os.access(tool, os.X_OK) and tool not in found:
+                    found.append(tool)
     return found
 
 
@@ -103,7 +107,7 @@ def llvm_tool(name: str, variable: str) -> str:
             raise Failure(f"{chosen} is '{version}', not {name} {LLVM_VERSION}: fix {variable}")
         return chosen
     tried = []
-    for tool in on_path(f"{name}-18") + on_path(name):
+    for tool in on_path([f"{name}-18", name]):
         version = tool_version(tool)
         if is_pinned(version):
             return tool
@@ -149,12 +153,14 @@ def module_of(path: str) -> str | None:
     return parts[1] if len(parts) > 2 and parts[0] == "src" else None
 
 
-def project_header(path: str, header: str) -> str:
-    """The header as a path under src/, with a relative one resolved against the including file."""
-    if header.startswith(("./", "../")):
-        resolved = os.path.normpath(os.path.join(os.path.dirname(path), header)).replace(os.sep, "/")
-        return resolved[len("src/"):] if resolved.startswith("src/") else resolved
-    return header
+def project_header(path: str, header: str, quoted: bool) -> str:
+    """The header as a normal path under src/. A quoted one is looked for next to the including file first, as the
+    compiler does."""
+    if quoted:
+        beside = posixpath.normpath(posixpath.join(posixpath.dirname(path), header))
+        if header.startswith(("./", "../")) or (ROOT / beside).is_file():
+            return beside[len("src/"):] if beside.startswith("src/") else beside
+    return posixpath.normpath(header)
 
 
 def include_problems(path: str, text: str) -> list[str]:
@@ -166,7 +172,7 @@ def include_problems(path: str, text: str) -> list[str]:
         return [f"{path}: module '{module}' has no boundary rule in tools/quality.py"]
     problems = []
     for m in INCLUDE.finditer(text):
-        header = project_header(path, m.group(2))
+        header = project_header(path, m.group(2), m.group(1) == '"')
         line = text.count("\n", 0, m.start()) + 1
         target = header.split("/", 1)[0] if "/" in header else None
         if target in ALLOWED and target != module and target not in ALLOWED[module]:
@@ -174,8 +180,7 @@ def include_problems(path: str, text: str) -> list[str]:
         for who, forbidden, why in FORBIDDEN:
             if module == who and header == forbidden:
                 problems.append(f"{path}:{line}: {header}, {why}")
-        if (m.group(1) == "<" and OS_HEADER.match(header) and not path.startswith(OS_LAYERS)
-                and (path, header) not in OS_KNOWN):
+        if OS_HEADER.match(header) and not path.startswith(OS_LAYERS) and (path, header) not in OS_KNOWN:
             problems.append(f"{path}:{line}: {header} belongs behind base/os or in the platform")
     return problems
 

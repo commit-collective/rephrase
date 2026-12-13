@@ -1,6 +1,6 @@
 #!/bin/sh
 # The host tests: the plain code that needs no unit (the Pro DJ Link packets and players, the network set-up, the
-# takes and their scheduler, the system meter, the MIDI mapping, the track titles and waveforms, the input monitor), built with the computer's own C++ compiler and run. CXX names another
+# takes, their memory and their scheduler, the system meter, the MIDI mapping, the track titles and waveforms, the input monitor), built with the computer's own C++ compiler and run. CXX names another
 # compiler.
 set -eu
 cd "$(dirname "$0")/.."
@@ -14,6 +14,8 @@ ${CXX:-c++} $flags tests/takes_test.cpp src/engine/BeatGrid.cpp src/engine/Sched
 ${CXX:-c++} $flags -DAPP_RT_CHECKS=1 tests/engine_test.cpp src/engine/Engine.cpp src/engine/BeatGrid.cpp \
     src/engine/Scheduler.cpp src/engine/Takes.cpp src/base/rt/RealtimeContract.cpp src/base/os/posix/Memory.cpp \
     src/base/os/posix/Time.cpp -o "$out/engine_test"
+${CXX:-c++} $flags tests/memory_test.cpp src/engine/Engine.cpp src/engine/BeatGrid.cpp src/engine/Scheduler.cpp \
+    src/engine/Takes.cpp src/base/os/posix/Memory.cpp src/base/os/posix/Time.cpp -o "$out/memory_test"
 ${CXX:-c++} $flags tests/scheduler_test.cpp src/engine/BeatGrid.cpp src/engine/Scheduler.cpp -o "$out/scheduler_test"
 ${CXX:-c++} $flags tests/system_meter_test.cpp src/app/SystemMeter.cpp src/base/os/linux/File.cpp \
     src/base/os/posix/Process.cpp src/base/os/posix/Time.cpp -o "$out/system_meter_test"
@@ -39,6 +41,7 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/link_test"
 "$out/takes_test"
 "$out/engine_test"
+"$out/memory_test"
 "$out/scheduler_test"
 "$out/system_meter_test"
 "$out/net_test"

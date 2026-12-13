@@ -242,6 +242,33 @@ std::vector<std::int64_t> onsets(const std::vector<float>& v, float threshold = 
     return out;
 }
 
+// A playing pad cut and cancelled again and again, under the real-time guard: it plays on as it was, on MAIN.
+void cancelledAgain()
+{
+    Rig rig;
+    std::vector<float> first(2 * static_cast<std::size_t>(rig.engine.takeCapacity()));
+    std::vector<float> second(first.size());
+    rig.runUntil(kFpb / 2);
+    send(rig, engine::TakeCommand::Kind::Arm, 0, &first, rig.engine.takeCapacity());
+    rig.runUntil(9.5 * kFpb);
+    send(rig, engine::TakeCommand::Kind::Main, 0);
+    rig.runUntil(13 * kFpb); // on MAIN from beat 12
+    const auto played = rig.engine.takes().takes[0];
+    CHECK(played.state == engine::TakeState::Playing && played.onMain);
+    for (int i = 0; i < 200; ++i)
+    {
+        send(rig, engine::TakeCommand::Kind::Arm, 0, &second, rig.engine.takeCapacity());
+        rig.period();
+        send(rig, engine::TakeCommand::Kind::Cancel, 0);
+        rig.period();
+    }
+    const auto now = rig.engine.takes().takes[0];
+    CHECK(now.state == engine::TakeState::Playing && now.id == played.id && now.onMain);
+    CHECK(now.next == engine::TakeState::Empty);
+    const double from = rig.mainL.size() - 4 * kFpb;
+    CHECK(loudest(rig.mainL, from, static_cast<double>(rig.mainL.size())) > 0.1f);
+}
+
 // Whether every sound in v from beat `from` to `to` starts within `tolerance` frames of its beat moved by `offset`
 // frames, one per beat
 bool landsOn(const std::vector<float>& v, int from, int to, int offset, int tolerance)
@@ -301,6 +328,7 @@ int main()
     monitorInPhones();
     takeOnMain();
     everyTakeAtOnce();
+    cancelledAgain();
     clicksLandOnTheBeat();
     if (failures != 0)
         return 1;

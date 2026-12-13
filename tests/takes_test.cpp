@@ -150,7 +150,8 @@ struct Bench
     // With masterFpb, the master is another deck at its own tempo, its beat 0 on deckZero.
     double masterFpb = 0;
     bool masterGone = false; // with masterFpb: the master's beats stop
-    int deck = 1; // the input deck
+    int deck = 1;            // the input deck
+    std::uint64_t track = 1; // the track it plays, 0 when not known
     void send(engine::Grid g)
     {
         g.deck = deck;
@@ -198,6 +199,7 @@ struct Bench
         g.anchor.barBeat = static_cast<int>(static_cast<long>(beat) % 4) + 1;
         g.anchor.trackBeat = static_cast<std::uint32_t>(beat) + 1;
         g.packetNs = static_cast<std::int64_t>(g.anchor.frame * 1e9 / 44100.0) + 1;
+        g.track = track;
         if (masterFpb > 0)
         {
             g.deck = deck;
@@ -996,6 +998,26 @@ void retroAfterASwitch()
     CHECK(near(b.bank.info(0).cutAgoMs, (4 * 22050 + 628) * 1000.0 / 44100, 10));
 }
 
+// Another track on the same player, its first downbeat as the last one ended: a retro take does not reach back into
+// the track before. A track the player does not name is taken as the same one.
+void retroAfterATrackChange(std::uint64_t before, std::uint64_t after, bool refused)
+{
+    Bench b;
+    b.track = before;
+    b.runUntil(10000 + 9 * 22050 + 500);
+    b.track = after;
+    b.deckZero = static_cast<double>(b.at) + 100;
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero) + 500);
+    b.events();
+    CHECK(b.bank.retro(0, b.take.data(), 44100 * 20, b.ring) != refused);
+    const auto ev = b.events();
+    CHECK(! refused || (ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Refused && ev[0].value == 2));
+    if (! refused)
+        return;
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 4 * 22050) + 500);
+    CHECK(b.bank.retro(0, b.take.data(), 44100 * 20, b.ring));
+}
+
 // A start on the first beat of a bar, while the downbeat's packet comes again with its frame estimated anew: it waits
 // for the next bar all the same.
 void playWaitsForTheNextBar()
@@ -1195,6 +1217,9 @@ int main()
     playsOnTheMastersBars();
     playsOnFromItsEnd();
     retroAfterASwitch();
+    retroAfterATrackChange(1, 2, true);
+    retroAfterATrackChange(1, 1, false);
+    retroAfterATrackChange(0, 0, false);
     staysThroughBadPackets();
     for (const int period : {64, 256})
         for (const bool retroTake : {false, true})

@@ -199,6 +199,7 @@ private:
         double bpm = 0;
         std::uint32_t loopBeats = 0, loopFirst = 0;
         int deck = 0;
+        std::uint64_t track = 0; // engine/BeatGrid.h Grid::track
         bool operator== (const Beats&) const noexcept = default;
     };
     static Beats beatsOf(const prolink::Player& p, int number, double nowMs);

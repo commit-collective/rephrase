@@ -149,7 +149,9 @@ void TakeBank::setGrid(const Grid& g) noexcept
 {
     if (g.valid && ! grid_.valid)
         playingSince_ = g.anchor.frame;
-    if (g.deck != grid_.deck) // another deck: what LINE IN held before is not its
+    // Another deck, or another track it names: what LINE IN held before is not its
+    const bool otherTrack = g.track != 0 && grid_.track != 0 && g.track != grid_.track;
+    if (g.deck != grid_.deck || otherTrack)
         playingSince_ = std::max(playingSince_, static_cast<double>(now_));
     inputGrid_ = g;
     grid_ = g;

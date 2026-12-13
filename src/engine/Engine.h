@@ -66,7 +66,8 @@ struct TakeCommand
     std::uint32_t trackBeat = 0;
     double bpm = 0;
     std::uint32_t loopBeats = 0, loopFirst = 0;
-    int deck = 0; // the player
+    int deck = 0;            // the player
+    std::uint64_t track = 0; // its track (engine/BeatGrid.h Grid::track)
     // Settings.
     int lengthBeats = 4, gridBeats = 4;
     bool learnLength = true;

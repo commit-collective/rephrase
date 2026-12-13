@@ -31,6 +31,8 @@ struct Grid
     // estimated again from the audio clock.
     std::int64_t packetNs = 0;
     int deck = 0; // the player the beats come from
+    // The track it plays: who has it, the slot and its id, as the app makes them one number. 0 when not known.
+    std::uint64_t track = 0;
 
     // The beat k beats after the anchor (k may be negative). In a loop of known place the track beat wraps.
     Beat beatAt(std::int64_t k) const noexcept;

@@ -94,6 +94,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         g.loopFirst = c.loopFirst;
         g.packetNs = c.beatNs;
         g.deck = c.deck;
+        g.track = c.track;
         if (c.kind == K::Grid)
             bank_.setGrid(g);
         else

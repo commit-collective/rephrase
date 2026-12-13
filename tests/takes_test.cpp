@@ -199,7 +199,7 @@ struct Bench
         g.anchor.barBeat = static_cast<int>(static_cast<long>(beat) % 4) + 1;
         g.anchor.trackBeat = static_cast<std::uint32_t>(beat) + 1;
         g.packetNs = static_cast<std::int64_t>(g.anchor.frame * 1e9 / 44100.0) + 1;
-        g.track = track;
+        g.track = g.valid ? track : 0; // as Home sends it: named only while it beats
         if (masterFpb > 0)
         {
             g.deck = deck;
@@ -1041,6 +1041,30 @@ void earlyOffsetAfterAChange(bool newDeck)
     CHECK(b.bank.retro(0, b.take.data(), 44100 * 20, b.ring));
 }
 
+// A track, a gap that names none (stopped, or playing a track it does not name), then a track again with OFFSET 100 ms
+// early: another track is refused on its first bar, the same track is not.
+void earlyOffsetAcrossAGap(bool stopped, std::uint64_t after, bool refused)
+{
+    Bench b;
+    engine::TakeSettings s;
+    s.offsetFrames = -4410;
+    b.bank.setSettings(s);
+    b.runUntil(10000 + 9 * 22050 + 500);
+    if (stopped)
+        b.playing = false;
+    else
+        b.track = 0;
+    b.runUntil(b.at + 2 * 22050);
+    b.playing = true;
+    b.track = after;
+    b.deckZero = static_cast<double>(b.at) + 100;
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 4 * 22050) + 500);
+    b.events();
+    CHECK(b.bank.retro(0, b.take.data(), 44100 * 20, b.ring) != refused);
+    const auto ev = b.events();
+    CHECK(! refused || (ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Refused && ev[0].value == 2));
+}
+
 // A start on the first beat of a bar, while the downbeat's packet comes again with its frame estimated anew: it waits
 // for the next bar all the same.
 void playWaitsForTheNextBar()
@@ -1268,6 +1292,11 @@ int main()
     retroAfterATrackChange(0, 0, false);
     earlyOffsetAfterAChange(false);
     earlyOffsetAfterAChange(true);
+    for (const bool stopped : {true, false})
+    {
+        earlyOffsetAcrossAGap(stopped, 2, true);
+        earlyOffsetAcrossAGap(stopped, 1, false);
+    }
     staysThroughBadPackets();
     for (const int period : {64, 256})
         for (const bool retroTake : {false, true})

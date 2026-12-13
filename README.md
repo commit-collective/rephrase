@@ -104,6 +104,9 @@ python tools/quality.py test          # the host tests, through WSL on Windows
 python tools/quality.py check         # all of them but format
 ```
 
+`.clang-format`, `.clang-tidy` and `.editorconfig` are the C++ templates of the organisation's `.github`
+repository at revision `43d1658`, unchanged.
+
 The tests need a C++20 compiler with the address and undefined behaviour sanitizers. The tree was formatted in one
 commit, listed in `.git-blame-ignore-revs`. Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once so
 `git blame` skips it.

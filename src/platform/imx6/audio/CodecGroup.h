@@ -63,6 +63,7 @@ public:
     hal::AnalogLoop* analogLoop() noexcept override;
     std::string describe() const override;
     std::string watch() noexcept override;
+    base::rt::LoadHistogram::Spread takePeriodSpread() noexcept override { return periodSpread_.take(); }
 
     struct Pcm; // opaque: snd_pcm_t
 
@@ -93,6 +94,7 @@ private:
     std::atomic<std::uint64_t> errors_{0};
     std::atomic<int> lastError_{0};
     std::atomic<std::uint32_t> loadPermille_{0};
+    base::rt::LoadHistogram periodSpread_;           // the whole period's work, written by the period thread
     std::atomic<float> mainPeak_{0}, phonesPeak_{0}; // since the last watch(), 1 = full scale
     std::string note_;
 };

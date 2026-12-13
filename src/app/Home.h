@@ -141,6 +141,7 @@ private:
     BrowseCursor::Takes takesHeld() const noexcept; // the pads with a take, for the cursor
     void resetKnob(int knob);
     float* takeFrames(int slot, const engine::TakeInfo& take); // a free buffer for a new take, nullptr if none
+    void logMade();                                            // logs the buffer takeFrames made, if any
     ParamContext context() const noexcept;                     // what the knobs' parameters need beyond their values
     void selectInput(int steps);
     void setInput(int number);
@@ -221,7 +222,9 @@ private:
         bool once = false;
     };
     Sent sentInput_, sentMaster_;
-    TakeBuffers frames_;                   // the takes' frames
+    TakeBuffers frames_; // the takes' frames
+    int madeSlot_ = -1;  // the pad whose buffer takeFrames made, logged once its command is sent
+    double madeMs_ = 0;
     std::array<std::uint32_t, 16> seen_{}; // the playing take the pad's knobs are for, 0 for the next one
     bool phonesPage_ = false;              // MUTE: the pads put takes in and out of the headphones
     BrowseCursor browse_;                  // the browse knob's cursor

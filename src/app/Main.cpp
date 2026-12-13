@@ -385,12 +385,15 @@ int run(hal::PlatformSettings settings)
     double lastMeter = start, lastSystemLog = start, lastAudioLog = start, lastXrunAt = -1e12;
     std::uint64_t xrunsSeen = 0;
     float minuteDspPeak = 0, ramPeakMb = 0;
-    double frameSumMs = 0, frameMaxMs = 0;
+    double frameSumMs = 0, frameMaxMs = 0, minuteFrameMaxMs = 0;
+    double loopAt = start, minuteLoopMaxMs = 0; // the longest gap between two turns of this loop in the minute
     int frameCount = 0;
     long panelDropped = 0; // the panel's lost events, as last seen
     while (! home.quitRequested())
     {
         const double now = nowMs();
+        minuteLoopMaxMs = std::max(minuteLoopMaxMs, now - loopAt);
+        loopAt = now;
         if (auto* panel = platform.panel())
             drainPanel(
                 *panel, panelDropped,
@@ -493,6 +496,7 @@ int run(hal::PlatformSettings settings)
         }
         frameSumMs += gui.lastFrameMs();
         frameMaxMs = std::max(frameMaxMs, gui.lastFrameMs());
+        minuteFrameMaxMs = std::max(minuteFrameMaxMs, gui.lastFrameMs());
         ++frameCount;
         if (auto* panel = platform.panel())
         {
@@ -555,20 +559,26 @@ int run(hal::PlatformSettings settings)
             minuteDspPeak = std::max(minuteDspPeak, load.peak);
             if (logSystem && now - lastSystemLog >= 60000.0)
             {
-                const auto spread = engine.takeLoadSpread();
-                APP_LOG_INFO(
-                    "app",
-                    "SYS cpu=%.0f%% core=%.0f%% (cpu%d) ram=%.0f MB of %.0f (peak %.0f) dsp=%.1f%% "
-                    "dsp_peak=%.1f%% (minute %.1f%%) dsp_p99=%.0f%% late=%u of %u app_peak=%.0f MB frame=%.1f ms "
-                    "frame_max=%.1f ms fps=%.0f xruns=%llu",
-                    static_cast<double>(v.cpu * 100), static_cast<double>(v.busiestCore * 100), r.cpu.busiestCore,
-                    static_cast<double>(v.ramUsedMb), static_cast<double>(v.ramTotalMb),
-                    static_cast<double>(v.ramPeakMb), static_cast<double>(v.dsp * 100),
-                    static_cast<double>(v.dspPeak * 100), static_cast<double>(minuteDspPeak * 100),
-                    static_cast<double>(spread.p99 * 100), spread.late, spread.periods,
-                    static_cast<double>(r.appPeakKb) / 1024.0, static_cast<double>(v.frameMs),
-                    static_cast<double>(v.frameMaxMs), static_cast<double>(v.fps),
-                    static_cast<unsigned long long>(v.xruns));
+                APP_LOG_INFO("app",
+                             "SYS cpu=%.0f%% core=%.0f%% (cpu%d) ram=%.0f MB of %.0f (peak %.0f) app_peak=%.0f MB "
+                             "dsp=%.1f%% dsp_peak=%.1f%% (minute %.1f%%) frame=%.1f ms fps=%.0f xruns=%llu",
+                             static_cast<double>(v.cpu * 100), static_cast<double>(v.busiestCore * 100),
+                             r.cpu.busiestCore, static_cast<double>(v.ramUsedMb), static_cast<double>(v.ramTotalMb),
+                             static_cast<double>(v.ramPeakMb), static_cast<double>(r.appPeakKb) / 1024.0,
+                             static_cast<double>(v.dsp * 100), static_cast<double>(v.dspPeak * 100),
+                             static_cast<double>(minuteDspPeak * 100), static_cast<double>(v.frameMs),
+                             static_cast<double>(v.fps), static_cast<unsigned long long>(v.xruns));
+                // The minute's spread: the engine's part of each period, the period's whole work, the UI's longest
+                // frame and its longest gap between two turns of the loop, which any stall on the UI thread shows.
+                const auto dsp = engine.takeLoadSpread();
+                const auto period = audio ? audio->takePeriodSpread() : base::rt::LoadHistogram::Spread{};
+                APP_LOG_INFO("app",
+                             "TIMING dsp_p99=%s%.0f%% dsp_late=%u period_p99=%s%.0f%% period_late=%u of %u "
+                             "frame_max=%.1f ms loop_max=%.1f ms",
+                             dsp.beyond ? ">=" : "", static_cast<double>(dsp.p99 * 100), dsp.late,
+                             period.beyond ? ">=" : "", static_cast<double>(period.p99 * 100), period.late,
+                             period.periods, minuteFrameMaxMs, minuteLoopMaxMs);
+                minuteFrameMaxMs = minuteLoopMaxMs = 0;
                 const auto threads = threadMeter.read(now);
                 APP_LOG_INFO("app", "THREADS %s", ThreadMeter::describe(threads).c_str());
                 lastSystemLog = now;

@@ -6,6 +6,7 @@
 #pragma once
 
 #include "base/Result.h"
+#include "base/rt/LoadHistogram.h"
 
 #include <cstdint>
 #include <memory>
@@ -121,6 +122,9 @@ public:
     virtual std::string describe() const { return {}; }                // [any] the streams, for the log
     // [message] For the log once a minute: the peak handed to each output since the last call, and the streams' state.
     virtual std::string watch() noexcept { return {}; }
+    // [UI] How long each period's whole work took since the last call, from the capture to the MAIN write and as a
+    // share of the period. Empty where the device does not measure it.
+    virtual base::rt::LoadHistogram::Spread takePeriodSpread() noexcept { return {}; }
 };
 
 class AudioSystem

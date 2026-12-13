@@ -85,11 +85,11 @@ int main()
     loads.add(1.2f);
     loads.add(7.0f); // past the last step
     auto spread = loads.take();
-    CHECK(spread.periods == 1000 && spread.late == 2 && near(spread.p99, 0.31f));
+    CHECK(spread.periods == 1000 && spread.late == 2 && near(spread.p99, 0.31f) && ! spread.beyond);
     for (int i = 0; i < 100; ++i) // the next reading only sees what came after
         loads.add(i < 98 ? 0.1f : 2.5f);
     spread = loads.take();
-    CHECK(spread.periods == 100 && spread.late == 2 && near(spread.p99, 2.0f));
+    CHECK(spread.periods == 100 && spread.late == 2 && near(spread.p99, 1.99f) && spread.beyond);
     loads.add(-1.0f); // a clock that went back counts as nothing
     CHECK(loads.take().p99 == 0.01f);
 

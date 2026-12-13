@@ -499,8 +499,10 @@ void CodecGroup::run() noexcept
     // The panel releases its mute once audio runs: on the DJS-1000 about a second later, as its own app does.
     const std::uint64_t liveAt = options_.djs ? static_cast<std::uint64_t>(44100 / frames) : 0;
     std::int64_t wake = base::os::monotonicNs();
+    const std::int64_t periodNs = static_cast<std::int64_t>(frames) * 1'000'000'000 / 44100;
     while (! quit_.load(std::memory_order_acquire))
     {
+        const std::int64_t workFrom = base::os::monotonicNs();
         if (lineIn_)
             readCapture(*lineIn_, lineBytes_.data(), 0);
         if (return_)
@@ -541,6 +543,8 @@ void CodecGroup::run() noexcept
                         sendBytes_.data());
             writeAux(*send_, sendBytes_.data());
         }
+        // The work up to MAIN's write, which waits for room on the device and so is not work.
+        periodSpread_.add(static_cast<float>(base::os::monotonicNs() - workFrom) / static_cast<float>(periodNs));
         if (! writeMain())
         {
             if (options_.audioLive)
@@ -552,7 +556,6 @@ void CodecGroup::run() noexcept
         if (options_.audioLive && index == liveAt && ! quit_.load(std::memory_order_acquire))
             options_.audioLive->store(true, std::memory_order_release);
         const std::int64_t now = base::os::monotonicNs();
-        const std::int64_t periodNs = static_cast<std::int64_t>(frames) * 1'000'000'000 / 44100;
         loadPermille_.store(static_cast<std::uint32_t>(std::clamp<std::int64_t>(spent * 1000 / periodNs, 0, 10000)),
                             std::memory_order_relaxed);
         wake = now;

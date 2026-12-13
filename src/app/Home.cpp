@@ -262,6 +262,7 @@ void Home::pad(int slot, double nowMs)
     }
     if (! engine_.send(c))
         notify("TOO MANY PRESSES AT ONCE");
+    logMade();
 }
 
 float* Home::takeFrames(int slot, const engine::TakeInfo& take)
@@ -270,11 +271,21 @@ float* Home::takeFrames(int slot, const engine::TakeInfo& take)
     const auto start = base::os::monotonicNs();
     float* frames = frames_.free(slot, take, 2 * static_cast<std::size_t>(engine_.takeCapacity()));
     if (frames_.made() != made)
-        APP_LOG_INFO("takes", "TAKE %d frames made in %.1f ms", slot + 1,
-                     static_cast<double>(base::os::monotonicNs() - start) / 1e6);
+    {
+        madeSlot_ = slot;
+        madeMs_ = static_cast<double>(base::os::monotonicNs() - start) / 1e6;
+    }
     if (frames == nullptr)
         notify("NO MEMORY LEFT FOR A TAKE");
     return frames;
+}
+
+void Home::logMade()
+{
+    if (madeSlot_ < 0)
+        return;
+    APP_LOG_INFO("takes", "TAKE %d frames made in %.1f ms", madeSlot_ + 1, madeMs_);
+    madeSlot_ = -1;
 }
 
 void Home::turn(int knob, int steps)

@@ -28,6 +28,7 @@ public:
         std::uint32_t periods = 0; // since the last reading
         std::uint32_t late = 0;    // of those, the ones that took longer than the period
         float p99 = 0;             // the load 99% of them stayed under, to the step above
+        bool beyond = false;       // p99 is in the last step, open-ended: the load was at least p99, maybe more
     };
     // [UI] The spread since the last call.
     Spread take() noexcept
@@ -50,7 +51,8 @@ public:
             sum += now[i];
             if (sum >= under)
             {
-                s.p99 = static_cast<float>(i + 1) / 100.0f;
+                s.beyond = i + 1 == now.size();
+                s.p99 = static_cast<float>(s.beyond ? i : i + 1) / 100.0f;
                 break;
             }
         }

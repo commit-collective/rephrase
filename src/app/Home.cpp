@@ -3,6 +3,7 @@
 #include "gui/screens/home/HomeLayout.h"
 
 #include "base/Log.h"
+#include "base/os/Time.h"
 #include "engine/Engine.h"
 #include "gui/theme/Theme.h"
 #include "link/Link.h"
@@ -236,12 +237,9 @@ void Home::pad(int slot, double nowMs)
         c.kind = C::Cancel;
         break;
     case PadAct::Again: // the take plays on until the new one is whole
-        c.buffer = frames_.free(slot, take, 2 * static_cast<std::size_t>(engine_.takeCapacity()));
+        c.buffer = takeFrames(slot, take);
         if (c.buffer == nullptr)
-        {
-            notify("NO MEMORY LEFT FOR A TAKE");
             return;
-        }
         c.kind = C::Arm;
         c.capacity = engine_.takeCapacity();
         break;
@@ -249,12 +247,9 @@ void Home::pad(int slot, double nowMs)
     case PadAct::Retro:
         controls_[static_cast<std::size_t>(slot)] = {}; // a new take starts with its knobs at rest
         seen_[static_cast<std::size_t>(slot)] = 0;
-        c.buffer = frames_.free(slot, take, 2 * static_cast<std::size_t>(engine_.takeCapacity()));
+        c.buffer = takeFrames(slot, take);
         if (c.buffer == nullptr)
-        {
-            notify("NO MEMORY LEFT FOR A TAKE");
             return;
-        }
         c.kind = act == PadAct::Retro ? C::Retro : C::Arm;
         c.capacity = engine_.takeCapacity();
         break;
@@ -267,6 +262,19 @@ void Home::pad(int slot, double nowMs)
     }
     if (! engine_.send(c))
         notify("TOO MANY PRESSES AT ONCE");
+}
+
+float* Home::takeFrames(int slot, const engine::TakeInfo& take)
+{
+    const int made = frames_.made();
+    const auto start = base::os::monotonicNs();
+    float* frames = frames_.free(slot, take, 2 * static_cast<std::size_t>(engine_.takeCapacity()));
+    if (frames_.made() != made)
+        APP_LOG_INFO("takes", "TAKE %d frames made in %.1f ms", slot + 1,
+                     static_cast<double>(base::os::monotonicNs() - start) / 1e6);
+    if (frames == nullptr)
+        notify("NO MEMORY LEFT FOR A TAKE");
+    return frames;
 }
 
 void Home::turn(int knob, int steps)

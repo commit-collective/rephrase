@@ -37,6 +37,9 @@ struct RamUse
 };
 RamUse parseRamUse(std::string_view procMeminfo);
 
+// The most RAM the app has held since it started (VmHWM), in kB, from /proc/self/status. 0 when the text has none.
+std::uint64_t parseHighWaterKb(std::string_view procStatus);
+
 // A thread's name and CPU time (user and system, in clock ticks) from /proc/self/task/<tid>/stat.
 struct ThreadTimes
 {
@@ -79,6 +82,7 @@ public:
         bool valid = false;
         CpuUse cpu;
         RamUse ram;
+        std::uint64_t appPeakKb = 0; // the app's own high-water mark
     };
     // Reads /proc again. The first call has no CPU figures yet.
     Reading read();

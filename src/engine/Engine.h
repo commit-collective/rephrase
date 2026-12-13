@@ -12,6 +12,7 @@
 // wake-up hardly moves it. A beat then lands on the frame the input delivers it at, the input's latency later.
 #pragma once
 
+#include "base/rt/LoadHistogram.h"
 #include "base/rt/SpscQueue.h"
 #include "base/rt/TripleBuffer.h"
 #include "engine/Monitor.h"
@@ -112,6 +113,8 @@ public:
         float average = 0, peak = 0;
     };
     Load takeMeterLoad() noexcept;
+    // How the periods' loads spread since the last call: their 99th percentile and the late ones, for the log. [UI]
+    base::rt::LoadHistogram::Spread takeLoadSpread() noexcept { return spread_.take(); }
     // The next column of LINE IN's waveform, oldest first. False when none is waiting. [UI]
     bool popWaveColumn(WaveColumn& out) noexcept { return wave_.pop(out); }
     // The loudest sample of MAIN, what the takes play there, over the same columns. [UI]
@@ -155,6 +158,7 @@ private:
     // The sum of the periods' loads in units of 1/10000 and their count. They wrap: the meter takes differences.
     std::atomic<std::uint32_t> loadSum_{0}, loadCount_{0};
     std::uint32_t meterSum_ = 0, meterCount_ = 0; // their values at the meter's last reading [UI]
+    base::rt::LoadHistogram spread_;
 
     std::vector<float> ringStorage_; // sized in prepare(), never again
     CaptureRing ring_;

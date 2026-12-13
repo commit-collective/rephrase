@@ -111,6 +111,20 @@ CpuUse cpuUse(const std::vector<CpuTimes>& before, const std::vector<CpuTimes>& 
     return u;
 }
 
+std::uint64_t parseHighWaterKb(std::string_view procStatus)
+{
+    while (! procStatus.empty())
+    {
+        const auto line = nextLine(procStatus);
+        if (line.starts_with("VmHWM:"))
+        {
+            const auto v = numbers(line);
+            return v.empty() ? 0 : v[0];
+        }
+    }
+    return 0;
+}
+
 RamUse parseRamUse(std::string_view procMeminfo)
 {
     std::uint64_t total = 0, available = 0, freeKb = 0, buffers = 0, cached = 0, reclaimable = 0;
@@ -238,6 +252,8 @@ SystemMeter::Reading SystemMeter::read()
     }
     if (readFile("/proc/meminfo", buffer_, text))
         r.ram = parseRamUse(text);
+    if (readFile("/proc/self/status", buffer_, text))
+        r.appPeakKb = parseHighWaterKb(text);
     return r;
 }
 } // namespace app

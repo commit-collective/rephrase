@@ -29,6 +29,7 @@ public:
                 try
                 {
                     b.assign(floats, 0.0f);
+                    ++made_;
                 }
                 catch (const std::bad_alloc&)
                 {
@@ -40,11 +41,15 @@ public:
         return nullptr;
     }
 
+    // How many buffers have been made so far: a claim that raised it took the time to zero one.
+    int made() const noexcept { return made_; }
+
 private:
     std::array<std::vector<float>, 2>& pad(int slot) noexcept
     {
         return frames_[static_cast<std::size_t>(slot) % frames_.size()];
     }
     std::array<std::array<std::vector<float>, 2>, engine::kTakes> frames_;
+    int made_ = 0;
 };
 } // namespace app

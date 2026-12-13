@@ -555,15 +555,20 @@ int run(hal::PlatformSettings settings)
             minuteDspPeak = std::max(minuteDspPeak, load.peak);
             if (logSystem && now - lastSystemLog >= 60000.0)
             {
-                APP_LOG_INFO("app",
-                             "SYS cpu=%.0f%% core=%.0f%% (cpu%d) ram=%.0f MB of %.0f (peak %.0f) dsp=%.1f%% "
-                             "dsp_peak=%.1f%% (minute %.1f%%) frame=%.1f ms frame_max=%.1f ms fps=%.0f xruns=%llu",
-                             static_cast<double>(v.cpu * 100), static_cast<double>(v.busiestCore * 100),
-                             r.cpu.busiestCore, static_cast<double>(v.ramUsedMb), static_cast<double>(v.ramTotalMb),
-                             static_cast<double>(v.ramPeakMb), static_cast<double>(v.dsp * 100),
-                             static_cast<double>(v.dspPeak * 100), static_cast<double>(minuteDspPeak * 100),
-                             static_cast<double>(v.frameMs), static_cast<double>(v.frameMaxMs),
-                             static_cast<double>(v.fps), static_cast<unsigned long long>(v.xruns));
+                const auto spread = engine.takeLoadSpread();
+                APP_LOG_INFO(
+                    "app",
+                    "SYS cpu=%.0f%% core=%.0f%% (cpu%d) ram=%.0f MB of %.0f (peak %.0f) dsp=%.1f%% "
+                    "dsp_peak=%.1f%% (minute %.1f%%) dsp_p99=%.0f%% late=%u of %u app_peak=%.0f MB frame=%.1f ms "
+                    "frame_max=%.1f ms fps=%.0f xruns=%llu",
+                    static_cast<double>(v.cpu * 100), static_cast<double>(v.busiestCore * 100), r.cpu.busiestCore,
+                    static_cast<double>(v.ramUsedMb), static_cast<double>(v.ramTotalMb),
+                    static_cast<double>(v.ramPeakMb), static_cast<double>(v.dsp * 100),
+                    static_cast<double>(v.dspPeak * 100), static_cast<double>(minuteDspPeak * 100),
+                    static_cast<double>(spread.p99 * 100), spread.late, spread.periods,
+                    static_cast<double>(r.appPeakKb) / 1024.0, static_cast<double>(v.frameMs),
+                    static_cast<double>(v.frameMaxMs), static_cast<double>(v.fps),
+                    static_cast<unsigned long long>(v.xruns));
                 const auto threads = threadMeter.read(now);
                 APP_LOG_INFO("app", "THREADS %s", ThreadMeter::describe(threads).c_str());
                 lastSystemLog = now;

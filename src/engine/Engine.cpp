@@ -268,6 +268,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
         loadAvg_.store(loadAvg_.load(std::memory_order_relaxed) * 0.99f + load * 0.01f, std::memory_order_relaxed);
         raise(loadMax_, load);
         raise(meterMax_, load);
+        spread_.add(load);
         loadSum_.store(loadSum_.load(std::memory_order_relaxed) + static_cast<std::uint32_t>(load * 10000.0f),
                        std::memory_order_relaxed);
         loadCount_.store(loadCount_.load(std::memory_order_relaxed) + 1, std::memory_order_release);

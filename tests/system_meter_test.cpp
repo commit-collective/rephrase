@@ -1,6 +1,7 @@
 // The system meter's parsing: /proc/stat's CPU lines, /proc/meminfo with and without MemAvailable, and a
 // thread's stat.
 #include "app/SystemMeter.h"
+#include "base/rt/LoadHistogram.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -69,6 +70,28 @@ int main()
     CHECK(use.size() == 3 && use[0].name == "audio" && near(use[0].share, 1.0f));
     CHECK(use[1].name == "app-main" && near(use[1].share, 0.05f) && use[2].tid == 3 && near(use[2].share, 0.01f));
     CHECK(app::ThreadMeter::describe(use) == "audio[2]=100.0% app-main[1]=5.0% link[3]=1.0%");
+
+    CHECK(app::parseHighWaterKb("Name:\tapp\nVmPeak:\t  400000 kB\nVmHWM:\t  312345 kB\nVmRSS:\t  300000 kB\n") ==
+          312345);
+    CHECK(app::parseHighWaterKb("Name:\tapp\n") == 0);
+
+    // The log's load spread: 990 periods at 30%, 8 at 95%, 2 late. The 99th percentile is the 990th period's step.
+    base::rt::LoadHistogram loads;
+    CHECK(loads.take().periods == 0 && loads.take().p99 == 0.0f);
+    for (int i = 0; i < 990; ++i)
+        loads.add(0.3f);
+    for (int i = 0; i < 8; ++i)
+        loads.add(0.95f);
+    loads.add(1.2f);
+    loads.add(7.0f); // past the last step
+    auto spread = loads.take();
+    CHECK(spread.periods == 1000 && spread.late == 2 && near(spread.p99, 0.31f));
+    for (int i = 0; i < 100; ++i) // the next reading only sees what came after
+        loads.add(i < 98 ? 0.1f : 2.5f);
+    spread = loads.take();
+    CHECK(spread.periods == 100 && spread.late == 2 && near(spread.p99, 2.0f));
+    loads.add(-1.0f); // a clock that went back counts as nothing
+    CHECK(loads.take().p99 == 0.01f);
 
     if (failures != 0)
         return EXIT_FAILURE;

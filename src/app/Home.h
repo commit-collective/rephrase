@@ -140,7 +140,8 @@ public:
 private:
     BrowseCursor::Takes takesHeld() const noexcept; // the pads with a take, for the cursor
     void resetKnob(int knob);
-    ParamContext context() const noexcept; // what the knobs' parameters need beyond their values
+    float* takeFrames(int slot, const engine::TakeInfo& take); // a free buffer for a new take, nullptr if none
+    ParamContext context() const noexcept;                     // what the knobs' parameters need beyond their values
     void selectInput(int steps);
     void setInput(int number);
     void readLink(double nowMs);

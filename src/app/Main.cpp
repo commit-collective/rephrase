@@ -19,6 +19,7 @@
 #include "app/StripInput.h"
 #include "app/SystemMeter.h"
 #include "base/Log.h"
+#include "base/os/File.h"
 #include "base/os/Process.h"
 #include "base/os/Signals.h"
 #include "base/os/Time.h"
@@ -40,6 +41,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <span>
@@ -50,6 +52,8 @@ namespace app
 {
 namespace
 {
+constexpr std::size_t kLargestMidiMap = 64u << 10; // bytes
+
 double nowMs() noexcept
 {
     return static_cast<double>(base::os::monotonicNs()) / 1e6;
@@ -261,21 +265,21 @@ int run(hal::PlatformSettings settings)
             file.clear();
         else if (file.find('/') == std::string::npos) // a name alone: in the data folder
             file = paths.data.empty() ? std::string{} : paths.data + "/" + file;
-        if (std::FILE* f = file.empty() ? nullptr : std::fopen(file.c_str(), "r"))
+        std::error_code ec;
+        if (file.empty() || ! std::filesystem::exists(file, ec))
+            APP_LOG_INFO("midi", "MIDI map: none (%s)", file.empty() ? "no data folder" : file.c_str());
+        else if (const auto bytes = base::os::readFile(file, kLargestMidiMap); ! bytes)
+            APP_LOG_WARN("midi", "MIDI map not read: %s (%s)", bytes.error().message.c_str(),
+                         bytes.error().detail.c_str());
+        else
         {
-            std::string text;
-            char chunk[1024];
-            for (std::size_t n; (n = std::fread(chunk, 1, sizeof chunk, f)) > 0 && text.size() < 65536;)
-                text.append(chunk, n);
-            std::fclose(f);
+            const std::string text(reinterpret_cast<const char*>(bytes.value().data()), bytes.value().size());
             std::vector<std::string> errors;
             midiMap.parse(text, errors);
             for (const auto& e : errors)
                 APP_LOG_WARN("midi", "MIDI map %s, %s", file.c_str(), e.c_str());
             APP_LOG_INFO("midi", "MIDI map %s: %zu mappings", file.c_str(), midiMap.size());
         }
-        else
-            APP_LOG_INFO("midi", "MIDI map: none (%s)", file.empty() ? "no data folder" : file.c_str());
     }
 
     // Pro DJ Link on its own thread: Rephrase follows the players and announces itself outside their numbers.
@@ -399,8 +403,9 @@ int run(hal::PlatformSettings settings)
                 *panel, panelDropped,
                 [&](const hal::ControlEvent& e)
                 {
-                    APP_LOG_DEBUG("input", "%s %s %d", hal::kindName(e.kind).data(), hal::nameOf(e.control).data(),
-                                  e.value);
+                    const auto kind = hal::kindName(e.kind), control = hal::nameOf(e.control);
+                    APP_LOG_DEBUG("input", "%.*s %.*s %d", static_cast<int>(kind.size()), kind.data(),
+                                  static_cast<int>(control.size()), control.data(), e.value);
                     if (e.control == hal::Control::Power && e.kind == hal::ControlEvent::Kind::Press)
                     {
                         APP_LOG_INFO("app", "POWER key: standby");

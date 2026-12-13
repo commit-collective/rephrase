@@ -8,6 +8,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 
 namespace app
 {
@@ -18,15 +19,14 @@ namespace
 bool readAll(const std::string& path, std::string& out)
 {
     out.clear();
-    std::FILE* f = std::fopen(path.c_str(), "rb");
-    if (f == nullptr)
-        return errno == ENOENT;
-    char chunk[4096];
-    for (std::size_t n; (n = std::fread(chunk, 1, sizeof chunk, f)) > 0;)
-        out.append(chunk, n);
-    const bool ok = std::ferror(f) == 0;
-    std::fclose(f);
-    return ok;
+    std::error_code ec;
+    if (! std::filesystem::exists(path, ec))
+        return ! ec;
+    const auto bytes = base::os::readFile(path);
+    if (! bytes)
+        return false;
+    out.assign(reinterpret_cast<const char*>(bytes.value().data()), bytes.value().size());
+    return true;
 }
 
 // Through a temporary file, flushed to the stick, then renamed over the old one

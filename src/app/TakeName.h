@@ -18,7 +18,9 @@
 
 namespace app
 {
-inline constexpr std::string_view kDefaultTakeName = "{title} {bpm} {n}";
+// The default name, also as a C string for the settings list
+inline constexpr char kDefaultTakeNameText[] = "{title} {bpm} {n}";
+inline constexpr std::string_view kDefaultTakeName = kDefaultTakeNameText;
 inline constexpr std::size_t kLongestTakeName = 96; // bytes, cut on a character
 
 struct TakeFields

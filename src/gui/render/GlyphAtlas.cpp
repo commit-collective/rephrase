@@ -1,5 +1,7 @@
 #include "gui/render/GlyphAtlas.h"
 
+#include "base/os/File.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -63,15 +65,11 @@ bool GlyphAtlas::loadFrom(std::string_view dir, float scale, std::string& error)
 
 bool GlyphAtlas::load(const std::string& path, float scale, std::string& error)
 {
-    std::FILE* f = std::fopen(path.c_str(), "rb");
-    if (f == nullptr)
+    const auto in = base::os::readFile(path);
+    if (! in)
         return error = "no atlas " + path, false;
-    std::vector<unsigned char> in;
-    unsigned char buf[65536];
-    for (std::size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;)
-        in.insert(in.end(), buf, buf + n);
-    std::fclose(f);
-    return loadBytes(in, scale, path, error);
+    const auto& bytes = in.value();
+    return loadBytes({reinterpret_cast<const unsigned char*>(bytes.data()), bytes.size()}, scale, path, error);
 }
 
 bool GlyphAtlas::loadBytes(std::span<const unsigned char> in, float scale, const std::string& path, std::string& error)

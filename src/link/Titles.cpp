@@ -1,6 +1,7 @@
 #include "link/Titles.h"
 
 #include "base/Log.h"
+#include "base/os/File.h"
 #include "base/threads/Spawn.h"
 #include "link/Nfs.h"
 
@@ -19,17 +20,11 @@ constexpr std::chrono::seconds kFirstRetry{2};
 // A local file whole, up to `limit` bytes. Empty when it does not read.
 std::vector<std::uint8_t> readLocal(const std::string& path, std::size_t limit)
 {
-    std::vector<std::uint8_t> out;
-    if (std::FILE* f = std::fopen(path.c_str(), "rb"))
-    {
-        std::uint8_t chunk[4096];
-        for (std::size_t n; out.size() <= limit && (n = std::fread(chunk, 1, sizeof chunk, f)) > 0;)
-            out.insert(out.end(), chunk, chunk + n);
-        std::fclose(f);
-    }
-    if (out.size() > limit)
-        out.clear();
-    return out;
+    const auto bytes = base::os::readFile(path, limit);
+    if (! bytes)
+        return {};
+    const auto* p = reinterpret_cast<const std::uint8_t*>(bytes.value().data());
+    return {p, p + bytes.value().size()};
 }
 
 std::chrono::steady_clock::duration retryAfter(int failures)

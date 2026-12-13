@@ -161,6 +161,7 @@ std::optional<ThreadTimes> parseThreadStat(std::string_view stat)
     if (open == std::string_view::npos || close == std::string_view::npos || close < open)
         return std::nullopt;
     ThreadTimes t;
+    // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage): from_chars reads a range, not a C string
     if (std::from_chars(stat.data(), stat.data() + open, t.tid).ec != std::errc{})
         return std::nullopt;
     t.name = std::string(stat.substr(open + 1, close - open - 1));

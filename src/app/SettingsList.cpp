@@ -60,7 +60,7 @@ const std::vector<SettingDef>& defs()
          "TAKE NAME",
          "How a new take is named: {title} {bpm} {len} {n} {deck}",
          K::Text,
-         kDefaultTakeName.data(),
+         kDefaultTakeNameText,
          false,
          {std::string{kDefaultTakeName}, "{title} {n}", "{bpm} {n}", "TAKE {n}"}},
         {"timeline_back", "TIMELINE BACK", "Bars of the past on the timeline", K::Number, "4", false, {}, {}, 1, 16},

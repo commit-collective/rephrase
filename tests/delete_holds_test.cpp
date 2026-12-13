@@ -109,6 +109,37 @@ void releasesLost()
     app::drainPanel(panel, seen, dispatch, [&](long) { ++lost; }); // nothing new is lost
     CHECK(lost == panel.dropped());
 }
+
+// SHIFT pressed, its release lost to a full queue, then BACK queued while the app drains it: BACK comes alone, not as
+// SHIFT + BACK, which would quit.
+void shiftLostBeforeBack()
+{
+    using K = hal::ControlEvent::Kind;
+    using C = hal::Control;
+    SmallPanel panel;
+    bool shift = false, quit = false, sentBack = false;
+    long seen = 0;
+    panel.send(C::Shift, K::Press);
+    for (int i = 0; i < 4; ++i)
+        panel.send(C::Knob1, K::Turn);
+    panel.send(C::Shift, K::Release); // lost
+    CHECK(panel.dropped() >= 1);
+    app::drainPanel(
+        panel, seen,
+        [&](const hal::ControlEvent& e) {
+            if (! sentBack) // the panel's thread goes on while the app drains
+            {
+                panel.send(C::Back, K::Press);
+                sentBack = true;
+            }
+            if (e.control == C::Shift)
+                shift = e.kind == K::Press;
+            else if (e.control == C::Back && e.kind == K::Press && shift)
+                quit = true;
+        },
+        [&](long) { shift = false; });
+    CHECK(sentBack && ! quit);
+}
 } // namespace
 
 int main()
@@ -116,6 +147,7 @@ int main()
     holds();
     cancelled();
     releasesLost();
+    shiftLostBeforeBack();
     if (failures == 0)
         std::printf("delete holds: all passed\n");
     return failures == 0 ? 0 : 1;

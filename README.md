@@ -91,12 +91,17 @@ REPHRASE_TOOLCHAIN=~/armel/cross.cmake scripts/build-unit.sh
 `QUALITY_CLANG_FORMAT` to the executable when it is not on the `PATH` as `clang-format-18` or `clang-format`. A
 missing tool or another version fails the check.
 
+`lint` runs clang-tidy 18.1.8, set by `QUALITY_CLANG_TIDY` the same way, with the checks of `.clang-tidy`. It reads
+the compile database of a unit build, so build with `scripts/build-unit.sh` first. On Windows it runs in WSL, where
+clang-tidy must be installed.
+
 ```bash
 python tools/quality.py format        # rewrite the C++ sources in the style of .clang-format
 python tools/quality.py format-check  # list what differs, write nothing
 python tools/quality.py deps          # keep the includes inside the module boundaries
+python tools/quality.py lint          # clang-tidy on the sources of the unit build
 python tools/quality.py test          # the host tests, through WSL on Windows
-python tools/quality.py check         # all three checks
+python tools/quality.py check         # all of them but format
 ```
 
 The tests need a C++20 compiler with the address and undefined behaviour sanitizers. The tree was formatted in one

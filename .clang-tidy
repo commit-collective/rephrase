@@ -1,0 +1,15 @@
+# Static checks for tools/quality.py lint. Selected analyzer, bugprone and performance checks, without the ones that
+# only flag style here: parameters of the same type side by side, narrowing (the compiler warns), enum sizes and
+# field padding.
+Checks: >
+  -*,
+  clang-analyzer-*,
+  -clang-analyzer-optin.performance.Padding,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  performance-*,
+  -performance-enum-size
+WarningsAsErrors: ''
+HeaderFilterRegex: '/src/'
+FormatStyle: file

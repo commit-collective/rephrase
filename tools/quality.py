@@ -4,17 +4,22 @@
     python tools/quality.py format         rewrite the C++ sources in the agreed style
     python tools/quality.py format-check   report the files that differ from it, write nothing
     python tools/quality.py deps           check the includes against the module boundaries
+    python tools/quality.py lint [DIR]     run clang-tidy on the sources of a unit build (through WSL on Windows)
     python tools/quality.py test           run the host tests (through WSL on Windows)
-    python tools/quality.py check          format-check, deps and test
+    python tools/quality.py check          format-check, deps, lint and test
 
 clang-format must be LLVM_VERSION. The tool is taken from QUALITY_CLANG_FORMAT (the executable) when set, else
 from PATH as clang-format-18, then clang-format. A missing tool or another version fails with the path and version
-found. The sources are the tracked C and C++ files under src/ and tests/.
+found. clang-tidy is taken the same way, from QUALITY_CLANG_TIDY, then clang-tidy-18 and clang-tidy. lint reads the
+compile database of a unit build, build/unit-armel-local by default: build first with scripts/build-unit.sh. The
+sources are the tracked C and C++ files under src/ and tests/.
 """
 
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
+import json
 import os
 import re
 import shutil
@@ -56,20 +61,32 @@ def tracked_sources() -> list[str]:
     return [f for f in out.splitlines() if f.endswith(SOURCE_SUFFIXES)]
 
 
-def clang_format() -> str:
-    chosen = os.environ.get("QUALITY_CLANG_FORMAT")
-    candidates = [chosen] if chosen else [shutil.which("clang-format-18"), shutil.which("clang-format")]
+def llvm_tool(name: str, variable: str) -> str:
+    chosen = os.environ.get(variable)
+    candidates = [chosen] if chosen else [shutil.which(f"{name}-18"), shutil.which(name)]
     found = [c for c in candidates if c]
     if not found:
-        raise Failure(f"clang-format {LLVM_VERSION} not found: set QUALITY_CLANG_FORMAT to its executable")
+        raise Failure(f"{name} {LLVM_VERSION} not found: set {variable} to its executable")
     tool = found[0]
     try:
         version = subprocess.run([tool, "--version"], check=True, capture_output=True, text=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError) as e:
         raise Failure(f"{tool} does not run: {e}") from e
     if not re.search(rf"\bversion {re.escape(LLVM_VERSION)}\b", version):
-        raise Failure(f"{tool} is '{version}', not clang-format {LLVM_VERSION}: set QUALITY_CLANG_FORMAT")
+        raise Failure(f"{tool} is '{' '.join(version.split())}', not {name} {LLVM_VERSION}: set {variable}")
     return tool
+
+
+def clang_format() -> str:
+    return llvm_tool("clang-format", "QUALITY_CLANG_FORMAT")
+
+
+def in_wsl(command: str) -> list[str]:
+    """The command line that runs command in WSL, from the repository's root. QUALITY_CLANG_TIDY goes along."""
+    if not shutil.which("wsl"):
+        raise Failure("this check needs WSL on Windows")
+    os.environ["WSLENV"] = ":".join(filter(None, [os.environ.get("WSLENV"), "QUALITY_CLANG_TIDY"]))
+    return ["wsl", "-e", "sh", "-c", f'cd "$(wslpath -a \'{ROOT.as_posix()}\')" && {command}']
 
 
 def batches(files: list[str], size: int = 40):
@@ -123,13 +140,42 @@ def run_deps() -> None:
     print("deps: the includes keep to the module boundaries")
 
 
+def run_lint(build_dir: str) -> None:
+    if os.name == "nt":
+        if subprocess.run(in_wsl(f"python3 tools/quality.py lint '{build_dir}'"), cwd=ROOT).returncode != 0:
+            raise Failure("lint failed")
+        return
+    tool = llvm_tool("clang-tidy", "QUALITY_CLANG_TIDY")
+    database = ROOT / build_dir / "compile_commands.json"
+    if not database.is_file():
+        raise Failure(f"{database} not found: build first with scripts/build-unit.sh")
+    tracked = {(ROOT / f).resolve() for f in tracked_sources()}
+    files = sorted({str(Path(e["directory"], e["file"]).resolve()) for e in json.loads(database.read_text())
+                    if Path(e["directory"], e["file"]).resolve() in tracked})
+    if not files:
+        raise Failure(f"{database} names none of the tracked sources")
+
+    def tidy(path: str) -> str:
+        r = subprocess.run([tool, "-p", str(ROOT / build_dir), "--quiet", path], cwd=ROOT, capture_output=True,
+                           text=True)
+        return r.stdout
+
+    findings: set[str] = set()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
+        for out in pool.map(tidy, files):
+            findings.update(line for line in out.splitlines() if re.search(r": (warning|error): ", line))
+    root = str(ROOT) + "/"
+    for line in sorted(findings):
+        print(line.replace(root, ""), file=sys.stderr)
+    if findings:
+        raise Failure(f"clang-tidy: {len(findings)} finding(s) in {len(files)} files")
+    print(f"lint: {len(files)} files, {tool}")
+
+
 def run_tests() -> None:
     script = "sh scripts/host-tests.sh"
     if os.name == "nt":
-        if not shutil.which("wsl"):
-            raise Failure("the host tests need WSL on Windows, with a C++20 compiler in it")
-        root = ROOT.as_posix()
-        cmd = ["wsl", "-e", "sh", "-c", f'cd "$(wslpath -a \'{root}\')" && {script}']
+        cmd = in_wsl(script)
     else:
         cmd = ["sh", "-c", script]
     if subprocess.run(cmd, cwd=ROOT).returncode != 0:
@@ -139,14 +185,17 @@ def run_tests() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["format", "format-check", "deps", "test", "check"])
+    parser.add_argument("command", choices=["format", "format-check", "deps", "lint", "test", "check"])
+    parser.add_argument("build_dir", nargs="?", default="build/unit-armel-local",
+                        help="lint: the unit build whose compile database to read")
     args = parser.parse_args()
     steps = {
         "format": [lambda: run_format(False)],
         "format-check": [lambda: run_format(True)],
         "deps": [run_deps],
+        "lint": [lambda: run_lint(args.build_dir)],
         "test": [run_tests],
-        "check": [lambda: run_format(True), run_deps, run_tests],
+        "check": [lambda: run_format(True), run_deps, lambda: run_lint(args.build_dir), run_tests],
     }[args.command]
     failures = []
     for step in steps:

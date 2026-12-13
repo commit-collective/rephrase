@@ -386,7 +386,7 @@ int run(hal::PlatformSettings settings)
     std::uint64_t xrunsSeen = 0;
     float minuteDspPeak = 0, ramPeakMb = 0;
     double frameSumMs = 0, frameMaxMs = 0, minuteFrameMaxMs = 0;
-    double loopAt = start, minuteLoopMaxMs = 0; // the longest gap between two turns of this loop in the minute
+    double loopAt = nowMs(), minuteLoopMaxMs = 0; // the longest gap between two turns of the loop in the minute
     int frameCount = 0;
     long panelDropped = 0; // the panel's lost events, as last seen
     while (! home.quitRequested())

@@ -91,7 +91,8 @@ ending on the last downbeat, even if you're halfway through the next bar.
 
 In sampling mode, layout A shades the exact range available for a retro take. A numbered line marks
 a change of input deck. A new track on the same deck also starts afresh. Let the new source play for
-the whole phrase before catching it.
+the whole phrase before catching it. With a negative OFFSET, the first bar after the change is refused, as its
+cut would reach back into the previous source.
 
 **To delete a take**, hold SHIFT and its occupied pad for one second. Release early to cancel.
 Check the pad first. SHIFT on an occupied pad means delete, even on the PHONES page.

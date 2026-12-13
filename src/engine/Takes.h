@@ -295,6 +295,7 @@ private:
     std::uint32_t resume_ = 0; // the takes STOP stopped, one bit each: PLAY starts them again
     void setTransport(Transport t) noexcept;
     double playingSince_ = 0; // the first beat of the deck's current run of beats
+    std::int64_t audioSince_ = 0; // the first input frame of the deck and track that play now, 0 when not known
     double lastBar_ = -1;     // the frame of the master's last downbeat seen, -1 when its beats stopped
     std::uint64_t now_ = 0; // the end of the last period
     std::array<Take, kTakes> next_ {}; // a playing pad's new take, then the old one as it fades out

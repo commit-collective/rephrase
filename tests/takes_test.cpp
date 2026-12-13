@@ -1018,6 +1018,29 @@ void retroAfterATrackChange(std::uint64_t before, std::uint64_t after, bool refu
     CHECK(b.bank.retro(0, b.take.data(), 44100 * 20, b.ring));
 }
 
+// OFFSET moves the cut 100 ms early: on the first downbeat after a change of track or deck, it would reach back into
+// the audio from before the change. It is refused there, and taken from the next bar on.
+void earlyOffsetAfterAChange(bool newDeck)
+{
+    Bench b;
+    engine::TakeSettings s;
+    s.offsetFrames = -4410;
+    b.bank.setSettings(s);
+    b.runUntil(10000 + 9 * 22050 + 500);
+    if (newDeck)
+        b.deck = 2;
+    else
+        b.track = 2;
+    b.deckZero = static_cast<double>(b.at) + 100;
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 4 * 22050) + 500);
+    b.events();
+    CHECK(! b.bank.retro(0, b.take.data(), 44100 * 20, b.ring));
+    const auto ev = b.events();
+    CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Refused && ev[0].value == 2);
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 8 * 22050) + 500); // the next bar
+    CHECK(b.bank.retro(0, b.take.data(), 44100 * 20, b.ring));
+}
+
 // A start on the first beat of a bar, while the downbeat's packet comes again with its frame estimated anew: it waits
 // for the next bar all the same.
 void playWaitsForTheNextBar()
@@ -1243,6 +1266,8 @@ int main()
     retroAfterATrackChange(1, 2, true);
     retroAfterATrackChange(1, 1, false);
     retroAfterATrackChange(0, 0, false);
+    earlyOffsetAfterAChange(false);
+    earlyOffsetAfterAChange(true);
     staysThroughBadPackets();
     for (const int period : {64, 256})
         for (const bool retroTake : {false, true})

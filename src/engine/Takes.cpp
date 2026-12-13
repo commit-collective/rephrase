@@ -152,7 +152,10 @@ void TakeBank::setGrid(const Grid& g) noexcept
     // Another deck, or another track it names: what LINE IN held before is not its
     const bool otherTrack = g.track != 0 && grid_.track != 0 && g.track != grid_.track;
     if (g.deck != grid_.deck || otherTrack)
+    {
         playingSince_ = std::max(playingSince_, static_cast<double>(now_));
+        audioSince_ = static_cast<std::int64_t>(now_); // OFFSET cannot reach back past it
+    }
     inputGrid_ = g;
     grid_ = g;
     if (! settings_.learnLength) // set by hand: the deck's loop sets nothing
@@ -375,7 +378,7 @@ TakeBank::RetroRange TakeBank::retroRange(std::uint32_t capacityFrames, const Ca
     r.endFrame = std::llround(end->frame) + settings_.offsetFrames;
     if (r.beats == 0 || r.startFrame < static_cast<std::int64_t>(ring.oldest()))
         r.why = 1;
-    else if (r.start.frame < playingSince_ - grid_.framesPerBeat * 0.25)
+    else if (r.start.frame < playingSince_ - grid_.framesPerBeat * 0.25 || r.startFrame < audioSince_)
         r.why = 2;
     return r;
 }

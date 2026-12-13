@@ -26,6 +26,8 @@ The code stays maintainable, scalable and safe.
 - The audio thread stays plain and real-time safe: no allocation, no locks, no waiting.
 - A new feature is built on the structures already there, not as a special case.
 - When a feature would only fit as a special case, propose a refactor to the owner first.
+- Run `python tools/quality.py check` before committing. It formats nothing by itself: run `format` first. The
+  formatting follows `.clang-format`, and CI fails on any difference.
 
 ## The manual
 

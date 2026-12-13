@@ -87,11 +87,11 @@ REPHRASE_TOOLCHAIN=~/armel/cross.cmake scripts/build-unit.sh
 
 ### Checks
 
-`tools/quality.py` runs the same checks on Windows and Linux. It needs Python 3 and clang-format 18.1.8. Without
-`QUALITY_CLANG_FORMAT`, it tries every `clang-format-18` and `clang-format` on the `PATH` until one is 18.1.8.
+`tools/quality.py` runs the same checks on Windows and Linux. It needs Python 3 and clang-format 19.1.0. Without
+`QUALITY_CLANG_FORMAT`, it tries every `clang-format-19` and `clang-format` on the `PATH` until one is 19.1.0.
 Set the variable to the executable to choose it. A missing tool, or another version, fails the check.
 
-`lint` runs clang-tidy 18.1.8, set by `QUALITY_CLANG_TIDY` the same way, with the checks of `.clang-tidy`. It reads
+`lint` runs clang-tidy 19.1.0, set by `QUALITY_CLANG_TIDY` the same way, with the checks of `.clang-tidy`. It reads
 the compile database of a unit build, so build with `scripts/build-unit.sh` first. On Windows it runs in WSL, where
 clang-tidy must be installed.
 

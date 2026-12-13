@@ -9,7 +9,7 @@
     python tools/quality.py check          format-check, deps, lint and test
 
 clang-format must be LLVM_VERSION. QUALITY_CLANG_FORMAT names the executable, and another version there fails.
-Without it, every clang-format-18 and clang-format on PATH is tried until one has that version. A missing tool or
+Without it, every clang-format-19 and clang-format on PATH is tried until one has that version. A missing tool or
 no matching version fails with the paths and versions found. clang-tidy is found the same way, with
 QUALITY_CLANG_TIDY. lint reads the compile database of a unit build, build/unit-armel-local by default: build
 first with scripts/build-unit.sh. The sources are the tracked C and C++ files under src/ and tests/.
@@ -28,7 +28,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-LLVM_VERSION = "18.1.8"
+LLVM_VERSION = "19.1.0"
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_DIRS = ("src", "tests")
 SOURCE_SUFFIXES = (".c", ".cc", ".cpp", ".h", ".hpp")
@@ -100,7 +100,7 @@ def llvm_tool(name: str, variable: str) -> str:
             raise Failure(f"{chosen} is '{version}', not {name} {LLVM_VERSION}: fix {variable}")
         return chosen
     tried = []
-    for tool in on_path([f"{name}-18", name]):
+    for tool in on_path([f"{name}-{LLVM_VERSION.split('.')[0]}", name]):
         version = tool_version(tool)
         if is_pinned(version):
             return tool

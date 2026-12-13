@@ -38,16 +38,16 @@ class Discovery(unittest.TestCase):
         first, second = self.folder / "a", self.folder / "b"
         first.mkdir()
         second.mkdir()
-        fake_tool(first, "clang-format-18", "18.1.3")
+        fake_tool(first, "clang-format-19", "19.0.1")
         pinned = fake_tool(second, "clang-format", quality.LLVM_VERSION)
         env = {"PATH": f"{first}{os.pathsep}{second}"}
         with mock.patch.dict(os.environ, env, clear=True):
             self.assertEqual(quality.llvm_tool("clang-format", "QUALITY_CLANG_FORMAT"), pinned)
 
     def test_a_wrong_override_fails(self):
-        wrong = fake_tool(self.folder, "clang-format", "18.1.3")
+        wrong = fake_tool(self.folder, "clang-format", "19.0.1")
         with mock.patch.dict(os.environ, {"QUALITY_CLANG_FORMAT": wrong, "PATH": ""}, clear=True):
-            with self.assertRaisesRegex(quality.Failure, "18.1.3"):
+            with self.assertRaisesRegex(quality.Failure, "19.0.1"):
                 quality.llvm_tool("clang-format", "QUALITY_CLANG_FORMAT")
 
     def test_no_pinned_tool_fails(self):

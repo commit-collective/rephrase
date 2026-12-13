@@ -1148,9 +1148,10 @@ void masterGoesAway(int offset)
 
 // A pad cut again, cancelled and cut again while the UI reads no events: the frames it hands out are never ones a take
 // plays, fades out from or records into, and the engine refuses those all the same.
-void replacementOwnsItsFrames()
+void replacementOwnsItsFrames(int periodFrames)
 {
     Bench b;
+    b.periodFrames = periodFrames;
     app::TakeBuffers buffers;
     constexpr std::uint32_t capacity = 44100 * 20;
     constexpr std::size_t floats = 2 * capacity;
@@ -1184,7 +1185,8 @@ void replacementOwnsItsFrames()
     }
     const auto replaced = b.bank.info(0);
     CHECK(replaced.state == engine::TakeState::Playing && replaced.buffer == second && replaced.id != played.id);
-    CHECK(replaced.nextBuffer == first && check() == nullptr);
+    // A period as long as the fade can end it in the same call: the first is busy exactly while it fades out
+    CHECK(replaced.nextBuffer == first ? check() == nullptr : replaced.nextBuffer == nullptr && check() == first);
     // Faded out: the first is free again, for the next cut
     b.runUntil(b.at + 4096);
     CHECK(b.bank.info(0).nextBuffer == nullptr && check() == first);
@@ -1226,6 +1228,8 @@ int main()
             firstRoundOnTheGrid(period, retroTake);
     for (const int offset : {0, 100})
         masterGoesAway(offset);
+    for (const int period : {64, 256})
+        replacementOwnsItsFrames(period);
     if (failures != 0)
     {
         std::printf("%d failed\n", failures);

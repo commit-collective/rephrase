@@ -403,8 +403,7 @@ int run(hal::PlatformSettings settings)
                         home.control(e, now);
                 },
                 [&](long lost) {
-                    if (lost != 0)
-                        APP_LOG_WARN("input", "%ld panel events lost", lost);
+                    APP_LOG_WARN("input", "%ld panel events lost", lost);
                     settingsPage.inputLost();
                     home.inputLost();
                 });

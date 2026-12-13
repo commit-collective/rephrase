@@ -6,9 +6,9 @@
 namespace app
 {
 // Passes each queued event to dispatch in order. lost(count) drops what a lost release would leave held: the modifiers
-// and holds. A press dispatched before the loss shows may have lost its release, and an event the panel queued after
-// the loss may follow a lost release. So once the loss shows, lost runs before the next event and after each event to
-// the end of the batch (count 0 when nothing more was lost), and once more if the loss shows only after the batch.
+// and holds. Once a loss shows, lost runs, and the presses left in the batch are dropped: a lost release or press may
+// come before any of them, so none can be read as meant. Releases and turns still pass. If the loss shows only after
+// the batch, lost runs then, for a press whose release was lost.
 template <typename Dispatch, typename Lost>
 void drainPanel(hal::Panel& panel, long& seenDropped, Dispatch&& dispatch, Lost&& lost)
 {
@@ -25,9 +25,8 @@ void drainPanel(hal::Panel& panel, long& seenDropped, Dispatch&& dispatch, Lost&
             compromised = true;
             lost(count);
         }
-        dispatch(e);
-        if (compromised)
-            lost(0);
+        if (! compromised || e.kind != hal::ControlEvent::Kind::Press)
+            dispatch(e);
     }
     if (const long count = fresh(); count != 0)
         lost(count);

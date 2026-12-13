@@ -1,5 +1,6 @@
 // SHIFT and a pad held to delete a take (app/DeleteHolds.h): a hold the app cannot see the end of deletes nothing.
 #include "app/DeleteHolds.h"
+#include "app/HomeCommands.h"
 #include "app/PanelInput.h"
 #include "base/rt/SpscQueue.h"
 
@@ -70,8 +71,8 @@ private:
     long dropped_ = 0;
 };
 
-// SHIFT and a pad pressed, then the queue fills and both releases are lost. Draining the queue goes through the
-// presses, so the app must drop the hold after the batch, not before it.
+// SHIFT and a pad pressed, then the queue fills and both releases are lost. Neither press is read in that batch:
+// SHIFT + pad would start a hold whose release never comes, and the pad alone would take a new take of a playing one.
 void releasesLost()
 {
     using K = hal::ControlEvent::Kind;
@@ -81,6 +82,9 @@ void releasesLost()
     bool shift = false;
     long seen = 0;
     int lost = 0;
+    engine::TakeInfo playing;
+    playing.state = engine::TakeState::Playing;
+    app::PadAct act = app::PadAct::Nothing;
     panel.send(C::Shift, K::Press);
     panel.send(C::Pad3, K::Press);
     for (int i = 0; i < 4; ++i)
@@ -92,8 +96,12 @@ void releasesLost()
     const auto dispatch = [&](const hal::ControlEvent& e) {
         if (e.control == C::Shift)
             shift = e.kind == K::Press;
-        else if (e.control == C::Pad3 && e.kind == K::Press && shift)
-            holds.press(2, 0);
+        else if (e.control == C::Pad3 && e.kind == K::Press)
+        {
+            act = app::padAct(playing, true, shift, false);
+            if (act == app::PadAct::HoldToDelete)
+                holds.press(2, 0);
+        }
         else if (e.control == C::Pad3 && e.kind == K::Release)
             holds.release(2);
     };
@@ -105,9 +113,13 @@ void releasesLost()
     CHECK(lost == panel.dropped() && seen == panel.dropped());
     CHECK(! shift);
     CHECK(holds.due(5000) == -1);
+    CHECK(act == app::PadAct::Nothing);
 
     app::drainPanel(panel, seen, dispatch, [&](long) { ++lost; }); // nothing new is lost
     CHECK(lost == panel.dropped());
+    panel.send(C::Pad3, K::Press); // the next batch reads presses again
+    app::drainPanel(panel, seen, dispatch, [&](long) { ++lost; });
+    CHECK(act == app::PadAct::Again);
 }
 
 // SHIFT pressed, its release lost to a full queue, then BACK queued while the app drains it: BACK comes alone, not as

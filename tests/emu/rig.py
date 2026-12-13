@@ -32,6 +32,7 @@ APP_ID = "rephrase@stick"
 READY = "INFO app: FRAME 1 ok"
 PHONES_LEVEL_WORD, PHONES_LEVEL_FULL = 0x5C, 1023  # the front panel's PHONES LEVEL knob, turned all the way up
 TRACK_DECK = 2  # the deck that plays the test track and is heard on LINE IN
+INPUT_DELAY = 1024  # frames: the emulator keeps LINE IN this far behind the deck, give or take 256
 
 
 def sh(script, check=True, timeout=120):
@@ -138,9 +139,11 @@ class Rig:
             self.bench.stop()
 
     def _start_py(self, *args, check=True):
-        env = dict(os.environ, DJS_SLOT=self.slot, DJS_PORT=str(self.port), DJS_USB=self.usb)
+        env = dict(os.environ, DJS_SLOT=self.slot, DJS_PORT=str(self.port), DJS_USB=self.usb,
+                   DJS_INPUT_DELAY=str(INPUT_DELAY))
         if WINDOWS:
-            env["WSLENV"] = ":".join(x for x in (env.get("WSLENV", ""), "DJS_USB", "DJS_SLOT") if x)
+            names = ("DJS_USB", "DJS_SLOT", "DJS_INPUT_DELAY")
+            env["WSLENV"] = ":".join(x for x in (env.get("WSLENV", ""),) + names if x)
         done = subprocess.run([sys.executable, os.path.join(EMU, "start.py")] + list(args), cwd=EMU, env=env,
                               capture_output=True, text=True, timeout=300)
         if check and done.returncode:

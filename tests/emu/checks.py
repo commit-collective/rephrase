@@ -29,6 +29,8 @@ LIVE_LAMP = 0x02
 STRIP_CUE, STRIP_MAIN = 127, 0  # the strip's top and bottom: cue only, MAIN only
 BEAT = clicks.RATE * 60.0 / clicks.BPM  # frames
 OUT = os.path.join(rig.REPO, "build", "emu-checks")
+PHASE_LIMIT = 0.010 * clicks.RATE  # frames: LINE IN's 256 frames of play in the emulator, a period and a margin
+PHONES_SKEW = 192  # frames: the MAIN copy in PHONES lags MAIN by the round trip, as first_take measures
 
 
 _POOL = None
@@ -242,9 +244,9 @@ def check_first_take(r, c):
     c.measure("phones_skew_frames", median(skew))
     c.measure("phase_frames", phase)
     c.measure("phase_ms", round(phase * 1000.0 / clicks.RATE, 2))
-    c.notes.append("phase: the emulator's LINE IN delay wanders from 0 to 93 ms, so it is reported, and only a"
-                   " take a beat off fails. The unit measures it.")
-    c.expect(abs(phase) < BEAT / 2, "the take is %.1f ms off the master" % (phase * 1000 / clicks.RATE))
+    # The emulator keeps LINE IN steady within 256 frames (rig.INPUT_DELAY), so a take cut and played on time is
+    # within that of the input.
+    c.expect(abs(phase) < PHASE_LIMIT, "the take is %.1f ms off the master" % (phase * 1000 / clicks.RATE))
 
 
 def take_on_main(r, c, pad=0):
@@ -359,9 +361,10 @@ def check_grid_loss(r, c):
     p.shift(strip=STRIP_CUE)
     main, phones = s.record_both(3.0)
     raw = offsets(decode(main), decode(phones))
-    c.measure("realigned_raw_frames", median(raw))
     c.expect(raw, "no clicks to compare after the master came back")
-    c.notes.append("realigned against LINE IN, which wanders in the emulator: reported only")
+    phase = median(raw) + PHONES_SKEW
+    c.measure("realigned_phase_frames", phase)
+    c.expect(abs(phase) < PHASE_LIMIT, "the take is %.1f ms off after the master came back" % (phase * 1000 / clicks.RATE))
 
 
 def check_settings(r, c):

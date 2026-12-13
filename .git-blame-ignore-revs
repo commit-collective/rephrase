@@ -1,3 +1,5 @@
 # Formatting only. Run: git config blame.ignoreRevsFile .git-blame-ignore-revs
 # Format the C++ sources with clang-format 18
 86498ea6001ee85b8beb816d658d6f9e91cc299c
+# Format the C++ sources with clang-format 19
+c9efdb0ddc60b11b949e78637915317c04c4f03b

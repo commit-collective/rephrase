@@ -121,6 +121,13 @@ fallback, the theme and the screens) and `app`.
 `scripts/host-tests.sh` builds and runs the tests of the plain code, such as the Pro DJ Link packets, with the
 computer's own C++ compiler.
 
+`tests/emu/checks.py` plays Rephrase in the DJS-1000 emulator, with Deckbench's simulated decks playing a track of
+clicks whose pitch tells each beat. It boots once, restarts Rephrase from the boot menu before each check, and checks
+takes, launches, stops, replacements, tempo changes, a stopped master and settings from what comes out of MAIN and
+PHONES and from the lamps. It needs the emulator and Deckbench beside this repository, the user's own firmware and
+boot menu, and a build in `out/rephrase`. The report goes to `build/emu-checks/report.json`. `--list` names the
+checks and `--only` picks some.
+
 The look is the Commit Collective's: white on black, Space Grotesk for text, JetBrains Mono for labels and values, and
 violet for Rephrase. The colours and type styles are in [`resources/design/tokens.json`](resources/design/tokens.json),
 which the build turns into a C++ header. Text is drawn from a glyph atlas made offline by

@@ -126,11 +126,12 @@ void FileWriter::finish(const Job& job, Result r)
     results_.push_back(std::move(r));
 }
 
-// A failed write goes again unless a newer one of that file waits
+// A failed write goes again unless a newer one of that file waits or is being written
 void FileWriter::retryFailed()
 {
     for (const auto& [path, f] : failed_)
-        if (std::none_of(jobs_.begin(), jobs_.end(), [&](const Job& j) { return j.path == path; }))
+        if (path != writing_
+            && std::none_of(jobs_.begin(), jobs_.end(), [&](const Job& j) { return j.path == path; }))
             jobs_.push_back(f.first);
 }
 
@@ -151,7 +152,7 @@ std::string FileWriter::flush()
     else
     {
         wake_.notify_one();
-        done_.wait(lock, [this] { return jobs_.empty() && ! busy_; });
+        done_.wait(lock, [this] { return jobs_.empty() && writing_.empty(); });
     }
     return failed_.empty() ? std::string {} : failed_.begin()->first + ": " + failed_.begin()->second.second;
 }
@@ -166,12 +167,12 @@ void FileWriter::run()
             return;
         Job job = std::move(jobs_.front());
         jobs_.pop_front();
-        busy_ = true;
+        writing_ = job.path;
         lock.unlock();
         Result r = perform(job);
         lock.lock();
         finish(job, std::move(r));
-        busy_ = false;
+        writing_.clear();
         if (jobs_.empty())
             done_.notify_all();
     }

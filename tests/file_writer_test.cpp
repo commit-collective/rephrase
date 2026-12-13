@@ -2,9 +2,13 @@
 #include "app/FileWriter.h"
 #include "base/os/Fpu.h"
 
+#include <chrono>
 #include <cstdio>
+#include <cstdlib>
+#include <fcntl.h>
 #include <string>
 #include <sys/stat.h>
+#include <thread>
 #include <unistd.h>
 
 // The unit's FPU switch (base/os/posix/Fpu.cpp is ARM's): nothing to switch for a file thread on the host
@@ -73,12 +77,108 @@ void failure()
     (void) ::unlink(path.c_str());
     (void) ::rmdir(folder.c_str());
 }
+// A folder of its own under /tmp: a FIFO cannot be made on every disk (not on a Windows one under WSL)
+std::string tempFolder()
+{
+    char name[] = "/tmp/file-writer-XXXXXX";
+    return ::mkdtemp(name) != nullptr ? name : "build/host-tests";
+}
+
+// Holds a write in flight: the file is a FIFO, so an edit of it waits in its read until the test gives it the text
+struct Held
+{
+    std::string path;
+    int fd = -1;
+    explicit Held(std::string p) : path(std::move(p))
+    {
+        (void) ::unlink(path.c_str());
+        CHECK(::mkfifo(path.c_str(), 0644) == 0);
+    }
+    void waitRead() { fd = ::open(path.c_str(), O_WRONLY); } // returns once the writer reads it
+    void release(const std::string& text)
+    {
+        CHECK(::write(fd, text.data(), text.size()) == static_cast<ssize_t>(text.size()));
+        ::close(fd);
+    }
+};
+
+// Calls flush on a thread of its own, long enough before the held write ends that it has queued its retries
+struct Flushing
+{
+    std::string result;
+    std::thread thread;
+    explicit Flushing(app::FileWriter& w) : thread([this, &w] { result = w.flush(); })
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
+    std::string join()
+    {
+        thread.join();
+        return result;
+    }
+};
+
+// A save that failed is not written again over a newer one of the same file that was being written as the stick
+// came back, however often it failed
+void staleRetry()
+{
+    const std::string temp = tempFolder(), folder = temp + "/later", path = folder + "/x.conf";
+    (void) ::unlink(path.c_str());
+    (void) ::rmdir(folder.c_str());
+    base::threads::ThreadMap map;
+    app::FileWriter w(map);
+    w.replace(path, "a=1\n");
+    CHECK(! w.flush().empty());
+    w.replace(path, "a=2\n");
+    CHECK(! w.flush().empty());
+    CHECK(::mkdir(folder.c_str(), 0755) == 0);
+    Held held(path);
+    w.edit(path, {{"b", "3"}});
+    held.waitRead();
+    Flushing flushing(w);
+    held.release("a=4\n");
+    CHECK(flushing.join().empty());
+    CHECK(read(path) == "a=4\nb=3\n");
+    CHECK(w.flush().empty());
+    CHECK(read(path) == "a=4\nb=3\n");
+    (void) ::unlink(path.c_str());
+    (void) ::rmdir(folder.c_str());
+    (void) ::rmdir(temp.c_str());
+}
+
+// A failed file is written again while another file is in flight
+void independentFiles()
+{
+    const std::string temp = tempFolder(), folder = temp + "/later", failing = folder + "/x.conf",
+                      held = temp + "/held.conf";
+    (void) ::unlink(failing.c_str());
+    (void) ::rmdir(folder.c_str());
+    base::threads::ThreadMap map;
+    app::FileWriter w(map);
+    w.replace(failing, "x=1\n");
+    CHECK(! w.flush().empty());
+    CHECK(::mkdir(folder.c_str(), 0755) == 0);
+    Held fifo(held);
+    w.edit(held, {{"y", "2"}});
+    fifo.waitRead();
+    Flushing flushing(w);
+    fifo.release("y=1\n");
+    CHECK(flushing.join().empty());
+    CHECK(read(failing) == "x=1\n");
+    CHECK(read(held) == "y=2\n");
+    (void) ::unlink(failing.c_str());
+    (void) ::unlink(held.c_str());
+    (void) ::rmdir(folder.c_str());
+    (void) ::rmdir(temp.c_str());
+}
 } // namespace
 
 int main()
 {
     writes();
     failure();
+    staleRetry();
+    independentFiles();
     if (failures == 0)
         std::printf("file writer: all passed\n");
     return failures == 0 ? 0 : 1;

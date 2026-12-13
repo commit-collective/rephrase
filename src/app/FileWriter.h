@@ -63,7 +63,8 @@ private:
     std::deque<Job> jobs_;
     std::deque<Result> results_;
     std::map<std::string, std::pair<Job, std::string>> failed_; // by path: the last write that failed and why
-    bool busy_ = false, stop_ = false;
+    std::string writing_; // the file the thread writes now, empty when none
+    bool stop_ = false;
     base::os::Thread thread_;
     bool threaded_ = false; // false when no thread could start: jobs are written at once
 };

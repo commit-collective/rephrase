@@ -51,6 +51,8 @@ public:
     // One datagram into `buffer`: its size, or -1 when none is waiting.
     int receive(std::span<std::uint8_t> buffer, Ipv4& from, std::uint16_t& fromPort) noexcept;
     bool send(std::span<const std::uint8_t> data, Ipv4 to, std::uint16_t port) noexcept;
+    // Waits up to `timeoutMs` for a datagram. True when one is waiting.
+    bool waitReadable(int timeoutMs) noexcept;
     // Sends and receives only through the interface `name` (SO_BINDTODEVICE, needs root), as a DHCP client must
     // before it has an address.
     bool bindToDevice(const std::string& name) noexcept;

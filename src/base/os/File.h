@@ -25,6 +25,12 @@ Result<void> replaceFile(const std::string& from, const std::string& to);
 Result<std::uint64_t> freeBytes(const std::string& path);
 // Flushes a stdio stream and makes its data durable (the log file).
 bool syncStdioFile(std::FILE* f) noexcept;
+// Flushes a stdio stream and makes its data and size durable, before a rename over the old file.
+bool syncStdioFileFully(std::FILE* f) noexcept;
+// Writes every file system's pending data to its device (a stick that may be pulled).
+void syncAllFileSystems() noexcept;
+// The names in a folder, without "." and "..". Empty when it does not open.
+std::vector<std::string> folderEntries(const std::string& path);
 // The file-system type holding `path` ("vfat", "ext4", "tmpfs", …), from the mount table.
 std::string fileSystemType(const std::string& path);
 

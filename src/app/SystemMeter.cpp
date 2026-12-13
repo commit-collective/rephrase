@@ -1,10 +1,11 @@
 #include "app/SystemMeter.h"
 
+#include "base/os/File.h"
+#include "base/os/Process.h"
+
 #include <algorithm>
 #include <charconv>
 #include <cstdio>
-#include <dirent.h>
-#include <unistd.h>
 
 namespace app
 {
@@ -192,24 +193,20 @@ std::vector<ThreadUse> threadUse(const std::vector<ThreadTimes>& before, const s
 std::vector<ThreadUse> ThreadMeter::read(double nowMs)
 {
     std::vector<ThreadTimes> now;
-    if (DIR* d = ::opendir("/proc/self/task"))
+    for (const std::string& task : base::os::folderEntries("/proc/self/task"))
     {
-        while (const dirent* e = ::readdir(d))
-        {
-            if (e->d_name[0] < '0' || e->d_name[0] > '9')
-                continue;
-            char path[300];
-            std::snprintf(path, sizeof path, "/proc/self/task/%s/stat", e->d_name);
-            std::string_view text;
-            if (readFile(path, buffer_, text))
-                if (auto t = parseThreadStat(text))
-                    now.push_back(std::move(*t));
-        }
-        ::closedir(d);
+        if (task[0] < '0' || task[0] > '9')
+            continue;
+        char path[300];
+        std::snprintf(path, sizeof path, "/proc/self/task/%s/stat", task.c_str());
+        std::string_view text;
+        if (readFile(path, buffer_, text))
+            if (auto t = parseThreadStat(text))
+                now.push_back(std::move(*t));
     }
     std::vector<ThreadUse> use;
     if (lastMs_ >= 0)
-        use = threadUse(last_, now, (nowMs - lastMs_) / 1000.0 * static_cast<double>(::sysconf(_SC_CLK_TCK)));
+        use = threadUse(last_, now, (nowMs - lastMs_) / 1000.0 * static_cast<double>(base::os::cpuTicksPerSecond()));
     last_ = std::move(now);
     lastMs_ = nowMs;
     return use;

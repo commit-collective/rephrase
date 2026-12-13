@@ -7,6 +7,7 @@
 #include <fcntl.h>
 #include <net/if.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -142,6 +143,12 @@ Result<UdpSocket> UdpSocket::open(Ipv4 address, std::uint16_t port, bool shared,
         return Result<UdpSocket>::failure("Cannot listen on the network",
                                           address.text() + ":" + std::to_string(port) + ": " + std::strerror(errno));
     return s;
+}
+
+bool UdpSocket::waitReadable(int timeoutMs) noexcept
+{
+    pollfd fd{handle_, POLLIN, 0};
+    return ::poll(&fd, 1, timeoutMs) > 0 && (fd.revents & POLLIN) != 0;
 }
 
 int UdpSocket::receive(std::span<std::uint8_t> buffer, Ipv4& from, std::uint16_t& fromPort) noexcept

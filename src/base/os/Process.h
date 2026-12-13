@@ -40,6 +40,8 @@ private:
 
 std::string executablePath(); // absolute path of the running program
 std::int64_t processId() noexcept;
+// The clock ticks in a second, the unit of the CPU times the kernel reports for a thread.
+long cpuTicksPerSecond() noexcept;
 std::optional<std::string> environment(const char* name);
 // Every environment variable whose name starts with `prefix`, as (name, value) pairs in the environment's order.
 std::vector<std::pair<std::string, std::string>> environmentWithPrefix(std::string_view prefix);

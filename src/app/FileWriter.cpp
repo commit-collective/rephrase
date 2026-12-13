@@ -1,13 +1,13 @@
 #include "app/FileWriter.h"
 
 #include "app/SettingsList.h"
+#include "base/os/File.h"
 #include "base/threads/Spawn.h"
 
 #include <algorithm>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
-#include <unistd.h>
 
 namespace app
 {
@@ -38,13 +38,12 @@ FileWriter::Result writeWhole(const std::string& path, const std::string& text)
     bool ok = f != nullptr && std::fwrite(text.data(), 1, text.size(), f) == text.size();
     if (f != nullptr)
     {
-        ok = std::fflush(f) == 0 && ok;
-        ok = ::fsync(fileno(f)) == 0 && ok;
+        ok = base::os::syncStdioFileFully(f) && ok;
         ok = std::fclose(f) == 0 && ok;
     }
     if (ok && std::rename(temp.c_str(), path.c_str()) == 0)
     {
-        ::sync();
+        base::os::syncAllFileSystems();
         return r;
     }
     r.ok = false;

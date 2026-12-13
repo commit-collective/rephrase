@@ -135,6 +135,11 @@ std::int64_t processId() noexcept
     return ::getpid();
 }
 
+long cpuTicksPerSecond() noexcept
+{
+    return ::sysconf(_SC_CLK_TCK);
+}
+
 std::optional<std::string> environment(const char* name)
 {
     const char* v = std::getenv(name);

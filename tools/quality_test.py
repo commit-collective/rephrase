@@ -98,7 +98,7 @@ class Includes(unittest.TestCase):
         self.assertTrue(self.problems("src/engine/Engine.cpp", '"sys/mman.h"'))
         self.assertEqual(self.problems("src/base/os/linux/File.cpp", "<unistd.h>"), [])
         self.assertEqual(self.problems("src/platform/imx6/io/PanelLink.cpp", "<sys/ioctl.h>"), [])
-        self.assertEqual(self.problems("src/app/FileWriter.cpp", "<unistd.h>"), [])
+        self.assertTrue(self.problems("src/app/FileWriter.cpp", "<unistd.h>"))
 
 
 if __name__ == "__main__":

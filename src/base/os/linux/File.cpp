@@ -3,6 +3,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <dirent.h>
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -148,6 +149,29 @@ Result<std::uint64_t> freeBytes(const std::string& path)
 bool syncStdioFile(std::FILE* f) noexcept
 {
     return f != nullptr && std::fflush(f) == 0 && ::fdatasync(::fileno(f)) == 0;
+}
+
+bool syncStdioFileFully(std::FILE* f) noexcept
+{
+    return f != nullptr && std::fflush(f) == 0 && ::fsync(::fileno(f)) == 0;
+}
+
+void syncAllFileSystems() noexcept
+{
+    ::sync();
+}
+
+std::vector<std::string> folderEntries(const std::string& path)
+{
+    std::vector<std::string> names;
+    if (DIR* d = ::opendir(path.c_str()))
+    {
+        while (const dirent* e = ::readdir(d))
+            if (std::strcmp(e->d_name, ".") != 0 && std::strcmp(e->d_name, "..") != 0)
+                names.emplace_back(e->d_name);
+        ::closedir(d);
+    }
+    return names;
 }
 
 std::string fileSystemType(const std::string& path)

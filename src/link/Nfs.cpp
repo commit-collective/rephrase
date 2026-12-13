@@ -4,7 +4,6 @@
 #include <chrono>
 #include <cstdio>
 #include <map>
-#include <poll.h>
 #include <random>
 
 namespace prolink
@@ -114,8 +113,7 @@ base::Result<std::vector<NfsClient::Bytes>> NfsClient::calls(std::uint16_t port,
             }
             soonest = std::min(soonest, w.due);
         }
-        pollfd fd{socket_.nativeHandle(), POLLIN, 0};
-        (void)::poll(&fd, 1, std::max(1, static_cast<int>(std::min(soonest - now, 100.0))));
+        (void)socket_.waitReadable(std::max(1, static_cast<int>(std::min(soonest - now, 100.0))));
         base::os::Ipv4 from;
         std::uint16_t fromPort = 0;
         // A few at a time: a flood of datagrams does not keep it from its deadlines and from being cancelled.

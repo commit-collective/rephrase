@@ -53,13 +53,6 @@ FORBIDDEN = [
 OS_HEADER = re.compile(r"^(?:(?:unistd|fcntl|dlfcn|pthread|poll|termios|sched|signal|dirent|ifaddrs|netdb)\.h"
                        r"|(?:sys|alsa|linux|arpa|netinet|net|sound)/)")
 OS_LAYERS = ("src/base/os/", "src/platform/")
-# OS headers outside the OS layer that are still to move behind base/os: (file, header)
-OS_KNOWN = {
-    ("src/app/FileWriter.cpp", "unistd.h"),
-    ("src/app/SystemMeter.cpp", "dirent.h"),
-    ("src/app/SystemMeter.cpp", "unistd.h"),
-    ("src/link/Nfs.cpp", "poll.h"),
-}
 INCLUDE = re.compile(r'^\s*#\s*include\s*(["<])([^">]+)[">]', re.MULTILINE)
 
 
@@ -180,7 +173,7 @@ def include_problems(path: str, text: str) -> list[str]:
         for who, forbidden, why in FORBIDDEN:
             if module == who and header == forbidden:
                 problems.append(f"{path}:{line}: {header}, {why}")
-        if OS_HEADER.match(header) and not path.startswith(OS_LAYERS) and (path, header) not in OS_KNOWN:
+        if OS_HEADER.match(header) and not path.startswith(OS_LAYERS):
             problems.append(f"{path}:{line}: {header} belongs behind base/os or in the platform")
     return problems
 

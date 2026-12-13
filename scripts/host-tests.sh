@@ -15,12 +15,13 @@ ${CXX:-c++} $flags -DAPP_RT_CHECKS=1 tests/engine_test.cpp src/engine/Engine.cpp
     src/engine/Scheduler.cpp src/engine/Takes.cpp src/base/rt/RealtimeContract.cpp src/base/os/posix/Memory.cpp \
     src/base/os/posix/Time.cpp -o "$out/engine_test"
 ${CXX:-c++} $flags tests/scheduler_test.cpp src/engine/BeatGrid.cpp src/engine/Scheduler.cpp -o "$out/scheduler_test"
-${CXX:-c++} $flags tests/system_meter_test.cpp src/app/SystemMeter.cpp -o "$out/system_meter_test"
+${CXX:-c++} $flags tests/system_meter_test.cpp src/app/SystemMeter.cpp src/base/os/linux/File.cpp \
+    src/base/os/posix/Process.cpp src/base/os/posix/Time.cpp -o "$out/system_meter_test"
 ${CXX:-c++} $flags tests/net_test.cpp src/link/NetSetup.cpp -o "$out/net_test"
 ${CXX:-c++} $flags tests/midi_map_test.cpp src/midi/MidiMap.cpp -o "$out/midi_map_test"
 ${CXX:-c++} $flags tests/file_writer_test.cpp src/app/FileWriter.cpp src/app/SettingsList.cpp src/app/TakeName.cpp \
     src/base/threads/Spawn.cpp src/base/threads/ThreadMap.cpp src/base/os/linux/Thread.cpp \
-    src/base/os/posix/Memory.cpp -o "$out/file_writer_test"
+    src/base/os/posix/Memory.cpp src/base/os/linux/File.cpp -o "$out/file_writer_test"
 ${CXX:-c++} $flags tests/home_commands_test.cpp -o "$out/home_commands_test"
 ${CXX:-c++} $flags tests/delete_holds_test.cpp -o "$out/delete_holds_test"
 ${CXX:-c++} $flags tests/timeline_test.cpp src/app/Timeline.cpp src/link/Analysis.cpp -o "$out/timeline_test"

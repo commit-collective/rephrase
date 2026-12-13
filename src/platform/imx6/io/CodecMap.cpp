@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <cstring>
 
 namespace platform::imx6::io
@@ -85,7 +86,7 @@ void unpackS24(const std::int32_t* in, int frames, float* l, float* r) noexcept
 unsigned hpCutoffDacCode(int value1023) noexcept
 {
     const double x = static_cast<double>(std::clamp(value1023, 0, 1023)) / 1023.0;
-    const auto code = static_cast<int>(kDacMin + (kDacMax - kDacMin) * x * x * x + 0.5);
+    const auto code = static_cast<int>(std::lround(kDacMin + (kDacMax - kDacMin) * x * x * x));
     return static_cast<unsigned>(std::clamp(code, kDacMin, kDacMax));
 }
 } // namespace platform::imx6::io

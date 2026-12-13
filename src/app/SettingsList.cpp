@@ -217,8 +217,9 @@ std::string settingsHelp()
                 values += (values.empty() ? "" : "|") + c;
         std::string fallback = d.fallback;
         for (const auto& [unit, value] : d.unitFallbacks)
-            fallback += ", " + value + " on " + unit;
-        out += "  " + std::string(d.key) + "=" + values + "\n      " + d.description + " (default " + fallback + ")\n";
+            fallback.append(", ").append(value).append(" on ").append(unit);
+        out.append("  ").append(d.key).append("=").append(values).append("\n      ");
+        out.append(d.description).append(" (default ").append(fallback).append(")\n");
     }
     return out;
 }

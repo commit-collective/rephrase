@@ -23,6 +23,7 @@ Result<Child> Child::spawn(const std::string& exe, const std::vector<std::string
     owned.push_back(exe);
     owned.insert(owned.end(), args.begin(), args.end());
     std::vector<char*> argv;
+    argv.reserve(owned.size() + 1);
     for (auto& a : owned)
         argv.push_back(a.data());
     argv.push_back(nullptr);

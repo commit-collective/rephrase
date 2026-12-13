@@ -501,7 +501,8 @@ int run(hal::PlatformSettings settings)
         }
         base::Log::instance().drainRealtime();
 
-        if (++frames == 1 || frames == 60)
+        ++frames;
+        if (frames == 1 || frames == 60)
         {
             const auto st = audio ? audio->stats() : hal::AudioStats{};
             APP_LOG_INFO("app", "FRAME %ld ok (%.0f ms after start); audio periods=%llu xruns=%llu errors=%llu", frames,

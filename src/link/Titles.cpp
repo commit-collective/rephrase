@@ -260,7 +260,7 @@ void Titles::readWave(base::os::Ipv4 own, int i, const TrackKey& key)
     bool read = false;
     for (const char* ext : {".DAT", ".EXT"})
     {
-        if (! named || cancel_)
+        if (! named || ! track || cancel_)
             break;
         path.replace(path.size() - 4, 4, ext);
         auto file = nfs.open(key.slot, path);

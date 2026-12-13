@@ -104,7 +104,7 @@ void logHits(int slot, const float* frames, std::uint32_t n, int beats, double r
 }
 } // namespace
 
-Home::Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults) : engine_(engine), link_(link)
+Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defaults) : engine_(engine), link_(link)
 {
     takeName_ = defaults.takeName;
     view_.name = APP_DISPLAY_NAME;

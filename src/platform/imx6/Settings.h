@@ -11,7 +11,9 @@ namespace platform::imx6
 inline std::string setting(const hal::PlatformSettings& s, const std::string& key, std::string fallback = {})
 {
     const auto it = s.find(key);
-    return it == s.end() ? std::move(fallback) : it->second;
+    if (it == s.end())
+        return fallback;
+    return it->second;
 }
 
 inline int settingInt(const hal::PlatformSettings& s, const std::string& key, int fallback)

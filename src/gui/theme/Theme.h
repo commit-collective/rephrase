@@ -7,6 +7,7 @@
 #include "gui/render/DrawList.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 
 namespace gui::theme
@@ -29,7 +30,8 @@ inline const tk::TextStyle& textStyle(TextStyleId id) noexcept
 // A colour with its alpha multiplied by `opacity` (0..1).
 inline std::uint32_t withOpacity(std::uint32_t argb, float opacity) noexcept
 {
-    const auto a = static_cast<std::uint32_t>(static_cast<float>(argb >> 24) * std::clamp(opacity, 0.0f, 1.0f) + 0.5f);
+    const auto a =
+        static_cast<std::uint32_t>(std::lround(static_cast<float>(argb >> 24) * std::clamp(opacity, 0.0f, 1.0f)));
     return (a << 24) | (argb & 0x00FFFFFFu);
 }
 

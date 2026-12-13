@@ -90,7 +90,7 @@ class Home
 {
 public:
     // `link` is null when the app is not on Pro DJ Link.
-    Home(engine::Engine& engine, prolink::Link* link, HomeSettings defaults);
+    Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defaults);
 
     void control(const hal::ControlEvent& e, double nowMs);
     void frame(double nowMs); // once per frame: reads the engine and the link into the view, sends the deck's beats

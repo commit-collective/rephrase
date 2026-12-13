@@ -46,7 +46,7 @@ std::uint32_t Engine::takeCapacity() const noexcept
 void Engine::prepare(const hal::AudioFormat& format)
 {
     sampleRate_ = format.rate > 0 ? format.rate : 44100.0;
-    waveFrames_ = std::max(1, static_cast<int>(sampleRate_ / kWaveColumnsPerSecond + 0.5));
+    waveFrames_ = std::max(1, static_cast<int>(std::lround(sampleRate_ / kWaveColumnsPerSecond)));
     waveFilled_ = 0;
     column_ = {};
     mainFilled_ = 0;

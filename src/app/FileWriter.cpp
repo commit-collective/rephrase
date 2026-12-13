@@ -132,9 +132,12 @@ void FileWriter::finish(const Job& job, Result r)
 // A failed write goes again unless a newer one of that file waits or is being written
 void FileWriter::retryFailed()
 {
-    for (const auto& [path, f] : failed_)
+    for (const auto& entry : failed_)
+    {
+        const std::string& path = entry.first;
         if (path != writing_ && std::none_of(jobs_.begin(), jobs_.end(), [&](const Job& j) { return j.path == path; }))
-            jobs_.push_back(f.first);
+            jobs_.push_back(entry.second.first);
+    }
 }
 
 std::string FileWriter::flush()

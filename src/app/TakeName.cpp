@@ -16,23 +16,27 @@ std::string takeName(std::string_view pattern, const TakeFields& f)
             i += name.size();
             return true;
         };
-        if (pattern[i] != '{')
-            out += pattern[i++];
-        else if (field("{title}"))
-            out += f.title.empty() ? std::string_view{"take"} : f.title;
-        else if (field("{bpm}"))
-            out += std::to_string(std::lround(f.bpm));
-        else if (field("{len}"))
-            out += std::to_string(f.beats) + "beat";
-        else if (field("{n}"))
-            out += std::to_string(f.n);
-        else if (field("{deck}"))
-            out += std::to_string(f.deck);
-        else if (field("{id}"))
-            out += std::to_string(f.id);
-        else if (field("{drive}"))
-            out += std::to_string(f.drive);
-        else
+        const auto put = [&]
+        {
+            if (field("{title}"))
+                out += f.title.empty() ? std::string_view{"take"} : f.title;
+            else if (field("{bpm}"))
+                out += std::to_string(std::lround(f.bpm));
+            else if (field("{len}"))
+                out += std::to_string(f.beats) + "beat";
+            else if (field("{n}"))
+                out += std::to_string(f.n);
+            else if (field("{deck}"))
+                out += std::to_string(f.deck);
+            else if (field("{id}"))
+                out += std::to_string(f.id);
+            else if (field("{drive}"))
+                out += std::to_string(f.drive);
+            else
+                return false;
+            return true;
+        };
+        if (pattern[i] != '{' || ! put())
             out += pattern[i++];
     }
     for (char& c : out)

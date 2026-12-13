@@ -66,6 +66,7 @@ private:
 inline std::vector<hal::ChannelInfo> numberedChannels(const char* prefix, int count)
 {
     std::vector<hal::ChannelInfo> out;
+    out.reserve(static_cast<std::size_t>(std::max(count, 0)));
     for (int i = 0; i < count; ++i)
         out.push_back({std::string(prefix) + " " + std::to_string(i + 1)});
     return out;

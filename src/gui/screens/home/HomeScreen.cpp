@@ -568,9 +568,12 @@ void beatGrid(DrawList& dl, const tk::Palette& p, const TimelineView& t, const A
 {
     const float right = r.x + r.w;
     scale = std::clamp(scale, 0.25f, 4.0f);
-    float bar = -phase - 4.0f * std::ceil((t.backBeats / scale - phase) / 4.0f);
-    for (; bar <= t.aheadBeats / scale; bar += 4)
+    const float first = -phase - 4.0f * std::ceil((t.backBeats / scale - phase) / 4.0f);
+    for (int n = 0;; ++n)
     {
+        const float bar = first + 4.0f * static_cast<float>(n);
+        if (bar > t.aheadBeats / scale)
+            break;
         const bool lighter = ((barNow + std::lround((bar + phase) / 4.0f)) & 1) != 0;
         const float x0 = std::max(a.x(bar * scale), r.x), x1 = std::min(a.x((bar + 4) * scale), right);
         if (lighter && x1 > x0)
@@ -680,8 +683,9 @@ void takeWave(DrawList& dl, const TakeCell& cell, const RectF& r, float roundFro
 {
     const float round = std::max(pixelsPerRound, 1.0f);
     const float share = roundShare(cell);
-    for (float x = r.x; x < r.x + r.w; x += 1)
+    for (int i = 0; static_cast<float>(i) < r.w; ++i)
     {
+        const float x = r.x + static_cast<float>(i);
         // POSITION moves the audio inside the round: what plays here is that much earlier in the take
         const float at = wrapShare(cell.roundStart +
                                    wrapShare(wrapShare((x - roundFrom) / round) - cell.positionShare / share) * share);
@@ -696,8 +700,9 @@ void takeWave(DrawList& dl, const TakeCell& cell, const RectF& r, float roundFro
 void wholeWave(DrawList& dl, const TakeCell& cell, const RectF& r, std::uint32_t colour, std::uint32_t dim)
 {
     const float share = roundShare(cell);
-    for (float x = r.x; x < r.x + r.w; x += 1)
+    for (int i = 0; static_cast<float>(i) < r.w; ++i)
     {
+        const float x = r.x + static_cast<float>(i);
         const float at = (x - r.x) / std::max(r.w, 1.0f);
         const float into = wrapShare(at - cell.roundStart);
         const bool plays = into < share;

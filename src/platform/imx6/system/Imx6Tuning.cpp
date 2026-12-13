@@ -114,8 +114,9 @@ int Imx6Tuning::pinInputDriverThreads(std::uint64_t cores) noexcept
             }
         }
     }
-    catch (...) // a vanishing /proc entry; the pinning is best effort
+    catch (...) // a /proc entry went away. The pinning is best effort.
     {
+        APP_LOG_DEBUG("tuning", "driver threads changed while pinning, %d pinned", moved);
     }
     return moved;
 }

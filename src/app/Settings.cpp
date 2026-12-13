@@ -91,7 +91,9 @@ base::Result<void> mergeConfigFile(const std::string& path, hal::PlatformSetting
 std::string get(const hal::PlatformSettings& s, const std::string& key, std::string fallback)
 {
     const auto it = s.find(key);
-    return it == s.end() ? std::move(fallback) : it->second;
+    if (it == s.end())
+        return fallback;
+    return it->second;
 }
 
 double getNumber(const hal::PlatformSettings& s, const std::string& key, double fallback)

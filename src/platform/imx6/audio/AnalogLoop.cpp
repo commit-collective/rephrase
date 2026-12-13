@@ -24,7 +24,9 @@ bool Imx6AnalogLoop::writeLine(int line, unsigned char level, const char* what) 
 {
     if (gpioFailed_)
         return false;
-    if (gpioFd_ < 0 && (gpioFd_ = ::open(gpioPath_.c_str(), O_WRONLY | O_CLOEXEC)) < 0)
+    if (gpioFd_ < 0)
+        gpioFd_ = ::open(gpioPath_.c_str(), O_WRONLY | O_CLOEXEC);
+    if (gpioFd_ < 0)
     {
         gpioFailed_ = true;
         APP_LOG_WARN("afs", "%s: cannot open %s: %s", what, gpioPath_.c_str(), std::strerror(errno));
@@ -62,7 +64,9 @@ void Imx6AnalogLoop::setHighpassCv(std::uint16_t value)
     const unsigned code = value > 1023 ? std::min<unsigned>(value, io::kDacMax) : io::hpCutoffDacCode(value);
     if (lastCode_ == static_cast<int>(code))
         return;
-    if (dacFd_ < 0 && (dacFd_ = ::open(dacPath_.c_str(), O_WRONLY | O_CLOEXEC)) < 0)
+    if (dacFd_ < 0)
+        dacFd_ = ::open(dacPath_.c_str(), O_WRONLY | O_CLOEXEC);
+    if (dacFd_ < 0)
     {
         dacFailed_ = true;
         APP_LOG_WARN("afs", "hp cutoff: cannot open %s: %s", dacPath_.c_str(), std::strerror(errno));

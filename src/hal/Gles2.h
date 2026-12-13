@@ -72,6 +72,7 @@ namespace hal
     X(viewport, "glViewport", void, (int x, int y, int width, int height))
 // clang-format on
 
+// NOLINTBEGIN(bugprone-macro-parentheses): the arguments are types and parameter lists
 struct Gles2Api
 {
 #define APP_HAL_GLES2_MEMBER(member, name, ret, params) ret(*member) params = nullptr;
@@ -88,6 +89,7 @@ struct Gles2Api
         return ok;
     }
 };
+// NOLINTEND(bugprone-macro-parentheses)
 
 // The GLES2 enum values the GUI uses (the ABI's numbers, so no GL header is needed above the platform).
 namespace gl

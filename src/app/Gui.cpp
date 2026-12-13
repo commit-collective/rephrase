@@ -4,6 +4,7 @@
 #include "gui/render/GlesRenderer.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <vector>
 
@@ -37,7 +38,8 @@ public:
         const std::uint32_t bg = px_.empty() ? 0u : px_[0]; // the canvas background fills the letterbox
         for (int y = 0; y < H; ++y)
         {
-            auto* row = static_cast<std::uint32_t*>(static_cast<void*>(
+            // The rows start on 32-bit boundaries. Through void* to keep -Wcast-align quiet.
+            auto* row = static_cast<std::uint32_t*>(static_cast<void*>( // NOLINT(bugprone-casting-through-void)
                 static_cast<std::uint8_t*>(fb->pixels) + static_cast<std::ptrdiff_t>(y) * fb->strideBytes));
             const int sy = y - oy;
             if (sy < 0 || sy >= h_)
@@ -85,7 +87,8 @@ bool Gui::open(hal::RenderSurface& surface, std::string& error)
         renderer_ = gui::makeGlesRenderer(surface, atlas_, error);
         return renderer_ != nullptr;
     }
-    const int w = static_cast<int>(800 * kAtlasScale + 0.5f), h = static_cast<int>(480 * kAtlasScale + 0.5f);
+    const int w = static_cast<int>(std::lround(800 * kAtlasScale)),
+              h = static_cast<int>(std::lround(480 * kAtlasScale));
     auto presenter = std::make_unique<Presenter>(surface, w, h);
     presenter_ = presenter.get();
     renderer_ = gui::makeCpuRenderer(gui::makeSoftRasterizer(atlas_), std::move(presenter), &atlas_);

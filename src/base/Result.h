@@ -26,9 +26,11 @@ public:
 
     bool ok() const noexcept { return value_.has_value(); }
     explicit operator bool() const noexcept { return ok(); }
+    // NOLINTBEGIN(bugprone-unchecked-optional-access): callers check ok() first
     T& value() & { return *value_; }
     const T& value() const& { return *value_; }
     T&& value() && { return std::move(*value_); }
+    // NOLINTEND(bugprone-unchecked-optional-access)
     T* operator->() { return &*value_; }
     const T* operator->() const { return &*value_; }
     const Error& error() const noexcept { return error_; }

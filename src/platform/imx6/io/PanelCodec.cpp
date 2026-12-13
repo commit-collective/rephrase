@@ -265,9 +265,12 @@ bool TxFrame::setLamp(Control c, hal::Rgb rgb, std::uint8_t level) noexcept
 {
     const auto ci = static_cast<std::size_t>(c);
     const auto& index = djs_ ? djs1000::kLampIndex : kLampIndex;
-    if (ci >= hal::kControlCount || index[ci] < 0)
+    if (ci >= hal::kControlCount)
         return false;
-    const auto& role = (djs_ ? djs1000::kLamps.data() : kLamps.data())[static_cast<std::size_t>(index[ci])];
+    if (index[ci] < 0)
+        return false;
+    const auto lamp = static_cast<unsigned char>(index[ci]);
+    const auto& role = (djs_ ? djs1000::kLamps.data() : kLamps.data())[static_cast<std::size_t>(lamp)];
     if (role.rgb)
     {
         // colour × level, scaled to the panel's full scale (0x4a): integer, rounded; a lit channel stays lit.

@@ -102,7 +102,9 @@ private:
         const float alpha = static_cast<float>(argb >> 24) * (1.0f / 255.0f);
         auto put = [&](int x, float coverage)
         {
-            const auto a = static_cast<std::uint32_t>(coverage * alpha * 256.0f + 0.5f);
+            // A plain cast per pixel, cheaper than lround. The value is never negative.
+            const auto a =
+                static_cast<std::uint32_t>(coverage * alpha * 256.0f + 0.5f); // NOLINT(bugprone-incorrect-roundings)
             if (a >= 256)
                 row[x] = rgb;
             else if (a > 0)
@@ -116,7 +118,7 @@ private:
         }
         put(il, (static_cast<float>(il + 1) - xl) * cy);
         put(ir, (xr - static_cast<float>(ir)) * cy);
-        const auto a = static_cast<std::uint32_t>(cy * alpha * 256.0f + 0.5f);
+        const auto a = static_cast<std::uint32_t>(cy * alpha * 256.0f + 0.5f); // NOLINT(bugprone-incorrect-roundings)
         if (a >= 256)
             std::fill(row + il + 1, row + ir, rgb);
         else if (a > 0 && ir > il + 1)

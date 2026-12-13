@@ -23,8 +23,8 @@ struct Driver
     std::mutex lock;
     std::string flavour;
     std::vector<base::os::DynLib> libraries;
-    void* egl = nullptr;
-    void* gles = nullptr;
+    base::os::DynLib* egl = nullptr;
+    base::os::DynLib* gles = nullptr;
 };
 Driver& driver()
 {
@@ -64,23 +64,11 @@ base::Result<void> loadDriver(const GlDriver& want)
     return {};
 }
 
-namespace
-{
-const base::os::DynLib& eglLib()
-{
-    return *static_cast<base::os::DynLib*>(driver().egl);
-}
-const base::os::DynLib& glesLib()
-{
-    return *static_cast<base::os::DynLib*>(driver().gles);
-}
-} // namespace
-
 void* eglSymbol(const char* name) noexcept
 {
     auto& d = driver();
     std::lock_guard g(d.lock);
-    return d.egl != nullptr ? static_cast<base::os::DynLib*>(d.egl)->symbol(name) : nullptr;
+    return d.egl != nullptr ? d.egl->symbol(name) : nullptr;
 }
 
 namespace
@@ -113,6 +101,7 @@ struct Egl
     X(getError, eglGetError, EGLint, ())                                                                               \
     X(queryString, eglQueryString, const char*, (EGLDisplay, EGLint))                                                  \
     X(getProcAddress, eglGetProcAddress, void*, (const char*))
+// NOLINTBEGIN(bugprone-macro-parentheses): the arguments are types and parameter lists
 #define APP_EGL_MEMBER(member, name, ret, params) ret(*member) params = nullptr;
     APP_EGL(APP_EGL_MEMBER)
 #undef APP_EGL_MEMBER
@@ -125,6 +114,7 @@ struct Egl
     ok = ok && member != nullptr;
         APP_EGL(APP_EGL_LOAD)
 #undef APP_EGL_LOAD
+        // NOLINTEND(bugprone-macro-parentheses)
         return ok;
     }
 };
@@ -156,7 +146,11 @@ public:
     base::Result<void> init()
     {
         using R = base::Result<void>;
-        if (! egl_.load(eglLib()))
+        const base::os::DynLib* eglLib = driver().egl;
+        const base::os::DynLib* glesLib = driver().gles;
+        if (eglLib == nullptr || glesLib == nullptr)
+            return R::failure("The graphics driver is not loaded", "");
+        if (! egl_.load(*eglLib))
             return R::failure("The graphics driver lacks EGL entry points", driver().flavour);
         display_ = egl_.getDisplay(nativeCast<EGLNativeDisplayType>(target_.nativeDisplay));
         EGLint major = 0, minor = 0;
@@ -193,13 +187,15 @@ public:
         egl_.swapInterval(display_, 1); // vsync: eglSwapBuffers paces the UI loop at 60 Hz
         APP_LOG_INFO("display", "GLES2 context current");
 
-        const auto& gles = glesLib();
+        const auto& gles = *glesLib;
+// NOLINTBEGIN(bugprone-macro-parentheses): the arguments are types and parameter lists
 #define APP_GLES_LOAD(member, name, ret, params)                                                                       \
     api_.member = gles.function<ret(*) params>(name);                                                                  \
     if (api_.member == nullptr)                                                                                        \
         api_.member = reinterpret_cast<ret(*) params>(egl_.getProcAddress(name));
         APP_HAL_GLES2(APP_GLES_LOAD)
 #undef APP_GLES_LOAD
+        // NOLINTEND(bugprone-macro-parentheses)
         if (! api_.complete())
             return R::failure("The graphics driver lacks GLES2 entry points", driver().flavour);
         return {};

@@ -37,6 +37,7 @@
 #include "app/HomeCommands.h"
 #include "app/PadPage.h"
 #include "app/Params.h"
+#include "app/TakeBuffers.h"
 #include "app/TakeNotice.h"
 #include "app/Timeline.h"
 #include "engine/Takes.h"
@@ -143,10 +144,10 @@ private:
     void readTitle();
     void setLayout(int index);
     void setSampling(bool on);
-    void overview(int slot, std::uint32_t frames);
+    void overview(int slot, const float* frames, std::uint32_t n);
     void event(const engine::TakeEvent& e);
-    float* buffer(int slot);
-    float* spare(int slot);
+    // A playing take the pad's knobs, overview and cut marks are not for yet: a new take in its place resets them
+    void adopt(int slot, const engine::TakeInfo& take);
 
     engine::Engine& engine_;
     prolink::Link* link_;
@@ -208,9 +209,8 @@ private:
         bool once = false;
     };
     Sent sentInput_, sentMaster_;
-    std::array<std::vector<float>, 16> buffers_; // a take's frames, made the first time its pad is used
-    std::array<std::vector<float>, 16> spares_;  // a new take of a playing pad, made the first time it is cut again
-    std::array<bool, 16> again_ {};              // a new take of the pad records in its spare
+    TakeBuffers frames_;                         // the takes' frames
+    std::array<std::uint32_t, 16> seen_ {};      // the playing take the pad's knobs are for, 0 for the next one
     bool phonesPage_ = false; // MUTE: the pads put takes in and out of the headphones
     BrowseCursor browse_; // the browse knob's cursor
     int zoom_ = 0;        // SHIFT + browse: the timeline's span, zoomedBars()

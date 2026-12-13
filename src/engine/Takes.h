@@ -93,6 +93,10 @@ struct TakeInfo
     float tempoScale = 1; // playing: 2 counted at double its tempo, 0.5 at half (TEMPO MATCH HALF/DOUBLE), else 1
     float positionShare = 0; // playing: POSITION as a share of the whole take, later when positive
     float waitBeats = 0;  // armed: beats until it starts
+    // The frames the pad's takes use: its own take's, and its new take's or its old one's as it fades out. nullptr
+    // for none. The UI cuts a new take into neither, and reads a playing take's frames from `buffer`.
+    const float* buffer = nullptr;
+    const float* nextBuffer = nullptr;
 };
 
 struct TakeEvent
@@ -246,6 +250,8 @@ private:
     };
 
     static std::size_t index(int slot) noexcept { return static_cast<std::size_t>(slot) % kTakes; }
+    // One of the pad's takes plays, fades out from or records into `buffer`: no new take is cut into it
+    bool inUse(int slot, const float* buffer) const noexcept;
     void push(TakeEvent::Kind kind, int slot, double value = 0) noexcept;
     int fittingBeats(const Take& t) const noexcept;
     void begin(Take& t, int slot, const Beat& start, std::int64_t startFrame, int beats) noexcept;

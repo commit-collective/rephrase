@@ -1,5 +1,6 @@
 // Host tests of the takes (scripts/host-tests.sh): the capture ring, the boundary maths, a take's length, arming,
 // cancelling, the loop and its realignment, all on a click track made here.
+#include "app/TakeBuffers.h"
 #include "engine/BeatGrid.h"
 #include "engine/CaptureRing.h"
 #include "engine/Takes.h"
@@ -1121,6 +1122,50 @@ void masterGoesAway(int offset)
     CHECK(b.bank.info(0).startWait && ! b.bank.info(0).onMain);
     b.runUntil(10000 + 20.5 * 22050);
     CHECK(b.bank.info(0).onMain);
+}
+
+// A pad cut again, cancelled and cut again while the UI reads no events: the frames it hands out are never ones a take
+// plays, fades out from or records into, and the engine refuses those all the same.
+void replacementOwnsItsFrames()
+{
+    Bench b;
+    app::TakeBuffers buffers;
+    constexpr std::uint32_t capacity = 44100 * 20;
+    constexpr std::size_t floats = 2 * capacity;
+    const auto check = [&] {
+        const auto i = b.bank.info(0);
+        float* f = buffers.free(0, i, floats);
+        CHECK(f == nullptr || (f != i.buffer && f != i.nextBuffer));
+        if (i.buffer != nullptr)
+            CHECK(! b.bank.arm(0, const_cast<float*>(i.buffer), capacity, b.at));
+        if (i.nextBuffer != nullptr)
+            CHECK(! b.bank.arm(0, const_cast<float*>(i.nextBuffer), capacity, b.at));
+        return f;
+    };
+    b.runUntil(10000 + 3 * 22050);
+    float* first = check();
+    CHECK(first != nullptr && b.bank.arm(0, first, capacity, b.at));
+    b.runUntil(10000 + 8.5 * 22050);
+    const auto played = b.bank.info(0);
+    CHECK(played.state == engine::TakeState::Playing && played.buffer == first);
+    // Cut again, cancelled, cut again: the second buffer each time
+    float* second = check();
+    CHECK(second != nullptr && second != first && b.bank.arm(0, second, capacity, b.at));
+    b.period();
+    b.bank.cancel(0);
+    CHECK(check() == second && b.bank.arm(0, second, capacity, b.at));
+    // Whole: it plays from the second buffer while the first fades out, and neither is handed out
+    while (b.bank.info(0).id == played.id && b.at < 10000 + 30 * 22050)
+    {
+        b.period();
+        check();
+    }
+    const auto replaced = b.bank.info(0);
+    CHECK(replaced.state == engine::TakeState::Playing && replaced.buffer == second && replaced.id != played.id);
+    CHECK(replaced.nextBuffer == first && check() == nullptr);
+    // Faded out: the first is free again, for the next cut
+    b.runUntil(b.at + 4096);
+    CHECK(b.bank.info(0).nextBuffer == nullptr && check() == first);
 }
 
 int main()

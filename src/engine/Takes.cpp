@@ -224,17 +224,23 @@ void TakeBank::setMasterGrid(const Grid& g) noexcept
     }
 }
 
+bool TakeBank::inUse(int slot, const float* buffer) const noexcept
+{
+    const auto& t = takes_[index(slot)];
+    const auto& n = next_[index(slot)];
+    return (t.state != TakeState::Empty && t.buffer == buffer) || (n.state != TakeState::Empty && n.buffer == buffer);
+}
+
 bool TakeBank::arm(int slot, float* buffer, std::uint32_t capacityFrames, std::uint64_t now) noexcept
 {
     auto& old = takes_[index(slot)];
     auto& fresh = next_[index(slot)];
-    if (buffer == nullptr || capacityFrames == 0)
+    if (buffer == nullptr || capacityFrames == 0 || inUse(slot, buffer))
         return false;
     Take* t = nullptr;
     if (old.state == TakeState::Empty)
         t = &old;
-    else if (old.state == TakeState::Playing && ! old.clearing && fresh.state == TakeState::Empty &&
-             buffer != old.buffer) // a new take of it, never over the one playing
+    else if (old.state == TakeState::Playing && ! old.clearing && fresh.state == TakeState::Empty) // a new take of it
         t = &fresh;
     else
         return false;
@@ -375,7 +381,7 @@ TakeBank::RetroRange TakeBank::retroRange(std::uint32_t capacityFrames, const Ca
 bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring) noexcept
 {
     auto& t = takes_[index(slot)];
-    if (t.state != TakeState::Empty || buffer == nullptr || capacityFrames == 0)
+    if (t.state != TakeState::Empty || buffer == nullptr || capacityFrames == 0 || inUse(slot, buffer))
         return false;
     const auto r = retroRange(capacityFrames, ring);
     if (r.why >= 0)
@@ -779,6 +785,10 @@ TakeInfo TakeBank::info(int slot) const noexcept
     const auto& t = takes_[index(slot)];
     TakeInfo i;
     i.state = t.state;
+    if (t.state != TakeState::Empty)
+        i.buffer = t.buffer;
+    if (const auto& n = next_[index(slot)]; n.state != TakeState::Empty)
+        i.nextBuffer = n.buffer;
     i.id = t.state == TakeState::Empty ? 0 : t.id;
     i.beats = t.beats;
     i.frames = t.length;

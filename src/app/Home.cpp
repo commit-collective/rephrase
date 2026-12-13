@@ -9,7 +9,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <new>
 
 namespace app
 {
@@ -187,40 +186,13 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     }
 }
 
-float* Home::spare(int slot)
-{
-    std::swap(buffers_[static_cast<std::size_t>(slot)], spares_[static_cast<std::size_t>(slot)]);
-    float* b = buffer(slot);
-    std::swap(buffers_[static_cast<std::size_t>(slot)], spares_[static_cast<std::size_t>(slot)]);
-    return b;
-}
-
-float* Home::buffer(int slot)
-{
-    auto& b = buffers_[static_cast<std::size_t>(slot)];
-    if (b.empty())
-    {
-        try
-        {
-            b.assign(2 * static_cast<std::size_t>(engine_.takeCapacity()), 0.0f); // zeroed: every page is mapped
-        }
-        catch (const std::bad_alloc&)
-        {
-            return nullptr;
-        }
-    }
-    return b.data();
-}
-
 void Home::pad(int slot, double nowMs)
 {
     if (slot < 0 || slot >= engine::kTakes)
         return;
     view_.takes.selected = slot;
-    using S = engine::TakeState;
     using C = engine::TakeCommand::Kind;
     const auto& take = engine_.takes().takes[static_cast<std::size_t>(slot)];
-    const auto state = take.state;
     engine::TakeCommand c;
     c.slot = slot;
     const PadAct act = padAct(take, view_.sampling, shift_, phonesPage_);
@@ -238,7 +210,7 @@ void Home::pad(int slot, double nowMs)
     case PadAct::Phones: c.kind = C::Phones; break;
     case PadAct::CancelAgain: c.kind = C::Cancel; break;
     case PadAct::Again: // the take plays on until the new one is whole
-        c.buffer = spare(slot);
+        c.buffer = frames_.free(slot, take, 2 * static_cast<std::size_t>(engine_.takeCapacity()));
         if (c.buffer == nullptr)
         {
             notify("NO MEMORY LEFT FOR A TAKE");
@@ -250,7 +222,8 @@ void Home::pad(int slot, double nowMs)
     case PadAct::Record:
     case PadAct::Retro:
         controls_[static_cast<std::size_t>(slot)] = {}; // a new take starts with its knobs at rest
-        c.buffer = buffer(slot);
+        seen_[static_cast<std::size_t>(slot)] = 0;
+        c.buffer = frames_.free(slot, take, 2 * static_cast<std::size_t>(engine_.takeCapacity()));
         if (c.buffer == nullptr)
         {
             notify("NO MEMORY LEFT FOR A TAKE");
@@ -264,8 +237,6 @@ void Home::pad(int slot, double nowMs)
     }
     if (! engine_.send(c))
         notify("TOO MANY PRESSES AT ONCE");
-    else if (c.kind == C::Arm && state == S::Playing)
-        again_[static_cast<std::size_t>(slot)] = true;
 }
 
 void Home::turn(int knob, int steps)
@@ -641,8 +612,6 @@ void Home::event(const engine::TakeEvent& e)
         break;
     case K::Cancelled:
     case K::Lost:
-        if (e.slot >= 0 && e.slot < engine::kTakes)
-            again_[static_cast<std::size_t>(e.slot)] = false;
         APP_LOG_INFO("takes", "TAKE %d %s (%.0f)", pad, eventName(e.kind), e.value);
         break;
     case K::Started: // what the input deck plays now, kept for the take's name
@@ -657,19 +626,9 @@ void Home::event(const engine::TakeEvent& e)
     }
     case K::Finished:
     {
-        if (auto& again = again_[static_cast<std::size_t>(e.slot)]; again) // the new take took the old one's place
-        {
-            again = false;
-            std::swap(buffers_[static_cast<std::size_t>(e.slot)], spares_[static_cast<std::size_t>(e.slot)]);
-            controls_[static_cast<std::size_t>(e.slot)] = {};
-            controlsBeats_[static_cast<std::size_t>(e.slot)] = 0;
-            overviewDone_[static_cast<std::size_t>(e.slot)] = false;
-            cuts_[static_cast<std::size_t>(e.slot)] = {};
-        }
         const auto& i = engine_.takes().takes[static_cast<std::size_t>(e.slot)];
         APP_LOG_INFO("takes", "TAKE %d finished: %d beats at %.2f BPM", pad, static_cast<int>(e.value),
                      static_cast<double>(i.bpm));
-        hitsToLog_[static_cast<std::size_t>(e.slot)] = true; // once the snapshot shows it whole
         // Its name, from what the input deck played when its cut began
         names_[static_cast<std::size_t>(e.slot)] =
             takeName(takeName_, takeFields(sources_[static_cast<std::size_t>(e.slot)], static_cast<double>(i.bpm),
@@ -785,6 +744,8 @@ void Home::readTakes(double nowMs)
     {
         const auto& in = s.takes[static_cast<std::size_t>(i)];
         auto& c = t.cells[static_cast<std::size_t>(i)];
+        if (in.state == engine::TakeState::Playing && in.id != seen_[static_cast<std::size_t>(i)])
+            adopt(i, in);
         c.state = static_cast<gui::home::TakeCell::State>(in.state);
         if (in.state != engine::TakeState::Playing)
             names_[static_cast<std::size_t>(i)].clear();
@@ -822,13 +783,13 @@ void Home::readTakes(double nowMs)
         if (in.state != engine::TakeState::Playing)
             overviewDone_[static_cast<std::size_t>(i)] = false;
         else if (! overviewDone_[static_cast<std::size_t>(i)] && in.frames != 0)
-            overview(i, in.frames);
+            overview(i, in.buffer, in.frames);
         c.tempoOff =
             in.state == engine::TakeState::Playing && std::fabs(in.rate - 1.0f) * 100.0f > gui::home::kTempoOffPercent;
-        // The take's frames stay as they are until it is armed again.
+        // A playing take's frames stay as they are: nothing is cut into them until it is gone
         if (hitsToLog_[static_cast<std::size_t>(i)] && in.state == engine::TakeState::Playing && in.frames != 0)
         {
-            logHits(i, buffers_[static_cast<std::size_t>(i)].data(), in.frames, in.beats, engine_.rate());
+            logHits(i, in.buffer, in.frames, in.beats, engine_.rate());
             hitsToLog_[static_cast<std::size_t>(i)] = false;
         }
         if (t.focus < 0 && (in.state == engine::TakeState::Armed || in.state == engine::TakeState::Recording ||
@@ -837,12 +798,25 @@ void Home::readTakes(double nowMs)
     }
 }
 
-// The loudest sample of each part of a whole take, for its clips on the timeline.
-void Home::overview(int slot, std::uint32_t frames)
+void Home::adopt(int slot, const engine::TakeInfo& take)
 {
-    const auto& buffer = buffers_[static_cast<std::size_t>(slot)];
+    const auto i = static_cast<std::size_t>(slot);
+    if (seen_[i] != 0) // a new take in the place of the one they were for
+    {
+        controls_[i] = {};
+        controlsBeats_[i] = 0;
+        cuts_[i] = {};
+    }
+    overviewDone_[i] = false;
+    hitsToLog_[i] = true;
+    seen_[i] = take.id;
+}
+
+// The loudest sample of each part of a whole take, for its clips on the timeline.
+void Home::overview(int slot, const float* buffer, std::uint32_t frames)
+{
     auto& o = view_.takes.cells[static_cast<std::size_t>(slot)].overview;
-    if (buffer.size() < 2 * static_cast<std::size_t>(frames))
+    if (buffer == nullptr)
         return;
     for (std::size_t k = 0; k < o.size(); ++k)
     {

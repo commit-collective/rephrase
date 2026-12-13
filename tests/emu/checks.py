@@ -15,6 +15,7 @@ The emulator, its firmware and the boot menu are the user's own and stay outside
 """
 
 import argparse
+import collections
 import concurrent.futures
 import json
 import os
@@ -37,6 +38,7 @@ BEAT_LIMIT = 0.002 * clicks.RATE  # frames: how far a beat of a take may be from
 PHASE_LIMIT = 0.010 * clicks.RATE  # frames: LINE IN's 128 frames of play in the emulator, a period and a margin
 PHONES_SKEW = 192  # frames: the MAIN copy in PHONES lags MAIN by the round trip
 SKEW_LIMIT = 64  # frames
+MATCHED = 4  # clicks matched between the outputs, at least, for a phase
 
 
 _POOL = None
@@ -126,13 +128,20 @@ class Log:
 
     def __init__(self, r):
         self.r, self.mark, self.pending = r, 0, []
+        self.history = collections.deque(maxlen=20)  # every line read since the mark, for a failure to show
         self._fetch()
         self.pending = []
+        self.history.clear()
 
     def _fetch(self):
         lines = [l[l.find("INFO "):] for l in self.r.log_text().splitlines() if " INFO " in l]
         self.pending += lines[self.mark:]
+        self.history.extend(lines[self.mark:])
         self.mark = len(lines)
+
+    def recent(self):
+        self._fetch()
+        return " / ".join(self.history)
 
     def since(self):
         self._fetch()
@@ -199,6 +208,24 @@ def loops_bar(indices, n):
     return is_bar_loop(indices) and sorted(set(indices)) == sorted(bar(n))
 
 
+def advances(indices):
+    """Whether `indices` walk on through the track, beat after beat, as LINE IN does and a take cannot."""
+    return len(indices) > 4 and all(b == (a + 1) % clicks.STEPS for a, b in zip(indices, indices[1:]))
+
+
+def line_in_met(c, main, phones, take, what):
+    """The pairs of a take on MAIN and LINE IN alone in PHONES, after making sure that is what each holds."""
+    m, ph = decode(main), decode(phones)
+    on_main, on_phones = [k.left for k in m], [k.left for k in ph]
+    c.expect(is_bar_loop(on_main) and sorted(set(on_main)) == take,
+             "%s: MAIN does not play the take %s: %s" % (what, take, on_main))
+    c.expect(advances(on_phones), "%s: PHONES does not play LINE IN alone: %s" % (what, on_phones))
+    met = pairs(m, ph)
+    c.expect(len(met) >= MATCHED, "%s: %d clicks matched between the outputs" % (what, len(met)))
+    c.expect(*whole([k for pair in met for k in pair], what))
+    return met
+
+
 def median(values):
     v = sorted(values)
     return v[len(v) // 2] if v else None
@@ -243,7 +270,8 @@ def check_first_take(r, c):
     p, s, log = Panel(r), r.session, Log(r)
     p.press(LIVE_SAMPLING)
     c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
-    armed = r.at_beat(0.5, s.pump)
+    armed, unsure = r.at_beat(0.5, s.pump)
+    c.measure("press_unsure_beats", round(unsure, 3))
     p.pad(0)
     colours = p.pad_colours(0, 6.0)
     c.measure("pad_colours", colours[:12])
@@ -288,11 +316,11 @@ def check_first_take(r, c):
     c.expect(log.wait("MONITOR on", 3, s.pump), "SHIFT + LIVE SAMPLING does not turn the monitor on")
     p.shift(strip=STRIP_CUE)
     main, phones = s.record_both(3.0)
-    met = pairs(decode(main), decode(phones))
+    met = line_in_met(c, main, phones, sorted(bar(want)), "the phase")
     p.shift(strip=STRIP_MAIN)
     main2, phones2 = s.record_both(3.0)
     skew = offsets(decode(phones2), decode(main2))
-    c.expect(met and skew, "no clicks to compare in PHONES (raw %d, skew %d)" % (len(met), len(skew)))
+    c.expect(len(skew) >= MATCHED, "%d clicks matched between MAIN and its copy in PHONES" % len(skew))
     wrong = [(a.left, b.left) for a, b in met if a.left % 4 != b.left % 4]
     c.measure("beats_met", len(met))
     c.expect(not wrong, "the take's beats meet other beats of the bar on LINE IN: %s" % wrong[:4])
@@ -310,10 +338,16 @@ def take_on_main(r, c, pad=0):
     p, s, log = Panel(r), r.session, Log(r)
     p.press(LIVE_SAMPLING)
     c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+    before = deck_state(r)
+    armed, _ = r.at_beat(0.5, s.pump)
     p.pad(pad)
-    if not log.wait("finished:", 8, s.pump):
-        c.notes.append("decks: %s" % json.dumps(r.bench.get("api/state"))[:1500])
-        c.expect(False, "the take does not finish: %s" % " / ".join(log.since()[-4:]))
+    colours = p.pad_colours(pad, 4.5)  # armed for half a bar, then a bar of recording
+    if not log.wait("finished:", 3.5, s.pump):
+        c.notes.append("deck before the press: %s" % before)
+        c.notes.append("deck now: %s" % deck_state(r))
+        c.notes.append("pad %d: %s" % (pad, colours))
+        c.notes.append("log: %s" % log.recent())
+        c.expect(False, "the take does not finish: %s" % stuck(colours))
     p.press(LIVE_SAMPLING)
     c.expect(log.wait("MODE PERFORMING", 3, s.pump), "LIVE SAMPLING does not leave sampling")
     p.pad(pad)
@@ -321,15 +355,41 @@ def take_on_main(r, c, pad=0):
     s.pump(2.2)
     found = decode(s.record(2.5))
     loop = [k.left for k in found]
-    c.expect(len(loop) >= 4 and is_bar_loop(loop), "the take on MAIN is not a bar: %s" % loop)
-    return log, sorted(set(loop))
+    want = bar(bar_at(armed) + 1)
+    c.expect(len(loop) >= 4 and loops_bar(loop, bar_at(armed) + 1),
+             "the take on MAIN is not the bar after the press %s: %s" % (want, loop))
+    return log, sorted(want)
+
+
+def deck_state(r):
+    """The track deck as the bench has it, briefly."""
+    try:
+        d = r.bench.state()["decks"][str(rig.TRACK_DECK)]
+        return {k: d.get(k) for k in ("playing", "master", "bpm", "beat", "phase") if k in d} or d
+    except Exception as e:  # noqa: BLE001  (a note only)
+        return repr(e)
+
+
+def stuck(colours):
+    """What the pad's colours say about a take that did not come: not armed, armed and waiting, or recording."""
+    if not colours or not any(any(c) for _, c in colours):
+        return "the pad never lit: the press was not taken"
+    reds = [t for t, c in colours if red(c)]
+    if not reds:
+        return "the pad lit but never red: %s" % colours[:6]
+    held = max((b[0] - a[0] for a, b in zip(colours, colours[1:]) if red(a[1])), default=0.0)
+    if red(colours[-1][1]) and held >= 1.5:
+        return "the pad stays red: recording, never finished"
+    if held >= 1.5:
+        return "the pad was red for a bar, then changed: recorded, but no finished line in the log"
+    return "the pad blinks red: armed, waiting for a bar that never came"
 
 
 def check_retro(r, c):
     """SHIFT and an empty pad catch the bar that just ended, at once, in either mode."""
     p, s, log = Panel(r), r.session, Log(r)
     s.pump(2.5)
-    pressed = r.at_beat(1.5, s.pump)
+    pressed, _ = r.at_beat(1.5, s.pump)
     t = time.monotonic()
     p.hold(SHIFT, True)
     p.pad(1)
@@ -353,23 +413,30 @@ def check_stop_play(r, c):
     """STOP takes the takes off MAIN at the end of the bar, PLAY brings them back from the top on the next bar."""
     p, s = Panel(r), r.session
     log, take = take_on_main(r, c)
-    r.at_beat(1.5, s.pump)
+    r.at_beat(1.5, s.pump, lead=rig.RECORD_LEAD)
     main = s.record(3.0, lambda: p.press(STOP))
     found = decode(main)
     heard = [k.left for k in found]
     c.measure("after_stop", heard)
-    # Pressed halfway through the second beat: the third and fourth still play, then nothing.
-    c.expect([k % 4 for k in heard] == [2, 3], "STOP halfway through beat 2 should leave beats 3 and 4: %s" % heard)
+    # Pressed halfway through the second beat: the take's third and fourth still play, then nothing.
+    c.expect(heard == take[2:], "STOP halfway through beat 2 should leave the take's %s: %s" % (take[2:], heard))
+    c.expect(*whole(found, "MAIN before the stop"))
     c.expect(clicks.peak(main[-2 * int(BEAT):]) < 0.01, "MAIN is not silent after the stop")
-    r.at_beat(1.5, s.pump)
-    main = s.record(3.5, lambda: p.press(PLAY))
+    r.at_beat(1.5, s.pump, lead=rig.RECORD_LEAD)
+    main = s.record(4.5, lambda: p.press(PLAY))
     found = decode(main)
+    heard = [k.left for k in found]
+    c.measure("after_play", heard)
     c.expect(found, "PLAY does not bring the take back")
     c.measure("play_after_frames", found[0].frame)
     c.measure("play_after_beats", round(found[0].frame / BEAT, 2))
-    c.expect(found[0].left % 4 == 0, "the take does not restart from its top: %d" % found[0].left)
     c.expect(abs(found[0].frame - 2.5 * BEAT) < 0.4 * BEAT,
              "PLAY halfway through beat 2 should wait 2.5 beats, not %.2f" % (found[0].frame / BEAT))
+    c.expect(heard[:4] == take, "PLAY should play the take %s from its top: %s" % (take, heard))
+    gaps, worst = spacing(found)
+    c.measure("beat_error_frames_max", round(worst, 1))
+    c.expect(worst < BEAT_LIMIT, "beats are off by %.1f ms after PLAY" % ms(worst))
+    c.expect(*whole(found, "MAIN after PLAY"))
 
 
 def check_rerecord(r, c):
@@ -379,7 +446,7 @@ def check_rerecord(r, c):
     log, old = take_on_main(r, c)
     p.press(LIVE_SAMPLING)
     c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
-    armed = r.at_beat(0.5, s.pump)
+    armed, _ = r.at_beat(0.5, s.pump, lead=rig.RECORD_LEAD)
     main = s.record(9.0, lambda: p.pad(0))
     c.expect(log.wait("finished:", 2, s.pump), "the replacement does not finish")
     found = decode(main)
@@ -396,11 +463,12 @@ def check_rerecord(r, c):
     cut = next((i for i, k in enumerate(heard) if k not in old), len(heard))
     before, after = heard[:cut], heard[cut:]
     c.measure("old_beats_heard", len(before))
-    # Armed half a beat into a bar: that bar ends, the next is recorded, so the old take plays for 7.5 beats.
-    c.expect(len(before) >= 7, "the old take stops before the new one is whole: %s" % heard)
-    c.expect(is_bar_loop(before), "the old take does not play on in order: %s" % before)
-    c.expect(after and after[0] % 4 == 0 and loops_bar(after, bar_at(armed) + 1),
-             "after one change MAIN should loop the recorded bar %s: %s" % (new, heard))
+    # Armed half a beat into a bar: the old take plays the rest of that bar and the whole bar being recorded,
+    # its beats 2 to 4 then 1 to 4. The new take follows from its top.
+    want = old[1:] + old
+    c.expect(before == want, "the old take should play %s while the new one records: %s" % (want, heard))
+    c.expect(after[:1] == new[:1] and loops_bar(after, bar_at(armed) + 1),
+             "after the old take's last beat MAIN should loop the recorded bar %s from its top: %s" % (new, heard))
 
 
 def check_tempo(r, c):
@@ -450,8 +518,7 @@ def check_grid_loss(r, c):
     p.shift(LIVE_SAMPLING)
     p.shift(strip=STRIP_CUE)
     main, phones = s.record_both(3.0)
-    met = pairs(decode(main), decode(phones))
-    c.expect(met, "no clicks to compare after the master came back")
+    met = line_in_met(c, main, phones, take, "after the master came back")
     wrong = [(a.left, b.left) for a, b in met if a.left % 4 != b.left % 4]
     c.expect(not wrong, "after the master came back the take's beats meet other beats: %s" % wrong[:4])
     phase = median([a.frame - b.frame for a, b in met]) + PHONES_SKEW
@@ -459,15 +526,17 @@ def check_grid_loss(r, c):
     c.expect(abs(phase) < PHASE_LIMIT, "the take is %.1f ms off after the master came back" % ms(phase))
 
 
-def monitor_heard(r):
+def monitor_heard(r, c):
     """Whether PHONES plays LINE IN, with no take: the monitor is on."""
-    return len(decode(r.session.record(2.0, which=1))) >= 2
+    phones = r.session.record(2.0, which=1)
+    c.expect(len(phones) >= 3 * clicks.RATE, "PHONES gave %d samples in 2 s" % len(phones))
+    return len(decode(phones)) >= 2
 
 
 def check_settings(r, c):
     """The monitor switch and the mode are on the stick after a restart, and gone after a reset."""
     p, s, log = Panel(r), r.session, Log(r)
-    c.expect(not monitor_heard(r), "PHONES plays LINE IN before the monitor is on")
+    c.expect(not monitor_heard(r, c), "PHONES plays LINE IN before the monitor is on")
     # In performing mode the monitor is off unless switched on. Sampling turns it on by itself.
     p.shift(LIVE_SAMPLING)
     c.expect(log.wait("MONITOR on", 3, s.pump), "SHIFT + LIVE SAMPLING does not turn the monitor on")
@@ -477,7 +546,7 @@ def check_settings(r, c):
     c.measure("restart_seconds", round(time.monotonic() - t, 2))
     s.pump(0.5)
     c.expect(lamp_level(s.lamps, LIVE_LAMP) == 0, "the restart entered sampling mode")
-    c.expect(monitor_heard(r), "the restart forgot the monitor")
+    c.expect(monitor_heard(r, c), "the restart forgot the monitor")
     log = Log(r)
     p.press(LIVE_SAMPLING)
     c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
@@ -490,7 +559,7 @@ def check_settings(r, c):
     r.reset()
     s.pump(0.5)
     c.expect(lamp_level(s.lamps, LIVE_LAMP) == 0, "a reset kept sampling mode")
-    c.expect(not monitor_heard(r), "a reset kept the monitor")
+    c.expect(not monitor_heard(r, c), "a reset kept the monitor")
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
@@ -542,13 +611,13 @@ def main():
     if unknown:
         sys.exit("no check named %s" % ", ".join(sorted(unknown)))
     r = rig.Rig(a.slot, a.binary, a.bootmenu or rig.default_bootmenu())
-    why = r.busy()
-    if why:
-        errors = r.stop()
-        sys.exit(why + ("\n" + "\n".join(errors) if errors else ""))
-    os.makedirs(OUT, exist_ok=True)
     report = {"started": time.strftime("%Y-%m-%d %H:%M:%S"), "checks": {}}
     try:
+        os.makedirs(OUT, exist_ok=True)
+        why = r.busy()
+        if why:
+            errors = r.stop()
+            sys.exit(why + ("\n" + "\n".join(errors) if errors else ""))
         run(r, chosen, report)
     except Exception:
         report["error"] = traceback.format_exc(limit=5)
@@ -564,7 +633,10 @@ def main():
             json.dump(report, f, indent=1)
     failed = [n for n, c in report["checks"].items() if not c["ok"]]
     print("%d checks, %d failed. Report: %s" % (len(report["checks"]), len(failed), os.path.join(OUT, "report.json")))
-    return 1 if failed or "error" in report else 0
+    for key in ("log_error", "stop_errors"):
+        if report.get(key):
+            print("%s: %s" % (key, report[key]))
+    return 1 if failed or report.get("error") or report.get("log_error") or report.get("stop_errors") else 0
 
 
 if __name__ == "__main__":

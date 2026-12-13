@@ -34,12 +34,17 @@ READY = "INFO app: FRAME 1 ok"
 PHONES_LEVEL_WORD, PHONES_LEVEL_FULL = 0x5C, 1023  # the front panel's PHONES LEVEL knob, turned all the way up
 TRACK_DECK = 2  # the deck that plays the test track and is heard on LINE IN
 INPUT_DELAY = 1024  # frames: the emulator keeps LINE IN this far behind the deck, give or take 128
+SLOW_ANSWER = 0.15  # seconds: half a bench round trip past this cannot place a press in the bar
+RECORD_LEAD = 0.05  # seconds: the session's record() runs its action this long after it is called
 REUSED = "Using the emulator that is already running."
+# The WSL distribution the emulator runs in, as start.py chooses it: the rig, the bench and the launcher all use it.
+DISTRO = os.environ.get("DJS_WSL_DISTRO") or None
+WSL = ["wsl.exe"] + (["-d", DISTRO] if DISTRO else [])
 
 
 def sh(script, check=True, timeout=120):
     """Runs a POSIX shell script where the emulator lives (WSL on Windows). Returns its output."""
-    command = (["wsl.exe", "-e", "bash", "-c", script] if WINDOWS else ["bash", "-c", script])
+    command = (WSL + ["-e", "bash", "-c", script] if WINDOWS else ["bash", "-c", script])
     done = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
     if check and done.returncode:
         raise RuntimeError("shell step failed (%d): %s\n%s" % (done.returncode, script, done.stdout + done.stderr))
@@ -142,10 +147,10 @@ class Rig:
     def prepare(self):
         """A fresh stick: the boot menu, Rephrase, a 1 s countdown and no data. The test track beside it."""
         sh(
-            "set -e; U=%(usb)s; rm -rf %(home)s; mkdir -p $U/apps/rephrase %(data)s\n"
-            "cp %(menu)s $U/autoexec.bin\n"
-            "printf 'default=rephrase\\ntimeout=1\\nssh=0\\n' > $U/bootmenu.conf\n"
-            "cp %(bin)s $U/apps/rephrase/rephrase\n"
+            "set -e; U=%(usb)s; rm -rf %(home)s; mkdir -p \"$U/apps/rephrase\" %(data)s\n"
+            "cp %(menu)s \"$U/autoexec.bin\"\n"
+            "printf 'default=rephrase\\ntimeout=1\\nssh=0\\n' > \"$U/bootmenu.conf\"\n"
+            "cp %(bin)s \"$U/apps/rephrase/rephrase\"\n"
             % {"usb": q(self.usb), "home": q(self.home), "data": q(self.data), "menu": q(self.bootmenu),
                "bin": q(linux_path(self.binary))}
         )
@@ -161,7 +166,7 @@ class Rig:
 
     def start(self):
         self.bench = Bench(
-            numbers=[1, TRACK_DECK, 3], on=True, shift=0, wsl=True if WINDOWS else None,
+            numbers=[1, TRACK_DECK, 3], on=True, shift=0, wsl=(DISTRO or True) if WINDOWS else None,
             args=["--audio-port", str(self.audio_port), "--audio-decks", str(TRACK_DECK),
                   "--track", "%d=%s@%g" % (TRACK_DECK, self.track, clicks.BPM)],
         )
@@ -184,7 +189,7 @@ class Rig:
         if self.session:
             steps.append(self.session.close)
         if self.own_emulator:
-            steps.append(lambda: self._start_py("stop", check=False))
+            steps.append(lambda: self._start_py("stop"))
         if self.own_bench:
             steps.append(self.bench.stop)
         if self.locked:
@@ -205,7 +210,8 @@ class Rig:
         if WINDOWS:
             names = ("DJS_USB", "DJS_SLOT", "DJS_INPUT_DELAY", "DJSDEV_UNIT")
             env["WSLENV"] = ":".join(x for x in (env.get("WSLENV", ""),) + names if x)
-        done = subprocess.run([sys.executable, os.path.join(EMU, "start.py"), "--unit", UNIT] + list(args),
+        distro = ["--distro", DISTRO] if DISTRO else []
+        done = subprocess.run([sys.executable, os.path.join(EMU, "start.py"), "--unit", UNIT] + distro + list(args),
                               cwd=EMU, env=env, capture_output=True, text=True, timeout=300)
         if check and done.returncode:
             raise RuntimeError("start.py %s failed:\n%s" % (" ".join(args), done.stdout + done.stderr))
@@ -295,23 +301,24 @@ class Rig:
             if not phase:
                 raise RuntimeError("the track deck is not playing")
             at, pos, bpm = phase
-            if (t1 - t0) / 2 < 0.15 or _ == 4:
+            if (t1 - t0) / 2 < SLOW_ANSWER:
                 return (t0 + t1) / 2, pos + (state["now"] - at) * bpm / 60.0, bpm, (t1 - t0) / 2
-        raise AssertionError("unreachable")
+        raise RuntimeError("the bench answers too slowly to place a press in the bar: %.2f s" % ((t1 - t0) / 2))
 
-    def at_beat(self, where, pump, margin=1.0):
-        """Waits until the track deck is `where` beats into a bar (0 to 4), at least `margin` beats from now.
-        Returns the deck's position then, in beats from the track's first beat."""
-        now, beats, bpm, _ = self.deck_beats()
+    def at_beat(self, where, pump, margin=1.0, lead=0.0):
+        """Waits until the track deck is `where` beats into a bar (0 to 4), at least `margin` beats from now, less
+        `lead` seconds for a step that acts that much later. Returns the deck's position then, in beats from the
+        track's first beat, and how sure that is, in beats."""
+        now, beats, bpm, unsure = self.deck_beats()
         target = (beats + margin) // 4 * 4 + where
         while target < beats + margin:
             target += 4
-        when = now + (target - beats) * 60.0 / bpm
+        when = now + (target - beats) * 60.0 / bpm - lead
         while time.monotonic() < when - 0.02:
             pump(min(0.02, when - time.monotonic()))
         while time.monotonic() < when:
             pass
-        return target
+        return target, unsure * bpm / 60.0
 
 
 def git_head(path):

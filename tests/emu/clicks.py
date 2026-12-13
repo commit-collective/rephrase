@@ -94,7 +94,11 @@ def decode(interleaved, base=1000.0, speed=1.0, threshold=0.02):
     gap = int(0.03 * RATE)  # a click starts after this much quiet
     window = int(min(CLICK_SECONDS / max(speed, 1e-3), 0.06) * RATE * 0.8)
     clicks = []
-    quiet = 0  # a click already sounding when the recording starts is cut: it is not decoded
+    # A click already sounding when the recording starts is cut: it is not decoded. One that starts after the first
+    # few periods of its tone is whole.
+    lead = min(n, int(0.003 * RATE))
+    sounding = any(abs(left[k]) > threshold or abs(right[k]) > threshold for k in range(lead))
+    quiet = 0 if sounding else gap
     i = 0
     while i < n:
         loud = abs(left[i]) > threshold or abs(right[i]) > threshold

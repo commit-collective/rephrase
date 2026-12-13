@@ -86,14 +86,15 @@ class Click:
 
 
 def decode(interleaved, base=1000.0, speed=1.0, threshold=0.02):
-    """The clicks in interleaved stereo floats (left, right, left ...), in order."""
+    """The clicks in interleaved stereo floats (left, right, left ...), in order. A click cut by either end of the
+    recording is left out."""
     left = interleaved[0::2]
     right = interleaved[1::2]
     n = min(len(left), len(right))
     gap = int(0.03 * RATE)  # a click starts after this much quiet
     window = int(min(CLICK_SECONDS / max(speed, 1e-3), 0.06) * RATE * 0.8)
     clicks = []
-    quiet = gap
+    quiet = 0  # a click already sounding when the recording starts is cut: it is not decoded
     i = 0
     while i < n:
         loud = abs(left[i]) > threshold or abs(right[i]) > threshold

@@ -1,7 +1,7 @@
 """Rephrase in the DJS-1000 emulator, with simulated decks, for the checks in checks.py.
 
 The emulator boots once. Between checks, reset() asks the boot menu to stop Rephrase, empties its data folder and
-starts it again: a fresh process in its default boot state, in about two seconds instead of a ten-second boot.
+starts it again: a fresh process in its default boot state, in about five seconds instead of a boot.
 
 The emulator's repository is $REPHRASE_EMU, else ../djs1000-emulator. Deckbench's is $DECKBENCH, else ../deckbench.
 On Windows the emulator and the decks run in WSL and this script on Windows, as the emulator's own tools do.
@@ -28,27 +28,45 @@ from deckbench.testing import Bench  # noqa: E402
 
 import clicks  # noqa: E402
 
+UNIT = "djs1000"
 APP_ID = "rephrase@stick"
 READY = "INFO app: FRAME 1 ok"
 PHONES_LEVEL_WORD, PHONES_LEVEL_FULL = 0x5C, 1023  # the front panel's PHONES LEVEL knob, turned all the way up
 TRACK_DECK = 2  # the deck that plays the test track and is heard on LINE IN
-INPUT_DELAY = 1024  # frames: the emulator keeps LINE IN this far behind the deck, give or take 256
+INPUT_DELAY = 1024  # frames: the emulator keeps LINE IN this far behind the deck, give or take 128
+REUSED = "Using the emulator that is already running."
 
 
 def sh(script, check=True, timeout=120):
     """Runs a POSIX shell script where the emulator lives (WSL on Windows). Returns its output."""
-    command = (["wsl.exe", "-e", "sh", "-c", script] if WINDOWS else ["sh", "-c", script])
+    command = (["wsl.exe", "-e", "bash", "-c", script] if WINDOWS else ["bash", "-c", script])
     done = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
     if check and done.returncode:
         raise RuntimeError("shell step failed (%d): %s\n%s" % (done.returncode, script, done.stdout + done.stderr))
     return done.stdout
 
 
+def q(path):
+    return shlex.quote(path)
+
+
 def linux_path(path):
     """A host path as the emulator's side sees it."""
     if not WINDOWS:
         return os.path.abspath(path)
-    return sh("wslpath -a %s" % shlex.quote(os.path.abspath(path).replace("\\", "/"))).strip()
+    return sh("wslpath -a %s" % q(os.path.abspath(path).replace("\\", "/"))).strip()
+
+
+def unit_home(tag=""):
+    """The emulator's folder for the DJS-1000, or for its slot `tag` (sN), chosen as the emulator chooses it."""
+    suffix = "-" + tag if tag else ""
+    return sh("export DJSDEV_UNIT=%s; . %s\npreferred_home \"$DEFAULT_HOME%s\" \"$LEGACY_HOME%s\""
+              % (UNIT, q(linux_path(os.path.join(EMU, "scripts", "unit.sh"))), suffix, suffix)).strip()
+
+
+def default_bootmenu():
+    """The boot menu on the emulator's own stick."""
+    return unit_home() + "/usb/autoexec.bin"
 
 
 def sha256(path):
@@ -57,8 +75,8 @@ def sha256(path):
 
 
 class Rig:
-    """The emulator in `slot`, booting a stick of its own that holds the boot menu (`bootmenu`, its autoexec.bin) and
-    `binary`, the Rephrase build under test."""
+    """The emulator in `slot`, booting a stick of its own that holds the boot menu (`bootmenu`, its autoexec.bin, a
+    path on the emulator's side) and `binary`, the Rephrase build under test."""
 
     def __init__(self, slot, binary, bootmenu):
         self.slot = str(slot)
@@ -66,23 +84,31 @@ class Rig:
         self.audio_port = 20000 + 2 * int(slot)
         self.binary = binary
         self.bootmenu = bootmenu
-        self.home = "$HOME/.cache/rephrase-checks/s%s" % self.slot
-        self.usb = sh("echo %s/usb" % self.home).strip()
-        self.stage = sh("echo $HOME/djs-s%s/root/tmp/bootmenu" % self.slot).strip()
+        self.cache = sh("echo $HOME/.cache/rephrase-checks").strip()
+        self.home = "%s/s%s" % (self.cache, self.slot)
+        self.usb = self.home + "/usb"
+        self.data = self.usb + "/rephrase-data"
+        self.lock = self.cache + "/lock"
+        self.stage = unit_home("s" + self.slot) + "/root/tmp/bootmenu"
         self.log = self.usb + "/bootmenu.log"
+        self.track = None
         self.bench = None
         self.session = None
         self.feed = None
         self.started = None
+        self.locked = self.own_bench = self.own_emulator = False
 
     # ---- the facts a report needs ----------------------------------------
 
     def facts(self):
         return {
             "slot": self.slot,
+            "unit": UNIT,
+            "input_delay_frames": INPUT_DELAY,
             "binary": self.binary,
             "binary_sha256": sha256(self.binary),
-            "bootmenu_sha256": sh("sha256sum %s | cut -d' ' -f1" % shlex.quote(self.bootmenu)).strip(),
+            "bootmenu_sha256": sh("sha256sum %s | cut -d' ' -f1" % q(self.bootmenu)).strip(),
+            "track_sha256": sha256(self.track_file) if self.track else None,
             "emulator_commit": git_head(EMU),
             "deckbench_commit": git_head(BENCH),
             "rephrase_commit": git_head(REPO),
@@ -90,8 +116,21 @@ class Rig:
 
     # ---- life --------------------------------------------------------------
 
+    def take_lock(self):
+        """One check run at a time: the decks use the network's ports, which every slot shares."""
+        out = sh("mkdir -p %s; mkdir %s 2>/dev/null && echo taken || cat %s/owner 2>/dev/null"
+                 % (q(self.cache), q(self.lock), q(self.lock)), check=False).strip()
+        if out != "taken":
+            return "another check run holds %s (%s). Remove it if none runs." % (self.lock, out or "no owner")
+        sh("echo slot %s, %s > %s/owner" % (self.slot, time.strftime("%Y-%m-%d %H:%M:%S"), q(self.lock)))
+        self.locked = True
+        return ""
+
     def busy(self):
         """What else uses the shared network or this slot: a reason not to start, or ''."""
+        why = self.take_lock()
+        if why:
+            return why
         out = sh("pgrep -af '[p]ython3 -m deckbench' || true", check=False)
         if out.strip():
             return "a deck bench is already running (the network is shared):\n" + out.strip()
@@ -103,18 +142,22 @@ class Rig:
     def prepare(self):
         """A fresh stick: the boot menu, Rephrase, a 1 s countdown and no data. The test track beside it."""
         sh(
-            "set -e; U=%(usb)s; rm -rf %(home)s; mkdir -p $U/apps/rephrase $U/rephrase-data\n"
+            "set -e; U=%(usb)s; rm -rf %(home)s; mkdir -p $U/apps/rephrase %(data)s\n"
             "cp %(menu)s $U/autoexec.bin\n"
             "printf 'default=rephrase\\ntimeout=1\\nssh=0\\n' > $U/bootmenu.conf\n"
             "cp %(bin)s $U/apps/rephrase/rephrase\n"
-            % {"usb": self.usb, "home": self.home, "menu": shlex.quote(self.bootmenu),
-               "bin": shlex.quote(linux_path(self.binary))}
+            % {"usb": q(self.usb), "home": q(self.home), "data": q(self.data), "menu": q(self.bootmenu),
+               "bin": q(linux_path(self.binary))}
         )
-        track = os.path.join(REPO, "build", "emu-checks", "track-%d-%d.wav" % (clicks.BEATS, clicks.STEPS))
-        os.makedirs(os.path.dirname(track), exist_ok=True)
-        if not os.path.exists(track):
-            clicks.make_track(track)
-        self.track = linux_path(track)
+        # The file is named after the generator: a change to it makes a new track.
+        with open(clicks.__file__, "rb") as f:
+            name = "track-%s.wav" % hashlib.sha256(f.read()).hexdigest()[:12]
+        self.track_file = os.path.join(REPO, "build", "emu-checks", name)
+        os.makedirs(os.path.dirname(self.track_file), exist_ok=True)
+        if not os.path.exists(self.track_file):
+            clicks.make_track(self.track_file + ".part")
+            os.replace(self.track_file + ".part", self.track_file)
+        self.track = linux_path(self.track_file)
 
     def start(self):
         self.bench = Bench(
@@ -123,29 +166,47 @@ class Rig:
                   "--track", "%d=%s@%g" % (TRACK_DECK, self.track, clicks.BPM)],
         )
         self.bench.start()
-        self._start_py("--no-deck", "--no-bench")
+        self.own_bench = True
+        out = self._start_py("--no-deck", "--no-bench")
+        if REUSED in out:
+            raise RuntimeError("slot %s was taken by another session while this one started" % self.slot)
+        self.own_emulator = True
         self.session = Session(port=self.port, connect=60)
         self.feed = StreamRecorder(self.session.link.send_input, "127.0.0.1", self.audio_port)
         self.wait_app(0, timeout=90)
         self.decks_home()
 
     def stop(self):
+        """Stops what this run started, and only that, each step whatever the others do."""
+        steps = []
         if self.feed:
-            self.feed.closed = True
+            steps.append(lambda: setattr(self.feed, "closed", True))
         if self.session:
-            self.session.close()
-        self._start_py("stop", check=False)
-        if self.bench:
-            self.bench.stop()
+            steps.append(self.session.close)
+        if self.own_emulator:
+            steps.append(lambda: self._start_py("stop", check=False))
+        if self.own_bench:
+            steps.append(self.bench.stop)
+        if self.locked:
+            steps.append(lambda: sh("rm -rf %s" % q(self.lock), check=False))
+        errors = []
+        for step in steps:
+            try:
+                step()
+            except Exception as e:  # noqa: BLE001  (the next step runs anyway)
+                errors.append(repr(e))
+        self.own_emulator = self.own_bench = self.locked = False
+        return errors
 
     def _start_py(self, *args, check=True):
         env = dict(os.environ, DJS_SLOT=self.slot, DJS_PORT=str(self.port), DJS_USB=self.usb,
-                   DJS_INPUT_DELAY=str(INPUT_DELAY))
+                   DJS_INPUT_DELAY=str(INPUT_DELAY), DJSDEV_UNIT=UNIT)
+        env.pop("DJS_HOME", None)
         if WINDOWS:
-            names = ("DJS_USB", "DJS_SLOT", "DJS_INPUT_DELAY")
+            names = ("DJS_USB", "DJS_SLOT", "DJS_INPUT_DELAY", "DJSDEV_UNIT")
             env["WSLENV"] = ":".join(x for x in (env.get("WSLENV", ""),) + names if x)
-        done = subprocess.run([sys.executable, os.path.join(EMU, "start.py")] + list(args), cwd=EMU, env=env,
-                              capture_output=True, text=True, timeout=300)
+        done = subprocess.run([sys.executable, os.path.join(EMU, "start.py"), "--unit", UNIT] + list(args),
+                              cwd=EMU, env=env, capture_output=True, text=True, timeout=300)
         if check and done.returncode:
             raise RuntimeError("start.py %s failed:\n%s" % (" ".join(args), done.stdout + done.stderr))
         return done.stdout + done.stderr
@@ -153,20 +214,20 @@ class Rig:
     # ---- the app -----------------------------------------------------------
 
     def log_text(self):
-        return sh("cat %s 2>/dev/null || true" % self.log, check=False)
+        return sh("cat %s 2>/dev/null || true" % q(self.log), check=False)
 
     def starts(self):
         return self.log_text().count(READY)
 
     def wait_app(self, before, timeout=30):
         """Waits for Rephrase's start number `before` + 1 to draw its first frame."""
-        end = time.time() + timeout
-        while time.time() < end:
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
             # The session takes commands once its link is back on the new app, which has drawn for it. The old
             # app's end (down) came before the new one's start, so drawn is the new app's.
             link = self.session.link
             if self.starts() > before and link.connected and self.session.drawn:
-                self.started = time.time()
+                self.started = time.monotonic()
                 self._phones_up()
                 return
             self.session.pump(0.1)
@@ -182,30 +243,32 @@ class Rig:
     def _request(self, what):
         """Asks the boot menu's runner for `what` (stop, run ID) and stops the running app, as its ctl does."""
         sh(
-            "S=%(stage)s; echo %(what)s > $S/request\n"
-            "p=$(cat $S/child.pid 2>/dev/null); [ -n \"$p\" ] || exit 0\n"
+            "S=%(stage)s; echo %(what)s > \"$S/request\"\n"
+            "p=$(cat \"$S/child.pid\" 2>/dev/null); [ -n \"$p\" ] || exit 0\n"
             "for h in $(pgrep -f rephrase.bin); do\n"
             "  tr '\\0' '\\n' < /proc/$h/environ 2>/dev/null | grep -qx DJSDEV_TAG=s%(slot)s && kill -TERM $h\n"
             "done; true"
-            % {"stage": self.stage, "what": shlex.quote(what), "slot": self.slot}
+            % {"stage": q(self.stage), "what": q(what), "slot": self.slot}
         )
 
     def _state(self):
-        return sh("cat %s/state 2>/dev/null; test -e %s/request && echo pending || true" % (self.stage, self.stage),
-                  check=False).split()
+        return sh("S=%s; cat \"$S/state\" 2>/dev/null; test -e \"$S/request\" && echo pending || true"
+                  % q(self.stage), check=False).split()
 
     def reset(self, keep_data=False):
         """Rephrase in its default boot state: stopped, its data folder emptied, started again. With keep_data, a
         restart that keeps its settings, as a power cycle does."""
         before = self.starts()
         self._request("stop")
-        end = time.time() + 15
-        while time.time() < end and self._state() != ["idle"]:
+        end = time.monotonic() + 15
+        while time.monotonic() < end and self._state() != ["idle"]:
             time.sleep(0.1)
         if self._state() != ["idle"]:
             raise RuntimeError("the boot menu did not stop Rephrase: %s" % self._state())
         if not keep_data:
-            sh("rm -rf %s/rephrase-data/*" % self.usb)
+            if not self.data.endswith("/rephrase-checks/s%s/usb/rephrase-data" % self.slot):
+                raise RuntimeError("refusing to empty %s" % self.data)
+            sh("rm -rf %s && mkdir %s" % (q(self.data), q(self.data)))
         self._request("run " + APP_ID)
         self.wait_app(before)
         self.decks_home()
@@ -217,6 +280,38 @@ class Rig:
             self.bench.post("api/deck/%d/play/0" % n)
         for path in ("tempo/%g" % clicks.BPM, "master/1", "seek/0", "play/1"):
             self.bench.post("api/deck/%d/%s" % (TRACK_DECK, path))
+
+    # ---- the deck's clock --------------------------------------------------
+
+    def deck_beats(self):
+        """Where the track deck is: (host monotonic time, beats from the track's first beat then, BPM, the
+        uncertainty in seconds). The bench runs on another clock, so its answer is placed halfway through the
+        request."""
+        for _ in range(5):
+            t0 = time.monotonic()
+            state = self.bench.state()
+            t1 = time.monotonic()
+            phase = state["decks"][str(TRACK_DECK)]["phase"]
+            if not phase:
+                raise RuntimeError("the track deck is not playing")
+            at, pos, bpm = phase
+            if (t1 - t0) / 2 < 0.15 or _ == 4:
+                return (t0 + t1) / 2, pos + (state["now"] - at) * bpm / 60.0, bpm, (t1 - t0) / 2
+        raise AssertionError("unreachable")
+
+    def at_beat(self, where, pump, margin=1.0):
+        """Waits until the track deck is `where` beats into a bar (0 to 4), at least `margin` beats from now.
+        Returns the deck's position then, in beats from the track's first beat."""
+        now, beats, bpm, _ = self.deck_beats()
+        target = (beats + margin) // 4 * 4 + where
+        while target < beats + margin:
+            target += 4
+        when = now + (target - beats) * 60.0 / bpm
+        while time.monotonic() < when - 0.02:
+            pump(min(0.02, when - time.monotonic()))
+        while time.monotonic() < when:
+            pass
+        return target
 
 
 def git_head(path):

@@ -138,9 +138,7 @@ Result<void> replaceFile(const std::string& from, const std::string& to)
 
 Result<std::uint64_t> freeBytes(const std::string& path)
 {
-    struct statvfs s
-    {
-    };
+    struct statvfs s{};
     if (::statvfs(path.c_str(), &s) != 0)
         return ioError("Could not read the free space", path);
     return static_cast<std::uint64_t>(s.f_bavail) * s.f_frsize;
@@ -214,9 +212,7 @@ Result<MappedFile> MappedFile::open(const std::string& path)
     const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
     if (fd < 0)
         return ioError("Could not read a file", path);
-    struct stat st
-    {
-    };
+    struct stat st{};
     if (::fstat(fd, &st) != 0)
     {
         const auto err = ioError("Could not read a file", path);

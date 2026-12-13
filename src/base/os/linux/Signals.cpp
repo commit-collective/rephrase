@@ -67,9 +67,7 @@ void installCrashReporter(int fd, const char* const* context) noexcept
 {
     crashFd = fd;
     crashContext = context;
-    struct sigaction sa
-    {
-    };
+    struct sigaction sa{};
     sa.sa_handler = &onCrash;
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = SA_RESETHAND;

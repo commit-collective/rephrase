@@ -16,7 +16,7 @@ bool powerOfTwoAndOne(std::uint32_t n) noexcept
 }
 } // namespace
 
-void LoopTracker::beat(std::uint32_t beat) noexcept
+void LoopTracker::beat(std::uint32_t beat, bool saysLooping) noexcept
 {
     if (last_ == 0)
     {
@@ -40,7 +40,7 @@ void LoopTracker::beat(std::uint32_t beat) noexcept
         const std::uint32_t n = hi_ - beat + 1; // from the beat it lands on to the last it reached
         if (length_ != 0 && beat < first_)
             length_ = 0;
-        if (n >= 4 && n <= kLongest && powerOfTwo(n))
+        if (saysLooping && n >= 4 && n <= kLongest && powerOfTwo(n))
         {
             first_ = beat;
             length_ = n;

@@ -1,9 +1,10 @@
 // Finds a player's loop from the beat in the track its statuses give, for the players that do not say where their
 // loop is (all but the CDJ-3000).
 //
-// A playing player's beat only goes up, but in a loop it goes back to the loop's first beat each time round. Going back
-// by 3, 7, 15 or 31 beats (a loop of 4, 8, 16 or 32) is taken as a loop at once. Any other length, 2 beats too since a
-// jog turned back goes back by one, needs two rounds over the same beats. A loop whose end is just after a beat shows
+// A playing player's beat only goes up, but in a loop it goes back to the loop's first beat each time round. While the
+// player says it loops, going back by 3, 7, 15 or 31 beats (a loop of 4, 8, 16 or 32) is taken as a loop at once.
+// Otherwise it may be a beat jump, so it needs two rounds over the same beats, as any other length does, 2 beats too
+// since a jog turned back goes back by one. A loop whose end is just after a beat shows
 // that beat for a moment each round, so a loop of 4, 8, 16 or 32 and one beat counts as that loop. It ends when the
 // player goes past it or jumps elsewhere. A loop of a beat or less never goes back by a beat and is not found.
 #pragma once
@@ -17,8 +18,9 @@ class LoopTracker
 public:
     static constexpr std::uint32_t kLongest = 32; // beats
 
-    // A status's beat (from 1) while the player plays a track. forget() otherwise.
-    void beat(std::uint32_t beat) noexcept;
+    // A status's beat (from 1) while the player plays a track, and whether its play state says it loops. forget()
+    // otherwise.
+    void beat(std::uint32_t beat, bool saysLooping) noexcept;
     void forget() noexcept { *this = {}; }
 
     std::uint32_t first() const noexcept { return first_; }   // the loop's first beat

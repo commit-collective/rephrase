@@ -68,7 +68,7 @@ void Players::status(const Status& s, Address from, double nowMs) noexcept
     auto& loop = loops_[static_cast<std::size_t>(s.number)];
     const bool moving = s.state == kPlayingState || s.state == kLooping;
     if (s.beat != 0 && p->hasTrack && moving)
-        loop.beat(s.beat);
+        loop.beat(s.beat, s.state == kLooping);
     else
         loop.forget();
     p->looping = s.state == kLooping || s.loop || loop.length() != 0;

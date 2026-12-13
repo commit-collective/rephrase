@@ -170,28 +170,44 @@ void loops()
 {
     prolink::LoopTracker t;
     for (std::uint32_t b = 120; b <= 132; ++b) // plays up to a loop of 4 from 129
-        t.beat(b);
+        t.beat(b, false);
     CHECK(t.length() == 0);
-    for (int round = 0; round < 3; ++round)
-        for (std::uint32_t b = 129; b <= 132; ++b)
-            t.beat(b);
+    for (std::uint32_t b = 129; b <= 132; ++b) // the player says it loops: the first round is enough
+        t.beat(b, true);
+    t.beat(129, true);
     CHECK(t.length() == 4 && t.first() == 129);
-    for (std::uint32_t b = 133; b <= 140; ++b) // leaves it
-        t.beat(b);
+    for (std::uint32_t b = 130; b <= 140; ++b) // leaves it
+        t.beat(b, false);
     CHECK(t.length() == 0);
+
+    prolink::LoopTracker quiet; // a player that does not say it loops: two rounds the same
+    for (std::uint32_t b = 120; b <= 144; ++b)
+        quiet.beat(b, false);
+    for (std::uint32_t b = 129; b <= 144; ++b)
+        quiet.beat(b, false);
+    CHECK(quiet.length() == 0);
+    quiet.beat(129, false);
+    CHECK(quiet.length() == 16 && quiet.first() == 129);
+
+    prolink::LoopTracker beatJump; // a beat jump back by 16 while playing is not a loop
+    for (std::uint32_t b = 1; b <= 16; ++b)
+        beatJump.beat(b, false);
+    for (std::uint32_t b = 1; b <= 5; ++b) // where a take armed after the jump waited for beat 1
+        beatJump.beat(b, false);
+    CHECK(beatJump.length() == 0);
 
     prolink::LoopTracker three; // a loop of 3 needs two rounds the same
     for (std::uint32_t b = 10; b <= 12; ++b)
-        three.beat(b);
+        three.beat(b, true);
     for (int round = 0; round < 3; ++round)
         for (std::uint32_t b = 10; b <= 12; ++b)
-            three.beat(b);
+            three.beat(b, true);
     CHECK(three.length() == 3 && three.first() == 10);
 
     prolink::LoopTracker jump; // a jump back is not a loop
     for (std::uint32_t b = 100; b <= 110; ++b)
-        jump.beat(b);
-    jump.beat(20);
+        jump.beat(b, false);
+    jump.beat(20, false);
     CHECK(jump.length() == 0);
 }
 

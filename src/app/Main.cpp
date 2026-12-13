@@ -10,6 +10,7 @@
 #include "app/FileWriter.h"
 #include "app/Gui.h"
 #include "app/Home.h"
+#include "app/PanelInput.h"
 #include "app/Settings.h"
 #include "app/SettingsList.h"
 #include "app/SettingsPage.h"
@@ -387,24 +388,25 @@ int run(hal::PlatformSettings settings)
     {
         const double now = nowMs();
         if (auto* panel = platform.panel())
-            for (hal::ControlEvent e; panel->pop(e);)
-            {
-                if (const long lost = panel->dropped(); lost != panelDropped)
-                {
-                    APP_LOG_WARN("input", "%ld panel events lost", lost - panelDropped);
-                    panelDropped = lost;
+            drainPanel(
+                *panel, panelDropped,
+                [&](const hal::ControlEvent& e) {
+                    APP_LOG_DEBUG("input", "%s %s %d", hal::kindName(e.kind).data(), hal::nameOf(e.control).data(),
+                                  e.value);
+                    if (e.control == hal::Control::Power && e.kind == hal::ControlEvent::Kind::Press)
+                    {
+                        APP_LOG_INFO("app", "POWER key: standby");
+                        standby.request();
+                        return;
+                    }
+                    if (! settingsPage.control(e, now))
+                        home.control(e, now);
+                },
+                [&](long lost) {
+                    APP_LOG_WARN("input", "%ld panel events lost", lost);
+                    settingsPage.inputLost();
                     home.inputLost();
-                }
-                APP_LOG_DEBUG("input", "%s %s %d", hal::kindName(e.kind).data(), hal::nameOf(e.control).data(), e.value);
-                if (e.control == hal::Control::Power && e.kind == hal::ControlEvent::Kind::Press)
-                {
-                    APP_LOG_INFO("app", "POWER key: standby");
-                    standby.request();
-                    continue;
-                }
-                if (! settingsPage.control(e, now))
-                    home.control(e, now);
-            }
+                });
         if (auto* strip = platform.strip())
             for (hal::StripEvent s; strip->pop(s);)
                 if (hal::ControlEvent e; stripInput.translate(s, e) && ! settingsPage.isOpen())

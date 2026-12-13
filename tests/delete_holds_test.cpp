@@ -1,5 +1,7 @@
 // SHIFT and a pad held to delete a take (app/DeleteHolds.h): a hold the app cannot see the end of deletes nothing.
 #include "app/DeleteHolds.h"
+#include "app/PanelInput.h"
+#include "base/rt/SpscQueue.h"
 
 #include <cstdio>
 
@@ -44,12 +46,76 @@ void cancelled()
     h.press(7, 6000); // a new hold after it works again
     CHECK(h.due(7000) == 7);
 }
+// A panel whose queue holds few events, dropping the newest when full, as the panel's reader thread does
+class SmallPanel : public hal::Panel
+{
+public:
+    hal::PanelCaps caps() const noexcept override { return {}; }
+    base::Result<void> start(hal::TriggerSink*) override { return {}; }
+    void stop() override {}
+    bool pop(hal::ControlEvent& out) noexcept override { return queue_.pop(out); }
+    long dropped() const noexcept override { return dropped_; }
+
+    void send(hal::Control c, hal::ControlEvent::Kind kind)
+    {
+        hal::ControlEvent e;
+        e.control = c;
+        e.kind = kind;
+        if (! queue_.push(e))
+            ++dropped_;
+    }
+
+private:
+    base::rt::SpscQueue<hal::ControlEvent, 4> queue_;
+    long dropped_ = 0;
+};
+
+// SHIFT and a pad pressed, then the queue fills and both releases are lost. Draining the queue goes through the
+// presses, so the app must drop the hold after the batch, not before it.
+void releasesLost()
+{
+    using K = hal::ControlEvent::Kind;
+    using C = hal::Control;
+    SmallPanel panel;
+    app::DeleteHolds holds;
+    bool shift = false;
+    long seen = 0;
+    int lost = 0;
+    panel.send(C::Shift, K::Press);
+    panel.send(C::Pad3, K::Press);
+    for (int i = 0; i < 4; ++i)
+        panel.send(C::Knob1, K::Turn);
+    panel.send(C::Pad3, K::Release); // lost
+    panel.send(C::Shift, K::Release); // lost
+    CHECK(panel.dropped() >= 2);
+
+    const auto dispatch = [&](const hal::ControlEvent& e) {
+        if (e.control == C::Shift)
+            shift = e.kind == K::Press;
+        else if (e.control == C::Pad3 && e.kind == K::Press && shift)
+            holds.press(2, 0);
+        else if (e.control == C::Pad3 && e.kind == K::Release)
+            holds.release(2);
+    };
+    app::drainPanel(panel, seen, dispatch, [&](long n) {
+        lost += static_cast<int>(n);
+        holds.cancel();
+        shift = false;
+    });
+    CHECK(lost == panel.dropped() && seen == panel.dropped());
+    CHECK(! shift);
+    CHECK(holds.due(5000) == -1);
+
+    app::drainPanel(panel, seen, dispatch, [&](long) { ++lost; }); // nothing new is lost
+    CHECK(lost == panel.dropped());
+}
 } // namespace
 
 int main()
 {
     holds();
     cancelled();
+    releasesLost();
     if (failures == 0)
         std::printf("delete holds: all passed\n");
     return failures == 0 ? 0 : 1;

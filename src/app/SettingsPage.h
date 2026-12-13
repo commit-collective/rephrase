@@ -27,6 +27,12 @@ public:
     bool isOpen() const noexcept { return open_; }
     // A panel event. True when the page took it (it takes all but SHIFT while open).
     bool control(const hal::ControlEvent& e, double nowMs);
+    // Panel events were lost: SHIFT and HOME count as released.
+    void inputLost() noexcept
+    {
+        shift_ = false;
+        homeDownMs_ = -1;
+    }
     // Opens on a held HOME, and saves a while after the last change.
     void frame(double nowMs);
 

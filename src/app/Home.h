@@ -150,7 +150,7 @@ private:
     void turn(int knob, int steps);
     void sendSettings();
     void fillEncoders();
-    void sendGrid();
+    void sendGrid(double nowMs);
     void readTakes(double nowMs);
     void readTitle();
     void setLayout(int index);

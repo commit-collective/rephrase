@@ -424,12 +424,19 @@ void Home::sendSettings()
 
 // The followed deck's last beat to the engine, when it changed.
 // The input deck's beats, where takes are cut, and the master's, where they play.
-void Home::sendGrid()
+void Home::sendGrid(double nowMs)
 {
-    const auto send = [this](engine::TakeCommand::Kind kind, const Beats& b, Sent& sent)
+    const auto send = [this, nowMs](engine::TakeCommand::Kind kind, const Beats& b, Sent& sent)
     {
         if (sent.once && b == sent.beats)
             return;
+        // When a deck's beats start or stop counting: an armed take waits for them
+        const char* which = kind == engine::TakeCommand::Kind::Grid ? "INPUT" : "MASTER";
+        if (b.valid && ! sent.beats.valid)
+            APP_LOG_INFO("takes", "GRID %s deck %d: beats at %.2f BPM", which, b.deck, b.bpm);
+        else if (! b.valid && sent.beats.valid)
+            APP_LOG_INFO("takes", "GRID %s deck %d: no beats, the last %.0f ms ago", which, sent.beats.deck,
+                         nowMs - sent.beats.beatMs);
         engine::TakeCommand c;
         c.kind = kind;
         c.valid = b.valid;
@@ -480,7 +487,7 @@ void Home::setInput(int number)
     if (number >= 1 && number <= 4)
         fire({"input.select", number});
     readLink(lastFrameMs_);
-    sendGrid(); // before any take on the new deck
+    sendGrid(lastFrameMs_); // before any take on the new deck
 }
 
 void Home::readLink(double nowMs)
@@ -1030,7 +1037,7 @@ void Home::lamps(surface::LampFrame& f) const
 void Home::frame(double nowMs)
 {
     readLink(nowMs);
-    sendGrid();
+    sendGrid(nowMs);
     for (engine::TakeEvent e; engine_.popTakeEvent(e);)
         event(e);
     readTakes(nowMs);

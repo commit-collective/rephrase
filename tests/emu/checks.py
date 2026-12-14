@@ -669,14 +669,15 @@ def check_cue(r, c):
              % [(a.left, b.left) for a, b in met])
     cue_lag = median([b.frame - a.frame for a, b in met]) if met else 0
     c.measure("cue_lag_frames", cue_lag)
+    c.expect(abs(cue_lag) < SKEW_LIMIT, "the cue plays %.1f ms off MAIN" % ms(cue_lag))
 
     def out():
         s.pump(1.2)
         p.press(MUTE)
+        pressed.append(s.frames_heard(1) / clicks.RATE)  # the recording's own time, before the pad's hold
         p.pad(0)
-        pressed.append(time.monotonic() - started[0])
 
-    pressed, started = [], [time.monotonic()]
+    pressed = []
 
     main, phones = s.record_both(5.0, out)
     m, ph = decode(main), decode(phones)
@@ -694,10 +695,10 @@ def check_cue(r, c):
 
     def back():
         s.pump(0.6)
+        pressed.append(s.frames_heard(1) / clicks.RATE)
         p.pad(0)
-        pressed.append(time.monotonic() - started[0])
 
-    pressed, started = [], [time.monotonic()]
+    pressed = []
     main, phones = s.record_both(4.5, back)
     p.press(MUTE)
     m, ph = decode(main), decode(phones)
@@ -833,8 +834,8 @@ def check_slow_write(r, c):
 
     def toggle():
         s.pump(1.0)
-        p.shift(LIVE_SAMPLING)  # the monitor is kept: a write starts
         answer["toggled"] = time.monotonic()
+        p.shift(LIVE_SAMPLING)  # the monitor is kept: a write starts
         c.expect(log.wait("MONITOR on", 1.0, s.pump), "SHIFT + LIVE SAMPLING does not turn the monitor on")
         s.pump(0.5)
         p.press(LIVE_SAMPLING)  # while that write waits, another control
@@ -842,6 +843,13 @@ def check_slow_write(r, c):
         answer["mode"] = log.wait("MODE SAMPLING", 1.0, s.pump)
         answer["mode_seconds"] = time.monotonic() - t
         answer["pending"] = "input_monitor=1" not in kept()
+        # Watched while the take still plays, so the write's time is when it landed, not when the recording ended.
+        end = answer["toggled"] + SLOW_WRITE_MS / 1000 + 3
+        answer["kept"] = kept()
+        while time.monotonic() < end and "input_monitor=1" not in answer["kept"]:
+            s.pump(0.1)
+            answer["kept"] = kept()
+        answer["written"] = time.monotonic() - answer["toggled"]
 
     found = decode(s.record(6.0, toggle))
     gaps, worst = spacing(found)
@@ -855,12 +863,7 @@ def check_slow_write(r, c):
     c.expect(len(found) >= 10 and is_bar_loop(loop) and sorted(set(loop)) == take,
              "the take on MAIN changes while the stick writes: %s" % loop)
     c.expect(worst < BEAT_LIMIT, "the take jumps by %.1f ms while the stick writes" % ms(worst))
-    end = time.monotonic() + SLOW_WRITE_MS / 1000 + 3
-    now = kept()
-    while time.monotonic() < end and "input_monitor=1" not in now:
-        s.pump(0.2)
-        now = kept()
-    written = time.monotonic() - answer.get("toggled", time.monotonic())
+    now, written = answer.get("kept", []), answer.get("written", 0.0)
     c.measure("kept", now)
     c.measure("written_after_seconds", round(written, 2))
     c.expect("input_monitor=1" in now, "the monitor is not written once the stick is done: %s" % now)
@@ -874,8 +877,9 @@ def check_ui_stall(r, c):
     with_faults(r, c, "ui_stall_ms=%d\\nui_stall_every_ms=1500\\n" % UI_STALL_MS)
     log, take = take_on_main(r, c)
     log.since()
-    found = decode(s.record(6.0))
+    sound = s.record(6.0)
     stalls = [l for l in log.since() if "FAULT ui stall" in l]
+    found = decode(sound)
     c.measure("stalls", len(stalls))
     c.expect(len(stalls) >= 3, "the UI stalled %d times in 6 s, not every 1.5 s" % len(stalls))
     gaps, worst = spacing(found)

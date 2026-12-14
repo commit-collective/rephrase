@@ -183,8 +183,7 @@ void slowWrite()
     app::FileWriter w(map, 150);
     const auto t0 = std::chrono::steady_clock::now();
     w.replace(path, "a=1\n");
-    const auto handed = std::chrono::steady_clock::now() - t0;
-    CHECK(handed < std::chrono::milliseconds(50));
+    CHECK(read(path).empty()); // handed over: the thread still waits
     CHECK(w.flush().empty());
     CHECK(std::chrono::steady_clock::now() - t0 >= std::chrono::milliseconds(150));
     CHECK(read(path) == "a=1\n");

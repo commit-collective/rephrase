@@ -298,7 +298,9 @@ class Rig:
 
     def decks_home(self):
         """The decks as every check starts: the track deck master and playing from its first beat at the track's
-        tempo, the others stopped."""
+        tempo, the others stopped. Every cable plugged in."""
+        for n in (1, TRACK_DECK, 3):
+            self.bench.post("api/deck/%d/plug" % n)
         for n in (1, 3):
             self.bench.post("api/deck/%d/play/0" % n)
         for path in ("tempo/%g" % clicks.BPM, "master/1", "seek/0", "play/1"):

@@ -3,7 +3,7 @@
 //
 //   write_delay_ms=N     each file write waits N ms first, like a slow stick
 //   ui_stall_ms=N        the frame loop stops for N ms...
-//   ui_stall_every_ms=M  ...every M ms (default 5000)
+//   ui_stall_every_ms=M  ...every M ms from one stop's start to the next (default 5000)
 #pragma once
 
 #include "app/SettingsList.h"

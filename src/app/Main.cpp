@@ -406,8 +406,9 @@ int run(hal::PlatformSettings settings)
     {
         if (faults.uiStallMs > 0 && nowMs() - stalledAt >= faults.uiStallEveryMs)
         {
-            base::os::sleepForNs(std::int64_t{faults.uiStallMs} * 1'000'000);
             stalledAt = nowMs();
+            base::os::sleepForNs(std::int64_t{faults.uiStallMs} * 1'000'000);
+            APP_LOG_INFO("app", "FAULT ui stall %d ms done", faults.uiStallMs);
         }
         const double now = nowMs();
         minuteLoopMaxMs = std::max(minuteLoopMaxMs, now - loopAt);

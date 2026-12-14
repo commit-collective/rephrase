@@ -634,10 +634,12 @@ def main():
             except Exception as e:  # noqa: BLE001  (the cleanup runs anyway)
                 report["log_error"] = repr(e)
         report["stop_errors"] = r.stop(keep_lock=True)
-        if owner:
-            with open(os.path.join(OUT, "report.json"), "w", encoding="utf-8") as f:
-                json.dump(report, f, indent=1)
-        report["stop_errors"] += r.unlock()
+        try:
+            if owner:
+                with open(os.path.join(OUT, "report.json"), "w", encoding="utf-8") as f:
+                    json.dump(report, f, indent=1)
+        finally:
+            report["stop_errors"] += r.unlock()
     failed = [n for n, c in report["checks"].items() if not c["ok"]]
     print("%d checks, %d failed. Report: %s" % (len(report["checks"]), len(failed), os.path.join(OUT, "report.json")))
     for key in ("log_error", "stop_errors"):

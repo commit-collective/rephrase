@@ -211,7 +211,7 @@ class Rig:
             return []
         self.locked = False
         try:
-            sh("rm -rf %s" % q(self.lock), check=False)
+            sh("rm -rf %s" % q(self.lock))
         except Exception as e:  # noqa: BLE001  (reported, not raised)
             return [repr(e)]
         return []

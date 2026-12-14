@@ -196,6 +196,14 @@ void loops()
         beatJump.beat(b, false);
     CHECK(beatJump.length() == 0);
 
+    prolink::LoopTracker twoJumps; // two jumps back to different beats are not a loop
+    for (std::uint32_t b = 1; b <= 16; ++b)
+        twoJumps.beat(b, false);
+    for (std::uint32_t b = 1; b <= 16; ++b)
+        twoJumps.beat(b, false);
+    twoJumps.beat(9, false);
+    CHECK(twoJumps.length() == 0);
+
     prolink::LoopTracker three; // a loop of 3 needs two rounds the same
     for (std::uint32_t b = 10; b <= 12; ++b)
         three.beat(b, true);

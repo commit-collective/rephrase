@@ -49,9 +49,9 @@ void LoopTracker::beat(std::uint32_t beat, bool saysLooping) noexcept
         {
             // the same loop, its end just after a beat
         }
-        else if (hi_ - lo_ <= kLongest && lo_ == candLo_ && hi_ == candHi_)
+        else if (hi_ - lo_ <= kLongest && lo_ == candLo_ && hi_ == candHi_ && beat == candLo_)
         {
-            // two rounds the same: a loop, or a new one (shorter, from the same beat)
+            // two rounds the same, back to the same beat: a loop, or a new one (shorter, from the same beat)
             std::uint32_t m = hi_ - lo_ + 1;
             if (powerOfTwoAndOne(m))
                 --m;

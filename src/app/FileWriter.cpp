@@ -6,9 +6,11 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <thread>
 
 namespace app
 {
@@ -62,7 +64,7 @@ FileWriter::Result FileWriter::perform(const Job& job)
     return writeWhole(job.path, text);
 }
 
-FileWriter::FileWriter(const base::threads::ThreadMap& map)
+FileWriter::FileWriter(const base::threads::ThreadMap& map, int writeDelayMs) : writeDelayMs_(writeDelayMs)
 {
     auto t = base::threads::spawn(map, base::threads::Role::Files, [this] { run(); }, "files");
     if (t)
@@ -173,6 +175,8 @@ void FileWriter::run()
         jobs_.pop_front();
         writing_ = job.path;
         lock.unlock();
+        if (writeDelayMs_ > 0)
+            std::this_thread::sleep_for(std::chrono::milliseconds(writeDelayMs_));
         Result r = perform(job);
         lock.lock();
         finish(job, std::move(r));

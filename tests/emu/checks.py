@@ -30,6 +30,8 @@ import clicks  # noqa: E402
 from layout import lamp_level, rgb_lamp  # noqa: E402  (the emulator's app/, on the path through rig)
 
 LIVE_SAMPLING, SHIFT, MUTE, PLAY, STOP = (5, 6), (2, 0), (1, 4), (2, 3), (2, 2)
+POWER = (5, 4)
+KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
 LIVE_LAMP = 0x02
 STRIP_CUE, STRIP_MAIN = 127, 0  # the strip's top and bottom: cue only, MAIN only
 BEAT = clicks.RATE * 60.0 / clicks.BPM  # frames
@@ -39,6 +41,10 @@ PHASE_LIMIT = 0.010 * clicks.RATE  # frames: LINE IN's 128 frames of play in the
 PHONES_SKEW = 192  # frames: the MAIN copy in PHONES lags MAIN by the round trip
 SKEW_LIMIT = 64  # frames
 MATCHED = 4  # clicks matched between the outputs, at least, for a phase
+SEEK_LEAD = 0.04  # seconds: about the way of a request to the bench, through WSL
+LIVE_WATCH = 1.5
+SLOW_WRITE_MS = 2500  # a stick that slow on each write
+UI_STALL_MS = 400  # a frame loop that slow now and then  # seconds: a screen that does not change for this long, with a deck playing, has stopped
 
 
 _POOL = None
@@ -335,9 +341,26 @@ def check_first_take(r, c):
 def take_on_main(r, c, pad=0):
     """Records a four-beat take on `pad` and launches it on MAIN. Returns the Log, past its launch, and the take's
     indices, as MAIN plays them."""
-    p, s, log = Panel(r), r.session, Log(r)
-    p.press(LIVE_SAMPLING)
-    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+    log, armed = record_take(r, c, pad)
+    launch(r, c, log, pad)
+    s = r.session
+    s.pump(2.2)
+    found = decode(s.record(2.5))
+    loop = [k.left for k in found]
+    want = bar(bar_at(armed) + 1)
+    c.expect(len(loop) >= 4 and loops_bar(loop, bar_at(armed) + 1),
+             "the take on MAIN is not the bar after the press %s: %s" % (want, loop))
+    return log, sorted(want)
+
+
+def record_take(r, c, pad=0, log=None):
+    """Records a four-beat take on `pad`, armed half a beat into a bar of the track deck, and leaves sampling.
+    Returns the Log, past the take, and where the deck was at the press, in beats."""
+    p, s = Panel(r), r.session
+    log = log or Log(r)
+    if lamp_level(s.lamps, LIVE_LAMP) == 0:
+        p.press(LIVE_SAMPLING)
+        c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
     before = deck_state(r)
     armed, _ = r.at_beat(0.5, s.pump)
     p.pad(pad)
@@ -351,15 +374,13 @@ def take_on_main(r, c, pad=0):
         c.expect(False, "the take does not finish: %s" % stuck(colours, watch))
     p.press(LIVE_SAMPLING)
     c.expect(log.wait("MODE PERFORMING", 3, s.pump), "LIVE SAMPLING does not leave sampling")
-    p.pad(pad)
-    c.expect(log.wait("on air", 3, s.pump), "the take does not go on air")
-    s.pump(2.2)
-    found = decode(s.record(2.5))
-    loop = [k.left for k in found]
-    want = bar(bar_at(armed) + 1)
-    c.expect(len(loop) >= 4 and loops_bar(loop, bar_at(armed) + 1),
-             "the take on MAIN is not the bar after the press %s: %s" % (want, loop))
-    return log, sorted(want)
+    return log, armed
+
+
+def launch(r, c, log, pad=0, seconds=3):
+    """Launches the take on `pad` on MAIN, from its top on a bar."""
+    Panel(r).pad(pad)
+    c.expect(log.wait("on air", seconds, r.session.pump), "the take does not go on air")
 
 
 def deck_state(r):
@@ -565,9 +586,287 @@ def check_settings(r, c):
     c.expect(not monitor_heard(r, c), "a reset kept the monitor")
 
 
+def deck_at(state, n):
+    """Where deck `n` is in its track at the bench's `now`, in beats, from the bench's state."""
+    at, pos, bpm = state["decks"][str(n)]["phase"]
+    return pos + (state["now"] - at) * bpm / 60.0
+
+
+def phase_on_line_in(r, c, take, beats_apart, what):
+    """The take alone on MAIN against LINE IN alone in PHONES: the beats of the track they meet, `beats_apart` from
+    the take's own, and the median of MAIN's lead on LINE IN, in frames, the PHONES lag taken out."""
+    p, s = Panel(r), r.session
+    p.cue_out(0)
+    p.shift(LIVE_SAMPLING)
+    p.shift(strip=STRIP_CUE)
+    main, phones = s.record_both(3.0)
+    met = line_in_met(c, main, phones, take, what)
+    wrong = [(a.left, b.left) for a, b in met if (b.left - a.left) % 4 != beats_apart % 4]
+    c.expect(not wrong, "%s: the take's beats should meet LINE IN %d beats on: %s" % (what, beats_apart, wrong[:4]))
+    return median([a.frame - b.frame for a, b in met]) + PHONES_SKEW
+
+
+def check_input_vs_master(r, c):
+    """With INPUT on a deck that is not the master, the take is cut on the input deck's bars and launched on the
+    master's, in time with it."""
+    p, s, log = Panel(r), r.session, Log(r)
+    # Deck 1 becomes the master, two beats ahead of the track deck in the bar and in phase with it. The deck's seek
+    # lands on a whole beat: sent as the track deck reaches one, it is off by the request's way to the bench. That
+    # offset is measured and expected in the phase.
+    for path in ("tempo/%g" % clicks.BPM, "play/1", "master/1"):
+        r.bench.post("api/deck/1/%s" % path)
+    c.expect(log.wait("INPUT MASTER deck 1", 4, s.pump), "INPUT MASTER does not follow deck 1 as the new master")
+    beat, _ = r.at_beat(1.0, s.pump, lead=SEEK_LEAD)
+    r.bench.post("api/deck/1/seek/%d" % (int(beat) + 2))
+    state = r.bench.state()
+    apart = deck_at(state, rig.TRACK_DECK) - deck_at(state, 1)
+    off = apart - round(apart)
+    c.measure("decks_apart_beats", round(apart, 4))
+    c.expect(round(apart) % 4 == 2 and abs(off) < 0.2, "the decks are not two beats apart: %.3f" % apart)
+    p.press(LIVE_SAMPLING)
+    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+    for _ in range(4):
+        s.turn(1, KNOB_INPUT)
+        if log.wait("INPUT deck 2", 1, s.pump):
+            break
+    else:
+        c.expect(False, "knob 1 does not pick deck 2: %s" % log.recent())
+    log, armed = record_take(r, c, log=log)
+    launch(r, c, log)
+    s.pump(2.2)
+    take = sorted(bar(bar_at(armed) + 1))
+    found = decode(s.record(2.5))
+    loop = [k.left for k in found]
+    c.measure("indices", loop)
+    c.expect(len(loop) >= 4 and loops_bar(loop, bar_at(armed) + 1),
+             "the take is not the input deck's bar after the press %s: %s" % (take, loop))
+    # On the master's bar line the track deck is two beats into its bar: the take's first beat meets its third.
+    phase = phase_on_line_in(r, c, take, 2, "against the master's bars")
+    want = off * BEAT
+    c.measure("phase_frames", phase)
+    c.measure("expected_phase_frames", round(want, 1))
+    c.expect(abs(phase - want) < PHASE_LIMIT, "the take is %.1f ms off the master's beat" % ms(phase - want))
+
+
+def check_cue(r, c):
+    """On the PHONES page a pad takes its take out of the cue and back in at once, without restarting it and
+    without a change on MAIN."""
+    p, s = Panel(r), r.session
+    log, take = take_on_main(r, c)
+    p.shift(strip=STRIP_CUE)  # PHONES: the cue alone
+    main, phones = s.record_both(2.5)
+    cued = [k.left for k in decode(phones)]
+    c.expect(len(cued) >= 3 and is_bar_loop(cued) and set(cued) <= set(take),
+             "PHONES does not play the new take alone from the cue: %s" % cued)
+
+    def out():
+        s.pump(1.2)
+        p.press(MUTE)
+        p.pad(0)
+
+    main, phones = s.record_both(5.0, out)
+    m, ph = decode(main), decode(phones)
+    gaps, worst = spacing(m)
+    c.measure("main_indices", [k.left for k in m])
+    c.measure("main_gaps", gaps)
+    c.measure("phones_out_frames", [k.frame for k in ph])
+    c.expect(len(m) >= 9 and is_bar_loop([k.left for k in m]) and worst < BEAT_LIMIT,
+             "MAIN changes when the take leaves the cue: %s" % [k.left for k in m])
+    c.expect(any(k.frame < 1.2 * clicks.RATE for k in ph), "PHONES is silent before the take leaves the cue")
+    late = [k.frame for k in ph if k.frame > 2.6 * clicks.RATE]
+    c.expect(not late, "PHONES plays the take after it left the cue: frames %s" % late[:4])
+
+    def back():
+        s.pump(0.6)
+        p.pad(0)
+
+    main, phones = s.record_both(4.5, back)
+    p.press(MUTE)
+    m, ph = decode(main), decode(phones)
+    c.measure("main_indices_back", [k.left for k in m])
+    gaps, worst = spacing(m)
+    c.measure("main_gaps_back", gaps)
+    c.expect(len(m) >= 8 and is_bar_loop([k.left for k in m]) and worst < BEAT_LIMIT,
+             "MAIN changes when the take comes back in the cue: %s" % [k.left for k in m])
+    met = pairs(m, ph)
+    c.measure("phones_back_indices", [b.left for a, b in met])
+    c.expect(len(met) >= MATCHED, "the take is not back in the cue: %d clicks in PHONES" % len(ph))
+    restarted = [(a.left, b.left) for a, b in met if a.left != b.left]
+    c.expect(not restarted, "the take restarted in the cue: MAIN and PHONES play other beats %s" % restarted[:4])
+    c.expect(*whole([k for pair in met for k in pair], "MAIN and the cue"))
+
+
+def check_half_double(r, c):
+    """With TEMPO MATCH on HALF/DOUBLE a take launched near half its tempo plays double-counted: its beats at
+    twice the master's."""
+    s = r.session
+    r.sh_data("mkdir -p rephrase && printf 'tempo_match=halfdouble\\n' > rephrase/rephrase.conf")
+    r.reset(keep_data=True)
+    log, armed = record_take(r, c)
+    take = sorted(bar(bar_at(armed) + 1))
+    master = 64.0
+    r.bench.post("api/deck/%d/tempo/%g" % (rig.TRACK_DECK, master))
+    s.pump(0.5)
+    launch(r, c, log, seconds=6)
+    speed = 2 * master / clicks.BPM
+    found = decode(s.record(8.0), speed=speed)
+    gaps = [b.frame - a.frame for a, b in zip(found, found[1:])]
+    want = clicks.RATE * 60.0 / (2 * master)
+    c.measure("gaps", gaps)
+    c.expect(len(gaps) >= 8, "too few clicks double-counted at %g BPM: %d" % (master, len(found)))
+    worst = max(abs(g - want) for g in gaps)
+    c.measure("beat_error_frames_max", round(worst, 1))
+    c.expect(worst < BEAT_LIMIT, "the take's beats are %.1f ms off twice the master's tempo" % ms(worst))
+    loop = [k.left for k in found]
+    c.measure("indices", loop)
+    c.expect(is_bar_loop(loop) and sorted(set(loop)) == take, "the take changes double-counted: %s" % loop)
+
+
+def check_reconnect(r, c):
+    """When the master's LINK cable is pulled the take loops on alone without a jump. Plugged in again, the deck is
+    found and the take is back on a bar."""
+    p, s = Panel(r), r.session
+    log, take = take_on_main(r, c)
+
+    def pull():
+        s.pump(1.5)
+        r.bench.post("api/deck/%d/unplug" % rig.TRACK_DECK)
+
+    found = decode(s.record(6.0, pull))
+    gaps, worst = spacing(found)
+    loop = [k.left for k in found]
+    c.measure("indices", loop)
+    c.measure("gaps", gaps)
+    c.measure("beat_error_frames_max", round(worst, 1))
+    c.expect(len(found) >= 10, "the take does not loop on alone: %d clicks in 6 s" % len(found))
+    c.expect(is_bar_loop(loop) and sorted(set(loop)) == take, "the take changes when the deck leaves: %s" % loop)
+    c.expect(worst < BEAT_LIMIT, "the take jumps by %.1f ms when the deck leaves" % ms(worst))
+    lost = log.wait("no beats", 1, s.pump)
+    c.notes.append("lost: %s" % lost)
+    r.bench.post("api/deck/%d/plug" % rig.TRACK_DECK)
+    t = time.monotonic()
+    found_again = log.wait("beats at", 10, s.pump)
+    c.measure("found_seconds", round(time.monotonic() - t, 2))
+    c.expect(found_again, "the deck's beats are not found again after it is plugged in: %s" % log.recent())
+    s.pump(4.5)
+    phase = phase_on_line_in(r, c, take, 0, "after the deck came back")
+    c.measure("realigned_phase_frames", phase)
+    c.expect(abs(phase) < PHASE_LIMIT, "the take is %.1f ms off after the deck came back" % ms(phase))
+
+
+def with_faults(r, c, text):
+    """Rephrase started again with a faults file in its data folder (app/Faults.h). The next check's reset empties
+    the folder, and the faults with it."""
+    seen = r.log_text().count("FAULTS on purpose")
+    r.sh_data("mkdir -p rephrase && printf '%s' > rephrase/faults.conf" % text)
+    r.reset(keep_data=True)
+    c.expect(r.log_text().count("FAULTS on purpose") > seen, "Rephrase does not read the faults file")
+
+
+def check_slow_write(r, c):
+    """A stick that takes seconds to write holds up neither the take on MAIN nor the controls. The file is written
+    once the stick is done."""
+    p, s = Panel(r), r.session
+    with_faults(r, c, "write_delay_ms=%d\\n" % SLOW_WRITE_MS)
+    log, take = take_on_main(r, c)
+    answer = []
+
+    def toggle():
+        s.pump(1.0)
+        p.shift(LIVE_SAMPLING)
+        t = time.monotonic()
+        answer.append((log.wait("MONITOR on", 1.0, s.pump), time.monotonic() - t))
+
+    found = decode(s.record(6.0, toggle))
+    gaps, worst = spacing(found)
+    loop = [k.left for k in found]
+    c.measure("indices", loop)
+    c.measure("gaps", gaps)
+    c.measure("beat_error_frames_max", round(worst, 1))
+    line, waited = answer[0] if answer else (None, 0)
+    c.measure("monitor_answer_seconds", round(waited, 2))
+    c.expect(line, "SHIFT + LIVE SAMPLING does not answer while the stick writes: %s" % log.recent())
+    c.expect(len(found) >= 10 and is_bar_loop(loop) and sorted(set(loop)) == take,
+             "the take on MAIN changes while the stick writes: %s" % loop)
+    c.expect(worst < BEAT_LIMIT, "the take jumps by %.1f ms while the stick writes" % ms(worst))
+    end = time.monotonic() + SLOW_WRITE_MS / 1000 + 3
+    kept = []
+    while time.monotonic() < end and "input_monitor=1" not in kept:
+        s.pump(0.3)
+        kept = r.sh_data("cat rephrase/config/layout.conf 2>/dev/null || true").split()
+    c.measure("kept", kept)
+    c.expect("input_monitor=1" in kept, "the monitor is not written once the stick is done: %s" % kept)
+
+
+def check_ui_stall(r, c):
+    """A frame loop that stops for a while now and then never stops the take on MAIN."""
+    s = r.session
+    with_faults(r, c, "ui_stall_ms=%d\\nui_stall_every_ms=1500\\n" % UI_STALL_MS)
+    log, take = take_on_main(r, c)
+    found = decode(s.record(6.0))
+    gaps, worst = spacing(found)
+    loop = [k.left for k in found]
+    c.measure("indices", loop)
+    c.measure("gaps", gaps)
+    c.measure("beat_error_frames_max", round(worst, 1))
+    c.expect(len(found) >= 10 and is_bar_loop(loop) and sorted(set(loop)) == take,
+             "the take on MAIN changes while the UI stalls: %s" % loop)
+    c.expect(worst < BEAT_LIMIT, "the take jumps by %.1f ms while the UI stalls" % ms(worst))
+
+
+def check_standby(r, c):
+    """POWER saves the settings and hands the unit to the boot menu for standby. Last: the app is gone after it."""
+    p, s, log = Panel(r), r.session, Log(r)
+    p.shift(LIVE_SAMPLING)
+    c.expect(log.wait("MONITOR on", 3, s.pump), "SHIFT + LIVE SAMPLING does not turn the monitor on")
+    p.hold(POWER, True)
+    s.pump(0.2)
+    p.hold(POWER, False)
+    c.expect(log.wait("POWER key: standby", 3, s.pump), "POWER does not ask for standby")
+    c.expect(log.wait("standby: everything written", 5, s.pump), "the app does not hand standby to the boot menu: %s"
+             % log.recent())
+    conf = r.sh_data("cat rephrase/config/layout.conf 2>/dev/null || true")
+    c.measure("conf", conf.split())
+    c.expect("input_monitor=1" in conf.split(), "the monitor is not saved before standby")
+    end, runner = time.monotonic() + 10, []
+    while time.monotonic() < end:
+        runner = [l.strip() for l in r.log_text().splitlines() if "runner: standby" in l]
+        if any("refused" in l or "unmounted" in l for l in runner):
+            break
+        s.pump(0.3)
+    c.measure("runner", runner)
+    c.measure("stage", r._state())
+    c.expect(runner, "the boot menu does not answer the standby")
+    # The emulator binds the stick's folder into the unit: the boot menu sees its disk mounted elsewhere too, and
+    # keeps the power on. The unmount and the power-off are the unit's to show.
+    if not any("the stick is unmounted" in l for l in runner):
+        c.unavailable.append("the stick's unmount and the power-off: %s" % runner[-1])
+
+
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
           ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("tempo", check_tempo),
-          ("grid_loss", check_grid_loss), ("settings", check_settings)]
+          ("grid_loss", check_grid_loss), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
+          ("cue", check_cue), ("half_double", check_half_double), ("reconnect", check_reconnect),
+          ("slow_write", check_slow_write), ("ui_stall", check_ui_stall),
+          ("standby", check_standby)]  # standby last: the app does not come back after it
+
+
+def screen(r, c, name):
+    """Keeps the screen as the check left it, and fails the check if it stopped drawing. The check after standby has
+    no app to draw."""
+    s = r.session
+    try:
+        s.shot(os.path.join(OUT, "%s.png" % name))
+        c.measure("screen", "%s.png" % name)
+    except Exception as e:  # noqa: BLE001  (the picture is a help, not a verdict)
+        c.unavailable.append("screen: %r" % e)
+    if name == "standby":
+        return
+    t = time.time()
+    s.pump(LIVE_WATCH)
+    c.measure("screen_still_seconds", round(time.time() - max(s.changed, t - LIVE_WATCH), 2))
+    if s.changed < t and c.ok:
+        c.ok, c.error = False, "the screen did not change for %.1f s with a deck playing" % LIVE_WATCH
 
 
 def run(r, chosen, report):
@@ -590,6 +889,7 @@ def run(r, chosen, report):
             c.ok, c.error = False, str(e)
         except Exception:
             c.ok, c.error = False, traceback.format_exc(limit=3)
+        screen(r, c, name)
         c.seconds = time.monotonic() - t
         report["checks"][name] = c.report()
         print("%-12s %s %5.1f s  %s" % (name, "ok  " if c.ok else "FAIL", c.seconds,

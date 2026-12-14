@@ -1,4 +1,6 @@
-// Files written off the frame loop, and what became of them (app/FileWriter.h)
+// Files written off the frame loop, and what became of them (app/FileWriter.h), and the faults file that slows
+// them down (app/Faults.h)
+#include "app/Faults.h"
 #include "app/FileWriter.h"
 #include "base/os/Fpu.h"
 
@@ -171,6 +173,35 @@ void independentFiles()
     (void)::rmdir(folder.c_str());
     (void)::rmdir(temp.c_str());
 }
+
+// A write waits the fault's delay on the file thread: the UI thread hands the job over at once
+void slowWrite()
+{
+    const std::string path = "build/host-tests/file_writer_slow.conf";
+    (void)::unlink(path.c_str());
+    base::threads::ThreadMap map;
+    app::FileWriter w(map, 150);
+    const auto t0 = std::chrono::steady_clock::now();
+    w.replace(path, "a=1\n");
+    const auto handed = std::chrono::steady_clock::now() - t0;
+    CHECK(handed < std::chrono::milliseconds(50));
+    CHECK(w.flush().empty());
+    CHECK(std::chrono::steady_clock::now() - t0 >= std::chrono::milliseconds(150));
+    CHECK(read(path) == "a=1\n");
+    (void)::unlink(path.c_str());
+}
+
+void faultsFile()
+{
+    const app::Faults none = app::parseFaults("");
+    CHECK(! none.any() && none.uiStallEveryMs == 5000);
+    const app::Faults f = app::parseFaults("# slow stick\nWRITE_DELAY_MS = 800\nui_stall_ms=300 # a long frame\n"
+                                           "ui_stall_every_ms=2000\nother=1\n");
+    CHECK(f.any() && f.writeDelayMs == 800 && f.uiStallMs == 300 && f.uiStallEveryMs == 2000);
+    const app::Faults bad =
+        app::parseFaults("write_delay_ms=-5\nui_stall_ms=2x\nui_stall_every_ms=0\nui_stall_ms=99999");
+    CHECK(! bad.any() && bad.uiStallEveryMs == 5000);
+}
 } // namespace
 
 int main()
@@ -179,6 +210,8 @@ int main()
     failure();
     staleRetry();
     independentFiles();
+    slowWrite();
+    faultsFile();
     if (failures == 0)
         std::printf("file writer: all passed\n");
     return failures == 0 ? 0 : 1;

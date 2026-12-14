@@ -28,7 +28,8 @@ public:
         std::string error; // why not, when not
     };
 
-    explicit FileWriter(const base::threads::ThreadMap& map);
+    // writeDelayMs: each write waits that long first, a fault for the checks (app/Faults.h)
+    explicit FileWriter(const base::threads::ThreadMap& map, int writeDelayMs = 0);
     ~FileWriter();
     FileWriter(const FileWriter&) = delete;
     FileWriter& operator=(const FileWriter&) = delete;
@@ -67,5 +68,6 @@ private:
     bool stop_ = false;
     base::os::Thread thread_;
     bool threaded_ = false; // false when no thread could start: jobs are written at once
+    int writeDelayMs_ = 0;
 };
 } // namespace app

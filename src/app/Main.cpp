@@ -8,6 +8,7 @@
 //      (GLES2, or the software fallback), the lamps
 //   4. quit on SHIFT + BACK or SIGTERM / SIGINT (the boot menu stops apps that way): exit code 0
 //      brings the boot menu back. POWER: the boot menu's standby handoff (exit code 76: the menu switches the unit off)
+#include "app/Faults.h"
 #include "app/FileWriter.h"
 #include "app/Gui.h"
 #include "app/Home.h"
@@ -154,6 +155,13 @@ int run(hal::PlatformSettings settings)
                  static_cast<long long>(base::os::processId()));
     APP_LOG_INFO("app", "PLATFORM %s", platform.describe().c_str());
     APP_LOG_INFO("app", "SETTINGS file=%s prefix=%s", settingsFile.c_str(), prefix.c_str());
+    Faults faults;
+    if (! paths.data.empty())
+        if (auto text = base::os::readFile(paths.data + "/faults.conf", 4096); text)
+            faults = parseFaults({reinterpret_cast<const char*>(text.value().data()), text.value().size()});
+    if (faults.any())
+        APP_LOG_WARN("app", "FAULTS on purpose: write_delay_ms=%d ui_stall_ms=%d ui_stall_every_ms=%d",
+                     faults.writeDelayMs, faults.uiStallMs, faults.uiStallEveryMs);
 
     // System tuning (CPU governor, IRQ affinity, real-time limits), then every thread is spawned with the fitted map.
     auto& map = platform.threadMap();
@@ -343,7 +351,7 @@ int run(hal::PlatformSettings settings)
     // The settings page writes the file the boot menu hands the settings from, <stick>/<id>.conf, else the data
     // folder's
     const auto stick = base::os::environment("BOOTMENU_STICK");
-    FileWriter files(map);
+    FileWriter files(map, faults.writeDelayMs);
     SettingsPage settingsPage(settings,
                               stick && ! stick->empty()
                                   ? *stick + "/" + (appId && ! appId->empty() ? *appId : std::string{APP_NAME}) +
@@ -393,8 +401,14 @@ int run(hal::PlatformSettings settings)
     double loopAt = nowMs(), minuteLoopMaxMs = 0; // the longest gap between two turns of the loop in the minute
     int frameCount = 0;
     long panelDropped = 0; // the panel's lost events, as last seen
+    double stalledAt = start;
     while (! home.quitRequested())
     {
+        if (faults.uiStallMs > 0 && nowMs() - stalledAt >= faults.uiStallEveryMs)
+        {
+            base::os::sleepForNs(std::int64_t{faults.uiStallMs} * 1'000'000);
+            stalledAt = nowMs();
+        }
         const double now = nowMs();
         minuteLoopMaxMs = std::max(minuteLoopMaxMs, now - loopAt);
         loopAt = now;

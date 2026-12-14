@@ -126,7 +126,8 @@ clicks whose pitch tells each beat. It boots once, restarts Rephrase from the bo
 takes, launches, stops, replacements, tempo changes, a stopped master and settings from what comes out of MAIN and
 PHONES and from the lamps. It needs the emulator and Deckbench beside this repository, the user's own firmware and
 boot menu, and a build in `out/rephrase`. The report goes to `build/emu-checks/report.json`. `--list` names the
-checks and `--only` picks some.
+checks and `--only` picks some. Some checks slow Rephrase down on purpose with a `faults.conf` in its data folder
+([`src/app/Faults.h`](src/app/Faults.h)). A stick without that file runs normally.
 
 The look is the Commit Collective's: white on black, Space Grotesk for text, JetBrains Mono for labels and values, and
 violet for Rephrase. The colours and type styles are in [`resources/design/tokens.json`](resources/design/tokens.json),

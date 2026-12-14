@@ -235,6 +235,10 @@ class Rig:
     def log_text(self):
         return sh("cat %s 2>/dev/null || true" % q(self.log), check=False)
 
+    def sh_data(self, script):
+        """Runs `script` in Rephrase's data folder on the stick. Its output."""
+        return sh("cd %s && %s" % (q(self.data), script))
+
     def starts(self):
         return self.log_text().count(READY)
 

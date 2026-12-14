@@ -181,8 +181,9 @@ class Rig:
         self.wait_app(0, timeout=90)
         self.decks_home()
 
-    def stop(self):
-        """Stops what this run started, and only that, each step whatever the others do."""
+    def stop(self, keep_lock=False):
+        """Stops what this run started, and only that, each step whatever the others do. With `keep_lock` the lock
+        stays held until unlock()."""
         steps = []
         if self.feed:
             steps.append(lambda: setattr(self.feed, "closed", True))
@@ -192,16 +193,28 @@ class Rig:
             steps.append(lambda: self._start_py("stop"))
         if self.own_bench:
             steps.append(self.bench.stop)
-        if self.locked:
-            steps.append(lambda: sh("rm -rf %s" % q(self.lock), check=False))
+        if self.locked and not keep_lock:
+            steps.append(self.unlock)
         errors = []
         for step in steps:
             try:
-                step()
+                out = step()
+                errors += out if isinstance(out, list) else []
             except Exception as e:  # noqa: BLE001  (the next step runs anyway)
                 errors.append(repr(e))
-        self.own_emulator = self.own_bench = self.locked = False
+        self.own_emulator = self.own_bench = False
         return errors
+
+    def unlock(self):
+        """Releases the run's lock, if it holds it. The errors, as a list."""
+        if not self.locked:
+            return []
+        self.locked = False
+        try:
+            sh("rm -rf %s" % q(self.lock), check=False)
+        except Exception as e:  # noqa: BLE001  (reported, not raised)
+            return [repr(e)]
+        return []
 
     def _start_py(self, *args, check=True):
         env = dict(os.environ, DJS_SLOT=self.slot, DJS_PORT=str(self.port), DJS_USB=self.usb,

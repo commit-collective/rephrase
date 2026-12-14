@@ -341,13 +341,14 @@ def take_on_main(r, c, pad=0):
     before = deck_state(r)
     armed, _ = r.at_beat(0.5, s.pump)
     p.pad(pad)
-    colours = p.pad_colours(pad, 4.5)  # armed for half a bar, then a bar of recording
+    watch = 4.5  # seconds: armed for half a bar, then a bar of recording
+    colours = p.pad_colours(pad, watch)
     if not log.wait("finished:", 3.5, s.pump):
         c.notes.append("deck before the press: %s" % before)
         c.notes.append("deck now: %s" % deck_state(r))
         c.notes.append("pad %d: %s" % (pad, colours))
         c.notes.append("log: %s" % log.recent())
-        c.expect(False, "the take does not finish: %s" % stuck(colours))
+        c.expect(False, "the take does not finish: %s" % stuck(colours, watch))
     p.press(LIVE_SAMPLING)
     c.expect(log.wait("MODE PERFORMING", 3, s.pump), "LIVE SAMPLING does not leave sampling")
     p.pad(pad)
@@ -365,19 +366,21 @@ def deck_state(r):
     """The track deck as the bench has it, briefly."""
     try:
         d = r.bench.state()["decks"][str(rig.TRACK_DECK)]
-        return {k: d.get(k) for k in ("playing", "master", "bpm", "beat", "phase") if k in d} or d
+        return {k: d.get(k) for k in ("play", "master", "bpm", "beat", "phase", "loop", "loop_from") if k in d} or d
     except Exception as e:  # noqa: BLE001  (a note only)
         return repr(e)
 
 
-def stuck(colours):
-    """What the pad's colours say about a take that did not come: not armed, armed and waiting, or recording."""
+def stuck(colours, seconds):
+    """What the pad's colours over `seconds` say about a take that did not come: not armed, armed and waiting, or
+    recording."""
     if not colours or not any(any(c) for _, c in colours):
         return "the pad never lit: the press was not taken"
     reds = [t for t, c in colours if red(c)]
     if not reds:
         return "the pad lit but never red: %s" % colours[:6]
-    held = max((b[0] - a[0] for a, b in zip(colours, colours[1:]) if red(a[1])), default=0.0)
+    ends = [t for t, _ in colours[1:]] + [seconds]  # the last colour lasts to the end of the watch
+    held = max((end - t for (t, c), end in zip(colours, ends) if red(c)), default=0.0)
     if red(colours[-1][1]) and held >= 1.5:
         return "the pad stays red: recording, never finished"
     if held >= 1.5:
@@ -623,14 +626,18 @@ def main():
         report["error"] = traceback.format_exc(limit=5)
         print("the run stopped:\n" + report["error"], flush=True)
     finally:
-        try:
-            with open(os.path.join(OUT, "rephrase.log"), "w", encoding="utf-8") as f:
-                f.write(r.log_text())
-        except Exception as e:  # noqa: BLE001  (the cleanup runs anyway)
-            report["log_error"] = repr(e)
-        report["stop_errors"] = r.stop()
-        with open(os.path.join(OUT, "report.json"), "w", encoding="utf-8") as f:
-            json.dump(report, f, indent=1)
+        owner = r.locked  # a run refused before it held the lock leaves the last run's files alone
+        if owner:
+            try:
+                with open(os.path.join(OUT, "rephrase.log"), "w", encoding="utf-8") as f:
+                    f.write(r.log_text())
+            except Exception as e:  # noqa: BLE001  (the cleanup runs anyway)
+                report["log_error"] = repr(e)
+        report["stop_errors"] = r.stop(keep_lock=True)
+        if owner:
+            with open(os.path.join(OUT, "report.json"), "w", encoding="utf-8") as f:
+                json.dump(report, f, indent=1)
+        report["stop_errors"] += r.unlock()
     failed = [n for n, c in report["checks"].items() if not c["ok"]]
     print("%d checks, %d failed. Report: %s" % (len(report["checks"]), len(failed), os.path.join(OUT, "report.json")))
     for key in ("log_error", "stop_errors"):

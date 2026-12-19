@@ -114,10 +114,13 @@ struct TakeEvent
         Realigned, // value: how far it moved, in frames
         OnAir,     // value: 1 on MAIN, 0 off
         Transport, // value: the transport's state (Transport)
+        Bar,       // a master's bar, to trace the drift: value, the first playing take's offset from it in output
+                   // frames, ahead when positive. aux, the bar's distance from four beats after the last, in frames.
     };
     Kind kind = Kind::Started;
     int slot = 0;
     double value = 0;
+    double aux = 0;
 };
 
 // Rephrase's transport, as the takes stand: Playing while a take plays on MAIN, Starting while one waits to, else
@@ -257,7 +260,7 @@ private:
     static std::size_t index(int slot) noexcept { return static_cast<std::size_t>(slot) % kTakes; }
     // One of the pad's takes plays, fades out from or records into `buffer`: no new take is cut into it
     bool inUse(int slot, const float* buffer) const noexcept;
-    void push(TakeEvent::Kind kind, int slot, double value = 0) noexcept;
+    void push(TakeEvent::Kind kind, int slot, double value = 0, double aux = 0) noexcept;
     int fittingBeats(const Take& t) const noexcept;
     void begin(Take& t, int slot, const Beat& start, std::int64_t startFrame, int beats) noexcept;
     void startTake(Take& t, int slot, const Beat& b, const CaptureRing& ring) noexcept;

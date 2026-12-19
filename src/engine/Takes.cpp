@@ -28,11 +28,11 @@ double TakeBank::searchFrom(const Take& t) const noexcept
                     grid_.anchor.frame - grid_.framesPerBeat * 0.25);
 }
 
-void TakeBank::push(TakeEvent::Kind kind, int slot, double value) noexcept
+void TakeBank::push(TakeEvent::Kind kind, int slot, double value, double aux) noexcept
 {
     if (eventHead_ - eventTail_ == events_.size())
         return; // the UI fell behind: the oldest are kept
-    events_[eventHead_++ % events_.size()] = {kind, slot, value};
+    events_[eventHead_++ % events_.size()] = {kind, slot, value, aux};
 }
 
 bool TakeBank::popEvent(TakeEvent& out) noexcept
@@ -195,6 +195,8 @@ void TakeBank::setMasterGrid(const Grid& g) noexcept
     scheduler_.setClock(g);
     if (! newBar)
         return;
+    const double barError = lastBar_ >= 0 ? g.anchor.frame - lastBar_ - 4 * g.framesPerBeat : 0;
+    bool traced = false;
     lastBar_ = g.anchor.frame;
     const double cut = g.anchor.frame + settings_.offsetFrames;
     for (std::size_t i = 0; i < takes_.size(); ++i)
@@ -210,6 +212,11 @@ void TakeBank::setMasterGrid(const Grid& g) noexcept
         const double target = from + std::round((at - from) / every) * every;
         const double delta = target - at;       // its frames, ahead when positive
         const double deltaOut = delta / t.rate; // the output's
+        if (! traced)
+        {
+            traced = true;
+            push(TakeEvent::Kind::Bar, static_cast<int>(i), deltaOut, barError);
+        }
         if (std::fabs(deltaOut) <= kDriftFrames)
         {
             t.moveSeen = false;

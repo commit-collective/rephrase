@@ -237,7 +237,8 @@ struct Bench
     {
         std::vector<engine::TakeEvent> out;
         for (engine::TakeEvent e; bank.popEvent(e);)
-            out.push_back(e);
+            if (e.kind != engine::TakeEvent::Kind::Bar) // the drift trace, read by the tests that ask for it
+                out.push_back(e);
         return out;
     }
 };

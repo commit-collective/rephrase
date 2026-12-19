@@ -43,6 +43,8 @@ const char* eventName(engine::TakeEvent::Kind k) noexcept
         return "refused";
     case K::Transport:
         return "transport";
+    case K::Bar:
+        return "bar";
     }
     return "?";
 }
@@ -700,6 +702,10 @@ void Home::event(const engine::TakeEvent& e)
     break;
     case K::Realigned:
         APP_LOG_INFO("takes", "TAKE %d %s by %+.1f ms", pad, eventName(e.kind), e.value * 1000.0 / engine_.rate());
+        break;
+    case K::Bar:
+        APP_LOG_INFO("takes", "BAR take %d off by %+.2f ms, the bar %+.2f ms from four beats", pad,
+                     e.value * 1000.0 / engine_.rate(), e.aux * 1000.0 / engine_.rate());
         break;
     case K::Cancelled:
     case K::Lost:

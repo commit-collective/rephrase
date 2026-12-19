@@ -13,7 +13,7 @@ namespace prolink
 inline constexpr double kGoneMs = 5000; // a device not heard from for this long has left the link
 // A beat packet is late by its way on the network, never early: one later than the beats so far place it moves their
 // time by this part of its lateness, an earlier one all the way. Further off than kBeatJumpMs, the beats start over.
-// They start over too after a new track or a start from a stop.
+// They start over too after a new track or a start from a stop, from its first beat.
 inline constexpr double kLaterBeat = 0.1;
 inline constexpr double kBeatJumpMs = 20;
 
@@ -29,6 +29,13 @@ struct Player
     // Its track: the rekordbox id (0 for none), the player whose drive has it and the slot (link/Titles.h)
     std::uint32_t trackId = 0;
     int trackSource = 0, trackSlot = 0;
+    // Who has the track, the slot and its id in one number, 0 for none: a new track on the same player is another
+    std::uint64_t track() const noexcept
+    {
+        return trackId == 0 ? 0
+                            : static_cast<std::uint64_t>(trackSource & 0xff) << 40 |
+                                  static_cast<std::uint64_t>(trackSlot & 0xff) << 32 | trackId;
+    }
     bool playing = false, onAir = false, master = false, sync = false;
     double tempo = 0;       // what it plays at, BPM. 0 when unknown
     double pitch = 0;       // percent
@@ -79,7 +86,15 @@ private:
         int barBeat = 0;
     };
     std::array<Counted, kMaxPlayer + 1> counted_{};
-    std::array<bool, kMaxPlayer + 1> restart_{}; // its next beat starts its beats over
+    // Since its last status: its last beat's arrival, if one came. A new track or a start puts the beats there when it
+    // came just before, its first beat. Else its next beat starts them over.
+    struct Arrival
+    {
+        bool beat = false;
+        double ms = 0;
+    };
+    std::array<Arrival, kMaxPlayer + 1> arrival_{};
+    std::array<bool, kMaxPlayer + 1> restart_{};
     struct Device
     {
         Address address{};

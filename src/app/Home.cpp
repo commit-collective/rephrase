@@ -655,10 +655,7 @@ Home::Beats Home::beatsOf(const prolink::Player& p, int number, double nowMs)
         b.bpm = p.tempo;
         b.loopBeats = p.looping ? p.loopBeats : 0;
         b.loopFirst = p.looping ? p.loopFirst : 0;
-        // Who has the track, the slot and its id: a new track on the same player is another number
-        if (p.trackId != 0)
-            b.track = static_cast<std::uint64_t>(p.trackSource & 0xff) << 40 |
-                      static_cast<std::uint64_t>(p.trackSlot & 0xff) << 32 | p.trackId;
+        b.track = p.track();
     }
     return b;
 }

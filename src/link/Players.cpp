@@ -10,6 +10,12 @@ bool known(int number) noexcept
 {
     return number >= 1 && number <= kMaxPlayer;
 }
+
+// A quarter of its beat: beats closer than this are the same one
+double quarterMs(const Player& p) noexcept
+{
+    return p.tempo > 0 ? 15000.0 / p.tempo : 100.0;
+}
 } // namespace
 
 Player* Players::heard(int number, Address from, double nowMs) noexcept
@@ -23,6 +29,7 @@ Player* Players::heard(int number, Address from, double nowMs) noexcept
         loops_[static_cast<std::size_t>(number)].forget();
         counted_[static_cast<std::size_t>(number)] = {};
         restart_[static_cast<std::size_t>(number)] = false;
+        arrival_[static_cast<std::size_t>(number)] = {};
     }
     p.present = true;
     p.address = from;
@@ -50,7 +57,7 @@ void Players::status(const Status& s, Address from, double nowMs) noexcept
         p->name = s.name;
     p->hasStatus = true;
     const bool wasPlaying = p->playing;
-    const std::uint32_t wasTrack = p->trackId;
+    const std::uint64_t wasTrack = p->track();
     p->state = s.state;
     p->hasTrack = s.trackId != 0;
     p->trackId = s.trackId;
@@ -60,8 +67,15 @@ void Players::status(const Status& s, Address from, double nowMs) noexcept
     // CDJ-2000NXS2).
     const bool moving = s.state == kPlayingState || s.state == kLooping;
     p->playing = (s.flags & kPlaying) != 0 || moving;
-    if (s.trackId != wasTrack || (p->playing && ! wasPlaying))
-        restart_[static_cast<std::size_t>(s.number)] = true;
+    auto& arrived = arrival_[static_cast<std::size_t>(s.number)];
+    if (p->track() != wasTrack || (p->playing && ! wasPlaying))
+    {
+        if (arrived.beat && nowMs - arrived.ms < quarterMs(*p)) // its first beat came just before it: there, as it came
+            p->beatMs = p->barBeatMs = arrived.ms;
+        else
+            restart_[static_cast<std::size_t>(s.number)] = true;
+    }
+    arrived.beat = false;
     p->onAir = (s.flags & kOnAir) != 0;
     p->master = (s.flags & kMaster) != 0;
     p->sync = (s.flags & kSync) != 0;
@@ -98,13 +112,13 @@ void Players::beat(const Beat& b, Address from, double nowMs) noexcept
     auto* p = heard(b.number, from, nowMs);
     if (p == nullptr)
         return;
-    // The same beat again within a quarter beat: a repeat, which keeps the time of the first
-    const double quarterMs = p->tempo > 0 ? 15000.0 / p->tempo : 100.0;
-    if (b.barBeat == p->beatBar && p->beatMs > 0 && nowMs - p->beatMs < quarterMs)
+    // The same beat again within a quarter beat: a repeat, which keeps the time of the first. Not after a restart.
+    auto& restart = restart_[static_cast<std::size_t>(b.number)];
+    if (! restart && b.barBeat == p->beatBar && p->beatMs > 0 && nowMs - p->beatMs < quarterMs(*p))
         return;
+    arrival_[static_cast<std::size_t>(b.number)] = {true, nowMs};
     const double interval = p->tempo > 0 ? 60000.0 / p->tempo : 0;
     const double late = nowMs - (p->beatMs + interval);
-    auto& restart = restart_[static_cast<std::size_t>(b.number)];
     const bool next = interval > 0 && p->beatMs > 0 && p->beatBar != 0 && b.barBeat == p->beatBar % 4 + 1 &&
                       std::fabs(late) < kBeatJumpMs && ! restart;
     restart = false;

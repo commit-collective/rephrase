@@ -59,6 +59,7 @@ struct Deck
     int bpm100 = 12800;
     std::uint32_t beat = 133, rbid = 102;
     int barBeat = 1;
+    int slot = 3;
     std::size_t size = 0x124;
 };
 
@@ -70,7 +71,7 @@ Bytes status(const Deck& d)
     p[0x21] = static_cast<std::uint8_t>(d.number);
     p[0x24] = static_cast<std::uint8_t>(d.number);
     p[0x28] = static_cast<std::uint8_t>(d.number);
-    p[0x29] = 3;
+    p[0x29] = static_cast<std::uint8_t>(d.slot);
     p[0x2a] = 1;
     put32(p, 0x2c, d.rbid);
     p[0x7b] = static_cast<std::uint8_t>(d.state);
@@ -242,27 +243,45 @@ void lateBeats()
     const double seek = 1000 + 240 * interval + 100;
     table.beat(*prolink::parseBeat(beat(2, 1, 12800)), a2, seek);
     CHECK(near(p.beatMs, seek));
-    // A new track, or a start from a stop, whose next beat falls 15 ms late: the beats start over from it too.
+    // A new track (another id, or the same id from another slot), or a start from a stop, whose first beat falls
+    // 15 ms late: the beats start over from it, its status before it or just after.
     double on = seek;
-    for (const bool newTrack : {true, false})
-    {
-        table.beat(*prolink::parseBeat(beat(2, 2, 12800)), a2, on += interval);
-        if (newTrack)
-            ++d.rbid;
-        else
+    for (const int change : {0, 1, 2})
+        for (const bool statusFirst : {true, false})
         {
-            d.playing = false;
-            d.state = 5;
-            table.status(*prolink::parseStatus(status(d)), a2, on + 1);
-            d.playing = true;
-            d.state = 3;
+            table.beat(*prolink::parseBeat(beat(2, 2, 12800)), a2, on += interval);
+            if (change == 0)
+                ++d.rbid;
+            else if (change == 1)
+                d.slot = d.slot == 3 ? 2 : 3;
+            else
+            {
+                d.playing = false;
+                d.state = 5;
+                table.status(*prolink::parseStatus(status(d)), a2, on + 100);
+                d.playing = true;
+                d.state = 3;
+            }
+            const double first = on + interval + 15;
+            if (statusFirst)
+                table.status(*prolink::parseStatus(status(d)), a2, first - 5);
+            table.beat(*prolink::parseBeat(beat(2, 3, 12800)), a2, first);
+            if (! statusFirst)
+                table.status(*prolink::parseStatus(status(d)), a2, first + 3);
+            CHECK(near(p.beatMs, first));
+            table.beat(*prolink::parseBeat(beat(2, 4, 12800)), a2, on = first + interval);
+            table.beat(*prolink::parseBeat(beat(2, 1, 12800)), a2, on += interval);
         }
-        table.status(*prolink::parseStatus(status(d)), a2, on + 2);
-        table.beat(*prolink::parseBeat(beat(2, 3, 12800)), a2, on += interval + 15);
-        CHECK(near(p.beatMs, on));
-        table.beat(*prolink::parseBeat(beat(2, 4, 12800)), a2, on += interval);
-        table.beat(*prolink::parseBeat(beat(2, 1, 12800)), a2, on += interval);
-    }
+    // A start from a stop on the beat it stopped at, within a quarter beat: a beat of its own, not a repeat
+    table.beat(*prolink::parseBeat(beat(2, 2, 12800)), a2, on += interval);
+    d.playing = false;
+    d.state = 5;
+    table.status(*prolink::parseStatus(status(d)), a2, on + 10);
+    d.playing = true;
+    d.state = 3;
+    table.status(*prolink::parseStatus(status(d)), a2, on + 40);
+    table.beat(*prolink::parseBeat(beat(2, 2, 12800)), a2, on + 50);
+    CHECK(near(p.beatMs, on + 50));
 }
 
 void players()

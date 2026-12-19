@@ -251,11 +251,14 @@ public:
         anchored_ = false;
         alias_.reset();
     }
-    // Heard nowhere: the pitch is at its target at once, and nothing of the sound from before is left in its filter.
-    void settle(float target) noexcept
+    // Heard nowhere for `frames`: the pitch is at its target at once, nothing of the sound from before is left in its
+    // filter, its phase moves on as it would have, and the grains start again where it plays once it is heard.
+    void settle(float target, int frames) noexcept
     {
         ratio_ = target;
         alias_.reset();
+        phase_ = (phase_ + frames) % kGrainFrames;
+        anchored_ = false;
     }
     // After a jump the take reads elsewhere: the grains go on from its new place `at`, as if they had started there.
     void rebase(double at, float loop, float speed = 1) noexcept
@@ -271,15 +274,8 @@ public:
     // the step of each frame, so a change of speed bends it and never jumps it. The grains read inside the round.
     void next(const TakeLoop& round, double at, float target, float& l, float& r, float speed = 1) noexcept
     {
+        place(at, round.loop, speed);
         easeToward(ratio_, target, kSmooth);
-        // The grains' phases run all the time, so a shift starts from grains already in place. Both start where it
-        // plays.
-        if (! anchored_)
-            rebase(at, round.loop, speed);
-        if (phase_ == 0)
-            head_[0] = at;
-        if (phase_ == kHalf)
-            head_[1] = at;
         const float step = ratio_ * speed;
         alias_.engage(step);
         read(round, at, speed, step, 0, l, r);
@@ -291,10 +287,7 @@ public:
                 read(round, at, speed, step, static_cast<float>(k) / static_cast<float>(n), ml[k - 1], mr[k - 1]);
             alias_.next(l, r, ml, mr);
         }
-        for (double& h : head_)
-            h = wrap(h + static_cast<double>(step), round.loop);
-        if (++phase_ == kGrainFrames)
-            phase_ = 0;
+        move(step, round.loop);
     }
     float ratio() const noexcept { return ratio_; }
     // At `target` and `speed` it plays the take as it is, with no grains and no anti-aliasing: it may be read straight.
@@ -302,16 +295,36 @@ public:
     {
         return ratio_ == 1.0f && target == 1.0f && ! alias_.active() && speed <= AntiAlias::kOn;
     }
-    // Read straight for `frames`: its phase moves on as it would have, and the grains start again where it plays.
-    void coast(int frames) noexcept
+    // A frame read straight, when plain: the grains and the anti-aliasing move on as next() would move them, so a
+    // shift that starts later finds them where they would be.
+    void follow(double at, float loop, float speed) noexcept
     {
-        phase_ = (phase_ + frames) % kGrainFrames;
-        anchored_ = false;
+        place(at, loop, speed);
+        alias_.engage(speed);
+        move(speed, loop);
     }
 
 private:
     static constexpr int kHalf = kGrainFrames / 2;
     static constexpr float kSmooth = 0.002f; // about 10 ms
+    // The grains' phases run all the time, so a shift starts from grains already in place. Each grain starts where it
+    // plays. Unanchored, they are put in place at the ratio they ran at, before it moves.
+    void place(double at, float loop, float speed) noexcept
+    {
+        if (! anchored_)
+            rebase(at, loop, speed);
+        if (phase_ == 0)
+            head_[0] = at;
+        if (phase_ == kHalf)
+            head_[1] = at;
+    }
+    void move(float step, float loop) noexcept
+    {
+        for (double& h : head_)
+            h = wrap(h + static_cast<double>(step), loop);
+        if (++phase_ == kGrainFrames)
+            phase_ = 0;
+    }
     // What it plays `part` of a frame on
     void read(const TakeLoop& round, double at, float speed, float step, float part, float& l, float& r) const noexcept
     {

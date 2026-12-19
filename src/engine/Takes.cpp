@@ -647,7 +647,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
         t.jumpLeft = 0;
         t.freshMain = false;
         t.rebase = true;
-        t.pitch.settle(ratio);
+        t.pitch.settle(ratio, frames);
         t.filter.settle(t.controls.filter);
         if (t.clearing)
             t.state = TakeState::Empty;
@@ -661,7 +661,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
         t.level == gain && t.phones == phonesTo && t.main == mainTo && t.fadePhones == 0 && t.fadeMain == 0)
     {
         const bool plain = t.pitch.plain(ratio, speed), centred = t.filter.centred(t.controls.filter);
-        if (t.rebase && ! plain)
+        if (t.rebase)
         {
             t.pitch.rebase(inRound(p - moved, t.loop), round.loop, speed);
             t.rebase = false;
@@ -702,11 +702,14 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
                     });
         };
         if (plain)
-            filtered([&](double at, float& l, float& r) { round.read(static_cast<float>(at), l, r); });
+            filtered(
+                [&](double at, float& l, float& r)
+                {
+                    round.read(static_cast<float>(at), l, r);
+                    t.pitch.follow(at, round.loop, speed);
+                });
         else
             filtered([&](double at, float& l, float& r) { t.pitch.next(round, at, ratio, l, r, speed); });
-        if (plain)
-            t.pitch.coast(frames);
         t.clock = c;
         t.clockFrame = end;
         if (t.clearing && t.phones == 0 && t.main == 0)

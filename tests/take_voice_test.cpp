@@ -498,6 +498,70 @@ void rescale()
     }
 }
 
+// Read straight, the grains follow: a shift that starts after a straight read plays sample for sample as one that ran
+// through next() all along, at any grain phase and just after a shift came back to 0.
+void followThenShift()
+{
+    constexpr std::uint32_t n = 44100;
+    auto buf = sine(n, 441);
+    for (std::uint32_t i = 0; i < n; ++i)
+        buf[2 * i + 1] = std::sin(2 * kPi * 997 * static_cast<float>(i) / kRate);
+    const engine::TakeLoop audio{{buf.data(), n}, 0, static_cast<float>(n)};
+    for (const int before : {0, 7})
+        for (const std::uint32_t plainFrames : {300u, 1024u, 1500u, 5000u})
+            for (const int st : {12, -7})
+            {
+                engine::GrainPitch run, straight;
+                std::uint32_t at = 0;
+                float l, r, l2, r2;
+                for (; at < 3000; ++at) // a shift first, then back to 0
+                {
+                    run.next(audio, at, engine::pitchRatio(before), l, r);
+                    straight.next(audio, at, engine::pitchRatio(before), l2, r2);
+                }
+                for (; run.ratio() != 1.0f || straight.ratio() != 1.0f; ++at)
+                {
+                    run.next(audio, at, 1.0f, l, r);
+                    straight.next(audio, at, 1.0f, l2, r2);
+                }
+                for (std::uint32_t i = 0; i < plainFrames; ++i, ++at)
+                {
+                    run.next(audio, at, 1.0f, l, r);
+                    CHECK(straight.plain(1.0f, 1.0f));
+                    straight.follow(at, audio.loop, 1.0f);
+                }
+                bool same = true;
+                for (std::uint32_t i = 0; i < 2048; ++i, ++at)
+                {
+                    run.next(audio, at % n, engine::pitchRatio(st), l, r);
+                    straight.next(audio, at % n, engine::pitchRatio(st), l2, r2);
+                    same = same && l == l2 && r == r2;
+                }
+                CHECK(same);
+            }
+}
+
+// Heard nowhere, its grains let go of where they were: a copy made then, as a jump makes, starts its grains where it
+// plays next, not where the take was last heard.
+void settledLetsGo()
+{
+    constexpr std::uint32_t n = 44100;
+    std::vector<float> ramp(2 * n);
+    for (std::uint32_t i = 0; i < n; ++i)
+        ramp[2 * i] = ramp[2 * i + 1] = static_cast<float>(i);
+    const engine::TakeLoop audio{{ramp.data(), n}, 0, static_cast<float>(n)};
+    engine::GrainPitch g;
+    float l, r;
+    for (std::uint32_t at = 0; at < 4000; ++at)
+        g.next(audio, at, engine::pitchRatio(5), l, r);
+    g.settle(engine::pitchRatio(5), 3333);
+    engine::GrainPitch copy = g;
+    copy.next(audio, 30000, engine::pitchRatio(5), l, r);
+    CHECK(std::fabs(l - 30000) < 1000);
+    g.next(audio, 20000, engine::pitchRatio(5), l, r);
+    CHECK(std::fabs(l - 20000) < 1000);
+}
+
 int main()
 {
     rescale();
@@ -510,6 +574,8 @@ int main()
     bandLimitFaster();
     bandLimitFades();
     anchoredFromTheStart();
+    followThenShift();
+    settledLetsGo();
     speedBend();
     cost();
     if (failures == 0)

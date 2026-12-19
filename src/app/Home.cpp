@@ -917,6 +917,8 @@ void Home::adopt(int slot, const engine::TakeInfo& take)
     }
     overviewDone_[i] = false;
     overviewParts_[i] = 0;
+    overviewPeak_[i] = 0;
+    view_.takes.cells[i].overview.fill(0.0f); // nothing of the take before it is drawn, while its own is made
     hitsToLog_[i] = true;
     seen_[i] = take.id;
 }
@@ -930,11 +932,6 @@ void Home::overview(int slot, const float* buffer, std::uint32_t frames, std::ui
     if (buffer == nullptr || budget == 0)
         return;
     auto& k = overviewParts_[i];
-    if (k == 0)
-    {
-        o.fill(0.0f);
-        overviewPeak_[i] = 0;
-    }
     for (; k < o.size() && budget > 0; ++k)
     {
         const std::size_t from = frames * k / o.size(), to = frames * (k + 1) / o.size();

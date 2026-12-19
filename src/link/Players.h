@@ -13,6 +13,7 @@ namespace prolink
 inline constexpr double kGoneMs = 5000; // a device not heard from for this long has left the link
 // A beat packet is late by its way on the network, never early: one later than the beats so far place it moves their
 // time by this part of its lateness, an earlier one all the way. Further off than kBeatJumpMs, the beats start over.
+// They start over too after a new track or a start from a stop.
 inline constexpr double kLaterBeat = 0.1;
 inline constexpr double kBeatJumpMs = 20;
 
@@ -78,6 +79,7 @@ private:
         int barBeat = 0;
     };
     std::array<Counted, kMaxPlayer + 1> counted_{};
+    std::array<bool, kMaxPlayer + 1> restart_{}; // its next beat starts its beats over
     struct Device
     {
         Address address{};

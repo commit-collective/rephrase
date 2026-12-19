@@ -22,6 +22,7 @@ Player* Players::heard(int number, Address from, double nowMs) noexcept
         p = {};
         loops_[static_cast<std::size_t>(number)].forget();
         counted_[static_cast<std::size_t>(number)] = {};
+        restart_[static_cast<std::size_t>(number)] = false;
     }
     p.present = true;
     p.address = from;
@@ -48,6 +49,8 @@ void Players::status(const Status& s, Address from, double nowMs) noexcept
     if (p->name[0] == 0)
         p->name = s.name;
     p->hasStatus = true;
+    const bool wasPlaying = p->playing;
+    const std::uint32_t wasTrack = p->trackId;
     p->state = s.state;
     p->hasTrack = s.trackId != 0;
     p->trackId = s.trackId;
@@ -57,6 +60,8 @@ void Players::status(const Status& s, Address from, double nowMs) noexcept
     // CDJ-2000NXS2).
     const bool moving = s.state == kPlayingState || s.state == kLooping;
     p->playing = (s.flags & kPlaying) != 0 || moving;
+    if (s.trackId != wasTrack || (p->playing && ! wasPlaying))
+        restart_[static_cast<std::size_t>(s.number)] = true;
     p->onAir = (s.flags & kOnAir) != 0;
     p->master = (s.flags & kMaster) != 0;
     p->sync = (s.flags & kSync) != 0;
@@ -99,8 +104,10 @@ void Players::beat(const Beat& b, Address from, double nowMs) noexcept
         return;
     const double interval = p->tempo > 0 ? 60000.0 / p->tempo : 0;
     const double late = nowMs - (p->beatMs + interval);
+    auto& restart = restart_[static_cast<std::size_t>(b.number)];
     const bool next = interval > 0 && p->beatMs > 0 && p->beatBar != 0 && b.barBeat == p->beatBar % 4 + 1 &&
-                      std::fabs(late) < kBeatJumpMs;
+                      std::fabs(late) < kBeatJumpMs && ! restart;
+    restart = false;
     const double at = next && late > 0 ? nowMs - late * (1 - kLaterBeat) : nowMs;
     p->barBeat = b.barBeat;
     p->barBeatMs = at;

@@ -242,6 +242,27 @@ void lateBeats()
     const double seek = 1000 + 240 * interval + 100;
     table.beat(*prolink::parseBeat(beat(2, 1, 12800)), a2, seek);
     CHECK(near(p.beatMs, seek));
+    // A new track, or a start from a stop, whose next beat falls 15 ms late: the beats start over from it too.
+    double on = seek;
+    for (const bool newTrack : {true, false})
+    {
+        table.beat(*prolink::parseBeat(beat(2, 2, 12800)), a2, on += interval);
+        if (newTrack)
+            ++d.rbid;
+        else
+        {
+            d.playing = false;
+            d.state = 5;
+            table.status(*prolink::parseStatus(status(d)), a2, on + 1);
+            d.playing = true;
+            d.state = 3;
+        }
+        table.status(*prolink::parseStatus(status(d)), a2, on + 2);
+        table.beat(*prolink::parseBeat(beat(2, 3, 12800)), a2, on += interval + 15);
+        CHECK(near(p.beatMs, on));
+        table.beat(*prolink::parseBeat(beat(2, 4, 12800)), a2, on += interval);
+        table.beat(*prolink::parseBeat(beat(2, 1, 12800)), a2, on += interval);
+    }
 }
 
 void players()

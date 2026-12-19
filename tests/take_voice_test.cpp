@@ -95,6 +95,28 @@ void pitch()
             }
         CHECK(early > 1 && late < 1e-3f);
     }
+    // Back to 0 after a shift either way: it settles on exactly 1 and plays the take as it is again
+    for (const int st : {24, 12, 7, 1, -1, -7, -12, -24})
+    {
+        engine::GrainPitch g;
+        float l, r;
+        for (std::uint32_t i = 0; i < n; ++i)
+            g.next(audio, i, engine::pitchRatio(st), l, r);
+        for (std::uint32_t i = 0; i < n; ++i)
+            g.next(audio, i, 1.0f, l, r);
+        CHECK(g.ratio() == 1.0f);
+        g.next(audio, 100, 1.0f, l, r);
+        CHECK(l == buf[200] && r == buf[201]);
+    }
+    // Any control eased toward a target lands on it
+    for (const float from : {2.0f, 0.5f, 0.0f, 1.01f, -0.7f})
+        for (const float to : {1.0f, 0.5f, 0.0f, 0.3f})
+        {
+            float v = from;
+            for (int i = 0; i < 50000; ++i)
+                engine::easeToward(v, to, 0.002f);
+            CHECK(v == to);
+        }
 }
 
 // A shortened round: the grains stay inside it, and its wrap is blended, without a step.

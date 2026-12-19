@@ -70,6 +70,14 @@ inline KeptControls keepControls(const TakeControls& set, int setBeats, const Ta
     c.lengthQuarters = set.lengthQuarters;
     return {c, setBeats};
 }
+// One step of a control's ease toward its target. It lands on the target once close, or once a step is too small to
+// move the float, so a control left alone settles exactly where it was set.
+inline void easeToward(float& value, float target, float k) noexcept
+{
+    const float next = value + (target - value) * k;
+    value = next == value || std::fabs(next - target) < 1e-5f ? target : next;
+}
+
 inline constexpr int kGrainFrames = 2048; // 46 ms at 44.1 kHz
 
 // LEVEL's gain, from tenths of a dB
@@ -257,9 +265,7 @@ public:
     // the step of each frame, so a change of speed bends it and never jumps it. The grains read inside the round.
     void next(const TakeLoop& round, double at, float target, float& l, float& r, float speed = 1) noexcept
     {
-        ratio_ += (target - ratio_) * kSmooth;
-        if (std::fabs(ratio_ - target) < 1e-5f)
-            ratio_ = target;
+        easeToward(ratio_, target, kSmooth);
         // The grains' phases run all the time, so a shift starts from grains already in place. Both start where it
         // plays.
         if (! anchored_)
@@ -335,9 +341,7 @@ public:
     void next(int step, float rate, float& l, float& r) noexcept
     {
         const float target = static_cast<float>(step) / kFilterSteps;
-        value_ += (target - value_) * kSmooth;
-        if (std::fabs(value_ - target) < 1e-5f)
-            value_ = target;
+        easeToward(value_, target, kSmooth);
         // The filtered sound comes in over the first step from the centre, so the centre itself is the take as it is
         const float wantMix = std::min(1.0f, std::fabs(value_) * kFilterSteps);
         mix_ = wantMix;

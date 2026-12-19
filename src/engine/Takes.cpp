@@ -685,7 +685,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             if (--t.jumpLeft == 0)
                 t.freshMain = false;
         }
-        t.level += (gain - t.level) * 0.002f;
+        easeToward(t.level, gain, 0.002f);
         l *= t.level;
         r *= t.level;
         ml *= t.level;

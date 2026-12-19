@@ -519,7 +519,8 @@ void followThenShift()
                     run.next(audio, at, engine::pitchRatio(before), l, r);
                     straight.next(audio, at, engine::pitchRatio(before), l2, r2);
                 }
-                for (const std::uint32_t until = at + 20000; at < until; ++at) // back at 1 well before this
+                for (const std::uint32_t until = at + 20000;
+                     at < until && (run.ratio() != 1.0f || straight.ratio() != 1.0f); ++at) // back at 1 well before
                 {
                     run.next(audio, at, 1.0f, l, r);
                     straight.next(audio, at, 1.0f, l2, r2);

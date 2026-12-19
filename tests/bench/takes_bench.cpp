@@ -27,6 +27,7 @@ constexpr double kMasterFpb = kRate * 60 / 127; // the master, at 127 BPM
 constexpr int kPeriod = 64;
 constexpr double kBudgetUs = kPeriod * 1e6 / kRate;
 constexpr int kSlots = 16;
+constexpr int kMovingPeriods = 4608; // about 6.7 s: every knob of the moving case there and back, and its last launches
 constexpr std::uint32_t kTakeFrames = 44100 * 8;
 
 // What one case sets on each take
@@ -227,6 +228,14 @@ int runCase(const Case& c, int periods, bool timed)
                     hash = (hash ^ bits) * 1099511628211u;
                 }
     }
+    // Every knob and output of the moving case there and back, the last launches on MAIN done
+    if (c.moving && periods >= kMovingPeriods)
+        for (int s = 0; s < c.heard; ++s)
+            if (const auto info = b->bank.info(s); ! info.onMain || info.startWait || info.stopWait || info.inPhones)
+            {
+                std::printf("%-9s take %d not back where it started\n", c.name, s + 1);
+                return 1;
+            }
     if (! timed)
     {
         std::printf("%-9s %d periods, out %016llx\n", c.name, periods, static_cast<unsigned long long>(hash));
@@ -247,7 +256,7 @@ int runCase(const Case& c, int periods, bool timed)
 int main(int argc, char** argv)
 {
     const char* only = nullptr;
-    int periods = 4096; // about 6 s of sound, every knob of the moving case there and back
+    int periods = kMovingPeriods;
     for (int i = 1; i + 1 < argc; i += 2)
     {
         if (std::strcmp(argv[i], "--case") == 0)

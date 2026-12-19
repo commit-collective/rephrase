@@ -11,6 +11,10 @@
 namespace prolink
 {
 inline constexpr double kGoneMs = 5000; // a device not heard from for this long has left the link
+// A beat packet is late by its way on the network, never early: one later than the beats so far place it moves their
+// time by this part of its lateness, an earlier one all the way. Further off than kBeatJumpMs, the beats start over.
+inline constexpr double kLaterBeat = 0.1;
+inline constexpr double kBeatJumpMs = 20;
 
 // A player as the UI sees it. Plain data: it crosses threads by copy.
 struct Player
@@ -30,8 +34,8 @@ struct Player
     std::uint32_t beat = 0; // in the track, from 1. 0 when unknown
     int barBeat = 0;        // 1 to 4, 0 when unknown
     double barBeatMs = 0;   // when the beat in the bar last changed (a beat packet is on the beat)
-    // The last beat packet: when it came, its beat in the bar, and its beat in the track from the statuses around it
-    // (0 when they do not say). The takes are timed from it.
+    // The last beat packet: its time (from the arrivals, as kLaterBeat says), its beat in the bar, and its beat in
+    // the track from the statuses around it (0 when they do not say). The takes are timed from it.
     double beatMs = 0;
     int beatBar = 0;
     std::uint32_t beatTrack = 0;

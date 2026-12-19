@@ -1,5 +1,7 @@
 #include "link/Players.h"
 
+#include <cmath>
+
 namespace prolink
 {
 namespace
@@ -93,9 +95,14 @@ void Players::beat(const Beat& b, Address from, double nowMs) noexcept
     const double quarterMs = p->tempo > 0 ? 15000.0 / p->tempo : 100.0;
     if (b.barBeat == p->beatBar && p->beatMs > 0 && nowMs - p->beatMs < quarterMs)
         return;
+    const double interval = p->tempo > 0 ? 60000.0 / p->tempo : 0;
+    const double late = nowMs - (p->beatMs + interval);
+    const bool next = interval > 0 && p->beatMs > 0 && p->beatBar != 0 && b.barBeat == p->beatBar % 4 + 1 &&
+                      std::fabs(late) < kBeatJumpMs;
+    const double at = next && late > 0 ? nowMs - late * (1 - kLaterBeat) : nowMs;
     p->barBeat = b.barBeat;
-    p->barBeatMs = nowMs;
-    p->beatMs = nowMs;
+    p->barBeatMs = at;
+    p->beatMs = at;
     p->beatBar = b.barBeat;
     // The beat in the track: the status's when it already counted this beat, the next one when it is a beat behind.
     // Past the end of a loop of known place, its first beat.

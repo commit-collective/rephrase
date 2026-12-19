@@ -219,6 +219,31 @@ void loops()
     CHECK(jump.length() == 0);
 }
 
+// Beats that come 0, 3 or 6 ms late, as a CDJ-2000NXS2 master's do: their time stays on the earliest.
+void lateBeats()
+{
+    prolink::Players table;
+    const prolink::Address a2{127, 0, 0, 2};
+    Deck d;
+    table.status(*prolink::parseStatus(status(d)), a2, 0);
+    const auto& p = table.snapshot().players[2];
+    const double interval = 60000.0 / 128;
+    const double lateness[] = {0, 3.2, 6.4, 6.4, 3.2, 0, 6.4, 3.2, 6.4, 6.4, 0, 3.2};
+    double worst = 0;
+    for (int n = 0; n < 240; ++n)
+    {
+        const double on = 1000 + n * interval;
+        table.beat(*prolink::parseBeat(beat(2, n % 4 + 1, 12800)), a2, on + lateness[n % 12]);
+        if (n >= 12)
+            worst = std::max(worst, p.beatMs - on);
+    }
+    CHECK(worst >= 0 && worst < 2.5); // 6.4 ms as they come
+    // A seek: the beats start over from the next one.
+    const double seek = 1000 + 240 * interval + 100;
+    table.beat(*prolink::parseBeat(beat(2, 1, 12800)), a2, seek);
+    CHECK(near(p.beatMs, seek));
+}
+
 void players()
 {
     prolink::Players table;
@@ -247,9 +272,9 @@ void players()
     d.barBeat = 3;
     table.status(*prolink::parseStatus(status(d)), a2, 630);
     table.beat(*prolink::parseBeat(beat(2, 3, 12800)), a2, 640); // the same beat again: a repeat
-    CHECK(p.beatTrack == 135 && near(p.beatMs, 620));
-    table.beat(*prolink::parseBeat(beat(2, 1, 12800)), a2, 650); // a jump: not known
-    CHECK(p.beatTrack == 0);
+    CHECK(p.beatTrack == 135 && near(p.beatMs, 620 - 1.25 * (1 - prolink::kLaterBeat))); // 1.25 ms late
+    table.beat(*prolink::parseBeat(beat(2, 1, 12800)), a2, 650);                         // a jump: not known
+    CHECK(p.beatTrack == 0 && near(p.beatMs, 650));
     d.barBeat = 1;
 
     // A loop of 4, as Deckbench's deck in a loop reports it: play state 4 and its beat going round.
@@ -285,6 +310,7 @@ int main()
     statuses();
     loops();
     players();
+    lateBeats();
     std::printf(failures == 0 ? "link tests: ok\n" : "link tests: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

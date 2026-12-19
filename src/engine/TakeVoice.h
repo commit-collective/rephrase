@@ -342,6 +342,7 @@ public:
         mix_ = 0;
         s_[0] = s_[1] = s_[2] = s_[3] = 0;
         count_ = 0;
+        madeFor_ = madeAt_ = -1;
     }
     // Heard nowhere: at the knob's place at once, with nothing of the sound from before left in it.
     void settle(int step) noexcept
@@ -350,6 +351,7 @@ public:
         mix_ = std::min(1.0f, std::fabs(value_) * kFilterSteps);
         s_[0] = s_[1] = s_[2] = s_[3] = 0;
         count_ = 0;
+        madeFor_ = madeAt_ = -1;
     }
     // One frame, in place. `step` is the knob: -kFilterSteps to kFilterSteps.
     void next(int step, float rate, float& l, float& r) noexcept
@@ -366,9 +368,13 @@ public:
         }
         if ((value_ > 0) != high_) // across the centre: LP and HP swap at once, where the mix is nearly dry
             count_ = 0;
-        if (count_-- <= 0) // the coefficients every 16 frames
+        if (count_ > 0)
+            --count_;
+        else if (value_ != madeFor_ || rate != madeAt_) // the coefficients every 16 frames, if it moved
         {
             count_ = 15;
+            madeFor_ = value_;
+            madeAt_ = rate;
             const float fc = value_ < 0 ? 20000.0f * std::pow(60.0f / 20000.0f, -value_)
                                         : 20.0f * std::pow(10000.0f / 20.0f, value_);
             const float g = std::tan(3.14159265f * std::min(fc, 0.45f * rate) / rate);
@@ -399,5 +405,6 @@ private:
     bool high_ = false;
     float s_[4]{};
     int count_ = 0;
+    float madeFor_ = -1, madeAt_ = -1; // the place and rate the coefficients were made for
 };
 } // namespace engine

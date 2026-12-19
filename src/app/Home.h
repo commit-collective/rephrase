@@ -155,7 +155,7 @@ private:
     void readTitle();
     void setLayout(int index);
     void setSampling(bool on);
-    void overview(int slot, const float* frames, std::uint32_t n);
+    void overview(int slot, const float* frames, std::uint32_t n, std::uint32_t& budget);
     void event(const engine::TakeEvent& e);
     // A playing take the pad's knobs, overview and cut marks are not for yet: a new take in its place resets them
     void adopt(int slot, const engine::TakeInfo& take);
@@ -232,8 +232,10 @@ private:
     int phonesMix_ = 64;                  // the strip's PHONES blend, 0 MAIN to 127 the cue, in the middle on every run
     std::array<bool, 16> hitsToLog_{};    // a take just finished: log where its hits fall
     std::array<bool, 16> overviewDone_{}; // its overview is drawn from its frames
-    std::array<CutMarks, 16> cuts_{};     // where each take was cut, for the timeline
-    PeakHistory history_;                 // LINE IN's loudness, for the timeline
+    std::array<std::size_t, 16> overviewParts_{}; // the parts of it drawn so far, a few each turn
+    std::array<float, 16> overviewPeak_{};        // the loudest sample in those parts
+    std::array<CutMarks, 16> cuts_{};             // where each take was cut, for the timeline
+    PeakHistory history_;                         // LINE IN's loudness, for the timeline
     int backBars_ = 4, aheadBars_ = 4;
     std::array<DeckClock, 4> deckClocks_{};
     PeakHistory mainHistory_;                                          // what the takes played on MAIN

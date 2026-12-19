@@ -20,7 +20,8 @@ float toDb(float linear) noexcept
     return linear > 1e-6f ? 20.0f * std::log10(linear) : gui::home::kSilentDb;
 }
 
-constexpr std::uint32_t kCue = 0x00C8E0; // the pads' cyan: in the headphones
+constexpr std::uint32_t kCue = 0x00C8E0;                  // the pads' cyan: in the headphones
+constexpr std::uint32_t kOverviewFramesPerTurn = 1 << 16; // about 1.5 s of a take, a few ms on the unit
 
 const char* eventName(engine::TakeEvent::Kind k) noexcept
 {
@@ -51,8 +52,9 @@ const char* eventName(engine::TakeEvent::Kind k) noexcept
 
 // Where a whole take's hits fall against its beats, to check the cut: for each beat, the first sample within an
 // eighth of a beat round it (round the end too, the take loops) that reaches a quarter of the take's peak. The
-// downbeat's, and the median of all, later when positive. A take cut on time has them near 0.
-void logHits(int slot, const float* frames, std::uint32_t n, int beats, double rate)
+// downbeat's, and the median of all, later when positive. A take cut on time has them near 0. The peak comes from
+// the take's overview, which has read every frame already.
+void logHits(int slot, const float* frames, std::uint32_t n, int beats, double rate, float peak)
 {
     if (frames == nullptr || n == 0 || beats <= 0)
         return;
@@ -61,9 +63,6 @@ void logHits(int slot, const float* frames, std::uint32_t n, int beats, double r
         const auto at = static_cast<std::size_t>(((i % n) + n) % n);
         return std::max(std::fabs(frames[2 * at]), std::fabs(frames[2 * at + 1]));
     };
-    float peak = 0;
-    for (std::uint32_t i = 0; i < n; ++i)
-        peak = std::max(peak, level(i));
     if (peak < 1e-3f)
     {
         APP_LOG_INFO("takes", "TAKE %d is silent", slot + 1);
@@ -839,6 +838,10 @@ void Home::readTakes(double nowMs)
     t.focus = -1;
     t.deckTempo = static_cast<float>(view_.link.tempo);
     t.loopBeats = engine::takeBeats(beats_.loopBeats, 0);
+    // Many takes can finish on one bar: their overviews are read a slice a turn and their hits one take a turn, so the
+    // screen never waits for a whole set of takes.
+    std::uint32_t budget = kOverviewFramesPerTurn;
+    bool hitsLogged = false;
     for (int i = 0; i < engine::kTakes; ++i)
     {
         const auto& in = s.takes[static_cast<std::size_t>(i)];
@@ -881,16 +884,21 @@ void Home::readTakes(double nowMs)
         if (in.state == engine::TakeState::Playing && cut.startMs >= 0)
             cut.endMs = cut.startMs + in.beats * beatMs;
         if (in.state != engine::TakeState::Playing)
+        {
             overviewDone_[static_cast<std::size_t>(i)] = false;
+            overviewParts_[static_cast<std::size_t>(i)] = 0;
+        }
         else if (! overviewDone_[static_cast<std::size_t>(i)] && in.frames != 0)
-            overview(i, in.buffer, in.frames);
+            overview(i, in.buffer, in.frames, budget);
         c.tempoOff =
             in.state == engine::TakeState::Playing && std::fabs(in.rate - 1.0f) * 100.0f > gui::home::kTempoOffPercent;
         // A playing take's frames stay as they are: nothing is cut into them until it is gone
-        if (hitsToLog_[static_cast<std::size_t>(i)] && in.state == engine::TakeState::Playing && in.frames != 0)
+        if (hitsToLog_[static_cast<std::size_t>(i)] && ! hitsLogged && overviewDone_[static_cast<std::size_t>(i)] &&
+            in.state == engine::TakeState::Playing && in.frames != 0)
         {
-            logHits(i, in.buffer, in.frames, in.beats, engine_.rate());
+            logHits(i, in.buffer, in.frames, in.beats, engine_.rate(), overviewPeak_[static_cast<std::size_t>(i)]);
             hitsToLog_[static_cast<std::size_t>(i)] = false;
+            hitsLogged = true;
         }
         if (t.focus < 0 && (in.state == engine::TakeState::Armed || in.state == engine::TakeState::Recording ||
                             in.next != engine::TakeState::Empty))
@@ -908,25 +916,40 @@ void Home::adopt(int slot, const engine::TakeInfo& take)
         cuts_[i] = {};
     }
     overviewDone_[i] = false;
+    overviewParts_[i] = 0;
     hitsToLog_[i] = true;
     seen_[i] = take.id;
 }
 
-// The loudest sample of each part of a whole take, for its clips on the timeline.
-void Home::overview(int slot, const float* buffer, std::uint32_t frames)
+// The loudest sample of each part of a whole take, for its clips on the timeline: the next parts while the turn's
+// budget of frames lasts, at least one.
+void Home::overview(int slot, const float* buffer, std::uint32_t frames, std::uint32_t& budget)
 {
-    auto& o = view_.takes.cells[static_cast<std::size_t>(slot)].overview;
-    if (buffer == nullptr)
+    const auto i = static_cast<std::size_t>(slot);
+    auto& o = view_.takes.cells[i].overview;
+    if (buffer == nullptr || budget == 0)
         return;
-    for (std::size_t k = 0; k < o.size(); ++k)
+    auto& k = overviewParts_[i];
+    if (k == 0)
+    {
+        o.fill(0.0f);
+        overviewPeak_[i] = 0;
+    }
+    for (; k < o.size() && budget > 0; ++k)
     {
         const std::size_t from = frames * k / o.size(), to = frames * (k + 1) / o.size();
         float m = 0;
         for (std::size_t f = from; f < to; ++f)
             m = std::max({m, std::fabs(buffer[2 * f]), std::fabs(buffer[2 * f + 1])});
         o[k] = std::min(m, 1.0f);
+        overviewPeak_[i] = std::max(overviewPeak_[i], m);
+        budget -= std::min(budget, static_cast<std::uint32_t>(to - from));
     }
-    overviewDone_[static_cast<std::size_t>(slot)] = true;
+    if (k == o.size())
+    {
+        overviewDone_[i] = true;
+        k = 0;
+    }
 }
 
 // The input deck's title and artist, read from the drive its track is on.

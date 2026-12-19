@@ -479,7 +479,7 @@ void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept
         const double delta = static_cast<double>(beat) * t.framesPerBeat - at;
         if (std::fabs(delta / t.rate) > kDriftFrames)
         {
-            beginJump(t);
+            t.rebase = true; // straight there: it fades in from silence, with nothing to fade from
             t.clock += delta;
         }
         else

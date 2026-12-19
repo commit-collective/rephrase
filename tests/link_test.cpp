@@ -288,7 +288,8 @@ void players()
         }
     CHECK(table.snapshot().players[2].looping);
     CHECK(table.snapshot().players[2].loopBeats == 4 && table.snapshot().players[2].loopFirst == 129);
-    // A CDJ-2000NXS2 in a loop from its track's first beat: the loop's state, its play flag cleared.
+    // A player in a loop from its track's first beat, as a CDJ-2000NXS2 was seen: the loop's state, its play flag
+    // cleared.
     d.playing = false;
     table.status(*prolink::parseStatus(status(d)), a2, t += 100);
     CHECK(table.snapshot().players[2].playing);

@@ -53,7 +53,8 @@ void Players::status(const Status& s, Address from, double nowMs) noexcept
     p->trackId = s.trackId;
     p->trackSource = s.source;
     p->trackSlot = s.slot;
-    // Playing by its flag or its state: a CDJ-2000NXS2 in a loop from its track's first beat clears the flag.
+    // Playing by its flag or its state: a player in a loop from its track's first beat can clear the flag (seen on a
+    // CDJ-2000NXS2).
     const bool moving = s.state == kPlayingState || s.state == kLooping;
     p->playing = (s.flags & kPlaying) != 0 || moving;
     p->onAir = (s.flags & kOnAir) != 0;

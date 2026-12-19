@@ -892,6 +892,20 @@ def check_ui_stall(r, c):
     c.expect(worst < BEAT_LIMIT, "the take jumps by %.1f ms while the UI stalls" % ms(worst))
 
 
+def check_first_beat_loop(r, c):
+    """A deck in a loop from its track's first beat plays, though its play flag is cleared, as a CDJ-2000NXS2's was seen to be."""
+    s, log = r.session, Log(r)
+    r.bench.post("api/settings/first_loop_unflagged/1")
+    try:
+        for path in ("play/1", "seek/0", "loop/4"):
+            r.bench.post("api/deck/1/%s" % path)
+        c.expect(log.wait("LINK player 1 play state 4, playing 1, looping 1", 4, s.pump),
+                 "a loop from the first beat is not taken as playing: %s" % log.recent())
+    finally:
+        r.bench.post("api/deck/1/loop/0")
+        r.bench.post("api/settings/first_loop_unflagged/0")
+
+
 def check_standby(r, c):
     """POWER saves the settings and hands the unit to the boot menu for standby. Last: the app is gone after it."""
     p, s, log = Panel(r), r.session, Log(r)
@@ -931,7 +945,7 @@ CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", ch
           ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),
           ("slow_write", check_slow_write), ("ui_stall", check_ui_stall),
-          ("standby", check_standby)]  # standby last: the app does not come back after it
+          ("first_beat_loop", check_first_beat_loop), ("standby", check_standby)]  # standby last: the app does not come back after it
 
 
 def screen(r, c, name):

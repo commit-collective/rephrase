@@ -460,20 +460,30 @@ void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept
     t.inPhones = true;
     t.jumpLeft = 0;
     t.moveSeen = false;
-    // It plays on from its end at once, in the headphones: a loop from where it ended, in the deck's phase.
-    // The master's bars keep it where its top fell among them, in whole beats.
+    // It plays on from its end at once, in the headphones: a loop from where it ended. With a master, on the master's
+    // beat nearest to where it is, and the master's bars keep it that many of its beats from one. A deck at another
+    // tempo or out of the master's phase ended between two of the master's beats: the take moves there now, at its
+    // seam, and not a bar later by up to half a bar.
     if (current(t, slot))
         scheduler_.cancelLaunch(slot);
     t.launched = true;
     t.shiftBeats = 0;
     chooseTempo(t);
     t.rate = t.oldRate = targetRate(t); // at the master's tempo from here
-    if (master().valid && master().framesPerBeat > 0)
+    if (master().valid && master().framesPerBeat > 0 && t.framesPerBeat > 0)
     {
         const double bar = master().anchor.frame - (master().anchor.barBeat - 1) * master().framesPerBeat;
-        t.shiftBeats = static_cast<int>(mod(
-            std::llround((static_cast<double>(t.startFrame - settings_.offsetFrames) - bar) / master().framesPerBeat),
-            4));
+        const double at = clockAt(t, bar + settings_.offsetFrames);
+        const auto beat = std::llround(at / t.framesPerBeat);
+        t.shiftBeats = static_cast<int>(mod(-beat, std::min(t.beats, 4)));
+        const double delta = static_cast<double>(beat) * t.framesPerBeat - at;
+        if (std::fabs(delta / t.rate) > kDriftFrames)
+        {
+            beginJump(t);
+            t.clock += delta;
+        }
+        else
+            t.pull = delta;
     }
     push(TakeEvent::Kind::Finished, slot, t.beats);
 }

@@ -152,6 +152,7 @@ struct Bench
     int masterShift = 0;
     // With masterFpb, the master is another deck at its own tempo, its beat 0 on deckZero.
     double masterFpb = 0;
+    double masterBeat = 0;   // with masterFpb: where its beats really fall apart, when not what it announces
     bool masterGone = false; // with masterFpb: the master's beats stop
     int deck = 1;            // the input deck
     std::uint64_t track = 1; // the track it plays, 0 when not known
@@ -207,11 +208,12 @@ struct Bench
         {
             g.deck = deck;
             bank.setGrid(g);
-            const double mbeat = std::floor((static_cast<double>(at + n) - deckZero) / masterFpb);
+            const double every = masterBeat > 0 ? masterBeat : masterFpb;
+            const double mbeat = std::floor((static_cast<double>(at + n) - deckZero) / every);
             engine::Grid m;
             m.valid = mbeat >= 0 && ! masterGone;
             m.framesPerBeat = masterFpb;
-            m.anchor.frame = deckZero + mbeat * masterFpb;
+            m.anchor.frame = deckZero + mbeat * every;
             m.anchor.barBeat = static_cast<int>(static_cast<long>(mbeat) % 4) + 1;
             m.anchor.trackBeat = static_cast<std::uint32_t>(mbeat) + 1;
             m.packetNs = static_cast<std::int64_t>(m.anchor.frame * 1e9 / 44100.0) + 1;
@@ -1164,6 +1166,23 @@ void followsTheBar()
 }
 } // namespace
 
+// A master whose beats fall a little off its announced tempo, as two clocks differ: the takes follow, never moved.
+void followsASlowDrift(double ppm)
+{
+    Bench b;
+    b.periodFrames = 64;
+    b.masterFpb = Bench::kFpb * 88.0 / 127.0;
+    b.masterBeat = b.masterFpb * (1 + ppm * 1e-6);
+    b.runUntil(10000 + 3 * 22050);
+    b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+    b.runUntil(10000 + 13 * 22050);
+    CHECK(b.bank.info(0).state == engine::TakeState::Playing);
+    b.events();
+    b.runUntil(10000 + 44100 * 120);
+    for (const auto& e : b.events())
+        CHECK(e.kind != engine::TakeEvent::Kind::Realigned);
+}
+
 // The master goes away with a start waiting: the take starts at once from its top. A stop waiting
 // falls at once too, and a start once the master is back waits for its bar again.
 void masterGoesAway(int offset)
@@ -1292,6 +1311,8 @@ int main()
     retro();
     loopFromTheDeck();
     followsTheBar();
+    for (const double ppm : {200.0, -200.0, 1000.0, -1000.0})
+        followsASlowDrift(ppm);
     movesOnlyOnBarsInARow();
     transport();
     pauses();

@@ -297,6 +297,17 @@ public:
             phase_ = 0;
     }
     float ratio() const noexcept { return ratio_; }
+    // At `target` and `speed` it plays the take as it is, with no grains and no anti-aliasing: it may be read straight.
+    bool plain(float target, float speed) const noexcept
+    {
+        return ratio_ == 1.0f && target == 1.0f && ! alias_.active() && speed <= AntiAlias::kOn;
+    }
+    // Read straight for `frames`: its phase moves on as it would have, and the grains start again where it plays.
+    void coast(int frames) noexcept
+    {
+        phase_ = (phase_ + frames) % kGrainFrames;
+        anchored_ = false;
+    }
 
 private:
     static constexpr int kHalf = kGrainFrames / 2;
@@ -353,6 +364,8 @@ public:
         count_ = 0;
         madeFor_ = madeAt_ = -1;
     }
+    // At the centre and staying there: it leaves the take as it is.
+    bool centred(int step) const noexcept { return step == 0 && value_ == 0; }
     // One frame, in place. `step` is the knob: -kFilterSteps to kFilterSteps.
     void next(int step, float rate, float& l, float& r) noexcept
     {

@@ -653,6 +653,40 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             t.state = TakeState::Empty;
         return;
     }
+    // Settled for the whole period: no event due, no jump, no pitch, the filter centred and every gain where it goes.
+    // It is then read straight, as the frame loop below would read it.
+    const float phonesTo = silentOff || ! t.inPhones ? 0.0f : 1.0f;
+    const float mainTo = silentOff || ! t.toMain || paused_ ? 0.0f : 1.0f;
+    if (! (launch && launchAt < end) && ! (stopWait && stopAt - kRampFrames < end) && t.jumpLeft == 0 &&
+        t.pitch.plain(ratio, speed) && t.filter.centred(t.controls.filter) && t.level == gain && t.phones == phonesTo &&
+        t.main == mainTo && t.fadePhones == 0 && t.fadeMain == 0)
+    {
+        for (int i = 0; i < frames; ++i)
+        {
+            float l, r;
+            round.read(static_cast<float>(inRound(p - moved, t.loop)), l, r);
+            l *= t.level;
+            r *= t.level;
+            if (phonesL != nullptr)
+                phonesL[i] += l * t.phones;
+            if (phonesR != nullptr)
+                phonesR[i] += r * t.phones;
+            if (mainL != nullptr)
+                mainL[i] += l * t.main;
+            if (mainR != nullptr)
+                mainR[i] += r * t.main;
+            c += step;
+            p += step;
+            if (p >= t.loop)
+                p -= t.loop;
+        }
+        t.pitch.coast(frames);
+        t.clock = c;
+        t.clockFrame = end;
+        if (t.clearing && t.phones == 0 && t.main == 0)
+            t.state = TakeState::Empty;
+        return;
+    }
     for (int i = 0; i < frames; ++i)
     {
         const std::int64_t f = base + i;

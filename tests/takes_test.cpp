@@ -1212,6 +1212,36 @@ void finishesOnTheMastersBeats()
     CHECK(clicks >= 10 && worst < 3);
 }
 
+// A take heard nowhere for a while only keeps its clock: back in the headphones, its clicks fall on the master's
+// beats again, with nothing left over from before.
+void comesBackInPlace()
+{
+    Bench b;
+    b.periodFrames = 64;
+    b.masterFpb = Bench::kFpb * 88.0 / 127.0;
+    b.runUntil(10000 + 3 * 22050);
+    b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+    b.runUntil(10000 + 20 * 22050);
+    CHECK(b.bank.info(0).state == engine::TakeState::Playing);
+    b.bank.togglePhones(0); // out
+    b.runUntil(10000 + 30 * 22050);
+    CHECK(loudest(b.phonesL, 10000 + 20.1 * 22050, 10000 + 30 * 22050) == 0.0f);
+    b.bank.togglePhones(0); // back in
+    b.runUntil(10000 + 40 * 22050);
+    for (const auto& e : b.events())
+        CHECK(e.kind != engine::TakeEvent::Kind::Realigned);
+    int clicks = 0;
+    double worst = 0;
+    for (auto i = static_cast<std::size_t>(10000 + 30.1 * 22050); i + 1 < b.phonesL.size(); ++i)
+        if (b.phonesL[i] > 0.3f && b.phonesL[i] >= b.phonesL[i - 1] && b.phonesL[i] >= b.phonesL[i + 1])
+        {
+            const double k = (static_cast<double>(i) - b.deckZero) / b.masterFpb;
+            worst = std::max(worst, std::fabs(k - std::round(k)) * b.masterFpb);
+            ++clicks;
+        }
+    CHECK(clicks >= 5 && worst < 3);
+}
+
 // A start falls with a small correction still being eased in: it starts on the master's bar all the same, the
 // correction's step not kept for the rest of the period.
 void launchDropsThePull()
@@ -1375,6 +1405,7 @@ int main()
     loopFromTheDeck();
     followsTheBar();
     finishesOnTheMastersBeats();
+    comesBackInPlace();
     launchDropsThePull();
     for (const double ppm : {200.0, -200.0, 1000.0, -1000.0})
         followsASlowDrift(ppm);

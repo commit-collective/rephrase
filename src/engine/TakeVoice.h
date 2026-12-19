@@ -251,6 +251,12 @@ public:
         anchored_ = false;
         alias_.reset();
     }
+    // Heard nowhere: the pitch is at its target at once, and nothing of the sound from before is left in its filter.
+    void settle(float target) noexcept
+    {
+        ratio_ = target;
+        alias_.reset();
+    }
     // After a jump the take reads elsewhere: the grains go on from its new place `at`, as if they had started there.
     void rebase(double at, float loop, float speed = 1) noexcept
     {
@@ -334,6 +340,14 @@ public:
     {
         value_ = 0;
         mix_ = 0;
+        s_[0] = s_[1] = s_[2] = s_[3] = 0;
+        count_ = 0;
+    }
+    // Heard nowhere: at the knob's place at once, with nothing of the sound from before left in it.
+    void settle(int step) noexcept
+    {
+        value_ = static_cast<float>(step) / kFilterSteps;
+        mix_ = std::min(1.0f, std::fabs(value_) * kFilterSteps);
         s_[0] = s_[1] = s_[2] = s_[3] = 0;
         count_ = 0;
     }

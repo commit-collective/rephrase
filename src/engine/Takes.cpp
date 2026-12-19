@@ -633,6 +633,26 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     const double launchBar = launch ? scheduler_.launchBar(slot, static_cast<std::uint64_t>(base)) : 0;
     const std::int64_t launchAt = std::llround(launchBar);
     const std::int64_t stopAt = stopWait ? scheduler_.stopAt(slot, static_cast<std::uint64_t>(base)) : 0;
+    // Heard nowhere for the whole period, and no launch or stop due in it: only its clocks move on. Its grains start
+    // again where it plays once it is heard, as they do on a launch from silence.
+    const std::int64_t end = base + frames;
+    const bool silentOff = t.clearing || ! t.launched;
+    if (t.phones == 0 && t.main == 0 && (silentOff || ! t.inPhones) && (silentOff || ! t.toMain || paused_) &&
+        ! (launch && launchAt < end) && ! (stopWait && stopAt < end))
+    {
+        t.clock = c + step * frames;
+        t.oldClock = co;
+        t.clockFrame = end;
+        t.level = gain;
+        t.jumpLeft = 0;
+        t.freshMain = false;
+        t.rebase = true;
+        t.pitch.settle(ratio);
+        t.filter.settle(t.controls.filter);
+        if (t.clearing)
+            t.state = TakeState::Empty;
+        return;
+    }
     for (int i = 0; i < frames; ++i)
     {
         const std::int64_t f = base + i;
@@ -739,10 +759,13 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
         p += step;
         if (p >= t.loop)
             p -= t.loop;
-        co += t.oldRate;
-        q += t.oldRate;
-        if (q >= t.oldLoop)
-            q -= t.oldLoop;
+        if (t.jumpLeft > 0) // the old place matters only while a jump fades it out
+        {
+            co += t.oldRate;
+            q += t.oldRate;
+            if (q >= t.oldLoop)
+                q -= t.oldLoop;
+        }
     }
     t.clock = c;
     t.oldClock = co;

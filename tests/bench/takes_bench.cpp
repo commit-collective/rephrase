@@ -3,7 +3,8 @@
 // 1.44 times as fast. Periods of 64 frames at 44.1 kHz, as on the DJS-1000.
 //
 // It prints each case's mean, p99 and longest period, and the p99 as a share of the period's 1451 us. The host's times
-// compare one build with another, not with the unit. `--case NAME` runs one case, `--periods N` sets how many.
+// compare one build with another, not with the unit. `--case NAME` runs one case and prints a hash of every sample of
+// MAIN and PHONES instead, to compare the output of two builds. `--periods N` sets how many.
 #include "engine/BeatGrid.h"
 #include "engine/CaptureRing.h"
 #include "engine/Takes.h"
@@ -11,6 +12,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -36,31 +38,35 @@ struct Case
     int pitched; // of those heard, the ones with PITCH turned, from slot 0
     int filter;  // FILTER on the heard takes
     bool synced; // the master at the input deck's tempo, so the takes play at their own speed
+    bool moving; // a take's controls or outputs change every few periods
 };
 
 constexpr Case kCases[] = {
-    {"quiet", "16 recorded, none heard", 0, 0, 0, false},
-    {"four", "16 recorded, 4 heard", 4, 0, 0, false},
-    {"synced", "16 heard, the master in sync", 16, 0, 0, true},
-    {"all", "16 heard", 16, 0, 0, false},
-    {"filtered", "16 heard, filtered", 16, 0, 8, false},
-    {"pitched", "16 heard, 13 pitched", 16, 13, 0, false},
-    {"stress", "16 heard, 13 pitched, filtered", 16, 13, 8, false},
+    {"quiet", "16 recorded, none heard", 0, 0, 0, false, false},
+    {"four", "16 recorded, 4 heard", 4, 0, 0, false, false},
+    {"synced", "16 heard, the master in sync", 16, 0, 0, true, false},
+    {"all", "16 heard", 16, 0, 0, false, false},
+    {"filtered", "16 heard, filtered", 16, 0, 8, false, false},
+    {"pitched", "16 heard, 13 pitched", 16, 13, 0, false, false},
+    {"stress", "16 heard, 13 pitched, filtered", 16, 13, 8, false, false},
+    {"moving", "8 heard, the knobs turning", 8, 0, 0, true, true},
 };
 
-// A deck's music made here, the same on every run: a kick on each beat over two detuned tones and a little noise
+// A deck's music made here, the same on every run: a kick on each beat over a tone and a little noise, with another
+// tone on each side
 struct Deck
 {
     std::uint32_t noise = 1;
-    float sample(std::uint64_t f)
+    void sample(std::uint64_t f, float& l, float& r)
     {
         const double t = static_cast<double>(f) / kRate;
         const double inBeat = std::fmod(static_cast<double>(f), kDeckFpb) / kRate;
         const double kick = std::exp(-inBeat * 30) * std::sin(2 * M_PI * 55 * inBeat);
         noise = noise * 1664525u + 1013904223u;
         const double hiss = (static_cast<double>(noise >> 8) / 16777216.0 - 0.5) * 0.05;
-        return static_cast<float>(0.5 * kick + 0.2 * std::sin(2 * M_PI * 220 * t) + 0.1 * std::sin(2 * M_PI * 331 * t) +
-                                  hiss);
+        const double both = 0.5 * kick + 0.2 * std::sin(2 * M_PI * 220 * t) + hiss;
+        l = static_cast<float>(both + 0.1 * std::sin(2 * M_PI * 331 * t));
+        r = static_cast<float>(both + 0.1 * std::sin(2 * M_PI * 497 * t));
     }
 };
 
@@ -87,6 +93,7 @@ struct Bench
     double masterFpb = kMasterFpb;
     engine::TakeBank bank;
     Deck deck;
+    engine::TakeControls knobs[kSlots]{};
     std::uint64_t at = 0;
     std::vector<float> l = std::vector<float>(kPeriod), r = std::vector<float>(kPeriod);
     std::vector<float> ml = std::vector<float>(kPeriod), mr = std::vector<float>(kPeriod);
@@ -103,9 +110,10 @@ struct Bench
     }
     void period()
     {
-        for (int i = 0; i < kPeriod; ++i)
-            l[static_cast<std::size_t>(i)] = r[static_cast<std::size_t>(i)] =
-                deck.sample(at + static_cast<unsigned>(i));
+        for (std::size_t i = 0; i < kPeriod; ++i)
+            deck.sample(at + i, l[i], r[i]);
+        for (auto* out : {&ml, &mr, &pl, &pr})
+            std::fill(out->begin(), out->end(), 0.0f);
         ring.write(l.data(), r.data(), kPeriod);
         const auto end = at + kPeriod;
         bank.setGrid(grid(end, kDeckFpb, 3));
@@ -121,6 +129,36 @@ struct Bench
         for (engine::TakeEvent e; bank.popEvent(e);)
         {
         }
+    }
+    // The moving case: every 40 periods one take turns a knob or goes in or out of an output, in turn
+    void move(int period)
+    {
+        if (period % 40 != 0)
+            return;
+        const int n = period / 40, s = n % 8;
+        auto& k = knobs[s];
+        switch (n / 8 % 6)
+        {
+        case 0:
+            k.cents = k.cents == 0 ? 700 - 200 * s : 0;
+            break;
+        case 1:
+            k.filter = k.filter == 0 ? (s % 2 == 0 ? 9 : -9) : 0;
+            break;
+        case 2:
+            k.position = k.position == 0 ? 1000 + 333 * s : 0;
+            break;
+        case 3:
+            k.level10 = k.level10 == 0 ? -60 : 0;
+            break;
+        case 4:
+            bank.togglePhones(s);
+            return;
+        default:
+            bank.toggleMain(s);
+            return;
+        }
+        bank.setControls(s, k);
     }
     // Sixteen takes cut from the deck's last bars, each set as the case says and launched on the master's next bar
     bool setUp(const Case& c)
@@ -141,6 +179,7 @@ struct Bench
                 k.cents = (s % 2 == 0 ? 1 : -1) * (300 + 100 * s); // up and down, none the same
             if (heard)
                 k.filter = c.filter;
+            knobs[s] = k;
             bank.setControls(s, k);
             bank.togglePhones(s); // a retro take starts in the headphones: out of them
             if (heard)
@@ -170,18 +209,27 @@ int runCase(const Case& c, int periods, bool timed)
     }
     std::vector<double> us;
     us.reserve(static_cast<std::size_t>(periods));
-    float sink = 0;
+    std::uint64_t hash = 14695981039346656037u; // FNV-1a over the bits of every sample of MAIN and PHONES
     for (int i = 0; i < periods; ++i)
     {
+        if (c.moving)
+            b->move(i);
         const auto from = std::chrono::steady_clock::now();
         b->period();
         const auto to = std::chrono::steady_clock::now();
         us.push_back(std::chrono::duration<double, std::micro>(to - from).count());
-        sink += b->ml[0];
+        if (! timed)
+            for (const auto* out : {&b->ml, &b->mr, &b->pl, &b->pr})
+                for (const float v : *out)
+                {
+                    std::uint32_t bits;
+                    std::memcpy(&bits, &v, sizeof bits);
+                    hash = (hash ^ bits) * 1099511628211u;
+                }
     }
     if (! timed)
     {
-        std::printf("%-9s %d periods, out %g\n", c.name, periods, static_cast<double>(sink));
+        std::printf("%-9s %d periods, out %016llx\n", c.name, periods, static_cast<unsigned long long>(hash));
         return 0;
     }
     double mean = 0;

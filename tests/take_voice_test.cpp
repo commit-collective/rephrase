@@ -519,11 +519,12 @@ void followThenShift()
                     run.next(audio, at, engine::pitchRatio(before), l, r);
                     straight.next(audio, at, engine::pitchRatio(before), l2, r2);
                 }
-                for (; run.ratio() != 1.0f || straight.ratio() != 1.0f; ++at)
+                for (const std::uint32_t until = at + 20000; at < until; ++at) // back at 1 well before this
                 {
                     run.next(audio, at, 1.0f, l, r);
                     straight.next(audio, at, 1.0f, l2, r2);
                 }
+                CHECK(run.ratio() == 1.0f && straight.ratio() == 1.0f);
                 for (std::uint32_t i = 0; i < plainFrames; ++i, ++at)
                 {
                     run.next(audio, at, 1.0f, l, r);
@@ -539,6 +540,26 @@ void followThenShift()
                 }
                 CHECK(same);
             }
+}
+
+// A round a fraction of a frame long, its end in a float just short of the double the take keeps: a place between
+// the two is read at the round's start, by the unshifted read as by the grains at no shift.
+void fractionalEnd()
+{
+    constexpr std::uint32_t n = 44100;
+    auto buf = sine(n, 441);
+    const double loop = 44099.86;
+    const engine::TakeLoop round{{buf.data(), n}, 0, static_cast<float>(loop)};
+    CHECK(static_cast<double>(round.loop) < loop);
+    for (const double at : {static_cast<double>(round.loop), (static_cast<double>(round.loop) + loop) / 2})
+    {
+        float l, r, l2, r2, l3, r3;
+        engine::GrainPitch::unshifted(round, at, l, r);
+        round.read(static_cast<float>(at - static_cast<double>(round.loop)), l2, r2);
+        engine::GrainPitch voice;
+        voice.next(round, at, 1.0f, l3, r3);
+        CHECK(l == l2 && r == r2 && l == l3 && r == r3);
+    }
 }
 
 // Heard nowhere, its grains let go of where they were: a copy made then, as a jump makes, starts its grains where it
@@ -575,6 +596,7 @@ int main()
     bandLimitFades();
     anchoredFromTheStart();
     followThenShift();
+    fractionalEnd();
     settledLetsGo();
     speedBend();
     cost();

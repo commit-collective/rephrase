@@ -209,7 +209,7 @@ int runCase(const Case& c, int periods, bool timed)
     }
     std::vector<double> us;
     us.reserve(static_cast<std::size_t>(periods));
-    std::uint64_t hash = 14695981039346656037u; // FNV-1a over the bits of every sample of MAIN and PHONES
+    std::uint64_t hash = 14695981039346656037u; // FNV-1a, a word at a time, over every sample of MAIN and PHONES
     for (int i = 0; i < periods; ++i)
     {
         if (c.moving)
@@ -247,7 +247,7 @@ int runCase(const Case& c, int periods, bool timed)
 int main(int argc, char** argv)
 {
     const char* only = nullptr;
-    int periods = 3000; // about 4.4 s of sound
+    int periods = 4096; // about 6 s of sound, every knob of the moving case there and back
     for (int i = 1; i + 1 < argc; i += 2)
     {
         if (std::strcmp(argv[i], "--case") == 0)

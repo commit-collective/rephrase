@@ -303,6 +303,11 @@ public:
         alias_.engage(speed);
         move(speed, loop);
     }
+    // What plays at `at` with no shift: the one read of the unshifted sound, so it is the same on every path
+    static void unshifted(const TakeLoop& round, double at, float& l, float& r) noexcept
+    {
+        round.read(static_cast<float>(wrap(at, round.loop)), l, r);
+    }
 
 private:
     static constexpr int kHalf = kGrainFrames / 2;
@@ -330,7 +335,7 @@ private:
     {
         if (ratio_ == 1.0f)
         {
-            round.read(static_cast<float>(wrap(at + static_cast<double>(part * speed), round.loop)), l, r);
+            unshifted(round, at + static_cast<double>(part * speed), l, r);
             return;
         }
         float la, ra, lb, rb;

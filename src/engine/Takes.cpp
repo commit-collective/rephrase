@@ -705,7 +705,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             filtered(
                 [&](double at, float& l, float& r)
                 {
-                    round.read(static_cast<float>(at), l, r);
+                    GrainPitch::unshifted(round, at, l, r);
                     t.pitch.follow(at, round.loop, speed);
                 });
         else

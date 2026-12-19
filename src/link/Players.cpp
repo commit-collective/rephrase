@@ -53,7 +53,9 @@ void Players::status(const Status& s, Address from, double nowMs) noexcept
     p->trackId = s.trackId;
     p->trackSource = s.source;
     p->trackSlot = s.slot;
-    p->playing = (s.flags & kPlaying) != 0;
+    // Playing by its flag or its state: a CDJ-2000NXS2 in a loop from its track's first beat clears the flag.
+    const bool moving = s.state == kPlayingState || s.state == kLooping;
+    p->playing = (s.flags & kPlaying) != 0 || moving;
     p->onAir = (s.flags & kOnAir) != 0;
     p->master = (s.flags & kMaster) != 0;
     p->sync = (s.flags & kSync) != 0;
@@ -68,7 +70,6 @@ void Players::status(const Status& s, Address from, double nowMs) noexcept
     }
 
     auto& loop = loops_[static_cast<std::size_t>(s.number)];
-    const bool moving = s.state == kPlayingState || s.state == kLooping;
     if (s.beat != 0 && p->hasTrack && moving)
         loop.beat(s.beat, s.state == kLooping);
     else

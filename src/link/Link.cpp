@@ -400,6 +400,13 @@ void Link::run()
         (void)poller_.add(statusIn_.nativeHandle(), base::os::kReadable, kStatus);
     state_.phase = LinkState::Phase::NoNetwork;
     std::array<bool, kMaxPlayer + 1> present{};
+    struct Play
+    {
+        int state = 0;
+        bool playing = false, looping = false;
+        bool operator==(const Play&) const = default;
+    };
+    std::array<Play, kMaxPlayer + 1> plays{};
     std::array<base::os::PollReady, 8> ready;
     for (;;)
     {
@@ -442,6 +449,17 @@ void Link::run()
                 else
                     APP_LOG_INFO("link", "LINK player %d left", static_cast<int>(p));
             }
+        for (std::size_t p = 1; p < plays.size(); ++p)
+        {
+            const auto& d = snapshot.players[p];
+            const Play play{d.state, d.playing, d.looping};
+            if (d.present && d.hasStatus && ! (play == plays[p]))
+            {
+                plays[p] = play;
+                APP_LOG_INFO("link", "LINK player %d play state %d, playing %d, looping %d", static_cast<int>(p),
+                             play.state, play.playing ? 1 : 0, play.looping ? 1 : 0);
+            }
+        }
         auto& out = published_.write();
         out.link = snapshot;
         out.state = state_;

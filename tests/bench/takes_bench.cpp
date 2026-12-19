@@ -35,15 +35,17 @@ struct Case
     int heard;   // the takes on MAIN, from slot 0. The rest are in no output
     int pitched; // of those heard, the ones with PITCH turned, from slot 0
     int filter;  // FILTER on the heard takes
+    bool synced; // the master at the input deck's tempo, so the takes play at their own speed
 };
 
 constexpr Case kCases[] = {
-    {"quiet", "16 recorded, none heard", 0, 0, 0},
-    {"four", "16 recorded, 4 heard", 4, 0, 0},
-    {"all", "16 heard", 16, 0, 0},
-    {"filtered", "16 heard, filtered", 16, 0, 8},
-    {"pitched", "16 heard, 13 pitched", 16, 13, 0},
-    {"stress", "16 heard, 13 pitched, filtered", 16, 13, 8},
+    {"quiet", "16 recorded, none heard", 0, 0, 0, false},
+    {"four", "16 recorded, 4 heard", 4, 0, 0, false},
+    {"synced", "16 heard, the master in sync", 16, 0, 0, true},
+    {"all", "16 heard", 16, 0, 0, false},
+    {"filtered", "16 heard, filtered", 16, 0, 8, false},
+    {"pitched", "16 heard, 13 pitched", 16, 13, 0, false},
+    {"stress", "16 heard, 13 pitched, filtered", 16, 13, 8, false},
 };
 
 // A deck's music made here, the same on every run: a kick on each beat over two detuned tones and a little noise
@@ -82,6 +84,7 @@ struct Bench
     std::vector<float> storage = std::vector<float>(2 * 44100 * 40);
     std::vector<std::vector<float>> takes;
     engine::CaptureRing ring;
+    double masterFpb = kMasterFpb;
     engine::TakeBank bank;
     Deck deck;
     std::uint64_t at = 0;
@@ -106,7 +109,7 @@ struct Bench
         ring.write(l.data(), r.data(), kPeriod);
         const auto end = at + kPeriod;
         bank.setGrid(grid(end, kDeckFpb, 3));
-        bank.setMasterGrid(grid(end, kMasterFpb, 1));
+        bank.setMasterGrid(grid(end, masterFpb, 1));
         bank.startPeriod();
         bank.process(ring, at, kPeriod, ml.data(), mr.data(), pl.data(), pr.data());
         at = end;
@@ -122,6 +125,7 @@ struct Bench
     // Sixteen takes cut from the deck's last bars, each set as the case says and launched on the master's next bar
     bool setUp(const Case& c)
     {
+        masterFpb = c.synced ? kDeckFpb : kMasterFpb;
         run(static_cast<int>(12 * kDeckFpb / kPeriod));
         for (int s = 0; s < kSlots; ++s)
             if (! bank.retro(s, takes[static_cast<std::size_t>(s)].data(), kTakeFrames, ring))
@@ -142,7 +146,7 @@ struct Bench
             if (heard)
                 bank.toggleMain(s);
         }
-        run(static_cast<int>(4 * kMasterFpb / kPeriod) + 2); // the next bar, and the smoothing settled
+        run(static_cast<int>(4 * masterFpb / kPeriod) + 2); // the next bar, and the smoothing settled
         for (int s = 0; s < c.heard; ++s)
             if (! bank.info(s).onMain)
                 return false;

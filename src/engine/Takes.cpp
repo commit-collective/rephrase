@@ -630,7 +630,8 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     // The bar a launch or a stop waits for, the slot's own take's: an old one fading out waits for none
     const bool mine = current(t, slot);
     bool launch = mine && scheduler_.launching(slot), stopWait = mine && scheduler_.stopping(slot);
-    const std::int64_t launchAt = launch ? scheduler_.launchAt(slot, static_cast<std::uint64_t>(base)) : 0;
+    const double launchBar = launch ? scheduler_.launchBar(slot, static_cast<std::uint64_t>(base)) : 0;
+    const std::int64_t launchAt = std::llround(launchBar);
     const std::int64_t stopAt = stopWait ? scheduler_.stopAt(slot, static_cast<std::uint64_t>(base)) : 0;
     for (int i = 0; i < frames; ++i)
     {
@@ -655,14 +656,12 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             const double scale = t.tempoScale;
             chooseTempo(t);
             if (t.tempoScale != scale) // counted anew: at its new tempo at once
-            {
                 t.rate = targetRate(t);
-                step = t.rate;
-                speed = static_cast<float>(step);
-            }
-            c = static_cast<double>(f - (launchAt + settings_.offsetFrames)) * t.rate; // its top on the bar
+            c = (static_cast<double>(f) - (launchBar + settings_.offsetFrames)) * t.rate; // its top on the bar
             t.shiftBeats = 0;
-            t.pull = 0;
+            t.pull = 0; // and no correction from before: the rest of the period at its rate
+            step = t.rate;
+            speed = static_cast<float>(step);
             p = wrapped(c, t.loop);
             launch = false;
             scheduler_.cancelLaunch(slot);

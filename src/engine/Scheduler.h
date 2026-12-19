@@ -13,6 +13,7 @@
 #include "engine/BeatGrid.h"
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 
 namespace engine
@@ -54,8 +55,10 @@ public:
     bool stopping(int slot) const noexcept { return stop_[index(slot)].pending; }
     // The frame a launch or a stop falls on, for a period from `base`. One that would fall before `base` was asked of
     // another master, or before the bars went: it falls on the next bar from `base`, or at `base` without bars.
-    std::int64_t launchAt(int slot, std::uint64_t base) noexcept { return due(launch_[index(slot)], base); }
-    std::int64_t stopAt(int slot, std::uint64_t base) noexcept { return due(stop_[index(slot)], base); }
+    std::int64_t launchAt(int slot, std::uint64_t base) noexcept { return std::llround(launchBar(slot, base)); }
+    std::int64_t stopAt(int slot, std::uint64_t base) noexcept { return std::llround(due(stop_[index(slot)], base)); }
+    // The bar a launch falls on, to the fraction of a frame: launchAt rounded it to the frame it starts at
+    double launchBar(int slot, std::uint64_t base) noexcept { return due(launch_[index(slot)], base); }
     // Clock beats from the output frame `at` to a launch, -1 without the clock's tempo
     double beatsToLaunch(int slot, double at) const noexcept;
 
@@ -71,7 +74,7 @@ private:
         std::int64_t packet = 0; // the clock's anchor when it was asked
     };
     static std::size_t index(int slot) noexcept { return static_cast<std::size_t>(slot) % kTakes; }
-    std::int64_t due(Request& r, std::uint64_t base) const noexcept;
+    double due(Request& r, std::uint64_t base) const noexcept;
 
     Grid clock_;
     ClockTempo tempo_;

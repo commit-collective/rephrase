@@ -154,6 +154,8 @@ struct Bench
     double masterFpb = 0;
     double masterBeat = 0;   // with masterFpb: where its beats really fall apart, when not what it announces
     bool masterGone = false; // with masterFpb: the master's beats stop
+    long jitterBeat = -1;    // with masterFpb: the packet of this beat of the master's comes jitterFrames late
+    double jitterFrames = 0;
     int deck = 1;            // the input deck
     std::uint64_t track = 1; // the track it plays, 0 when not known
     void send(engine::Grid g)
@@ -213,7 +215,7 @@ struct Bench
             engine::Grid m;
             m.valid = mbeat >= 0 && ! masterGone;
             m.framesPerBeat = masterFpb;
-            m.anchor.frame = deckZero + mbeat * every;
+            m.anchor.frame = deckZero + mbeat * every + (static_cast<long>(mbeat) == jitterBeat ? jitterFrames : 0);
             m.anchor.barBeat = static_cast<int>(static_cast<long>(mbeat) % 4) + 1;
             m.anchor.trackBeat = static_cast<std::uint32_t>(mbeat) + 1;
             m.packetNs = static_cast<std::int64_t>(m.anchor.frame * 1e9 / 44100.0) + 1;
@@ -1210,6 +1212,40 @@ void finishesOnTheMastersBeats()
     CHECK(clicks >= 10 && worst < 3);
 }
 
+// A start falls with a small correction still being eased in: it starts on the master's bar all the same, the
+// correction's step not kept for the rest of the period.
+void launchDropsThePull()
+{
+    Bench b;
+    b.masterFpb = Bench::kFpb * 88.0 / 127.0;
+    b.runUntil(10000 + 14 * 22050);
+    CHECK(b.bank.info(0).state == engine::TakeState::Playing || b.bank.info(0).state == engine::TakeState::Empty);
+    b.bank.arm(0, b.take.data(), 44100 * 20, b.at);
+    b.runUntil(10000 + 30 * 22050);
+    CHECK(b.bank.info(0).state == engine::TakeState::Playing);
+    const auto beatAt = [&](long k)
+    { return static_cast<std::uint64_t>(b.deckZero + static_cast<double>(k) * b.masterFpb); };
+    const long bar = (static_cast<long>((static_cast<double>(b.at) - b.deckZero) / b.masterFpb) / 4 + 1) * 4;
+    b.jitterBeat = bar; // its bar comes late: the take eases toward it, and its start falls on the next bar
+    b.jitterFrames = 200;
+    b.runUntil(beatAt(bar + 1));
+    b.events();
+    b.bank.toggleMain(0);
+    b.runUntil(beatAt(bar + 9));
+    bool onAir = false, checked = false;
+    for (engine::TakeEvent e; b.bank.popEvent(e);)
+    {
+        if (e.kind == engine::TakeEvent::Kind::OnAir && e.value == 1)
+            onAir = true;
+        else if (onAir && ! checked && e.kind == engine::TakeEvent::Kind::Bar)
+        {
+            checked = true;
+            CHECK(std::fabs(e.value) < 0.05);
+        }
+    }
+    CHECK(onAir && checked);
+}
+
 // The master goes away with a start waiting: the take starts at once from its top. A stop waiting
 // falls at once too, and a start once the master is back waits for its bar again.
 void masterGoesAway(int offset)
@@ -1339,6 +1375,7 @@ int main()
     loopFromTheDeck();
     followsTheBar();
     finishesOnTheMastersBeats();
+    launchDropsThePull();
     for (const double ppm : {200.0, -200.0, 1000.0, -1000.0})
         followsASlowDrift(ppm);
     movesOnlyOnBarsInARow();

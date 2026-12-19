@@ -26,19 +26,19 @@ double Scheduler::nextBar(double frame, std::int64_t packetNs) const noexcept
     return b ? b->frame : frame;
 }
 
-std::int64_t Scheduler::due(Request& r, std::uint64_t base) const noexcept
+double Scheduler::due(Request& r, std::uint64_t base) const noexcept
 {
     if (! r.pending)
         return 0;
     // Compared as the frame it falls on, as the period plays it. One that rounds to a frame before the period fell in
     // a period that did not play it: another master's bar, or a request left over without bars. Without bars it falls
     // at once, at the period's first frame, so a take starts from its top.
-    std::int64_t at = std::llround(nextBar(r.from, r.packet));
-    if (at < static_cast<std::int64_t>(base))
+    double at = nextBar(r.from, r.packet);
+    if (std::llround(at) < static_cast<std::int64_t>(base))
     {
         r.from = static_cast<double>(base);
         r.packet = 0;
-        at = std::llround(nextBar(r.from, r.packet));
+        at = nextBar(r.from, r.packet);
     }
     return at;
 }

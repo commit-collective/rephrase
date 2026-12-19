@@ -57,8 +57,8 @@ struct Deck
         const double kick = std::exp(-inBeat * 30) * std::sin(2 * M_PI * 55 * inBeat);
         noise = noise * 1664525u + 1013904223u;
         const double hiss = (static_cast<double>(noise >> 8) / 16777216.0 - 0.5) * 0.05;
-        return static_cast<float>(0.5 * kick + 0.2 * std::sin(2 * M_PI * 220 * t) +
-                                  0.1 * std::sin(2 * M_PI * 331 * t) + hiss);
+        return static_cast<float>(0.5 * kick + 0.2 * std::sin(2 * M_PI * 220 * t) + 0.1 * std::sin(2 * M_PI * 331 * t) +
+                                  hiss);
     }
 };
 
@@ -101,7 +101,8 @@ struct Bench
     void period()
     {
         for (int i = 0; i < kPeriod; ++i)
-            l[static_cast<std::size_t>(i)] = r[static_cast<std::size_t>(i)] = deck.sample(at + static_cast<unsigned>(i));
+            l[static_cast<std::size_t>(i)] = r[static_cast<std::size_t>(i)] =
+                deck.sample(at + static_cast<unsigned>(i));
         ring.write(l.data(), r.data(), kPeriod);
         const auto end = at + kPeriod;
         bank.setGrid(grid(end, kDeckFpb, 3));

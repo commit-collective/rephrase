@@ -11,6 +11,15 @@ bool known(int number) noexcept
     return number >= 1 && number <= kMaxPlayer;
 }
 
+// The beat in the track of a beat at `barBeat`, from the status's count: its beat when it already counted this one,
+// the next when it is a beat behind, 0 when unknown
+std::uint32_t inTrack(std::uint32_t counted, int countedBar, int barBeat) noexcept
+{
+    if (counted == 0 || countedBar == 0)
+        return 0;
+    return countedBar == barBeat ? counted : countedBar % 4 + 1 == barBeat ? counted + 1 : 0;
+}
+
 // A quarter of its beat: beats closer than this are the same one
 double quarterMs(const Player& p) noexcept
 {
@@ -70,8 +79,12 @@ void Players::status(const Status& s, Address from, double nowMs) noexcept
     auto& arrived = arrival_[static_cast<std::size_t>(s.number)];
     if (p->track() != wasTrack || (p->playing && ! wasPlaying))
     {
-        if (arrived.beat && nowMs - arrived.ms < quarterMs(*p)) // its first beat came just before it: there, as it came
+        // Its first beat came just before it: there, as it came, and counted in the new status
+        if (arrived.beat && nowMs - arrived.ms < quarterMs(*p))
+        {
             p->beatMs = p->barBeatMs = arrived.ms;
+            p->beatTrack = inTrack(s.beat, s.barBeat, p->beatBar);
+        }
         else
             restart_[static_cast<std::size_t>(s.number)] = true;
     }
@@ -113,10 +126,16 @@ void Players::beat(const Beat& b, Address from, double nowMs) noexcept
     if (p == nullptr)
         return;
     // The same beat again within a quarter beat: a repeat, which keeps the time of the first. Not after a restart.
+    // Stopped, it may be the start on the beat it stopped at: kept for the status that says so.
     auto& restart = restart_[static_cast<std::size_t>(b.number)];
+    auto& arrived = arrival_[static_cast<std::size_t>(b.number)];
     if (! restart && b.barBeat == p->beatBar && p->beatMs > 0 && nowMs - p->beatMs < quarterMs(*p))
+    {
+        if (! p->playing)
+            arrived = {true, nowMs};
         return;
-    arrival_[static_cast<std::size_t>(b.number)] = {true, nowMs};
+    }
+    arrived = {true, nowMs};
     const double interval = p->tempo > 0 ? 60000.0 / p->tempo : 0;
     const double late = nowMs - (p->beatMs + interval);
     const bool next = interval > 0 && p->beatMs > 0 && p->beatBar != 0 && b.barBeat == p->beatBar % 4 + 1 &&
@@ -127,12 +146,9 @@ void Players::beat(const Beat& b, Address from, double nowMs) noexcept
     p->barBeatMs = at;
     p->beatMs = at;
     p->beatBar = b.barBeat;
-    // The beat in the track: the status's when it already counted this beat, the next one when it is a beat behind.
-    // Past the end of a loop of known place, its first beat.
+    // The beat in the track, from the status's count. Past the end of a loop of known place, its first beat.
     const auto& c = counted_[static_cast<std::size_t>(b.number)];
-    std::uint32_t track = 0;
-    if (c.beat != 0 && c.barBeat != 0)
-        track = c.barBeat == b.barBeat ? c.beat : c.barBeat % 4 + 1 == b.barBeat ? c.beat + 1 : 0;
+    std::uint32_t track = inTrack(c.beat, c.barBeat, b.barBeat);
     if (track != 0 && p->loopBeats != 0 && p->loopFirst != 0 && c.beat < p->loopFirst + p->loopBeats &&
         track >= p->loopFirst + p->loopBeats)
         track = p->loopFirst + (track - p->loopFirst) % p->loopBeats;

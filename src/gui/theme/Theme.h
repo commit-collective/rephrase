@@ -21,9 +21,9 @@ inline const tk::Palette& palette(bool dark = true) noexcept
 
 inline const tk::TextStyle& textStyle(TextStyleId id) noexcept
 {
-    static constexpr const tk::TextStyle* styles[] = {&tk::caption, &tk::label,  &tk::body,  &tk::bodyStrong,
-                                                      &tk::title,   &tk::valueS, &tk::value, &tk::valueL,
-                                                      &tk::display, &tk::heading};
+    static constexpr const tk::TextStyle* styles[] = {&tk::caption,    &tk::label,  &tk::body,
+                                                      &tk::bodyStrong, &tk::title,  &tk::valueS,
+                                                      &tk::value,      &tk::valueL, &tk::heading};
     return *styles[static_cast<int>(id)];
 }
 

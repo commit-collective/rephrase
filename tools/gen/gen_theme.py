@@ -14,7 +14,7 @@ import sys
 
 COLOUR_KEYS = ["bg", "surface", "line", "line-strong", "unlit", "text", "muted", "accent", "on-accent", "on", "sync",
                "master", "cue", "warn", "danger"]
-TEXT_STYLES = ["caption", "label", "body", "body-strong", "title", "value-s", "value", "value-l", "display", "heading"]
+TEXT_STYLES = ["caption", "label", "body", "body-strong", "title", "value-s", "value", "value-l", "heading"]
 FAMILIES = ["sans", "mono"]
 BORDERS = ["hairline", "focus"]
 MOTION = ["meter-release", "peak-hold", "blink-slow", "blink-fast"]

@@ -23,7 +23,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
-STYLE_ORDER = ["caption", "label", "body", "body-strong", "title", "value-s", "value", "value-l", "display", "heading"]
+STYLE_ORDER = ["caption", "label", "body", "body-strong", "title", "value-s", "value", "value-l", "heading"]
 DIRECT_FIRST, DIRECT_LAST = 0x20, 0x17F
 SS = 8  # supersampling factor
 GENERATOR = b"gen_atlas.py 1"
@@ -156,7 +156,7 @@ def build(scale: float, styles: list, faces: dict, ranges, syms) -> bytes:
         symbols = face_for(faces, "mono" if st["family"] == "sans" else "sans", st["weight"])
         metrics.append((face.ascender * px / face.upm, -face.descender * px / face.upm, px, face.x_height(px)))
         tracking = st.get("tracking", 0.0) * px
-        extended = s not in (STYLE_ORDER.index("value-l"), STYLE_ORDER.index("display"))
+        extended = s != STYLE_ORDER.index("value-l")
         first = len(pending)
 
         def add(cp):

@@ -243,8 +243,8 @@ for small corrections to one take and OFFSET to change where future recordings a
 ## Settings
 
 Hold **HOME** for half a second. Turn SELECT to browse, push to edit, turn to change the value and push
-again to keep it. BACK cancels an edit. HOME or BACK leaves the page. Settings are written to
-`rephrase.conf` on the USB stick.
+again to keep it. BACK cancels an edit. HOME or BACK leaves the page. Under the list, a line says what
+the chosen setting does. Settings are written to `rephrase.conf` on the USB stick.
 
 | Setting | Choices or starting value |
 |---|---|

@@ -28,8 +28,8 @@ void meter(DrawList* dl, const tk::Palette& p, float& x, const UiContext& ctx, c
 {
     const auto level = [&](float v, std::uint32_t fine) { return v >= red ? p.danger : v >= amber ? p.warn : fine; };
     if (dl != nullptr)
-        dl->text(x, kMetersY, Align::Left, TextStyleId::Caption, p.muted, label);
-    x += ctx.measure(TextStyleId::Caption, label) + tk::space[1];
+        dl->text(x, kMetersY, Align::Left, TextStyleId::Label, p.muted, label);
+    x += ctx.measure(TextStyleId::Label, label) + tk::space[1];
     const float top = kMetersY - kBarH * 0.5f;
     if (dl != nullptr)
     {
@@ -53,12 +53,12 @@ float systemMeter(DrawList* dl, const SystemView& s, float x, const UiContext& c
     char text[32];
     std::snprintf(text, sizeof text, "%.0f FPS", static_cast<double>(s.fps));
     if (dl != nullptr)
-        dl->text(x, kMetersY, Align::Left, TextStyleId::Caption, s.fps > 0 && s.fps < 55 ? p.warn : p.muted, text);
-    x += ctx.measure(TextStyleId::Caption, "00 FPS") + tk::space[2];
+        dl->text(x, kMetersY, Align::Left, TextStyleId::Label, s.fps > 0 && s.fps < 55 ? p.warn : p.muted, text);
+    x += ctx.measure(TextStyleId::Label, "00 FPS") + tk::space[2];
     std::snprintf(text, sizeof text, "XRUN %llu", static_cast<unsigned long long>(s.xruns));
     if (dl != nullptr)
-        dl->text(x, kMetersY, Align::Left, TextStyleId::Caption, s.xrunLately ? p.warn : p.muted, text);
-    return x + ctx.measure(TextStyleId::Caption, text);
+        dl->text(x, kMetersY, Align::Left, TextStyleId::Label, s.xrunLately ? p.warn : p.muted, text);
+    return x + ctx.measure(TextStyleId::Label, text);
 }
 
 // Rephrase's own place on the link, right-aligned on `right`.
@@ -93,7 +93,7 @@ void linkStatus(DrawList& dl, const LinkView& link, float right, const UiContext
         break;
     }
     const bool warn = link.phase == Phase::NoNetwork || link.phase == Phase::NoNumber || link.phase == Phase::NoCable;
-    dl.text(right, kLinkY, Align::Right, TextStyleId::Caption, warn ? p.warn : p.muted, text);
+    dl.text(right, kLinkY, Align::Right, TextStyleId::Label, warn ? p.warn : p.muted, text);
 }
 } // namespace
 
@@ -107,7 +107,7 @@ void statusHeader(DrawList& dl, const home::HomeView& view, std::string_view tit
     const float versionX = left + ctx.measure(TextStyleId::Title, title) + tk::space[4];
     dl.text(versionX, kTitleY, Align::Left, TextStyleId::ValueS, p.accent, version);
     dl.text(versionX + ctx.measure(TextStyleId::ValueS, version) + tk::space[4], kTitleY, Align::Left,
-            TextStyleId::Caption, p.muted, view.status);
+            TextStyleId::Label, p.muted, view.status);
     linkStatus(dl, view.link, right, ctx);
     const float meterW = systemMeter(nullptr, view.system, 0, ctx);
     (void)systemMeter(&dl, view.system, right - meterW, ctx);

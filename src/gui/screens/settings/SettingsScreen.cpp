@@ -30,20 +30,16 @@ void SettingsScreen::build(DrawList& dl, const SettingsView& view, const home::H
             dl.fill(box, p.unlit);
             dl.stroke(box, p.accent, static_cast<float>(tk::borderFocus));
         }
-        dl.text(kRowsLeft + 12, y + 15, Align::Left, TextStyleId::BodyStrong, focus ? p.text : p.muted, r.label);
-        dl.text(kRowsLeft + 12, y + 33, Align::Left, TextStyleId::Caption, p.muted, r.description);
-        // The value centred on the row's height, with its note under it when it has one
-        const float middle = y + kRowH * 0.5f, valueY = r.atStart ? middle - 8 : middle;
+        // The name at the left and the value at the right, large enough to read from a step back
+        const float middle = y + kRowH * 0.5f;
+        dl.text(kRowsLeft + 12, middle, Align::Left, TextStyleId::Heading, focus ? p.text : p.muted, r.label);
         if (focus && view.editing) // being changed: the value lit, between marks
         {
-            dl.fill({kRowsRight - 250, valueY - 11, 244, 22}, p.accent);
-            dl.text(kRowsRight - 12, valueY, Align::Right, TextStyleId::BodyStrong, p.bg, "< " + r.value + " >");
+            dl.fill({kRowsRight - 320, middle - 15, 314, 30}, p.accent);
+            dl.text(kRowsRight - 12, middle, Align::Right, TextStyleId::Value, p.bg, "< " + r.value + " >");
         }
         else
-            dl.text(kRowsRight - 12, valueY, Align::Right, TextStyleId::BodyStrong, focus ? p.accent : p.text, r.value);
-        if (r.atStart)
-            dl.text(kRowsRight - 12, middle + 10, Align::Right, TextStyleId::Caption, r.changed ? p.warn : p.muted,
-                    r.changed ? "AT THE NEXT START" : "TAKEN AT START");
+            dl.text(kRowsRight - 12, middle, Align::Right, TextStyleId::Value, focus ? p.accent : p.text, r.value);
     }
     // Where the list stands, when it is longer than the screen
     if (count > kVisibleRows)
@@ -55,11 +51,20 @@ void SettingsScreen::build(DrawList& dl, const SettingsView& view, const home::H
         dl.fill({kRowsRight + 6, y0, 3, h}, p.unlit);
         dl.fill({kRowsRight + 6, thumbY, 3, thumbH}, p.muted);
     }
+    // What the row in focus does, and when a change to it is taken
+    if (view.focus >= 0 && view.focus < count)
+    {
+        const auto& r = view.rows[static_cast<std::size_t>(view.focus)];
+        dl.text(kRowsLeft + 12, kDetailY, Align::Left, TextStyleId::Body, p.text, r.description);
+        if (r.atStart)
+            dl.text(kRowsLeft + 12, kDetailY + 20, Align::Left, TextStyleId::Label, r.changed ? p.warn : p.muted,
+                    r.changed ? "CHANGED, TAKEN AT THE NEXT START" : "TAKEN AT START");
+    }
     dl.fill({kRowsLeft, 438, kRowsRight - kRowsLeft, static_cast<float>(tk::borderHairline)}, p.line);
-    dl.text(400, 451, Align::Centre, TextStyleId::Caption, p.muted,
+    dl.text(400, 451, Align::Centre, TextStyleId::Label, p.muted,
             view.editing ? "TURN: CHANGE    PUSH: KEEP    BACK: CANCEL"
                          : "TURN: CHOOSE    PUSH: CHANGE    HOME OR BACK: LEAVE");
-    dl.text(400, 468, Align::Centre, TextStyleId::Caption, view.note.empty() ? p.muted : p.warn,
+    dl.text(400, 468, Align::Centre, TextStyleId::Label, view.note.empty() ? p.muted : p.warn,
             view.note.empty() ? "KEPT IN " + view.file : view.note);
 }
 } // namespace gui::settings

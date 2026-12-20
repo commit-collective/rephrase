@@ -171,7 +171,8 @@ since it started following them, not the bar of the master's track. The beat is 
 bar.
 
 In A and C, four deck tiles sit under it: the deck's number, its tempo, **M** for the tempo master or SYNC, and
-four thin segments for the beat in the bar. They light while the deck plays, in green while it is on air.
+four thin segments for the beat in the bar. They light while the deck plays, red on the first beat
+and white on the others, or green while the deck is on air.
 The deck the input follows is framed in red. The fifth tile is Rephrase's own number on Pro DJ Link, or
 why it has none. B shows the players in lanes instead, and Rephrase's own tile beside them.
 

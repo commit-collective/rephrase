@@ -132,7 +132,8 @@ void tileFrame(DrawList& dl, const tk::Palette& p, float x, bool input)
 }
 
 // A deck: its number (orange while it is the tempo master), its tempo, M for the master or SYNC, and the beat in the
-// bar as four thin segments along the bottom, lit while it plays and green while it is on air. A red frame marks the
+// bar as four thin segments along the bottom, lit while it plays: red on the first beat, then white, or green while
+// it is on air. A red frame marks the
 // deck the input follows, in any INPUT mode.
 void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const LinkView::Deck& d, bool input)
 {
@@ -167,7 +168,7 @@ void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const Lin
     for (int b = 1; b <= 4; ++b)
     {
         const bool lit = d.playing && d.barBeat == b;
-        const std::uint32_t colour = ! lit ? p.unlit : d.onAir ? p.on : b == 1 ? p.text : p.muted;
+        const std::uint32_t colour = ! lit ? p.unlit : b == 1 ? p.danger : d.onAir ? p.on : p.text;
         dl.fill({x + kTilePad + static_cast<float>(b - 1) * (w + kGap), y, w, kH}, colour);
     }
 }
@@ -904,7 +905,7 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         dl.stroke(cell, k.frame, k.frameWidth);
         const bool again = c.state == S::Playing && c.next != S::Empty; // a new take of it records
         // The top line, the name over the waveform's centre line, then half the waveform under it
-        constexpr float kTopY = 11, kNameY = 28, kLineY = 37, kWaveBottom = 10; // over the progress strip
+        constexpr float kTopY = 10, kNameY = 25, kLineY = 33, kWaveBottom = 10; // over the progress strip
         if (c.state == S::Playing)
         {
             const RectF band{cell.x + 4, cell.y + kLineY, cell.w - 8, cell.h - kLineY - kWaveBottom};

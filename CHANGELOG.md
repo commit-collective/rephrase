@@ -9,32 +9,33 @@ master.
 
 ### Link
 
-- Follows the decks on Pro DJ Link, the master or a chosen player, with their tempo, beats and loops
-- Sets up the LINK port itself, with DHCP or a link-local address
+- Follows the decks on Pro DJ Link, the master or a chosen player, with their tempo, beats and loops.
+- Sets up the LINK port itself, with DHCP or a link-local address.
 
 ### Takes
 
-- 16 pads, each a take of LINE IN cut on the input deck's beats, live or retro with SHIFT
-- A pad says why for a moment when a take cannot be made
+- 16 pads, each a take of LINE IN cut on the input deck's beats, live or retro with SHIFT.
+- A pad says why for a moment when a take cannot be made.
 - New takes loop in the headphones. Performing, a pad starts a take from its top or stops it, on the master's next bar,
-  or at once when the master stops giving beats
-- In SAMPLING, a pad with a take records it again, the old take playing until the new one is whole
-- A PHONES page on MUTE puts takes in the headphones or takes them out, in phase
-- The touch strip blends the headphones between the cue and MAIN, on the PHONES page or with SHIFT. It starts in the middle on every run
-- STOP stops the takes on the next bar, or at once when pressed twice. PLAY pauses, or starts them again after STOP
-- Takes play at the master's tempo and stay on its bars, or at half or double with TEMPO MATCH
-- LEVEL, PITCH, FILTER, START, LENGTH and POSITION knobs for each take
-- SHIFT turns a knob in fine steps where it has them, and a tap on a knob's name puts it back
+  or at once when the master stops giving beats.
+- In SAMPLING, a pad with a take records it again, the old take playing until the new one is whole.
+- A PHONES page on MUTE puts takes in the headphones or takes them out, in phase.
+- The touch strip blends the headphones between the cue and MAIN, on the PHONES page or with SHIFT. It starts in the
+  middle on every run.
+- STOP stops the takes on the next bar, or at once when pressed twice. PLAY pauses, or starts them again after STOP.
+- Takes play at the master's tempo and stay on its bars, or at half or double with TEMPO MATCH.
+- LEVEL, PITCH, FILTER, START, LENGTH and POSITION knobs for each take.
+- SHIFT turns a knob in fine steps where it has them, and a tap on a knob's name puts it back.
 
 ### Screen
 
-- SAMPLING and performing modes, each with its own view: A the timeline, B the deck lanes, C large pads, on BAR 1 to 3
-- Large text readable from a step back, with the bar, the master's tempo and the PHONES blend in the header
-- The selected take's name scrolls when it is too long
-- A shows up to eight take rows, giving them first to the selected take, recordings and the takes you hear
-- The system figures, the network address and the version are on the Settings page
-- One look for each state of a pad, the same on the screen and on the panel
-- The browse knob moves a cursor over the decks and the takes, and SHIFT + browse zooms the timeline
-- In SAMPLING, the input's lane shades what a retro take would take and marks where the input changed deck
-- Meters for the input and the output, with an input monitor in the headphones
-- Hold HOME to open the settings. Changes are saved to the USB stick
+- SAMPLING and performing modes, each with its own view: A the timeline, B the deck lanes, C large pads, on BAR 1 to 3.
+- Large text readable from a step back, with the bar, the master's tempo and the PHONES blend in the header.
+- The selected take's name scrolls when it is too long.
+- A shows up to eight take rows, giving them first to the selected take, recordings and the takes you hear.
+- The system figures, the network address and the version are on the Settings page.
+- One look for each state of a pad, the same on the screen and on the panel.
+- The browse knob moves a cursor over the decks and the takes, and SHIFT + browse zooms the timeline.
+- In SAMPLING, the input's lane shades what a retro take would take and marks where the input changed deck.
+- Meters for the input and the output, with an input monitor in the headphones.
+- Hold HOME to open the settings. Changes are saved to the USB stick.

@@ -35,7 +35,7 @@ void SettingsScreen::build(DrawList& dl, const SettingsView& view, const home::H
         dl.text(kRowsLeft + 12, middle, Align::Left, TextStyleId::Heading, focus ? p.text : p.muted, r.label);
         if (focus && view.editing) // being changed: the value lit, between marks
         {
-            dl.fill({kRowsRight - 320, middle - 13, 314, 26}, p.accent);
+            dl.fill({kRowsRight - 320, middle - 12, 314, 24}, p.accent);
             dl.text(kRowsRight - 12, middle, Align::Right, TextStyleId::Value, p.bg, "< " + r.value + " >");
         }
         else

@@ -24,6 +24,6 @@ struct SettingsView
 };
 
 // The rows: under the header, kVisibleRows of them, then what the row in focus does, then the help line.
-inline constexpr float kRowsTop = 60, kRowH = 36, kRowsLeft = 40, kRowsRight = 760, kDetailY = 404;
-inline constexpr int kVisibleRows = 9;
+inline constexpr float kRowsTop = 60, kRowH = 32, kRowsLeft = 40, kRowsRight = 760, kDetailY = 404;
+inline constexpr int kVisibleRows = 10;
 } // namespace gui::settings

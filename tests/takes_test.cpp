@@ -62,6 +62,10 @@ void ring()
     r.write(nullptr, nullptr, 5); // no input: silence
     r.read(210, 5, out.data());
     CHECK(out[0] == 0.0f && out[9] == 0.0f);
+    r.forget(); // another source from here: nothing before it is held
+    CHECK(r.oldest() == 215 && ! r.holds(214, 215));
+    r.write(nullptr, nullptr, 5);
+    CHECK(r.holds(215, 220));
 }
 
 void grid()

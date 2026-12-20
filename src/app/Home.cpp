@@ -23,6 +23,12 @@ float toDb(float linear) noexcept
 constexpr std::uint32_t kCue = 0x00C8E0;                  // the pads' cyan: in the headphones
 constexpr std::uint32_t kOverviewFramesPerTurn = 1 << 16; // about 1.5 s of a take, a few ms on the unit
 
+// A pad's take that another pad records from, refused to be deleted or taken again. It is named as INPUT names it.
+std::string heldText(int slot)
+{
+    return "RECORDING FROM TAKE " + std::to_string(slot + 1);
+}
+
 const char* eventName(engine::TakeEvent::Kind k) noexcept
 {
     using K = engine::TakeEvent::Kind;
@@ -241,11 +247,18 @@ void Home::pad(int slot, double nowMs)
     if (slot < 0 || slot >= engine::kTakes)
         return;
     view_.takes.selected = slot;
+    if (slot == recSlot_)
+        recSlot_ = -1; // the pad acts on its take now: REC arms the next empty pad
     using C = engine::TakeCommand::Kind;
     const auto& take = engine_.takes().takes[static_cast<std::size_t>(slot)];
     engine::TakeCommand c;
     c.slot = slot;
     const PadAct act = padAct(take, view_.sampling, shift_, phonesPage_);
+    if ((act == PadAct::HoldToDelete || act == PadAct::Again) && recordedFrom(slot))
+    {
+        notify(heldText(slot));
+        return;
+    }
     switch (act)
     {
     case PadAct::Nothing:
@@ -264,7 +277,12 @@ void Home::pad(int slot, double nowMs)
     case PadAct::CancelAgain:
         c.kind = C::Cancel;
         break;
-    case PadAct::Again: // the take plays on until the new one is whole
+    case PadAct::Again:    // the take plays on until the new one is whole
+        if (! sourceSent_) // the engine would cut it from the old source
+        {
+            notify("TOO MANY PRESSES AT ONCE");
+            return;
+        }
         c.buffer = takeFrames(slot, take);
         if (c.buffer == nullptr)
             return;
@@ -293,6 +311,11 @@ bool Home::record(int slot, bool retro)
     if (retro && gui::home::internalInput(picked_))
     {
         notify("RETRO TAKES ARE FROM LINE IN");
+        return false;
+    }
+    if (! sourceSent_) // the engine would cut it from the old source
+    {
+        notify("TOO MANY PRESSES AT ONCE");
         return false;
     }
     const auto& take = engine_.takes().takes[static_cast<std::size_t>(slot)];
@@ -451,6 +474,7 @@ void Home::fillEncoders()
         auto& view = e[static_cast<std::size_t>(knob - 1)];
         view = encoderView(id, value, ctx, start);
         view.internal = id == ParamId::Input && gui::home::internalInput(value); // MAIN or a take: violet
+        view.held = view.internal && recording();                                // darker while it cannot move
     }
     // The last pad pressed, when it holds a named take, where no knob is
     if (t.selected >= 0 && ! t.cells[static_cast<std::size_t>(t.selected)].name.empty())
@@ -518,6 +542,35 @@ void Home::sendSource()
     sourceSent_ = engine_.send(c); // the queue holds 64: full only if the audio stopped. frame() sends it again
 }
 
+// A take armed or recording, or a new one of a playing pad. While one is, INPUT does not move into or out of Rephrase:
+// the take would be cut from two sources.
+bool Home::recording() const noexcept
+{
+    using S = engine::TakeState;
+    for (const auto& t : engine_.takes().takes)
+        if (t.state == S::Armed || t.state == S::Recording || t.next == S::Armed || t.next == S::Recording)
+            return true;
+    return false;
+}
+
+// The take INPUT is on while another pad records from it: it stays as it is, neither deleted nor taken again, until
+// that take is whole. Taken again over itself, it plays on until the new one is whole.
+bool Home::recordedFrom(int slot) const noexcept
+{
+    using S = engine::TakeState;
+    if (picked_ - gui::home::kInputTake != slot)
+        return false;
+    const auto& takes = engine_.takes().takes;
+    for (std::size_t i = 0; i < takes.size(); ++i)
+    {
+        const auto& t = takes[i];
+        if (static_cast<int>(i) != slot &&
+            (t.state == S::Armed || t.state == S::Recording || t.next == S::Armed || t.next == S::Recording))
+            return true;
+    }
+    return false;
+}
+
 // MASTER, then the players on the link by number. A picked player that left stays in the list until another is picked.
 BrowseCursor::Takes Home::takesHeld() const noexcept
 {
@@ -541,6 +594,11 @@ void Home::setInput(int number)
     using gui::home::kInputMain, gui::home::kInputTake, gui::home::internalInput;
     if (number == picked_)
         return;
+    if (recording() && (internalInput(number) || internalInput(picked_)))
+    {
+        notify("INPUT IS HELD WHILE A TAKE RECORDS");
+        return;
+    }
     picked_ = number;
     if (number == 0)
     {
@@ -1150,6 +1208,11 @@ void Home::frame(double nowMs)
         sendSource();
     for (int i; (i = holds_.due(nowMs)) >= 0;)
     {
+        if (recordedFrom(i)) // a take started recording from it while the pad was held
+        {
+            notify(heldText(i));
+            continue;
+        }
         engine::TakeCommand c;
         c.kind = engine::TakeCommand::Kind::Clear;
         c.slot = i;
@@ -1198,7 +1261,7 @@ void Home::frame(double nowMs)
     in.transport = view_.transport;
     in.cuts = cuts_;
     const auto& snap = engine_.takes();
-    if (view_.sampling && snap.retroWhy < 0)
+    if (view_.sampling && snap.retroWhy < 0 && ! gui::home::internalInput(picked_)) // retro takes are from LINE IN
         in.retro = {nowMs - static_cast<double>(snap.retroFromAgoMs), nowMs - static_cast<double>(snap.retroToAgoMs)};
     in.switches = switches_;
     fillTimeline(view_.timeline, in);

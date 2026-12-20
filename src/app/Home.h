@@ -148,6 +148,8 @@ private:
     void selectInput(int steps);
     void setInput(int number);
     void sendSource();
+    bool recording() const noexcept;            // a take is armed or recording, a new one of a pad included
+    bool recordedFrom(int slot) const noexcept; // the take INPUT is on while another pad records from it
     void readLink(double nowMs);
     void pad(int slot, double nowMs);
     void rec();

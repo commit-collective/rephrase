@@ -464,9 +464,12 @@ void resampledOnTheBeat()
         level.slot = 0;
         level.controls.level10 = -60;
         CHECK(rig.engine.send(level));
-        source(rig, engine::kSourceTake + 0);         // the first take, heard nowhere
+        send(rig, K::Phones, 0);                      // out of the headphones: the first take is heard nowhere
+        source(rig, engine::kSourceTake + 0);         // and recorded from
         send(rig, K::Arm, 1, &second, capacity(rig)); // beats 12 to 16 of its sound
         rig.runUntil(17.5 * kFpb);
+        CHECK(loudest(rig.phonesL, 11 * kFpb, 16 * kFpb) == 0.0f);
+        CHECK(loudest(rig.mainL, 11 * kFpb, 16 * kFpb) == 0.0f);
         CHECK(rig.engine.takes().takes[1].state == engine::TakeState::Playing);
         send(rig, K::Main, 1); // on MAIN from beat 20
         rig.runUntil(28 * kFpb);

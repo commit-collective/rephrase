@@ -276,9 +276,10 @@ void encoders(DrawList& dl, const HomeView& view, const UiContext& ctx)
                 fitted(ctx, TextStyleId::Label, e.name, width));
         const std::string value = fitted(ctx, TextStyleId::Heading, e.value, width);
         dl.text(x - steadyWidth(ctx, TextStyleId::Heading, value) / 2, kEncValueY, Align::Left, TextStyleId::Heading,
-                e.internal ? p.accent
-                : e.dim    ? p.muted
-                           : p.text,
+                e.held       ? withAlpha(p.accent, 0.45f)
+                : e.internal ? p.accent
+                : e.dim      ? p.muted
+                             : p.text,
                 value);
     }
 }

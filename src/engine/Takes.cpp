@@ -158,14 +158,17 @@ void TakeBank::setGrid(const Grid& g) noexcept
     if (g.track != 0)
         lastTrack_ = g.track;
     if (g.deck != grid_.deck || otherTrack)
-    {
-        playingSince_ = std::max(playingSince_, static_cast<double>(now_));
-        audioSince_ = static_cast<std::int64_t>(now_); // OFFSET cannot reach back past it
-    }
+        lineInChanged();
     inputGrid_ = g;
     grid_ = g;
     if (! settings_.learnLength) // set by hand: the deck's loop sets nothing
         grid_.loopBeats = grid_.loopFirst = 0;
+}
+
+void TakeBank::lineInChanged() noexcept
+{
+    playingSince_ = std::max(playingSince_, static_cast<double>(now_));
+    audioSince_ = static_cast<std::int64_t>(now_); // OFFSET cannot reach back past it
 }
 
 void TakeBank::setSettings(const TakeSettings& s) noexcept
@@ -732,7 +735,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
         bool launched = false;
         if (launch && f >= launchAt)
         {
-            if (t.phones > 0 || t.main > 0) // heard: a short crossfade into the top
+            if (t.phones > 0 || t.main > 0 || tapped) // heard or recorded from: a short crossfade into the top
             {
                 t.freshMain = t.main == 0;
                 t.clock = c;
@@ -856,7 +859,12 @@ void TakeBank::advance(Take& t, int slot, const CaptureRing& ring, std::uint64_t
 {
     if (t.state == TakeState::Armed && grid_.valid)
     {
-        if (const auto b = nextStart(grid_, searchFrom(t), settings_.gridBeats))
+        auto b = nextStart(grid_, searchFrom(t), settings_.gridBeats);
+        // Cut from inside Rephrase: a cut reaching back before its source was picked waits for the next boundary
+        if (b && t.internal &&
+            std::llround(b->frame) + settings_.offsetFrames < static_cast<std::int64_t>(source(t, ring).oldest()))
+            b = nextStart(grid_, b->frame + 1, settings_.gridBeats);
+        if (b)
         {
             // The deck's own packet for that beat came, or it is overdue: a lost packet does not hold the take.
             const bool heard = grid_.anchor.frame >= b->frame - grid_.framesPerBeat * 0.25;

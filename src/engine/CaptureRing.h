@@ -25,6 +25,9 @@ public:
         start_ = written_ = first;
     }
 
+    // What it holds from now on is all there is: the frames before were another source's.
+    void forget() noexcept { start_ = written_; }
+
     std::size_t capacity() const noexcept { return capacity_; }
     std::uint64_t written() const noexcept { return written_; } // the number of the next frame to come
     std::uint64_t oldest() const noexcept { return std::max(start_, written_ > capacity_ ? written_ - capacity_ : 0); }

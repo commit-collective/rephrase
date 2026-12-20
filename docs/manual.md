@@ -109,6 +109,10 @@ These choices show in violet, on the knob, in the header and above the waveform.
 tempo master's beats, with the same LENGTH, GRID and OFFSET. Retro takes stay on LINE IN. SHIFT and an empty
 pad says so while INPUT is MAIN or a take.
 
+While a take waits or records, INPUT can't move to or from MAIN or a take. Its violet goes darker until the
+take is complete. The take INPUT records from can't be deleted or recorded again while another pad records
+from it. Recording a take over itself still works, since the old take plays on until the new one is complete.
+
 **To delete a take**, hold SHIFT and its occupied pad for one second. Release early to cancel.
 Check the pad first. SHIFT on an occupied pad means delete, even on the PHONES page.
 

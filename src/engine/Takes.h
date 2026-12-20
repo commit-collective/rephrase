@@ -146,6 +146,8 @@ public:
     const TakeSettings& settings() const noexcept { return settings_; }
     // The input deck's beats: where takes are cut.
     void setGrid(const Grid& g) noexcept;
+    // LINE IN may carry another deck from now: what it held before is no longer the deck's or track's that play.
+    void lineInChanged() noexcept;
     // The master's beats: where takes play. A new anchor on the first beat of a bar brings them back in line.
     void setMasterGrid(const Grid& g) noexcept;
     // Beats until the first take waiting to start starts, -1 when none waits.

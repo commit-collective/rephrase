@@ -9,7 +9,8 @@ pitch and filter.
 
 ### Takes
 
-- INPUT goes past deck 4 to MAIN and TAKE 1 to 16, drawn in violet, cut on the master's beats.
+- INPUT goes past deck 4 to MAIN and TAKE 1 to 16, drawn in violet, cut on the master's beats. It holds while a take
+  records, and the take recorded from stays as it is until the new one is complete.
 - A take recorded from another keeps its LEVEL, PITCH and FILTER.
 - REC arms the first empty pad. Pressed again, it cancels that take.
 

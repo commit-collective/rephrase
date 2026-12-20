@@ -82,8 +82,15 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         (void)bank_.arm(c.slot, c.buffer, c.capacity, now, source_ != kSourceLineIn);
         break;
     case K::Source:
-        source_ = std::clamp(c.source, kSourceLineIn, kSourceTake + kTakes - 1);
+    {
+        const int source = std::clamp(c.source, kSourceLineIn, kSourceTake + kTakes - 1);
+        if (source != source_)
+            internal_.forget(); // what the ring held was the old source's
+        if (source == kSourceLineIn && source_ != kSourceLineIn)
+            bank_.lineInChanged(); // LINE IN may have changed decks meanwhile
+        source_ = source;
         break;
+    }
     case K::Retro:
         (void)bank_.retro(c.slot, c.buffer, c.capacity, ring_);
         break;

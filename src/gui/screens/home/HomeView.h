@@ -297,6 +297,7 @@ struct EncoderView
     std::string name, value;
     bool dim = false;      // a value at its default
     bool internal = false; // INPUT inside Rephrase: drawn in its accent
+    bool held = false;     // it cannot move while a take records: drawn darker
 };
 
 // The system meter in the header, read once a second.

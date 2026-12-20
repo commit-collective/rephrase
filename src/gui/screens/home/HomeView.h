@@ -14,6 +14,23 @@ namespace gui::home
 {
 inline constexpr float kSilentDb = -120.0f; // below the meter's range
 
+// INPUT, what takes are cut from: 0 MASTER, a player's number for LINE IN as that deck plays, or past every player's
+// number, something Rephrase plays itself: its MAIN, or one take's sound (kInputTake + the take's slot).
+inline constexpr int kInputMain = 100, kInputTake = 101;
+inline bool internalInput(int input) noexcept
+{
+    return input >= kInputMain;
+}
+// MASTER, DECK n, MAIN or TAKE n, as the strip and the header show it
+inline std::string inputText(int input)
+{
+    if (input == 0)
+        return "MASTER";
+    if (input == kInputMain)
+        return "MAIN";
+    return (input > kInputMain ? "TAKE " + std::to_string(input - kInputTake + 1) : "DECK " + std::to_string(input));
+}
+
 struct Level
 {
     float db = kSilentDb;     // the meter's level (instant attack, token release)
@@ -74,7 +91,8 @@ struct LinkView
     int devices = 0; // other devices: mixers, computers
 
     bool autoPick = true; // follows the tempo master
-    int followed = 0;     // the player it follows, 0 for none
+    int followed = 0;     // the player it follows, 0 for none. The master while the input is internal
+    int internal = 0;     // kInputMain or kInputTake + a slot when the input is inside Rephrase, else 0
 
     // The followed player.
     std::array<char, 21> model{};
@@ -277,7 +295,8 @@ struct TimelineView
 struct EncoderView
 {
     std::string name, value;
-    bool dim = false; // a value at its default
+    bool dim = false;      // a value at its default
+    bool internal = false; // INPUT inside Rephrase: drawn in its accent
 };
 
 // The system meter in the header, read once a second.

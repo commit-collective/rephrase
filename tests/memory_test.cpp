@@ -29,9 +29,9 @@ std::size_t allocations = 0;
 std::size_t ceiling = 0; // 0: none
 
 constexpr double kMiB = 1024.0 * 1024.0;
-// The most the takes may need at 48 kHz: the engine's ring and two buffers a pad. A guard against growth, not the
+// The most the takes may need at 48 kHz: the engine's two rings and two buffers a pad. A guard against growth, not the
 // unit's limit.
-constexpr double kBudgetMiB = 340.0;
+constexpr double kBudgetMiB = 352.0;
 } // namespace
 
 // Kept out of line, as in a library, so the compiler does not pair malloc with delete

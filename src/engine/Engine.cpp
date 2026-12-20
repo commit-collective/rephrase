@@ -56,6 +56,11 @@ void Engine::prepare(const hal::AudioFormat& format)
     ringStorage_.assign(2 * frames, 0.0f);
     base::os::prefault(ringStorage_.data(), ringStorage_.size() * sizeof(float));
     ring_.attach(ringStorage_.data(), frames);
+    internalStorage_.assign(2 * frames, 0.0f);
+    base::os::prefault(internalStorage_.data(), internalStorage_.size() * sizeof(float));
+    internal_.attach(internalStorage_.data(), frames, static_cast<std::uint64_t>(roundTrip_));
+    bank_.attachInternal(&internal_);
+    source_ = kSourceLineIn;
     settings_.rate = sampleRate_;
     settings_.roundTripFrames = roundTrip_;
     settings_.graceFrames = static_cast<int>(kGraceMs * sampleRate_ / 1000.0);
@@ -74,7 +79,10 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
     switch (c.kind)
     {
     case K::Arm:
-        (void)bank_.arm(c.slot, c.buffer, c.capacity, now);
+        (void)bank_.arm(c.slot, c.buffer, c.capacity, now, source_ != kSourceLineIn);
+        break;
+    case K::Source:
+        source_ = std::clamp(c.source, kSourceLineIn, kSourceTake + kTakes - 1);
         break;
     case K::Retro:
         (void)bank_.retro(c.slot, c.buffer, c.capacity, ring_);
@@ -213,8 +221,22 @@ void Engine::process(const hal::AudioIO& io) noexcept
         std::fill(mainR_.begin(), mainR_.begin() + n, 0.0f);
         std::fill(mainHeldL_.begin(), mainHeldL_.begin() + n, 0.0f);
         std::fill(mainHeldR_.begin(), mainHeldR_.begin() + n, 0.0f);
+        const bool tap = source_ >= kSourceTake;
+        if (tap)
+        {
+            std::fill(tapL_.begin(), tapL_.begin() + n, 0.0f);
+            std::fill(tapR_.begin(), tapR_.begin() + n, 0.0f);
+        }
         bank_.process(ring_, first + static_cast<std::uint64_t>(done), n, mainL_.data(), mainR_.data(), phonesL_.data(),
-                      phonesR_.data());
+                      phonesR_.data(), source_ - kSourceTake, tap ? tapL_.data() : nullptr,
+                      tap ? tapR_.data() : nullptr);
+        // The internal source, kept for the takes cut from it. Silence while the source is LINE IN.
+        if (tap)
+            internal_.write(tapL_.data(), tapR_.data(), static_cast<std::size_t>(n));
+        else if (source_ == kSourceMain)
+            internal_.write(mainL_.data(), mainR_.data(), static_cast<std::size_t>(n));
+        else
+            internal_.write(nullptr, nullptr, static_cast<std::size_t>(n));
         for (int i = 0; i < n; ++i) // MAIN: the takes are all that Rephrase puts there
         {
             if (out[0] != nullptr)

@@ -243,7 +243,8 @@ void decks(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& link = view.link;
     for (int n = 1; n <= 4; ++n)
-        deckTile(dl, ctx, tileX(n - 1), n, link.decks[static_cast<std::size_t>(n - 1)], link.followed == n);
+        deckTile(dl, ctx, tileX(n - 1), n, link.decks[static_cast<std::size_t>(n - 1)],
+                 link.followed == n && link.internal == 0);
     ownTile(dl, view, ctx, tileX(4));
     if (view.browseDeck >= 1 && view.browseDeck <= 4)
         browseMark(dl, {tileX(view.browseDeck - 1), kTileTop, kTileW, kTileH}, ctx.palette);
@@ -266,7 +267,10 @@ void encoders(DrawList& dl, const HomeView& view, const UiContext& ctx)
         const float width = std::min(kKnobPitch - tk::space[3], 2 * edge);
         dl.text(x, kEncNameY, Align::Centre, TextStyleId::Label, p.muted,
                 fitted(ctx, TextStyleId::Label, e.name, width));
-        dl.text(x, kEncValueY, Align::Centre, TextStyleId::Heading, e.dim ? p.muted : p.text,
+        dl.text(x, kEncValueY, Align::Centre, TextStyleId::Heading,
+                e.internal ? p.accent
+                : e.dim    ? p.muted
+                           : p.text,
                 fitted(ctx, TextStyleId::Heading, e.value, width));
     }
 }
@@ -429,7 +433,8 @@ std::string fitted(const UiContext& ctx, TextStyleId style, const std::string& t
     return fits == 0 ? std::string(more) : text.substr(0, cuts[fits]).append(more);
 }
 
-// The input deck and its track, as the drive it is on names it, centred on `y`. The note for the DJ at the right.
+// The input deck and its track, as the drive it is on names it, or the input inside Rephrase, centred on `y`. The
+// note for the DJ at the right.
 void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y, float right = kRight)
 {
     using T = LinkView::Title;
@@ -439,6 +444,11 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y,
     {
         dl.text(right, y, Align::Right, TextStyleId::Caption, p.warn, view.note);
         right -= ctx.measure(TextStyleId::Caption, view.note) + tk::space[5];
+    }
+    if (link.internal != 0) // cut from Rephrase itself: no deck, no track
+    {
+        dl.text(kLeft, y, Align::Left, TextStyleId::Caption, p.accent, inputText(link.internal));
+        return;
     }
     char text[64];
     if (link.followed == 0)
@@ -1084,7 +1094,9 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
             TextStyleId::Caption, p.muted, "BPM");
 
     dl.text(kInputX, kLabelY, Align::Left, TextStyleId::Label, p.muted, "INPUT");
-    if (view.link.followed != 0)
+    if (view.link.internal != 0)
+        dl.text(kInputX, kValueY, Align::Left, TextStyleId::Heading, p.accent, inputText(view.link.internal));
+    else if (view.link.followed != 0)
     {
         std::snprintf(text, sizeof text, "DECK %d", view.link.followed);
         dl.text(kInputX, kValueY, Align::Left, TextStyleId::Heading, p.danger, text);

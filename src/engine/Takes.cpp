@@ -248,7 +248,7 @@ bool TakeBank::inUse(int slot, const float* buffer) const noexcept
     return (t.state != TakeState::Empty && t.buffer == buffer) || (n.state != TakeState::Empty && n.buffer == buffer);
 }
 
-bool TakeBank::arm(int slot, float* buffer, std::uint32_t capacityFrames, std::uint64_t now) noexcept
+bool TakeBank::arm(int slot, float* buffer, std::uint32_t capacityFrames, std::uint64_t now, bool internal) noexcept
 {
     auto& old = takes_[index(slot)];
     auto& fresh = next_[index(slot)];
@@ -271,6 +271,7 @@ bool TakeBank::arm(int slot, float* buffer, std::uint32_t capacityFrames, std::u
     t->buffer = buffer;
     t->capacity = capacityFrames;
     t->armedAt = now;
+    t->internal = internal;
     return true;
 }
 
@@ -637,8 +638,12 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     // again where it plays once it is heard, as they do on a launch from silence.
     const std::int64_t end = base + frames;
     const bool silentOff = t.clearing || ! t.launched;
-    if (t.phones == 0 && t.main == 0 && (silentOff || ! t.inPhones) && (silentOff || ! t.toMain || paused_) &&
-        ! (launch && launchAt < end) && ! (stopWait && stopAt < end))
+    // Recorded from: its sound goes to the tap too, heard or not. One fading out after a new take is not.
+    const bool tapped = slot == tapSlot_ && ! t.clearing;
+    float* tapL = tapped ? tapL_ : nullptr;
+    float* tapR = tapped ? tapR_ : nullptr;
+    if (tapL == nullptr && t.phones == 0 && t.main == 0 && (silentOff || ! t.inPhones) &&
+        (silentOff || ! t.toMain || paused_) && ! (launch && launchAt < end) && ! (stopWait && stopAt < end))
     {
         t.clock = c + step * frames;
         t.oldClock = co;
@@ -683,6 +688,11 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
                     mainL[i] += l * t.main;
                 if (mainR != nullptr)
                     mainR[i] += r * t.main;
+                if (tapL != nullptr)
+                {
+                    tapL[i] += l;
+                    tapR[i] += r;
+                }
                 c += step;
                 p += step;
                 if (p >= t.loop)
@@ -818,6 +828,11 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             mainL[i] += ml * mg;
         if (mainR != nullptr)
             mainR[i] += mr * mg;
+        if (tapL != nullptr)
+        {
+            tapL[i] += l;
+            tapR[i] += r;
+        }
         c += step;
         p += step;
         if (p >= t.loop)
@@ -847,16 +862,19 @@ void TakeBank::advance(Take& t, int slot, const CaptureRing& ring, std::uint64_t
             const bool heard = grid_.anchor.frame >= b->frame - grid_.framesPerBeat * 0.25;
             const bool overdue = static_cast<double>(end) > b->frame + grid_.framesPerBeat * 0.5;
             if (heard || overdue)
-                startTake(t, slot, *b, ring);
+                startTake(t, slot, *b, source(t, ring));
         }
     }
     if (t.state == TakeState::Recording)
-        copy(t, slot, ring);
+        copy(t, slot, source(t, ring));
 }
 
 void TakeBank::process(const CaptureRing& ring, std::uint64_t first, int frames, float* mainL, float* mainR,
-                       float* phonesL, float* phonesR) noexcept
+                       float* phonesL, float* phonesR, int tapSlot, float* tapL, float* tapR) noexcept
 {
+    tapSlot_ = tapL != nullptr && tapR != nullptr ? tapSlot : -1;
+    tapL_ = tapL;
+    tapR_ = tapR;
     const std::uint64_t end = first + static_cast<std::uint64_t>(std::max(frames, 0));
     now_ = end;
     // The period's copying, shared by every job that may copy in it: each one moves on every period, so none waits

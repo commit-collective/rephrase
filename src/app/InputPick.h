@@ -2,20 +2,25 @@
 // MIDI mapping when it follows a new tempo master.
 #pragma once
 
+#include "engine/Scheduler.h"
+#include "gui/screens/home/HomeView.h"
+
 #include <algorithm>
 
 namespace app
 {
-// The deck knob 1 picks, 1 to 4, or 0 for MASTER. Below deck 1 it goes back to MASTER. From MASTER, a turn up takes
-// the deck MASTER follows (else deck 1) and a turn down stays in MASTER. From a player past 4, picked with SELECT, a
-// turn takes the deck MASTER follows.
+// What knob 1 picks: MASTER (0), decks 1 to 4, then MAIN and the takes' sounds 1 to 16 (gui::home::kInputMain).
+// Below deck 1 it goes back to MASTER. From MASTER, a turn up takes the deck MASTER follows (else deck 1) and a turn
+// down stays in MASTER. From a player past 4, picked with SELECT, a turn takes the deck MASTER follows.
 inline int knobInput(int picked, int followed, int steps) noexcept
 {
-    if (picked >= 1 && picked <= 4)
-        return picked + steps < 1 ? 0 : std::min(picked + steps, 4);
-    if (picked == 0 && steps < 0)
-        return 0;
-    return followed >= 1 && followed <= 4 ? followed : 1;
+    using gui::home::kInputMain;
+    constexpr int kDecks = 4, kLast = kDecks + 1 + engine::kTakes; // places along the knob: MASTER, decks, MAIN, takes
+    const bool internal = gui::home::internalInput(picked);
+    if ((picked < 1 || picked > kDecks) && ! internal)
+        return picked == 0 && steps < 0 ? 0 : followed >= 1 && followed <= kDecks ? followed : 1;
+    const int at = std::clamp((internal ? picked - kInputMain + kDecks + 1 : picked) + steps, 0, kLast);
+    return at <= kDecks ? at : at - kDecks - 1 + kInputMain;
 }
 
 // In MASTER, input.select fires with the master each time a deck of 1 to 4 becomes the master, and once on entering

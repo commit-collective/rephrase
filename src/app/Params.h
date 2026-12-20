@@ -24,7 +24,7 @@ enum class ParamId : std::uint8_t
 {
     None,
     // SAMPLING: the takes to come
-    Input,  // the deck LINE IN follows, 0 MASTER or 1 to 4
+    Input,  // the deck LINE IN follows, 0 MASTER or 1 to 4, or a source inside Rephrase (gui::home::kInputMain)
     Length, // beats, 0 LOOP: the deck's loop sets it
     Grid,   // beats
     Offset, // ms
@@ -53,7 +53,7 @@ enum class Stepper : std::uint8_t
 // How a value is shown on the encoder strip
 enum class Show : std::uint8_t
 {
-    Deck,      // MASTER or DECK n
+    Deck,      // MASTER, DECK n, MAIN or TAKE n
     Beats,     // beats, LOOP n when the deck's loop sets it
     Ms,        // +n MS
     Db,        // OFF, 0 DB, +n DB or +n.n DB
@@ -367,11 +367,8 @@ inline std::string showParam(ParamId id, int value, const ParamContext& c)
     char text[24];
     switch (p.show)
     {
-    case Show::Deck:
-        if (value == 0)
-            return "MASTER"; // the header marks which deck
-        std::snprintf(text, sizeof text, "DECK %d", value);
-        return text;
+    case Show::Deck: // MASTER: the header marks which deck
+        return gui::home::inputText(value);
     case Show::Beats:
         if (value != 0)
             return gui::home::beatsText(static_cast<float>(value));

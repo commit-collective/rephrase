@@ -20,7 +20,13 @@ void knob()
 {
     using app::knobInput;
     CHECK(knobInput(2, 3, 1) == 3);
-    CHECK(knobInput(4, 3, 2) == 4);  // stops at deck 4
+    using gui::home::kInputMain, gui::home::kInputTake;
+    CHECK(knobInput(4, 3, 1) == kInputMain); // past deck 4: MAIN, then the takes
+    CHECK(knobInput(4, 3, 2) == kInputTake);
+    CHECK(knobInput(kInputMain, 3, -1) == 4);
+    CHECK(knobInput(kInputTake + 2, 3, -5) == 3);
+    CHECK(knobInput(kInputTake + 14, 3, 5) == kInputTake + 15); // stops at take 16
+    CHECK(knobInput(kInputMain, 3, -30) == 0);
     CHECK(knobInput(1, 3, -1) == 0); // below deck 1: MASTER
     CHECK(knobInput(2, 3, -5) == 0);
     CHECK(knobInput(0, 3, 1) == 3);  // from MASTER: the deck it follows

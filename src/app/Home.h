@@ -8,13 +8,15 @@
 //                    plays on in the headphones straight from its end. Armed or recording: cancel it.
 //                    Cued: send it to MAIN at its next line, in its phase (at once while stopped). On air: take it
 //                    off, cued again from its top on the master's next bar. Again before then: undone
+//   REC              arm the first empty pad, in both modes. Again while it is armed or recording: cancel it
 //   SHIFT + a pad    empty, in both modes: a retro take of the beats that just played. Holding a take, held for a
 //   second: delete
 //                    it. The DJS has no delete button of its own
 //   KNOBS 1 TO 4     in SAMPLING. Performing, knobs 1 to 5 are the selected take's LEVEL, PITCH, FILTER, START and
 //                    LENGTH (engine/TakeVoice.h), SHIFT + a turn resets one
-//   KNOB 1           INPUT: MASTER, then the deck the input follows, 1 to 4. Fires input.select for the MIDI mapping,
-//                    in MASTER with each new master. A touch on a deck's tile, or its lane in layout B, does the same
+//   KNOB 1           INPUT: MASTER, then the deck the input follows, 1 to 4, then MAIN and takes 1 to 16, cut on
+//                    the master's beats. A deck fires input.select for the MIDI mapping, MASTER with each new master.
+//                    A touch on a deck's tile, or its lane in layout B, picks it too
 //   KNOB 2           LENGTH: LOOP learns it from the deck's loop, else 1, 2, 4, 8, 16 or 32 beats. Turning it sets it
 //                    by hand, over the loop. Turned down past 1 beat, it learns again
 //   KNOB 3           GRID, the boundaries: every 1, 2, 4, 8 or 16 beats
@@ -145,8 +147,11 @@ private:
     ParamContext context() const noexcept;                     // what the knobs' parameters need beyond their values
     void selectInput(int steps);
     void setInput(int number);
+    void sendSource();
     void readLink(double nowMs);
     void pad(int slot, double nowMs);
+    void rec();
+    bool record(int slot, bool retro);
     void turn(int knob, int steps);
     void sendSettings();
     void fillEncoders();
@@ -187,6 +192,8 @@ private:
     engine::ClockTempo clockTempo_; // the timeline's scale without the master
     DeleteHolds holds_;
     bool settingsSent_ = false; // whether the engine has the last take settings
+    bool sourceSent_ = true;    // whether the engine has INPUT's source
+    int recSlot_ = -1;          // the take REC armed last
     std::string takeName_;
     std::array<std::string, 16> names_{};  // each take's, given when it is whole
     std::array<TakeSource, 16> sources_{}; // each take's track and deck when its cut began

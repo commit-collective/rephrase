@@ -152,8 +152,12 @@ public:
     float startBeats() const noexcept;
 
     // Arms an empty slot, or a new take of a playing one in another buffer: the old one plays until the new one is
-    // whole. `buffer` holds 2 * capacity floats. `now` is the frame the pad was hit at.
-    bool arm(int slot, float* buffer, std::uint32_t capacityFrames, std::uint64_t now) noexcept;
+    // whole. `buffer` holds 2 * capacity floats. `now` is the frame the pad was hit at. `internal`: it is cut from
+    // the internal ring (attachInternal) rather than from LINE IN's.
+    bool arm(int slot, float* buffer, std::uint32_t capacityFrames, std::uint64_t now, bool internal = false) noexcept;
+    // Where a take armed as internal is cut from: a ring of what Rephrase plays itself, numbered as LINE IN's ring is,
+    // so the same grid cuts it. Set before the audio starts.
+    void attachInternal(const CaptureRing* ring) noexcept { internal_ = ring; }
     // Cuts an empty slot's take from what already played: the take's length of beats that ended on the deck's last
     // boundary. Refused (an event) without the deck's beats, when the ring does not hold them all, or when the deck
     // has not played them all since it last started.
@@ -183,8 +187,9 @@ public:
     bool setControls(int slot, const TakeControls& c, int countBeats = 0, std::uint32_t take = 0) noexcept;
 
     // One period: [first, first + frames). The ring already holds these frames. Adds the takes to the outputs.
+    // `tapSlot`'s take is also added to `tapL` and `tapR`, as it sounds before MAIN and PHONES, whether heard or not.
     void process(const CaptureRing& ring, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
-                 float* phonesR) noexcept;
+                 float* phonesR, int tapSlot = -1, float* tapL = nullptr, float* tapR = nullptr) noexcept;
 
     // Once at the top of each audio period, before its commands: the takes' copying budget starts again
     void startPeriod() noexcept { copyLeft_ = kCopyFramesPerPeriod; }
@@ -213,6 +218,7 @@ private:
     {
         std::uint64_t armedAt = 0;
         std::uint32_t copied = 0;
+        bool internal = false; // cut from the internal ring
     };
     // How it plays once whole. Its launches and stops wait in the scheduler.
     struct PlaybackVoice
@@ -273,6 +279,11 @@ private:
     bool current(const Take& t, int slot) const noexcept { return &t == &takes_[index(slot)]; }
     void updateTransport() noexcept; // from the takes as they stand
     void advance(Take& t, int slot, const CaptureRing& ring, std::uint64_t end) noexcept; // armed and recording
+    // The ring a take is cut from
+    const CaptureRing& source(const Take& t, const CaptureRing& lineIn) const noexcept
+    {
+        return t.internal && internal_ != nullptr ? *internal_ : lineIn;
+    }
     // A jump: the old place fades out over kJumpFrames while the new one fades in.
     static void beginJump(Take& t) noexcept;
     static void fitControls(Take& t, const TakeControls& c) noexcept; // `c` kept to the take as counted now
@@ -312,5 +323,8 @@ private:
     int copyLeft_ = kCopyFramesPerPeriod;  // what the takes may still copy this period
     int copyShare_ = kCopyFramesPerPeriod; // what each job may copy of it
     std::uint32_t lastId_ = 0;             // the last recorded take's id
+    const CaptureRing* internal_ = nullptr;
+    int tapSlot_ = -1; // this period's tapped take, -1 for none
+    float *tapL_ = nullptr, *tapR_ = nullptr;
 };
 } // namespace engine

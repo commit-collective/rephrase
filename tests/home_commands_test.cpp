@@ -3,6 +3,7 @@
 #include "app/HomeCommands.h"
 #include "app/PadPage.h"
 
+#include <array>
 #include <cstdio>
 
 namespace
@@ -45,6 +46,8 @@ void panel()
     const auto knob = app::homeCommand(ev(Control::Knob3, K::Turn, -1), s);
     CHECK(knob.kind == H::Knob && knob.knob == 3 && knob.value == -1);
     CHECK(app::homeCommand(ev(Control::Bar3, K::Press), s).value == 2);
+    CHECK(app::homeCommand(ev(Control::Rec, K::Press), s).kind == H::Rec);
+    CHECK(app::homeCommand(ev(Control::Rec, K::Release), s).kind == H::None);
     // The strip is the PHONES blend on the PHONES page or with SHIFT only
     CHECK(app::homeCommand(ev(Control::Strip, K::Value, 90), s).kind == H::None);
     s.shift = true;
@@ -82,6 +85,27 @@ void page()
     CHECK(p.slotOf(0) == 0 && p.slotOf(15) == 15 && p.slotOf(16) == -1 && p.slotOf(-1) == -1);
     CHECK(p.padOf(7) == 7 && p.padOf(16) == -1);
 }
+// REC: the first empty pad, then its cancel while it is armed or recording
+void rec()
+{
+    using S = engine::TakeState;
+    std::array<engine::TakeInfo, engine::kTakes> t{};
+    const app::PadPage p;
+    t[0].state = t[1].state = S::Playing;
+    auto r = app::recAct(t, -1, p);
+    CHECK(! r.cancel && r.slot == 2);
+    t[2].state = S::Armed;
+    r = app::recAct(t, 2, p);
+    CHECK(r.cancel && r.slot == 2);
+    t[2].state = S::Recording;
+    CHECK(app::recAct(t, 2, p).cancel);
+    t[2].state = S::Playing; // whole: the next press arms the next one
+    r = app::recAct(t, 2, p);
+    CHECK(! r.cancel && r.slot == 3);
+    for (auto& x : t)
+        x.state = S::Playing;
+    CHECK(app::recAct(t, -1, p).slot == -1);
+}
 } // namespace
 
 int main()
@@ -89,6 +113,7 @@ int main()
     panel();
     pads();
     page();
+    rec();
     if (failures == 0)
         std::printf("home commands: all passed\n");
     return failures == 0 ? 0 : 1;

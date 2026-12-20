@@ -2,6 +2,17 @@
 
 Newest first. A release is a tagged commit.
 
+## Not yet released
+
+Rephrase can now record its own sound: its MAIN output or a single take, to bounce takes into one or keep a take's
+pitch and filter.
+
+### Takes
+
+- INPUT goes past deck 4 to MAIN and TAKE 1 to 16, drawn in violet, cut on the master's beats.
+- A take recorded from another keeps its LEVEL, PITCH and FILTER.
+- REC arms the first empty pad. Pressed again, it cancels that take.
+
 ## v0.1.0
 
 This first preview of Rephrase lets you sample a deck on LINE IN and play the takes back in time with the tempo

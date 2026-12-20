@@ -4,10 +4,12 @@
 #pragma once
 
 #include "app/Modes.h"
+#include "app/PadPage.h"
 #include "engine/Takes.h"
 #include "hal/Controls.h"
 
 #include <algorithm>
+#include <span>
 
 namespace app
 {
@@ -31,6 +33,7 @@ struct HomeCommand
         Pad,        // value: the pad, 0 to 15
         PadUp,      // value: the pad, 0 to 15
         Knob,       // knob 1 to 6 turned by value clicks
+        Rec,        // REC
     };
     Kind kind = Kind::None;
     int value = 0;
@@ -74,6 +77,8 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandStat
         return {H::Pad, hal::indexOf(e.control) - 1};
     if (hal::isPad(e.control) && e.kind == K::Release)
         return {H::PadUp, hal::indexOf(e.control) - 1};
+    if (e.control == C::Rec && press)
+        return {H::Rec};
     if (hal::isKnob(e.control) && e.kind == K::Turn)
         return {H::Knob, static_cast<int>(e.value), hal::indexOf(e.control)};
     return {};
@@ -113,5 +118,25 @@ inline PadAct padAct(const engine::TakeInfo& take, bool sampling, bool shift, bo
             return PadAct::Record;
         }
     return take.state == S::Playing ? PadAct::Main : PadAct::Cancel;
+}
+
+// REC: the take it armed is cancelled while it is armed or recording. Else the first empty pad of the page is armed.
+struct RecAct
+{
+    bool cancel = false;
+    int slot = -1; // -1: no pad is empty
+};
+
+inline RecAct recAct(std::span<const engine::TakeInfo> takes, int armed, const PadPage& page) noexcept
+{
+    using S = engine::TakeState;
+    const auto at = [&](int slot) { return takes[static_cast<std::size_t>(slot)].state; };
+    const int count = static_cast<int>(takes.size());
+    if (armed >= 0 && armed < count && (at(armed) == S::Armed || at(armed) == S::Recording))
+        return {true, armed};
+    for (int pad = 0; pad < kPadsPerPage; ++pad)
+        if (const int slot = page.slotOf(pad); slot >= 0 && slot < count && at(slot) == S::Empty)
+            return {false, slot};
+    return {};
 }
 } // namespace app

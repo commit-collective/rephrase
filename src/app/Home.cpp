@@ -206,7 +206,34 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::Knob:
         turn(c.knob, c.value);
         break;
+    case H::Rec:
+        rec();
+        break;
     }
+}
+
+// REC: the first empty pad is armed, as a press on it in SAMPLING. Again while that take waits or records: cancelled
+void Home::rec()
+{
+    const auto& takes = engine_.takes().takes;
+    const RecAct a = recAct(takes, recSlot_, page_);
+    if (a.slot < 0)
+    {
+        notify("NO EMPTY PAD");
+        return;
+    }
+    view_.takes.selected = a.slot;
+    if (a.cancel)
+    {
+        engine::TakeCommand c;
+        c.kind = engine::TakeCommand::Kind::Cancel;
+        c.slot = a.slot;
+        if (! engine_.send(c))
+            notify("TOO MANY PRESSES AT ONCE");
+        return;
+    }
+    if (record(a.slot, false))
+        recSlot_ = a.slot;
 }
 
 void Home::pad(int slot, double nowMs)
@@ -246,14 +273,8 @@ void Home::pad(int slot, double nowMs)
         break;
     case PadAct::Record:
     case PadAct::Retro:
-        controls_[static_cast<std::size_t>(slot)] = {}; // a new take starts with its knobs at rest
-        seen_[static_cast<std::size_t>(slot)] = 0;
-        c.buffer = takeFrames(slot, take);
-        if (c.buffer == nullptr)
-            return;
-        c.kind = act == PadAct::Retro ? C::Retro : C::Arm;
-        c.capacity = engine_.takeCapacity();
-        break;
+        record(slot, act == PadAct::Retro);
+        return;
     case PadAct::Main:
         c.kind = C::Main;
         break;
@@ -264,6 +285,31 @@ void Home::pad(int slot, double nowMs)
     if (! engine_.send(c))
         notify("TOO MANY PRESSES AT ONCE");
     logMade();
+}
+
+// A new take on an empty slot: armed, or retro, cut from what LINE IN already played. False when it is refused
+bool Home::record(int slot, bool retro)
+{
+    if (retro && gui::home::internalInput(picked_))
+    {
+        notify("RETRO TAKES ARE FROM LINE IN");
+        return false;
+    }
+    const auto& take = engine_.takes().takes[static_cast<std::size_t>(slot)];
+    controls_[static_cast<std::size_t>(slot)] = {}; // a new take starts with its knobs at rest
+    seen_[static_cast<std::size_t>(slot)] = 0;
+    engine::TakeCommand c;
+    c.slot = slot;
+    c.buffer = takeFrames(slot, take);
+    if (c.buffer == nullptr)
+        return false;
+    c.kind = retro ? engine::TakeCommand::Kind::Retro : engine::TakeCommand::Kind::Arm;
+    c.capacity = engine_.takeCapacity();
+    const bool sent = engine_.send(c);
+    if (! sent)
+        notify("TOO MANY PRESSES AT ONCE");
+    logMade();
+    return sent;
 }
 
 float* Home::takeFrames(int slot, const engine::TakeInfo& take)
@@ -400,7 +446,9 @@ void Home::fillEncoders()
         default:
             continue;
         }
-        e[static_cast<std::size_t>(knob - 1)] = encoderView(id, value, ctx);
+        auto& view = e[static_cast<std::size_t>(knob - 1)];
+        view = encoderView(id, value, ctx);
+        view.internal = id == ParamId::Input && gui::home::internalInput(value); // MAIN or a take: violet
     }
     // The last pad pressed, when it holds a named take, where no knob is
     if (t.selected >= 0 && ! t.cells[static_cast<std::size_t>(t.selected)].name.empty())
@@ -456,6 +504,18 @@ void Home::sendGrid(double nowMs)
     send(engine::TakeCommand::Kind::MasterGrid, masterBeats_, sentMaster_);
 }
 
+// What the engine cuts the takes armed from now on from: LINE IN, or with INPUT inside Rephrase its MAIN or a take
+void Home::sendSource()
+{
+    using gui::home::kInputMain, gui::home::kInputTake;
+    engine::TakeCommand c;
+    c.kind = engine::TakeCommand::Kind::Source;
+    c.source = picked_ == kInputMain   ? engine::kSourceMain
+               : picked_ >= kInputTake ? engine::kSourceTake + picked_ - kInputTake
+                                       : engine::kSourceLineIn;
+    sourceSent_ = engine_.send(c); // the queue holds 64: full only if the audio stopped. frame() sends it again
+}
+
 // MASTER, then the players on the link by number. A picked player that left stays in the list until another is picked.
 BrowseCursor::Takes Home::takesHeld() const noexcept
 {
@@ -465,16 +525,18 @@ BrowseCursor::Takes Home::takesHeld() const noexcept
     return held;
 }
 
-// KNOB 1: the deck the input follows, 1 to 4, and MASTER below deck 1 (app/InputPick.h).
+// KNOB 1: MASTER, the deck the input follows, 1 to 4, then MAIN and the takes (app/InputPick.h).
 void Home::selectInput(int steps)
 {
     setInput(knobInput(picked_, view_.link.followed, steps));
 }
 
-// The deck the input follows (0: MASTER). A deck of 1 to 4 fires input.select for the MIDI mapping. In MASTER,
-// readLink fires it with each new master.
+// The deck the input follows (0: MASTER), or a source inside Rephrase. A deck of 1 to 4 fires input.select for the
+// MIDI mapping. In MASTER, readLink fires it with each new master. Inside Rephrase, the takes are cut on the master's
+// beats, and the engine is told what they are cut from.
 void Home::setInput(int number)
 {
+    using gui::home::kInputMain, gui::home::kInputTake, gui::home::internalInput;
     if (number == picked_)
         return;
     picked_ = number;
@@ -483,10 +545,13 @@ void Home::setInput(int number)
         autoSelect_.enter();
         APP_LOG_INFO("takes", "INPUT MASTER: follows the tempo master");
     }
+    else if (internalInput(number))
+        APP_LOG_INFO("takes", "INPUT %s", gui::home::inputText(number).c_str());
     else
         APP_LOG_INFO("takes", "INPUT deck %d", number);
     if (number >= 1 && number <= 4)
         fire({"input.select", number});
+    sendSource();
     readLink(lastFrameMs_);
     sendGrid(lastFrameMs_); // before any take on the new deck
 }
@@ -495,12 +560,15 @@ void Home::readLink(double nowMs)
 {
     using Phase = gui::home::LinkView::Phase;
     auto& v = view_.link;
+    const int internal = gui::home::internalInput(picked_) ? picked_ : 0;
     if (link_ == nullptr)
     {
         v = {};
+        v.internal = internal;
         beats_ = {};
         return;
     }
+    v.internal = internal;
     const auto& s = link_->read();
     using LP = prolink::LinkState::Phase;
     switch (s.state.phase)
@@ -562,7 +630,7 @@ void Home::readLink(double nowMs)
         d.model = p.name;
     }
     v.autoPick = picked_ == 0;
-    v.followed = v.autoPick ? master : picked_;
+    v.followed = v.autoPick || internal != 0 ? master : picked_; // inside Rephrase: cut on the master's beats
     if (v.autoPick)
         if (const int deck = autoSelect_.follow(master); deck != 0)
         {
@@ -588,14 +656,14 @@ void Home::readLink(double nowMs)
     v.loopFirst = p.loopFirst;
 
     beats_ = beatsOf(p, v.followed, nowMs);
-    if (v.followed != inputDeck_) // the input went to another deck: marked on its lane
+    if (const int deck = internal != 0 ? 0 : v.followed; deck != inputDeck_) // to another deck: marked on its lane
     {
-        if (inputDeck_ != 0 && v.followed != 0)
+        if (inputDeck_ != 0 && deck != 0)
         {
-            switches_[static_cast<std::size_t>(nextSwitch_)] = {nowMs, v.followed};
+            switches_[static_cast<std::size_t>(nextSwitch_)] = {nowMs, deck};
             nextSwitch_ = (nextSwitch_ + 1) % static_cast<int>(switches_.size());
         }
-        inputDeck_ = v.followed;
+        inputDeck_ = deck;
     }
     // The decks' tracks' waveforms, read from the drives they are on
     std::array<prolink::TrackKey, prolink::Titles::kWaves> keys{};
@@ -633,7 +701,7 @@ void Home::readLink(double nowMs)
         c.number = n;
         c.clock = {b.valid, b.beatMs, b.barBeat, b.bpm};
         c.master = d.master;
-        c.input = n == v.followed;
+        c.input = n == v.followed && internal == 0;
         c.playing = d.playing;
         c.onAir = d.onAir;
         c.model = d.name;
@@ -712,10 +780,18 @@ void Home::event(const engine::TakeEvent& e)
     case K::Started: // what the input deck plays now, kept for the take's name
     {
         const auto& link = view_.link;
+        using gui::home::kInputMain, gui::home::kInputTake;
         if (e.slot >= 0 && e.slot < engine::kTakes)
-            sources_[static_cast<std::size_t>(e.slot)] = {
-                link.titleState == gui::home::LinkView::Title::Found ? link.title : std::string{}, link.tempo,
-                link.followed, link.trackSource, link.trackId};
+        {
+            auto& source = sources_[static_cast<std::size_t>(e.slot)];
+            if (link.internal == kInputMain) // inside Rephrase: no deck, the master's tempo
+                source = {"main", link.tempo, 0, 0, 0};
+            else if (link.internal >= kInputTake)
+                source = {sources_[static_cast<std::size_t>(link.internal - kInputTake)].title, link.tempo, 0, 0, 0};
+            else
+                source = {link.titleState == gui::home::LinkView::Title::Found ? link.title : std::string{}, link.tempo,
+                          link.followed, link.trackSource, link.trackId};
+        }
         APP_LOG_INFO("takes", "TAKE %d %s (%.0f)", pad, eventName(e.kind), e.value);
         break;
     }
@@ -1068,6 +1144,8 @@ void Home::frame(double nowMs)
     readTakes(nowMs);
     if (! settingsSent_)
         sendSettings();
+    if (! sourceSent_)
+        sendSource();
     for (int i; (i = holds_.due(nowMs)) >= 0;)
     {
         engine::TakeCommand c;

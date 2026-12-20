@@ -57,7 +57,7 @@ on. Leaving turns it off. The bottom row of the screen shows what the knobs cont
 
 | Knob | What to set |
 |---|---|
-| 1 INPUT | Choose player 1–4. Turn below 1 for MASTER to follow changes of tempo master. |
+| 1 INPUT | Choose player 1–4. Turn below 1 for MASTER to follow changes of tempo master. Turn past 4 for MAIN and TAKE 1–16, [Rephrase's own sound](#record-rephrases-own-sound). |
 | 2 LENGTH | Choose 1, 2, 4, 8, 16 or 32 beats. Turn below 1 to return to LOOP. |
 | 3 GRID | Choose a recording boundary every 1, 2, 4, 8 or 16 beats. |
 | 4 OFFSET | Move the cut up to 500 ms either way. Positive cuts later. Each click is 5 ms, or 1 ms with SHIFT. |
@@ -79,6 +79,9 @@ With **MUTE** off and **LIVE SAMPLING** lit, press an empty pad to arm a recordi
 the boundary. A press up to about 60 ms late can still catch it. Press the pad again while it's waiting
 or recording to cancel.
 
+**REC** arms the first empty pad without looking for one, in either mode. Press REC again while that take
+is waiting or recording to cancel it. With no empty pad left, the screen says so.
+
 Press a pad that already holds a take to record a replacement. The old take keeps playing until the
 new recording is complete. The replacement inherits the old take's MAIN and PHONES routing. **If the
 old take is live, the replacement goes live too.** Use an empty pad to audition an alternative privately.
@@ -93,6 +96,18 @@ In sampling mode, layout A shades the exact range available for a retro take. A 
 a change of input deck. A new track on the same deck also starts afresh. Let the new source play for
 the whole phrase before catching it. A take is also refused when a negative OFFSET would move its cut back
 before the change, into the previous source. A stop or load between two tracks does not hide the change.
+
+### Record Rephrase's own sound
+
+Turn INPUT past deck 4 to record what Rephrase plays instead of LINE IN. **MAIN** records Rephrase's MAIN
+output: the takes on air, mixed as the audience hears them from Rephrase, without the headphones' cue.
+**TAKE 1–16** records one take as its knobs make it sound, with its LEVEL, PITCH and FILTER, whether MAIN or
+PHONES carries it or not. Use it to bounce a few takes into one, or to keep a take's pitch and filter as a new
+take.
+
+These choices show in violet, on the knob, in the header and above the waveform. The takes are cut on the
+tempo master's beats, with the same LENGTH, GRID and OFFSET. Retro takes stay on LINE IN. SHIFT and an empty
+pad says so while INPUT is MAIN or a take.
 
 **To delete a take**, hold SHIFT and its occupied pad for one second. Release early to cancel.
 Check the pad first. SHIFT on an occupied pad means delete, even on the PHONES page.

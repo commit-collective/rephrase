@@ -39,6 +39,9 @@ inline constexpr double kRingMarginSeconds = 4.0;
 inline constexpr double kGraceMs = 60.0; // a pad hit this late after a boundary still takes it
 
 // From the UI to the audio thread.
+// Where takes are cut from: LINE IN, MAIN as Rephrase plays it, or one take's sound (kSourceTake + its slot)
+inline constexpr int kSourceLineIn = 0, kSourceMain = 1, kSourceTake = 2;
+
 struct TakeCommand
 {
     enum class Kind : std::uint8_t
@@ -55,6 +58,7 @@ struct TakeCommand
         Play,       // the transport: pauses, goes on, or starts again what STOP stopped
         Stop,       // the transport: the takes on MAIN stop on the next bar, at once the second time
         Controls,   // slot, controls: performing mode's knobs
+        Source,     // source: what the takes armed from now on are cut from
     };
     Kind kind = Kind::Grid;
     int slot = 0;
@@ -74,9 +78,10 @@ struct TakeCommand
     bool learnLength = true;
     bool halfDouble = false; // TEMPO MATCH HALF/DOUBLE
     double offsetMs = 0;
-    TakeControls controls;  // Controls
-    int countBeats = 0;     // Controls: the take's beats they were set in, 0 for as it is counted now
-    std::uint32_t take = 0; // Controls: the take they were set for, 0 for whichever plays
+    TakeControls controls;      // Controls
+    int countBeats = 0;         // Controls: the take's beats they were set in, 0 for as it is counted now
+    std::uint32_t take = 0;     // Controls: the take they were set for, 0 for whichever plays
+    int source = kSourceLineIn; // Source
 };
 
 class Engine final : public hal::AudioCallback
@@ -150,6 +155,7 @@ private:
     std::array<float, kScratchFrames> phonesL_{}, phonesR_{};     // the takes' PHONES before the alignment
     std::array<float, kScratchFrames> mainL_{}, mainR_{};         // the takes' MAIN
     std::array<float, kScratchFrames> mainHeldL_{}, mainHeldR_{}; // and as the blend hears it
+    std::array<float, kScratchFrames> tapL_{}, tapR_{};           // the take recorded from, as it sounds
     PhonesAlign phonesAlign_;
     PhonesAlign mainAlign_; // MAIN for the blend, held back as the cue is
     PhonesMix phonesMix_;
@@ -162,6 +168,11 @@ private:
 
     std::vector<float> ringStorage_; // sized in prepare(), never again
     CaptureRing ring_;
+    // What Rephrase plays itself, when takes are cut from it: frame f of the outputs is numbered f + the round trip,
+    // the LINE IN frame it lines up with, so the input grid cuts it as it cuts LINE IN
+    std::vector<float> internalStorage_;
+    CaptureRing internal_;
+    int source_ = kSourceLineIn;
     TakeBank bank_;
     TakeSettings settings_;
     base::rt::SpscQueue<TakeCommand, 64> commands_;

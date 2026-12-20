@@ -88,6 +88,8 @@ void shown()
     app::ParamContext ctx;
     ctx.beats = 8;
     CHECK(app::showParam(ParamId::Input, 0, ctx) == "MASTER" && app::showParam(ParamId::Input, 2, ctx) == "DECK 2");
+    CHECK(app::showParam(ParamId::Input, gui::home::kInputMain, ctx) == "MAIN" &&
+          app::showParam(ParamId::Input, gui::home::kInputTake + 2, ctx) == "TAKE 3");
     CHECK(app::showParam(ParamId::Offset, 0, ctx) == "+0 MS" && app::showParam(ParamId::Offset, -12, ctx) == "-12 MS");
     CHECK(app::showParam(ParamId::Level, engine::TakeControls::kLevelOff, ctx) == "OFF");
     CHECK(app::showParam(ParamId::Level, 0, ctx) == "0 DB" && app::showParam(ParamId::Level, -60, ctx) == "-6 DB" &&

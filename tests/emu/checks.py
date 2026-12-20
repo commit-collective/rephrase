@@ -29,7 +29,7 @@ import rig  # noqa: E402
 import clicks  # noqa: E402
 from layout import lamp_level, rgb_lamp  # noqa: E402  (the emulator's app/, on the path through rig)
 
-LIVE_SAMPLING, SHIFT, MUTE, PLAY, STOP = (5, 6), (2, 0), (1, 4), (2, 3), (2, 2)
+LIVE_SAMPLING, SHIFT, MUTE, PLAY, STOP, REC = (5, 6), (2, 0), (1, 4), (2, 3), (2, 2), (2, 1)
 POWER = (5, 4)
 KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
 LIVE_LAMP = 0x02
@@ -432,6 +432,34 @@ def check_retro(r, c):
     c.measure("expected_bar", bar(want))
     c.expect(len(loop) >= 6 and loops_bar(loop, want), "the retro take is not the bar that ended %s: %s"
              % (bar(want), loop))
+    c.expect(*whole(found, "MAIN"))
+
+
+def check_sources(r, c):
+    """With INPUT on MAIN, REC records what Rephrase plays: a take of the take on air, on the same bar."""
+    p, s = Panel(r), r.session
+    log, want = take_on_main(r, c, 0)
+    p.press(LIVE_SAMPLING)
+    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+    for _ in range(8):  # one click at a time: past the deck MASTER follows, to MAIN
+        s.send("enc %d 1" % KNOB_INPUT)
+        if log.wait("INPUT MAIN", 0.6, s.pump):
+            break
+    else:
+        c.expect(False, "knob 1 does not reach MAIN: %s" % log.recent())
+    p.press(REC)
+    done = log.wait("finished:", 6, s.pump)
+    c.expect(done and "TAKE 2" in done and "4 beats" in done, "REC does not record take 2 from MAIN: %s" % done)
+    p.press(LIVE_SAMPLING)
+    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "LIVE SAMPLING does not leave sampling")
+    p.pad(0)  # take 1 off and take 2 on, on the same bar
+    p.pad(1)
+    c.expect(log.wait("TAKE 2 on air", 4, s.pump), "take 2 does not go on air")
+    s.pump(2.2)
+    found = decode(s.record(2.5))
+    loop = [k.left for k in found]
+    c.measure("indices", loop)
+    c.expect(len(loop) >= 4 and set(loop) <= set(want), "take 2 is not take 1's bar %s: %s" % (want, loop))
     c.expect(*whole(found, "MAIN"))
 
 
@@ -940,7 +968,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("tempo", check_tempo),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("sources", check_sources), ("tempo", check_tempo),
           ("grid_loss", check_grid_loss), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

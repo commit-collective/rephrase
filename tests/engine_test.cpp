@@ -414,6 +414,66 @@ void clicksLandOnTheBeat()
     CHECK(wrong(rig.phonesL, twice, 11, 15, kInput, cue));
     CHECK(wrong(rig.phonesL, quieter, 11, 15, kInput, cue));
 }
+// Takes cut from inside Rephrase, with the unit's latencies: a take of MAIN while a take plays there, and a take of
+// one take's sound, heard nowhere, at its LEVEL. Each plays its clicks on the beat as the take it was cut from does.
+void resampledOnTheBeat()
+{
+    constexpr int kInput = 64, kRoundTrip = 192, kTolerance = 4;
+    constexpr int kAhead = kInput - kRoundTrip;
+    using K = engine::TakeCommand::Kind;
+    const auto source = [](Rig& rig, int from)
+    {
+        engine::TakeCommand c;
+        c.kind = K::Source;
+        c.source = from;
+        CHECK(rig.engine.send(c));
+    };
+    const auto capacity = [](Rig& rig) { return rig.engine.takeCapacity(); };
+    const auto buffer = [&](Rig& rig) { return std::vector<float>(2 * static_cast<std::size_t>(capacity(rig))); };
+    {
+        Rig rig(kInput, kRoundTrip);
+        rig.clicks = true;
+        rig.inputEnd = static_cast<std::int64_t>(9 * kFpb);
+        auto first = buffer(rig), second = buffer(rig);
+        rig.runUntil(kFpb / 2);
+        send(rig, K::Arm, 0, &first, capacity(rig)); // beats 4 to 8 of LINE IN
+        rig.runUntil(13 * kFpb);
+        send(rig, K::Main, 0); // on MAIN from beat 16
+        rig.runUntil(17.5 * kFpb);
+        source(rig, engine::kSourceMain);
+        send(rig, K::Arm, 1, &second, capacity(rig)); // beats 20 to 24 of MAIN
+        rig.runUntil(25.5 * kFpb);
+        CHECK(rig.engine.takes().takes[1].state == engine::TakeState::Playing);
+        send(rig, K::Main, 0); // the first leaves MAIN on beat 28 as the second comes on
+        send(rig, K::Main, 1);
+        rig.runUntil(36 * kFpb);
+        CHECK(clicksAt(rig.mainL, 16, 27, kAhead, kTolerance));
+        CHECK(clicksAt(rig.mainL, 28, 35, kAhead, kTolerance));
+        CHECK(! clicksAt(rig.mainL, 28, 35, kAhead + kPeriod, kTolerance));
+    }
+    {
+        Rig rig(kInput, kRoundTrip);
+        rig.clicks = true;
+        rig.inputEnd = static_cast<std::int64_t>(9 * kFpb);
+        auto first = buffer(rig), second = buffer(rig);
+        rig.runUntil(kFpb / 2);
+        send(rig, K::Arm, 0, &first, capacity(rig));
+        rig.runUntil(10 * kFpb);
+        engine::TakeCommand level;
+        level.kind = K::Controls;
+        level.slot = 0;
+        level.controls.level10 = -60;
+        CHECK(rig.engine.send(level));
+        source(rig, engine::kSourceTake + 0);         // the first take, heard nowhere
+        send(rig, K::Arm, 1, &second, capacity(rig)); // beats 12 to 16 of its sound
+        rig.runUntil(17.5 * kFpb);
+        CHECK(rig.engine.takes().takes[1].state == engine::TakeState::Playing);
+        send(rig, K::Main, 1); // on MAIN from beat 20
+        rig.runUntil(28 * kFpb);
+        CHECK(loudest(rig.mainL, 0, 20 * kFpb + kAhead - kTolerance) == 0.0f);
+        CHECK(clicksAt(rig.mainL, 20, 27, kAhead, kTolerance, engine::levelGain(-60)));
+    }
+}
 } // namespace
 
 int main()
@@ -424,6 +484,7 @@ int main()
     everyTakeAtOnce();
     cancelledAgain();
     clicksLandOnTheBeat();
+    resampledOnTheBeat();
     if (failures != 0)
         return 1;
     std::printf("engine_test: ok\n");

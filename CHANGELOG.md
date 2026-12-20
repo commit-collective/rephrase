@@ -2,7 +2,7 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.1.0
 
 This first preview of Rephrase lets you sample a deck on LINE IN and play the takes back in time with the tempo
 master.

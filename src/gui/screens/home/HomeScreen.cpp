@@ -253,6 +253,13 @@ void decks(DrawList& dl, const HomeView& view, const UiContext& ctx)
 std::string fitted(const UiContext& ctx, TextStyleId style, const std::string& text, float width,
                    std::string_view more = "...");
 
+// A text's width with each digit as wide as a 0: centred on it, a word stays still while its number turns
+float steadyWidth(const UiContext& ctx, TextStyleId style, std::string text)
+{
+    std::replace_if(text.begin(), text.end(), [](char c) { return c >= '1' && c <= '9'; }, '0');
+    return ctx.measure(style, text);
+}
+
 // The encoder strip: each knob's name and value centred over it, when it does something on the page. Each keeps to
 // its knob's share of the strip, and inside the screen.
 void encoders(DrawList& dl, const HomeView& view, const UiContext& ctx)
@@ -267,11 +274,12 @@ void encoders(DrawList& dl, const HomeView& view, const UiContext& ctx)
         const float width = std::min(kKnobPitch - tk::space[3], 2 * edge);
         dl.text(x, kEncNameY, Align::Centre, TextStyleId::Label, p.muted,
                 fitted(ctx, TextStyleId::Label, e.name, width));
-        dl.text(x, kEncValueY, Align::Centre, TextStyleId::Heading,
+        const std::string value = fitted(ctx, TextStyleId::Heading, e.value, width);
+        dl.text(x - steadyWidth(ctx, TextStyleId::Heading, value) / 2, kEncValueY, Align::Left, TextStyleId::Heading,
                 e.internal ? p.accent
                 : e.dim    ? p.muted
                            : p.text,
-                fitted(ctx, TextStyleId::Heading, e.value, width));
+                value);
     }
 }
 

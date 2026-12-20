@@ -71,7 +71,7 @@ uses its length and, when known, its start. Otherwise it uses the fallback lengt
 Choose a fixed length to ignore the player's loop and use your own grid.
 
 Tap a knob's name or value to reset it. INPUT returns to MASTER, LENGTH to LOOP, and GRID and OFFSET
-to their startup values. Knobs 5 and 6 have no sampling assignments.
+to their startup values. A value shows gray where a tap would put it, and white once you move it. Knobs 5 and 6 have no sampling assignments.
 
 ### Record, replace or cancel
 

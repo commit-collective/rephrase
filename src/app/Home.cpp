@@ -428,7 +428,7 @@ void Home::fillEncoders()
     for (int knob = 1; knob <= 6; ++knob)
     {
         const ParamId id = knobParam(kSamplingKnobs, knob);
-        int value = 0;
+        int value = 0, start = 0;
         switch (id)
         {
         case ParamId::Input:
@@ -439,15 +439,17 @@ void Home::fillEncoders()
             break; // LOOP when the deck's loop sets it
         case ParamId::Grid:
             value = t.gridBeats;
+            start = startGrid_;
             break;
         case ParamId::Offset:
             value = t.offsetMs;
+            start = startOffsetMs_;
             break;
         default:
             continue;
         }
         auto& view = e[static_cast<std::size_t>(knob - 1)];
-        view = encoderView(id, value, ctx);
+        view = encoderView(id, value, ctx, start);
         view.internal = id == ParamId::Input && gui::home::internalInput(value); // MAIN or a take: violet
     }
     // The last pad pressed, when it holds a named take, where no knob is

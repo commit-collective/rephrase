@@ -104,8 +104,10 @@ void shown()
           app::showParam(ParamId::Loop, 2, ctx) == gui::home::beatsText(0.5f));
     ctx.loopBeats = 16;
     CHECK(app::showParam(ParamId::Length, 0, ctx) == "LOOP " + gui::home::beatsText(16));
-    const auto e = app::encoderView(ParamId::Grid, 4, ctx);
-    CHECK(e.name == "GRID" && ! e.dim); // GRID is never dim
+    const auto e = app::encoderView(ParamId::Grid, 4, ctx, 4);
+    CHECK(e.name == "GRID" && e.dim); // dim where a reset puts it: the settings' start
+    CHECK(! app::encoderView(ParamId::Grid, 4, ctx, 8).dim && app::encoderView(ParamId::Grid, 8, ctx, 8).dim);
+    CHECK(app::encoderView(ParamId::Offset, -20, ctx, -20).dim && ! app::encoderView(ParamId::Offset, 0, ctx, -20).dim);
     CHECK(app::encoderView(ParamId::Level, 0, ctx).dim && ! app::encoderView(ParamId::Level, 10, ctx).dim);
 }
 } // namespace

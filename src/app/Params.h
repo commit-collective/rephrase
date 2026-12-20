@@ -84,7 +84,7 @@ inline constexpr std::array<Param, static_cast<std::size_t>(ParamId::Count)> kPa
     {},
     {ParamId::Input, "INPUT", "deck", 0, 4, 0, 1, 1, false, Stepper::Decks, {}, Show::Deck},
     {ParamId::Length, "LENGTH", "beats", 0, 32, 4, 1, 1, false, Stepper::ListOrLoop, kLengthBeats, Show::Beats},
-    {ParamId::Grid, "GRID", "beats", 1, 16, 4, 1, 1, false, Stepper::List, kGridBeats, Show::Beats, false},
+    {ParamId::Grid, "GRID", "beats", 1, 16, 4, 1, 1, false, Stepper::List, kGridBeats, Show::Beats},
     {ParamId::Offset, "OFFSET", "ms", -500, 500, 0, 5, 1, false, Stepper::Linear, {}, Show::Ms},
     {ParamId::Level,
      "LEVEL",
@@ -414,10 +414,11 @@ inline std::string showParam(ParamId id, int value, const ParamContext& c)
     return {};
 }
 
-// The encoder strip's entry for a knob's parameter at `value`
-inline gui::home::EncoderView encoderView(ParamId id, int value, const ParamContext& c)
+// The encoder strip's entry for a knob's parameter at `value`. Dim where a reset puts it, from `start` for GRID and
+// OFFSET (resetParam)
+inline gui::home::EncoderView encoderView(ParamId id, int value, const ParamContext& c, int start = 0)
 {
     const Param& p = param(id);
-    return {std::string(p.name), showParam(id, value, c), p.dims && value == resetParam(id, p.def)};
+    return {std::string(p.name), showParam(id, value, c), p.dims && value == resetParam(id, start)};
 }
 } // namespace app

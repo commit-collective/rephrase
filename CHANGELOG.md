@@ -13,6 +13,11 @@ pitch and filter.
 - A take recorded from another keeps its LEVEL, PITCH and FILTER.
 - REC arms the first empty pad. Pressed again, it cancels that take.
 
+### Fixes
+
+- A knob's value no longer slides sideways by a pixel as its number turns.
+- GRID shows gray at its startup value, and OFFSET at its own, like the other knobs at their reset value.
+
 ## v0.1.0
 
 This first preview of Rephrase lets you sample a deck on LINE IN and play the takes back in time with the tempo

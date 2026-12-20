@@ -542,6 +542,8 @@ void Home::readLink(double nowMs)
         if (p.master && master == 0)
             master = n;
     }
+    v.masterNumber = master;
+    v.masterTempo = master != 0 ? s.link.players[static_cast<std::size_t>(master)].tempo : 0;
     for (int n = 1; n <= 4; ++n)
     {
         const auto& p = s.link.players[static_cast<std::size_t>(n)];

@@ -164,14 +164,16 @@ Press **BAR 1**, **2** or **3**, or tap **A**, **B** or **C** in Rephrase's own 
 remembers its own view. Sampling starts on A and performing on C.
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
-paused or about to start, the master's bar and beat, the master's tempo, the deck the input follows and
+paused or about to start, the bar and the beat, the master's tempo, the deck the input follows and
 where PHONES sits between the cue and MAIN. The box on the right reads PERFORM or SAMPLING. SAMPLING is
-outlined in red, and filled red while a take records.
+outlined in red, and filled red while a take records. The bar is Rephrase's own count of the master's bars
+since it started following them, not the bar of the master's track. The beat is the master's beat in the
+bar.
 
-Under it are the four deck tiles: the deck's number, its tempo, **M** for the tempo master or SYNC, and
+In A and C, four deck tiles sit under it: the deck's number, its tempo, **M** for the tempo master or SYNC, and
 four thin segments for the beat in the bar. They light while the deck plays, in green while it is on air.
 The deck the input follows is framed in red. The fifth tile is Rephrase's own number on Pro DJ Link, or
-why it has none.
+why it has none. B shows the players in lanes instead, and Rephrase's own tile beside them.
 
 | View | What to look for |
 |---|---|
@@ -179,9 +181,9 @@ why it has none.
 | B · Deck lanes | Players 1–4, their bars and the MAIN lane. The input is outlined in red. Tap a player lane to pick it. |
 | C · Pads | Large pads with take names, lengths, waveforms and progress. Tap one to select it. |
 
-A shows up to eight take rows. With more takes, the selected one comes first, then those recording or
-armed, then those you hear, and "+N MORE" counts the rest. In A and B the selected take's number and
-name sit above small pads at the right.
+A shows up to eight take rows, in pad order. With more takes, the rows go first to the selected one,
+then to those recording or armed, then to those you hear. "N TAKES HIDDEN", above the small pads, counts
+the rest. In A and B the selected take's number and name sit above small pads at the right.
 
 On a pad the number and the length stay in the top corners. On a big pad a long name gets smaller, then
 is cut with "...". On the selected pad it scrolls instead, as it does above the small pads. The selected
@@ -195,8 +197,8 @@ measures Rephrase's MAIN mix.
 The system figures (CPU, DSP, memory, frame rate, audio dropouts), the network address and the version
 are at the top of the Settings page.
 
-Turn **SELECT** to reveal the white cursor corners, then browse the four deck tiles followed by occupied
-pads. Push to choose the highlighted input or select a take. The cursor hides after five seconds.
+Turn **SELECT** to reveal the white cursor corners, then browse decks 1 to 4 followed by occupied pads. In
+B the corners frame the deck's lane, or say the deck is not on the link. Push to choose the highlighted input or select a take. The cursor hides after five seconds.
 The first turn or push wakes it at its last position. You can also tap a deck tile directly.
 
 Hold **SHIFT** and turn SELECT right to zoom in or left to zoom out. The visible span ranges from

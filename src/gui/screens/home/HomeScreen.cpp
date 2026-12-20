@@ -201,7 +201,7 @@ void ownTile(DrawList& dl, const HomeView& view, const UiContext& ctx, float x)
     const float mid = kTileTop + kTileH * 0.5f;
     if (link.phase == Phase::On)
     {
-        char text[8];
+        char text[16];
         std::snprintf(text, sizeof text, "%d", link.number);
         dl.text(x + kTilePad, mid, Align::Left, TextStyleId::Heading, p.text, text);
         dl.text(x + kTilePad + 22, mid, Align::Left, TextStyleId::Label, p.sync, "SYNC");
@@ -341,6 +341,14 @@ void phonesMark(DrawList& dl, const RectF& r, float size, const tk::Palette& p)
     dl.fill({r.x + r.w - size, r.y, size, size}, p.cue);
 }
 
+// A pad's progress, inside the selection frame so that the frame never covers it.
+void progressStrip(DrawList& dl, const RectF& r, float progress, float height, std::uint32_t colour)
+{
+    constexpr float kInset = 5; // the selection frame's 3 px and a dark gap
+    dl.fill({r.x + kInset, r.y + r.h - kInset - height, (r.w - 2 * kInset) * std::clamp(progress, 0.0f, 1.0f), height},
+            colour);
+}
+
 // One pad's take: its number and its length in the top corners, its name under them, and its look (PadLook), with
 // a bar at the bottom: how far it recorded, or how far it is through its loop as it plays. A take off the deck's
 // tempo says it in place of its name.
@@ -356,9 +364,9 @@ void cell(DrawList& dl, const TakeCell& c, int pad, const Box& b, const UiContex
     dl.stroke(r, k.frame, k.frameWidth);
     const bool again = c.state == S::Playing && c.next != S::Empty;
     if (look == PadLook::Recording)
-        dl.fill({r.x, r.y + r.h - 4, r.w * std::clamp(again ? c.nextProgress : c.progress, 0.0f, 1.0f), 4}, p.text);
+        progressStrip(dl, r, again ? c.nextProgress : c.progress, 4, p.text);
     else if (c.state == S::Playing)
-        dl.fill({r.x, r.y + r.h - 4, r.w * std::clamp(c.progress, 0.0f, 1.0f), 4}, p.text);
+        progressStrip(dl, r, c.progress, 3, p.text);
     if (c.state == S::Playing && c.inPhones)
         phonesMark(dl, r, 8, p);
     const float pad2 = tk::space[2], top = r.y + 12;
@@ -745,16 +753,6 @@ void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
     pastWave(dl, p, t, a, wave, track ? Half::Down : Half::Both);
     clipRows(dl, view, ctx, a, rows, wave);
     playhead(dl, p, a, r.y, r.y + r.h);
-    // The takes left out of the rows, counted at the bottom right
-    if (t.hiddenTakes > 0)
-    {
-        char more[24];
-        std::snprintf(more, sizeof more, "+%d MORE", t.hiddenTakes);
-        const float w = ctx.measure(TextStyleId::Label, more) + 2 * tk::space[2];
-        const RectF tag{r.x + r.w - w, r.y + r.h - 20, w, 20};
-        dl.fill(tag, p.bg);
-        dl.text(tag.x + tag.w * 0.5f, tag.y + tag.h * 0.5f, Align::Centre, TextStyleId::Label, p.muted, more);
-    }
 }
 
 // B: a lane for each deck on the link, its own bars on the master's time, then Rephrase's output in a lane of its own:
@@ -772,6 +770,7 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         dl.text(r.x + r.w * 0.5f, r.y + (r.h - outputLaneHeight()) * 0.5f, Align::Centre, TextStyleId::Label, p.muted,
                 "NO DECKS ON THE LINK");
     char text[48];
+    bool browsedShown = false;
     for (int i = 0; i < n; ++i)
     {
         const auto& l = t.lanes[static_cast<std::size_t>(i)];
@@ -799,6 +798,21 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
             dl.text(tagRight, lane.y + kLabelH * 0.5f + 1, Align::Right, TextStyleId::Caption, p.master, "MASTER");
         if (d.onAir)
             dl.fill({lane.x + 1, lane.y + lane.h - 2, lane.w - 2, 2}, p.on);
+        if (view.browseDeck == l.number)
+        {
+            browseMark(dl, lane, p);
+            browsedShown = true;
+        }
+    }
+    // A deck the cursor is on but not on the link has no lane: say so where the lanes are.
+    if (view.browseDeck != 0 && ! browsedShown)
+    {
+        std::snprintf(text, sizeof text, "DECK %d IS NOT ON THE LINK", view.browseDeck);
+        const float w = ctx.measure(TextStyleId::Label, text) + 2 * tk::space[3];
+        const RectF tag{r.x + (r.w - w) * 0.5f, r.y + (r.h - outputLaneHeight()) * 0.5f - 12, w, 24};
+        dl.fill(tag, p.bg);
+        dl.text(tag.x + tag.w * 0.5f, tag.y + tag.h * 0.5f, Align::Centre, TextStyleId::Label, p.text, text);
+        browseMark(dl, tag, p);
     }
     // Rephrase's output: what it played on MAIN, up to now
     const Box o = outputLaneBox();
@@ -896,11 +910,9 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
                 dl.fill({playheadX(c, band), band.y, 1, band.h}, withAlpha(p.text, 0.4f));
         }
         if (look == PadLook::Recording)
-            dl.fill(
-                {cell.x, cell.y + cell.h - 4, cell.w * std::clamp(again ? c.nextProgress : c.progress, 0.0f, 1.0f), 4},
-                p.text);
+            progressStrip(dl, cell, again ? c.nextProgress : c.progress, 4, p.text);
         else if (c.state == S::Playing)
-            dl.fill({cell.x, cell.y + cell.h - 3, cell.w * std::clamp(c.progress, 0.0f, 1.0f), 3}, p.text);
+            progressStrip(dl, cell, c.progress, 3, p.text);
         if (c.state == S::Playing && c.inPhones)
             phonesMark(dl, cell, kCorner, p);
         if (i == view.takes.selected && c.state != S::Empty)
@@ -970,7 +982,7 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
             dl.text(nameRight, row, Align::Right, TextStyleId::Label, stateColour, state);
             nameRight -= ctx.measure(TextStyleId::Label, state) + tk::space[3];
         }
-        if (c.tempoOff)
+        else if (c.tempoOff) // a state for the moment comes first, TEMPO when it has cleared
         {
             dl.text(nameRight, row, Align::Right, TextStyleId::Label, p.warn, "TEMPO");
             nameRight -= ctx.measure(TextStyleId::Label, "TEMPO") + tk::space[3];
@@ -980,11 +992,17 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
 }
 
 // A and B's panel over the miniature pads: the selected take by its number and its name, which scrolls when too long.
-void selectedTake(DrawList& dl, const HomeView& view, const UiContext& ctx)
+void selectedTake(DrawList& dl, const HomeView& view, const UiContext& ctx, bool countHidden)
 {
     const auto& p = ctx.palette;
     const int sel = view.takes.selected;
     const float y = kPanelTop + 6;
+    if (countHidden && view.timeline.hiddenTakes > 0) // the takes left out of A's rows, away from them and their touch
+    {
+        char more[32];
+        std::snprintf(more, sizeof more, "%d TAKES HIDDEN", view.timeline.hiddenTakes);
+        dl.text(kRight, y, Align::Right, TextStyleId::Label, p.muted, more);
+    }
     if (sel < 0 || sel >= static_cast<int>(view.takes.cells.size()) ||
         view.takes.cells[static_cast<std::size_t>(sel)].state == TakeCell::State::Empty)
     {
@@ -1044,11 +1062,8 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
         std::snprintf(text, sizeof text, "-.-");
     dl.text(kBarX, kValueY, Align::Left, TextStyleId::ValueL, t.beats ? p.text : p.muted, text);
 
-    int master = 0;
-    for (int n = 1; n <= 4; ++n)
-        if (view.link.decks[static_cast<std::size_t>(n - 1)].master)
-            master = n;
-    const double tempo = master != 0 ? view.link.decks[static_cast<std::size_t>(master - 1)].tempo : 0;
+    const int master = view.link.masterNumber;
+    const double tempo = view.link.masterTempo;
     if (master != 0)
         std::snprintf(text, sizeof text, "MASTER %d", master);
     else
@@ -1113,7 +1128,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         titleRow(dl, view, ctx, kBelowTiles + 5);
         meters(dl, view, p);
         timeline(dl, view, ctx, {kTimelineBox.x, kTimelineBox.y, kTimelineBox.w, kTimelineBox.h});
-        selectedTake(dl, view, ctx);
+        selectedTake(dl, view, ctx, true);
         takes(dl, view.takes, ctx);
         break;
     case Layout::Lanes:
@@ -1121,7 +1136,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         titleRow(dl, view, ctx, kLanesTop + 10, tileX(4) - tk::space[4]);
         meters(dl, view, p);
         lanes(dl, view, ctx);
-        selectedTake(dl, view, ctx);
+        selectedTake(dl, view, ctx, false);
         takes(dl, view.takes, ctx);
         break;
     case Layout::Pads:

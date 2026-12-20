@@ -29,8 +29,9 @@ master.
 ### Screen
 
 - SAMPLING and performing modes, each with its own view: A the timeline, B the deck lanes, C large pads, on BAR 1 to 3
-- Large text readable from a step back, with the master's bar, tempo and the PHONES blend in the header
-- The selected take's name scrolls when it is too long, and A shows eight take rows with the most useful first
+- Large text readable from a step back, with the bar, the master's tempo and the PHONES blend in the header
+- The selected take's name scrolls when it is too long
+- A shows up to eight take rows, giving them first to the selected take, recordings and the takes you hear
 - The system figures, the network address and the version are on the Settings page
 - One look for each state of a pad, the same on the screen and on the panel
 - The browse knob moves a cursor over the decks and the takes, and SHIFT + browse zooms the timeline

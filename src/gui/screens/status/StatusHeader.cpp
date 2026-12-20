@@ -50,7 +50,7 @@ float systemMeter(DrawList* dl, const SystemView& s, float x, const UiContext& c
     meter(dl, p, x, ctx, "RAM", s.ramUsedMb / total, s.ramPeakMb / total, 0.8f, 0.9f);
     constexpr float kFrameMs = 1000.0f / 60.0f;
     meter(dl, p, x, ctx, "FRM", s.frameMs / kFrameMs, s.frameMaxMs / kFrameMs, 0.75f, 1.0f);
-    char text[24];
+    char text[32];
     std::snprintf(text, sizeof text, "%.0f FPS", static_cast<double>(s.fps));
     if (dl != nullptr)
         dl->text(x, kMetersY, Align::Left, TextStyleId::Caption, s.fps > 0 && s.fps < 55 ? p.warn : p.muted, text);

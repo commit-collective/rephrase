@@ -191,6 +191,7 @@ void clips()
         }
     for (int i = 2; i < 16; ++i) // heard: pad 2 cued, pad 5 on MAIN and pad 13
         takes.cells[static_cast<std::size_t>(i)].inPhones = i == 12;
+    takes.cells[15].next = TakeCell::State::Armed; // pad 16 recorded again, not heard
     const int selected = takes.selected;
     takes.selected = 7;
     app::fillTimeline(v, in);
@@ -204,7 +205,8 @@ void clips()
         seen[c.pad - 1] = true;
         lastRowPad[c.row] = c.pad;
     }
-    CHECK(seen[7] && seen[9] && seen[1] && seen[4] && seen[12]); // selected, recording, heard
+    CHECK(seen[7] && seen[9] && seen[15] && seen[1] && seen[4] && seen[12]); // selected, recording, heard
+    takes.cells[15].next = TakeCell::State::Empty;
     for (int r = 1; r < gui::home::kShownRows; ++r)
         CHECK(lastRowPad[r] > lastRowPad[r - 1]); // still in pad order
     takes.selected = selected;

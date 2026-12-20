@@ -134,7 +134,9 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
         const auto& c = in.takes->cells[static_cast<std::size_t>(slot)];
         if (slot == in.takes->selected)
             return 0;
-        if (c.state == TakeCell::State::Recording || c.state == TakeCell::State::Armed)
+        const auto recording = [](TakeCell::State st)
+        { return st == TakeCell::State::Recording || st == TakeCell::State::Armed; };
+        if (recording(c.state) || (c.state == TakeCell::State::Playing && recording(c.next))) // or recorded again
             return 1;
         if (c.state == TakeCell::State::Playing && (c.onMain || c.inPhones))
             return 2;

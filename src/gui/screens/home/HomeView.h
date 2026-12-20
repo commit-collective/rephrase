@@ -58,6 +58,8 @@ struct LinkView
     };
     std::array<Chip, 6> players{}; // the players on the link, by number
     int playerCount = 0;
+    int masterNumber = 0;   // the tempo master Rephrase follows, 1 to 6, 0 none
+    double masterTempo = 0; // its BPM, 0 unknown
 
     // Decks 1 to 4 for the header, [0] deck 1, whether on the link or not.
     struct Deck

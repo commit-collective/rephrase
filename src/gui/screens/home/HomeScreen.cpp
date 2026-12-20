@@ -622,7 +622,8 @@ void takeWave(DrawList& dl, const TakeCell& cell, const RectF& r, float roundFro
     }
 }
 
-// The whole take across `r`, the part its round plays in `colour` and the rest in `dim`
+// The whole take across `r`, the part its round plays in `colour` and the rest in `dim`: half a waveform, hanging from
+// r's top edge
 void wholeWave(DrawList& dl, const TakeCell& cell, const RectF& r, std::uint32_t colour, std::uint32_t dim)
 {
     const float share = roundShare(cell);
@@ -637,8 +638,8 @@ void wholeWave(DrawList& dl, const TakeCell& cell, const RectF& r, std::uint32_t
             plays ? wrapShare(cell.roundStart + wrapShare((into - cell.positionShare) / share) * share) : at;
         const auto k = std::min(static_cast<std::size_t>(from * TakeCell::kOverview),
                                 static_cast<std::size_t>(TakeCell::kOverview - 1));
-        const float h = std::max(cell.overview[k] * (r.h * 0.5f - 1), 0.5f);
-        dl.fill({x, r.y + r.h * 0.5f - h, 1, 2 * h}, plays ? colour : dim);
+        const float h = std::max(cell.overview[k] * r.h, 1.0f);
+        dl.fill({x, r.y, 1, h}, plays ? colour : dim);
     }
 }
 // Where the take plays now across the whole take of `r`: it runs through its round and goes back to its start
@@ -850,14 +851,14 @@ void barStrip(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
     playhead(dl, p, a, r.y, r.y + r.h);
 }
 
-// A take's name on its big pad: large, smaller when it does not fit, then cut with an ellipsis. On the selected pad a
+// A take's name: large when asked and it fits, else smaller, then cut with an ellipsis. On the selected pad a
 // name still too long scrolls instead, a letter at a time, with a pause at each end.
 void padName(DrawList& dl, const UiContext& ctx, const std::string& name, float x, float y, float width, bool scroll,
-             std::uint32_t colour)
+             std::uint32_t colour, bool large)
 {
     if (width <= 0 || name.empty())
         return;
-    if (ctx.measure(TextStyleId::Heading, name) <= width)
+    if (large && ctx.measure(TextStyleId::Heading, name) <= width)
     {
         dl.text(x, y, Align::Left, TextStyleId::Heading, colour, name);
         return;
@@ -881,10 +882,10 @@ void padName(DrawList& dl, const UiContext& ctx, const std::string& name, float 
     dl.text(x, y, Align::Left, kSmall, colour, fitted(ctx, kSmall, name.substr(starts[k]), width, ""));
 }
 
-// C: the pads as they lie, big. Each has its number and its length in the top corners, where they never move, its
-// name between them and its waveform under them, clear of the text. Green on MAIN, red while it records, with a white
-// strip at the bottom for how far it recorded or how far it is through its round. A cyan corner while it is in the
-// headphones, and a thick white frame on the selected take.
+// C: the pads as they lie, big. Each has its number and its length in the top corners, where they never move, and
+// what it waits for between them. Its name runs across the pad over the centre line, half its waveform under it. Green
+// on MAIN, red while it records, with a white strip at the bottom for how far it recorded or how far it is through its
+// round. A cyan corner while it is in the headphones, and a thick white frame on the selected take.
 void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
 {
     using S = TakeCell::State;
@@ -902,11 +903,13 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
             dl.fill(cell, k.fill);
         dl.stroke(cell, k.frame, k.frameWidth);
         const bool again = c.state == S::Playing && c.next != S::Empty; // a new take of it records
+        // The top line, the name over the waveform's centre line, then half the waveform under it
+        constexpr float kTopY = 11, kNameY = 28, kLineY = 37, kWaveBottom = 10; // over the progress strip
         if (c.state == S::Playing)
         {
-            constexpr float kWaveTop = 26, kWaveBottom = 10; // under the top line, over the progress strip
-            const RectF band{cell.x + 4, cell.y + kWaveTop, cell.w - 8, cell.h - kWaveTop - kWaveBottom};
-            wholeWave(dl, c, band, withAlpha(p.text, 0.2f), withAlpha(p.text, 0.08f));
+            const RectF band{cell.x + 4, cell.y + kLineY, cell.w - 8, cell.h - kLineY - kWaveBottom};
+            dl.fill({band.x, band.y, band.w, 1}, withAlpha(p.text, 0.2f));
+            wholeWave(dl, c, band, withAlpha(p.text, 0.25f), withAlpha(p.text, 0.1f));
             if (c.launchBeats < 0)
                 dl.fill({playheadX(c, band), band.y, 1, band.h}, withAlpha(p.text, 0.4f));
         }
@@ -921,10 +924,10 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         if (i == view.takes.browseTake)
             browseMark(dl, cell, p);
 
-        const float top = cell.y + 12, row = cell.y + 40;
+        const float top = cell.y + kTopY, row = cell.y + kNameY;
         std::snprintf(text, sizeof text, "%d", i + 1);
         dl.text(cell.x + kPad, top, Align::Left, TextStyleId::Label, c.state == S::Empty ? p.muted : k.text, text);
-        const float nameLeft = cell.x + kPad + ctx.measure(TextStyleId::Label, text) + tk::space[3];
+        const float stateLeft = cell.x + kPad + ctx.measure(TextStyleId::Label, text) + tk::space[3];
         if (c.state == S::Empty)
         {
             if (! c.notice.empty()) // why a take could not be made, for a moment
@@ -934,21 +937,21 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         }
         const int beats =
             look == PadLook::Armed || look == PadLook::Recording ? (again ? c.nextBeats : c.beats) : c.beats;
-        float nameRight = cell.x + cell.w - kPad - kCorner; // the name ends where the length begins
+        float stateRight = cell.x + cell.w - kPad - kCorner; // a state ends where the length begins
         if (beats > 0)
         {
             const std::string length = beatsText(static_cast<float>(beats));
-            dl.text(nameRight, top, Align::Right, TextStyleId::Value, k.text, length);
-            nameRight -= ctx.measure(TextStyleId::Value, length) + tk::space[1];
+            dl.text(stateRight, top, Align::Right, TextStyleId::Value, k.text, length);
+            stateRight -= ctx.measure(TextStyleId::Value, length) + tk::space[1];
             const char* scale = c.tempoScale > 1.5f ? "x2" : c.tempoScale < 0.75f ? "/2" : "";
             if (*scale != 0 && c.state == S::Playing)
             {
-                dl.text(nameRight, top, Align::Right, TextStyleId::Caption, k.text, scale);
-                nameRight -= ctx.measure(TextStyleId::Caption, scale);
+                dl.text(stateRight, top, Align::Right, TextStyleId::Caption, k.text, scale);
+                stateRight -= ctx.measure(TextStyleId::Caption, scale);
             }
         }
-        nameRight -= tk::space[3];
-        // What it waits for or does now, at the right of its name
+        stateRight -= tk::space[3];
+        // Its state in words
         std::string_view state;
         std::uint32_t stateColour = k.text;
         switch (look)
@@ -982,18 +985,14 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         default:
             break;
         }
-        if (! state.empty())
-        {
-            dl.text(nameRight, top, Align::Right, TextStyleId::Label, stateColour, state);
-            nameRight -= ctx.measure(TextStyleId::Label, state) + tk::space[3];
-        }
-        else if (c.tempoOff) // a state for the moment comes first, TEMPO when it has cleared
-        {
-            dl.text(nameRight, top, Align::Right, TextStyleId::Label, p.warn, "TEMPO");
-            nameRight -= ctx.measure(TextStyleId::Label, "TEMPO") + tk::space[3];
-        }
-        if (nameRight > nameLeft)
-            padName(dl, ctx, c.name, nameLeft, top, nameRight - nameLeft, i == view.takes.selected, p.text);
+        // What it waits for or does now, between the number and the length. A state for the moment comes first,
+        // TEMPO when it has cleared.
+        const std::string_view shown = ! state.empty() ? state : c.tempoOff ? std::string_view("TEMPO") : "";
+        if (! shown.empty() && stateRight > stateLeft)
+            dl.text(stateRight, top, Align::Right, TextStyleId::Label, ! state.empty() ? stateColour : p.warn,
+                    fitted(ctx, TextStyleId::Label, std::string(shown), stateRight - stateLeft));
+        // The name across the pad, in one size on every pad
+        padName(dl, ctx, c.name, cell.x + kPad, row, cell.w - 2 * kPad, i == view.takes.selected, p.text, false);
     }
 }
 
@@ -1020,7 +1019,7 @@ void selectedTake(DrawList& dl, const HomeView& view, const UiContext& ctx, bool
     std::snprintf(text, sizeof text, "TAKE %d", sel + 1);
     dl.text(kPanelLeft, y, Align::Left, TextStyleId::Label, p.accent, text);
     padName(dl, ctx, c.name.empty() ? std::string("UNNAMED") : c.name, kPanelLeft, y + 24, kRight - kPanelLeft, true,
-            c.name.empty() ? p.muted : p.text);
+            c.name.empty() ? p.muted : p.text, true);
 }
 
 // The header, each value under its label: Rephrase's transport, the master's bar and tempo, the input deck, PHONES

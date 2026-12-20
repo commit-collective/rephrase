@@ -185,10 +185,10 @@ A shows up to eight take rows, in pad order. With more takes, the rows go first 
 then to those recording or armed, then to those you hear. "N TAKES HIDDEN", above the small pads, counts
 the rest. In A and B the selected take's number and name sit above small pads at the right.
 
-On a pad the number and the length stay in the top corners. On a big pad the name sits between them,
-above the waveform, with what the take waits for at its right. A long name gets smaller, then
-is cut with "...". On the selected pad it scrolls instead, as it does above the small pads. The selected
-take has a thick white frame.
+On a pad the number and the length stay in the top corners. On a big pad what the take waits for sits
+between them. The name runs across the pad, in the same size on every pad, over the centre line of the
+take's waveform. A long name is cut with "...". On the selected pad it scrolls instead, as it does above
+the small pads. The selected take has a thick white frame.
 
 When the player's rekordbox export is readable, Rephrase can show title and artist. With track analysis
 available, the blue waveform extends ahead of the playhead. On a shared lane, the track is above the

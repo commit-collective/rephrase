@@ -2,7 +2,7 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.2.0
 
 Rephrase can now record its own sound: its MAIN output or a single take, to bounce takes into one or keep a take's
 pitch and filter.

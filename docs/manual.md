@@ -179,8 +179,13 @@ why it has none.
 | B · Deck lanes | Players 1–4, their bars and the MAIN lane. The input is outlined in red. Tap a player lane to pick it. |
 | C · Pads | Large pads with take names, lengths, waveforms and progress. Tap one to select it. |
 
-On a big pad the number and the length stay in the top corners. A long name gets smaller, then is cut
-with "...". On the selected pad it scrolls instead. The selected take has a thick white frame.
+A shows up to eight take rows. With more takes, the selected one comes first, then those recording or
+armed, then those you hear, and "+N MORE" counts the rest. In A and B the selected take's number and
+name sit above small pads at the right.
+
+On a pad the number and the length stay in the top corners. On a big pad a long name gets smaller, then
+is cut with "...". On the selected pad it scrolls instead, as it does above the small pads. The selected
+take has a thick white frame.
 
 When the player's rekordbox export is readable, Rephrase can show title and artist. With track analysis
 available, the blue waveform extends ahead of the playhead. On a shared lane, the track is above the

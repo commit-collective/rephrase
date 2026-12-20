@@ -122,16 +122,37 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
             if (s.ms >= 0 && s.deck > 0 && beatsAgo(s.ms) >= -v.backBeats && beatsAgo(s.ms) <= 0)
                 v.switches[static_cast<std::size_t>(v.switchCount++)] = {beatsAgo(s.ms), s.deck};
     }
-    // The clips, a row for each pad with a take, pad 1 at the top as on the pads. None is left out.
+    // The clips, a row for each pad with a take, pad 1 at the top as on the pads. When more takes than rows have
+    // one, the rows go to the selected take, then those recording or armed, then those heard, then the others.
     v.clipCount = 0;
     v.rowCount = 0;
+    v.hiddenTakes = 0;
     if (in.takes == nullptr)
         return;
+    const auto rank = [&](int slot)
+    {
+        const auto& c = in.takes->cells[static_cast<std::size_t>(slot)];
+        if (slot == in.takes->selected)
+            return 0;
+        if (c.state == TakeCell::State::Recording || c.state == TakeCell::State::Armed)
+            return 1;
+        if (c.state == TakeCell::State::Playing && (c.onMain || c.inPhones))
+            return 2;
+        return c.state == TakeCell::State::Playing ? 3 : 4;
+    };
     std::vector<int> shown; // pads
     for (int pad = 0; pad < kPadsPerPage; ++pad)
         if (const int slot = in.page.slotOf(pad);
             slot >= 0 && in.takes->cells[static_cast<std::size_t>(slot)].state != TakeCell::State::Empty)
             shown.push_back(pad);
+    if (shown.size() > static_cast<std::size_t>(gui::home::kShownRows))
+    {
+        std::stable_sort(shown.begin(), shown.end(),
+                         [&](int a, int b) { return rank(in.page.slotOf(a)) < rank(in.page.slotOf(b)); });
+        v.hiddenTakes = static_cast<int>(shown.size()) - gui::home::kShownRows;
+        shown.resize(gui::home::kShownRows);
+        std::sort(shown.begin(), shown.end());
+    }
     v.rowCount = static_cast<int>(shown.size());
 
     const auto toBeats = [&](double ms) { return static_cast<float>((ms - in.nowMs) / beatMs); };

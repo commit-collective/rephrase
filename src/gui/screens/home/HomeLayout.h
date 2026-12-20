@@ -110,13 +110,17 @@ inline Box bigPadBox(const Box& r, int i) noexcept
     return {std::round(r.x + static_cast<float>(column) * (w + kBigPadGap)),
             std::round(r.y + static_cast<float>(row) * (h + kBigPadGap)), std::round(w), std::round(h)};
 }
-inline constexpr float kMiniLeft = 540, kMiniTop = 274, kMiniGap = 4, kMiniH = 32;
-inline constexpr float kMiniW = (760 - kMiniLeft - 3 * kMiniGap) / 4;
+// A and B's panel at the right of the content: the selected take, then the pads in miniature under it.
+inline constexpr float kPanelLeft = 540, kPanelTop = 118;
+inline constexpr float kMiniLeft = kPanelLeft, kMiniTop = 184, kMiniGap = 5;
+inline constexpr float kMiniW = (kScreenRight - kMiniLeft - 3 * kMiniGap) / 4;
+inline constexpr float kMiniH = (kContentBottom - kMiniTop - 3 * kMiniGap) / 4;
 inline Box miniPadBox(int i) noexcept
 {
     const int column = i % 4, row = 3 - i / 4;
-    return {kMiniLeft + static_cast<float>(column) * (kMiniW + kMiniGap),
-            kMiniTop + static_cast<float>(row) * (kMiniH + kMiniGap), kMiniW, kMiniH};
+    return {std::round(kMiniLeft + static_cast<float>(column) * (kMiniW + kMiniGap)),
+            std::round(kMiniTop + static_cast<float>(row) * (kMiniH + kMiniGap)), std::round(kMiniW),
+            std::round(kMiniH)};
 }
 
 // The take under a touch, 0 to 15, or -1: its row on A's timeline, or its pad in C, or its miniature pad in A and B.

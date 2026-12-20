@@ -204,6 +204,7 @@ struct TransportView
 // the takes as clips, where they were cut and where they play next. Places are in beats from now (app/Timeline.h).
 inline constexpr int kTimelinePx = 740;  // its widest on the screen
 inline constexpr int kTimelineRows = 16; // the clips' rows: one for each take, by pad
+inline constexpr int kShownRows = 8;     // the most rows A shows: the takes that matter most, the rest counted
 struct TimelineView
 {
     bool beats = false; // the master's grid is known. Else the scale is 120 BPM and there are no bars
@@ -264,7 +265,8 @@ struct TimelineView
         bool silent = false; // on air while the transport is stopped
     };
     static constexpr int kMaxClips = 2 * kTimelineRows; // a row holds a cut and what plays, or what records and comes
-    int rowCount = 0;                                   // the takes shown: every pad with a take
+    int rowCount = 0;                                   // the takes shown, kShownRows at most
+    int hiddenTakes = 0;                                // the takes with a row that did not fit
     std::array<Clip, kMaxClips> clips{};
     int clipCount = 0;
 };

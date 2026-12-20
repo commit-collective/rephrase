@@ -181,7 +181,7 @@ void clips()
         if (const auto& c = v.clips[static_cast<std::size_t>(k)]; c.pad == 5 && c.kind == Clip::Kind::Plays)
             CHECK(near(c.roundBeats, 2) && near(c.roundStart, -0.5f));
     air.roundBeats = 0;
-    // Sixteen takes: sixteen rows, none left out
+    // Sixteen takes: eight rows, the selected one and those heard first, the rest counted
     for (auto& cell : takes.cells)
         if (cell.state == TakeCell::State::Empty)
         {
@@ -189,14 +189,27 @@ void clips()
             cell.beats = 4;
             cell.inPhones = true;
         }
+    for (int i = 2; i < 16; ++i) // heard: pad 2 cued, pad 5 on MAIN and pad 13
+        takes.cells[static_cast<std::size_t>(i)].inPhones = i == 12;
+    const int selected = takes.selected;
+    takes.selected = 7;
     app::fillTimeline(v, in);
-    CHECK(v.rowCount == 16 && v.clipCount <= gui::home::TimelineView::kMaxClips);
+    CHECK(v.rowCount == gui::home::kShownRows && v.hiddenTakes == 16 - gui::home::kShownRows);
+    CHECK(v.clipCount <= gui::home::TimelineView::kMaxClips);
     bool seen[16]{};
+    int lastRowPad[gui::home::kShownRows]{};
     for (int k = 0; k < v.clipCount; ++k)
-        seen[v.clips[static_cast<std::size_t>(k)].pad - 1] =
-            v.clips[static_cast<std::size_t>(k)].row == v.clips[static_cast<std::size_t>(k)].pad - 1;
-    for (bool s : seen)
-        CHECK(s);
+    {
+        const auto& c = v.clips[static_cast<std::size_t>(k)];
+        seen[c.pad - 1] = true;
+        lastRowPad[c.row] = c.pad;
+    }
+    CHECK(seen[7] && seen[9] && seen[1] && seen[4] && seen[12]); // selected, recording, heard
+    for (int r = 1; r < gui::home::kShownRows; ++r)
+        CHECK(lastRowPad[r] > lastRowPad[r - 1]); // still in pad order
+    takes.selected = selected;
+    for (int i = 0; i < 16; ++i) // all heard again but pad 5, which is on MAIN
+        takes.cells[static_cast<std::size_t>(i)].inPhones = i != 4;
 
     // Paused, the take on MAIN is silent. Out of the headphones, a stopped take is too.
     in.transport.state = gui::home::TransportView::State::Paused;

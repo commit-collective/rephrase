@@ -278,7 +278,7 @@ void Home::pad(int slot, double nowMs)
         c.kind = C::Cancel;
         break;
     case PadAct::Again:    // the take plays on until the new one is whole
-        if (! sourceSent_) // the engine would cut it from the old source
+        if (! inputSent()) // the engine would cut it from the old source or on the old deck's beats
         {
             notify("TOO MANY PRESSES AT ONCE");
             return;
@@ -302,6 +302,8 @@ void Home::pad(int slot, double nowMs)
     }
     if (! engine_.send(c))
         notify("TOO MANY PRESSES AT ONCE");
+    else if (act == PadAct::Again)
+        armSent_ = engine_.sent();
     logMade();
 }
 
@@ -313,7 +315,7 @@ bool Home::record(int slot, bool retro)
         notify("RETRO TAKES ARE FROM LINE IN");
         return false;
     }
-    if (! sourceSent_) // the engine would cut it from the old source
+    if (! inputSent()) // the engine would cut it from the old source or on the old deck's beats
     {
         notify("TOO MANY PRESSES AT ONCE");
         return false;
@@ -331,6 +333,8 @@ bool Home::record(int slot, bool retro)
     const bool sent = engine_.send(c);
     if (! sent)
         notify("TOO MANY PRESSES AT ONCE");
+    else
+        armSent_ = engine_.sent();
     logMade();
     return sent;
 }
@@ -542,12 +546,20 @@ void Home::sendSource()
     sourceSent_ = engine_.send(c); // the queue holds 64: full only if the audio stopped. frame() sends it again
 }
 
+bool Home::inputSent() const noexcept
+{
+    return sourceSent_ && sentInput_.once && sentInput_.beats == beats_;
+}
+
 // A take armed or recording, or a new one of a playing pad. While one is, INPUT does not move into or out of Rephrase:
 // the take would be cut from two sources.
 bool Home::recording() const noexcept
 {
     using S = engine::TakeState;
-    for (const auto& t : engine_.takes().takes)
+    const auto& snap = engine_.takes();
+    if (static_cast<std::int32_t>(armSent_ - snap.applied) > 0) // sent, not in the snapshot yet
+        return true;
+    for (const auto& t : snap.takes)
         if (t.state == S::Armed || t.state == S::Recording || t.next == S::Armed || t.next == S::Recording)
             return true;
     return false;

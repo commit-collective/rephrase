@@ -276,6 +276,7 @@ private:
     void render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
                 float* phonesR) noexcept;
     double searchFrom(const Take& t) const noexcept;
+    std::optional<Beat> cutAt(const Take& t) const noexcept; // the boundary an armed take is cut on
     const Grid& master() const noexcept { return scheduler_.clock(); }
     // The slot's own take, not its new one or its old one fading out: the one the scheduler's requests are for
     bool current(const Take& t, int slot) const noexcept { return &t == &takes_[index(slot)]; }

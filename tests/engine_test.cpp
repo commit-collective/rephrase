@@ -158,8 +158,10 @@ void takeOnMain()
     arm.buffer = buffer.data();
     arm.capacity = rig.engine.takeCapacity();
     CHECK(rig.engine.send(arm));
-    rig.runUntil(9 * kFpb); // recorded from beat 4 to 8
+    CHECK(rig.engine.takes().applied != rig.engine.sent()); // sent, not taken yet
+    rig.runUntil(9 * kFpb);                                 // recorded from beat 4 to 8
     CHECK(rig.engine.takes().takes[0].state == engine::TakeState::Playing);
+    CHECK(rig.engine.takes().applied == rig.engine.sent());
     engine::TakeCommand main;
     main.kind = engine::TakeCommand::Kind::Main;
     main.slot = 0;

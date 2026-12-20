@@ -28,6 +28,20 @@ double TakeBank::searchFrom(const Take& t) const noexcept
                     grid_.anchor.frame - grid_.framesPerBeat * 0.25);
 }
 
+// The boundary an armed take is cut on. Cut from inside Rephrase, a cut that would reach back before its source was
+// picked waits for the first boundary after that, however far OFFSET reaches back.
+std::optional<Beat> TakeBank::cutAt(const Take& t) const noexcept
+{
+    auto b = nextStart(grid_, searchFrom(t), settings_.gridBeats);
+    if (b && t.internal && internal_ != nullptr)
+    {
+        const double first = static_cast<double>(internal_->oldest()) - static_cast<double>(settings_.offsetFrames);
+        if (b->frame < first)
+            b = nextStart(grid_, first, settings_.gridBeats);
+    }
+    return b;
+}
+
 void TakeBank::push(TakeEvent::Kind kind, int slot, double value, double aux) noexcept
 {
     if (eventHead_ - eventTail_ == events_.size())
@@ -859,12 +873,7 @@ void TakeBank::advance(Take& t, int slot, const CaptureRing& ring, std::uint64_t
 {
     if (t.state == TakeState::Armed && grid_.valid)
     {
-        auto b = nextStart(grid_, searchFrom(t), settings_.gridBeats);
-        // Cut from inside Rephrase: a cut reaching back before its source was picked waits for the next boundary
-        if (b && t.internal &&
-            std::llround(b->frame) + settings_.offsetFrames < static_cast<std::int64_t>(source(t, ring).oldest()))
-            b = nextStart(grid_, b->frame + 1, settings_.gridBeats);
-        if (b)
+        if (const auto b = cutAt(t))
         {
             // The deck's own packet for that beat came, or it is overdue: a lost packet does not hold the take.
             const bool heard = grid_.anchor.frame >= b->frame - grid_.framesPerBeat * 0.25;
@@ -939,7 +948,7 @@ TakeInfo TakeBank::info(int slot) const noexcept
         break;
     case TakeState::Armed:
         i.waiting = ! grid_.valid;
-        if (const auto b = nextStart(grid_, searchFrom(t), settings_.gridBeats))
+        if (const auto b = cutAt(t))
             i.waitBeats =
                 static_cast<float>(std::max(0.0, (b->frame - static_cast<double>(now_)) / grid_.framesPerBeat));
         break;
@@ -960,7 +969,7 @@ TakeInfo TakeBank::info(int slot) const noexcept
             i.nextWaiting = n.state == TakeState::Armed && ! grid_.valid;
             if (n.state == TakeState::Armed)
             {
-                if (const auto b = nextStart(grid_, searchFrom(n), settings_.gridBeats))
+                if (const auto b = cutAt(n))
                     i.nextWaitBeats =
                         static_cast<float>(std::max(0.0, (b->frame - static_cast<double>(now_)) / grid_.framesPerBeat));
             }

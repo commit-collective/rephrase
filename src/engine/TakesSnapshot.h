@@ -17,6 +17,7 @@ struct TakesSnapshot
     // What SHIFT + an empty pad would take now: from and to, in ms before now, or why it would be refused (-1: not)
     int retroWhy = 0;
     float retroFromAgoMs = 0, retroToAgoMs = 0;
+    std::uint32_t applied = 0; // the commands the engine has taken so far, to compare with Engine::sent()
 };
 
 using TakeEvents = base::rt::SpscQueue<TakeEvent, 64>;

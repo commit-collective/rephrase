@@ -148,7 +148,8 @@ private:
     void selectInput(int steps);
     void setInput(int number);
     void sendSource();
-    bool recording() const noexcept;            // a take is armed or recording, a new one of a pad included
+    bool inputSent() const noexcept; // INPUT's source and its deck's beats are both on their way to the engine
+    bool recording() const noexcept; // a take is armed or recording, a new one of a pad included
     bool recordedFrom(int slot) const noexcept; // the take INPUT is on while another pad records from it
     void readLink(double nowMs);
     void pad(int slot, double nowMs);
@@ -195,6 +196,7 @@ private:
     DeleteHolds holds_;
     bool settingsSent_ = false; // whether the engine has the last take settings
     bool sourceSent_ = true;    // whether the engine has INPUT's source
+    std::uint32_t armSent_ = 0; // Engine::sent() after the last new take: INPUT holds until the engine has it
     int recSlot_ = -1;          // the take REC armed last
     std::string takeName_;
     std::array<std::string, 16> names_{};  // each take's, given when it is whole

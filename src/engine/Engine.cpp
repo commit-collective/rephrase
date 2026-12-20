@@ -212,7 +212,10 @@ void Engine::process(const hal::AudioIO& io) noexcept
 
     bank_.startPeriod();
     for (TakeCommand c; commands_.pop(c);)
+    {
         command(c, first);
+        ++applied_;
+    }
     // The takes' PHONES go through the alignment with the monitor, in parts the scratch buffers hold. MAIN's copy for
     // the strip's blend goes through the same alignment, so both sides of the blend keep one timing.
     const bool monitor = monitor_.load(std::memory_order_relaxed);
@@ -284,6 +287,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
                      const auto r = bank_.retroRange(takeCapacity(), ring_);
                      const double end = static_cast<double>(first) + io.frames;
                      s.retroWhy = r.why;
+                     s.applied = applied_;
                      s.retroFromAgoMs =
                          static_cast<float>((end - static_cast<double>(r.startFrame)) * 1000.0 / sampleRate_);
                      s.retroToAgoMs =

@@ -128,7 +128,14 @@ public:
     // The takes. [UI]
     double rate() const noexcept { return sampleRate_; }
     std::uint32_t takeCapacity() const noexcept; // frames a take's buffer holds: 32 beats at kSlowestBpm
-    bool send(const TakeCommand& c) noexcept { return commands_.push(c); }
+    bool send(const TakeCommand& c) noexcept
+    {
+        if (! commands_.push(c))
+            return false;
+        ++sent_;
+        return true;
+    }
+    std::uint32_t sent() const noexcept { return sent_; } // the commands sent so far: TakesSnapshot::applied follows
     bool popTakeEvent(TakeEvent& out) noexcept { return events_.pop(out); }
     const TakesSnapshot& takes() const noexcept { return snapshot_.read(); }
 
@@ -176,6 +183,8 @@ private:
     TakeBank bank_;
     TakeSettings settings_;
     base::rt::SpscQueue<TakeCommand, 64> commands_;
+    std::uint32_t sent_ = 0;    // [UI]
+    std::uint32_t applied_ = 0; // [audio]
     TakeEvents events_;
     base::rt::TripleBuffer<TakesSnapshot> snapshot_;
     bool clockSet_ = false;

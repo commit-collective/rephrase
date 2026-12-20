@@ -882,9 +882,9 @@ void padName(DrawList& dl, const UiContext& ctx, const std::string& name, float 
 }
 
 // C: the pads as they lie, big. Each has its number and its length in the top corners, where they never move, its
-// name under them and its waveform behind. Green on MAIN, red while it records, with a white strip at the bottom for
-// how far it recorded or how far it is through its round. A cyan corner while it is in the headphones, and a thick
-// white frame on the selected take.
+// name between them and its waveform under them, clear of the text. Green on MAIN, red while it records, with a white
+// strip at the bottom for how far it recorded or how far it is through its round. A cyan corner while it is in the
+// headphones, and a thick white frame on the selected take.
 void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
 {
     using S = TakeCell::State;
@@ -904,7 +904,8 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         const bool again = c.state == S::Playing && c.next != S::Empty; // a new take of it records
         if (c.state == S::Playing)
         {
-            const RectF band{cell.x + 4, cell.y + 22, cell.w - 8, cell.h - 28};
+            constexpr float kWaveTop = 26, kWaveBottom = 10; // under the top line, over the progress strip
+            const RectF band{cell.x + 4, cell.y + kWaveTop, cell.w - 8, cell.h - kWaveTop - kWaveBottom};
             wholeWave(dl, c, band, withAlpha(p.text, 0.2f), withAlpha(p.text, 0.08f));
             if (c.launchBeats < 0)
                 dl.fill({playheadX(c, band), band.y, 1, band.h}, withAlpha(p.text, 0.4f));
@@ -923,6 +924,7 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         const float top = cell.y + 12, row = cell.y + 40;
         std::snprintf(text, sizeof text, "%d", i + 1);
         dl.text(cell.x + kPad, top, Align::Left, TextStyleId::Label, c.state == S::Empty ? p.muted : k.text, text);
+        const float nameLeft = cell.x + kPad + ctx.measure(TextStyleId::Label, text) + tk::space[3];
         if (c.state == S::Empty)
         {
             if (! c.notice.empty()) // why a take could not be made, for a moment
@@ -932,16 +934,20 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         }
         const int beats =
             look == PadLook::Armed || look == PadLook::Recording ? (again ? c.nextBeats : c.beats) : c.beats;
+        float nameRight = cell.x + cell.w - kPad - kCorner; // the name ends where the length begins
         if (beats > 0)
         {
-            const float right = cell.x + cell.w - kPad - kCorner;
             const std::string length = beatsText(static_cast<float>(beats));
-            dl.text(right, top, Align::Right, TextStyleId::Value, k.text, length);
+            dl.text(nameRight, top, Align::Right, TextStyleId::Value, k.text, length);
+            nameRight -= ctx.measure(TextStyleId::Value, length) + tk::space[1];
             const char* scale = c.tempoScale > 1.5f ? "x2" : c.tempoScale < 0.75f ? "/2" : "";
             if (*scale != 0 && c.state == S::Playing)
-                dl.text(right - ctx.measure(TextStyleId::Value, length) - tk::space[1], top, Align::Right,
-                        TextStyleId::Caption, k.text, scale);
+            {
+                dl.text(nameRight, top, Align::Right, TextStyleId::Caption, k.text, scale);
+                nameRight -= ctx.measure(TextStyleId::Caption, scale);
+            }
         }
+        nameRight -= tk::space[3];
         // What it waits for or does now, at the right of its name
         std::string_view state;
         std::uint32_t stateColour = k.text;
@@ -976,18 +982,18 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         default:
             break;
         }
-        float nameRight = cell.x + cell.w - kPad;
         if (! state.empty())
         {
-            dl.text(nameRight, row, Align::Right, TextStyleId::Label, stateColour, state);
+            dl.text(nameRight, top, Align::Right, TextStyleId::Label, stateColour, state);
             nameRight -= ctx.measure(TextStyleId::Label, state) + tk::space[3];
         }
         else if (c.tempoOff) // a state for the moment comes first, TEMPO when it has cleared
         {
-            dl.text(nameRight, row, Align::Right, TextStyleId::Label, p.warn, "TEMPO");
+            dl.text(nameRight, top, Align::Right, TextStyleId::Label, p.warn, "TEMPO");
             nameRight -= ctx.measure(TextStyleId::Label, "TEMPO") + tk::space[3];
         }
-        padName(dl, ctx, c.name, cell.x + kPad, row, nameRight - cell.x - kPad, i == view.takes.selected, p.text);
+        if (nameRight > nameLeft)
+            padName(dl, ctx, c.name, nameLeft, top, nameRight - nameLeft, i == view.takes.selected, p.text);
     }
 }
 

@@ -10,7 +10,7 @@
 namespace gui::home
 {
 // The width the timeline is drawn at in each layout (app/Home fills it at that width).
-inline constexpr int kLayoutWidth[kLayouts] = {470, 470, 702};
+inline constexpr int kLayoutWidth[kLayouts] = {470, 470, 740};
 // Places on the screen that a touch finds, shared by the drawing (HomeScreen) and the touch (app/Home).
 struct Box
 {
@@ -21,8 +21,11 @@ struct Box
         return fx >= x && fx < x + w && fy >= y && fy < y + h;
     }
 };
+// The screen's edges, the header's rule and the line the content ends on, above the encoder strip.
+inline constexpr float kScreenLeft = 10, kScreenRight = 790, kHeaderBottom = 50, kContentBottom = 414;
 // The tiles under the header, in A and C: decks 1 to 4, then Rephrase's own (4).
-inline constexpr float kTilesLeft = 40, kTilesRight = 760, kTilesTop = 60, kTilesHeight = 76, kTilesGap = 8;
+inline constexpr float kTilesLeft = kScreenLeft, kTilesRight = kScreenRight, kTilesTop = 54, kTilesHeight = 40,
+                       kTilesGap = 7;
 inline constexpr float kTilesWidth = (kTilesRight - kTilesLeft - 4 * kTilesGap) / 5;
 inline Box tileBox(int i) noexcept
 {
@@ -31,11 +34,11 @@ inline Box tileBox(int i) noexcept
 }
 // The meters at the left edge, a pair in every layout: IN (LINE IN) then OUT (MAIN, what Rephrase plays). Each is a
 // label over a column of two thin sides, L and R. They start under the title row and end with the content.
-inline constexpr float kMeterX = 40, kMeterW = 10, kMeterPitch = 20, kMeterLabelH = 14, kMeterBottom = 430;
+inline constexpr float kMeterX = 4, kMeterW = 12, kMeterPitch = 26, kMeterLabelH = 16, kMeterBottom = kContentBottom;
 inline constexpr float kMetersRight = kMeterX + kMeterPitch + kMeterW; // the content starts a little right of it
 inline constexpr float meterTop(Layout layout) noexcept
 {
-    return layout == Layout::Lanes ? 86 : layout == Layout::Pads ? 164 : 166;
+    return layout == Layout::Lanes ? 86 : 118;
 }
 inline constexpr Box meterBox(Layout layout, int which) noexcept // 0 IN, 1 OUT, label included
 {
@@ -56,7 +59,7 @@ inline constexpr float inputLaneShare(bool sampling) noexcept
 }
 
 // Layout B's lanes: a lane for each deck on the link, then Rephrase's output at the bottom.
-inline constexpr Box kLanesBox{78, 86, 450, 344};
+inline constexpr Box kLanesBox{78, 86, 450, kContentBottom - 86};
 inline constexpr float kLanesGap = 4;
 inline float outputLaneHeight() noexcept
 {
@@ -76,7 +79,7 @@ inline Box outputLaneBox() noexcept
 }
 
 // Layout A's timeline: the input's lane at the top (a share of the height, kLaneGap under it), then a row per take.
-inline constexpr Box kTimelineBox{78, 166, 450, 264};
+inline constexpr Box kTimelineBox{78, 118, 450, kContentBottom - 118};
 inline constexpr float kLaneGap = 6;
 inline Box timelineRowsBox(bool sampling) noexcept
 {
@@ -96,8 +99,10 @@ inline Box rowBox(const Box& rows, int count, int row) noexcept
     return {rows.x, rows.y + static_cast<float>(row) * (h + gap), rows.w, h};
 }
 // Layout C's pads, four by four as on the panel (pad 1 bottom left), and the miniature pads of A and B.
-inline constexpr Box kBigPadsBox{78, 206, 682, 224};
-inline constexpr float kBigPadGap = 6;
+// C's strip of the master's bars, and the pads under it.
+inline constexpr Box kBarStripBox{50, 118, kScreenRight - 50, 30};
+inline constexpr Box kBigPadsBox{50, 154, kScreenRight - 50, kContentBottom - 154};
+inline constexpr float kBigPadGap = 5;
 inline Box bigPadBox(const Box& r, int i) noexcept
 {
     const float w = (r.w - 3 * kBigPadGap) / 4, h = (r.h - 3 * kBigPadGap) / 4;
@@ -105,7 +110,7 @@ inline Box bigPadBox(const Box& r, int i) noexcept
     return {std::round(r.x + static_cast<float>(column) * (w + kBigPadGap)),
             std::round(r.y + static_cast<float>(row) * (h + kBigPadGap)), std::round(w), std::round(h)};
 }
-inline constexpr float kMiniLeft = 540, kMiniTop = 288, kMiniGap = 4, kMiniH = 32;
+inline constexpr float kMiniLeft = 540, kMiniTop = 274, kMiniGap = 4, kMiniH = 32;
 inline constexpr float kMiniW = (760 - kMiniLeft - 3 * kMiniGap) / 4;
 inline Box miniPadBox(int i) noexcept
 {
@@ -142,7 +147,7 @@ inline int takeAt(Layout layout, const TimelineView& t, bool sampling, int x, in
 // The encoder strip at the bottom, under its rule: each knob's name and value centred over the knob. The centre of
 // each knob under the screen, 1 to 6, in the screen's pixels: the DJS-1000's face to scale, as the emulator's virtual
 // deck draws it. The knobs sit 139 pixels apart, the first 54 from the screen's left edge.
-inline constexpr float kEncoderTop = 438;
+inline constexpr float kEncoderTop = 420;
 inline constexpr float kKnobX[6] = {54, 193, 333, 472, 611, 751};
 inline constexpr float kKnobPitch = 139;
 inline float knobX(int knob) noexcept
@@ -158,22 +163,25 @@ inline int encoderAt(int x, int y) noexcept
     return std::clamp(k, 1, 6);
 }
 
-// The layout selector, in the screen's right margin above the encoder strip: three boxes, one over the other.
-inline constexpr float kLayoutBoxX = 772, kLayoutBoxY = 350, kLayoutBoxSize = 22, kLayoutBoxGap = 4;
-inline constexpr float layoutBoxTop(int i) noexcept
+// The layout selector, at the right of Rephrase's own tile: three boxes side by side.
+inline constexpr float kLayoutBoxSize = 22, kLayoutBoxGap = 4;
+inline Box layoutBox(int i) noexcept
 {
-    return kLayoutBoxY + static_cast<float>(i) * (kLayoutBoxSize + kLayoutBoxGap);
+    const Box own = tileBox(4);
+    const float left = own.x + own.w - 6 - kLayouts * kLayoutBoxSize - (kLayouts - 1) * kLayoutBoxGap;
+    return {left + static_cast<float>(i) * (kLayoutBoxSize + kLayoutBoxGap), own.y + (own.h - kLayoutBoxSize) / 2,
+            kLayoutBoxSize, kLayoutBoxSize};
 }
 // The layout under a touch, or -1. A finger gets a few pixels round each box.
 inline int layoutAt(int x, int y) noexcept
 {
     constexpr float kSlack = 4;
-    const auto fx = static_cast<float>(x), fy = static_cast<float>(y);
-    if (fx < kLayoutBoxX - kSlack || fx > kLayoutBoxX + kLayoutBoxSize + kSlack)
-        return -1;
     for (int i = 0; i < kLayouts; ++i)
-        if (fy >= layoutBoxTop(i) - kSlack * 0.5f && fy <= layoutBoxTop(i) + kLayoutBoxSize + kSlack * 0.5f)
+    {
+        const Box b = layoutBox(i);
+        if (Box{b.x - kLayoutBoxGap / 2, b.y - kSlack, b.w + kLayoutBoxGap, b.h + 2 * kSlack}.holds(x, y))
             return i;
+    }
     return -1;
 }
 

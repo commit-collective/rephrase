@@ -4,6 +4,7 @@
 
 #include "gui/core/Widget.h"
 #include "gui/render/DrawList.h"
+#include "gui/screens/home/HomeView.h"
 #include "gui/screens/settings/SettingsView.h"
 
 namespace gui::settings
@@ -11,6 +12,7 @@ namespace gui::settings
 class SettingsScreen
 {
 public:
-    void build(DrawList& dl, const SettingsView& view, const UiContext& ctx) const;
+    // `home` gives the system's state for the header.
+    void build(DrawList& dl, const SettingsView& view, const home::HomeView& home, const UiContext& ctx) const;
 };
 } // namespace gui::settings

@@ -44,6 +44,7 @@ enum class TextStyleId : std::uint8_t
     Value,
     ValueL,
     Display,
+    Heading,
     Count
 };
 

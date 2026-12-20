@@ -23,7 +23,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
-STYLE_ORDER = ["caption", "label", "body", "body-strong", "title", "value-s", "value", "value-l", "display"]
+STYLE_ORDER = ["caption", "label", "body", "body-strong", "title", "value-s", "value", "value-l", "display", "heading"]
 DIRECT_FIRST, DIRECT_LAST = 0x20, 0x17F
 SS = 8  # supersampling factor
 GENERATOR = b"gen_atlas.py 1"

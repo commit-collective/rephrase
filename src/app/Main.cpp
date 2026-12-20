@@ -506,7 +506,7 @@ int run(hal::PlatformSettings settings)
                 {
                     const gui::UiContext ctx{gui::theme::palette(), gui.measure(), now, focus};
                     if (settingsPage.isOpen())
-                        settingsScreen.build(dl, settingsPage.view(), ctx);
+                        settingsScreen.build(dl, settingsPage.view(), home.view(), ctx);
                     else
                         screen.build(dl, home.view(), ctx);
                 }))

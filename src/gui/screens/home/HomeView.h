@@ -202,7 +202,7 @@ struct TransportView
 
 // Where Rephrase stands among the decks: the master's bars across, now fixed, the input's waveform in the past, and
 // the takes as clips, where they were cut and where they play next. Places are in beats from now (app/Timeline.h).
-inline constexpr int kTimelinePx = 720;  // its widest on the screen
+inline constexpr int kTimelinePx = 740;  // its widest on the screen
 inline constexpr int kTimelineRows = 16; // the clips' rows: one for each take, by pad
 struct TimelineView
 {

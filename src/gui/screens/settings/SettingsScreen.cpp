@@ -1,5 +1,6 @@
 #include "gui/screens/settings/SettingsScreen.h"
 
+#include "gui/screens/status/StatusHeader.h"
 #include "gui/theme/Theme.h"
 
 #include <algorithm>
@@ -9,13 +10,12 @@ namespace gui::settings
 {
 namespace tk = ::gui::tokens;
 
-void SettingsScreen::build(DrawList& dl, const SettingsView& view, const UiContext& ctx) const
+void SettingsScreen::build(DrawList& dl, const SettingsView& view, const home::HomeView& home,
+                           const UiContext& ctx) const
 {
     const auto& p = ctx.palette;
     dl.fill({0, 0, static_cast<float>(tk::canvasWidth), static_cast<float>(tk::canvasHeight)}, p.bg);
-    dl.text(kRowsLeft, 26, Align::Left, TextStyleId::Title, p.text, "SETTINGS");
-    dl.text(kRowsRight, 26, Align::Right, TextStyleId::Caption, view.note.empty() ? p.muted : p.warn,
-            view.note.empty() ? "KEPT IN " + view.file : view.note);
+    status::statusHeader(dl, home, "SETTINGS", kRowsLeft, kRowsRight, ctx);
     dl.fill({kRowsLeft, 52, kRowsRight - kRowsLeft, static_cast<float>(tk::borderHairline)}, p.line);
 
     const int count = static_cast<int>(view.rows.size());
@@ -56,8 +56,10 @@ void SettingsScreen::build(DrawList& dl, const SettingsView& view, const UiConte
         dl.fill({kRowsRight + 6, thumbY, 3, thumbH}, p.muted);
     }
     dl.fill({kRowsLeft, 438, kRowsRight - kRowsLeft, static_cast<float>(tk::borderHairline)}, p.line);
-    dl.text(400, 458, Align::Centre, TextStyleId::Caption, p.muted,
+    dl.text(400, 451, Align::Centre, TextStyleId::Caption, p.muted,
             view.editing ? "TURN: CHANGE    PUSH: KEEP    BACK: CANCEL"
                          : "TURN: CHOOSE    PUSH: CHANGE    HOME OR BACK: LEAVE");
+    dl.text(400, 468, Align::Centre, TextStyleId::Caption, view.note.empty() ? p.muted : p.warn,
+            view.note.empty() ? "KEPT IN " + view.file : view.note);
 }
 } // namespace gui::settings

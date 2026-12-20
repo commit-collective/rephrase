@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <utility>
 
 namespace
 {
@@ -48,9 +49,10 @@ void barsAndPast()
     in.history = &h;
     app::fillTimeline(v, in);
     CHECK(v.beats && near(v.phase, 2.5f));
-    CHECK(near(v.backBeats, 16) && near(v.aheadBeats, 16) && v.nowPx == 360);
-    // A second is two beats, 45 pixels before now.
-    CHECK(near(v.past[314], 1.0f) || near(v.past[315], 1.0f));
+    CHECK(near(v.backBeats, 16) && near(v.aheadBeats, 16) && v.nowPx == gui::home::kTimelinePx / 2);
+    // A second is two beats, a sixteenth of the width before now
+    const auto second = static_cast<std::size_t>(v.nowPx - gui::home::kTimelinePx / 16);
+    CHECK(near(v.past[second - 1], 1.0f) || near(v.past[second], 1.0f));
     CHECK(near(v.past[200], 0.1f) && near(v.past[340], 0.1f) && near(v.past[359], 0.1f));
 
     // A lane for each deck on the link, its own bar: deck 3 had its downbeat half a second ago
@@ -76,7 +78,7 @@ void barsAndPast()
     app::fillTimeline(v, in);
     {
         const auto& l = v.lanes[1];
-        const float perBeat = 720.0f / 32;
+        const float perBeat = static_cast<float>(gui::home::kTimelinePx) / 32;
         const auto at = [&](float beats)
         { return l.wave[static_cast<std::size_t>(std::lround(static_cast<float>(v.nowPx) + beats * perBeat))]; };
         CHECK(l.hasWave && near(at(-0.5f), 0) && near(at(1.2f), 1) && near(at(2.8f), 1) && near(at(3.3f), 0));
@@ -93,13 +95,13 @@ void barsAndPast()
     in.widthPx = 470;
     app::fillTimeline(v, in);
     CHECK(v.widthPx == 470 && v.nowPx == 235);
-    in.widthPx = 720;
+    in.widthPx = gui::home::kTimelinePx;
 
     in.backBars = 2;
     in.aheadBars = 6;
     in.master.valid = false; // the scale of 120 BPM, no bars
     app::fillTimeline(v, in);
-    CHECK(! v.beats && v.nowPx == 180 && near(v.phase, 0));
+    CHECK(! v.beats && v.nowPx == gui::home::kTimelinePx / 4 && near(v.phase, 0));
 }
 
 void clips()
@@ -229,7 +231,7 @@ void output()
     in.master = {true, 10000, 1, 120};
     in.output = &main;
     app::fillTimeline(v, in);
-    const float perBeat = 720.0f / 32;
+    const float perBeat = static_cast<float>(gui::home::kTimelinePx) / 32;
     const auto at = [&](float beats)
     { return v.output[static_cast<std::size_t>(std::lround(static_cast<float>(v.nowPx) - beats * perBeat))]; };
     CHECK(near(at(0.5f), 0) && near(at(2), 0.8f) && near(at(3.5f), 0) &&
@@ -274,15 +276,23 @@ void deckTouch()
     // The IN meter switches the input monitor in every layout, and OUT, beside it, does not
     for (const Layout l : {Layout::Timeline, Layout::Lanes, Layout::Pads})
     {
-        CHECK(gui::home::inMeterAt(l, 45, 300));
-        CHECK(! gui::home::inMeterAt(l, 64, 300));
-        CHECK(! gui::home::inMeterAt(l, 45, 60));
+        const auto in = gui::home::meterBox(l, 0), out = gui::home::meterBox(l, 1);
+        const int x = static_cast<int>(in.x + in.w / 2), y = static_cast<int>(in.y + in.h / 2);
+        CHECK(gui::home::inMeterAt(l, x, y));
+        CHECK(! gui::home::inMeterAt(l, static_cast<int>(out.x + out.w / 2), y));
+        CHECK(! gui::home::inMeterAt(l, x, 60));
         CHECK(gui::home::meterBox(l, 1).x >= gui::home::meterBox(l, 0).x + gui::home::kMeterW);
     }
     gui::home::TimelineView t;
-    CHECK(deckAt(Layout::Timeline, t, 100, 90) == 1 && deckAt(Layout::Pads, t, 400, 100) == 3);
-    CHECK(deckAt(Layout::Timeline, t, 700, 90) == 0); // Rephrase's own tile
-    CHECK(deckAt(Layout::Timeline, t, 100, 200) == 0);
+    const auto mid = [](int i)
+    {
+        const auto b = gui::home::tileBox(i);
+        return std::pair{static_cast<int>(b.x + b.w / 2), static_cast<int>(b.y + b.h / 2)};
+    };
+    CHECK(deckAt(Layout::Timeline, t, mid(0).first, mid(0).second) == 1);
+    CHECK(deckAt(Layout::Pads, t, mid(2).first, mid(2).second) == 3);
+    CHECK(deckAt(Layout::Timeline, t, mid(4).first, mid(4).second) == 0); // Rephrase's own tile
+    CHECK(deckAt(Layout::Timeline, t, mid(0).first, 200) == 0);
     t.laneCount = 2;
     t.lanes[0].number = 2;
     t.lanes[1].number = 4;
@@ -310,17 +320,20 @@ void barCount()
     CHECK(at(4100, 4) == first + 1); // the deck went back a bar
 }
 
-// The A B C boxes in the right margin, with a little slack for a finger
+// The A B C boxes in Rephrase's own tile, with a little slack for a finger
 void layoutBoxes()
 {
-    using gui::home::layoutAt;
-    CHECK(layoutAt(783, 361) == 0);
-    CHECK(layoutAt(783, 387) == 1);
-    CHECK(layoutAt(783, 413) == 2);
-    CHECK(layoutAt(770, 426) == 2);
-    CHECK(layoutAt(783, 440) == -1);
-    CHECK(layoutAt(740, 387) == -1);
-    CHECK(layoutAt(783, 330) == -1);
+    using gui::home::layoutAt, gui::home::layoutBox;
+    for (int i = 0; i < gui::home::kLayouts; ++i)
+    {
+        const auto b = layoutBox(i);
+        const int x = static_cast<int>(b.x + b.w / 2), y = static_cast<int>(b.y + b.h / 2);
+        CHECK(layoutAt(x, y) == i);
+        CHECK(layoutAt(x, static_cast<int>(b.y + b.h) + 2) == i); // just below, within the slack
+        CHECK(layoutAt(x, static_cast<int>(b.y + b.h) + 12) == -1);
+    }
+    const auto first = layoutBox(0);
+    CHECK(layoutAt(static_cast<int>(first.x) - 10, static_cast<int>(first.y + 5)) == -1);
 }
 } // namespace
 

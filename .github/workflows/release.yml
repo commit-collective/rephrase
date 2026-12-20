@@ -1,0 +1,50 @@
+# A tag becomes a GitHub release: the changelog's entry as the notes and the build for the unit attached. Run it by
+# hand (Actions, Run workflow) for a tag that has no release yet, or after a correction to the changelog, to write the
+# notes again from main's changelog. The build is always made from the tag.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The tag to make a release of, or whose notes are written again"
+        required: true
+        default: "v0.1.0"
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Release notes from main's changelog
+        run: python3 tools/release_notes.py "$TAG" > "$RUNNER_TEMP/notes.md"
+      - run: git checkout "refs/tags/$TAG"
+      - uses: docker/setup-buildx-action@v3
+      - name: Toolchain image (cached)
+        uses: docker/build-push-action@v6
+        with:
+          context: toolchain
+          tags: sp16-toolchain:v2-gcc13
+          load: true
+          cache-from: type=gha,scope=toolchain
+          cache-to: type=gha,mode=max,scope=toolchain
+      - run: scripts/build-unit.sh
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release upload "$TAG" out/rephrase --clobber
+          else
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" out/rephrase
+          fi

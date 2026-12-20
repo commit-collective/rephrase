@@ -28,8 +28,9 @@ You need a FAT32 USB stick.
 
 1. Use the community boot menu [1.3.0](https://github.com/freesp16/bootmenu/releases/tag/v1.3.0) or later. Download
    its `autoexec.bin` and copy it to the root of the stick.
-2. Follow the [Build](#build) steps, then copy `out/rephrase` to the stick: to its root next to `autoexec.bin`, or
-   into a folder `apps/rephrase/`. Leave your other boot menu apps in place.
+2. Download `rephrase` from the [latest release](https://github.com/commit-collective/rephrase/releases/latest), or
+   follow the [Build](#build) steps and take `out/rephrase`. Copy it to the stick: to its root next to
+   `autoexec.bin`, or into a folder `apps/rephrase/`. Leave your other boot menu apps in place.
 3. Plug the stick into the unit while it is on. The boot menu lists **Rephrase**. Turn SELECT to choose it and push
    SELECT to start it.
 

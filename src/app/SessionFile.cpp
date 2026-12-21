@@ -1,5 +1,6 @@
 #include "app/SessionFile.h"
 
+#include "app/History.h"
 #include "app/SettingsList.h"
 #include "engine/BeatGrid.h"
 #include "engine/Scheduler.h"
@@ -69,8 +70,9 @@ template <typename T> bool parse(std::string_view s, T& out)
     return r.ec == std::errc{} && r.ptr == s.data() + s.size();
 }
 
-void put(std::string& out, int pad, const char* field, std::string_view value)
+void put(std::string& out, std::string_view prefix, int pad, const char* field, std::string_view value)
 {
+    out += prefix;
     out += "pad.";
     out += std::to_string(pad + 1);
     out += '.';
@@ -151,6 +153,62 @@ std::uint16_t get16(const std::byte* p)
     std::memcpy(&v, p, 2);
     return v;
 }
+// A pad's lines, each key after `prefix`
+void putPad(std::string& out, std::string_view prefix, const SavedPad& p)
+{
+    const auto& c = p.controls;
+    const int i = p.pad;
+    put(out, prefix, i, "file", encode(p.file));
+    put(out, prefix, i, "name", encode(p.name));
+    put(out, prefix, i, "title", encode(p.source.title));
+    put(out, prefix, i, "tempo", number(p.source.tempo));
+    put(out, prefix, i, "deck", std::to_string(p.source.deck));
+    put(out, prefix, i, "drive", std::to_string(p.source.drive));
+    put(out, prefix, i, "track", std::to_string(p.source.id));
+    put(out, prefix, i, "beats", std::to_string(p.cutBeats));
+    put(out, prefix, i, "frames_per_beat", number(p.cutFramesPerBeat));
+    put(out, prefix, i, "count_beats", std::to_string(p.countBeats));
+    put(out, prefix, i, "level", std::to_string(c.level10));
+    put(out, prefix, i, "pitch", std::to_string(c.cents));
+    put(out, prefix, i, "filter", std::to_string(c.filter));
+    put(out, prefix, i, "start", std::to_string(c.start16));
+    put(out, prefix, i, "length", std::to_string(c.lengthQuarters));
+    put(out, prefix, i, "position", std::to_string(c.position));
+}
+
+// The pads read so far, of the session or of one snapshot
+struct PadsRead
+{
+    std::array<SavedPad, engine::kTakes> pads{};
+    std::array<bool, engine::kTakes> seen{}, bad{};
+
+    // A line whose key, after its prefix, is pad.<n>.<field>. False when it is not a pad's.
+    bool line(std::string_view key, std::string_view value)
+    {
+        if (key.substr(0, 4) != "pad.")
+            return false;
+        key.remove_prefix(4);
+        const auto dot = key.find('.');
+        int n = 0;
+        if (dot == std::string_view::npos || ! parse(key.substr(0, dot), n) || n < 1 || n > engine::kTakes)
+            return false;
+        const auto i = static_cast<std::size_t>(n - 1);
+        seen[i] = true;
+        pads[i].pad = n - 1;
+        if (! setField(pads[i], key.substr(dot + 1), value))
+            bad[i] = true;
+        return true;
+    }
+    std::vector<SavedPad> usablePads() const
+    {
+        std::vector<SavedPad> out;
+        for (std::size_t i = 0; i < pads.size(); ++i)
+            if (seen[i] && ! bad[i] && usable(pads[i]))
+                out.push_back(pads[i]);
+        return out;
+    }
+};
+
 bool tag(const std::byte* p, const char* t)
 {
     return std::memcmp(p, t, 4) == 0;
@@ -167,6 +225,13 @@ std::string takeFileName(int pad)
     return buf;
 }
 
+std::string snapshotFileName(int snapshot, int pad)
+{
+    char buf[48]; // room for any two ints
+    std::snprintf(buf, sizeof buf, "snap%02d-take%02d.wav", snapshot + 1, pad + 1);
+    return buf;
+}
+
 std::string sessionFolderName(int number)
 {
     char buf[32];
@@ -180,30 +245,18 @@ int sessionNumber(std::string_view folder)
     return folder.size() == kSessionDigits && parse(folder, n) && n > 0 ? n : 0;
 }
 
-std::string sessionText(const std::vector<SavedPad>& pads)
+std::string sessionText(const std::vector<SavedPad>& pads, const std::vector<SavedSnapshot>& snapshots)
 {
     std::string out =
         "# A Rephrase session: each pad's take and its settings\nformat=" + std::to_string(kSessionFormat) + "\n";
     for (const auto& p : pads)
+        putPad(out, "", p);
+    for (const auto& s : snapshots)
     {
-        const auto& c = p.controls;
-        const int i = p.pad;
-        put(out, i, "file", encode(p.file));
-        put(out, i, "name", encode(p.name));
-        put(out, i, "title", encode(p.source.title));
-        put(out, i, "tempo", number(p.source.tempo));
-        put(out, i, "deck", std::to_string(p.source.deck));
-        put(out, i, "drive", std::to_string(p.source.drive));
-        put(out, i, "track", std::to_string(p.source.id));
-        put(out, i, "beats", std::to_string(p.cutBeats));
-        put(out, i, "frames_per_beat", number(p.cutFramesPerBeat));
-        put(out, i, "count_beats", std::to_string(p.countBeats));
-        put(out, i, "level", std::to_string(c.level10));
-        put(out, i, "pitch", std::to_string(c.cents));
-        put(out, i, "filter", std::to_string(c.filter));
-        put(out, i, "start", std::to_string(c.start16));
-        put(out, i, "length", std::to_string(c.lengthQuarters));
-        put(out, i, "position", std::to_string(c.position));
+        const std::string prefix = "snapshot." + std::to_string(s.index + 1) + ".";
+        out += prefix + "main=" + std::to_string(s.main) + "\n";
+        for (const auto& p : s.pads)
+            putPad(out, prefix, p);
     }
     return out;
 }
@@ -211,8 +264,10 @@ std::string sessionText(const std::vector<SavedPad>& pads)
 SavedSession parseSession(std::string_view text)
 {
     SavedSession out;
-    std::array<SavedPad, engine::kTakes> pads{};
-    std::array<bool, engine::kTakes> seen{}, bad{};
+    PadsRead pads;
+    std::array<PadsRead, kSnapshots> snaps{};
+    std::array<bool, kSnapshots> stored{};
+    std::array<std::uint32_t, kSnapshots> main{};
     std::size_t at = 0;
     while (at < text.size())
     {
@@ -223,28 +278,30 @@ SavedSession parseSession(std::string_view text)
         at = end + 1;
         std::string_view key = line.key;
         if (key == "format")
-        {
             parse(line.value, out.format);
-            continue;
+        else if (key.substr(0, 9) == "snapshot.")
+        {
+            key.remove_prefix(9);
+            const auto dot = key.find('.');
+            int n = 0;
+            if (dot == std::string_view::npos || ! parse(key.substr(0, dot), n) || n < 1 || n > kSnapshots)
+                continue;
+            const auto i = static_cast<std::size_t>(n - 1);
+            key.remove_prefix(dot + 1);
+            if (key == "main")
+                stored[i] = parse(line.value, main[i]);
+            else
+                snaps[i].line(key, line.value);
         }
-        if (key.substr(0, 4) != "pad.")
-            continue;
-        key.remove_prefix(4);
-        const auto dot = key.find('.');
-        int n = 0;
-        if (dot == std::string_view::npos || ! parse(key.substr(0, dot), n) || n < 1 || n > engine::kTakes)
-            continue;
-        const auto i = static_cast<std::size_t>(n - 1);
-        seen[i] = true;
-        pads[i].pad = n - 1;
-        if (! setField(pads[i], key.substr(dot + 1), line.value))
-            bad[i] = true;
+        else
+            pads.line(key, line.value);
     }
     if (out.format < 1)
         return {};
-    for (std::size_t i = 0; i < pads.size(); ++i)
-        if (seen[i] && ! bad[i] && usable(pads[i]))
-            out.pads.push_back(pads[i]);
+    out.pads = pads.usablePads();
+    for (std::size_t i = 0; i < snaps.size(); ++i)
+        if (stored[i])
+            out.snapshots.push_back({static_cast<int>(i), main[i], snaps[i].usablePads()});
     return out;
 }
 

@@ -81,6 +81,18 @@ public:
         forget(sent);
         return true;
     }
+    // A loaded session's pads and snapshots, the current ones, a step of their own. The snapshots are new, held by
+    // nothing else the history keeps.
+    void load(const Session& pads, const Snapshots& snapshots, std::uint32_t sent)
+    {
+        retain(pads);
+        for (const auto& snap : snapshots)
+            if (snap != nullptr)
+                retain(snap->pads);
+        undo_.push_back(current_);
+        current_ = {pads, snapshots};
+        forget(sent);
+    }
     // A snapshot stored in its slot, `index` 0 to 15, a step of its own when it differs from the one there
     bool store(int index, const Snapshot& s, std::uint32_t sent)
     {

@@ -44,6 +44,7 @@ void names()
     CHECK(app::sessionNumber("abc") == 0);
     CHECK(app::sessionNumber("007") == 0);
     CHECK(app::sessionNumber("0000") == 0);
+    CHECK(app::snapshotFileName(1, 15) == "snap02-take16.wav");
 }
 
 void text()
@@ -62,6 +63,21 @@ void text()
     auto escape = pad(0);
     escape.file = "../x.wav";
     CHECK(app::parseSession(app::sessionText({escape})).pads.empty());
+}
+
+void snapshots()
+{
+    auto held = pad(3);
+    held.file = app::snapshotFileName(0, 3);
+    const std::vector<app::SavedSnapshot> snaps{{0, 0x9, {pad(0), held}}, {15, 0, {}}};
+    const auto back = app::parseSession(app::sessionText({pad(0)}, snaps));
+    CHECK(back.pads.size() == 1 && back.pads[0] == pad(0));
+    CHECK(back.snapshots == snaps);
+
+    // A snapshot without its main line is not one, nor one out of range
+    const auto some =
+        app::parseSession(app::sessionText({pad(0)}) + "snapshot.2.pad.1.file=take01.wav\nsnapshot.17.main=1\n");
+    CHECK(some.snapshots.empty() && some.pads.size() == 1);
 }
 
 void wav()
@@ -90,6 +106,7 @@ int main()
 {
     names();
     text();
+    snapshots();
     wav();
     if (failures == 0)
         std::printf("session_file_test: ok\n");

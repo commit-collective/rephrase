@@ -1409,7 +1409,7 @@ void Home::saveSession()
         notify("NO SAVE WHILE A TAKE RECORDS");
     else if (! copied(s))
         notify("WAIT FOR THE TAKE TO BE KEPT");
-    else if (! sessions_.save(session(s)))
+    else if (! sessions_.save(session(s), steps_.snapshots()))
         notify(sessions_.takeNote());
 }
 
@@ -1419,8 +1419,9 @@ void Home::loadSession(int number)
         notify(sessions_.takeNote());
 }
 
-// The loaded takes on their pads, as an undo restores them, each with an id of its own: one step, undone at once
-bool Home::takeLoaded(const Session& loaded)
+// The loaded takes on their pads, as an undo restores them, and the loaded snapshots: one step, undone at once. Each
+// take gets an id of its own on each pad, the same in the snapshots that have it there, for an arm to keep it playing.
+bool Home::takeLoaded(const LoadedSession& loaded)
 {
     const auto& s = snap_;
     if (recording() || s.applied != engine_.sent())
@@ -1428,13 +1429,37 @@ bool Home::takeLoaded(const Session& loaded)
     editMs_ = -1;
     if (! keepSteps(lastFrameMs_)) // the pads as they are, kept first for the load to be undone
         return false;
-    Session to = loaded;
     std::uint32_t id = s.lastId;
-    for (auto& p : to)
-        if (! p.empty())
-            p.id = ++id == 0 ? ++id : id;
+    struct Given
+    {
+        std::size_t pad;
+        AudioPool::Handle asset;
+        std::uint32_t id;
+    };
+    std::vector<Given> given;
+    const auto withIds = [&id, &given](Session pads)
+    {
+        for (std::size_t i = 0; i < pads.size(); ++i)
+        {
+            auto& p = pads[i];
+            if (p.empty())
+                continue;
+            const auto it = std::find_if(given.begin(), given.end(),
+                                         [&](const Given& g) { return g.pad == i && g.asset == p.asset; });
+            p.id = it != given.end() ? it->id : (++id == 0 ? ++id : id);
+            if (it == given.end())
+                given.push_back({i, p.asset, p.id});
+        }
+        return pads;
+    };
+    const Session to = withIds(loaded.pads);
+    Snapshots snapshots{};
+    for (std::size_t n = 0; n < snapshots.size(); ++n)
+        if (const auto& snap = loaded.snapshots[n]; snap != nullptr)
+            snapshots[n] = std::make_shared<const Snapshot>(Snapshot{withIds(snap->pads), snap->main});
     apply(steps_.current(), to, true);
-    steps_.commit(to, engine_.sent());
+    steps_.load(to, snapshots, engine_.sent());
+    scene_ = -1;
     notify("LOADED SESSION " + sessionFolderName(sessions_.loadedNumber()));
     APP_LOG_INFO("sessions", "LOADED session %d, undo step %zu", sessions_.loadedNumber(), steps_.undoSteps());
     return true;

@@ -3,8 +3,10 @@
 #include "base/Log.h"
 #include "base/os/Fpu.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <memory>
 #include <vector>
 
 // The unit's FPU switch (base/os/posix/Fpu.cpp is ARM's): nothing to switch for a file thread on the host
@@ -91,15 +93,65 @@ void roundTrip()
     CHECK(l != nullptr && again.busy());
     if (l == nullptr)
         return;
-    const auto& p = (*l)[9];
+    const auto& p = l->pads[9];
     CHECK(! p.empty() && pool.length(p.asset) == 400 && pool.frames(p.asset)[0] == 0.25f &&
           pool.frames(p.asset)[1] == -0.25f);
     CHECK(p.cutBeats == 4 && p.cutFramesPerBeat == 100 && p.controls.level10 == 7 && p.countBeats == 8 &&
           p.name == "TAKE 2" && p.id == 0);
-    CHECK((*l)[2].name == "TAKE 5" && pool.length((*l)[2].asset) == 1000);
-    CHECK((*l)[0].empty() && (*l)[15].empty());
+    CHECK(l->pads[2].name == "TAKE 5" && pool.length(l->pads[2].asset) == 1000);
+    CHECK(l->pads[0].empty() && l->pads[15].empty());
+    CHECK(std::all_of(l->snapshots.begin(), l->snapshots.end(), [](const auto& snap) { return snap == nullptr; }));
     again.dropLoaded(0);
     CHECK(! again.busy());
+}
+
+// Snapshots saved with the pads: a take only a snapshot holds gets a file of its own, one the pads have is not
+// written twice, and each comes back once, shared
+void snapshots()
+{
+    std::filesystem::remove_all(kFolder);
+    base::threads::ThreadMap map;
+    app::FileWriter w(map);
+    app::AudioPool pool;
+    app::Sessions s(kFolder, w, pool, kRate);
+    s.refresh();
+    settle(s, w);
+    app::Session pads{};
+    pads[2] = take(pool, 0.5f, 1000);
+    app::Snapshot held;
+    held.pads[2] = pads[2];
+    held.pads[4] = take(pool, 0.75f, 600);
+    held.main = 0x14;
+    app::Snapshots snaps{};
+    snaps[1] = std::make_shared<const app::Snapshot>(held);
+    CHECK(! s.save({}) && s.takeNote() == "NO TAKES TO SAVE");
+    CHECK(s.save({}, snaps)); // a snapshot alone is worth saving
+    settle(s, w);
+    CHECK(s.takeNote() == "SAVED SESSION 0001");
+    CHECK(s.save(pads, snaps));
+    settle(s, w);
+    CHECK(s.takeNote() == "SAVED SESSION 0002");
+    CHECK(std::filesystem::exists(kFolder + "/0002/take03.wav") &&
+          std::filesystem::exists(kFolder + "/0002/snap02-take05.wav") &&
+          ! std::filesystem::exists(kFolder + "/0002/snap02-take03.wav"));
+
+    CHECK(s.load(2));
+    settle(s, w);
+    const auto* l = s.loaded();
+    CHECK(l != nullptr);
+    if (l == nullptr)
+        return;
+    const auto& snap = l->snapshots[1];
+    CHECK(snap != nullptr && l->snapshots[0] == nullptr);
+    if (snap == nullptr)
+        return;
+    CHECK(snap->main == 0x14 && snap->pads[2].asset == l->pads[2].asset && snap->pads[2].name == "TAKE 5");
+    CHECK(pool.length(snap->pads[4].asset) == 600 && pool.frames(snap->pads[4].asset)[0] == 0.75f);
+    const auto shared = l->pads[2].asset, own = snap->pads[4].asset;
+    s.dropLoaded(0);
+    pool.collect({});
+    CHECK(pool.frames(shared) == nullptr && pool.frames(own) == nullptr); // every reference let go
+    std::filesystem::remove_all(kFolder);
 }
 
 // A session that is not there, or from a later format, is not loaded and says why
@@ -131,6 +183,7 @@ int main()
 {
     base::Log::instance().setStderr(false);
     roundTrip();
+    snapshots();
     refused();
     if (failures == 0)
         std::printf("sessions_test: ok\n");

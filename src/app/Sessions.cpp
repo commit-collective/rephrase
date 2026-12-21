@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <memory>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -20,6 +21,12 @@ constexpr std::size_t kTakeBytes = 64 * 1024 * 1024; // the most of a take's fil
 std::string numbered(std::string_view before, int number, std::string_view after)
 {
     return std::string(before) + "SESSION " + sessionFolderName(number) + std::string(after);
+}
+
+// A pad as session.txt keeps it, its take in `file`
+SavedPad saved(int pad, const PadTake& p, std::string file)
+{
+    return {pad, std::move(file), p.name, p.source, p.cutBeats, p.cutFramesPerBeat, p.controls, p.countBeats};
 }
 } // namespace
 
@@ -50,11 +57,11 @@ std::string Sessions::progress() const
     if (state_ == State::Saving)
         return "SAVING " + std::to_string(std::min(next_, pending_.size())) + "/" + std::to_string(pending_.size());
     if (state_ == State::Loading)
-        return "LOADING " + std::to_string(next_) + "/" + std::to_string(saved_.size());
+        return "LOADING " + std::to_string(next_) + "/" + std::to_string(takeFiles_.size());
     return {};
 }
 
-bool Sessions::save(const Session& pads)
+bool Sessions::save(const Session& pads, const Snapshots& snapshots)
 {
     if (! available())
         note_ = "NO STICK TO SAVE TO";
@@ -64,21 +71,41 @@ bool Sessions::save(const Session& pads)
         note_ = "WAIT FOR THE LAST ONE";
     else if (std::max(numbers_.empty() ? 0 : numbers_.front(), tried_) >= kSessionsMax)
         note_ = "NO ROOM FOR MORE SESSIONS";
-    else if (std::all_of(pads.begin(), pads.end(), [](const PadTake& p) { return p.empty(); }))
+    else if (std::all_of(pads.begin(), pads.end(), [](const PadTake& p) { return p.empty(); }) &&
+             std::all_of(snapshots.begin(), snapshots.end(), [](const auto& s) { return s == nullptr; }))
         note_ = "NO TAKES TO SAVE";
     else
     {
         number_ = tried_ = std::max(numbers_.empty() ? 0 : numbers_.front(), tried_) + 1;
-        for (std::size_t i = 0; i < pads.size(); ++i)
+        // Each take's file, written once however many pads and snapshots have it
+        const auto fileOf = [this](AudioPool::Handle asset, std::string name)
         {
-            const auto& p = pads[i];
-            if (p.empty())
+            for (const auto& p : pending_)
+                if (p.asset == asset)
+                    return p.file;
+            pool_.retain(asset);
+            pending_.push_back({name, asset});
+            return name;
+        };
+        for (std::size_t i = 0; i < pads.size(); ++i)
+            if (const auto& p = pads[i]; ! p.empty())
+            {
+                const int pad = static_cast<int>(i);
+                saved_.push_back(saved(pad, p, fileOf(p.asset, takeFileName(pad))));
+            }
+        for (std::size_t n = 0; n < snapshots.size(); ++n)
+        {
+            if (snapshots[n] == nullptr)
                 continue;
-            pool_.retain(p.asset);
-            const int pad = static_cast<int>(i);
-            pending_.push_back({pad, p.asset});
-            saved_.push_back(
-                {pad, takeFileName(pad), p.name, p.source, p.cutBeats, p.cutFramesPerBeat, p.controls, p.countBeats});
+            const int index = static_cast<int>(n);
+            SavedSnapshot snap{index, snapshots[n]->main, {}};
+            for (std::size_t i = 0; i < snapshots[n]->pads.size(); ++i)
+                if (const auto& p = snapshots[n]->pads[i]; ! p.empty())
+                {
+                    const int pad = static_cast<int>(i);
+                    snap.pads.push_back(saved(pad, p, fileOf(p.asset, snapshotFileName(index, pad))));
+                }
+            savedSnapshots_.push_back(std::move(snap));
         }
         state_ = State::Saving;
         next_ = 0;
@@ -122,10 +149,10 @@ void Sessions::saveNext(std::uint32_t sent)
         const std::string bytes = wavBytes(pool_.frames(p.asset), pool_.length(p.asset), rate_);
         pool_.release(p.asset, sent);
         p.asset = {};
-        files_.save(folder + "/" + takeFileName(p.pad), bytes, kTag, next_ == 0);
+        files_.save(folder + "/" + p.file, bytes, kTag, next_ == 0);
     }
     else if (next_ == pending_.size())
-        files_.save(folder + "/" + kSessionText, sessionText(saved_), kTag);
+        files_.save(folder + "/" + kSessionText, sessionText(saved_, savedSnapshots_), kTag);
     else
     {
         numbers_.push_back(number_); // the newest first: GCC 13 misreads an insert at the front as a null dereference
@@ -139,7 +166,7 @@ void Sessions::saveNext(std::uint32_t sent)
 
 void Sessions::loadNext()
 {
-    files_.read(folderOf(number_) + "/" + saved_[next_].file, kTag, kTakeBytes);
+    files_.read(folderOf(number_) + "/" + takeFiles_[next_], kTag, kTakeBytes);
     waiting_ = true;
 }
 
@@ -182,24 +209,31 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
         stop(numbered("", number_, " COULD NOT BE READ"), sent);
         return;
     }
-    if (! loaded_) // session.txt
+    if (takeFiles_.empty()) // session.txt
     {
         auto s = parseSession(r.data);
+        const auto add = [this](const SavedPad& p)
+        {
+            if (std::find(takeFiles_.begin(), takeFiles_.end(), p.file) == takeFiles_.end())
+                takeFiles_.push_back(p.file);
+        };
+        std::for_each(s.pads.begin(), s.pads.end(), add);
+        for (const auto& snap : s.snapshots)
+            std::for_each(snap.pads.begin(), snap.pads.end(), add);
         if (s.format > kSessionFormat)
             stop(numbered("", number_, " IS FROM A NEWER REPHRASE"), sent);
         else if (s.format == 0)
             stop(numbered("", number_, " COULD NOT BE READ"), sent);
-        else if (s.pads.empty())
+        else if (takeFiles_.empty())
             stop(numbered("", number_, " HAS NO TAKES"), sent);
         else
         {
             saved_ = std::move(s.pads);
-            loaded_.emplace();
+            savedSnapshots_ = std::move(s.snapshots);
             loadNext();
         }
         return;
     }
-    const auto& pad = saved_[next_];
     std::uint32_t rate = 0;
     if (! readWav(std::as_bytes(std::span(r.data)), frames_, rate) || rate != rate_)
     {
@@ -217,26 +251,61 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
         stop(numbered("NOT ENOUGH MEMORY FOR ", number_, ""), sent);
         return;
     }
-    (*loaded_)[static_cast<std::size_t>(pad.pad)] = {
-        h, 0, pad.cutBeats, pad.cutFramesPerBeat, pad.controls, pad.countBeats, pad.name, pad.source};
-    if (++next_ < saved_.size())
+    takesRead_.push_back(h);
+    if (++next_ < takeFiles_.size())
         loadNext();
     else
+        loadedWhole(sent);
+}
+
+// Each pad and snapshot with a reference of its own to its take, the reads' let go
+void Sessions::loadedWhole(std::uint32_t sent)
+{
+    const auto put = [this](const std::vector<SavedPad>& from, Session& to)
     {
-        state_ = State::Idle; // loaded_ waits for Home
-        saved_.clear();
-        frames_ = {};
-        APP_LOG_INFO("sessions", "LOAD session %d read", number_);
+        for (const auto& pad : from)
+        {
+            const auto at = std::find(takeFiles_.begin(), takeFiles_.end(), pad.file) - takeFiles_.begin();
+            const auto h = takesRead_.at(static_cast<std::size_t>(at));
+            pool_.retain(h);
+            to.at(static_cast<std::size_t>(pad.pad)) = {
+                h, 0, pad.cutBeats, pad.cutFramesPerBeat, pad.controls, pad.countBeats, pad.name, pad.source};
+        }
+    };
+    loaded_.emplace();
+    put(saved_, loaded_->pads);
+    for (const auto& snap : savedSnapshots_)
+    {
+        Snapshot s;
+        s.main = snap.main;
+        put(snap.pads, s.pads);
+        loaded_->snapshots.at(static_cast<std::size_t>(snap.index)) = std::make_shared<const Snapshot>(std::move(s));
     }
+    for (const auto h : takesRead_)
+        pool_.release(h, sent);
+    takesRead_.clear();
+    takeFiles_.clear();
+    saved_.clear();
+    savedSnapshots_.clear();
+    frames_ = {};
+    state_ = State::Idle; // loaded_ waits for Home
+    APP_LOG_INFO("sessions", "LOAD session %d read", number_);
 }
 
 void Sessions::dropLoaded(std::uint32_t sent)
 {
     if (! loaded_)
         return;
-    for (const auto& p : *loaded_)
-        if (! p.empty())
-            pool_.release(p.asset, sent);
+    const auto release = [this, sent](const Session& pads)
+    {
+        for (const auto& p : pads)
+            if (! p.empty())
+                pool_.release(p.asset, sent);
+    };
+    release(loaded_->pads);
+    for (const auto& s : loaded_->snapshots)
+        if (s != nullptr)
+            release(s->pads);
     loaded_.reset();
 }
 
@@ -246,7 +315,12 @@ void Sessions::stop(std::string note, std::uint32_t sent)
         if (p.asset.valid())
             pool_.release(p.asset, sent);
     pending_.clear();
+    for (const auto h : takesRead_)
+        pool_.release(h, sent);
+    takesRead_.clear();
+    takeFiles_.clear();
     saved_.clear();
+    savedSnapshots_.clear();
     dropLoaded(sent);
     frames_ = {};
     state_ = State::Idle;

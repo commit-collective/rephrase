@@ -2,8 +2,9 @@
 // session and loading one back. The stick is read and written by the file thread (app/FileWriter.h), one file at a
 // time, so the frame loop never waits and only one take's audio is copied at once.
 //
-// A save holds a reference to each take's asset until its file is made, so an undo or a delete meanwhile does not
-// take the audio away. A load puts each take in the pool and holds the session until Home takes it as an undo step.
+// A save writes each take once, the pads' and those only the snapshots hold. It holds a reference to each take's
+// asset until its file is made, so an undo or a delete meanwhile does not take the audio away. A load puts each take
+// in the pool and holds the session, its pads and snapshots, until Home takes it as an undo step.
 // UI thread.
 #pragma once
 
@@ -21,6 +22,13 @@
 
 namespace app
 {
+// A session read back: the pads and the snapshots, each pad holding a reference to its take's asset
+struct LoadedSession
+{
+    Session pads{};
+    Snapshots snapshots{};
+};
+
 class Sessions
 {
 public:
@@ -42,8 +50,8 @@ public:
     // What is going on, for the page: "SAVING 3/8", "LOADING 2/5", empty when idle
     std::string progress() const;
 
-    // Saves `pads` as a new session. False with a reason in note() when it cannot start.
-    bool save(const Session& pads);
+    // Saves `pads` and `snapshots` as a new session. False with a reason in note() when it cannot start.
+    bool save(const Session& pads, const Snapshots& snapshots = {});
     // Reads session `number`. Once read, loaded() holds it.
     bool load(int number);
 
@@ -51,8 +59,9 @@ public:
     // false when there is none.
     void frame(std::uint32_t sent, const std::function<bool()>& freeMemory);
 
-    // A session read whole: its takes are in the pool, one reference each held here. Their ids are 0.
-    const Session* loaded() const noexcept { return state_ == State::Idle && loaded_ ? &*loaded_ : nullptr; }
+    // A session read whole: its takes are in the pool, one reference for each pad that has one, the snapshots' too,
+    // held here. Their ids are 0.
+    const LoadedSession* loaded() const noexcept { return state_ == State::Idle && loaded_ ? &*loaded_ : nullptr; }
     int loadedNumber() const noexcept { return number_; }
     // Lets go of the loaded session's references, once Home holds its own or gives up
     void dropLoaded(std::uint32_t sent);
@@ -69,13 +78,14 @@ private:
     };
     struct Pending
     {
-        int pad = 0;
+        std::string file;
         AudioPool::Handle asset;
     };
     std::string folderOf(int number) const;
     void result(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory);
     void saveNext(std::uint32_t sent);
     void loadNext();
+    void loadedWhole(std::uint32_t sent);
     void stop(std::string note, std::uint32_t sent);
 
     std::string folder_;
@@ -90,9 +100,12 @@ private:
     int number_ = 0;
     bool waiting_ = false; // a file job is on the file thread
     std::vector<Pending> pending_;
-    std::size_t next_ = 0; // the next of pending_ or saved_
+    std::size_t next_ = 0; // the next of pending_ or takeFiles_
     std::vector<SavedPad> saved_;
-    std::optional<Session> loaded_;
+    std::vector<SavedSnapshot> savedSnapshots_;
+    std::vector<std::string> takeFiles_;       // a load's take files, each once, read in turn
+    std::vector<AudioPool::Handle> takesRead_; // theirs as they are read, one reference each
+    std::optional<LoadedSession> loaded_;
     std::vector<float> frames_; // a take as it is read
     std::string note_;
 };

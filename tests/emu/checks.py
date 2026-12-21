@@ -598,15 +598,21 @@ def check_snapshot(r, c):
 
 
 def check_session(r, c):
-    """PROJECT saves the pads as a new session. Once the take is undone, loading that session brings it back, and
-    it plays its beats on MAIN again. BACK leaves the page."""
+    """PROJECT saves the pads and a snapshot as a new session. Once both are undone, loading that session brings
+    them back, and arming the snapshot plays the take's beats on MAIN again. BACK leaves the page."""
     p, s = Panel(r), r.session
     log, take = take_on_main(r, c)
+    p.shift(STEP1)
+    c.expect(log.wait("SNAPSHOT 1 stored", 3, s.pump), "SHIFT + step 1 does not store: %s" % log.recent())
+    p.pad(0)
+    s.pump(2.5)  # off MAIN on the next bar
     p.press(PROJECT)
     c.expect(log.wait("PROJECT open", 2, s.pump), "PROJECT does not open its page")
     s.pump(0.5)  # the list of sessions read
     p.press(BROWSE_PUSH)  # SAVE NEW is in focus
     c.expect(log.wait("SAVED SESSION", 10, s.pump), "the session is not saved: %s" % log.recent())
+    p.press(NUDGE_DOWN)
+    c.expect(log.wait("UNDO, 1 steps back", 2, s.pump), "NUDGE - does not undo the store: %s" % log.recent())
     p.press(NUDGE_DOWN)
     c.expect(log.wait("UNDO, 0 steps back", 2, s.pump), "NUDGE - does not empty the pad: %s" % log.recent())
     s.send("enc %d 1" % BROWSE)  # the newest session, the one just saved
@@ -615,8 +621,10 @@ def check_session(r, c):
     c.expect(log.wait("LOADED session", 10, s.pump), "the session is not loaded: %s" % log.recent())
     p.press(BACK)
     c.expect(log.wait("PROJECT closed", 2, s.pump), "BACK does not leave the page")
-    launch(r, c, log)
-    s.pump(2.2)
+    p.press(STEP1)
+    c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "the loaded snapshot is not armed: %s" % log.recent())
+    c.expect(log.wait("on air", 3, s.pump), "the snapshot does not bring the take on MAIN: %s" % log.recent())
+    s.pump(0.5)
     heard = [k.left for k in decode(s.record(2.5))]
     c.measure("indices", heard)
     c.expect(len(heard) >= 4 and sorted(set(heard)) == take,

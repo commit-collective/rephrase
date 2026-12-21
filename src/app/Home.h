@@ -189,7 +189,7 @@ private:
     bool freeHistory();                    // the oldest step let go for memory, false when none
     bool uncopied() const;                 // a playing take memory could not copy
     bool copied(const engine::TakesSnapshot& s) const; // every playing take's audio has its own asset
-    bool takeLoaded(const Session& loaded);            // a loaded session applied, false while it cannot be
+    bool takeLoaded(const LoadedSession& loaded);      // a loaded session applied, false while it cannot be
     // An undo's command to the pad is not taken yet: what the snapshot shows of it is from before
     bool applying(int slot, const engine::TakesSnapshot& s) const noexcept
     {

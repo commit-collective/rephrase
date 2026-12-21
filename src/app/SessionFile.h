@@ -1,7 +1,9 @@
 // A saved session on the stick: a folder per session under <data>/sessions, numbered 0001, 0002 and on, with
 //
-//   session.txt   the pads' settings, key=value lines as in rephrase.conf: pad.<n>.<field>=<value>
+//   session.txt   the pads' settings, key=value lines as in rephrase.conf: pad.<n>.<field>=<value>, and the
+//                 snapshots': snapshot.<s>.main=<pads on MAIN, one bit each> and snapshot.<s>.pad.<n>.<field>=<value>
 //   takeNN.wav    each filled pad's take, 32-bit float stereo at the engine's rate, NN its pad from 01
+//   snapSS-takeNN.wav  a take only snapshots hold, named after the first snapshot SS that has it, on pad NN
 //
 // This file makes and reads their contents. Writing and reading the stick is FileWriter's and the caller's. Plain
 // code, tested on the host (tests/session_file_test.cpp).
@@ -39,22 +41,33 @@ struct SavedPad
     bool operator==(const SavedPad&) const = default;
 };
 
+// A snapshot as session.txt keeps it
+struct SavedSnapshot
+{
+    int index = 0;          // 0 to 15
+    std::uint32_t main = 0; // the pads on MAIN, one bit each
+    std::vector<SavedPad> pads;
+    bool operator==(const SavedSnapshot&) const = default;
+};
 struct SavedSession
 {
     int format = 0; // 0: not a session file
     std::vector<SavedPad> pads;
+    std::vector<SavedSnapshot> snapshots;
 };
 
 // The take's file name of pad `pad` (0 to 15): take01.wav to take16.wav
 std::string takeFileName(int pad);
+// The file name of a take only snapshots hold, after snapshot `snapshot` and pad `pad`, both from 0
+std::string snapshotFileName(int snapshot, int pad);
 // A session's folder name: 0001 to 9999
 std::string sessionFolderName(int number);
 // The number of a session's folder name, 0 when it is not one
 int sessionNumber(std::string_view folder);
 
-std::string sessionText(const std::vector<SavedPad>& pads);
-// The pads of a session.txt. A line it does not know is skipped, a pad without a file or with values out of range is
-// left out.
+std::string sessionText(const std::vector<SavedPad>& pads, const std::vector<SavedSnapshot>& snapshots = {});
+// The pads and snapshots of a session.txt. A line it does not know is skipped, a pad without a file or with values out
+// of range is left out.
 SavedSession parseSession(std::string_view text);
 
 // A WAV file of `frames` stereo frames, interleaved

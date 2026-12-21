@@ -46,6 +46,7 @@
 #include "app/Modes.h"
 #include "app/PadPage.h"
 #include "app/Params.h"
+#include "app/Sessions.h"
 #include "app/TakeName.h"
 #include "app/TakeNotice.h"
 #include "app/Timeline.h"
@@ -90,13 +91,14 @@ struct HomeSettings
     double sampleRate = 44100;                       // the audio's, for POSITION in ms
     bool halfDouble = false;                         // TEMPO MATCH HALF/DOUBLE
     std::string takeName{kDefaultTakeName};          // the takes' names (app/TakeName.h)
+    std::string sessionsFolder;                      // where sessions are saved, empty for nowhere
 };
 
 class Home
 {
 public:
-    // `link` is null when the app is not on Pro DJ Link.
-    Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defaults);
+    // `link` is null when the app is not on Pro DJ Link. `files` saves and loads the sessions.
+    Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defaults, FileWriter& files);
 
     void control(const hal::ControlEvent& e, double nowMs);
     void frame(double nowMs); // once per frame: reads the engine and the link into the view, sends the deck's beats
@@ -105,6 +107,11 @@ public:
     const gui::home::HomeView& view() const noexcept { return view_; }
     bool quitRequested() const noexcept { return quit_; }
     void touch(int x, int y);
+    // The saved sessions, for PROJECT. A save keeps the pads as they are, a load is one undo step.
+    const Sessions& sessions() const noexcept { return sessions_; }
+    void refreshSessions() { sessions_.refresh(); }
+    void saveSession();
+    void loadSession(int number);
     // The settings page's changes that are taken at once
     void setInputMonitor(bool on);
     void setTakeName(std::string pattern) { takeName_ = std::move(pattern); }
@@ -154,6 +161,8 @@ private:
     void step(bool redo);                                  // NUDGE - and NUDGE +
     void apply(const Session& from, const Session& to);    // the pads brought from one session to another
     bool freeHistory();                                    // the oldest step let go for memory, false when none
+    bool copied(const engine::TakesSnapshot& s) const;     // every playing take's audio has its own asset
+    bool takeLoaded(const Session& loaded);                // a loaded session applied, false while it cannot be
     // An undo's command to the pad is not taken yet: what the snapshot shows of it is from before
     bool applying(int slot, const engine::TakesSnapshot& s) const noexcept
     {
@@ -259,6 +268,7 @@ private:
     std::array<std::uint32_t, engine::kTakes> applyAt_{}; // Engine::sent() after an undo's command to the pad
     std::uint32_t appliedAt_ = 0;                         // the same for the last undo's last command
     double editMs_ = -1;                                  // the knobs' last change: a turn is one step once it rests
+    Sessions sessions_;                                   // saved on the stick, their takes loaded into audio_
     int madeSlot_ = -1; // the pad whose buffer takeFrames made, logged once its command is sent
     double madeMs_ = 0;
     std::array<std::uint32_t, 16> seen_{}; // the playing take the pad's knobs are for, 0 for the next one

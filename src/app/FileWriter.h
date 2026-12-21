@@ -1,8 +1,9 @@
-// Files written off the frame loop: the settings file and the kept layout. Each is written whole to a temporary file,
-// flushed to the stick and renamed over the old one, then the stick is synced. A write can take long on a slow stick,
-// so it runs on a thread of its own (Role::Files) and the frame loop never waits for one. The UI thread hands jobs
-// over and reads what became of them. A write that failed is kept until one to the same file succeeds: flush() writes
-// it again and waits, for a quit or a standby, and says what is still not written.
+// The stick's files, off the frame loop: the settings file, the kept layout and the saved sessions. Each file is
+// written whole to a temporary file, flushed to the stick and renamed over the old one, then the stick is synced. A
+// write can take long on a slow stick, so it runs on a thread of its own (Role::Files) and the frame loop never waits
+// for one. The same thread reads files and lists folders for the sessions. The UI thread hands jobs over and reads
+// what became of them, each user by its own tag. A settings write that failed is kept until one to the same file
+// succeeds: flush() writes it again and waits, for a quit or a standby, and says what is still not written.
 #pragma once
 
 #include "base/os/Thread.h"
@@ -26,6 +27,8 @@ public:
         std::string path;
         bool ok = true;
         std::string error; // why not, when not
+        int tag = 0;       // whose job it was: 0 for the settings, the layout and flush()
+        std::string data;  // what a read or a listing found
     };
 
     // writeDelayMs: each write waits that long first, a fault for the checks (app/Faults.h)
@@ -39,19 +42,35 @@ public:
     // Keys set in the file as it is then, its other lines kept (app/SettingsList.h setConfigLine). A file that
     // cannot be read to its end is left alone.
     void edit(std::string path, std::vector<std::pair<std::string, std::string>> keys);
-    // What became of a job, in order
-    bool popResult(Result& out);
+    // A file of a session, its folder made first. Not written again when it fails: the result says so.
+    void save(std::string path, std::string bytes, int tag);
+    // The whole file, up to `maxBytes`, into the result's data
+    void read(std::string path, int tag, std::size_t maxBytes);
+    // The names in a folder, one a line, into the result's data. A missing folder is an empty one.
+    void list(std::string path, int tag);
+    // What became of a job with this tag, in order
+    bool popResult(Result& out, int tag = 0);
     // Writes again what failed, waits until every job is done, and returns the first file still not written
     // ("path: why"), empty when all are
     std::string flush();
 
 private:
+    enum class Op
+    {
+        Write, // the whole file: `text`
+        Edit,  // keys set in the file as it is then
+        Save,  // the whole file, its folder made first, not kept when it fails
+        Read,
+        List,
+    };
     struct Job
     {
         std::string path;
-        bool whole = true;
+        Op op = Op::Write;
         std::string text;
         std::vector<std::pair<std::string, std::string>> keys;
+        int tag = 0;
+        std::size_t maxBytes = 0;
     };
     void run();
     void push(Job job);

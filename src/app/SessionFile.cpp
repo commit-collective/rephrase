@@ -1,0 +1,304 @@
+#include "app/SessionFile.h"
+
+#include "app/SettingsList.h"
+#include "engine/BeatGrid.h"
+#include "engine/Scheduler.h"
+
+#include <array>
+#include <bit>
+#include <charconv>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <system_error>
+
+namespace app
+{
+namespace
+{
+static_assert(std::endian::native == std::endian::little, "WAV files are little-endian, as the unit and the host are");
+
+// A value as one line keeps it: '%', '#' (a comment), control characters and spaces at either end as %XX
+std::string encode(std::string_view v)
+{
+    std::string out;
+    for (std::size_t i = 0; i < v.size(); ++i)
+    {
+        const auto c = static_cast<unsigned char>(v[i]);
+        const bool edge = c == ' ' && (i == 0 || i + 1 == v.size());
+        if (c == '%' || c == '#' || c < 0x20 || c == 0x7f || edge)
+        {
+            char hex[4];
+            std::snprintf(hex, sizeof hex, "%%%02X", c);
+            out += hex;
+        }
+        else
+            out += static_cast<char>(c);
+    }
+    return out;
+}
+
+std::string decode(std::string_view v)
+{
+    std::string out;
+    for (std::size_t i = 0; i < v.size(); ++i)
+    {
+        unsigned value = 0;
+        if (v[i] == '%' && i + 2 < v.size() &&
+            std::from_chars(v.data() + i + 1, v.data() + i + 3, value, 16).ptr == v.data() + i + 3)
+        {
+            out += static_cast<char>(value);
+            i += 2;
+        }
+        else
+            out += v[i];
+    }
+    return out;
+}
+
+std::string number(double v)
+{
+    char buf[32];
+    const auto r = std::to_chars(buf, buf + sizeof buf, v);
+    return {buf, r.ptr};
+}
+
+template <typename T> bool parse(std::string_view s, T& out)
+{
+    const auto r = std::from_chars(s.data(), s.data() + s.size(), out);
+    return r.ec == std::errc{} && r.ptr == s.data() + s.size();
+}
+
+void put(std::string& out, int pad, const char* field, std::string_view value)
+{
+    out += "pad.";
+    out += std::to_string(pad + 1);
+    out += '.';
+    out += field;
+    out += '=';
+    out += value;
+    out += '\n';
+}
+
+// A field of a pad, from its key's part after "pad.<n>."
+bool setField(SavedPad& p, std::string_view field, std::string_view value)
+{
+    auto& c = p.controls;
+    if (field == "file")
+        p.file = decode(value);
+    else if (field == "name")
+        p.name = decode(value);
+    else if (field == "title")
+        p.source.title = decode(value);
+    else if (field == "tempo")
+        return parse(value, p.source.tempo);
+    else if (field == "deck")
+        return parse(value, p.source.deck);
+    else if (field == "drive")
+        return parse(value, p.source.drive);
+    else if (field == "track")
+        return parse(value, p.source.id);
+    else if (field == "beats")
+        return parse(value, p.cutBeats);
+    else if (field == "frames_per_beat")
+        return parse(value, p.cutFramesPerBeat);
+    else if (field == "count_beats")
+        return parse(value, p.countBeats);
+    else if (field == "level")
+        return parse(value, c.level10);
+    else if (field == "pitch")
+        return parse(value, c.cents);
+    else if (field == "filter")
+        return parse(value, c.filter);
+    else if (field == "start")
+        return parse(value, c.start16);
+    else if (field == "length")
+        return parse(value, c.lengthQuarters);
+    else if (field == "position")
+        return parse(value, c.position);
+    return true;
+}
+
+// What a pad must hold for the engine to take it back
+bool usable(const SavedPad& p)
+{
+    const auto& c = p.controls;
+    return ! p.file.empty() && p.file.find_first_of("/\\") == std::string::npos && p.cutBeats > 0 &&
+           p.cutBeats <= engine::kLongestTake && std::isfinite(p.cutFramesPerBeat) && p.cutFramesPerBeat > 0 &&
+           p.countBeats >= 0 && p.countBeats <= 4 * engine::kLongestTake && c.level10 >= engine::TakeControls::kLevelOff &&
+           c.level10 <= engine::kLevelMax10 && std::abs(c.cents) <= engine::kCentsMax &&
+           std::abs(c.filter) <= engine::kFilterSteps && std::abs(c.position) <= engine::kPositionMax &&
+           c.start16 >= 0 && c.lengthQuarters >= 0;
+}
+
+void put16(std::string& out, std::uint16_t v)
+{
+    out.append(reinterpret_cast<const char*>(&v), 2);
+}
+void put32(std::string& out, std::uint32_t v)
+{
+    out.append(reinterpret_cast<const char*>(&v), 4);
+}
+std::uint32_t get32(const std::byte* p)
+{
+    std::uint32_t v;
+    std::memcpy(&v, p, 4);
+    return v;
+}
+std::uint16_t get16(const std::byte* p)
+{
+    std::uint16_t v;
+    std::memcpy(&v, p, 2);
+    return v;
+}
+bool tag(const std::byte* p, const char* t)
+{
+    return std::memcmp(p, t, 4) == 0;
+}
+
+constexpr std::uint16_t kIeeeFloat = 3;
+constexpr std::uint16_t kChannels = 2;
+} // namespace
+
+std::string takeFileName(int pad)
+{
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "take%02d.wav", pad + 1);
+    return buf;
+}
+
+std::string sessionFolderName(int number)
+{
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%0*d", kSessionDigits, number);
+    return buf;
+}
+
+int sessionNumber(std::string_view folder)
+{
+    int n = 0;
+    return folder.size() == kSessionDigits && parse(folder, n) && n > 0 ? n : 0;
+}
+
+std::string sessionText(const std::vector<SavedPad>& pads)
+{
+    std::string out = "# A Rephrase session: each pad's take and its settings\nformat=" +
+                      std::to_string(kSessionFormat) + "\n";
+    for (const auto& p : pads)
+    {
+        const auto& c = p.controls;
+        const int i = p.pad;
+        put(out, i, "file", encode(p.file));
+        put(out, i, "name", encode(p.name));
+        put(out, i, "title", encode(p.source.title));
+        put(out, i, "tempo", number(p.source.tempo));
+        put(out, i, "deck", std::to_string(p.source.deck));
+        put(out, i, "drive", std::to_string(p.source.drive));
+        put(out, i, "track", std::to_string(p.source.id));
+        put(out, i, "beats", std::to_string(p.cutBeats));
+        put(out, i, "frames_per_beat", number(p.cutFramesPerBeat));
+        put(out, i, "count_beats", std::to_string(p.countBeats));
+        put(out, i, "level", std::to_string(c.level10));
+        put(out, i, "pitch", std::to_string(c.cents));
+        put(out, i, "filter", std::to_string(c.filter));
+        put(out, i, "start", std::to_string(c.start16));
+        put(out, i, "length", std::to_string(c.lengthQuarters));
+        put(out, i, "position", std::to_string(c.position));
+    }
+    return out;
+}
+
+SavedSession parseSession(std::string_view text)
+{
+    SavedSession out;
+    std::array<SavedPad, engine::kTakes> pads{};
+    std::array<bool, engine::kTakes> seen{}, bad{};
+    std::size_t at = 0;
+    while (at < text.size())
+    {
+        auto end = text.find('\n', at);
+        if (end == std::string_view::npos)
+            end = text.size();
+        const auto line = parseConfigLine(text.substr(at, end - at));
+        at = end + 1;
+        std::string_view key = line.key;
+        if (key == "format")
+        {
+            parse(line.value, out.format);
+            continue;
+        }
+        if (key.substr(0, 4) != "pad.")
+            continue;
+        key.remove_prefix(4);
+        const auto dot = key.find('.');
+        int n = 0;
+        if (dot == std::string_view::npos || ! parse(key.substr(0, dot), n) || n < 1 || n > engine::kTakes)
+            continue;
+        const auto i = static_cast<std::size_t>(n - 1);
+        seen[i] = true;
+        pads[i].pad = n - 1;
+        if (! setField(pads[i], key.substr(dot + 1), line.value))
+            bad[i] = true;
+    }
+    if (out.format < 1)
+        return {};
+    for (std::size_t i = 0; i < pads.size(); ++i)
+        if (seen[i] && ! bad[i] && usable(pads[i]))
+            out.pads.push_back(pads[i]);
+    return out;
+}
+
+std::string wavBytes(const float* interleaved, std::uint32_t frames, std::uint32_t rate)
+{
+    const std::uint32_t data = frames * kChannels * 4;
+    std::string out;
+    out.reserve(44 + data);
+    out += "RIFF";
+    put32(out, 36 + data);
+    out += "WAVEfmt ";
+    put32(out, 16);
+    put16(out, kIeeeFloat);
+    put16(out, kChannels);
+    put32(out, rate);
+    put32(out, rate * kChannels * 4);
+    put16(out, kChannels * 4);
+    put16(out, 32);
+    out += "data";
+    put32(out, data);
+    out.append(reinterpret_cast<const char*>(interleaved), data);
+    return out;
+}
+
+bool readWav(std::span<const std::byte> bytes, std::vector<float>& interleaved, std::uint32_t& rate)
+{
+    const auto* p = bytes.data();
+    if (bytes.size() < 12 || ! tag(p, "RIFF") || ! tag(p + 8, "WAVE"))
+        return false;
+    bool format = false;
+    for (std::size_t at = 12; at + 8 <= bytes.size();)
+    {
+        const std::uint32_t size = get32(p + at + 4);
+        const std::size_t body = at + 8;
+        if (size > bytes.size() - body)
+            return false;
+        if (tag(p + at, "fmt "))
+        {
+            if (size < 16 || get16(p + body) != kIeeeFloat || get16(p + body + 2) != kChannels ||
+                get16(p + body + 14) != 32)
+                return false;
+            rate = get32(p + body + 4);
+            format = rate > 0;
+        }
+        else if (tag(p + at, "data"))
+        {
+            if (! format || size % (kChannels * 4) != 0)
+                return false;
+            interleaved.resize(size / 4);
+            std::memcpy(interleaved.data(), p + body, size);
+            return ! interleaved.empty();
+        }
+        at = body + size + (size & 1);
+    }
+    return false;
+}
+} // namespace app

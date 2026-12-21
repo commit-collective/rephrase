@@ -27,6 +27,12 @@ ${CXX:-c++} $flags tests/file_writer_test.cpp src/app/FileWriter.cpp src/app/Set
 ${CXX:-c++} $flags tests/home_commands_test.cpp -o "$out/home_commands_test"
 ${CXX:-c++} $flags tests/delete_holds_test.cpp -o "$out/delete_holds_test"
 ${CXX:-c++} $flags tests/history_test.cpp -o "$out/history_test"
+${CXX:-c++} $flags tests/session_file_test.cpp src/app/SessionFile.cpp src/app/SettingsList.cpp src/app/TakeName.cpp \
+    -o "$out/session_file_test"
+${CXX:-c++} $flags tests/sessions_test.cpp src/app/Sessions.cpp src/app/SessionFile.cpp src/app/FileWriter.cpp \
+    src/app/SettingsList.cpp src/app/TakeName.cpp src/base/Log.cpp src/base/threads/Spawn.cpp \
+    src/base/threads/ThreadMap.cpp src/base/os/linux/Thread.cpp src/base/os/posix/Memory.cpp \
+    src/base/os/posix/Time.cpp src/base/os/linux/File.cpp -o "$out/sessions_test"
 ${CXX:-c++} $flags tests/timeline_test.cpp src/app/Timeline.cpp src/link/Analysis.cpp -o "$out/timeline_test"
 ${CXX:-c++} $flags tests/take_name_test.cpp src/app/TakeName.cpp -o "$out/take_name_test"
 ${CXX:-c++} $flags tests/analysis_test.cpp src/link/Analysis.cpp -o "$out/analysis_test"
@@ -54,6 +60,8 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/home_commands_test"
 "$out/delete_holds_test"
 "$out/history_test"
+"$out/session_file_test"
+"$out/sessions_test"
 "$out/monitor_test"
 "$out/input_pick_test"
 "$out/modes_test"

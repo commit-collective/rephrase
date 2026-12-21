@@ -113,7 +113,10 @@ void logHits(int slot, const float* frames, std::uint32_t n, int beats, double r
 }
 } // namespace
 
-Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defaults) : engine_(engine), link_(link)
+Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defaults, FileWriter& files)
+    : engine_(engine), link_(link),
+      sessions_(defaults.sessionsFolder, files, audio_,
+                static_cast<std::uint32_t>(std::lround(defaults.sampleRate > 0 ? defaults.sampleRate : 44100)))
 {
     takeName_ = defaults.takeName;
     view_.name = APP_DISPLAY_NAME;
@@ -1134,12 +1137,9 @@ Session Home::session(const engine::TakesSnapshot& s) const
 void Home::keepSteps(double nowMs)
 {
     const auto& s = engine_.takes();
-    if (static_cast<std::int32_t>(s.applied - appliedAt_) < 0 || (editMs_ >= 0 && nowMs - editMs_ < kEditRestMs))
+    if (static_cast<std::int32_t>(s.applied - appliedAt_) < 0 || (editMs_ >= 0 && nowMs - editMs_ < kEditRestMs) ||
+        ! copied(s))
         return;
-    for (std::size_t i = 0; i < s.takes.size(); ++i)
-        if (const auto& in = s.takes[i];
-            in.state == engine::TakeState::Playing && ! in.clearing && in.id != padAudio_[i].id)
-            return; // its audio is not copied yet
     if (steps_.commit(session(s), engine_.sent()))
         APP_LOG_INFO("takes", "UNDO step %zu kept", steps_.undoSteps());
 }
@@ -1221,6 +1221,52 @@ void Home::apply(const Session& from, const Session& to)
             cuts_[i] = {};
         }
     }
+}
+
+bool Home::copied(const engine::TakesSnapshot& s) const
+{
+    for (std::size_t i = 0; i < s.takes.size(); ++i)
+        if (const auto& in = s.takes[i];
+            in.state == engine::TakeState::Playing && ! in.clearing && in.id != padAudio_[i].id)
+            return false;
+    return true;
+}
+
+void Home::saveSession()
+{
+    const auto& s = engine_.takes();
+    if (recording())
+        notify("NO SAVE WHILE A TAKE RECORDS");
+    else if (! copied(s))
+        notify("WAIT FOR THE TAKE TO BE KEPT");
+    else if (! sessions_.save(session(s)))
+        notify(sessions_.takeNote());
+}
+
+void Home::loadSession(int number)
+{
+    if (! sessions_.load(number))
+        notify(sessions_.takeNote());
+}
+
+// The loaded takes on their pads, as an undo restores them, each with an id of its own: one step, undone at once
+bool Home::takeLoaded(const Session& loaded)
+{
+    const auto& s = engine_.takes();
+    if (recording() || s.applied != engine_.sent())
+        return false;
+    editMs_ = -1;
+    keepSteps(lastFrameMs_);
+    Session to = loaded;
+    std::uint32_t id = s.lastId;
+    for (auto& p : to)
+        if (! p.empty())
+            p.id = ++id == 0 ? ++id : id;
+    apply(steps_.current(), to);
+    steps_.commit(to, engine_.sent());
+    notify("LOADED SESSION " + sessionFolderName(sessions_.loadedNumber()));
+    APP_LOG_INFO("sessions", "LOADED session %d, undo step %zu", sessions_.loadedNumber(), steps_.undoSteps());
+    return true;
 }
 
 bool Home::freeHistory()
@@ -1394,6 +1440,11 @@ void Home::frame(double nowMs)
         event(e);
     readTakes(nowMs);
     keepSteps(nowMs);
+    sessions_.frame(engine_.sent(), [this] { return freeHistory(); });
+    if (const auto* loaded = sessions_.loaded(); loaded != nullptr && takeLoaded(*loaded))
+        sessions_.dropLoaded(engine_.sent());
+    if (auto note = sessions_.takeNote(); ! note.empty())
+        notify(std::move(note));
     if (! settingsSent_)
         sendSettings();
     if (! sourceSent_)

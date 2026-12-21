@@ -11,6 +11,7 @@
 #include <cstring>
 #include <filesystem>
 #include <thread>
+#include <utility>
 
 namespace app
 {
@@ -31,10 +32,19 @@ bool readAll(const std::string& path, std::string& out)
     return true;
 }
 
+FileWriter::Result outcome(const std::string& path, bool ok, std::string error = {})
+{
+    FileWriter::Result r;
+    r.path = path;
+    r.ok = ok;
+    r.error = std::move(error);
+    return r;
+}
+
 // Through a temporary file, flushed to the stick, then renamed over the old one
 FileWriter::Result writeWhole(const std::string& path, const std::string& text)
 {
-    FileWriter::Result r{path, true, {}};
+    FileWriter::Result r = outcome(path, true);
     const std::string temp = path + ".new";
     std::FILE* f = std::fopen(temp.c_str(), "wb");
     bool ok = f != nullptr && std::fwrite(text.data(), 1, text.size(), f) == text.size();
@@ -52,16 +62,70 @@ FileWriter::Result writeWhole(const std::string& path, const std::string& text)
     r.error = std::strerror(errno);
     return r;
 }
+
+// The names in a folder, one a line
+FileWriter::Result listFolder(const std::string& path)
+{
+    FileWriter::Result r = outcome(path, true);
+    std::error_code ec;
+    if (! std::filesystem::exists(path, ec))
+        return r;
+    for (std::filesystem::directory_iterator it(path, ec), end; ! ec && it != end; it.increment(ec))
+        r.data += it->path().filename().string() + "\n";
+    if (ec)
+    {
+        r.ok = false;
+        r.error = ec.message();
+    }
+    return r;
+}
 } // namespace
 
 FileWriter::Result FileWriter::perform(const Job& job)
 {
-    std::string text = job.text;
-    if (! job.whole && ! readAll(job.path, text))
-        return {job.path, false, "the file could not be read"};
-    for (const auto& [key, value] : job.keys)
-        text = setConfigLine(text, key, value);
-    return writeWhole(job.path, text);
+    Result r;
+    switch (job.op)
+    {
+    case Op::List:
+        r = listFolder(job.path);
+        break;
+    case Op::Read:
+    {
+        r = outcome(job.path, true);
+        auto bytes = base::os::readFile(job.path, job.maxBytes);
+        if (bytes)
+            r.data.assign(reinterpret_cast<const char*>(bytes.value().data()), bytes.value().size());
+        else
+        {
+            r.ok = false;
+            r.error = "the file could not be read";
+        }
+        break;
+    }
+    case Op::Save:
+    {
+        std::error_code ec;
+        std::filesystem::create_directories(std::filesystem::path(job.path).parent_path(), ec);
+        r = ec ? outcome(job.path, false, ec.message()) : writeWhole(job.path, job.text);
+        break;
+    }
+    case Op::Write:
+    case Op::Edit:
+    {
+        std::string text = job.text;
+        if (job.op == Op::Edit && ! readAll(job.path, text))
+        {
+            r = outcome(job.path, false, "the file could not be read");
+            break;
+        }
+        for (const auto& [key, value] : job.keys)
+            text = setConfigLine(text, key, value);
+        r = writeWhole(job.path, text);
+        break;
+    }
+    }
+    r.tag = job.tag;
+    return r;
 }
 
 FileWriter::FileWriter(const base::threads::ThreadMap& map, int writeDelayMs) : writeDelayMs_(writeDelayMs)
@@ -87,12 +151,27 @@ FileWriter::~FileWriter()
 
 void FileWriter::replace(std::string path, std::string text)
 {
-    push({std::move(path), true, std::move(text), {}});
+    push({std::move(path), Op::Write, std::move(text), {}});
 }
 
 void FileWriter::edit(std::string path, std::vector<std::pair<std::string, std::string>> keys)
 {
-    push({std::move(path), false, {}, std::move(keys)});
+    push({std::move(path), Op::Edit, {}, std::move(keys)});
+}
+
+void FileWriter::save(std::string path, std::string bytes, int tag)
+{
+    push({std::move(path), Op::Save, std::move(bytes), {}, tag});
+}
+
+void FileWriter::read(std::string path, int tag, std::size_t maxBytes)
+{
+    push({std::move(path), Op::Read, {}, {}, tag, maxBytes});
+}
+
+void FileWriter::list(std::string path, int tag)
+{
+    push({std::move(path), Op::List, {}, {}, tag});
 }
 
 void FileWriter::push(Job job)
@@ -100,9 +179,9 @@ void FileWriter::push(Job job)
     {
         const std::lock_guard lock(mutex_);
         // A newer job for the same whole file makes a waiting one pointless
-        if (job.whole)
+        if (job.op == Op::Write)
             for (auto it = jobs_.begin(); it != jobs_.end();)
-                it = it->whole && it->path == job.path ? jobs_.erase(it) : it + 1;
+                it = it->op == Op::Write && it->path == job.path ? jobs_.erase(it) : it + 1;
         jobs_.push_back(std::move(job));
     }
     if (threaded_)
@@ -111,22 +190,26 @@ void FileWriter::push(Job job)
         (void)flush();
 }
 
-bool FileWriter::popResult(Result& out)
+bool FileWriter::popResult(Result& out, int tag)
 {
     const std::lock_guard lock(mutex_);
-    if (results_.empty())
+    const auto it = std::find_if(results_.begin(), results_.end(), [&](const Result& r) { return r.tag == tag; });
+    if (it == results_.end())
         return false;
-    out = std::move(results_.front());
-    results_.pop_front();
+    out = std::move(*it);
+    results_.erase(it);
     return true;
 }
 
 void FileWriter::finish(const Job& job, Result r)
 {
-    if (r.ok)
-        failed_.erase(job.path);
-    else
-        failed_[job.path] = {job, r.error};
+    if (job.op == Op::Write || job.op == Op::Edit) // a session's files are not written again
+    {
+        if (r.ok)
+            failed_.erase(job.path);
+        else
+            failed_[job.path] = {job, r.error};
+    }
     results_.push_back(std::move(r));
 }
 

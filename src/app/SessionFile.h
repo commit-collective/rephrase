@@ -1,0 +1,64 @@
+// A saved session on the stick: a folder per session under <data>/sessions, numbered 0001, 0002 and on, with
+//
+//   session.txt   the pads' settings, key=value lines as in rephrase.conf: pad.<n>.<field>=<value>
+//   takeNN.wav    each filled pad's take, 32-bit float stereo at the engine's rate, NN its pad from 01
+//
+// This file makes and reads their contents. Writing and reading the stick is FileWriter's and the caller's. Plain
+// code, tested on the host (tests/session_file_test.cpp).
+#pragma once
+
+#include "app/TakeName.h"
+#include "engine/TakeVoice.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace app
+{
+inline constexpr char kSessionsFolder[] = "sessions";
+inline constexpr char kSessionText[] = "session.txt";
+inline constexpr int kSessionDigits = 4; // a session's folder name: its number, 0001 to 9999
+inline constexpr int kSessionsMax = 9999;
+inline constexpr int kSessionFormat = 1; // session.txt's `format`, raised when a reader of an older one would err
+
+// A pad as session.txt keeps it
+struct SavedPad
+{
+    int pad = 0; // 0 to 15
+    std::string file;
+    std::string name;
+    TakeSource source;
+    int cutBeats = 0;
+    double cutFramesPerBeat = 0;
+    engine::TakeControls controls{};
+    int countBeats = 0; // the beats the knobs were set in, 0 for its cut beats
+    bool operator==(const SavedPad&) const = default;
+};
+
+struct SavedSession
+{
+    int format = 0; // 0: not a session file
+    std::vector<SavedPad> pads;
+};
+
+// The take's file name of pad `pad` (0 to 15): take01.wav to take16.wav
+std::string takeFileName(int pad);
+// A session's folder name: 0001 to 9999
+std::string sessionFolderName(int number);
+// The number of a session's folder name, 0 when it is not one
+int sessionNumber(std::string_view folder);
+
+std::string sessionText(const std::vector<SavedPad>& pads);
+// The pads of a session.txt. A line it does not know is skipped, a pad without a file or with values out of range is
+// left out.
+SavedSession parseSession(std::string_view text);
+
+// A WAV file of `frames` stereo frames, interleaved
+std::string wavBytes(const float* interleaved, std::uint32_t frames, std::uint32_t rate);
+// The stereo frames of a WAV file as wavBytes makes it, interleaved, or false when it is not one
+bool readWav(std::span<const std::byte> bytes, std::vector<float>& interleaved, std::uint32_t& rate);
+} // namespace app

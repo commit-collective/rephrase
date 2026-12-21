@@ -1,0 +1,95 @@
+// The saved sessions on the stick (app/SessionFile.h has the files): the list PROJECT shows, saving the pads as a new
+// session and loading one back. The stick is read and written by the file thread (app/FileWriter.h), one file at a
+// time, so the frame loop never waits and only one take's audio is copied at once.
+//
+// A save holds a reference to each take's asset until its file is made, so an undo or a delete meanwhile does not
+// take the audio away. A load puts each take in the pool and holds the session until Home takes it as an undo step.
+// UI thread.
+#pragma once
+
+#include "app/AudioPool.h"
+#include "app/FileWriter.h"
+#include "app/History.h"
+#include "app/SessionFile.h"
+
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace app
+{
+class Sessions
+{
+public:
+    // `folder`: where the sessions' folders are, empty when there is no stick to keep them on
+    Sessions(std::string folder, FileWriter& files, AudioPool& pool, std::uint32_t rate);
+    Sessions(const Sessions&) = delete;
+    Sessions& operator=(const Sessions&) = delete;
+    ~Sessions();
+
+    bool available() const noexcept { return ! folder_.empty(); }
+    // Reads the list again
+    void refresh();
+    // The saved sessions' numbers, newest first, once listed
+    const std::vector<int>& numbers() const noexcept { return numbers_; }
+    bool listed() const noexcept { return listed_; }
+    bool busy() const noexcept { return state_ != State::Idle || loaded_.has_value(); }
+    // What is going on, for the page: "SAVING 3/8", "LOADING 2/5", empty when idle
+    std::string progress() const;
+
+    // Saves `pads` as a new session. False with a reason in note() when it cannot start.
+    bool save(const Session& pads);
+    // Reads session `number`. Once read, loaded() holds it.
+    bool load(int number);
+
+    // Once per frame. `sent`: the engine's command count, for the pool. `freeMemory` lets the oldest undo step go,
+    // false when there is none.
+    void frame(std::uint32_t sent, const std::function<bool()>& freeMemory);
+
+    // A session read whole: its takes are in the pool, one reference each held here. Their ids are 0.
+    const Session* loaded() const noexcept { return loaded_ ? &*loaded_ : nullptr; }
+    int loadedNumber() const noexcept { return number_; }
+    // Lets go of the loaded session's references, once Home holds its own or gives up
+    void dropLoaded(std::uint32_t sent);
+
+    // What became of the last save or load, once: "SAVED SESSION 004" or why not
+    std::string takeNote() { return std::exchange(note_, {}); }
+
+private:
+    enum class State
+    {
+        Idle,
+        Saving,
+        Loading,
+    };
+    struct Pending
+    {
+        int pad = 0;
+        AudioPool::Handle asset;
+    };
+    std::string folderOf(int number) const;
+    void result(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory);
+    void saveNext(std::uint32_t sent);
+    void loadNext();
+    void stop(std::string note, std::uint32_t sent);
+
+    std::string folder_;
+    FileWriter& files_;
+    AudioPool& pool_;
+    std::uint32_t rate_;
+    std::vector<int> numbers_;
+    bool listed_ = false;
+    State state_ = State::Idle;
+    int number_ = 0;
+    bool waiting_ = false; // a file job is on the file thread
+    std::vector<Pending> pending_;
+    std::size_t next_ = 0; // the next of pending_ or saved_
+    std::vector<SavedPad> saved_;
+    std::optional<Session> loaded_;
+    std::vector<float> frames_; // a take as it is read
+    std::string note_;
+};
+} // namespace app

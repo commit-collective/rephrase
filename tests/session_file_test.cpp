@@ -1,0 +1,97 @@
+// Host tests of a saved session's files (scripts/host-tests.sh): session.txt and a take's WAV give back what was
+// saved, a title with a comment mark or spaces at its ends keeps them, and a pad out of range or a file that is not
+// Rephrase's own is left out.
+#include "app/SessionFile.h"
+
+#include <cstdio>
+#include <cstring>
+#include <vector>
+
+namespace
+{
+int failures = 0;
+
+#define CHECK(x)                                                                                                       \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (! (x))                                                                                                     \
+        {                                                                                                              \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x);                                                   \
+            ++failures;                                                                                                \
+        }                                                                                                              \
+    } while (0)
+
+app::SavedPad pad(int n)
+{
+    app::SavedPad p;
+    p.pad = n;
+    p.file = app::takeFileName(n);
+    p.name = "take 120 " + std::to_string(n + 1);
+    p.source = {" Track #1 50% ", 121.5, 2, 3, 4711};
+    p.cutBeats = 4;
+    p.cutFramesPerBeat = 44100.0 * 60 / 121.37;
+    p.controls = {-35, -1200, 7, 8, 2, -300};
+    p.countBeats = 8;
+    return p;
+}
+
+void names()
+{
+    CHECK(app::takeFileName(0) == "take01.wav");
+    CHECK(app::takeFileName(15) == "take16.wav");
+    CHECK(app::sessionFolderName(7) == "0007");
+    CHECK(app::sessionNumber("0007") == 7);
+    CHECK(app::sessionNumber("abc") == 0);
+    CHECK(app::sessionNumber("007") == 0);
+    CHECK(app::sessionNumber("0000") == 0);
+}
+
+void text()
+{
+    const std::vector<app::SavedPad> pads{pad(0), pad(4), pad(15)};
+    const auto back = app::parseSession(app::sessionText(pads));
+    CHECK(back.format == app::kSessionFormat);
+    CHECK(back.pads == pads);
+
+    // A pad out of range or without its file is left out, an unknown line is skipped
+    auto t = app::sessionText({pad(1), pad(2), pad(3)});
+    t += "pad.3.pitch=99999\npad.4.file=\npad.9.level=0\nlater=1\npad.17.file=x.wav\n";
+    const auto some = app::parseSession(t);
+    CHECK(some.pads.size() == 1 && some.pads[0] == pad(1));
+    CHECK(app::parseSession("pad.1.file=take01.wav\npad.1.beats=4\n").format == 0); // no format line
+    auto escape = pad(0);
+    escape.file = "../x.wav";
+    CHECK(app::parseSession(app::sessionText({escape})).pads.empty());
+}
+
+void wav()
+{
+    std::vector<float> frames;
+    for (int i = 0; i < 2 * 1000; ++i)
+        frames.push_back(static_cast<float>(i) / 3000.0f - 0.25f);
+    const auto bytes = app::wavBytes(frames.data(), 1000, 44100);
+    CHECK(bytes.size() == 44 + 8000);
+    std::vector<float> back;
+    std::uint32_t rate = 0;
+    const auto* b = reinterpret_cast<const std::byte*>(bytes.data());
+    CHECK(app::readWav({b, bytes.size()}, back, rate));
+    CHECK(rate == 44100 && back == frames);
+    CHECK(! app::readWav({b, 40}, back, rate)); // cut short
+    auto mono = bytes;
+    mono[22] = 1; // one channel
+    CHECK(! app::readWav({reinterpret_cast<const std::byte*>(mono.data()), mono.size()}, back, rate));
+    auto pcm = bytes;
+    pcm[20] = 1; // integer samples
+    CHECK(! app::readWav({reinterpret_cast<const std::byte*>(pcm.data()), pcm.size()}, back, rate));
+}
+} // namespace
+
+int main()
+{
+    names();
+    text();
+    wav();
+    if (failures == 0)
+        std::printf("session_file_test: ok\n");
+    return failures == 0 ? 0 : 1;
+}

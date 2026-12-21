@@ -13,6 +13,7 @@
 #include "app/Gui.h"
 #include "app/Home.h"
 #include "app/PanelInput.h"
+#include "app/SessionFile.h"
 #include "app/Settings.h"
 #include "app/SettingsList.h"
 #include "app/SettingsPage.h"
@@ -334,7 +335,9 @@ int run(hal::PlatformSettings settings)
     homeSettings.pitchRange = std::atoi(settingOf(settings, "pitch_range").c_str());
     homeSettings.halfDouble = settingOf(settings, "tempo_match") == "halfdouble";
     homeSettings.timelineAheadBars = std::atoi(settingOf(settings, "timeline_ahead").c_str());
-    Home home(engine, link.get(), homeSettings);
+    homeSettings.sessionsFolder = paths.data.empty() ? std::string{} : paths.data + "/" + kSessionsFolder;
+    FileWriter files(map, faults.writeDelayMs);
+    Home home(engine, link.get(), homeSettings, files);
     const auto sendAction = [&](const Home::Action& a)
     {
         mapped.clear();
@@ -351,7 +354,6 @@ int run(hal::PlatformSettings settings)
     // The settings page writes the file the boot menu hands the settings from, <stick>/<id>.conf, else the data
     // folder's
     const auto stick = base::os::environment("BOOTMENU_STICK");
-    FileWriter files(map, faults.writeDelayMs);
     SettingsPage settingsPage(settings,
                               stick && ! stick->empty()
                                   ? *stick + "/" + (appId && ! appId->empty() ? *appId : std::string{APP_NAME}) +

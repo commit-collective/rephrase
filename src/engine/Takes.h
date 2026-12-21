@@ -154,6 +154,7 @@ public:
     void setMasterGrid(const Grid& g) noexcept;
     // Beats until the first take waiting to start starts, -1 when none waits.
     float startBeats() const noexcept;
+    std::uint32_t lastId() const noexcept { return lastId_; } // the last id a take was given
 
     // Arms an empty slot, or a new take of a playing one in another buffer: the old one plays until the new one is
     // whole. `buffer` holds 2 * capacity floats. `now` is the frame the pad was hit at. `internal`: it is cut from
@@ -346,7 +347,7 @@ private:
     std::size_t eventHead_ = 0, eventTail_ = 0;
     int copyLeft_ = kCopyFramesPerPeriod;  // what the takes may still copy this period
     int copyShare_ = kCopyFramesPerPeriod; // what each job may copy of it
-    std::uint32_t lastId_ = 0;             // the last recorded take's id
+    std::uint32_t lastId_ = 0;             // the last id a take was given, recorded or restored
     const CaptureRing* internal_ = nullptr;
     int tapSlot_ = -1; // this period's tapped take, -1 for none
     float *tapL_ = nullptr, *tapR_ = nullptr;

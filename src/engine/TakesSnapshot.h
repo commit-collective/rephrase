@@ -18,6 +18,7 @@ struct TakesSnapshot
     int retroWhy = 0;
     float retroFromAgoMs = 0, retroToAgoMs = 0;
     std::uint32_t applied = 0; // the commands the engine has taken so far, to compare with Engine::sent()
+    std::uint32_t lastId = 0;  // the last id a take was given: a restored take of a loaded session takes the next
 };
 
 using TakeEvents = base::rt::SpscQueue<TakeEvent, 64>;
@@ -32,6 +33,7 @@ void publishTakes(TakeBank& bank, base::rt::TripleBuffer<TakesSnapshot>& snapsho
     for (int i = 0; i < kTakes; ++i)
         s.takes[static_cast<std::size_t>(i)] = bank.info(i);
     s.startBeats = bank.startBeats();
+    s.lastId = bank.lastId();
     more(s);
     snapshot.publish();
     for (TakeEvent e; bank.popEvent(e);)

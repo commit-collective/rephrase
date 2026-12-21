@@ -40,6 +40,7 @@ struct TakeSource
     double tempo = 0;  // the deck's, for a take whose own is not known
     int deck = 0, drive = 0;
     std::uint32_t id = 0;
+    bool operator==(const TakeSource&) const = default;
 };
 // The fields of a take's name: its source as kept, its own tempo when it has one, its beats and its number
 inline TakeFields takeFields(const TakeSource& s, double bpm, int beats, int n) noexcept

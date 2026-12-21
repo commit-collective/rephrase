@@ -14,9 +14,38 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <iterator>
 
 namespace engine
 {
+// WARP: how a take follows a tempo other than its own. REPITCH reads it faster or slower, like a record. SLICE plays
+// each slice of it at its own speed from its marker, so its pitch stays.
+enum class Warp : std::uint8_t
+{
+    Repitch,
+    Slice,
+};
+// SLICE GAP: what a slice plays when it ends before the next marker, on a master slower than the take
+enum class SliceGap : std::uint8_t
+{
+    Silence,  // nothing until the next marker
+    Loop,     // the slice again from its top
+    PingPong, // the slice backward from its end, then forward
+};
+// How a take warps, each take's own. The settings hold a new take's.
+struct TakeWarp
+{
+    Warp mode = Warp::Repitch;
+    int markerQuarters = 2; // MARKER: a slice every 1, 2 or 4 quarter beats
+    SliceGap gap = SliceGap::Loop;
+    bool operator==(const TakeWarp&) const = default;
+};
+inline constexpr int kMarkerQuarters[] = {1, 2, 4};
+inline constexpr bool isMarker(int quarters) noexcept
+{
+    return std::find(std::begin(kMarkerQuarters), std::end(kMarkerQuarters), quarters) != std::end(kMarkerQuarters);
+}
+
 // What the knobs set, as stored with the take.
 struct TakeControls
 {
@@ -27,8 +56,16 @@ struct TakeControls
     int start16 = 0;        // where its loop starts in the take, in sixteenths of a beat: a multiple of its LENGTH
     int lengthQuarters = 0; // its loop in quarter beats, 1 up to its beats x 4. 0: all of it
     int position = 0;       // POSITION: its audio moved inside its loop, in frames, later when positive
+    TakeWarp warp;
     bool operator==(const TakeControls&) const = default;
 };
+// A new take's controls: every knob at rest, its warp as the settings say
+inline TakeControls freshControls(const TakeWarp& warp) noexcept
+{
+    TakeControls c;
+    c.warp = warp;
+    return c;
+}
 
 // The engine's limits on what the knobs set. The knobs' table (app/Params.h) takes them as its ranges.
 inline constexpr int kLevelMax10 = 60; // LEVEL's top, +6 dB
@@ -267,6 +304,13 @@ public:
         head_[0] = wrap(at + phase_ * ahead, loop);
         head_[1] = wrap(at + phaseB * ahead, loop);
     }
+    // A slice starts at `at`: one grain at its full height plays it from there, so its hit is whole.
+    void restart(double at) noexcept
+    {
+        anchored_ = true;
+        phase_ = kHalf;
+        head_[0] = head_[1] = at;
+    }
     // One frame: the take plays the place `at` of its round now (in [0, round.loop)), moving `speed` frames a frame
     // (the tempo's varispeed). `target` is the pitch's ratio, on top of the speed. Each grain's read head moves on by
     // the step of each frame, so a change of speed bends it and never jumps it. The grains read inside the round.
@@ -437,41 +481,193 @@ private:
     float madeFor_ = -1, madeAt_ = -1; // the place and rate the coefficients were made for
 };
 
-// How a take's clock becomes what it plays. The clock's place `p` runs around the round at `speed` frames a frame,
-// POSITION moves the audio under it, and the pitch's grains read there, like a record.
+// SLICE's place in a take: where it reads now, and the read before it. Each new start is a crossfade of kSliceFade
+// frames that ends on the slice's top, so its hit is whole.
+inline constexpr int kSliceFade = 64; // about 1.5 ms
+struct SlicePlace
+{
+    double start = 0, length = 0; // the slice in the round, as the clock counts it
+    double into = 0;              // how far the clock is in it, from the start of its crossfade
+    double last = 0;              // the clock's place then
+    double at = 0;                // where it reads, in the round before POSITION
+    int way = 1;                  // -1 backward, in a PING-PONG gap
+    bool silent = false;          // in a SILENCE gap
+    double oldAt = 0;
+    int oldWay = 1, fadeLeft = 0;
+    bool oldSilent = false;
+    GrainPitch oldPitch;
+};
+
+// How a take's clock becomes what it plays. The clock's place `p` runs around the round at `rate` frames a frame, and
+// POSITION moves the audio under it. REPITCH reads at that place, like a record. SLICE starts a slice as the clock
+// passes each marker and reads it at the take's own speed. One that ends before the next marker goes on as SLICE GAP
+// says. The pitch's grains read at either place.
 struct TakeReader
 {
     TakeLoop round;
     double loop = 0;  // the round's frames as the clock counts them
     double moved = 0; // POSITION, around the round
     double rate = 1;  // the clock's frames a frame
+    double slice = 0; // SLICE: the frames between its markers, as the clock counts them. 0: REPITCH
+    SliceGap gap = SliceGap::Loop;
+    SlicePlace* sliced = nullptr; // SLICE: the take's own, carried from one period to the next
 
-    // Where it reads for the place `p`, in [0, loop)
-    double place(double p) const noexcept
-    {
-        const double x = p - moved;
-        return x < 0 ? x + loop : x;
-    }
     void read(GrainPitch& pitch, double p, float ratio, float& l, float& r) const noexcept
     {
-        pitch.next(round, place(p), ratio, l, r, speed());
+        if (slice <= 0)
+        {
+            pitch.next(round, place(p), ratio, l, r, speed());
+            return;
+        }
+        SlicePlace& s = *sliced;
+        pitch.next(round, place(s.at), ratio, l, r, static_cast<float>(s.way));
+        if (s.fadeLeft == 0)
+        {
+            fade(s, 0, 0, l, r);
+            return;
+        }
+        float lo, ro;
+        s.oldPitch.next(round, place(s.oldAt), ratio, lo, ro, static_cast<float>(s.oldWay));
+        fade(s, lo, ro, l, r);
     }
     // When the pitch is plain: read straight, its grains kept moving
     void readPlain(GrainPitch& pitch, double p, float& l, float& r) const noexcept
     {
-        const double at = place(p);
+        if (slice <= 0)
+        {
+            const double at = place(p);
+            GrainPitch::unshifted(round, at, l, r);
+            pitch.follow(at, round.loop, speed());
+            return;
+        }
+        const SlicePlace& s = *sliced;
+        const double at = place(s.at);
         GrainPitch::unshifted(round, at, l, r);
-        pitch.follow(at, round.loop, speed());
+        pitch.follow(at, round.loop, static_cast<float>(s.way));
+        float lo = 0, ro = 0;
+        if (s.fadeLeft > 0)
+            GrainPitch::unshifted(round, place(s.oldAt), lo, ro);
+        fade(s, lo, ro, l, r);
     }
-    void rebase(GrainPitch& pitch, double p) const noexcept { pitch.rebase(place(p), round.loop, speed()); }
-    bool plain(const GrainPitch& pitch, float ratio) const noexcept { return pitch.plain(ratio, speed()); }
-    float speed() const noexcept { return static_cast<float>(rate); }
+    // A jump to the place `p`: the grains go on from there, SLICE inside its slice as if it had played from its marker
+    void rebase(GrainPitch& pitch, double p) const noexcept
+    {
+        if (slice <= 0)
+        {
+            pitch.rebase(place(p), round.loop, speed());
+            return;
+        }
+        enter(p);
+        sliced->fadeLeft = 0;
+        pitch.rebase(place(sliced->at), round.loop, 1);
+    }
+    bool plain(const GrainPitch& pitch, float ratio) const noexcept
+    {
+        return pitch.plain(ratio, slice <= 0 ? speed() : 1.0f);
+    }
     // The place one frame on
-    void step(double& p) const noexcept
+    void step(GrainPitch& pitch, double& p) const noexcept
     {
         p += rate;
         if (p >= loop)
             p -= loop;
+        if (slice > 0)
+            stepSlice(pitch, p);
+    }
+
+private:
+    float speed() const noexcept { return static_cast<float>(rate); }
+    // Where it reads for the place `p` of the round, around the round
+    double place(double p) const noexcept
+    {
+        double x = p - moved;
+        while (x < 0)
+            x += loop;
+        while (x >= loop)
+            x -= loop;
+        return x;
+    }
+    static void fade(const SlicePlace& s, float lo, float ro, float& l, float& r) noexcept
+    {
+        const float old = static_cast<float>(s.fadeLeft) / kSliceFade;
+        const float a = s.silent ? 0.0f : 1 - old, b = s.oldSilent ? 0.0f : old;
+        l = l * a + lo * b;
+        r = r * a + ro * b;
+    }
+    // Places in the round, the short way around it
+    double shortWay(double x) const noexcept { return x > loop / 2 ? x - loop : x < -loop / 2 ? x + loop : x; }
+    // The slice whose crossfade has started at the place `p`, read at its own speed so its top is on its marker
+    void enter(double p) const noexcept
+    {
+        SlicePlace& s = *sliced;
+        const double each = std::min(slice, loop), lead = kSliceFade * rate;
+        double ahead = p + lead;
+        if (ahead >= loop)
+            ahead -= loop;
+        s.start = std::floor((ahead + 0.5) / each) * each;
+        if (loop - s.start < 1) // the round's end, by a rounding: its top
+        {
+            s.start = 0;
+            ahead -= loop;
+        }
+        s.length = std::min(each, loop - s.start);
+        s.into = ahead - s.start;
+        s.last = p;
+        s.at = s.start + (s.into - lead) / rate;
+        s.way = 1;
+        s.silent = false;
+    }
+    static void leave(SlicePlace& s, const GrainPitch& pitch) noexcept // what plays goes on, fading out
+    {
+        s.oldAt = s.at;
+        s.oldWay = s.way;
+        s.oldSilent = s.silent;
+        s.oldPitch = pitch;
+        s.fadeLeft = kSliceFade;
+    }
+    void stepSlice(GrainPitch& pitch, double p) const noexcept
+    {
+        SlicePlace& s = *sliced;
+        s.at += s.way;
+        if (s.fadeLeft > 0)
+        {
+            s.oldAt += s.oldWay;
+            --s.fadeLeft;
+        }
+        s.into += shortWay(p - s.last);
+        s.last = p;
+        if (s.into < -1 || s.into >= s.length)
+        {
+            leave(s, pitch);
+            enter(p);
+            pitch.restart(place(s.at));
+            return;
+        }
+        if (s.silent)
+            return;
+        if (s.way < 0)
+        {
+            if (s.at <= s.start)
+                s.way = 1;
+            return;
+        }
+        // Its end, a fade early so the next slice's hit stays out. A gap no longer than the fade is played through, so
+        // at its own tempo a take sounds as it is.
+        const double left = s.start + s.length - s.at;
+        if (left > kSliceFade || s.length < 4 * kSliceFade || (s.length - s.into) / rate <= kSliceFade)
+            return;
+        if (gap == SliceGap::PingPong)
+        {
+            s.way = -1;
+            return;
+        }
+        leave(s, pitch);
+        s.silent = gap == SliceGap::Silence;
+        if (! s.silent)
+        {
+            s.at = s.start - kSliceFade;
+            pitch.restart(place(s.at));
+        }
     }
 };
 } // namespace engine

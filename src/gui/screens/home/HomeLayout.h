@@ -123,6 +123,15 @@ inline Box miniPadBox(int i) noexcept
             std::round(kMiniH)};
 }
 
+// The miniature pad under a touch, 0 to 15, or -1
+inline int miniPadAt(int x, int y) noexcept
+{
+    for (int i = 0; i < 16; ++i)
+        if (miniPadBox(i).holds(x, y))
+            return i;
+    return -1;
+}
+
 // The take under a touch, 0 to 15, or -1: its row on A's timeline, or its pad in C, or its miniature pad in A and B.
 inline int takeAt(Layout layout, const TimelineView& t, bool sampling, int x, int y) noexcept
 {
@@ -133,11 +142,8 @@ inline int takeAt(Layout layout, const TimelineView& t, bool sampling, int x, in
                 return i;
         return -1;
     }
-    for (int i = 0; i < 16; ++i)
-        if (miniPadBox(i).holds(x, y))
-            return i;
-    if (layout != Layout::Timeline)
-        return -1;
+    if (const int pad = miniPadAt(x, y); pad >= 0 || layout != Layout::Timeline)
+        return pad;
     const Box rows = timelineRowsBox(sampling);
     for (int i = 0; i < t.clipCount; ++i)
     {

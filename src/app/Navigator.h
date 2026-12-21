@@ -1,6 +1,6 @@
 // Which page the screen shows, and the panel keys that move between them: BACK goes to the page shown before, HOME
-// closes the pages over the mode's layout, PROJECT and SCENE open or close their pages. SHIFT + BACK still quits, in
-// Home. The way back is kept by app/Pages.h. UI thread.
+// closes the pages over the mode's layout, PROJECT, SCENE and SLICE open or close their pages. SHIFT + BACK still
+// quits, in Home. The way back is kept by app/Pages.h. UI thread.
 #pragma once
 
 #include "app/Pages.h"

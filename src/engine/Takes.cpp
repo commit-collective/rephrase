@@ -366,7 +366,10 @@ void TakeBank::begin(Take& t, int slot, const Beat& start, std::int64_t startFra
     t.tempoScale = 1;
     t.length = static_cast<std::uint32_t>(std::llround(beats * grid_.framesPerBeat));
     t.copied = 0;
-    t.controls = {};
+    t.controls = t.given = freshControls(settings_.warp);
+    t.givenBeats = beats;
+    t.slice = t.oldSlice = sliceOf(t);
+    t.sliced = t.oldSliced = {};
     t.loop = t.oldLoop = beats * grid_.framesPerBeat;
     t.startAt = t.oldStartAt = 0;
     t.level = 1;
@@ -564,6 +567,7 @@ bool TakeBank::restore(int slot, const Restored& r) noexcept
     }
     t.loop = t.oldLoop = roundOf(t);
     t.startAt = t.oldStartAt = startOf(t);
+    t.slice = t.oldSlice = sliceOf(t);
     t.position = t.oldPosition = t.controls.position;
     t.level = levelGain(t.controls.level10);
     t.rebase = true;
@@ -648,6 +652,12 @@ double TakeBank::roundOf(const Take& t) noexcept
                : std::min(std::max(t.controls.lengthQuarters * t.framesPerBeat / 4, 1.0), t.beats * t.framesPerBeat);
 }
 
+double TakeBank::sliceOf(const Take& t) noexcept
+{
+    const auto& warp = t.controls.warp;
+    return warp.mode == Warp::Slice ? warp.markerQuarters * t.framesPerBeat / 4 : 0;
+}
+
 std::uint32_t TakeBank::startOf(const Take& t) noexcept
 {
     return static_cast<std::uint32_t>(std::llround(t.controls.start16 * t.framesPerBeat / 16)) % std::max(t.length, 1u);
@@ -661,6 +671,8 @@ void TakeBank::beginJump(Take& t) noexcept
         t.oldLoop = t.loop;
         t.oldStartAt = t.startAt;
         t.oldPosition = t.position;
+        t.oldSlice = t.slice;
+        t.oldSliced = t.sliced;
         t.oldRate = t.rate;
         t.oldPitch = t.pitch;
         t.oldFilter = t.filter;
@@ -689,6 +701,8 @@ void TakeBank::fitControls(Take& t, const TakeControls& c) noexcept
     t.controls.start16 = std::clamp(c.start16, 0, std::max(t.beats * 16 - 1, 0));
     t.controls.position = std::clamp(c.position, -kPositionMax, kPositionMax);
     t.controls.lengthQuarters = std::clamp(c.lengthQuarters, 0, t.beats * 4);
+    if (! isMarker(c.warp.markerQuarters))
+        t.controls.warp.markerQuarters = TakeWarp{}.markerQuarters;
 }
 
 void TakeBank::chooseTempo(Take& t) const noexcept
@@ -766,26 +780,39 @@ void TakeBank::followControls(Take& t) noexcept
     const double loop = roundOf(t);
     const std::uint32_t startAt = startOf(t);
     const double position = t.controls.position; // POSITION: the audio moves, the loop stays
-    if ((loop != t.loop || startAt != t.startAt || position != t.position) && t.jumpLeft == 0)
+    const double slice = sliceOf(t);
+    if ((loop != t.loop || startAt != t.startAt || position != t.position || slice != t.slice) && t.jumpLeft == 0)
     {
         beginJump(t);
         t.loop = loop;
         t.startAt = startAt;
         t.position = position;
+        t.slice = slice;
     }
 }
 
-TakeReader TakeBank::readerOf(const Take& t, double speed) noexcept
+TakeReader TakeBank::readerOf(Take& t, double speed) noexcept
 {
     const TakeAudio audio{t.buffer, t.length};
-    return {{audio, t.startAt, static_cast<float>(t.loop)}, t.loop, wrapped(t.position, t.loop), speed};
+    return {{audio, t.startAt, static_cast<float>(t.loop)},
+            t.loop,
+            wrapped(t.position, t.loop),
+            speed,
+            t.slice,
+            t.controls.warp.gap,
+            &t.sliced};
 }
 
-TakeReader TakeBank::oldReaderOf(const Take& t) noexcept
+TakeReader TakeBank::oldReaderOf(Take& t) noexcept
 {
     const TakeAudio audio{t.buffer, t.length};
-    return {
-        {audio, t.oldStartAt, static_cast<float>(t.oldLoop)}, t.oldLoop, wrapped(t.oldPosition, t.oldLoop), t.oldRate};
+    return {{audio, t.oldStartAt, static_cast<float>(t.oldLoop)},
+            t.oldLoop,
+            wrapped(t.oldPosition, t.oldLoop),
+            t.oldRate,
+            t.oldSlice,
+            t.controls.warp.gap,
+            &t.oldSliced};
 }
 
 void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
@@ -865,7 +892,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
                     tapR[i] += r;
                 }
                 c += step;
-                now.step(p);
+                now.step(t.pitch, p);
             }
         };
         const auto filtered = [&](auto&& voice)
@@ -996,11 +1023,11 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             tapR[i] += r;
         }
         c += step;
-        now.step(p);
+        now.step(t.pitch, p);
         if (t.jumpLeft > 0) // the old place matters only while a jump fades it out
         {
             co += t.oldRate;
-            old.step(q);
+            old.step(t.oldPitch, q);
         }
     }
     t.clock = c;
@@ -1139,6 +1166,7 @@ TakeInfo TakeBank::info(int slot) const noexcept
         i.roundStart =
             t.beats > 0 && t.framesPerBeat > 0 ? static_cast<float>(t.startAt / (t.beats * t.framesPerBeat)) : 0;
         i.rate = static_cast<float>(t.rate);
+        i.warp = t.controls.warp;
         i.tempoScale = static_cast<float>(t.tempoScale);
         if (t.beats > 0 && t.framesPerBeat > 0)
             i.positionShare = static_cast<float>(t.position / (t.beats * t.framesPerBeat));

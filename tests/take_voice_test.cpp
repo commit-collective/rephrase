@@ -483,11 +483,11 @@ void rescale()
     k.start16 = 4; // the second quarter of 8 beats
     const auto half = engine::rescaleControls(k, 8, 4);
     CHECK(half.lengthQuarters == 1 && half.start16 == 0);
-    CHECK(engine::rescaleControls(k, 8, 16) == (engine::TakeControls{0, 0, 0, 8, 2, 0}));
+    CHECK(engine::rescaleControls(k, 8, 16) == (engine::TakeControls{0, 0, 0, 8, 2, 0, {}}));
     CHECK(engine::rescaleControls(k, 8, 8) == k);
     {
         // LEVEL turned at half count keeps a quarter-beat LENGTH as set, in its own count
-        const engine::TakeControls q{0, 0, 0, 0, 1, 0};
+        const engine::TakeControls q{0, 0, 0, 0, 1, 0, {}};
         auto level = engine::rescaleControls(q, 8, 4);
         level.level10 = -60;
         const auto kept = engine::keepControls(q, 8, level, 4);
@@ -584,6 +584,70 @@ void settledLetsGo()
     CHECK(std::fabs(l - 20000) < 1000);
 }
 
+// SLICE: at the take's own tempo it sounds as REPITCH does. Slower, each slice starts on its marker at its own speed
+// and SLICE GAP fills the rest: silence, the slice again, or the slice backward.
+void slices()
+{
+    constexpr std::uint32_t n = 40000;
+    std::vector<float> ramp(2 * n); // each frame's own place, to see where a frame was read
+    for (std::uint32_t i = 0; i < n; ++i)
+        ramp[2 * i] = ramp[2 * i + 1] = static_cast<float>(i);
+    const engine::TakeLoop round{{ramp.data(), n}, 0, static_cast<float>(n)};
+    const auto play = [&](double rate, engine::SliceGap gap, int frames, double moved = 0, double each = 10000)
+    {
+        engine::SlicePlace place;
+        engine::GrainPitch pitch;
+        const engine::TakeReader reader{round, n, moved, rate, each, gap, &place};
+        double p = 0;
+        reader.rebase(pitch, p);
+        std::vector<float> out;
+        for (int i = 0; i < frames; ++i)
+        {
+            float l, r;
+            reader.readPlain(pitch, p, l, r);
+            out.push_back(l);
+            reader.step(pitch, p);
+        }
+        return out;
+    };
+    using G = engine::SliceGap;
+    for (const G gap : {G::Silence, G::Loop, G::PingPong})
+    {
+        const auto same = play(1, gap, 3 * n);
+        bool ok = true;
+        for (std::size_t i = 0; i < same.size(); ++i)
+            ok = ok && std::fabs(same[i] - static_cast<float>(i % n)) < 1;
+        CHECK(ok);
+        // Half the tempo: slices 20000 frames apart, each played at its own speed from its top
+        const auto slow = play(0.5, gap, 4 * n);
+        for (int k = 0; k < 8; ++k)
+        {
+            const auto at = static_cast<std::size_t>(k) * 20000;
+            const auto top = static_cast<float>(k % 4 * 10000);
+            CHECK(std::fabs(slow[at] - top) < 2); // whole from its first frame
+            CHECK(std::fabs(slow[at + 100] - (top + 100)) < 2);
+            CHECK(std::fabs(slow[at + 9000] - (top + 9000)) < 2);
+        }
+        // Twice the tempo: cut off by the next marker, which still starts at its top
+        const auto fast = play(2, gap, n);
+        for (int k = 0; k < 8; ++k)
+            CHECK(std::fabs(fast[static_cast<std::size_t>(k) * 5000 + 100] - static_cast<float>(k % 4 * 10000 + 100)) <
+                  2);
+    }
+    CHECK(play(0.5, G::Silence, 20000)[15000] == 0.0f);
+    CHECK(std::fabs(play(0.5, G::Loop, 20000)[15000] - 5000) < 4);
+    CHECK(std::fabs(play(0.5, G::Loop, 20000)[10000]) < 4); // the repeat's top is whole too
+    for (const double each : {1.0 * n, 2.0 * n})            // a slice as long as the round starts again with it
+        for (const double rate : {0.7, 1.6})
+        {
+            const auto rounds = play(rate, G::Loop, static_cast<int>(3 * n / rate), 0, each);
+            for (int k = 1; k < 3; ++k)
+                CHECK(std::fabs(rounds[static_cast<std::size_t>(k * n / rate) + 100] - 100) < 3);
+        }
+    CHECK(std::fabs(play(0.5, G::PingPong, 20000)[15000] - 4872) < 4);
+    CHECK(std::fabs(play(1, G::Loop, 200, -1000)[100] - 1100) < 2); // POSITION moves the audio under the markers
+}
+
 int main()
 {
     rescale();
@@ -599,6 +663,7 @@ int main()
     followThenShift();
     fractionalEnd();
     settledLetsGo();
+    slices();
     speedBend();
     cost();
     if (failures == 0)

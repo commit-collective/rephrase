@@ -1,5 +1,6 @@
 #include "app/SettingsList.h"
 
+#include "app/Params.h"
 #include "app/TakeName.h"
 #include "hal/Audio.h"
 
@@ -64,6 +65,30 @@ const std::vector<SettingDef>& defs()
          false,
          {"1", "4", "8", "16"},
          {"1 BEAT", "1 BAR", "2 BARS", "4 BARS"}},
+        {"warp",
+         "WARP",
+         "How a new take follows the tempo: REPITCH like a record, SLICE keeps its pitch",
+         K::Choice,
+         "repitch",
+         false,
+         {"repitch", "slice"},
+         {std::begin(kWarpNames), std::end(kWarpNames)}},
+        {"warp_marker",
+         "MARKER",
+         "How long a new take's slices are, on SLICE",
+         K::Choice,
+         "1/2",
+         false,
+         {"1/4", "1/2", "1"}, // engine::kMarkerQuarters
+         {"1/4 BEAT", "1/2 BEAT", "1 BEAT"}},
+        {"slice_gap",
+         "SLICE GAP",
+         "What fills a new take's slices when the tempo is slower, on SLICE",
+         K::Choice,
+         "loop",
+         false,
+         {"silence", "loop", "pingpong"},
+         {std::begin(kGapNames), std::end(kGapNames)}},
         {"take_name",
          "TAKE NAME",
          "How a new take is named: {title} {bpm} {len} {n} {deck}",
@@ -210,6 +235,25 @@ std::string settingOf(const std::map<std::string, std::string>& settings, std::s
     const auto unit = settings.find("unit");
     return settingValue(*d, it != settings.end() ? &it->second : nullptr,
                         unit != settings.end() ? std::string_view(unit->second) : std::string_view{});
+}
+
+int settingChoice(std::string_view key, std::string_view value)
+{
+    const auto* d = findSetting(key);
+    if (d == nullptr)
+        return 0;
+    const auto at = std::find(d->choices.begin(), d->choices.end(), value);
+    const auto fallback = std::find(d->choices.begin(), d->choices.end(), d->fallback);
+    return static_cast<int>((at != d->choices.end() ? at : fallback) - d->choices.begin());
+}
+
+engine::TakeWarp newTakeWarp(std::string_view warp, std::string_view marker, std::string_view gap)
+{
+    engine::TakeWarp w;
+    w.mode = static_cast<engine::Warp>(settingChoice("warp", warp));
+    w.markerQuarters = engine::kMarkerQuarters[static_cast<std::size_t>(settingChoice("warp_marker", marker))];
+    w.gap = static_cast<engine::SliceGap>(settingChoice("slice_gap", gap));
+    return w;
 }
 
 std::string settingsHelp()

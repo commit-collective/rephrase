@@ -360,6 +360,37 @@ void followsTheTempo()
     CHECK(clicksOnBars(b, 10, 100) == 90);
 }
 
+// A take cut on SLICE under a slower master: its top and its beats on the master's, round after round, its clicks as
+// they were recorded, and moved to REPITCH and back while it plays. The settings only start the takes to come.
+void slicesFollowTheTempo()
+{
+    Bench b;
+    engine::TakeSettings s;
+    s.warp = {engine::Warp::Slice, 4, engine::SliceGap::Silence};
+    b.bank.setSettings(s);
+    b.runUntil(10000 + 5 * 22050 + 300);
+    CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+    b.runUntil(10000 + 13 * 22050);
+    CHECK(b.bank.info(0).warp == s.warp);
+    b.bank.setSettings({});
+    b.masterFpb = Bench::kFpb * 120.0 / 100.0;
+    b.deckZero = 10000 + 16 * 22050;
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 8 * b.masterFpb));
+    (void)b.events();
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 200 * b.masterFpb));
+    CHECK(b.bank.info(0).warp == s.warp && realigned(b) == 0);
+    CHECK(clicksOnBars(b, 10, 50) == 40);
+    engine::TakeControls k;
+    for (const auto mode : {engine::Warp::Repitch, engine::Warp::Slice})
+    {
+        k.warp.mode = mode;
+        CHECK(b.bank.setControls(0, k));
+        const int bar = static_cast<int>((static_cast<double>(b.at) - b.deckZero) / (4 * b.masterFpb)) + 2;
+        b.runUntil(static_cast<std::uint64_t>(b.deckZero + (bar + 10) * 4 * b.masterFpb));
+        CHECK(b.bank.info(0).warp.mode == mode && clicksOnBars(b, bar, bar + 9) == 9);
+    }
+}
+
 // LENGTH at a quarter beat on a take at 120 under a master at 100: the short rounds are a quarter of the master's beat
 // each, not a rounded number of frames, so they stay on its bars too.
 void shortRoundsFollowTheTempo()
@@ -1604,6 +1635,7 @@ int main()
     armAndLoop();
     knobs();
     followsTheTempo();
+    slicesFollowTheTempo();
     shortRoundsFollowTheTempo();
     halfDouble();
     cancel();

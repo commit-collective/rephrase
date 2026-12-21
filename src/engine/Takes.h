@@ -67,6 +67,7 @@ struct TakeSettings
     // again.
     bool halfDouble = false;
     int launchBeats = 4; // LAUNCH QUANTIZE: launches, stops and switches fall every 1, 4 (the bar), 8 or 16 beats
+    TakeWarp warp;       // a new take's
 };
 
 // What the UI shows of a take.
@@ -99,6 +100,7 @@ struct TakeInfo
     float positionShare = 0;  // playing: POSITION as a share of the whole take, later when positive
     float waitBeats = 0;      // armed: beats until it starts
     bool clearing = false;    // playing: deleted, it fades out
+    TakeWarp warp;            // playing: how it follows the tempo
     double cutFramesPerBeat = 0; // playing: a beat in frames when it was cut, for it to be restored
     // The frames the pad's takes use: its own take's, and its new take's or its old one's as it fades out. nullptr
     // for none. The UI cuts a new take into neither, and reads a playing take's frames from `buffer`.
@@ -296,7 +298,9 @@ private:
         double oldLoop = 0;        // during a jump
         std::uint32_t oldStartAt = 0;
         double position = 0, oldPosition = 0; // POSITION in frames, as it plays and during a jump
-        float level = 1;                      // LEVEL's gain now
+        double slice = 0, oldSlice = 0;       // SLICE's frames between markers, 0 for REPITCH, and during a jump
+        SlicePlace sliced, oldSliced;
+        float level = 1; // LEVEL's gain now
         double rate = 1,
                oldRate = 1;         // tempo follow: its frames a frame of the master's, the master's tempo over its own
         double pull = 0;            // its frames it still has to come back by, a little each period, inaudibly
@@ -320,6 +324,7 @@ private:
     void copy(Take& t, int slot, const CaptureRing& ring) noexcept;
     void startPlaying(Take& t, int slot) noexcept;        // whole, `clock` set: plays on at the master's tempo and bars
     static double roundOf(const Take& t) noexcept;        // a round's frames as it plays, LENGTH's
+    static double sliceOf(const Take& t) noexcept;        // a slice's frames as it plays, MARKER's, 0 on REPITCH
     static std::uint32_t startOf(const Take& t) noexcept; // where a round starts in its frames, START's
     void render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
                 float* phonesR) noexcept;
@@ -345,11 +350,11 @@ private:
     double targetRate(const Take& t) const noexcept;
     // Its clock to the period at `base`, its rate eased toward the master's: the frames it moves a frame in it
     double stepClock(Take& t, std::int64_t base, int frames) const noexcept;
-    // START, LENGTH and POSITION as they are now: a change starts a jump to them
+    // START, LENGTH, POSITION and WARP as they are now: a change starts a jump to them
     static void followControls(Take& t) noexcept;
     // What it reads, at its place and rate now, or as it was before a jump
-    static TakeReader readerOf(const Take& t, double speed) noexcept;
-    static TakeReader oldReaderOf(const Take& t) noexcept;
+    static TakeReader readerOf(Take& t, double speed) noexcept;
+    static TakeReader oldReaderOf(Take& t) noexcept;
     // Its clock at the output frame `frame` (round trip included), at its rate now
     static double clockAt(const Take& t, double frame) noexcept
     {

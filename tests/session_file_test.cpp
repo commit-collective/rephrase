@@ -30,7 +30,7 @@ app::SavedPad pad(int n)
     p.source = {" Track #1 50% ", 121.5, 2, 3, 4711};
     p.cutBeats = 4;
     p.cutFramesPerBeat = 44100.0 * 60 / 121.37;
-    p.controls = {-35, -1200, 7, 8, 2, -300};
+    p.controls = {-35, -1200, 7, 8, 2, -300, {engine::Warp::Slice, 1, engine::SliceGap::PingPong}};
     p.countBeats = 8;
     return p;
 }
@@ -60,6 +60,12 @@ void text()
     const auto some = app::parseSession(t);
     CHECK(some.pads.size() == 1 && some.pads[0] == pad(1));
     CHECK(app::parseSession("pad.1.file=take01.wav\npad.1.beats=4\n").format == 0); // no format line
+    // A session saved before WARP: its takes on REPITCH. A slice's length no take has: the pad is left out
+    const auto old = app::parseSession("format=1\npad.1.file=take01.wav\npad.1.beats=4\n"
+                                       "pad.1.frames_per_beat=22050\n");
+    CHECK(old.pads.size() == 1 && old.pads[0].controls.warp == engine::TakeWarp{});
+    CHECK(app::parseSession(app::sessionText({pad(1)}) + "pad.2.marker=3\n").pads.empty());
+    CHECK(app::parseSession(app::sessionText({pad(1)}) + "pad.2.warp=2\n").pads.empty());
     auto escape = pad(0);
     escape.file = "../x.wav";
     CHECK(app::parseSession(app::sessionText({escape})).pads.empty());

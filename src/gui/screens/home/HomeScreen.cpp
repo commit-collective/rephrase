@@ -1,6 +1,8 @@
 #include "gui/screens/home/HomeScreen.h"
 
 #include "gui/screens/home/HomeLayout.h"
+#include "gui/screens/home/SliceViewer.h"
+#include "gui/screens/home/TakeShares.h"
 #include "gui/screens/status/StatusHeader.h"
 
 #include "gui/theme/Theme.h"
@@ -95,7 +97,7 @@ void meters(DrawList& dl, const HomeView& view, const tk::Palette& p)
 {
     for (int which = 0; which < 2; ++which)
     {
-        const Box b = meterBox(view.layout, which);
+        const Box b = meterBox(shownLayout(view), which);
         const bool in = which == 0;
         const Column m{b.y + kMeterLabelH, b.y + b.h};
         const std::uint32_t back = in && ! view.lineIn       ? withAlpha(p.warn, 0.4f)
@@ -181,7 +183,7 @@ void layoutSelector(DrawList& dl, const HomeView& view, const UiContext& ctx)
     {
         const Box b = layoutBox(i);
         const RectF box{b.x, b.y, b.w, b.h};
-        const bool on = static_cast<int>(view.layout) == i;
+        const bool on = ! view.slicePage && static_cast<int>(view.layout) == i;
         if (on)
             dl.fill(box, p.accent);
         else
@@ -363,6 +365,16 @@ void progressStrip(DrawList& dl, const RectF& r, float progress, float height, s
             colour);
 }
 
+// A take on SLICE: three short bars after its number. Gives the width it takes.
+float sliceMark(DrawList& dl, const TakeCell& c, float x, float middle, std::uint32_t colour)
+{
+    if (c.state != TakeCell::State::Playing || ! c.sliced)
+        return 0;
+    for (int i = 0; i < 3; ++i)
+        dl.fill({std::round(x) + static_cast<float>(4 * i), std::round(middle) - 4, 2, 8}, colour);
+    return 10;
+}
+
 // One pad's take: its number and its length in the top corners, its name under them, and its look (PadLook), with
 // a bar at the bottom: how far it recorded, or how far it is through its loop as it plays. A take off the deck's
 // tempo says it in place of its name.
@@ -387,6 +399,7 @@ void cell(DrawList& dl, const TakeCell& c, int pad, const Box& b, const UiContex
     char text[16];
     std::snprintf(text, sizeof text, "%d", pad);
     dl.text(r.x + pad2, top, Align::Left, TextStyleId::Label, k.text, text);
+    sliceMark(dl, c, r.x + pad2 + ctx.measure(TextStyleId::Label, text) + tk::space[1], top, k.text);
     if (c.state == S::Empty)
     {
         if (! c.notice.empty()) // why a take could not be made, for a moment
@@ -611,30 +624,15 @@ void playhead(DrawList& dl, const tk::Palette& p, const Axis& a, float top, floa
     dl.fill({a.nowX - 4, top, 8, 3}, p.text);
 }
 
-// A take's waveform over a box: each pixel the part of the round it plays there.
-// The part of a take its round plays, as shares of the whole take: from its START, as long as LENGTH says
-float roundShare(const TakeCell& c)
-{
-    return c.beats > 0 && c.roundBeats > 0 ? std::clamp(c.roundBeats / static_cast<float>(c.beats), 0.0f, 1.0f) : 1.0f;
-}
-float wrapShare(float x)
-{
-    x = std::fmod(x, 1.0f);
-    return x < 0 ? x + 1 : x;
-}
-
 // The take's rounds as it plays them, one after the other from `roundFrom`: each the part of the take its round reads
 void takeWave(DrawList& dl, const TakeCell& cell, const RectF& r, float roundFrom, float pixelsPerRound,
               std::uint32_t colour)
 {
     const float round = std::max(pixelsPerRound, 1.0f);
-    const float share = roundShare(cell);
     for (int i = 0; static_cast<float>(i) < r.w; ++i)
     {
         const float x = r.x + static_cast<float>(i);
-        // POSITION moves the audio inside the round: what plays here is that much earlier in the take
-        const float at = wrapShare(cell.roundStart +
-                                   wrapShare(wrapShare((x - roundFrom) / round) - cell.positionShare / share) * share);
+        const float at = playedShare(cell, (x - roundFrom) / round);
         const auto k = std::min(static_cast<std::size_t>(at * TakeCell::kOverview),
                                 static_cast<std::size_t>(TakeCell::kOverview - 1));
         const float h = std::max(cell.overview[k] * (r.h * 0.5f - 1), 0.5f);
@@ -653,9 +651,7 @@ void wholeWave(DrawList& dl, const TakeCell& cell, const RectF& r, std::uint32_t
         const float at = (x - r.x) / std::max(r.w, 1.0f);
         const float into = wrapShare(at - cell.roundStart);
         const bool plays = into < share;
-        // In its round, POSITION moves the audio: what plays here is that much earlier in the take, around the round
-        const float from =
-            plays ? wrapShare(cell.roundStart + wrapShare((into - cell.positionShare) / share) * share) : at;
+        const float from = plays ? playedShare(cell, into / share) : at;
         const auto k = std::min(static_cast<std::size_t>(from * TakeCell::kOverview),
                                 static_cast<std::size_t>(TakeCell::kOverview - 1));
         const float h = std::max(cell.overview[k] * r.h, 1.0f);
@@ -947,7 +943,8 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         const float top = cell.y + kTopY, row = cell.y + kNameY;
         std::snprintf(text, sizeof text, "%d", i + 1);
         dl.text(cell.x + kPad, top, Align::Left, TextStyleId::Label, c.state == S::Empty ? p.muted : k.text, text);
-        const float stateLeft = cell.x + kPad + ctx.measure(TextStyleId::Label, text) + tk::space[3];
+        float stateLeft = cell.x + kPad + ctx.measure(TextStyleId::Label, text) + tk::space[3];
+        stateLeft += sliceMark(dl, c, stateLeft - tk::space[1], top, k.text);
         if (c.state == S::Empty)
         {
             if (! c.notice.empty()) // why a take could not be made, for a moment
@@ -1148,14 +1145,17 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
     header(dl, view, ctx);
     dl.fill({kLeft, kHeaderBottom, kRight - kLeft, static_cast<float>(tk::borderHairline)}, p.line);
 
-    switch (view.layout)
+    switch (shownLayout(view))
     {
     case Layout::Timeline:
         decks(dl, view, ctx);
         titleRow(dl, view, ctx, kBelowTiles + 5);
         meters(dl, view, p);
-        timeline(dl, view, ctx, {kTimelineBox.x, kTimelineBox.y, kTimelineBox.w, kTimelineBox.h});
-        selectedTake(dl, view, ctx, true);
+        if (view.slicePage)
+            sliceViewer(dl, view, ctx, {kTimelineBox.x, kTimelineBox.y, kTimelineBox.w, kTimelineBox.h});
+        else
+            timeline(dl, view, ctx, {kTimelineBox.x, kTimelineBox.y, kTimelineBox.w, kTimelineBox.h});
+        selectedTake(dl, view, ctx, ! view.slicePage);
         takes(dl, view.takes, ctx);
         break;
     case Layout::Lanes:

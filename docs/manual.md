@@ -215,14 +215,37 @@ while a take records. When memory runs short, the oldest edits are forgotten fir
 
 ### When the tempo changes
 
-The take speeds up or slows down like a record. Its pitch follows the speed change. The PITCH knob
-lets you transpose it separately. **TEMPO** warns when playback speed differs by more than 8% from
-the recorded speed.
+Each take follows the master's tempo in one of two ways, set by **WARP** on the [SLICE page](#the-slice-page).
+
+- **REPITCH** speeds the take up or slows it down like a record. Its pitch follows the speed change. **TEMPO** warns
+  when playback speed differs by more than 8% from the recorded speed.
+- **SLICE** cuts the take into short slices and starts each one on the master's beat. The pitch stays as recorded.
+  It suits drums and other short sounds. Held notes and vocals can sound chopped.
+
+The PITCH knob transposes the take either way.
 
 With **TEMPO MATCH** set to HALF/DOUBLE, launching from the top chooses the closest of half, original
 or double tempo. The pad shows /2 or x2 when applicable. That choice holds until the next launch.
 If the master pauses, existing loops continue. A start or stop waiting for its bar happens at once,
 with the take from its top. When its beats return, loops realign on a bar.
+
+### The SLICE page
+
+Press **SLICE** to open the page for the selected take. It shows the take's waveform, cut into its slices. The pads
+keep launching and selecting takes while the page is open. SLICE or BACK closes it.
+
+| Knob | What it changes |
+|---|---|
+| 1 WARP | REPITCH or SLICE |
+| 2 MARKER | How long a slice is: ¼, ½ or 1 beat |
+| 3 SLICE GAP | What fills the time left in a slice when the master is slower than the take |
+
+SLICE GAP can be SILENCE, LOOP to play the slice again from its start, or PING-PONG to play it backward and forward.
+When the master is faster, each slice stops where the next one starts.
+
+The three knobs belong to the take, so each pad can have its own. Tap a knob's name or value to go back to the
+[settings](#settings), which hold the values new takes start with. MARKER and SLICE GAP do nothing on REPITCH. A pad
+on SLICE shows three short bars after its number.
 
 ## Sessions
 
@@ -247,8 +270,8 @@ knobs and NUDGE still work with the page open. BACK or PROJECT closes it. Up to 
 Press **BAR 1**, **2** or **3**, or tap **A**, **B** or **C** in Rephrase's own tile, top right. Each mode
 remembers its own view. Sampling starts on A and performing on C.
 
-**BACK** returns to the page you were on before: the previous view, or the view under PROJECT, SCENE, the settings or
-the PHONES page. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
+**BACK** returns to the page you were on before: the previous view, or the view under PROJECT, SCENE, the settings,
+the PHONES page or the SLICE page. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
 paused or about to start, the bar and the beat, the master's tempo, the deck the input follows and
@@ -337,6 +360,9 @@ the chosen setting does. Settings are written to `rephrase.conf` on the USB stic
 |---|---|
 | PITCH RANGE | 1–24 semitones in either direction. Starts at 12. |
 | TEMPO MATCH | NORMAL or HALF/DOUBLE. Starts at NORMAL. |
+| WARP | REPITCH or SLICE, for new takes. Starts at REPITCH. |
+| MARKER | 1/4, 1/2 or 1 BEAT, for new takes. Starts at 1/2 BEAT. |
+| SLICE GAP | SILENCE, LOOP or PING-PONG, for new takes. Starts at LOOP. |
 | LAUNCH QUANTIZE | 1 BEAT, 1 BAR, 2 BARS or 4 BARS. Starts at 1 BAR. |
 | TAKE NAME | Starts with `{title} {bpm} {n}`. Choose a preset or edit the template on USB. |
 | TIMELINE BACK / TIMELINE AHEAD | 1–16 bars each. Starts at 4 bars on each side. |
@@ -380,7 +406,7 @@ control change, note and program change syntax and the available outputs.
 - Rephrase needs a playing input deck sending beats over LINK to record. It doesn't detect beats from LINE IN.
 - You can pick players 1–4 directly. MASTER follows the network tempo master. Keep the audio feed in sync
   with that choice when the master changes.
-- Tempo changes affect pitch. There is no key lock.
+- There is no key lock for held sounds. A take either changes pitch with the tempo or plays in slices.
 - Sessions are saved on the stick but there is no export of a single take yet.
 
 ## Troubleshooting

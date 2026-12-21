@@ -81,6 +81,11 @@ void values()
     CHECK(app::settingOf({}, "log_file") == "0");
     CHECK(app::settingOf(s, "unknown").empty());
     CHECK(app::settingsHelp().find("  pitch_range=1..24") != std::string::npos);
+    // A new take's warp, from its three settings
+    CHECK(app::newTakeWarp("repitch", "1/2", "loop") == engine::TakeWarp{});
+    CHECK(app::newTakeWarp("slice", "1/4", "pingpong") ==
+          (engine::TakeWarp{engine::Warp::Slice, 1, engine::SliceGap::PingPong}));
+    CHECK(app::newTakeWarp("x", "", "?") == engine::TakeWarp{});
     // A number written with a decimal part
     CHECK(app::settingOf({{"pitch_range", "7.0"}}, "pitch_range") == "7");
     CHECK(app::settingOf({{"timeline_back", "2.6"}}, "timeline_back") == "3");

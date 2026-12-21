@@ -2,6 +2,7 @@
 // as the encoder strip shows them.
 #include "app/Params.h"
 
+#include <algorithm>
 #include <cstdio>
 
 namespace
@@ -23,7 +24,7 @@ using app::ParamId;
 // its default, and its fine step with SHIFT
 void walk()
 {
-    const app::ParamContext ctx{4, 24, 0, 4, 44100};
+    const app::ParamContext ctx{4, 24, 0, 4, 44100, {}};
     for (const auto& p : app::kParams)
     {
         if (p.id == ParamId::None || (p.stepper != app::Stepper::Linear && p.stepper != app::Stepper::List))
@@ -45,7 +46,7 @@ void walk()
         {
             const int from = p.def;
             CHECK(app::stepParam(p.id, from, 1, true, ctx) == from + p.fine);
-            CHECK(app::stepParam(p.id, from, -2, false, ctx) == from - 2 * p.step);
+            CHECK(app::stepParam(p.id, from, -2, false, ctx) == std::max(from - 2 * p.step, p.min));
             CHECK(p.fine <= p.step);
         }
         else
@@ -75,6 +76,17 @@ void specials()
     CHECK(app::accelerated(app::param(ParamId::Position), 1, 10) == 32 &&
           app::accelerated(app::param(ParamId::Position), 1, 500) == 1);
     CHECK(app::accelerated(app::param(ParamId::Level), 1, 10) == 1);
+    // A take's warp: a reset puts it as the settings start new takes
+    ctx.warp = {engine::Warp::Slice, 4, engine::SliceGap::PingPong};
+    engine::TakeControls k;
+    const auto turned = [&](ParamId id, int steps)
+    { return app::editControl(k, {id, 0, app::ParamEdit::Kind::Step, steps, false}, ctx).warp; };
+    CHECK(turned(ParamId::Warp, 3).mode == engine::Warp::Slice);
+    CHECK(turned(ParamId::Marker, 1).markerQuarters == 4 && turned(ParamId::Marker, -5).markerQuarters == 1);
+    CHECK(turned(ParamId::SliceGap, -1).gap == engine::SliceGap::Silence);
+    for (const auto id : {ParamId::Warp, ParamId::Marker, ParamId::SliceGap})
+        k = app::editControl(k, {id, 0, app::ParamEdit::Kind::Reset, 0, false}, ctx);
+    CHECK(k.warp == ctx.warp);
     // The knobs map to their pages
     CHECK(app::knobParam(app::kSamplingKnobs, 4) == ParamId::Offset &&
           app::knobParam(app::kTakeKnobs, 6) == ParamId::Position);
@@ -96,6 +108,8 @@ void shown()
           app::showParam(ParamId::Level, 15, ctx) == "+1.5 DB");
     CHECK(app::showParam(ParamId::Pitch, 0, ctx) == "0 ST" && app::showParam(ParamId::Pitch, 300, ctx) == "+3 ST" &&
           app::showParam(ParamId::Pitch, -125, ctx) == "-1.25 ST");
+    CHECK(app::showParam(ParamId::Warp, 1, ctx) == "SLICE" && app::showParam(ParamId::SliceGap, 2, ctx) == "PING-PONG");
+    CHECK(app::showParam(ParamId::Marker, 1, ctx) == "1/4 BEAT" && app::showParam(ParamId::Marker, 4, ctx) == "1 BEAT");
     CHECK(app::showParam(ParamId::Filter, 0, ctx) == "FLAT" && app::showParam(ParamId::Filter, -4, ctx) == "LP 4");
     CHECK(app::showParam(ParamId::Position, 0, ctx) == "0 MS" &&
           app::showParam(ParamId::Position, 441, ctx) == "+10.0 MS");

@@ -138,11 +138,13 @@ struct TakeCell
     bool waiting = false;  // armed, but the deck gives no beats
     bool tempoOff = false; // the master's tempo is off the take's by more than kTempoOffPercent
     int beats = 0;
-    float roundBeats = 0;    // playing: its round in beats, LENGTH included
-    float roundStart = 0;    // playing: where its round starts in the take, a share of it (START)
-    float tempoScale = 1;    // playing: 2 counted at double its tempo, 0.5 at half (TEMPO MATCH)
-    float positionShare = 0; // playing: POSITION, a share of the whole take, later when positive
-    std::string notice;      // why a take could not be made, for a moment (app/TakeNotice.h)
+    float roundBeats = 0;     // playing: its round in beats, LENGTH included
+    float roundStart = 0;     // playing: where its round starts in the take, a share of it (START)
+    float tempoScale = 1;     // playing: 2 counted at double its tempo, 0.5 at half (TEMPO MATCH)
+    float positionShare = 0;  // playing: POSITION, a share of the whole take, later when positive
+    bool sliced = false;      // playing: on SLICE (engine::Warp)
+    float markerBeats = 0.5f; // playing: its slices' length
+    std::string notice;       // why a take could not be made, for a moment (app/TakeNotice.h)
     float bpm = 0;
     float progress = 0;     // recording: the share cut. Playing: where it plays in its round
     float waitBeats = 0;    // armed: beats until it starts
@@ -340,9 +342,14 @@ inline std::string beatsText(float beats)
     const std::string part = std::to_string(num) + "/" + std::to_string(den);
     return whole == 0 ? part : std::to_string(whole) + " " + part;
 }
+// The SLICE page's waveform: the loudest sample of each part of the whole selected take
+inline constexpr std::size_t kSliceWave = 2048;
+
 struct HomeView
 {
     Layout layout = Layout::Timeline;
+    bool slicePage = false; // the SLICE page over the layout
+    std::array<float, kSliceWave> sliceWave{};
     std::string_view name, version;
     LinkView link;
     bool lineIn = false;              // the device opened LINE IN
@@ -361,4 +368,9 @@ struct HomeView
     std::string status; // the renderer: "DJS-1000 · GLES2"
     std::string note;   // a message for the DJ, shown beside the title until replaced
 };
+// The layout the screen is laid out as: the SLICE page is A with the slices in the timeline's place
+inline Layout shownLayout(const HomeView& view) noexcept
+{
+    return view.slicePage ? Layout::Timeline : view.layout;
+}
 } // namespace gui::home

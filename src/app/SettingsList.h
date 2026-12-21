@@ -4,6 +4,8 @@
 // host (tests/settings_list_test.cpp). A new setting is added to kSettings.
 #pragma once
 
+#include "engine/TakeVoice.h"
+
 #include <map>
 #include <span>
 #include <string>
@@ -49,6 +51,10 @@ std::string settingValue(const SettingDef& def, const std::string* given, std::s
 // The listed setting `key` as the app uses it, from `settings`: missing or invalid at its fallback on the unit that
 // `settings` names (the `unit` setting)
 std::string settingOf(const std::map<std::string, std::string>& settings, std::string_view key);
+// The same for a choice, as its place in the setting's list
+int settingChoice(std::string_view key, std::string_view value);
+// A new take's warp, from WARP, MARKER and SLICE GAP as the settings have them
+engine::TakeWarp newTakeWarp(std::string_view warp, std::string_view marker, std::string_view gap);
 // The help's lines for the listed settings: key, values, what it does and its fallback
 std::string settingsHelp();
 

@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 
 namespace app
 {
@@ -123,6 +124,25 @@ void logHits(int slot, const float* frames, std::uint32_t n, int beats, double r
                  slot + 1, found ? "" : "none ", downbeat * 1000.0 / rate, off.size(), beats, median * 1000.0 / rate,
                  static_cast<double>(loudest) * 1000.0 / rate);
 }
+
+// The loudest sample of each part of a take into `parts`, from part `next` on, a few a turn: while the turn's budget
+// of frames lasts, at least one. Gives the loudest of the parts it read.
+float loudestParts(const float* buffer, std::size_t frames, std::span<float> parts, std::size_t& next,
+                   std::uint32_t& budget)
+{
+    float loudest = 0;
+    for (; next < parts.size() && budget > 0; ++next)
+    {
+        const std::size_t from = frames * next / parts.size(), to = frames * (next + 1) / parts.size();
+        float m = 0;
+        for (std::size_t f = from; f < to; ++f)
+            m = std::max({m, std::fabs(buffer[2 * f]), std::fabs(buffer[2 * f + 1])});
+        parts[next] = std::min(m, 1.0f);
+        loudest = std::max(loudest, m);
+        budget -= std::min(budget, static_cast<std::uint32_t>(to - from));
+    }
+    return loudest;
+}
 } // namespace
 
 Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defaults, FileWriter& files)
@@ -137,6 +157,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     sampleRate_ = defaults.sampleRate > 0 ? defaults.sampleRate : 44100;
     halfDouble_ = defaults.halfDouble;
     launchBeats_ = defaults.launchBeats;
+    warp_ = defaults.warp;
     // The settings' values, set as any edit sets them. LENGTH starts on the deck's loop: set, then put back to LOOP,
     // so take_length is its length without a loop. GRID and OFFSET start where a tap puts them back.
     edit({ParamId::Length, kNextTakes, ParamEdit::Kind::Set, defaults.lengthBeats, false});
@@ -162,7 +183,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
 void Home::control(const hal::ControlEvent& e, double nowMs)
 {
     using H = HomeCommand::Kind;
-    const HomeCommand c = homeCommand(e, {shift_, phonesPage_});
+    const HomeCommand c = homeCommand(e, {shift_, phonesPage()});
     switch (c.kind)
     {
     case H::None:
@@ -204,7 +225,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         browse_.wake(takesHeld(), nowMs);
         break;
     case H::Layout:
-        setLayout(c.value);
+        pickLayout(c.value);
         break;
     case H::Sampling:
     {
@@ -229,7 +250,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         engine_.setPhonesMix(view_.phonesMix);
         break;
     case H::PhonesPage:
-        phonesPage_ = ! phonesPage_;
+        over_ = phonesPage() ? PageKind::Layout : PageKind::Phones;
         break;
     case H::Pad:
         pad(page_.slotOf(c.value), nowMs);
@@ -290,7 +311,7 @@ void Home::pad(int slot, double nowMs)
     const auto& take = snap_.takes[static_cast<std::size_t>(slot)];
     engine::TakeCommand c;
     c.slot = slot;
-    const PadAct act = padAct(take, view_.sampling, shift_, phonesPage_);
+    const PadAct act = padAct(take, view_.sampling, shift_, phonesPage());
     if ((act == PadAct::HoldToDelete || act == PadAct::Again) && recordedFrom(slot))
     {
         notify(heldText(slot));
@@ -359,7 +380,7 @@ bool Home::record(int slot, bool retro)
         notify("TOO MANY PRESSES AT ONCE");
         return false;
     }
-    controls_[static_cast<std::size_t>(slot)] = {}; // a new take starts with its knobs at rest
+    controls_[static_cast<std::size_t>(slot)] = engine::freshControls(warp_); // its knobs at rest
     seen_[static_cast<std::size_t>(slot)] = 0;
     engine::TakeCommand c;
     c.slot = slot;
@@ -403,9 +424,19 @@ void Home::logMade()
     madeSlot_ = -1;
 }
 
+// What the knobs are on the page shown, and whose: the takes to come or the selected take
+const std::array<ParamId, 6>& Home::knobs() const noexcept
+{
+    return slicePage() ? kSliceKnobs : view_.sampling ? kSamplingKnobs : kTakeKnobs;
+}
+int Home::knobTarget() const noexcept
+{
+    return view_.sampling && ! slicePage() ? kNextTakes : view_.takes.selected;
+}
+
 void Home::turn(int knob, int steps)
 {
-    const ParamId id = knobParam(view_.sampling ? kSamplingKnobs : kTakeKnobs, knob);
+    const ParamId id = knobParam(knobs(), knob);
     if (id == ParamId::None)
         return;
     // A fast turn moves a parameter that accelerates further, never with SHIFT: its fine step a click
@@ -414,7 +445,7 @@ void Home::turn(int knob, int steps)
     last = lastFrameMs_;
     if (! shift_)
         steps = accelerated(param(id), steps, since);
-    edit({id, view_.sampling ? kNextTakes : view_.takes.selected, ParamEdit::Kind::Step, steps, shift_});
+    edit({id, knobTarget(), ParamEdit::Kind::Step, steps, shift_});
 }
 
 // Every change of a parameter: SAMPLING's on the takes to come, performing mode's on a playing take
@@ -477,6 +508,7 @@ ParamContext Home::context() const noexcept
     c.loopBeats = t.loopBeats;
     c.lengthBeats = t.lengthBeats;
     c.sampleRate = sampleRate_;
+    c.warp = warp_;
     if (t.selected >= 0 && t.selected < engine::kTakes)
         c.beats = t.cells[static_cast<std::size_t>(t.selected)].beats;
     return c;
@@ -490,14 +522,14 @@ void Home::fillEncoders()
     auto& e = view_.encoders;
     e = {};
     const ParamContext ctx = context();
-    if (! view_.sampling)
+    if (! view_.sampling || slicePage())
     {
         if (t.selected < 0 || t.cells[static_cast<std::size_t>(t.selected)].state == gui::home::TakeCell::State::Empty)
             return;
         const auto k = shownControls(t.selected);
         for (int knob = 1; knob <= 6; ++knob)
-            if (const ParamId id = knobParam(kTakeKnobs, knob); id != ParamId::None)
-                e[static_cast<std::size_t>(knob - 1)] = encoderView(id, takeValue(k, id), ctx);
+            if (const ParamId id = knobParam(knobs(), knob); id != ParamId::None)
+                e[static_cast<std::size_t>(knob - 1)] = encoderView(id, takeValue(k, id), ctx, takeStart(id, ctx));
         return;
     }
     for (int knob = 1; knob <= 6; ++knob)
@@ -547,6 +579,7 @@ void Home::sendSettings()
     c.offsetMs = view_.takes.offsetMs;
     c.halfDouble = halfDouble_;
     c.launchBeats = launchBeats_;
+    c.warp = warp_;
     settingsSent_ = engine_.send(c); // the queue holds 64: full only if the audio stopped. frame() sends it again
 }
 
@@ -939,16 +972,18 @@ void Home::event(const engine::TakeEvent& e)
 void Home::touch(int x, int y)
 {
     APP_LOG_DEBUG("app", "TOUCH %d %d", x, y);
+    const auto layout = gui::home::shownLayout(view_);
     if (const int at = gui::home::layoutAt(x, y); at >= 0)
-        setLayout(at);
+        pickLayout(at);
     else if (const int knob = gui::home::encoderAt(x, y); knob > 0)
         resetKnob(knob);
-    else if (gui::home::inMeterAt(view_.layout, x, y))
+    else if (gui::home::inMeterAt(layout, x, y))
         setInputMonitor(! view_.inputMonitor);
-    else if (const int pad = gui::home::takeAt(view_.layout, view_.timeline, view_.sampling, x, y);
+    else if (const int pad = slicePage() ? gui::home::miniPadAt(x, y)
+                                         : gui::home::takeAt(layout, view_.timeline, view_.sampling, x, y);
              page_.slotOf(pad) >= 0)
         view_.takes.selected = page_.slotOf(pad); // selected only: nothing is cued or switched
-    else if (const int deck = gui::home::deckAt(view_.layout, view_.timeline, x, y); deck != 0)
+    else if (const int deck = gui::home::deckAt(layout, view_.timeline, x, y); deck != 0)
         setInput(deck);
 }
 
@@ -956,9 +991,9 @@ void Home::touch(int x, int y)
 // started. Performing: the selected take's knob as a take starts.
 void Home::resetKnob(int knob)
 {
-    const ParamId id = knobParam(view_.sampling ? kSamplingKnobs : kTakeKnobs, knob);
+    const ParamId id = knobParam(knobs(), knob);
     if (id != ParamId::None)
-        edit({id, view_.sampling ? kNextTakes : view_.takes.selected, ParamEdit::Kind::Reset, 0, false});
+        edit({id, knobTarget(), ParamEdit::Kind::Reset, 0, false});
 }
 
 engine::TakeControls Home::shownControls(int slot) const noexcept
@@ -991,6 +1026,14 @@ void Home::setTimelineSpan(int backBars, int aheadBars)
 {
     backBars_ = std::clamp(backBars, 1, 16);
     aheadBars_ = std::clamp(aheadBars, 1, 16);
+}
+
+// BAR 1 to 3 and the A B C boxes: the layout, out of the SLICE page
+void Home::pickLayout(int index)
+{
+    if (slicePage())
+        over_ = PageKind::Layout;
+    setLayout(index);
 }
 
 void Home::setLayout(int index)
@@ -1028,8 +1071,10 @@ void Home::readTakes(double nowMs)
     auto& t = view_.takes;
     const auto& s = snap_;
     view_.transport.startBeats = s.startBeats;
-    t.phonesPage = phonesPage_;
-    t.hint = phonesPage_      ? "PHONES \xC2\xB7 PAD: IN OR OUT"
+    t.phonesPage = phonesPage();
+    view_.slicePage = slicePage();
+    t.hint = phonesPage()     ? "PHONES \xC2\xB7 PAD: IN OR OUT"
+             : slicePage()    ? "SLICE \xC2\xB7 THE LAST PAD PRESSED"
              : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
                               : "PAD STARTS OR STOPS ON THE BAR";
     t.focus = -1;
@@ -1088,8 +1133,11 @@ void Home::readTakes(double nowMs)
         }
         else if (! overviewDone_[static_cast<std::size_t>(i)] && in.frames != 0)
             overview(i, in.buffer, in.frames, budget);
-        c.tempoOff =
-            in.state == engine::TakeState::Playing && std::fabs(in.rate - 1.0f) * 100.0f > gui::home::kTempoOffPercent;
+        c.sliced = in.warp.mode == engine::Warp::Slice;
+        c.markerBeats = static_cast<float>(in.warp.markerQuarters) / 4;
+        // Only a take that follows like a record changes pitch
+        c.tempoOff = in.state == engine::TakeState::Playing && ! c.sliced &&
+                     std::fabs(in.rate - 1.0f) * 100.0f > gui::home::kTempoOffPercent;
         // A playing take's frames stay as they are: nothing is cut into them until it is gone
         if (hitsToLog_[static_cast<std::size_t>(i)] && ! hitsLogged && overviewDone_[static_cast<std::size_t>(i)] &&
             in.state == engine::TakeState::Playing && in.frames != 0)
@@ -1102,6 +1150,8 @@ void Home::readTakes(double nowMs)
                             in.next != engine::TakeState::Empty))
             t.focus = i;
     }
+    if (slicePage())
+        readSliceWave(budget);
     keepAudio(s);
 }
 
@@ -1552,6 +1602,7 @@ void Home::adopt(int slot, const engine::TakeInfo& take)
         controlsBeats_[i] = 0;
         cuts_[i] = {};
     }
+    controls_[i].warp = take.warp; // as the settings were when its cut began
     overviewDone_[i] = false;
     overviewParts_[i] = 0;
     overviewPeak_[i] = 0;
@@ -1560,8 +1611,26 @@ void Home::adopt(int slot, const engine::TakeInfo& take)
     seen_[i] = take.id;
 }
 
-// The loudest sample of each part of a whole take, for its clips on the timeline: the next parts while the turn's
-// budget of frames lasts, at least one.
+// The SLICE page's waveform, of the selected take: finer than its overview, a few parts a turn the same way
+void Home::readSliceWave(std::uint32_t& budget)
+{
+    const int slot = view_.takes.selected;
+    const auto* in = slot >= 0 && slot < engine::kTakes ? &snap_.takes[static_cast<std::size_t>(slot)] : nullptr;
+    const std::uint32_t id =
+        in != nullptr && in->state == engine::TakeState::Playing && in->frames != 0 && in->buffer != nullptr ? in->id
+                                                                                                             : 0;
+    auto& wave = view_.sliceWave;
+    if (id != sliceTake_)
+    {
+        sliceTake_ = id;
+        sliceParts_ = 0;
+        wave.fill(0.0f);
+    }
+    if (id != 0)
+        (void)loudestParts(in->buffer, in->frames, wave, sliceParts_, budget);
+}
+
+// A whole take's overview, for its clips on the timeline, a few parts a turn
 void Home::overview(int slot, const float* buffer, std::uint32_t frames, std::uint32_t& budget)
 {
     const auto i = static_cast<std::size_t>(slot);
@@ -1569,16 +1638,7 @@ void Home::overview(int slot, const float* buffer, std::uint32_t frames, std::ui
     if (buffer == nullptr || budget == 0)
         return;
     auto& k = overviewParts_[i];
-    for (; k < o.size() && budget > 0; ++k)
-    {
-        const std::size_t from = frames * k / o.size(), to = frames * (k + 1) / o.size();
-        float m = 0;
-        for (std::size_t f = from; f < to; ++f)
-            m = std::max({m, std::fabs(buffer[2 * f]), std::fabs(buffer[2 * f + 1])});
-        o[k] = std::min(m, 1.0f);
-        overviewPeak_[i] = std::max(overviewPeak_[i], m);
-        budget -= std::min(budget, static_cast<std::uint32_t>(to - from));
-    }
+    overviewPeak_[i] = std::max(overviewPeak_[i], loudestParts(buffer, frames, o, k, budget));
     if (k == o.size())
     {
         overviewDone_[i] = true;
@@ -1646,7 +1706,7 @@ void Home::lamps(surface::LampFrame& f) const
             continue;
         const auto& c = view_.takes.cells[static_cast<std::size_t>(slot)];
         auto& lamp = f[hal::pad(pad + 1)];
-        if (phonesPage_) // in the headphones or not
+        if (phonesPage()) // in the headphones or not
         {
             if (c.state == S::Playing)
                 lamp = {c.inPhones ? M::On : M::Dim, c.inPhones ? kCue : lc::white};
@@ -1694,14 +1754,15 @@ void Home::lamps(surface::LampFrame& f) const
                              : t == T::Paused   ? M::BlinkSlow
                                                 : M::Off,
                              lc::white};
-    const int layout = static_cast<int>(view_.layout);
+    const int layout = slicePage() ? -1 : static_cast<int>(view_.layout); // SLICE has its own
     f[hal::Control::Bar1] = {layout == 0 ? M::On : M::Off, lc::white};
     f[hal::Control::Bar2] = {layout == 1 ? M::On : M::Off, lc::white};
     f[hal::Control::Bar3] = {layout == 2 ? M::On : M::Off, lc::white};
     f[hal::Control::LiveSampling] = {view_.sampling ? M::On : M::Off, lc::white};
-    f[hal::Control::PadModeMute] = {phonesPage_ ? M::On : M::Off, lc::white};
+    f[hal::Control::PadModeMute] = {phonesPage() ? M::On : M::Off, lc::white};
+    f[hal::Control::PadModeSlice] = {slicePage() ? M::On : M::Off, lc::white};
     // The strip: the PHONES blend, only where the strip sets it, on the PHONES page and while SHIFT is held
-    if (phonesPage_ || shift_)
+    if (phonesPage() || shift_)
     {
         const auto strip = phonesStripLamps(phonesMix_);
         for (int i = 0; i < 8; ++i)
@@ -1783,7 +1844,7 @@ void Home::frame(double nowMs)
     in.clockBpm = clockTempo_.bpm();
     in.page = page_;
     in.decks = deckClocks_;
-    in.widthPx = gui::home::kLayoutWidth[static_cast<std::size_t>(view_.layout)];
+    in.widthPx = gui::home::kLayoutWidth[static_cast<std::size_t>(gui::home::shownLayout(view_))];
     in.backBars = zoomedBars(backBars_, zoom_);
     in.aheadBars = zoomedBars(aheadBars_, zoom_);
     // The browse knob's cursor, while it shows

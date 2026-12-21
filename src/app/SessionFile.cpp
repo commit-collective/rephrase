@@ -70,6 +70,16 @@ template <typename T> bool parse(std::string_view s, T& out)
     return r.ec == std::errc{} && r.ptr == s.data() + s.size();
 }
 
+// A choice kept as its number, up to `last`
+template <typename E> bool parseChoice(std::string_view s, E last, E& out)
+{
+    int v = 0;
+    if (! parse(s, v) || v < 0 || v > static_cast<int>(last))
+        return false;
+    out = static_cast<E>(v);
+    return true;
+}
+
 void put(std::string& out, std::string_view prefix, int pad, const char* field, std::string_view value)
 {
     out += prefix;
@@ -118,6 +128,12 @@ bool setField(SavedPad& p, std::string_view field, std::string_view value)
         return parse(value, c.lengthQuarters);
     else if (field == "position")
         return parse(value, c.position);
+    else if (field == "warp")
+        return parseChoice(value, engine::Warp::Slice, c.warp.mode);
+    else if (field == "marker")
+        return parse(value, c.warp.markerQuarters);
+    else if (field == "slice_gap")
+        return parseChoice(value, engine::SliceGap::PingPong, c.warp.gap);
     return true;
 }
 
@@ -130,7 +146,8 @@ bool usable(const SavedPad& p)
            p.countBeats >= 0 && p.countBeats <= 4 * engine::kLongestTake &&
            c.level10 >= engine::TakeControls::kLevelOff && c.level10 <= engine::kLevelMax10 &&
            std::abs(c.cents) <= engine::kCentsMax && std::abs(c.filter) <= engine::kFilterSteps &&
-           std::abs(c.position) <= engine::kPositionMax && c.start16 >= 0 && c.lengthQuarters >= 0;
+           std::abs(c.position) <= engine::kPositionMax && c.start16 >= 0 && c.lengthQuarters >= 0 &&
+           engine::isMarker(c.warp.markerQuarters);
 }
 
 void put16(std::string& out, std::uint16_t v)
@@ -174,6 +191,9 @@ void putPad(std::string& out, std::string_view prefix, const SavedPad& p)
     put(out, prefix, i, "start", std::to_string(c.start16));
     put(out, prefix, i, "length", std::to_string(c.lengthQuarters));
     put(out, prefix, i, "position", std::to_string(c.position));
+    put(out, prefix, i, "warp", std::to_string(static_cast<int>(c.warp.mode)));
+    put(out, prefix, i, "marker", std::to_string(c.warp.markerQuarters));
+    put(out, prefix, i, "slice_gap", std::to_string(static_cast<int>(c.warp.gap)));
 }
 
 // The pads read so far, of the session or of one snapshot

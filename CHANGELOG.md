@@ -2,6 +2,18 @@
 
 Newest first. A release is a tagged commit.
 
+## Not yet released
+
+Takes can follow the tempo without changing pitch.
+
+### Takes
+
+- WARP sets how each take follows the tempo. REPITCH plays it like a record, and SLICE cuts it into slices that start
+  on the beat and keep their pitch.
+- SLICE opens a page for the selected take, with its slices, WARP, MARKER for their length and SLICE GAP for what
+  fills them at a slower tempo.
+- The settings hold the WARP, MARKER and SLICE GAP that new takes start with.
+
 ## v0.4.0
 
 Snapshots keep up to 16 states of the pads, takes included, and switch between them on the bar, like scenes.

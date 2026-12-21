@@ -58,6 +58,11 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
         toggle(PageKind::Scene);
         return true;
     }
+    if (e.control == C::PadModeSlice && press)
+    {
+        toggle(PageKind::Slice);
+        return true;
+    }
     return project_.control(e, shift_, nowMs) || scene_.control(e, shift_, nowMs);
 }
 
@@ -93,7 +98,7 @@ void Navigator::show(const Page& p)
         scene_.close();
     Page under = p;
     if (p.kind == PageKind::Settings || p.kind == PageKind::Project || p.kind == PageKind::Scene)
-        under.kind = home_.page().kind; // PHONES stays as it was under the page
+        under.kind = home_.page().kind; // PHONES or SLICE stays as it was under the page
     home_.show(under);
 }
 } // namespace app

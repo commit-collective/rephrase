@@ -339,6 +339,8 @@ int run(hal::PlatformSettings settings)
     homeSettings.pitchRange = std::atoi(settingOf(settings, "pitch_range").c_str());
     homeSettings.halfDouble = settingOf(settings, "tempo_match") == "halfdouble";
     homeSettings.launchBeats = std::atoi(settingOf(settings, "launch_quantize").c_str());
+    homeSettings.warp = app::newTakeWarp(settingOf(settings, "warp"), settingOf(settings, "warp_marker"),
+                                         settingOf(settings, "slice_gap"));
     homeSettings.timelineAheadBars = std::atoi(settingOf(settings, "timeline_ahead").c_str());
     homeSettings.sessionsFolder = paths.data.empty() ? std::string{} : paths.data + "/" + kSessionsFolder;
     FileWriter files(map, faults.writeDelayMs);
@@ -477,6 +479,9 @@ int run(hal::PlatformSettings settings)
                 home.setTempoMatch(v == "halfdouble");
             else if (key == "launch_quantize")
                 home.setLaunchQuantize(std::atoi(v.c_str()));
+            else if (key == "warp" || key == "warp_marker" || key == "slice_gap")
+                home.setWarp(app::newTakeWarp(settingsPage.value("warp"), settingsPage.value("warp_marker"),
+                                              settingsPage.value("slice_gap")));
             else if (key == "pitch_range")
                 home.setPitchRange(std::atoi(v.c_str()));
             else if (key == "timeline_back" || key == "timeline_ahead")

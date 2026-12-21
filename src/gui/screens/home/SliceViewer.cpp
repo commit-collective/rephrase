@@ -1,0 +1,85 @@
+#include "gui/screens/home/SliceViewer.h"
+
+#include "gui/screens/home/TakeShares.h"
+#include "gui/theme/Theme.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <string>
+
+namespace gui::home
+{
+namespace
+{
+constexpr float kCaptionH = 22; // the line over the waveform
+
+// The loudest part of the take from `from` to `to`, shares of it
+float loudest(const std::array<float, kSliceWave>& wave, float from, float to)
+{
+    const auto part = [](float at) { return std::min(static_cast<std::size_t>(at * kSliceWave), kSliceWave - 1); };
+    const std::size_t a = part(from), b = std::max(part(to), a); // over the take's end: its first part alone
+    float m = 0;
+    for (std::size_t k = a; k <= b; ++k)
+        m = std::max(m, wave[k]);
+    return m;
+}
+} // namespace
+
+void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
+{
+    const auto& p = ctx.palette;
+    const auto faded = [](std::uint32_t c, float a) { return ::gui::theme::withOpacity(c, a); };
+    const float captionY = r.y + 6;
+    const RectF box{r.x, r.y + kCaptionH, r.w, r.h - kCaptionH};
+    dl.stroke(box, p.line, static_cast<float>(::gui::tokens::borderHairline));
+
+    const int sel = view.takes.selected;
+    const TakeCell* c =
+        sel >= 0 && sel < static_cast<int>(view.takes.cells.size()) ? &view.takes.cells[static_cast<std::size_t>(sel)]
+                                                                    : nullptr;
+    if (c == nullptr || c->state != TakeCell::State::Playing || c->roundBeats <= 0 || c->markerBeats <= 0)
+    {
+        dl.text(box.x + box.w * 0.5f, box.y + box.h * 0.5f, Align::Centre, TextStyleId::Label, p.muted,
+                "PRESS A PAD WITH A TAKE");
+        return;
+    }
+
+    // In REPITCH the markers do nothing yet: they show, dim, where SLICE would cut
+    const int slices = std::max(static_cast<int>(std::ceil(c->roundBeats / c->markerBeats - 0.001f)), 1);
+    char text[32];
+    std::snprintf(text, sizeof text, slices == 1 ? "%d SLICE" : "%d SLICES", slices);
+    dl.text(r.x, captionY, Align::Left, TextStyleId::Label, c->sliced ? p.text : p.muted, text);
+    if (! c->sliced)
+        dl.text(r.x + r.w, captionY, Align::Right, TextStyleId::Label, p.muted, "OFF ON REPITCH");
+
+    const float perBeat = box.w / c->roundBeats, progress = std::clamp(c->progress, 0.0f, 1.0f);
+    const auto edge = [&](int slice)
+    { return box.x + std::min(static_cast<float>(slice) * c->markerBeats * perBeat, box.w); };
+    const int now = std::min(static_cast<int>(progress * c->roundBeats / c->markerBeats), slices - 1);
+    const float nowFrom = edge(now), nowTo = edge(now + 1);
+    const std::uint32_t colour = c->onMain ? p.on : p.cue;
+    if (c->sliced)
+        dl.fill({nowFrom, box.y, nowTo - nowFrom, box.h}, faded(colour, 0.22f));
+
+    const float middle = box.y + box.h * 0.5f, reach = box.h * 0.5f - 4;
+    for (int i = 0; static_cast<float>(i) < box.w; ++i)
+    {
+        const float x = box.x + static_cast<float>(i);
+        const float from = playedShare(*c, static_cast<float>(i) / box.w);
+        const float h =
+            std::max(loudest(view.sliceWave, from, std::min(from + roundShare(*c) / box.w, 1.0f)) * reach, 0.5f);
+        const bool lit = c->sliced && x >= nowFrom && x < nowTo;
+        dl.fill({x, middle - h, 1, 2 * h}, faded(colour, lit ? 1.0f : 0.6f));
+    }
+
+    for (int i = 0; i < slices; ++i) // the ones on a beat stand out
+    {
+        const float beats = static_cast<float>(i) * c->markerBeats;
+        const bool onBeat = std::fabs(beats - std::round(beats)) < 0.01f;
+        dl.fill({std::round(edge(i)), box.y, 1, box.h}, faded(p.text, (onBeat ? 0.6f : 0.3f) * (c->sliced ? 1 : 0.4f)));
+    }
+    if (c->launchBeats < 0)
+        dl.fill({box.x + progress * box.w - 1, box.y, 2, box.h}, p.text);
+}
+} // namespace gui::home

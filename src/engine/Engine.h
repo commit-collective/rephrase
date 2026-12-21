@@ -83,6 +83,7 @@ struct TakeCommand
     bool halfDouble = false; // TEMPO MATCH HALF/DOUBLE
     int launchBeats = 4;     // LAUNCH QUANTIZE
     double offsetMs = 0;
+    TakeWarp warp;               // a new take's
     TakeControls controls;       // Controls
     int countBeats = 0;          // Controls: the take's beats they were set in, 0 for as it is counted now
     std::uint32_t take = 0;      // Controls: the take they were set for, 0 for whichever plays

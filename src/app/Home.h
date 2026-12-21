@@ -13,14 +13,16 @@
 //   second: delete
 //                    it. The DJS has no delete button of its own
 //   KNOBS 1 TO 4     in SAMPLING. Performing, knobs 1 to 5 are the selected take's LEVEL, PITCH, FILTER, START and
-//                    LENGTH (engine/TakeVoice.h), SHIFT + a turn resets one
+//                    LENGTH (engine/TakeVoice.h), SHIFT + a turn is the fine step. A tap
+//                    on a knob's label puts it back. On the SLICE page, knobs 1 to 3 are its WARP, MARKER and
+//                    SLICE GAP
 //   KNOB 1           INPUT: MASTER, then the deck the input follows, 1 to 4, then MAIN and takes 1 to 16, cut on
 //                    the master's beats. A deck fires input.select for the MIDI mapping, MASTER with each new master.
 //                    A touch on a deck's tile, or its lane in layout B, picks it too
 //   KNOB 2           LENGTH: LOOP learns it from the deck's loop, else 1, 2, 4, 8, 16 or 32 beats. Turning it sets it
 //                    by hand, over the loop. Turned down past 1 beat, it learns again
 //   KNOB 3           GRID, the boundaries: every 1, 2, 4, 8 or 16 beats
-//   KNOB 4           where takes are cut, in ms, later when positive. SHIFT + turn puts a knob back
+//   KNOB 4           where takes are cut, in ms, later when positive. SHIFT + turn moves it by 1
 //   PLAY             stopped: launch the takes on air from their top on the master's next bar (at once without its
 //                    beats), always synced, never MASTER. Playing: pause, the takes on air muted but running on.
 //                    Paused: unmute them at once, where they are then
@@ -92,6 +94,7 @@ struct HomeSettings
     double sampleRate = 44100;                       // the audio's, for POSITION in ms
     bool halfDouble = false;                         // TEMPO MATCH HALF/DOUBLE
     int launchBeats = 4;                             // LAUNCH QUANTIZE
+    engine::TakeWarp warp;                           // a new take's WARP, MARKER and SLICE GAP
     std::string takeName{kDefaultTakeName};          // the takes' names (app/TakeName.h)
     std::string sessionsFolder;                      // where sessions are saved, empty for nowhere
 };
@@ -124,15 +127,12 @@ public:
     void stepDown(int index, bool shift, double nowMs);
     void stepUp(int index, double nowMs);
     void cancelStepHolds() noexcept { stepHolds_.cancel(); }
-    // The layout shown and the PHONES page over it, for the way back (app/Pages.h)
-    Page page() const noexcept
-    {
-        return {phonesPage_ ? PageKind::Phones : PageKind::Layout, static_cast<int>(view_.layout), view_.sampling};
-    }
-    // Shows a layout or the PHONES page of the mode the app is in
+    // The layout shown and the PHONES or SLICE page over it, for the way back (app/Pages.h)
+    Page page() const noexcept { return {over_, static_cast<int>(view_.layout), view_.sampling}; }
+    // Shows a layout, or the PHONES or SLICE page of the mode the app is in
     void show(const Page& p)
     {
-        phonesPage_ = p.kind == PageKind::Phones;
+        over_ = p.kind == PageKind::Phones || p.kind == PageKind::Slice ? p.kind : PageKind::Layout;
         setLayout(p.layout);
     }
     // The settings page's changes that are taken at once
@@ -148,6 +148,11 @@ public:
     void setLaunchQuantize(int beats)
     {
         launchBeats_ = beats;
+        sendSettings();
+    }
+    void setWarp(const engine::TakeWarp& w) // the takes to come
+    {
+        warp_ = w;
         sendSettings();
     }
     // Whether a layout, the mode or the input monitor changed since the last call, for the settings to remember them.
@@ -236,6 +241,12 @@ private:
     void readTakes(double nowMs);
     void readTitle();
     void setLayout(int index);
+    void pickLayout(int index);
+    bool phonesPage() const noexcept { return over_ == PageKind::Phones; }
+    bool slicePage() const noexcept { return over_ == PageKind::Slice; }
+    const std::array<ParamId, 6>& knobs() const noexcept;
+    int knobTarget() const noexcept;
+    void readSliceWave(std::uint32_t& budget);
     void setSampling(bool on);
     void overview(int slot, const float* frames, std::uint32_t n, std::uint32_t& budget);
     void event(const engine::TakeEvent& e);
@@ -254,7 +265,8 @@ private:
     std::array<engine::TakeControls, engine::kTakes> controls_{}; // performing mode's knobs, each take's
     int pitchRange_ = 12;
     bool halfDouble_ = false;
-    int launchBeats_ = 4; // LAUNCH QUANTIZE
+    int launchBeats_ = 4;   // LAUNCH QUANTIZE
+    engine::TakeWarp warp_; // the takes to come: WARP, MARKER and SLICE GAP
     void setControls(int slot, const engine::TakeControls& c);
     int picked_ = 0; // the player picked with SELECT, 0 for MASTER
     double sampleRate_ = 44100;
@@ -333,9 +345,11 @@ private:
     int madeSlot_ = -1; // the pad whose buffer takeFrames made, logged once its command is sent
     double madeMs_ = 0;
     std::array<std::uint32_t, 16> seen_{}; // the playing take the pad's knobs are for, 0 for the next one
-    bool phonesPage_ = false;              // MUTE: the pads put takes in and out of the headphones
-    BrowseCursor browse_;                  // the browse knob's cursor
-    int zoom_ = 0;                         // SHIFT + browse: the timeline's span, zoomedBars()
+    PageKind over_ = PageKind::Layout;    // PHONES (the pads put takes in and out of the headphones), SLICE, or neither
+    std::uint32_t sliceTake_ = 0;         // the take the SLICE page's waveform is of, 0 for none
+    std::size_t sliceParts_ = 0;          // the parts of it drawn so far
+    BrowseCursor browse_;                 // the browse knob's cursor
+    int zoom_ = 0;                        // SHIFT + browse: the timeline's span, zoomedBars()
     int phonesMix_ = 64;                  // the strip's PHONES blend, 0 MAIN to 127 the cue, in the middle on every run
     std::array<bool, 16> hitsToLog_{};    // a take just finished: log where its hits fall
     std::array<bool, 16> overviewDone_{}; // its overview is drawn from its frames

@@ -31,10 +31,11 @@ from layout import lamp_level, rgb_lamp  # noqa: E402  (the emulator's app/, on 
 
 LIVE_SAMPLING, SHIFT, MUTE, PLAY, STOP, REC = (5, 6), (2, 0), (1, 4), (2, 3), (2, 2), (2, 1)
 NUDGE_DOWN, NUDGE_UP = (6, 2), (6, 1)
-STEP1, SCENE = (3, 0), (2, 6)
+STEP1, SCENE, SLICE = (3, 0), (2, 6), (1, 6)
 PROJECT, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
 KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
+KNOB_WARP, KNOB_GAP = 1, 3  # on the SLICE page
 LIVE_LAMP = 0x02
 STRIP_CUE, STRIP_MAIN = 127, 0  # the strip's top and bottom: cue only, MAIN only
 BEAT = clicks.RATE * 60.0 / clicks.BPM  # frames
@@ -670,6 +671,31 @@ def check_tempo(r, c):
     c.expect(*whole(found[-6:], "MAIN at 126 BPM"))
 
 
+def check_slice(r, c):
+    """On SLICE, set on its page, the take follows a slower master with its clicks at their own pitch."""
+    p, s = Panel(r), r.session
+    log, take = take_on_main(r, c)
+    p.press(SLICE)
+    s.pump(0.3)
+    s.send("enc %d 1" % KNOB_WARP)  # REPITCH to SLICE
+    s.send("enc %d -1" % KNOB_GAP)  # LOOP to SILENCE, so no click plays twice
+    s.pump(0.5)
+    r.bench.post("api/deck/%d/tempo/114" % rig.TRACK_DECK)
+    s.pump(5.5)  # settled: the jump in tempo moves the take back in line once, on a bar
+    found = decode(s.record(5.0))
+    want = clicks.RATE * 60.0 / 114.0
+    gaps = [b.frame - a.frame for a, b in zip(found, found[1:])]
+    c.expect(len(gaps) >= 7, "too few clicks at 114 BPM at the take's pitch: %d" % len(found))
+    c.measure("gaps", gaps)
+    worst = max(abs(g - want) for g in gaps)
+    c.measure("beat_error_frames_max", round(worst, 1))
+    c.expect(worst < BEAT_LIMIT, "beats are off by %.1f ms at 114 BPM" % ms(worst))
+    heard = [k.left for k in found]
+    c.measure("indices", heard)
+    c.expect(is_bar_loop(heard) and sorted(set(heard)) == take,
+             "at 114 BPM MAIN does not play the take's beats %s: %s" % (take, heard))
+
+
 def check_grid_loss(r, c):
     """When the master stops, the take loops on at its tempo without a jump. When the master plays again, it is
     back on a bar."""
@@ -1091,7 +1117,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("session", check_session), ("sources", check_sources), ("tempo", check_tempo),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("session", check_session), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice),
           ("grid_loss", check_grid_loss), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

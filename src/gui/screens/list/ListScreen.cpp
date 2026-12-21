@@ -1,4 +1,4 @@
-#include "gui/screens/project/ProjectScreen.h"
+#include "gui/screens/list/ListScreen.h"
 
 #include "gui/screens/settings/SettingsView.h"
 #include "gui/screens/status/StatusHeader.h"
@@ -6,7 +6,7 @@
 
 #include <algorithm>
 
-namespace gui::project
+namespace gui::list
 {
 namespace tk = ::gui::tokens;
 // The rows where the settings page has them
@@ -16,11 +16,11 @@ using settings::kRowsRight;
 using settings::kRowsTop;
 using settings::kVisibleRows;
 
-void ProjectScreen::build(DrawList& dl, const ProjectView& view, const home::HomeView& home, const UiContext& ctx) const
+void ListScreen::build(DrawList& dl, const ListView& view, const home::HomeView& home, const UiContext& ctx) const
 {
     const auto& p = ctx.palette;
     dl.fill({0, 0, static_cast<float>(tk::canvasWidth), static_cast<float>(tk::canvasHeight)}, p.bg);
-    status::statusHeader(dl, home, "PROJECT", kRowsLeft, kRowsRight, ctx);
+    status::statusHeader(dl, home, view.title, kRowsLeft, kRowsRight, ctx);
     dl.fill({kRowsLeft, 52, kRowsRight - kRowsLeft, static_cast<float>(tk::borderHairline)}, p.line);
 
     const int count = static_cast<int>(view.rows.size());
@@ -35,7 +35,7 @@ void ProjectScreen::build(DrawList& dl, const ProjectView& view, const home::Hom
             dl.stroke(box, p.accent, static_cast<float>(tk::borderFocus));
         }
         dl.text(kRowsLeft + 12, y + kRowH * 0.5f, Align::Left, TextStyleId::Heading,
-                focus ? p.text : (i == 0 ? p.accent : p.muted), view.rows[static_cast<std::size_t>(i)]);
+                focus ? p.text : (i == view.accent ? p.accent : p.muted), view.rows[static_cast<std::size_t>(i)]);
     }
     if (count > kVisibleRows) // where the list stands
     {
@@ -47,10 +47,8 @@ void ProjectScreen::build(DrawList& dl, const ProjectView& view, const home::Hom
         dl.fill({kRowsRight + 6, thumbY, 3, thumbH}, p.muted);
     }
     dl.fill({kRowsLeft, 438, kRowsRight - kRowsLeft, static_cast<float>(tk::borderHairline)}, p.line);
-    dl.text(400, 451, Align::Centre, TextStyleId::Label, p.muted,
-            view.focus == 0 ? "PUSH: SAVE THE PADS AS A NEW SESSION    BACK: LEAVE"
-                            : "PUSH: LOAD IT, NUDGE - UNDOES    BACK: LEAVE");
+    dl.text(400, 451, Align::Centre, TextStyleId::Label, p.muted, view.hint);
     const bool busy = ! view.status.empty();
     dl.text(400, 468, Align::Centre, TextStyleId::Label, busy ? p.accent : p.muted, busy ? view.status : home.note);
 }
-} // namespace gui::project
+} // namespace gui::list

@@ -278,6 +278,8 @@ void Home::pad(int slot, double nowMs)
     view_.takes.selected = slot;
     if (slot == recSlot_)
         recSlot_ = -1; // the pad acts on its take now: REC arms the next empty pad
+    if (switchWaits(slot))
+        return;
     using C = engine::TakeCommand::Kind;
     const auto& take = snap_.takes[static_cast<std::size_t>(slot)];
     engine::TakeCommand c;
@@ -344,6 +346,8 @@ bool Home::record(int slot, bool retro)
         notify("RETRO TAKES ARE FROM LINE IN");
         return false;
     }
+    if (switchWaits(slot))
+        return false;
     if (! inputSent()) // the engine would cut it from the old source or on the old deck's beats
     {
         notify("TOO MANY PRESSES AT ONCE");
@@ -958,7 +962,7 @@ engine::TakeControls Home::shownControls(int slot) const noexcept
 
 void Home::setControls(int slot, const engine::TakeControls& k)
 {
-    if (k == shownControls(slot))
+    if (k == shownControls(slot) || switchWaits(slot))
         return;
     const auto i = static_cast<std::size_t>(slot);
     const auto kept = engine::keepControls(controls_[i], controlsBeats_[i], k, view_.takes.cells[i].beats);
@@ -1181,6 +1185,16 @@ bool Home::switching() const noexcept
     return std::any_of(snap_.takes.begin(), snap_.takes.end(), [](const auto& t) { return t.switching; });
 }
 
+// A pad's own command would be undone by its switch on the bar, or the switch by it
+bool Home::switchWaits(int slot)
+{
+    if (! snap_.takes.at(static_cast<std::size_t>(slot)).switching &&
+        static_cast<std::int32_t>(snap_.applied - armedAt_) >= 0)
+        return false;
+    notify("WAIT FOR THE SNAPSHOT");
+    return true;
+}
+
 // Before a step of the history: the pads as they are kept first, a knob still turning a step of its own. With every
 // command taken, the queue has room for the whole step, one command a pad.
 bool Home::canStep(const char* what)
@@ -1377,6 +1391,7 @@ void Home::arm(int index)
         took(c.slot, want, what);
     }
     scene_ = index;
+    armedAt_ = engine_.sent();
     if (steps_.commit(to.pads, engine_.sent()))
         APP_LOG_INFO("takes", "SNAPSHOT %d armed, undo step %zu", index + 1, steps_.undoSteps());
     else
@@ -1672,6 +1687,8 @@ void Home::frame(double nowMs)
             notify(heldText(i));
             continue;
         }
+        if (switchWaits(i))
+            continue;
         engine::TakeCommand c;
         c.kind = engine::TakeCommand::Kind::Clear;
         c.slot = i;

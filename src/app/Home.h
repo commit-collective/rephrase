@@ -113,6 +113,12 @@ public:
     void refreshSessions() { sessions_.refresh(); }
     void saveSession();
     void loadSession(int number);
+    // The snapshots, for SCENE and the step keys: the one armed last, -1 for none, and whether it waits for its bar
+    const Snapshots& snapshots() const noexcept { return steps_.snapshots(); }
+    int scene() const noexcept { return scene_; }
+    bool sceneWaits() const noexcept { return switching(); }
+    void store(int index); // the pads as they are, in snapshot `index`
+    void arm(int index);   // the pads switch to snapshot `index` on the next bar
     // The layout shown and the PHONES page over it, for the way back (app/Pages.h)
     Page page() const noexcept
     {
@@ -182,9 +188,8 @@ private:
     };
     void took(int slot, const PadTake& want, Took what);
     bool switching() const noexcept;       // a snapshot armed waits for its bar
+    bool switchWaits(int slot);            // the pad's part of a snapshot waits for its bar: a note says so
     bool canStep(const char* what);        // no take records, no edit or snapshot waits: else a note says so
-    void store(int index);                 // SHIFT + a step key
-    void arm(int index);                   // a step key: the pads switch to the snapshot on the next bar
     std::uint32_t onMain() const noexcept; // the pads on MAIN, or going on, one bit each
     bool freeHistory();                    // the oldest step let go for memory, false when none
     bool uncopied() const;                 // a playing take memory could not copy
@@ -250,7 +255,9 @@ private:
     bool sourceSent_ = true;    // whether the engine has INPUT's source
     std::uint32_t armSent_ = 0; // Engine::sent() after the last new take: INPUT holds until the engine has it
     int recSlot_ = -1;          // the take REC armed last
-    int scene_ = -1;            // the snapshot armed or stored last
+    int scene_ = -1;
+    std::uint32_t armedAt_ = 0; // the engine's command count once the last snapshot armed was sent            // the
+                                // snapshot armed or stored last
     std::string takeName_;
     std::array<std::string, 16> names_{};  // each take's, given when it is whole
     std::array<TakeSource, 16> sources_{}; // each take's track and deck when its cut began

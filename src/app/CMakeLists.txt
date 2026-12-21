@@ -17,6 +17,7 @@ add_executable(${APP_NAME}
     Main.cpp
     Navigator.cpp
     ProjectPage.cpp
+    ScenePage.cpp
     SessionFile.cpp
     Sessions.cpp
     Settings.cpp

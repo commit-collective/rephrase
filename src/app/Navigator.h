@@ -1,5 +1,5 @@
 // Which page the screen shows, and the panel keys that move between them: BACK goes to the page shown before, HOME
-// closes the pages over the mode's layout, PROJECT opens or closes the PROJECT page. SHIFT + BACK still quits, in
+// closes the pages over the mode's layout, PROJECT and SCENE open or close their pages. SHIFT + BACK still quits, in
 // Home. The way back is kept by app/Pages.h. UI thread.
 #pragma once
 
@@ -10,13 +10,14 @@ namespace app
 {
 class Home;
 class ProjectPage;
+class ScenePage;
 class SettingsPage;
 
 class Navigator
 {
 public:
-    Navigator(Home& home, SettingsPage& settings, ProjectPage& project)
-        : home_(home), settings_(settings), project_(project)
+    Navigator(Home& home, SettingsPage& settings, ProjectPage& project, ScenePage& scene)
+        : home_(home), settings_(settings), project_(project), scene_(scene)
     {
     }
 
@@ -30,10 +31,12 @@ public:
 private:
     void show(const Page& p);
     void back();
+    void toggle(PageKind kind);
 
     Home& home_;
     SettingsPage& settings_;
     ProjectPage& project_;
+    ScenePage& scene_;
     PageHistory history_;
     bool shift_ = false;
 };

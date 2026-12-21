@@ -31,7 +31,7 @@ from layout import lamp_level, rgb_lamp  # noqa: E402  (the emulator's app/, on 
 
 LIVE_SAMPLING, SHIFT, MUTE, PLAY, STOP, REC = (5, 6), (2, 0), (1, 4), (2, 3), (2, 2), (2, 1)
 NUDGE_DOWN, NUDGE_UP = (6, 2), (6, 1)
-STEP1 = (3, 0)
+STEP1, SCENE = (3, 0), (2, 6)
 PROJECT, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
 KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
@@ -580,7 +580,7 @@ def check_gesture(r, c):
 
 def check_snapshot(r, c):
     """SHIFT + step 1 stores the pads, the take on MAIN. With the take off MAIN, step 1 brings it back on the next
-    bar, from its top."""
+    bar, from its top. SCENE lists the snapshots: a push arms the one in focus, and BACK leaves."""
     p, s = Panel(r), r.session
     log, want = take_on_main(r, c)
     p.shift(STEP1)
@@ -595,6 +595,12 @@ def check_snapshot(r, c):
     heard = [k.left for k in decode(s.record(2.5))]
     c.measure("snapshot", heard)
     c.expect(len(heard) >= 4 and set(heard) <= set(want), "MAIN should play the take again %s: %s" % (want, heard))
+    p.press(SCENE)
+    c.expect(log.wait("SCENE open", 2, s.pump), "SCENE does not open its page")
+    p.press(BROWSE_PUSH)  # snapshot 1, the one armed, in focus
+    c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "a push on SCENE does not arm: %s" % log.recent())
+    p.press(BACK)
+    c.expect(log.wait("SCENE closed", 2, s.pump), "BACK does not leave the page")
 
 
 def check_session(r, c):

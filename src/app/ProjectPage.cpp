@@ -59,7 +59,9 @@ void ProjectPage::frame()
 {
     const auto& s = home_.sessions();
     const auto& numbers = s.numbers();
+    view_.title = "PROJECT";
     view_.rows.assign(1, "SAVE NEW");
+    view_.accent = 0;
     view_.focus = 0;
     for (std::size_t i = 0; i < numbers.size(); ++i)
     {
@@ -69,6 +71,8 @@ void ProjectPage::frame()
     }
     if (view_.focus == 0)
         focusNumber_ = 0; // gone from the list
+    view_.hint = view_.focus == 0 ? "PUSH: SAVE THE PADS AS A NEW SESSION    BACK: LEAVE"
+                                  : "PUSH: LOAD IT, NUDGE - UNDOES    BACK: LEAVE";
     // The focus stays on screen
     constexpr int shown = gui::settings::kVisibleRows;
     view_.top = std::clamp(view_.top, std::max(0, view_.focus - shown + 1), view_.focus);

@@ -284,14 +284,13 @@ private:
             if (c.op == DrawCmd::Op::Text)
             {
                 const auto text = list.textOf(c);
-                const auto& m = atlas_.metrics(c.style);
                 float pen = ox + c.rect.x * s;
                 if (c.align != Align::Left)
                 {
                     const float w = atlas_.measure(c.style, text);
                     pen -= c.align == Align::Centre ? w * 0.5f : w;
                 }
-                const float baseline = oy + c.rect.y * s + m.baselineBelowCentre();
+                const float baseline = oy + c.rect.y * s + atlas_.baselineBelowCentre(c.style);
                 for (std::size_t i = 0; i < text.size();)
                 {
                     const auto* g = atlas_.find(c.style, nextCodepoint(text, i));

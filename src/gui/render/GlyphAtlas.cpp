@@ -133,6 +133,12 @@ bool GlyphAtlas::loadBytes(std::span<const unsigned char> in, float scale, const
     pixels_.assign(in.begin() + static_cast<std::ptrdiff_t>(at), in.begin() + static_cast<std::ptrdiff_t>(at + count));
     styles_ = std::move(styles);
     metrics_ = metrics;
+    for (std::size_t i = 0; i < kStyles; ++i)
+    {
+        // A glyph's bitmap has a margin of 1 px above the ink: the capital H stands -top - 1 above the baseline
+        const auto& cap = styles_[i].direct[U'H' - kDirectFirst];
+        centre_[i] = cap.h > 0 ? (-cap.top - 1) * 0.5f : metrics[i].xHeight * 0.5f;
+    }
     width_ = w;
     height_ = h;
     scale_ = fileScale;

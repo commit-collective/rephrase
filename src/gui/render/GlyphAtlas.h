@@ -37,9 +37,6 @@ public:
     {
         float ascent = 0, descent = 0, sizePx = 0;
         float xHeight = 0; // ink height of "x" in surface px (the primary face)
-        // The alphabetic baseline below a text command's centre line: CSS dominant-baseline="middle" (the mockups,
-        // DrawList.h) puts the baseline half the x-height below y. Every backend places text with this.
-        float baselineBelowCentre() const noexcept { return xHeight * 0.5f; }
     };
 
     // Loads an atlas file written for `scale` (surface px per lpx); false (and the atlas unchanged) when the file is
@@ -58,6 +55,9 @@ public:
 
     const Glyph* find(TextStyleId style, char32_t cp) const noexcept;
     const StyleMetrics& metrics(TextStyleId s) const noexcept { return metrics_[static_cast<std::size_t>(s)]; }
+    // The alphabetic baseline below a text command's centre line: half the height of a capital, so that the capitals
+    // and figures the screens show sit in the middle of their box. Every backend places text with this.
+    float baselineBelowCentre(TextStyleId s) const noexcept { return centre_[static_cast<std::size_t>(s)]; }
     float measure(TextStyleId style, std::string_view utf8) const noexcept; // surface pixels
     float scale() const noexcept { return scale_; }
 
@@ -84,6 +84,7 @@ private:
 
     std::array<StyleGlyphs, static_cast<std::size_t>(TextStyleId::Count)> styles_{};
     std::array<StyleMetrics, static_cast<std::size_t>(TextStyleId::Count)> metrics_{};
+    std::array<float, static_cast<std::size_t>(TextStyleId::Count)> centre_{}; // baselineBelowCentre()
     std::vector<std::uint8_t> pixels_;
     int width_ = 0, height_ = 0;
     float scale_ = 1;

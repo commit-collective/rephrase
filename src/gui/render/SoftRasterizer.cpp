@@ -191,14 +191,13 @@ private:
 
     void text(const DrawCmd& c, std::string_view s) noexcept
     {
-        const auto& m = atlas_.metrics(c.style);
         float pen = t_.offsetX + c.rect.x * t_.scale;
         if (c.align != Align::Left)
         {
             const float w = atlas_.measure(c.style, s);
             pen -= c.align == Align::Centre ? w * 0.5f : w;
         }
-        const float baseline = t_.offsetY + c.rect.y * t_.scale + m.baselineBelowCentre();
+        const float baseline = t_.offsetY + c.rect.y * t_.scale + atlas_.baselineBelowCentre(c.style);
         const std::uint32_t rgb = c.argb & 0x00FFFFFFu, alpha = c.argb >> 24;
         const std::uint8_t* atlasPx = atlas_.pixels();
         const int aw = atlas_.width();

@@ -726,10 +726,8 @@ double TakeBank::targetRate(const Take& t) const noexcept
     return std::clamp(t.framesPerBeat / master().framesPerBeat, 0.5, 2.0);
 }
 
-void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
-                      float* phonesR) noexcept
+double TakeBank::stepClock(Take& t, std::int64_t base, int frames) const noexcept
 {
-    const auto base = static_cast<std::int64_t>(first) + settings_.roundTripFrames;
     if (base != t.clockFrame) // a gap in the periods: its clocks run on through it
     {
         const auto gap = static_cast<double>(base - t.clockFrame);
@@ -759,31 +757,45 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
         t.pull -= ease;
         extra = ease / frames;
     }
+    return t.rate + extra;
+}
+
+void TakeBank::followControls(Take& t) noexcept
+{
     // START and LENGTH: a change moves where the take reads with a crossfade, its phase on the bars kept
+    const double loop = roundOf(t);
+    const std::uint32_t startAt = startOf(t);
+    const double position = t.controls.position; // POSITION: the audio moves, the loop stays
+    if ((loop != t.loop || startAt != t.startAt || position != t.position) && t.jumpLeft == 0)
     {
-        const double loop = roundOf(t);
-        const std::uint32_t startAt = startOf(t);
-        const double position = t.controls.position; // POSITION: the audio moves, the loop stays
-        if ((loop != t.loop || startAt != t.startAt || position != t.position) && t.jumpLeft == 0)
-        {
-            beginJump(t);
-            t.loop = loop;
-            t.startAt = startAt;
-            t.position = position;
-        }
+        beginJump(t);
+        t.loop = loop;
+        t.startAt = startAt;
+        t.position = position;
     }
-    const std::uint32_t whole = t.length;
-    const TakeAudio audio{t.buffer, whole};
-    const TakeLoop round{audio, t.startAt, static_cast<float>(t.loop)};
-    TakeLoop oldRound{audio, t.oldStartAt, static_cast<float>(t.oldLoop)};
+}
+
+TakeReader TakeBank::readerOf(const Take& t, double speed) noexcept
+{
+    const TakeAudio audio{t.buffer, t.length};
+    return {{audio, t.startAt, static_cast<float>(t.loop)}, t.loop, wrapped(t.position, t.loop), speed};
+}
+
+TakeReader TakeBank::oldReaderOf(const Take& t) noexcept
+{
+    const TakeAudio audio{t.buffer, t.length};
+    return {
+        {audio, t.oldStartAt, static_cast<float>(t.oldLoop)}, t.oldLoop, wrapped(t.oldPosition, t.oldLoop), t.oldRate};
+}
+
+void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
+                      float* phonesR) noexcept
+{
+    const auto base = static_cast<std::int64_t>(first) + settings_.roundTripFrames;
+    double step = stepClock(t, base, frames);
+    followControls(t);
     const float ratio = pitchRatio(static_cast<float>(t.controls.cents) / 100), gain = levelGain(t.controls.level10);
-    double step = t.rate + extra;
-    // Where the audio is read in the round: its place, less POSITION, around the round
-    const double moved = wrapped(t.position, t.loop);
-    double oldMoved = wrapped(t.oldPosition, t.oldLoop);
-    const auto inRound = [](double x, double loop) { return x < 0 ? x + loop : x; };
-    auto speed = static_cast<float>(step);
-    auto oldSpeed = static_cast<float>(t.oldRate);
+    TakeReader now = readerOf(t, step), old = oldReaderOf(t);
     double c = t.clock, co = t.oldClock;
     double p = wrapped(c, t.loop), q = wrapped(co, t.oldLoop);
     const auto rate = static_cast<float>(settings_.rate);
@@ -824,10 +836,10 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     if (! (launch && launchAt < end) && ! (stopWait && stopAt - kRampFrames < end) && t.jumpLeft == 0 &&
         t.level == gain && t.phones == phonesTo && t.main == mainTo && t.fadePhones == 0 && t.fadeMain == 0)
     {
-        const bool plain = t.pitch.plain(ratio, speed), centred = t.filter.centred(t.controls.filter);
+        const bool plain = now.plain(t.pitch, ratio), centred = t.filter.centred(t.controls.filter);
         if (t.rebase)
         {
-            t.pitch.rebase(inRound(p - moved, t.loop), round.loop, speed);
+            now.rebase(t.pitch, p);
             t.rebase = false;
         }
         // One loop for each kind of voice, so none tests per frame what it is
@@ -836,7 +848,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             for (int i = 0; i < frames; ++i)
             {
                 float l, r;
-                voice(inRound(p - moved, t.loop), l, r);
+                voice(p, l, r);
                 l *= t.level;
                 r *= t.level;
                 if (phonesL != nullptr)
@@ -853,9 +865,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
                     tapR[i] += r;
                 }
                 c += step;
-                p += step;
-                if (p >= t.loop)
-                    p -= t.loop;
+                now.step(p);
             }
         };
         const auto filtered = [&](auto&& voice)
@@ -871,14 +881,9 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
                     });
         };
         if (plain)
-            filtered(
-                [&](double at, float& l, float& r)
-                {
-                    GrainPitch::unshifted(round, at, l, r);
-                    t.pitch.follow(at, round.loop, speed);
-                });
+            filtered([&](double at, float& l, float& r) { now.readPlain(t.pitch, at, l, r); });
         else
-            filtered([&](double at, float& l, float& r) { t.pitch.next(round, at, ratio, l, r, speed); });
+            filtered([&](double at, float& l, float& r) { now.read(t.pitch, at, ratio, l, r); });
         t.clock = c;
         t.clockFrame = end;
         if (t.clearing && t.phones == 0 && t.main == 0)
@@ -897,9 +902,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
                 t.clock = c;
                 t.oldClock = co;
                 beginJump(t);
-                oldRound = {audio, t.oldStartAt, static_cast<float>(t.oldLoop)};
-                oldMoved = wrapped(t.oldPosition, t.oldLoop);
-                oldSpeed = static_cast<float>(t.oldRate);
+                old = oldReaderOf(t);
                 co = t.oldClock;
                 q = wrapped(co, t.oldLoop);
             }
@@ -913,7 +916,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             t.shiftBeats = 0;
             t.pull = 0; // and no correction from before: the rest of the period at its rate
             step = t.rate;
-            speed = static_cast<float>(step);
+            now.rate = step;
             p = wrapped(c, t.loop);
             launch = false;
             scheduler_.cancelLaunch(slot);
@@ -933,17 +936,17 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
         // Its place in the round, read through the pitch's grains. A jump fades out the old place as it sounded
         if (t.rebase)
         {
-            t.pitch.rebase(inRound(p - moved, t.loop), round.loop, speed);
+            now.rebase(t.pitch, p);
             t.rebase = false;
         }
         float l, r;
-        t.pitch.next(round, inRound(p - moved, t.loop), ratio, l, r, speed);
+        now.read(t.pitch, p, ratio, l, r);
         t.filter.next(t.controls.filter, rate, l, r);
         float ml = l, mr = r; // what MAIN hears
         if (t.jumpLeft > 0)
         {
             float lo, ro;
-            t.oldPitch.next(oldRound, inRound(q - oldMoved, t.oldLoop), ratio, lo, ro, oldSpeed);
+            old.read(t.oldPitch, q, ratio, lo, ro);
             t.oldFilter.next(t.controls.filter, rate, lo, ro);
             const float w = static_cast<float>(t.jumpLeft) / kJumpFrames, mw = t.freshMain ? 0.0f : w;
             ml = l * (1 - mw) + lo * mw;
@@ -993,15 +996,11 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             tapR[i] += r;
         }
         c += step;
-        p += step;
-        if (p >= t.loop)
-            p -= t.loop;
+        now.step(p);
         if (t.jumpLeft > 0) // the old place matters only while a jump fades it out
         {
             co += t.oldRate;
-            q += t.oldRate;
-            if (q >= t.oldLoop)
-                q -= t.oldLoop;
+            old.step(q);
         }
     }
     t.clock = c;

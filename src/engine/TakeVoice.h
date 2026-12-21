@@ -436,4 +436,42 @@ private:
     int count_ = 0;
     float madeFor_ = -1, madeAt_ = -1; // the place and rate the coefficients were made for
 };
+
+// How a take's clock becomes what it plays. The clock's place `p` runs around the round at `speed` frames a frame,
+// POSITION moves the audio under it, and the pitch's grains read there, like a record.
+struct TakeReader
+{
+    TakeLoop round;
+    double loop = 0;  // the round's frames as the clock counts them
+    double moved = 0; // POSITION, around the round
+    double rate = 1;  // the clock's frames a frame
+
+    // Where it reads for the place `p`, in [0, loop)
+    double place(double p) const noexcept
+    {
+        const double x = p - moved;
+        return x < 0 ? x + loop : x;
+    }
+    void read(GrainPitch& pitch, double p, float ratio, float& l, float& r) const noexcept
+    {
+        pitch.next(round, place(p), ratio, l, r, speed());
+    }
+    // When the pitch is plain: read straight, its grains kept moving
+    void readPlain(GrainPitch& pitch, double p, float& l, float& r) const noexcept
+    {
+        const double at = place(p);
+        GrainPitch::unshifted(round, at, l, r);
+        pitch.follow(at, round.loop, speed());
+    }
+    void rebase(GrainPitch& pitch, double p) const noexcept { pitch.rebase(place(p), round.loop, speed()); }
+    bool plain(const GrainPitch& pitch, float ratio) const noexcept { return pitch.plain(ratio, speed()); }
+    float speed() const noexcept { return static_cast<float>(rate); }
+    // The place one frame on
+    void step(double& p) const noexcept
+    {
+        p += rate;
+        if (p >= loop)
+            p -= loop;
+    }
+};
 } // namespace engine

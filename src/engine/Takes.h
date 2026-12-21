@@ -343,6 +343,13 @@ private:
     void chooseTempo(Take& t) const noexcept;
     // Tempo follow. The rate a take goes to: its own beat over the master's, kept when the master gives no beats.
     double targetRate(const Take& t) const noexcept;
+    // Its clock to the period at `base`, its rate eased toward the master's: the frames it moves a frame in it
+    double stepClock(Take& t, std::int64_t base, int frames) const noexcept;
+    // START, LENGTH and POSITION as they are now: a change starts a jump to them
+    static void followControls(Take& t) noexcept;
+    // What it reads, at its place and rate now, or as it was before a jump
+    static TakeReader readerOf(const Take& t, double speed) noexcept;
+    static TakeReader oldReaderOf(const Take& t) noexcept;
     // Its clock at the output frame `frame` (round trip included), at its rate now
     static double clockAt(const Take& t, double frame) noexcept
     {

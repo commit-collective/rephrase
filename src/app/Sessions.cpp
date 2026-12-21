@@ -128,7 +128,8 @@ void Sessions::saveNext(std::uint32_t sent)
         files_.save(folder + "/" + kSessionText, sessionText(saved_), kTag);
     else
     {
-        numbers_.insert(numbers_.begin(), number_);
+        numbers_.push_back(number_); // the newest first: GCC 13 misreads an insert at the front as a null dereference
+        std::rotate(numbers_.begin(), numbers_.end() - 1, numbers_.end());
         stop(numbered("SAVED ", number_, ""), sent);
         return;
     }

@@ -35,9 +35,9 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
     dl.stroke(box, p.line, static_cast<float>(::gui::tokens::borderHairline));
 
     const int sel = view.takes.selected;
-    const TakeCell* c =
-        sel >= 0 && sel < static_cast<int>(view.takes.cells.size()) ? &view.takes.cells[static_cast<std::size_t>(sel)]
-                                                                    : nullptr;
+    const TakeCell* c = sel >= 0 && sel < static_cast<int>(view.takes.cells.size())
+                            ? &view.takes.cells[static_cast<std::size_t>(sel)]
+                            : nullptr;
     if (c == nullptr || c->state != TakeCell::State::Playing || c->roundBeats <= 0 || c->markerBeats <= 0)
     {
         dl.text(box.x + box.w * 0.5f, box.y + box.h * 0.5f, Align::Centre, TextStyleId::Label, p.muted,

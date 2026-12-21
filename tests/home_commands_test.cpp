@@ -38,7 +38,9 @@ void panel()
     app::HomeCommandState s;
     CHECK(app::homeCommand(ev(Control::Shift, K::Press), s).kind == H::Shift);
     CHECK(app::homeCommand(ev(Control::Shift, K::Release), s).value == 0);
-    CHECK(app::homeCommand(ev(Control::Back, K::Press), s).kind == H::Undo);
+    CHECK(app::homeCommand(ev(Control::Back, K::Press), s).kind == H::None); // BACK alone does nothing here
+    CHECK(app::homeCommand(ev(Control::ExtNudgeDown, K::Press), s).kind == H::Undo);
+    CHECK(app::homeCommand(ev(Control::ExtNudgeUp, K::Press), s).kind == H::Redo);
     CHECK(app::homeCommand(ev(Control::Selector, K::Turn, -2), s).kind == H::Browse);
     const auto pad = app::homeCommand(ev(hal::pad(5), K::Press), s);
     CHECK(pad.kind == H::Pad && pad.value == 4);
@@ -51,7 +53,8 @@ void panel()
     // The strip is the PHONES blend on the PHONES page or with SHIFT only
     CHECK(app::homeCommand(ev(Control::Strip, K::Value, 90), s).kind == H::None);
     s.shift = true;
-    CHECK(app::homeCommand(ev(Control::Back, K::Press), s).kind == H::Redo);
+    CHECK(app::homeCommand(ev(Control::Back, K::Press), s).kind == H::Quit);
+    CHECK(app::homeCommand(ev(Control::ExtNudgeDown, K::Press), s).kind == H::None);
     CHECK(app::homeCommand(ev(Control::Selector, K::Turn, 1), s).kind == H::Zoom);
     const auto mix = app::homeCommand(ev(Control::Strip, K::Value, 200), s);
     CHECK(mix.kind == H::PhonesMix && mix.value == 127);

@@ -1,5 +1,5 @@
 // The home screen's behaviour: the player it follows on Pro DJ Link, the takes on the pads and their undo history,
-// the LINE IN meter's ballistics, and the lamps. UI thread.
+// the LINE IN meter's ballistics, quitting, and the lamps. UI thread.
 //
 //   SELECT (turn)    the player to follow: MASTER (the tempo master), then each player on the link by number
 //   LIVE SAMPLING    the mode: SAMPLING (lit) records, performing plays (app/Modes.h). SHIFT: the input monitor alone
@@ -28,10 +28,10 @@
 //                    from the top
 //   BAR 1 to 3       the layout: A one big timeline, B a lane for each deck, C big pads. So does a touch on the
 //                    A B C boxes at the right edge of the screen. The last one is remembered
-//   BACK             undo the last edit: a take recorded, re-recorded or deleted, or a knob's turn. It comes back at
+//   NUDGE -          undo the last edit: a take recorded, re-recorded or deleted, or a knob's turn. It comes back at
 //                    once, in its phase on a playing pad, stopped on an empty one. Refused while a take records
-//   SHIFT + BACK     redo. The settings page quits to the boot menu. POWER (handled by Main) is the boot menu's
-//                    standby
+//   NUDGE +          redo
+//   SHIFT + BACK     quit to the boot menu. POWER (handled by Main) is the boot menu's standby
 //
 // Pad lamps: off empty, white blinking armed, red recording, cyan in the headphones, green on air. A change waiting
 // for its line blinks fast in the colour it goes to.
@@ -103,6 +103,7 @@ public:
     void lamps(surface::LampFrame& f) const;
 
     const gui::home::HomeView& view() const noexcept { return view_; }
+    bool quitRequested() const noexcept { return quit_; }
     void touch(int x, int y);
     // The settings page's changes that are taken at once
     void setInputMonitor(bool on);
@@ -150,7 +151,7 @@ private:
     void keepAudio(const engine::TakesSnapshot& s);        // a whole take's frames copied to their own asset
     Session session(const engine::TakesSnapshot& s) const; // the pads' takes as the history keeps them
     void keepSteps(double nowMs);                          // a new step in the history once an edit is done
-    void step(bool redo);                                  // BACK and SHIFT + BACK
+    void step(bool redo);                                  // NUDGE - and NUDGE +
     void apply(const Session& from, const Session& to);    // the pads brought from one session to another
     bool freeHistory();                                    // the oldest step let go for memory, false when none
     // An undo's command to the pad is not taken yet: what the snapshot shows of it is from before
@@ -204,7 +205,7 @@ private:
     int nextSwitch_ = 0;
     int startGrid_ = 4, startOffsetMs_ = 0; // GRID and OFFSET as the settings start them: SHIFT + turn goes back
     AutoSelect autoSelect_;                 // input.select in MASTER
-    bool shift_ = false;
+    bool shift_ = false, quit_ = false;
     PadPage page_;                  // the pads' slots
     engine::ClockTempo clockTempo_; // the timeline's scale without the master
     DeleteHolds holds_;

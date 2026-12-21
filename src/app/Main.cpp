@@ -6,7 +6,7 @@
 //   the display
 //   3. every frame: control and strip events → the home screen, its model → the screen's DrawList → the renderer
 //      (GLES2, or the software fallback), the lamps
-//   4. quit on SHIFT + BACK on the settings page or SIGTERM / SIGINT (the boot menu stops apps that way): exit code 0
+//   4. quit on SHIFT + BACK or SIGTERM / SIGINT (the boot menu stops apps that way): exit code 0
 //      brings the boot menu back. POWER: the boot menu's standby handoff (exit code 76: the menu switches the unit off)
 #include "app/Faults.h"
 #include "app/FileWriter.h"
@@ -402,7 +402,7 @@ int run(hal::PlatformSettings settings)
     int frameCount = 0;
     long panelDropped = 0; // the panel's lost events, as last seen
     double stalledAt = start;
-    while (! settingsPage.quitRequested())
+    while (! home.quitRequested())
     {
         if (faults.uiStallMs > 0 && nowMs() - stalledAt >= faults.uiStallEveryMs)
         {

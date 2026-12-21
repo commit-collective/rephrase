@@ -40,7 +40,7 @@ turn it to pick a setting, push it to change that setting, turn it to set the va
 `rephrase.conf` on the stick, so the file and the page are the same settings. A setting marked so is taken at the next
 start.
 
-**SHIFT + BACK** on the settings page quits back to the menu. **POWER** asks the boot menu to put the unit in standby.
+**SHIFT + BACK** quits back to the menu. **POWER** asks the boot menu to put the unit in standby.
 Pulling the stick brings the official software back.
 
 | On the stick | |

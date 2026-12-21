@@ -1,8 +1,8 @@
 // The settings page (app/SettingsList.h has the list). HOME held for half a second opens it, and HOME or BACK
-// closes it. SHIFT + BACK on it quits to the boot menu. The browse knob does it all: turn to pick a setting, push to
-// change it, turn to set it and push to keep it. BACK while changing goes back to the value it had. Changes are written
-// to the settings file (rephrase.conf) a moment after the last one, and when the page closes, by the file writer off
-// the frame loop. A setting taken at once is handed to the app with takeChanged(). UI thread.
+// closes it. The browse knob does it all: turn to pick a setting, push to change it, turn to
+// set it and push to keep it. BACK while changing goes back to the value it had. Changes are written to the settings
+// file (rephrase.conf) a moment after the last one, and when the page closes, by the file writer off the frame loop.
+// A setting taken at once is handed to the app with takeChanged(). UI thread.
 #pragma once
 
 #include "app/FileWriter.h"
@@ -25,7 +25,6 @@ public:
     SettingsPage(const hal::PlatformSettings& settings, std::string file, FileWriter& writer);
 
     bool isOpen() const noexcept { return open_; }
-    bool quitRequested() const noexcept { return quit_; }
     // A panel event. True when the page took it (it takes all but SHIFT while open).
     bool control(const hal::ControlEvent& e, double nowMs);
     // Panel events were lost: SHIFT and HOME count as released.
@@ -63,7 +62,6 @@ private:
     std::vector<std::string> changed_;
     gui::settings::SettingsView view_;
     bool open_ = false;
-    bool quit_ = false;
     double homeDownMs_ = -1; // HOME held since, -1 when up or already used
     double dirtySinceMs_ = -1;
     bool shift_ = false;

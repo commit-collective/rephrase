@@ -6,13 +6,9 @@ Newest first. A release is a tagged commit.
 
 Edits can be undone: a take recorded, replaced or deleted, or a turn of its knobs.
 
-### Compatibility changes
-
-- SHIFT + BACK quits to the boot menu only from the settings page. On the home screen BACK now undoes.
-
 ### Takes
 
-- BACK undoes the last edit and SHIFT + BACK redoes it, up to 100 edits. A take comes back at once, in phase on a
+- NUDGE − undoes the last edit and NUDGE + redoes it, up to 100 edits. A take comes back at once, in phase on a
   playing pad.
 
 ## v0.2.0

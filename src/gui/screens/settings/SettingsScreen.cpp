@@ -63,7 +63,7 @@ void SettingsScreen::build(DrawList& dl, const SettingsView& view, const home::H
     dl.fill({kRowsLeft, 438, kRowsRight - kRowsLeft, static_cast<float>(tk::borderHairline)}, p.line);
     dl.text(400, 451, Align::Centre, TextStyleId::Label, p.muted,
             view.editing ? "TURN: CHANGE    PUSH: KEEP    BACK: CANCEL"
-                         : "TURN: CHOOSE    PUSH: CHANGE    BACK: LEAVE    SHIFT + BACK: QUIT");
+                         : "TURN: CHOOSE    PUSH: CHANGE    HOME OR BACK: LEAVE");
     dl.text(400, 468, Align::Centre, TextStyleId::Label, view.note.empty() ? p.muted : p.warn,
             view.note.empty() ? "KEPT IN " + view.file : view.note);
 }

@@ -29,7 +29,8 @@ import rig  # noqa: E402
 import clicks  # noqa: E402
 from layout import lamp_level, rgb_lamp  # noqa: E402  (the emulator's app/, on the path through rig)
 
-LIVE_SAMPLING, SHIFT, MUTE, PLAY, STOP, REC, BACK = (5, 6), (2, 0), (1, 4), (2, 3), (2, 2), (2, 1), (1, 2)
+LIVE_SAMPLING, SHIFT, MUTE, PLAY, STOP, REC = (5, 6), (2, 0), (1, 4), (2, 3), (2, 2), (2, 1)
+NUDGE_DOWN, NUDGE_UP = (6, 2), (6, 1)
 POWER = (5, 4)
 KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
 LIVE_LAMP = 0x02
@@ -531,8 +532,8 @@ def in_bar_order(indices):
 
 
 def check_undo(r, c):
-    """BACK undoes a re-recording at once: the old take is back on MAIN in the bar's phase, without a gap. SHIFT + BACK
-    redoes it, and BACK twice more empties the pad."""
+    """NUDGE - undoes a re-recording at once: the old take is back on MAIN in the bar's phase, without a gap. NUDGE +
+    redoes it, and NUDGE - twice more empties the pad."""
     p, s = Panel(r), r.session
     log, old = take_on_main(r, c)
     p.press(LIVE_SAMPLING)
@@ -544,7 +545,7 @@ def check_undo(r, c):
     c.expect(log.wait("UNDO step 2 kept", 3, s.pump), "the replacement is not a step of the history")
     p.press(LIVE_SAMPLING)
     c.expect(log.wait("MODE PERFORMING", 3, s.pump), "LIVE SAMPLING does not leave sampling")
-    for what, press, want in (("undo", lambda: p.press(BACK), old), ("redo", lambda: p.shift(BACK), new)):
+    for what, press, want in (("undo", lambda: p.press(NUDGE_DOWN), old), ("redo", lambda: p.press(NUDGE_UP), new)):
         r.at_beat(1.5, s.pump, lead=rig.RECORD_LEAD)
         found = decode(s.record(4.0, press))
         heard = [k.left for k in found]
@@ -556,9 +557,9 @@ def check_undo(r, c):
                  "MAIN has a gap or leaves the bar's phase across the %s: %s" % (what, heard))
         c.expect(set(heard[-4:]) <= set(want), "after the %s MAIN should play %s: %s" % (what, want, heard))
         c.expect(*whole(found, "MAIN across the " + what))
-    p.press(BACK)
-    p.press(BACK)
-    c.expect(log.wait("UNDO, 0 steps back", 2, s.pump), "BACK does not go back to the empty pad: %s" % log.recent())
+    p.press(NUDGE_DOWN)
+    p.press(NUDGE_DOWN)
+    c.expect(log.wait("UNDO, 0 steps back", 2, s.pump), "NUDGE - does not go back to the empty pad: %s" % log.recent())
     s.pump(1.0)
     c.expect(clicks.peak(s.record(1.5)) < 0.01, "MAIN is not silent with the pad empty again")
 

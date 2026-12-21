@@ -156,6 +156,9 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         if (! shift_)
             holds_.cancel();
         break;
+    case H::Quit:
+        quit_ = true;
+        break;
     case H::Undo:
     case H::Redo:
         step(c.kind == H::Redo);

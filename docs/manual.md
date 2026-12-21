@@ -168,7 +168,7 @@ STOP leaves your cue selection alone. Rephrase follows the tempo master and neve
 
 ### Undo an edit
 
-**BACK** undoes the last edit, and **SHIFT + BACK** redoes it. An edit is a take recorded, replaced or deleted, or
+**NUDGE −** undoes the last edit, and **NUDGE +** redoes it. An edit is a take recorded, replaced or deleted, or
 a turn of one of its knobs. A turn counts once the knob rests for a moment. Rephrase keeps the last 100 edits.
 
 The pad changes back at once. A take that comes back on a playing pad plays in its place, in phase with the loop.
@@ -271,8 +271,7 @@ for small corrections to one take and OFFSET to change where future recordings a
 ## Settings
 
 Hold **HOME** for half a second. Turn SELECT to browse, push to edit, turn to change the value and push
-again to keep it. BACK cancels an edit. HOME or BACK leaves the page. SHIFT + BACK quits to the boot menu.
-Under the list, a line says what
+again to keep it. BACK cancels an edit. HOME or BACK leaves the page. Under the list, a line says what
 the chosen setting does. Settings are written to `rephrase.conf` on the USB stick.
 
 | Setting | Choices or starting value |
@@ -339,6 +338,5 @@ control change, note and program change syntax and the available outputs.
 | No blue waveform | Check whether the player's media has a readable rekordbox export with analysis. |
 | A loop drifts against the mix | Check that the input deck and tempo master are synced. POSITION adjusts a fixed offset. |
 
-When you're finished, hold **HOME** to open the settings page and press **SHIFT + BACK** to return to the boot
-menu. **POWER** requests standby.
+When you're finished, **SHIFT + BACK** returns to the boot menu. **POWER** requests standby.
 Both end the session and clear the takes.

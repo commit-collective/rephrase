@@ -71,7 +71,8 @@ void roundTrip()
     pool.collect({});
     settle(s, w);
     CHECK(s.takeNote() == "SAVED SESSION 0001");
-    CHECK(std::filesystem::exists(kFolder + "/0001/take03.wav") && std::filesystem::exists(kFolder + "/0001/take10.wav"));
+    CHECK(std::filesystem::exists(kFolder + "/0001/take03.wav") &&
+          std::filesystem::exists(kFolder + "/0001/take10.wav"));
     CHECK(s.save(pads));
     settle(s, w);
     CHECK(s.numbers() == std::vector<int>({2, 1}));
@@ -81,6 +82,10 @@ void roundTrip()
     settle(again, w);
     CHECK(again.numbers() == std::vector<int>({2, 1}));
     CHECK(again.load(1));
+    again.frame(0, [] { return false; });
+    (void)w.flush();
+    again.frame(0, [] { return false; }); // session.txt read, the takes not yet
+    CHECK(again.loaded() == nullptr && again.busy());
     settle(again, w);
     const auto* l = again.loaded();
     CHECK(l != nullptr && again.busy());

@@ -74,8 +74,8 @@ bool Sessions::save(const Session& pads)
             pool_.retain(p.asset);
             const int pad = static_cast<int>(i);
             pending_.push_back({pad, p.asset});
-            saved_.push_back({pad, takeFileName(pad), p.name, p.source, p.cutBeats, p.cutFramesPerBeat, p.controls,
-                              p.countBeats});
+            saved_.push_back(
+                {pad, takeFileName(pad), p.name, p.source, p.cutBeats, p.cutFramesPerBeat, p.controls, p.countBeats});
         }
         state_ = State::Saving;
         next_ = 0;

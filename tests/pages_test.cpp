@@ -1,0 +1,73 @@
+// The way back through the pages (app/Pages.h)
+#include "app/Pages.h"
+
+#include <cstdio>
+
+namespace
+{
+int failures = 0;
+#define CHECK(x)                                                                                                       \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (! (x))                                                                                                     \
+        {                                                                                                              \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x);                                                   \
+            ++failures;                                                                                                \
+        }                                                                                                              \
+    } while (false)
+
+using app::Page;
+using app::PageKind;
+
+// Layout A, then B, then PROJECT over B: BACK goes to B, then A, then nowhere
+void backThroughPages()
+{
+    app::PageHistory h;
+    const Page a{PageKind::Layout, 0, false}, b{PageKind::Layout, 1, false}, project{PageKind::Project, 1, false};
+    h.seen(a);
+    h.seen(a);
+    h.seen(b);
+    h.seen(project);
+    CHECK(h.depth() == 2);
+    auto p = h.back();
+    CHECK(p && *p == b);
+    h.seen(b); // shown as BACK asked: not a new step
+    CHECK(h.depth() == 1);
+    p = h.back();
+    CHECK(p && *p == a);
+    h.seen(a);
+    CHECK(! h.back());
+}
+
+// HOME and a change of mode leave nothing to go back to
+void homeAndMode()
+{
+    app::PageHistory h;
+    h.seen({PageKind::Layout, 0, false});
+    h.seen({PageKind::Settings, 0, false});
+    h.home({PageKind::Layout, 0, false});
+    CHECK(! h.back());
+    h.seen({PageKind::Phones, 0, false});
+    h.seen({PageKind::Layout, 2, true});
+    CHECK(! h.back());
+}
+
+// The oldest pages go first
+void kept()
+{
+    app::PageHistory h;
+    for (int i = 0; i < 100; ++i)
+        h.seen({PageKind::Layout, i % 3, false});
+    CHECK(h.depth() == app::PageHistory::kKept);
+}
+} // namespace
+
+int main()
+{
+    backThroughPages();
+    homeAndMode();
+    kept();
+    if (failures == 0)
+        std::printf("pages_test: ok\n");
+    return failures == 0 ? 0 : 1;
+}

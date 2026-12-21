@@ -45,6 +45,7 @@
 #include "app/InputPick.h"
 #include "app/Modes.h"
 #include "app/PadPage.h"
+#include "app/Pages.h"
 #include "app/Params.h"
 #include "app/Sessions.h"
 #include "app/TakeName.h"
@@ -112,6 +113,17 @@ public:
     void refreshSessions() { sessions_.refresh(); }
     void saveSession();
     void loadSession(int number);
+    // The layout shown and the PHONES page over it, for the way back (app/Pages.h)
+    Page page() const noexcept
+    {
+        return {phonesPage_ ? PageKind::Phones : PageKind::Layout, static_cast<int>(view_.layout), view_.sampling};
+    }
+    // Shows a layout or the PHONES page of the mode the app is in
+    void show(const Page& p)
+    {
+        phonesPage_ = p.kind == PageKind::Phones;
+        setLayout(p.layout);
+    }
     // The settings page's changes that are taken at once
     void setInputMonitor(bool on);
     void setTakeName(std::string pattern) { takeName_ = std::move(pattern); }

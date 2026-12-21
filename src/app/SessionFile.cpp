@@ -125,10 +125,10 @@ bool usable(const SavedPad& p)
     const auto& c = p.controls;
     return ! p.file.empty() && p.file.find_first_of("/\\") == std::string::npos && p.cutBeats > 0 &&
            p.cutBeats <= engine::kLongestTake && std::isfinite(p.cutFramesPerBeat) && p.cutFramesPerBeat > 0 &&
-           p.countBeats >= 0 && p.countBeats <= 4 * engine::kLongestTake && c.level10 >= engine::TakeControls::kLevelOff &&
-           c.level10 <= engine::kLevelMax10 && std::abs(c.cents) <= engine::kCentsMax &&
-           std::abs(c.filter) <= engine::kFilterSteps && std::abs(c.position) <= engine::kPositionMax &&
-           c.start16 >= 0 && c.lengthQuarters >= 0;
+           p.countBeats >= 0 && p.countBeats <= 4 * engine::kLongestTake &&
+           c.level10 >= engine::TakeControls::kLevelOff && c.level10 <= engine::kLevelMax10 &&
+           std::abs(c.cents) <= engine::kCentsMax && std::abs(c.filter) <= engine::kFilterSteps &&
+           std::abs(c.position) <= engine::kPositionMax && c.start16 >= 0 && c.lengthQuarters >= 0;
 }
 
 void put16(std::string& out, std::uint16_t v)
@@ -182,8 +182,8 @@ int sessionNumber(std::string_view folder)
 
 std::string sessionText(const std::vector<SavedPad>& pads)
 {
-    std::string out = "# A Rephrase session: each pad's take and its settings\nformat=" +
-                      std::to_string(kSessionFormat) + "\n";
+    std::string out =
+        "# A Rephrase session: each pad's take and its settings\nformat=" + std::to_string(kSessionFormat) + "\n";
     for (const auto& p : pads)
     {
         const auto& c = p.controls;

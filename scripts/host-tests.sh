@@ -27,6 +27,7 @@ ${CXX:-c++} $flags tests/file_writer_test.cpp src/app/FileWriter.cpp src/app/Set
 ${CXX:-c++} $flags tests/home_commands_test.cpp -o "$out/home_commands_test"
 ${CXX:-c++} $flags tests/delete_holds_test.cpp -o "$out/delete_holds_test"
 ${CXX:-c++} $flags tests/history_test.cpp -o "$out/history_test"
+${CXX:-c++} $flags tests/pages_test.cpp -o "$out/pages_test"
 ${CXX:-c++} $flags tests/session_file_test.cpp src/app/SessionFile.cpp src/app/SettingsList.cpp src/app/TakeName.cpp \
     -o "$out/session_file_test"
 ${CXX:-c++} $flags tests/sessions_test.cpp src/app/Sessions.cpp src/app/SessionFile.cpp src/app/FileWriter.cpp \
@@ -60,6 +61,7 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/home_commands_test"
 "$out/delete_holds_test"
 "$out/history_test"
+"$out/pages_test"
 "$out/session_file_test"
 "$out/sessions_test"
 "$out/monitor_test"

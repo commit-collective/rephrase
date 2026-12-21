@@ -4,12 +4,17 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
-Edits can be undone: a take recorded, replaced or deleted, or a turn of its knobs.
+Edits can be undone, and the pads can be saved to the USB stick as a session and loaded again.
 
 ### Takes
 
 - NUDGE − undoes the last edit and NUDGE + redoes it, up to 100 edits. A take comes back at once, in phase on a
   playing pad.
+- PROJECT saves the pads as a numbered session on the stick, or loads a saved one. Loading can be undone.
+
+### Screen
+
+- BACK returns to the previous page or view, and HOME closes every page over the mode's view.
 
 ## v0.2.0
 

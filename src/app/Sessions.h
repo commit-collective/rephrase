@@ -50,7 +50,7 @@ public:
     void frame(std::uint32_t sent, const std::function<bool()>& freeMemory);
 
     // A session read whole: its takes are in the pool, one reference each held here. Their ids are 0.
-    const Session* loaded() const noexcept { return loaded_ ? &*loaded_ : nullptr; }
+    const Session* loaded() const noexcept { return state_ == State::Idle && loaded_ ? &*loaded_ : nullptr; }
     int loadedNumber() const noexcept { return number_; }
     // Lets go of the loaded session's references, once Home holds its own or gives up
     void dropLoaded(std::uint32_t sent);

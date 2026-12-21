@@ -15,6 +15,8 @@ add_executable(${APP_NAME}
     Gui.cpp
     Home.cpp
     Main.cpp
+    Navigator.cpp
+    ProjectPage.cpp
     SessionFile.cpp
     Sessions.cpp
     Settings.cpp

@@ -43,35 +43,22 @@ bool SettingsPage::control(const hal::ControlEvent& e, double nowMs)
         shift_ = e.kind == K::Press || (shift_ && e.kind != K::Release);
         return false;
     }
-    if (e.control == C::Home)
+    if (e.control == C::Home) // held, it opens the page. The navigator closes it (app/Navigator.h).
     {
         if (e.kind == K::Press)
-        {
-            if (open_)
-            {
-                close();
-                homeDownMs_ = -1;
-                return true;
-            }
-            homeDownMs_ = nowMs;
-        }
+            homeDownMs_ = open_ ? -1 : nowMs;
         else if (e.kind == K::Release)
             homeDownMs_ = -1;
-        return open_;
+        return false;
     }
     if (! open_)
         return false;
     if (e.control == C::Back && e.kind == K::Press)
     {
-        if (shift_)
-            return false;  // SHIFT + BACK still quits
-        if (view_.editing) // cancelled: the value it had
-        {
-            view_.editing = false;
-            fill();
-        }
-        else
-            close();
+        if (shift_ || ! view_.editing) // the navigator's, or SHIFT + BACK quits
+            return false;
+        view_.editing = false; // cancelled: the value it had
+        fill();
     }
     else if (e.control == C::Selector && e.kind == K::Turn)
     {
@@ -100,11 +87,7 @@ bool SettingsPage::control(const hal::ControlEvent& e, double nowMs)
 void SettingsPage::frame(double nowMs)
 {
     if (! open_ && homeDownMs_ >= 0 && nowMs - homeDownMs_ >= kHoldMs)
-    {
-        open_ = true;
-        homeDownMs_ = -1;
-        APP_LOG_INFO("app", "SETTINGS open");
-    }
+        open();
     if (dirtySinceMs_ >= 0 && nowMs - dirtySinceMs_ >= kSaveMs)
         save();
     (void)noteResults();
@@ -156,8 +139,19 @@ void SettingsPage::set(const std::string& key, const std::string& value)
     }
 }
 
+void SettingsPage::open()
+{
+    if (open_)
+        return;
+    open_ = true;
+    homeDownMs_ = -1;
+    APP_LOG_INFO("app", "SETTINGS open");
+}
+
 void SettingsPage::close()
 {
+    if (! open_)
+        return;
     open_ = false;
     view_.editing = false; // a change not kept is dropped
     fill();

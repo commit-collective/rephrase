@@ -12,7 +12,9 @@
 #include "app/FileWriter.h"
 #include "app/Gui.h"
 #include "app/Home.h"
+#include "app/Navigator.h"
 #include "app/PanelInput.h"
+#include "app/ProjectPage.h"
 #include "app/SessionFile.h"
 #include "app/Settings.h"
 #include "app/SettingsList.h"
@@ -28,6 +30,7 @@
 #include "base/threads/Spawn.h"
 #include "engine/Engine.h"
 #include "gui/screens/home/HomeScreen.h"
+#include "gui/screens/project/ProjectScreen.h"
 #include "gui/screens/settings/SettingsScreen.h"
 #include "gui/theme/Theme.h"
 #include "hal/Platform.h"
@@ -361,6 +364,9 @@ int run(hal::PlatformSettings settings)
                                   : settingsFile,
                               files);
     gui::settings::SettingsScreen settingsScreen;
+    ProjectPage projectPage(home);
+    gui::project::ProjectScreen projectScreen;
+    Navigator navigator(home, settingsPage, projectPage);
     Gui gui;
     std::unique_ptr<hal::RenderSurface> surface;
     if (auto* display = platform.display())
@@ -429,13 +435,14 @@ int run(hal::PlatformSettings settings)
                         standby.request();
                         return;
                     }
-                    if (! settingsPage.control(e, now))
+                    if (! settingsPage.control(e, now) && ! navigator.control(e))
                         home.control(e, now);
                 },
                 [&](long lost)
                 {
                     APP_LOG_WARN("input", "%ld panel events lost", lost);
                     settingsPage.inputLost();
+                    navigator.inputLost();
                     home.inputLost();
                 });
         if (auto* strip = platform.strip())
@@ -444,10 +451,14 @@ int run(hal::PlatformSettings settings)
                     home.control(e, now);
         if (auto* touch = platform.touch())
             for (hal::TouchEvent t; touch->pop(t);)
-                if (t.kind == hal::TouchEvent::Kind::Down && ! settingsPage.isOpen()) // the page is the browse knob's
+                if (t.kind == hal::TouchEvent::Kind::Down && ! settingsPage.isOpen() &&
+                    ! projectPage.isOpen()) // a page over the layout is the browse knob's
                     home.touch(t.x, t.y);
         settingsPage.set("input_monitor", home.view().inputMonitor ? "1" : "0"); // one state: the live one
         settingsPage.frame(now);
+        if (projectPage.isOpen())
+            projectPage.frame();
+        navigator.frame();
         if (settingsPage.isOpen())
             home.cancelHolds();
         for (const auto& key : settingsPage.takeChanged())
@@ -509,6 +520,8 @@ int run(hal::PlatformSettings settings)
                     const gui::UiContext ctx{gui::theme::palette(), gui.measure(), now, focus};
                     if (settingsPage.isOpen())
                         settingsScreen.build(dl, settingsPage.view(), home.view(), ctx);
+                    else if (projectPage.isOpen())
+                        projectScreen.build(dl, projectPage.view(), home.view(), ctx);
                     else
                         screen.build(dl, home.view(), ctx);
                 }))

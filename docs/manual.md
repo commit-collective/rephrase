@@ -4,10 +4,10 @@ Rephrase turns the DJS-1000 into a live looper for a Pro DJ Link setup. Each of 
 recording, called a **take**. Catch a phrase, audition it in headphones, then bring it back on a downbeat.
 
 This manual covers the current DJS-1000 preview. **Takes live in memory. Quitting or powering down clears
-all 16 pads.** Settings and screen layouts stay on the USB stick.
+all 16 pads** unless you save them as a session first. Settings, screen layouts and sessions stay on the USB stick.
 
 [Setup](#setup) · [First take](#your-first-take) · [Sampling](#sampling) · [Headphones](#headphones) ·
-[Performing](#performing) · [Screen](#screen) · [Things to try](#three-things-to-try) ·
+[Performing](#performing) · [Sessions](#sessions) · [Screen](#screen) · [Things to try](#three-things-to-try) ·
 [Settings](#settings) · [MIDI](#midi) · [Troubleshooting](#troubleshooting)
 
 ## Setup
@@ -186,10 +186,29 @@ or double tempo. The pad shows /2 or x2 when applicable. That choice holds until
 If the master pauses, existing loops continue. A start or stop waiting for its bar happens at once,
 with the take from its top. When its beats return, loops realign on a bar.
 
+## Sessions
+
+A session is the 16 pads saved to the USB stick: each take's audio and its knobs. Rephrase starts with empty pads,
+and you load a session when you want one back.
+
+Press **PROJECT** to open the PROJECT page. It lists **SAVE NEW**, then the saved sessions, newest first. Turn SELECT
+to choose and push it:
+
+- On **SAVE NEW**, the pads are saved as a new session, numbered 0001, 0002 and so on. The pads keep playing while it
+  saves, and the line at the bottom shows how far it got.
+- On a session, its takes replace the pads, stopped. Loading counts as one edit, so **NUDGE −** brings back the pads
+  you had.
+
+Saving waits while a take records. The pads, the knobs and NUDGE still work with the page open. BACK or PROJECT
+closes it. Up to 9999 sessions fit, in the `sessions` folder of Rephrase's data folder on the stick, one folder each.
+
 ## Screen
 
 Press **BAR 1**, **2** or **3**, or tap **A**, **B** or **C** in Rephrase's own tile, top right. Each mode
 remembers its own view. Sampling starts on A and performing on C.
+
+**BACK** returns to the page you were on before: the previous view, or the view under PROJECT, the settings or the
+PHONES page. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
 paused or about to start, the bar and the beat, the master's tempo, the deck the input follows and
@@ -321,7 +340,7 @@ control change, note and program change syntax and the available outputs.
 - You can pick players 1–4 directly. MASTER follows the network tempo master. Keep the audio feed in sync
   with that choice when the master changes.
 - Tempo changes affect pitch. There is no key lock.
-- There is no save or export for recorded takes. The USB stick keeps your preferences only.
+- Sessions are saved on the stick but there is no export of a single take yet.
 
 ## Troubleshooting
 

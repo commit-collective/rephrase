@@ -31,6 +31,7 @@ from layout import lamp_level, rgb_lamp  # noqa: E402  (the emulator's app/, on 
 
 LIVE_SAMPLING, SHIFT, MUTE, PLAY, STOP, REC = (5, 6), (2, 0), (1, 4), (2, 3), (2, 2), (2, 1)
 NUDGE_DOWN, NUDGE_UP = (6, 2), (6, 1)
+PROJECT, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
 KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
 LIVE_LAMP = 0x02
@@ -558,10 +559,37 @@ def check_undo(r, c):
         c.expect(set(heard[-4:]) <= set(want), "after the %s MAIN should play %s: %s" % (what, want, heard))
         c.expect(*whole(found, "MAIN across the " + what))
     p.press(NUDGE_DOWN)
+    s.pump(0.15)  # the key seen up between the presses
     p.press(NUDGE_DOWN)
     c.expect(log.wait("UNDO, 0 steps back", 2, s.pump), "NUDGE - does not go back to the empty pad: %s" % log.recent())
     s.pump(1.0)
     c.expect(clicks.peak(s.record(1.5)) < 0.01, "MAIN is not silent with the pad empty again")
+
+
+def check_session(r, c):
+    """PROJECT saves the pads as a new session. Once the take is undone, loading that session brings it back, and
+    it plays its beats on MAIN again. BACK leaves the page."""
+    p, s = Panel(r), r.session
+    log, take = take_on_main(r, c)
+    p.press(PROJECT)
+    c.expect(log.wait("PROJECT open", 2, s.pump), "PROJECT does not open its page")
+    s.pump(0.5)  # the list of sessions read
+    p.press(BROWSE_PUSH)  # SAVE NEW is in focus
+    c.expect(log.wait("SAVED SESSION", 10, s.pump), "the session is not saved: %s" % log.recent())
+    p.press(NUDGE_DOWN)
+    c.expect(log.wait("UNDO, 0 steps back", 2, s.pump), "NUDGE - does not empty the pad: %s" % log.recent())
+    s.send("enc %d 1" % BROWSE)  # the newest session, the one just saved
+    s.pump(0.2)
+    p.press(BROWSE_PUSH)
+    c.expect(log.wait("LOADED session", 10, s.pump), "the session is not loaded: %s" % log.recent())
+    p.press(BACK)
+    c.expect(log.wait("PROJECT closed", 2, s.pump), "BACK does not leave the page")
+    launch(r, c, log)
+    s.pump(2.2)
+    heard = [k.left for k in decode(s.record(2.5))]
+    c.measure("indices", heard)
+    c.expect(len(heard) >= 4 and sorted(set(heard)) == take,
+             "the loaded take does not play its beats %s on MAIN: %s" % (take, heard))
 
 
 def check_tempo(r, c):
@@ -1007,7 +1035,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("sources", check_sources), ("tempo", check_tempo),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("session", check_session), ("sources", check_sources), ("tempo", check_tempo),
           ("grid_loss", check_grid_loss), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

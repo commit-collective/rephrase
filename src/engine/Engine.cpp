@@ -61,6 +61,10 @@ void Engine::prepare(const hal::AudioFormat& format)
     internal_.attach(internalStorage_.data(), frames, static_cast<std::uint64_t>(roundTrip_));
     bank_.attachInternal(&internal_);
     source_ = kSourceLineIn;
+    effectStorage_.assign(TakeBank::kEffectFloats + kFxLineFloats, 0.0f);
+    base::os::prefault(effectStorage_.data(), effectStorage_.size() * sizeof(float));
+    bank_.attachEffects(effectStorage_.data());
+    mainFx_.attach(effectStorage_.data() + TakeBank::kEffectFloats);
     settings_.rate = sampleRate_;
     settings_.roundTripFrames = roundTrip_;
     settings_.graceFrames = static_cast<int>(kGraceMs * sampleRate_ / 1000.0);
@@ -117,6 +121,9 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         break;
     case K::SwitchGo:
         bank_.switchGo();
+        break;
+    case K::MainFx:
+        mainFx_.set(c.fx, c.fxOn);
         break;
     case K::Play:
         bank_.play();
@@ -254,6 +261,9 @@ void Engine::process(const hal::AudioIO& io) noexcept
         bank_.process(ring_, first + static_cast<std::uint64_t>(done), n, mainL_.data(), mainR_.data(), phonesL_.data(),
                       phonesR_.data(), source_ - kSourceTake, tap ? tapL_.data() : nullptr,
                       tap ? tapR_.data() : nullptr);
+        // MAIN's effect, on everything there: the speakers, PHONES' MAIN side and what is recorded from it
+        mainFx_.process(mainL_.data(), mainR_.data(), n,
+                        bank_.fxClock(static_cast<std::int64_t>(first) + done + roundTrip_), sampleRate_);
         // The internal source, kept for the takes cut from it. Silence while the source is LINE IN.
         if (tap)
             internal_.write(tapL_.data(), tapR_.data(), static_cast<std::size_t>(n));

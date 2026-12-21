@@ -39,6 +39,7 @@
 namespace engine
 {
 inline constexpr int kSeamFrames = 128;      // recorded past the end and blended into the start: a loop without a click
+inline constexpr int kPeriodMax = 1024;      // the most frames one process() may bring
 inline constexpr int kRampFrames = 256;      // a take fading in or out of an output
 inline constexpr int kLaunchFadeFrames = 32; // a take starting from silence on its bar: no click, the hit kept
 inline constexpr int kJumpFrames = 256;      // the crossfade when a take moves back in line
@@ -240,6 +241,26 @@ public:
     void process(const CaptureRing& ring, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
                  float* phonesR, int tapSlot = -1, float* tapL = nullptr, float* tapR = nullptr) noexcept;
 
+    // The takes' effects: kEffectFloats of memory for them, set before the first period. Without it every
+    // take plays dry.
+    static constexpr std::size_t kTails = 4; // the takes that can ring out on MAIN while they go on in PHONES
+    static constexpr std::size_t kEffectFloats = (kTakes + kTails) * FxChain::kFloats;
+    void attachEffects(float* floats) noexcept
+    {
+        for (auto& e : effects_)
+        {
+            e.chain.attach(floats);
+            floats += FxChain::kFloats;
+        }
+        for (auto& tail : tails_)
+        {
+            tail.effects.chain.attach(floats);
+            floats += FxChain::kFloats;
+        }
+    }
+    // The master's beats at an output frame, the round trip included. They run on at its last tempo once it stops.
+    FxClock fxClock(std::int64_t frame) const noexcept;
+
     // Once at the top of each audio period, before its commands: the takes' copying budget starts again
     void startPeriod() noexcept { copyLeft_ = kCopyFramesPerPeriod; }
     TakeInfo info(int slot) const noexcept;
@@ -328,6 +349,9 @@ private:
     static std::uint32_t startOf(const Take& t) noexcept; // where a round starts in its frames, START's
     void render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
                 float* phonesR) noexcept;
+    // The pad's takes through its effects
+    void renderThrough(int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
+                       float* phonesR) noexcept;
     double searchFrom(const Take& t) const noexcept;
     std::optional<Beat> cutAt(const Take& t) const noexcept; // the boundary an armed take is cut on
     const Grid& master() const noexcept { return scheduler_.clock(); }
@@ -379,6 +403,26 @@ private:
     std::uint64_t now_ = 0;           // the end of the last period
     std::array<Take, kTakes> next_{}; // a playing pad's new take, then the old one as it fades out
     std::array<Take, kTakes> takes_{};
+    // A pad's effects. They stay with the pad, so an echo rings on when its take stops or a new one comes in.
+    struct PadEffects
+    {
+        FxChain chain;
+        float toMain = 0, toPhones = 0; // where they are heard: kept where they were last while they ring out
+    };
+    std::array<PadEffects, kTakes> effects_{};
+    // What a take left on MAIN when it went on in PHONES alone: the effects it had, which ring out here while the pad's
+    // begin again. The cue hears what rings too, so nothing stops short in it.
+    struct Tail
+    {
+        PadEffects effects;
+        int slot = -1;
+        bool fed = false; // while the take fades out of MAIN
+    };
+    std::array<Tail, kTails> tails_{};
+    bool leaves(int slot) const noexcept; // a tail of its own still rings
+    Grid beats_;                          // the master's, as it last gave any
+    // The pad being rendered through its effects: for MAIN, PHONES and the tap
+    std::array<std::array<float, kPeriodMax>, 8> dry_{};
     std::array<TakeEvent, 64> events_{};
     std::size_t eventHead_ = 0, eventTail_ = 0;
     int copyLeft_ = kCopyFramesPerPeriod;  // what the takes may still copy this period

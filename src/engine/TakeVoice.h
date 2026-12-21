@@ -11,6 +11,8 @@
 // right, and the take as it is in the middle, blended in over the first steps so the centre is exactly flat.
 #pragma once
 
+#include "engine/Effects.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -57,6 +59,7 @@ struct TakeControls
     int lengthQuarters = 0; // its loop in quarter beats, 1 up to its beats x 4. 0: all of it
     int position = 0;       // POSITION: its audio moved inside its loop, in frames, later when positive
     TakeWarp warp;
+    FxSlots fx{}; // its effects, one after the other
     bool operator==(const TakeControls&) const = default;
 };
 // A new take's controls: every knob at rest, its warp as the settings say

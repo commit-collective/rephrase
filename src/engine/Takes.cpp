@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace engine
 {
@@ -214,6 +215,8 @@ void TakeBank::setMasterGrid(const Grid& g) noexcept
     if (! g.valid)
         lastBar_ = -1;
     scheduler_.setClock(g);
+    if (g.valid)
+        beats_ = g;
     if (! newBar)
         return;
     const double barError = lastBar_ >= 0 ? g.anchor.frame - lastBar_ - 4 * g.framesPerBeat : 0;
@@ -1054,6 +1057,134 @@ void TakeBank::advance(Take& t, int slot, const CaptureRing& ring, std::uint64_t
         copy(t, slot, source(t, ring));
 }
 
+FxClock TakeBank::fxClock(std::int64_t frame) const noexcept
+{
+    FxClock c;
+    c.perFrame = 2.0 / settings_.rate; // 120 BPM before the first beat
+    if (beats_.framesPerBeat > 0)
+    {
+        c.perFrame = 1.0 / beats_.framesPerBeat;
+        c.beat = beats_.anchor.barBeat - 1 + (static_cast<double>(frame) - beats_.anchor.frame) * c.perFrame;
+    }
+    return c;
+}
+
+// The takes are rendered dry on their own, with their fades, and go through the effects once. What comes out is then
+// heard where the take is. Once it is heard nowhere, the effects ring out where it last was.
+bool TakeBank::leaves(int slot) const noexcept
+{
+    return std::any_of(tails_.begin(), tails_.end(), [slot](const Tail& t) { return t.slot == slot; });
+}
+
+void TakeBank::renderThrough(int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
+                             float* phonesR) noexcept
+{
+    auto& t = takes_[index(slot)];
+    auto& old = next_[index(slot)];
+    auto& e = effects_[index(slot)];
+    const bool playing = t.state == TakeState::Playing, fading = old.state == TakeState::Playing;
+    if (e.chain.idle() && ! playing && ! fading && ! leaves(slot))
+        return;
+    auto& [toMainL, toMainR, toPhonesL, toPhonesR, tapL, tapR, tailL, tailR] = dry_;
+    for (auto& d : dry_)
+        std::fill(d.begin(), d.begin() + frames, 0.0f);
+    float *const outL = tapL_, *const outR = tapR_;
+    const FxClock clock = fxClock(static_cast<std::int64_t>(first) + settings_.roundTripFrames);
+    const float mainWas = std::max(t.main, old.main), phonesWas = std::max(t.phones, old.phones);
+    const bool tapped = slot == tapSlot_ && playing;
+    if (tapped)
+    {
+        tapL_ = tapL.data();
+        tapR_ = tapR.data();
+    }
+    if (playing)
+        render(t, slot, first, frames, toMainL.data(), toMainR.data(), toPhonesL.data(), toPhonesR.data());
+    if (fading)
+        render(old, slot, first, frames, toMainL.data(), toMainR.data(), toPhonesL.data(), toPhonesR.data());
+    tapL_ = outL;
+    tapR_ = outR;
+    // Heard there from this period on: one that fades out, for a stop on the bar, is not any more
+    const auto heard = [](float was, float a, float b) { return std::max(a, b) > 0 && std::max(a, b) >= was; };
+    const bool onMain = heard(mainWas, t.main, old.main), inPhones = heard(phonesWas, t.phones, old.phones);
+    if (e.chain.idle() && (onMain || inPhones)) // nothing rings: at once where it is heard
+    {
+        e.toMain = onMain ? 1.0f : 0.0f;
+        e.toPhones = inPhones ? 1.0f : 0.0f;
+    }
+
+    // Off MAIN and still in PHONES: what rings goes on there without it
+    const bool offMain = ! onMain && mainWas > 0;
+    if (offMain && inPhones && e.toMain > 0 && e.chain.rings())
+        if (auto* free = std::find_if(tails_.begin(), tails_.end(), [](const Tail& t0) { return t0.slot < 0; });
+            free != tails_.end())
+        {
+            e.chain.handOver(free->effects.chain);
+            free->effects.toMain = std::exchange(e.toMain, 0.0f);
+            free->effects.toPhones = e.toPhones;
+            free->slot = slot;
+            free->fed = true;
+        }
+    bool handed = false; // MAIN's part, to a tail
+    for (auto& tail : tails_)
+    {
+        if (tail.slot != slot)
+            continue;
+        tail.fed = tail.fed && offMain;
+        handed = handed || tail.fed;
+        for (std::size_t i = 0; i < static_cast<std::size_t>(frames); ++i)
+        {
+            tailL[i] = tail.fed ? toMainL[i] : 0.0f;
+            tailR[i] = tail.fed ? toMainR[i] : 0.0f;
+        }
+        tail.effects.chain.process(tailL.data(), tailR.data(), frames, clock, settings_.rate);
+        for (std::size_t i = 0; i < static_cast<std::size_t>(frames); ++i)
+        {
+            mainL[i] += tail.effects.toMain * tailL[i];
+            mainR[i] += tail.effects.toMain * tailR[i];
+            phonesL[i] += tail.effects.toPhones * (tailL[i] - (tail.fed ? toMainL[i] : 0.0f));
+            phonesR[i] += tail.effects.toPhones * (tailR[i] - (tail.fed ? toMainR[i] : 0.0f));
+        }
+        if (! tail.fed && ! tail.effects.chain.rings())
+            tail.slot = -1;
+    }
+
+    // MAIN and PHONES hear the same take, each with its own fades: the louder of the two goes in
+    auto &inL = tapped ? tapL : toPhonesL, &inR = tapped ? tapR : toPhonesR;
+    // Where MAIN's part begins, so its effects do not start before a launch on the bar
+    int begin = 0;
+    if (onMain && mainWas == 0)
+        while (begin < frames && toMainL[static_cast<std::size_t>(begin)] == 0 &&
+               toMainR[static_cast<std::size_t>(begin)] == 0)
+            ++begin;
+    if (! tapped && ! handed)
+        for (std::size_t i = 0; i < static_cast<std::size_t>(frames); ++i)
+        {
+            if (std::fabs(toMainL[i]) > std::fabs(inL[i]))
+                inL[i] = toMainL[i];
+            if (std::fabs(toMainR[i]) > std::fabs(inR[i]))
+                inR[i] = toMainR[i];
+        }
+    e.chain.process(inL.data(), inR.data(), frames, clock, settings_.rate);
+    if (tapped)
+        for (std::size_t i = 0; i < static_cast<std::size_t>(frames); ++i)
+        {
+            outL[i] += inL[i];
+            outR[i] += inR[i];
+        }
+    const auto send = [&](float& gain, bool on, int from, float* l, float* r)
+    {
+        const float to = on ? 1.0f : onMain || inPhones ? 0.0f : gain;
+        for (int i = from; i < frames; ++i)
+        {
+            gain = to > gain ? std::min(to, gain + 1.0f / kLaunchFadeFrames) : std::max(to, gain - 1.0f / kRampFrames);
+            l[i] += gain * inL[static_cast<std::size_t>(i)];
+            r[i] += gain * inR[static_cast<std::size_t>(i)];
+        }
+    };
+    send(e.toMain, onMain, begin, mainL, mainR);
+    send(e.toPhones, inPhones, 0, phonesL, phonesR);
+}
+
 void TakeBank::process(const CaptureRing& ring, std::uint64_t first, int frames, float* mainL, float* mainR,
                        float* phonesL, float* phonesR, int tapSlot, float* tapL, float* tapR) noexcept
 {
@@ -1094,6 +1225,15 @@ void TakeBank::process(const CaptureRing& ring, std::uint64_t first, int frames,
             t.toMain = fresh.toMain;
             t.inPhones = fresh.inPhones; // its launch or stop waits on in the scheduler, the slot's
             fresh.clearing = true;
+        }
+        auto& chain = effects_[i].chain;
+        if (t.state == TakeState::Playing)
+            chain.set(t.controls.fx);
+        if (chain.attached() && ! (chain.idle() && t.controls.fx == FxSlots{} && ! leaves(slot)) &&
+            frames <= kPeriodMax)
+        {
+            renderThrough(slot, first, frames, mainL, mainR, phonesL, phonesR);
+            continue;
         }
         if (t.state == TakeState::Playing)
             render(t, slot, first, frames, mainL, mainR, phonesL, phonesR);

@@ -9,13 +9,13 @@ mkdir -p "$out"
 flags="-std=c++20 -O1 -g -Wall -Wextra -Wpedantic -Wshadow -Wdouble-promotion -Werror -fsanitize=address,undefined -Isrc"
 ${CXX:-c++} $flags tests/link_test.cpp src/link/Packets.cpp src/link/LoopTracker.cpp src/link/Players.cpp \
     -o "$out/link_test"
-${CXX:-c++} $flags tests/takes_test.cpp src/engine/BeatGrid.cpp src/engine/Scheduler.cpp src/engine/Takes.cpp \
+${CXX:-c++} $flags tests/takes_test.cpp src/engine/BeatGrid.cpp src/engine/Scheduler.cpp src/engine/Takes.cpp src/engine/Effects.cpp \
     -o "$out/takes_test"
 ${CXX:-c++} $flags -DAPP_RT_CHECKS=1 tests/engine_test.cpp src/engine/Engine.cpp src/engine/BeatGrid.cpp \
-    src/engine/Scheduler.cpp src/engine/Takes.cpp src/base/rt/RealtimeContract.cpp src/base/os/posix/Memory.cpp \
+    src/engine/Scheduler.cpp src/engine/Takes.cpp src/engine/Effects.cpp src/base/rt/RealtimeContract.cpp src/base/os/posix/Memory.cpp \
     src/base/os/posix/Time.cpp -o "$out/engine_test"
 ${CXX:-c++} $flags tests/memory_test.cpp src/engine/Engine.cpp src/engine/BeatGrid.cpp src/engine/Scheduler.cpp \
-    src/engine/Takes.cpp src/base/os/posix/Memory.cpp src/base/os/posix/Time.cpp -o "$out/memory_test"
+    src/engine/Takes.cpp src/engine/Effects.cpp src/base/os/posix/Memory.cpp src/base/os/posix/Time.cpp -o "$out/memory_test"
 ${CXX:-c++} $flags tests/scheduler_test.cpp src/engine/BeatGrid.cpp src/engine/Scheduler.cpp -o "$out/scheduler_test"
 ${CXX:-c++} $flags tests/system_meter_test.cpp src/app/SystemMeter.cpp src/base/os/linux/File.cpp \
     src/base/os/posix/Process.cpp src/base/os/posix/Time.cpp -o "$out/system_meter_test"
@@ -41,6 +41,7 @@ ${CXX:-c++} $flags tests/monitor_test.cpp -o "$out/monitor_test"
 ${CXX:-c++} $flags tests/input_pick_test.cpp -o "$out/input_pick_test"
 ${CXX:-c++} $flags tests/own_clock_test.cpp -o "$out/own_clock_test"
 ${CXX:-c++} $flags tests/modes_test.cpp -o "$out/modes_test"
+${CXX:-c++} $flags tests/effects_test.cpp src/engine/Effects.cpp -o "$out/effects_test"
 ${CXX:-c++} $flags tests/take_voice_test.cpp -o "$out/take_voice_test"
 ${CXX:-c++} $flags tests/params_test.cpp -o "$out/params_test"
 ${CXX:-c++} $flags -DAPP_NAME="\"rephrase\"" tests/settings_list_test.cpp src/app/Settings.cpp src/app/SettingsList.cpp src/app/TakeName.cpp \
@@ -69,6 +70,7 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/input_pick_test"
 "$out/own_clock_test"
 "$out/modes_test"
+"$out/effects_test"
 "$out/take_voice_test"
 "$out/params_test"
 "$out/settings_list_test"

@@ -1622,6 +1622,71 @@ void restoreForgetsStop()
     CHECK(! b.bank.info(0).onMain);
 }
 
+// A take through an effect that changes nothing plays as one without, through its launches and stops. An echo rings on
+// where the take was once it stops, and MAIN's does not start before the bar.
+void throughItsEffects()
+{
+    std::vector<float> memory(engine::TakeBank::kEffectFloats, 100.0f);
+    static Bench plain, flat, echo;
+    engine::TakeControls eq, delay;
+    eq.fx[1] = engine::freshFx(engine::FxType::Eq);
+    delay.fx[0] = engine::freshFx(engine::FxType::Echo);
+    delay.fx[0].value = {3, 60, 0, 0, 50}; // half a beat, 60 %, all of both
+    std::vector<float> more(engine::TakeBank::kEffectFloats, 100.0f);
+    flat.bank.attachEffects(memory.data());
+    echo.bank.attachEffects(more.data());
+    const auto beat = [](int k) { return static_cast<std::uint64_t>(10000 + k * 22050); };
+    for (Bench* b : {&plain, &flat, &echo})
+    {
+        CHECK(b->bank.arm(0, b->take.data(), static_cast<std::uint32_t>(b->take.size() / 2), 0));
+        b->runUntil(beat(16));
+        CHECK(b->bank.setControls(0, b == &flat ? eq : b == &echo ? delay : engine::TakeControls{}));
+        b->bank.togglePhones(0);
+        b->runUntil(beat(18));
+        b->bank.toggleMain(0); // on the bar at 20
+        b->runUntil(beat(26));
+        b->runUntil(beat(30));
+        b->bank.toggleMain(0); // on the bar at 32
+        b->runUntil(beat(44));
+    }
+    float main = 0, phones = 0;
+    for (std::size_t i = beat(16) + 4096; i < plain.mainL.size(); ++i)
+    {
+        main = std::max(main, std::fabs(plain.mainL[i] - flat.mainL[i]));
+        phones = std::max(phones, std::fabs(plain.phonesL[i] - flat.phonesL[i]));
+    }
+    CHECK(main < 1e-3f && phones < 1e-3f);
+    const auto peak = [&](const std::vector<float>& x, std::uint64_t from, std::uint64_t to)
+    {
+        float p = 0;
+        for (auto i = from; i < to; ++i)
+            p = std::max(p, std::fabs(x[static_cast<std::size_t>(i)]));
+        return p;
+    };
+    CHECK(peak(plain.mainL, beat(21), beat(22)) > 0.3f);
+    CHECK(peak(echo.mainL, beat(18), beat(20) - 100) == 0.0f);
+    CHECK(peak(plain.mainL, beat(32) + 100, beat(44)) == 0.0f);
+    CHECK(peak(echo.mainL, beat(32) + 100, beat(33)) > 0.05f);
+    CHECK(peak(echo.mainL, beat(42), beat(44)) < 0.01f);
+    // The same while it stays in PHONES, which go on without a gap
+    std::vector<float> last(engine::TakeBank::kEffectFloats, 100.0f);
+    static Bench cued;
+    cued.bank.attachEffects(last.data());
+    CHECK(cued.bank.arm(0, cued.take.data(), static_cast<std::uint32_t>(cued.take.size() / 2), 0));
+    cued.runUntil(beat(16));
+    CHECK(cued.bank.setControls(0, delay));
+    cued.bank.toggleMain(0);
+    cued.runUntil(beat(30));
+    cued.bank.toggleMain(0);
+    cued.runUntil(beat(46));
+    CHECK(peak(cued.mainL, beat(32) + 100, beat(33)) > 0.05f);
+    CHECK(peak(cued.mainL, beat(42), beat(44)) < 0.01f);
+    float apart = 0; // the cue's rounds, before and after
+    for (auto i = static_cast<std::size_t>(beat(28)); i < beat(32); ++i)
+        apart = std::max(apart, std::fabs(cued.phonesL[i] - cued.phonesL[i + 4 * 22050]));
+    CHECK(apart < 0.05f); // the two fade into each other
+}
+
 int main()
 {
     restores();
@@ -1680,6 +1745,7 @@ int main()
     for (const int period : {64, 256})
         replacementOwnsItsFrames(period);
     controlsForAnotherTake();
+    throughItsEffects();
     if (failures != 0)
     {
         std::printf("%d failed\n", failures);

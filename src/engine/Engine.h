@@ -63,6 +63,7 @@ struct TakeCommand
         Rebind,     // slot, take, buffer: a whole take's audio, moved
         Switch,     // slot, pad: its part of a snapshot, staged
         SwitchGo,   // the parts staged: on the next bar, all on the same one
+        MainFx,     // fx, fxOn: the effect on MAIN
     };
     Kind kind = Kind::Grid;
     int slot = 0;
@@ -90,6 +91,8 @@ struct TakeCommand
     int source = kSourceLineIn;  // Source
     TakeBank::Restored restored; // Restore
     TakeBank::Switch pad;        // Switch
+    FxSlot fx;                   // MainFx
+    bool fxOn = false;           // MainFx
 };
 
 class Engine final : public hal::AudioCallback
@@ -170,7 +173,7 @@ private:
     std::array<std::atomic<float>, 2> mainPeaks_{};
     std::atomic<bool> monitor_{false};
     float monitorGain_ = 0; // the audio thread's, ramps toward monitor_
-    static constexpr int kScratchFrames = 1024;
+    static constexpr int kScratchFrames = kPeriodMax;
     std::array<float, kScratchFrames> phonesL_{}, phonesR_{};     // the takes' PHONES before the alignment
     std::array<float, kScratchFrames> mainL_{}, mainR_{};         // the takes' MAIN
     std::array<float, kScratchFrames> mainHeldL_{}, mainHeldR_{}; // and as the blend hears it
@@ -194,6 +197,8 @@ private:
     int source_ = kSourceLineIn;
     TakeBank bank_;
     TakeSettings settings_;
+    std::vector<float> effectStorage_; // the takes' effects' and MAIN's
+    FxUnit mainFx_;
     base::rt::SpscQueue<TakeCommand, 64> commands_;
     std::uint32_t sent_ = 0;    // [UI]
     std::uint32_t edited_ = 0;  // [UI]

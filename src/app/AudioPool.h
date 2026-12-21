@@ -172,8 +172,8 @@ private:
     // A take plays, fades out from or records into `frames`
     static bool read(const engine::TakesSnapshot& s, const float* frames) noexcept
     {
-        return std::any_of(s.takes.begin(), s.takes.end(), [&](const engine::TakeInfo& t)
-                           { return t.buffer == frames || t.nextBuffer == frames; });
+        return std::any_of(s.takes.begin(), s.takes.end(),
+                           [&](const engine::TakeInfo& t) { return t.buffer == frames || t.nextBuffer == frames; });
     }
     // Claimed for a command the snapshot has not taken yet
     static bool pending(const engine::TakesSnapshot& s, std::uint32_t claimedAt) noexcept

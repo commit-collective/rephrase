@@ -29,7 +29,7 @@ import rig  # noqa: E402
 import clicks  # noqa: E402
 from layout import lamp_level, rgb_lamp  # noqa: E402  (the emulator's app/, on the path through rig)
 
-LIVE_SAMPLING, SHIFT, MUTE, PLAY, STOP, REC = (5, 6), (2, 0), (1, 4), (2, 3), (2, 2), (2, 1)
+LIVE_SAMPLING, SHIFT, MUTE, PLAY, STOP, REC, BACK = (5, 6), (2, 0), (1, 4), (2, 3), (2, 2), (2, 1), (1, 2)
 POWER = (5, 4)
 KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
 LIVE_LAMP = 0x02
@@ -525,6 +525,44 @@ def check_rerecord(r, c):
              "after the old take's last beat MAIN should loop the recorded bar %s from its top: %s" % (new, heard))
 
 
+def in_bar_order(indices):
+    """Whether each beat is the one after the last in the bar, whichever bar of the track it is from."""
+    return all((b - a) % 4 == 1 for a, b in zip(indices, indices[1:]))
+
+
+def check_undo(r, c):
+    """BACK undoes a re-recording at once: the old take is back on MAIN in the bar's phase, without a gap. SHIFT + BACK
+    redoes it, and BACK twice more empties the pad."""
+    p, s = Panel(r), r.session
+    log, old = take_on_main(r, c)
+    p.press(LIVE_SAMPLING)
+    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+    armed, _ = r.at_beat(0.5, s.pump, lead=rig.RECORD_LEAD)
+    p.pad(0)
+    c.expect(log.wait("finished:", 7, s.pump), "the replacement does not finish")
+    new = bar(bar_at(armed) + 1)
+    c.expect(log.wait("UNDO step 2 kept", 3, s.pump), "the replacement is not a step of the history")
+    p.press(LIVE_SAMPLING)
+    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "LIVE SAMPLING does not leave sampling")
+    for what, press, want in (("undo", lambda: p.press(BACK), old), ("redo", lambda: p.shift(BACK), new)):
+        r.at_beat(1.5, s.pump, lead=rig.RECORD_LEAD)
+        found = decode(s.record(4.0, press))
+        heard = [k.left for k in found]
+        c.measure(what, heard)
+        c.expect(log.wait(what.upper(), 2, s.pump), "%s is not taken: %s" % (what, log.recent()))
+        gaps, worst = spacing(found)
+        c.measure(what + "_beat_error_frames_max", round(worst, 1))
+        c.expect(len(found) >= 6 and worst < BEAT_LIMIT and in_bar_order(heard),
+                 "MAIN has a gap or leaves the bar's phase across the %s: %s" % (what, heard))
+        c.expect(set(heard[-4:]) <= set(want), "after the %s MAIN should play %s: %s" % (what, want, heard))
+        c.expect(*whole(found, "MAIN across the " + what))
+    p.press(BACK)
+    p.press(BACK)
+    c.expect(log.wait("UNDO, 0 steps back", 2, s.pump), "BACK does not go back to the empty pad: %s" % log.recent())
+    s.pump(1.0)
+    c.expect(clicks.peak(s.record(1.5)) < 0.01, "MAIN is not silent with the pad empty again")
+
+
 def check_tempo(r, c):
     """The take follows the master's tempo like a record: the same beats, faster and higher."""
     p, s = Panel(r), r.session
@@ -968,7 +1006,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("sources", check_sources), ("tempo", check_tempo),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("sources", check_sources), ("tempo", check_tempo),
           ("grid_loss", check_grid_loss), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

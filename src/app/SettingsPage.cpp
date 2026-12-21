@@ -64,8 +64,8 @@ bool SettingsPage::control(const hal::ControlEvent& e, double nowMs)
     if (e.control == C::Back && e.kind == K::Press)
     {
         if (shift_)
-            return false;  // SHIFT + BACK still quits
-        if (view_.editing) // cancelled: the value it had
+            quit_ = true;
+        else if (view_.editing) // cancelled: the value it had
         {
             view_.editing = false;
             fill();

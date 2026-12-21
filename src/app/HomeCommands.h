@@ -20,7 +20,8 @@ struct HomeCommand
     {
         None,
         Shift,      // value: 1 down, 0 up
-        Quit,       // SHIFT + BACK
+        Undo,       // BACK
+        Redo,       // SHIFT + BACK
         Zoom,       // SHIFT + the browse knob: value, the clicks, in when negative
         Browse,     // the browse knob: value, the clicks
         BrowsePush, // the browse knob pushed
@@ -55,8 +56,8 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandStat
     const bool press = e.kind == K::Press;
     if (e.control == C::Shift && (press || e.kind == K::Release))
         return {H::Shift, press ? 1 : 0};
-    if (e.control == C::Back && press && s.shift)
-        return {H::Quit};
+    if (e.control == C::Back && press)
+        return {s.shift ? H::Redo : H::Undo};
     if (e.control == C::Selector && e.kind == K::Turn)
         return {s.shift ? H::Zoom : H::Browse, static_cast<int>(e.value)};
     if (e.control == C::SelectorPush && press)

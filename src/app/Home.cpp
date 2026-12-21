@@ -22,6 +22,7 @@ float toDb(float linear) noexcept
 
 constexpr std::uint32_t kCue = 0x00C8E0;                  // the pads' cyan: in the headphones
 constexpr std::uint32_t kOverviewFramesPerTurn = 1 << 16; // about 1.5 s of a take, a few ms on the unit
+constexpr double kEditRestMs = 600; // a knob resting that long ends its turn: one step of the undo history
 
 // A pad's take that another pad records from, refused to be deleted or taken again. It is named as INPUT names it.
 std::string heldText(int slot)
@@ -155,8 +156,9 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         if (! shift_)
             holds_.cancel();
         break;
-    case H::Quit:
-        quit_ = true;
+    case H::Undo:
+    case H::Redo:
+        step(c.kind == H::Redo);
         break;
     case H::Zoom:
         zoom_ = std::clamp(zoom_ - c.value, kZoomMin, kZoomMax);
@@ -342,8 +344,10 @@ float* Home::takeFrames(int slot)
 {
     const int made = audio_.made();
     const auto start = base::os::monotonicNs();
-    float* frames =
-        audio_.recording(engine_.takes(), 2 * static_cast<std::size_t>(engine_.takeCapacity()), engine_.sent());
+    const auto floats = 2 * static_cast<std::size_t>(engine_.takeCapacity());
+    float* frames = audio_.recording(engine_.takes(), floats, engine_.sent());
+    while (frames == nullptr && freeHistory()) // live recording comes first
+        frames = audio_.recording(engine_.takes(), floats, engine_.sent());
     if (audio_.made() != made)
     {
         madeSlot_ = slot;
@@ -934,6 +938,7 @@ void Home::setControls(int slot, const engine::TakeControls& k)
     {
         controls_[i] = c.controls;
         controlsBeats_[i] = c.countBeats;
+        editMs_ = lastFrameMs_;
     }
 }
 
@@ -993,10 +998,11 @@ void Home::readTakes(double nowMs)
     {
         const auto& in = s.takes[static_cast<std::size_t>(i)];
         auto& c = t.cells[static_cast<std::size_t>(i)];
-        if (in.state == engine::TakeState::Playing && in.id != seen_[static_cast<std::size_t>(i)])
+        const bool undoing = applying(i, s); // the take an undo brings back is not there yet: keep what it gave
+        if (in.state == engine::TakeState::Playing && in.id != seen_[static_cast<std::size_t>(i)] && ! undoing)
             adopt(i, in);
         c.state = static_cast<gui::home::TakeCell::State>(in.state);
-        if (in.state != engine::TakeState::Playing)
+        if (in.state != engine::TakeState::Playing && ! undoing)
             names_[static_cast<std::size_t>(i)].clear();
         c.name = names_[static_cast<std::size_t>(i)];
         c.onMain = in.onMain;
@@ -1063,7 +1069,9 @@ void Home::keepAudio(const engine::TakesSnapshot& s)
     {
         const auto& in = s.takes[i];
         auto& pad = padAudio_[i];
-        if (in.state != engine::TakeState::Playing)
+        if (applying(static_cast<int>(i), s))
+            continue;
+        if (in.state != engine::TakeState::Playing || in.clearing)
         {
             if (pad.asset.valid())
                 audio_.release(pad.asset, engine_.sent());
@@ -1075,7 +1083,16 @@ void Home::keepAudio(const engine::TakesSnapshot& s)
         const auto start = base::os::monotonicNs();
         const auto asset = audio_.add(in.buffer, in.frames);
         if (! asset.valid())
+        {
+            if (! freeHistory()) // no step left to let go: it plays on from its recording buffer, out of the history
+            {
+                APP_LOG_WARN("takes", "TAKE %d not copied: no memory left", static_cast<int>(i) + 1);
+                if (pad.asset.valid())
+                    audio_.release(pad.asset, engine_.sent());
+                pad = {{}, in.id};
+            }
             continue;
+        }
         copied = true;
         APP_LOG_INFO("takes", "TAKE %d copied in %.1f ms, %.1f MiB of assets", static_cast<int>(i) + 1,
                      static_cast<double>(base::os::monotonicNs() - start) / 1e6,
@@ -1094,6 +1111,122 @@ void Home::keepAudio(const engine::TakesSnapshot& s)
             audio_.release(asset, engine_.sent());
     }
     audio_.collect(s);
+}
+
+Session Home::session(const engine::TakesSnapshot& s) const
+{
+    Session out{};
+    for (std::size_t i = 0; i < out.size(); ++i)
+    {
+        const auto& in = s.takes[i];
+        const auto& pad = padAudio_[i];
+        if (in.state == engine::TakeState::Playing && ! in.clearing && pad.asset.valid() && pad.id == in.id)
+            out[i] = {pad.asset,         in.id,     in.beats,   in.cutFramesPerBeat, controls_[i],
+                      controlsBeats_[i], names_[i], sources_[i]};
+    }
+    return out;
+}
+
+// An edit is a step once it is done: a take once its audio is copied, a knob once it rests.
+void Home::keepSteps(double nowMs)
+{
+    const auto& s = engine_.takes();
+    if (static_cast<std::int32_t>(s.applied - appliedAt_) < 0 || (editMs_ >= 0 && nowMs - editMs_ < kEditRestMs))
+        return;
+    for (std::size_t i = 0; i < s.takes.size(); ++i)
+        if (const auto& in = s.takes[i];
+            in.state == engine::TakeState::Playing && ! in.clearing && in.id != padAudio_[i].id)
+            return; // its audio is not copied yet
+    if (steps_.commit(session(s), engine_.sent()))
+        APP_LOG_INFO("takes", "UNDO step %zu kept", steps_.undoSteps());
+}
+
+void Home::step(bool redo)
+{
+    if (recording())
+    {
+        notify(redo ? "NO REDO WHILE A TAKE RECORDS" : "NO UNDO WHILE A TAKE RECORDS");
+        return;
+    }
+    editMs_ = -1; // a knob still turning: its change is a step of its own, undone first
+    keepSteps(lastFrameMs_);
+    const Session from = steps_.current();
+    const Session* to = redo ? steps_.redo() : steps_.undo();
+    if (to == nullptr)
+    {
+        notify(redo ? "NOTHING TO REDO" : "NOTHING TO UNDO");
+        return;
+    }
+    apply(from, *to);
+    notify(redo ? "REDONE" : "UNDONE");
+    APP_LOG_INFO("takes", "%s, %zu steps back, %zu ahead", redo ? "REDO" : "UNDO", steps_.undoSteps(),
+                 steps_.redoSteps());
+}
+
+// Each pad that differs: emptied, its knobs set, or its take restored. The app keeps what the session gives at once,
+// and the snapshot catches up once the engine takes the commands (applying()).
+void Home::apply(const Session& from, const Session& to)
+{
+    using K = engine::TakeCommand::Kind;
+    for (std::size_t i = 0; i < to.size(); ++i)
+    {
+        const auto& want = to[i];
+        if (want == from[i])
+            continue;
+        engine::TakeCommand c;
+        c.slot = static_cast<int>(i);
+        const int countBeats = want.countBeats > 0 ? want.countBeats : want.cutBeats;
+        if (want.empty())
+            c.kind = K::Clear;
+        else if (want.asset == from[i].asset && want.id == from[i].id)
+        {
+            c.kind = K::Controls;
+            c.controls = want.controls;
+            c.countBeats = countBeats;
+            c.take = want.id;
+        }
+        else
+        {
+            c.kind = K::Restore;
+            c.restored = {want.id,       audio_.frames(want.asset), audio_.length(want.asset),
+                          want.cutBeats, want.cutFramesPerBeat,     want.controls,
+                          countBeats};
+            if (c.restored.buffer == nullptr)
+                continue;
+        }
+        if (! engine_.send(c))
+        {
+            notify("TOO MANY PRESSES AT ONCE");
+            continue;
+        }
+        appliedAt_ = applyAt_[i] = engine_.sent();
+        controls_[i] = want.controls;
+        controlsBeats_[i] = want.countBeats;
+        names_[i] = want.name;
+        sources_[i] = want.source;
+        if (c.kind == K::Controls)
+            continue;
+        auto& pad = padAudio_[i];
+        if (pad.asset.valid())
+            audio_.release(pad.asset, engine_.sent());
+        pad = {};
+        if (c.kind == K::Restore)
+        {
+            audio_.retain(want.asset);
+            pad = {want.asset, want.id};
+            seen_[i] = 0; // adopted as a take of its own, its knobs kept
+            cuts_[i] = {};
+        }
+    }
+}
+
+bool Home::freeHistory()
+{
+    if (! steps_.dropOldest(engine_.sent()))
+        return false;
+    audio_.collect(engine_.takes());
+    APP_LOG_INFO("takes", "UNDO oldest step let go for memory");
+    return true;
 }
 
 void Home::adopt(int slot, const engine::TakeInfo& take)
@@ -1257,6 +1390,7 @@ void Home::frame(double nowMs)
     for (engine::TakeEvent e; engine_.popTakeEvent(e);)
         event(e);
     readTakes(nowMs);
+    keepSteps(nowMs);
     if (! settingsSent_)
         sendSettings();
     if (! sourceSent_)

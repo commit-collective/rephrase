@@ -95,6 +95,8 @@ struct TakeInfo
     float tempoScale = 1;     // playing: 2 counted at double its tempo, 0.5 at half (TEMPO MATCH HALF/DOUBLE), else 1
     float positionShare = 0;  // playing: POSITION as a share of the whole take, later when positive
     float waitBeats = 0;      // armed: beats until it starts
+    bool clearing = false;    // playing: deleted, it fades out
+    double cutFramesPerBeat = 0; // playing: a beat in frames when it was cut, for it to be restored
     // The frames the pad's takes use: its own take's, and its new take's or its old one's as it fades out. nullptr
     // for none. The UI cuts a new take into neither, and reads a playing take's frames from `buffer`.
     const float* buffer = nullptr;

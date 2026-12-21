@@ -1017,6 +1017,8 @@ TakeInfo TakeBank::info(int slot) const noexcept
     i.beats = t.beats;
     i.frames = t.length;
     i.bpm = t.framesPerBeat > 0 ? static_cast<float>(settings_.rate * 60.0 / t.framesPerBeat) : 0.0f;
+    i.clearing = t.state == TakeState::Playing && t.clearing;
+    i.cutFramesPerBeat = t.state == TakeState::Playing ? t.cutFramesPerBeat : 0.0;
     switch (t.state)
     {
     case TakeState::Empty:

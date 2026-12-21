@@ -1,5 +1,5 @@
-// The home screen's behaviour: the player it follows on Pro DJ Link, the takes on the pads, the LINE IN meter's
-// ballistics, quitting, and the lamps. UI thread.
+// The home screen's behaviour: the player it follows on Pro DJ Link, the takes on the pads and their undo history,
+// the LINE IN meter's ballistics, and the lamps. UI thread.
 //
 //   SELECT (turn)    the player to follow: MASTER (the tempo master), then each player on the link by number
 //   LIVE SAMPLING    the mode: SAMPLING (lit) records, performing plays (app/Modes.h). SHIFT: the input monitor alone
@@ -28,7 +28,10 @@
 //                    from the top
 //   BAR 1 to 3       the layout: A one big timeline, B a lane for each deck, C big pads. So does a touch on the
 //                    A B C boxes at the right edge of the screen. The last one is remembered
-//   SHIFT + BACK     quit to the boot menu. POWER (handled by Main) is the boot menu's standby
+//   BACK             undo the last edit: a take recorded, re-recorded or deleted, or a knob's turn. It comes back at
+//                    once, in its phase on a playing pad, stopped on an empty one. Refused while a take records
+//   SHIFT + BACK     redo. The settings page quits to the boot menu. POWER (handled by Main) is the boot menu's
+//                    standby
 //
 // Pad lamps: off empty, white blinking armed, red recording, cyan in the headphones, green on air. A change waiting
 // for its line blinks fast in the colour it goes to.
@@ -37,6 +40,7 @@
 #include "app/AudioPool.h"
 #include "app/Browse.h"
 #include "app/DeleteHolds.h"
+#include "app/History.h"
 #include "app/HomeCommands.h"
 #include "app/InputPick.h"
 #include "app/Modes.h"
@@ -99,7 +103,6 @@ public:
     void lamps(surface::LampFrame& f) const;
 
     const gui::home::HomeView& view() const noexcept { return view_; }
-    bool quitRequested() const noexcept { return quit_; }
     void touch(int x, int y);
     // The settings page's changes that are taken at once
     void setInputMonitor(bool on);
@@ -142,10 +145,20 @@ public:
 private:
     BrowseCursor::Takes takesHeld() const noexcept; // the pads with a take, for the cursor
     void resetKnob(int knob);
-    float* takeFrames(int slot);                    // a free buffer for a new take, nullptr if none
-    void logMade();                                 // logs the buffer takeFrames made, if any
-    void keepAudio(const engine::TakesSnapshot& s); // a whole take's frames copied to their own asset
-    ParamContext context() const noexcept;          // what the knobs' parameters need beyond their values
+    float* takeFrames(int slot);                           // a free buffer for a new take, nullptr if none
+    void logMade();                                        // logs the buffer takeFrames made, if any
+    void keepAudio(const engine::TakesSnapshot& s);        // a whole take's frames copied to their own asset
+    Session session(const engine::TakesSnapshot& s) const; // the pads' takes as the history keeps them
+    void keepSteps(double nowMs);                          // a new step in the history once an edit is done
+    void step(bool redo);                                  // BACK and SHIFT + BACK
+    void apply(const Session& from, const Session& to);    // the pads brought from one session to another
+    bool freeHistory();                                    // the oldest step let go for memory, false when none
+    // An undo's command to the pad is not taken yet: what the snapshot shows of it is from before
+    bool applying(int slot, const engine::TakesSnapshot& s) const noexcept
+    {
+        return static_cast<std::int32_t>(s.applied - applyAt_[static_cast<std::size_t>(slot)]) < 0;
+    }
+    ParamContext context() const noexcept; // what the knobs' parameters need beyond their values
     void selectInput(int steps);
     void setInput(int number);
     void sendSource();
@@ -191,7 +204,7 @@ private:
     int nextSwitch_ = 0;
     int startGrid_ = 4, startOffsetMs_ = 0; // GRID and OFFSET as the settings start them: SHIFT + turn goes back
     AutoSelect autoSelect_;                 // input.select in MASTER
-    bool shift_ = false, quit_ = false;
+    bool shift_ = false;
     PadPage page_;                  // the pads' slots
     engine::ClockTempo clockTempo_; // the timeline's scale without the master
     DeleteHolds holds_;
@@ -241,6 +254,10 @@ private:
         std::uint32_t id = 0;    // that take's
     };
     std::array<PadAudio, engine::kTakes> padAudio_{};
+    History steps_{audio_};                               // the undo history, holding its takes' assets in audio_
+    std::array<std::uint32_t, engine::kTakes> applyAt_{}; // Engine::sent() after an undo's command to the pad
+    std::uint32_t appliedAt_ = 0;                         // the same for the last undo's last command
+    double editMs_ = -1;                                  // the knobs' last change: a turn is one step once it rests
     int madeSlot_ = -1; // the pad whose buffer takeFrames made, logged once its command is sent
     double madeMs_ = 0;
     std::array<std::uint32_t, 16> seen_{}; // the playing take the pad's knobs are for, 0 for the next one

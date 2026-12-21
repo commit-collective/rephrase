@@ -283,7 +283,7 @@ void Home::pad(int slot, double nowMs)
             notify("TOO MANY PRESSES AT ONCE");
             return;
         }
-        c.buffer = takeFrames(slot, take);
+        c.buffer = takeFrames(slot);
         if (c.buffer == nullptr)
             return;
         c.kind = C::Arm;
@@ -320,12 +320,11 @@ bool Home::record(int slot, bool retro)
         notify("TOO MANY PRESSES AT ONCE");
         return false;
     }
-    const auto& take = engine_.takes().takes[static_cast<std::size_t>(slot)];
     controls_[static_cast<std::size_t>(slot)] = {}; // a new take starts with its knobs at rest
     seen_[static_cast<std::size_t>(slot)] = 0;
     engine::TakeCommand c;
     c.slot = slot;
-    c.buffer = takeFrames(slot, take);
+    c.buffer = takeFrames(slot);
     if (c.buffer == nullptr)
         return false;
     c.kind = retro ? engine::TakeCommand::Kind::Retro : engine::TakeCommand::Kind::Arm;
@@ -339,12 +338,13 @@ bool Home::record(int slot, bool retro)
     return sent;
 }
 
-float* Home::takeFrames(int slot, const engine::TakeInfo& take)
+float* Home::takeFrames(int slot)
 {
-    const int made = frames_.made();
+    const int made = audio_.made();
     const auto start = base::os::monotonicNs();
-    float* frames = frames_.free(slot, take, 2 * static_cast<std::size_t>(engine_.takeCapacity()));
-    if (frames_.made() != made)
+    float* frames =
+        audio_.recording(engine_.takes(), 2 * static_cast<std::size_t>(engine_.takeCapacity()), engine_.sent());
+    if (audio_.made() != made)
     {
         madeSlot_ = slot;
         madeMs_ = static_cast<double>(base::os::monotonicNs() - start) / 1e6;
@@ -1051,6 +1051,49 @@ void Home::readTakes(double nowMs)
                             in.next != engine::TakeState::Empty))
             t.focus = i;
     }
+    keepAudio(s);
+}
+
+// A whole take is copied to an asset of its exact size, one take a turn, and the engine reads it from there: its
+// recording buffer is free again for the next cut. A take that does not fit plays on from its recording buffer.
+void Home::keepAudio(const engine::TakesSnapshot& s)
+{
+    bool copied = false;
+    for (std::size_t i = 0; i < s.takes.size(); ++i)
+    {
+        const auto& in = s.takes[i];
+        auto& pad = padAudio_[i];
+        if (in.state != engine::TakeState::Playing)
+        {
+            if (pad.asset.valid())
+                audio_.release(pad.asset, engine_.sent());
+            pad = {};
+            continue;
+        }
+        if (copied || in.id == pad.id || in.buffer == nullptr || in.frames == 0)
+            continue;
+        const auto start = base::os::monotonicNs();
+        const auto asset = audio_.add(in.buffer, in.frames);
+        if (! asset.valid())
+            continue;
+        copied = true;
+        APP_LOG_INFO("takes", "TAKE %d copied in %.1f ms, %.1f MiB of assets", static_cast<int>(i) + 1,
+                     static_cast<double>(base::os::monotonicNs() - start) / 1e6,
+                     static_cast<double>(audio_.assetBytes()) / (1024.0 * 1024.0));
+        engine::TakeCommand c;
+        c.kind = engine::TakeCommand::Kind::Rebind;
+        c.slot = static_cast<int>(i);
+        c.take = in.id;
+        c.buffer = audio_.frames(asset);
+        const bool sent = engine_.send(c);
+        if (sent && pad.asset.valid())
+            audio_.release(pad.asset, engine_.sent());
+        if (sent)
+            pad = {asset, in.id};
+        else
+            audio_.release(asset, engine_.sent());
+    }
+    audio_.collect(s);
 }
 
 void Home::adopt(int slot, const engine::TakeInfo& take)

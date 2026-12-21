@@ -1,6 +1,6 @@
 // Host tests of the takes (scripts/host-tests.sh): the capture ring, the boundary maths, a take's length, arming,
 // cancelling, the loop and its realignment, all on a click track made here.
-#include "app/TakeBuffers.h"
+#include "app/AudioPool.h"
 #include "engine/BeatGrid.h"
 #include "engine/CaptureRing.h"
 #include "engine/Takes.h"
@@ -1327,13 +1327,17 @@ void replacementOwnsItsFrames(int periodFrames)
 {
     Bench b;
     b.periodFrames = periodFrames;
-    app::TakeBuffers buffers;
+    app::AudioPool pool;
     constexpr std::uint32_t capacity = 44100 * 20;
     constexpr std::size_t floats = 2 * capacity;
+    std::uint32_t sent = 0;
     const auto check = [&]
     {
         const auto i = b.bank.info(0);
-        float* f = buffers.free(0, i, floats);
+        engine::TakesSnapshot s;
+        s.takes[0] = i;
+        s.applied = sent;
+        float* f = pool.recording(s, floats, sent++);
         CHECK(f == nullptr || (f != i.buffer && f != i.nextBuffer));
         if (i.buffer != nullptr)
             CHECK(! b.bank.arm(0, const_cast<float*>(i.buffer), capacity, b.at));
@@ -1354,6 +1358,7 @@ void replacementOwnsItsFrames(int periodFrames)
     b.bank.cancel(0);
     CHECK(check() == second && b.bank.arm(0, second, capacity, b.at));
     // Whole: it plays from the second buffer while the first fades out, and neither is handed out
+    const int made = pool.made();
     while (b.bank.info(0).id == played.id && b.at < 10000 + 30 * 22050)
     {
         b.period();
@@ -1362,10 +1367,40 @@ void replacementOwnsItsFrames(int periodFrames)
     const auto replaced = b.bank.info(0);
     CHECK(replaced.state == engine::TakeState::Playing && replaced.buffer == second && replaced.id != played.id);
     // A period as long as the fade can end it in the same call: the first is busy exactly while it fades out
-    CHECK(replaced.nextBuffer == first ? check() == nullptr : replaced.nextBuffer == nullptr && check() == first);
+    CHECK(replaced.nextBuffer == first ? pool.made() == made + 1 : replaced.nextBuffer == nullptr);
     // Faded out: the first is free again, for the next cut
     b.runUntil(b.at + 4096);
     CHECK(b.bank.info(0).nextBuffer == nullptr && check() == first);
+}
+
+// A whole take's own copy: held, then freed once nothing holds it and the engine has taken every command that could
+// name it and reads it no more. A stale handle finds nothing, and an asset over the budget is refused.
+void assets()
+{
+    app::AudioPool pool;
+    std::vector<float> take(2 * 1000, 0.25f);
+    const auto a = pool.add(take.data(), 1000);
+    CHECK(a.valid() && pool.length(a) == 1000 && pool.frames(a) != take.data() && pool.frames(a)[1999] == 0.25f);
+    CHECK(pool.assetBytes() == 2000 * sizeof(float));
+    engine::TakesSnapshot s;
+    s.takes[3].buffer = pool.frames(a);
+    s.applied = 5;
+    pool.retain(a);
+    pool.release(a, 5);
+    pool.collect(s);
+    CHECK(pool.frames(a) != nullptr); // still held once
+    pool.release(a, 7);
+    pool.collect(s);
+    CHECK(pool.frames(a) != nullptr); // the engine reads it
+    s.takes[3].buffer = nullptr;
+    pool.collect(s);
+    CHECK(pool.frames(a) != nullptr); // a command that could name it is not taken yet
+    s.applied = 7;
+    pool.collect(s);
+    CHECK(pool.frames(a) == nullptr && pool.assetBytes() == 0);
+    const auto b = pool.add(take.data(), 1000);
+    CHECK(b.valid() && b.index == a.index && pool.frames(a) == nullptr && pool.frames(b) != nullptr);
+    CHECK(! pool.add(take.data(), static_cast<std::uint32_t>(app::kAudioBudgetBytes / 8)).valid());
 }
 
 // Knobs turned for a take that another one replaced before they arrived: the new take ignores them.
@@ -1389,8 +1424,57 @@ void controlsForAnotherTake()
     CHECK(b.bank.setControls(0, k)); // for whichever plays
 }
 
+// A whole take moved to an exact copy of its audio, and put back: on an empty pad stopped, on a playing one at once
+// and in its phase, never on a pad that records
+void restores()
+{
+    Bench b;
+    const auto at = [](double beat) { return static_cast<std::size_t>(10000 + beat * 22050); };
+    b.runUntil(10000 + 3 * 22050);
+    CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+    b.runUntil(10000 + 9 * 22050);
+    const auto whole = b.bank.info(0);
+    CHECK(whole.state == engine::TakeState::Playing && whole.id != 0 && b.bank.length(0) == 4 * 22050);
+    const std::uint32_t length = b.bank.length(0);
+    std::vector<float> asset(b.take.begin(), b.take.begin() + 2 * static_cast<std::ptrdiff_t>(length));
+    CHECK(! b.bank.rebind(0, whole.id + 1, asset.data()));
+    CHECK(b.bank.rebind(0, whole.id, asset.data()) && b.bank.frames(0) == asset.data());
+    b.bank.toggleMain(0); // on MAIN from 12
+    b.runUntil(10000 + 13.5 * 22050);
+    CHECK(near(b.mainL[at(13)], 0.5f, 1e-3)); // after its fade in from silence
+    // Undone to a quieter take: at once, in the bar's phase, on MAIN as it was
+    std::vector<float> quiet(asset);
+    for (auto& s : quiet)
+        s *= 0.5f;
+    engine::TakeBank::Restored r;
+    r.id = 99;
+    r.buffer = quiet.data();
+    r.length = length;
+    r.cutBeats = 4;
+    r.cutFramesPerBeat = Bench::kFpb;
+    CHECK(b.bank.restore(0, r));
+    auto i = b.bank.info(0);
+    CHECK(i.id == 99 && i.onMain && i.nextBuffer == asset.data());
+    // The loud one put back on an empty pad: stopped, then launched on the next bar
+    r.id = whole.id;
+    r.buffer = asset.data();
+    CHECK(b.bank.restore(1, r));
+    i = b.bank.info(1);
+    CHECK(i.state == engine::TakeState::Playing && ! i.onMain && ! i.inPhones && i.id == whole.id);
+    b.bank.toggleMain(1);
+    b.runUntil(10000 + 20.5 * 22050);
+    CHECK(b.bank.info(0).nextBuffer == nullptr);
+    CHECK(near(b.mainL[at(14)], 0.25f, 1e-3) && near(b.mainL[at(16)], 0.5f, 0.1));
+    CHECK(near(b.mainL[at(17)], 0.75f, 1e-3) && near(b.mainL[at(20)], 1.5f, 1e-3));
+    // Never on a pad that records
+    CHECK(b.bank.arm(2, b.take.data() + 2 * 44100 * 10, 44100 * 10, b.at));
+    CHECK(! b.bank.restore(2, r));
+}
+
 int main()
 {
+    restores();
+    assets();
     transportCorners();
     copyBudget();
     sharedBudget();

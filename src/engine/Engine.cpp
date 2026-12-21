@@ -106,6 +106,12 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
     case K::Clear:
         bank_.clear(c.slot);
         break;
+    case K::Restore:
+        (void)bank_.restore(c.slot, c.restored);
+        break;
+    case K::Rebind:
+        (void)bank_.rebind(c.slot, c.take, c.buffer);
+        break;
     case K::Play:
         bank_.play();
         break;

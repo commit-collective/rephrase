@@ -34,6 +34,7 @@
 // for its line blinks fast in the colour it goes to.
 #pragma once
 
+#include "app/AudioPool.h"
 #include "app/Browse.h"
 #include "app/DeleteHolds.h"
 #include "app/HomeCommands.h"
@@ -41,7 +42,6 @@
 #include "app/Modes.h"
 #include "app/PadPage.h"
 #include "app/Params.h"
-#include "app/TakeBuffers.h"
 #include "app/TakeName.h"
 #include "app/TakeNotice.h"
 #include "app/Timeline.h"
@@ -142,9 +142,10 @@ public:
 private:
     BrowseCursor::Takes takesHeld() const noexcept; // the pads with a take, for the cursor
     void resetKnob(int knob);
-    float* takeFrames(int slot, const engine::TakeInfo& take); // a free buffer for a new take, nullptr if none
-    void logMade();                                            // logs the buffer takeFrames made, if any
-    ParamContext context() const noexcept;                     // what the knobs' parameters need beyond their values
+    float* takeFrames(int slot);                    // a free buffer for a new take, nullptr if none
+    void logMade();                                 // logs the buffer takeFrames made, if any
+    void keepAudio(const engine::TakesSnapshot& s); // a whole take's frames copied to their own asset
+    ParamContext context() const noexcept;          // what the knobs' parameters need beyond their values
     void selectInput(int steps);
     void setInput(int number);
     void sendSource();
@@ -233,8 +234,14 @@ private:
         bool once = false;
     };
     Sent sentInput_, sentMaster_;
-    TakeBuffers frames_; // the takes' frames
-    int madeSlot_ = -1;  // the pad whose buffer takeFrames made, logged once its command is sent
+    AudioPool audio_; // the takes' frames
+    struct PadAudio
+    {
+        AudioPool::Handle asset; // the pad's take's own copy of its frames
+        std::uint32_t id = 0;    // that take's
+    };
+    std::array<PadAudio, engine::kTakes> padAudio_{};
+    int madeSlot_ = -1; // the pad whose buffer takeFrames made, logged once its command is sent
     double madeMs_ = 0;
     std::array<std::uint32_t, 16> seen_{}; // the playing take the pad's knobs are for, 0 for the next one
     bool phonesPage_ = false;              // MUTE: the pads put takes in and out of the headphones

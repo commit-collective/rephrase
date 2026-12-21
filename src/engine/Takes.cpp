@@ -466,22 +466,28 @@ void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept
             s = s * w + t.buffer[2 * (static_cast<std::size_t>(t.length) + static_cast<std::size_t>(i)) + c] * (1 - w);
         }
     }
-    t.state = TakeState::Playing;
-    // It plays on from its top at its own pace so far: the master's tempo takes over from here
+    // It plays on from its top at its own pace so far, in the headphones: the master's tempo takes over from here
     t.clockFrame = static_cast<std::int64_t>(now_) + settings_.roundTripFrames;
     t.clock = t.oldClock = static_cast<double>(t.clockFrame - t.startFrame);
+    startPlaying(t, slot);
+    t.inPhones = true;
+    push(TakeEvent::Kind::Finished, slot, t.beats);
+}
+
+void TakeBank::startPlaying(Take& t, int slot) noexcept
+{
+    t.state = TakeState::Playing;
     t.pull = 0;
     t.phones = t.main = 0;
     t.toMain = t.clearing = false;
     if (current(t, slot))
         scheduler_.cancelStop(slot);
-    t.inPhones = true;
     t.jumpLeft = 0;
     t.moveSeen = false;
-    // It plays on from its end at once, in the headphones: a loop from where it ended. With a master, on the master's
-    // beat nearest to where it is, and the master's bars keep it that many of its beats from one. A deck at another
-    // tempo or out of the master's phase ended between two of the master's beats: the take moves there now, at its
-    // seam, and not a bar later by up to half a bar.
+    // It plays on at once, a loop from where its clock is. With a master, on the master's beat nearest to where it is,
+    // and the master's bars keep it that many of its beats from one. A deck at another tempo or out of the master's
+    // phase ended between two of the master's beats: the take moves there now, at its seam, and not a bar later by up
+    // to half a bar.
     if (current(t, slot))
         scheduler_.cancelLaunch(slot);
     t.launched = true;
@@ -503,7 +509,81 @@ void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept
         else
             t.pull = delta;
     }
-    push(TakeEvent::Kind::Finished, slot, t.beats);
+}
+
+bool TakeBank::restore(int slot, const Restored& r) noexcept
+{
+    auto& old = takes_[index(slot)];
+    auto& fading = next_[index(slot)];
+    const auto recording = [](const Take& t) { return t.state == TakeState::Armed || t.state == TakeState::Recording; };
+    if (r.buffer == nullptr || r.length == 0 || r.cutBeats <= 0 || r.cutFramesPerBeat <= 0 || recording(old) ||
+        recording(fading))
+        return false;
+    const bool inPhase = old.state == TakeState::Playing && ! old.clearing && old.framesPerBeat > 0;
+    // The take there fades out, as a replaced one does. One still fading from before is cut short.
+    if (old.state == TakeState::Playing)
+    {
+        fading = old;
+        fading.clearing = true;
+    }
+    auto& t = old;
+    t = {};
+    t.id = r.id;
+    lastId_ = std::max(lastId_, r.id);
+    t.buffer = r.buffer;
+    t.capacity = t.length = r.length;
+    t.beats = t.cutBeats = r.cutBeats;
+    t.framesPerBeat = t.cutFramesPerBeat = r.cutFramesPerBeat;
+    t.given = r.controls;
+    t.givenBeats = r.countBeats > 0 ? r.countBeats : r.cutBeats;
+    fitControls(t, rescaleControls(t.given, t.givenBeats, t.beats));
+    if (inPhase) // where the one it replaces is, in beats, on MAIN and in the headphones as it was
+    {
+        t.state = TakeState::Playing;
+        t.launched = fading.launched;
+        t.toMain = fading.toMain;
+        t.inPhones = fading.inPhones;
+        chooseTempo(t);
+        t.rate = t.oldRate = targetRate(t);
+        const double scale = t.framesPerBeat / fading.framesPerBeat;
+        t.clockFrame = fading.clockFrame;
+        t.clock = t.oldClock = fading.clock * scale;
+        t.pull = fading.pull * scale;
+        t.shiftBeats = static_cast<int>(mod(fading.shiftBeats, std::min(t.beats, 4)));
+    }
+    else // stopped, its beats on the master's
+    {
+        t.clockFrame = static_cast<std::int64_t>(now_) + settings_.roundTripFrames;
+        startPlaying(t, slot);
+    }
+    t.loop = t.oldLoop = roundOf(t);
+    t.startAt = t.oldStartAt = startOf(t);
+    t.position = t.oldPosition = t.controls.position;
+    t.level = levelGain(t.controls.level10);
+    t.rebase = true;
+    return true;
+}
+
+bool TakeBank::rebind(int slot, std::uint32_t id, float* buffer) noexcept
+{
+    auto& t = takes_[index(slot)];
+    if (buffer == nullptr || t.state != TakeState::Playing || t.clearing || t.id != id)
+        return false;
+    t.buffer = buffer;
+    t.capacity = t.length;
+    return true;
+}
+
+double TakeBank::roundOf(const Take& t) noexcept
+{
+    return t.controls.lengthQuarters <= 0
+               ? t.beats * t.framesPerBeat
+               : std::min(std::max(t.controls.lengthQuarters * t.framesPerBeat / 4, 1.0), t.beats * t.framesPerBeat);
+}
+
+std::uint32_t TakeBank::startOf(const Take& t) noexcept
+{
+    return static_cast<std::uint32_t>(std::llround(t.controls.start16 * t.framesPerBeat / 16)) % std::max(t.length, 1u);
 }
 
 void TakeBank::beginJump(Take& t) noexcept
@@ -614,13 +694,8 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     }
     // START and LENGTH: a change moves where the take reads with a crossfade, its phase on the bars kept
     {
-        const double loop =
-            t.controls.lengthQuarters <= 0
-                ? t.beats * t.framesPerBeat
-                : std::min(std::max(t.controls.lengthQuarters * t.framesPerBeat / 4, 1.0), t.beats * t.framesPerBeat);
-        const std::uint32_t startAt =
-            static_cast<std::uint32_t>(std::llround(t.controls.start16 * t.framesPerBeat / 16)) %
-            std::max(t.length, 1u);
+        const double loop = roundOf(t);
+        const std::uint32_t startAt = startOf(t);
         const double position = t.controls.position; // POSITION: the audio moves, the loop stays
         if ((loop != t.loop || startAt != t.startAt || position != t.position) && t.jumpLeft == 0)
         {

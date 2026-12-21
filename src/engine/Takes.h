@@ -180,6 +180,22 @@ public:
     void toggleMain(int slot) noexcept;
     void togglePhones(int slot) noexcept; // in or out of the headphones, at once, in its phase
     void clear(int slot) noexcept;        // any take: gone, a playing one after a fade
+    // A whole take put back on a pad, as undo or a loaded session brings it. On an empty pad it comes back stopped. On
+    // a playing one it takes the playing take's place at once, in its phase, while that one fades out. Refused while
+    // the pad records.
+    struct Restored
+    {
+        std::uint32_t id = 0; // the take's own, kept from when it was cut
+        float* buffer = nullptr;
+        std::uint32_t length = 0; // frames in one round, all of `buffer`
+        int cutBeats = 0;
+        double cutFramesPerBeat = 0;
+        TakeControls controls;
+        int countBeats = 0; // the beats the knobs were set in, 0 for its cut beats
+    };
+    bool restore(int slot, const Restored& r) noexcept;
+    // The take `id` reads its audio from `buffer` from now on: the same frames, moved. Refused for any other take.
+    bool rebind(int slot, std::uint32_t id, float* buffer) noexcept;
     // The knobs of performing mode, kept with the take until it is cut again (engine/TakeVoice.h). START and LENGTH
     // move with a short crossfade, the others are smoothed.
     // `countBeats`: the take's beats the UI counted them in. Counted anew since (TEMPO MATCH), they are moved to the
@@ -273,6 +289,9 @@ private:
     void begin(Take& t, int slot, const Beat& start, std::int64_t startFrame, int beats) noexcept;
     void startTake(Take& t, int slot, const Beat& b, const CaptureRing& ring) noexcept;
     void copy(Take& t, int slot, const CaptureRing& ring) noexcept;
+    void startPlaying(Take& t, int slot) noexcept;        // whole, `clock` set: plays on at the master's tempo and bars
+    static double roundOf(const Take& t) noexcept;        // a round's frames as it plays, LENGTH's
+    static std::uint32_t startOf(const Take& t) noexcept; // where a round starts in its frames, START's
     void render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
                 float* phonesR) noexcept;
     double searchFrom(const Take& t) const noexcept;

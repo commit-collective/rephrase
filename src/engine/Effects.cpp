@@ -7,6 +7,8 @@
 
 namespace engine
 {
+using namespace shape;
+
 namespace
 {
 // Times in beats: what the screen shows and what they are
@@ -126,21 +128,10 @@ constexpr std::uint32_t kSeam = 96;   // a repeat's crossfades
 constexpr std::uint32_t kWarm = 1024; // a chorus or a flanger is heard once its delay holds sound, 23 ms on
 constexpr int kEchoFade = 1024;       // from one echo time to another
 
-float dbGain(float db) noexcept
-{
-    return std::pow(10.0f, db / 20.0f);
-}
 // The share a one-pole filter moves by each frame
 float poleOf(float hz, float rate) noexcept
 {
     return 1.0f - std::exp(-2.0f * std::numbers::pi_v<float> * hz / rate);
-}
-// Straight when quiet, never past 1
-float soft(float x) noexcept
-{
-    x = std::clamp(x, -3.0f, 3.0f);
-    const float s = x * x;
-    return x * (27.0f + s) / (27.0f + 9.0f * s);
 }
 // The frames of `beats`, halved until the line holds them: a very slow tempo repeats faster, still on the beat
 float framesOf(double beats, const FxClock& clock, std::uint32_t most) noexcept
@@ -157,10 +148,6 @@ float advanced(float& phase, double step) noexcept
     phase -= std::floor(phase);
     return phase;
 }
-float wave(float phase) noexcept
-{
-    return std::sin(2.0f * std::numbers::pi_v<float> * phase);
-}
 float peakOf(const float* l, const float* r, int frames) noexcept
 {
     float p = 0;
@@ -168,12 +155,12 @@ float peakOf(const float* l, const float* r, int frames) noexcept
         p = std::max(p, std::max(std::fabs(l[i]), std::fabs(r[i])));
     return p;
 }
-// Half way, both what came in and the effect are whole. Below it the effect goes, above it what came in.
+// What came in and the effect, by the amount
 void sendMix(FxGlide& dry, FxGlide& wet, const FxBlock& b) noexcept
 {
     const float a = b.share(kFxAmount);
-    dry.to(b.on ? std::min(1.0f, 2.0f - 2.0f * a) : 1.0f, b.frames);
-    wet.to(std::min(1.0f, 2.0f * a), b.frames);
+    dry.to(b.on ? sendDry(a) : 1.0f, b.frames);
+    wet.to(sendWet(a), b.frames);
 }
 } // namespace
 
@@ -181,6 +168,30 @@ const FxDef& fxDef(FxType type) noexcept
 {
     const auto i = static_cast<std::size_t>(type);
     return kDefs[i < kDefs.size() ? i : 0];
+}
+
+double fxBeats(const FxSlot& s) noexcept
+{
+    const auto k = static_cast<std::size_t>(s.value[0]);
+    switch (s.type)
+    {
+    case FxType::Echo:
+        return kDelayBeats[k];
+    case FxType::Repeat:
+        return kRepeatBeats[k];
+    case FxType::Ducker:
+        return kDuckBeats[k];
+    case FxType::Flanger:
+    case FxType::Phaser:
+        return kSweepBeats[k];
+    default:
+        return 0;
+    }
+}
+
+float fxRatio(const FxSlot& s) noexcept
+{
+    return s.type == FxType::Compressor ? kRatios[s.value[1]] : 1.0f;
 }
 
 FxSlot freshFx(FxType type) noexcept
@@ -217,7 +228,7 @@ namespace fx
 {
 void Echo::run(const FxBlock& b) noexcept
 {
-    const float target = framesOf(kDelayBeats[b.pick(0)], b.clock, kFxLineFrames - 2);
+    const float target = framesOf(fxBeats(b.slot), b.clock, kFxLineFrames - 2);
     if (ago_ == 0)
         ago_ = target;
     // Another time fades in. The tempo's small moves are followed, as tape would.
@@ -232,7 +243,7 @@ void Echo::run(const FxBlock& b) noexcept
         step = 0.05f * (target - ago_) / static_cast<float>(b.frames);
     send_.to(b.on ? 1.0f : 0.0f, b.frames);
     sendMix(dry_, wet_, b);
-    back_.to(0.98f * b.share(1), b.frames);
+    back_.to(echoBack(b.share(1)), b.frames);
     tone_.set(b.knob(2), b.rate, b.frames);
     cross_.to(b.share(3), b.frames);
     for (int i = 0; i < b.frames; ++i)
@@ -274,7 +285,7 @@ void Reverb::run(const FxBlock& b) noexcept
     tone_.set(b.knob(1), b.rate, b.frames);
     pre_.to(1.0f + b.knob(2) * b.rate / 1000.0f, b.frames);
     width_.to(b.share(3), b.frames);
-    const float seconds = 0.3f * std::pow(40.0f, b.share(0)); // to fall 60 dB
+    const float seconds = reverbSeconds(b.share(0));
     std::array<float, kLines> back{};
     for (std::size_t k = 0; k < kLines; ++k)
         back[k] = std::pow(10.0f, -3.0f * static_cast<float>(longs[k]) / (seconds * b.rate)) * 0.35355339f;
@@ -347,7 +358,7 @@ void Repeat::loop(const FxLine& line, std::uint32_t size, float& l, float& r) co
 void Repeat::run(const FxBlock& b) noexcept
 {
     const auto size =
-        static_cast<std::uint32_t>(std::lround(framesOf(kRepeatBeats[b.pick(0)], b.clock, kFxLineFrames - kSeam)));
+        static_cast<std::uint32_t>(std::lround(framesOf(fxBeats(b.slot), b.clock, kFxLineFrames - kSeam)));
     const bool enough = b.line.written() >= size + kSeam;
     release_ = b.on ? 0 : release_ + b.frames;
     if (looping_ && static_cast<float>(release_) > kFadeFrames + kBlock)
@@ -397,18 +408,11 @@ void Repeat::run(const FxBlock& b) noexcept
 // Pushed down on the beat, then let back up over its release
 void Ducker::run(const FxBlock& b) noexcept
 {
-    const double cycle = kDuckBeats[b.pick(0)];
+    const double cycle = fxBeats(b.slot);
     const double beat = b.clock.beat + b.frames * b.clock.perFrame;
     const double part = beat / cycle - std::floor(beat / cycle);
     const auto length = static_cast<float>(cycle / std::max(b.clock.perFrame, 1e-9)); // frames
-    const float at = static_cast<float>(part) * length;
-    const float attack = std::min(b.knob(1) * b.rate / 1000.0f, 0.5f * length);
-    const float release = std::min(b.share(2) * length, length - attack);
-    float down = 0;
-    if (at < attack)
-        down = at / attack;
-    else if (at < attack + release)
-        down = std::pow(1.0f - (at - attack) / release, std::exp2(b.knob(3) / 25.0f));
+    const float down = duck(static_cast<float>(part), length, b.knob(1) * b.rate / 1000.0f, b.share(2), b.knob(3));
     const float target = 1.0f - b.share(kFxAmount) * down;
     const float step = (target - gain_) / static_cast<float>(b.frames);
     for (int i = 0; i < b.frames; ++i)
@@ -422,11 +426,11 @@ void Ducker::run(const FxBlock& b) noexcept
 
 void Chorus::run(const FxBlock& b) noexcept
 {
-    const float hz = 0.05f * std::pow(100.0f, b.share(0));
+    const float hz = chorusHz(b.share(0));
     const float p = advanced(phase_, static_cast<double>(hz * static_cast<float>(b.frames) / b.rate));
-    const float ms = b.rate / 1000.0f, reach = 7.0f * b.share(1);
-    left_.to(ms * (12.0f + reach * wave(p)), b.frames, 1.0f);
-    right_.to(ms * (12.0f + reach * wave(p + 0.5f * b.share(2))), b.frames, 1.0f);
+    const float ms = b.rate / 1000.0f, depth = b.share(1);
+    left_.to(ms * chorusMs(depth, wave(p)), b.frames, 1.0f);
+    right_.to(ms * chorusMs(depth, wave(p + 0.5f * b.share(2))), b.frames, 1.0f);
     for (int i = 0; i < b.frames; ++i)
     {
         float l, r, other;
@@ -440,8 +444,8 @@ void Chorus::run(const FxBlock& b) noexcept
 
 void Flanger::run(const FxBlock& b) noexcept
 {
-    const float p = advanced(phase_, b.frames * b.clock.perFrame / kSweepBeats[b.pick(0)]);
-    const float ms = 0.3f + 8.0f * b.share(3) * b.share(3) + 2.5f * b.share(1) * (1.0f + wave(p));
+    const float p = advanced(phase_, b.frames * b.clock.perFrame / fxBeats(b.slot));
+    const float ms = flangerMs(b.share(3), b.share(1), wave(p));
     ago_.to(std::max(1.0f, ms * b.rate / 1000.0f), b.frames, 1.0f);
     back_.to(b.share(2), b.frames);
     for (int i = 0; i < b.frames; ++i)
@@ -457,8 +461,8 @@ void Flanger::run(const FxBlock& b) noexcept
 
 void Phaser::run(const FxBlock& b) noexcept
 {
-    const float p = advanced(phase_, b.frames * b.clock.perFrame / kSweepBeats[b.pick(0)]);
-    const float hz = 200.0f * std::pow(20.0f, b.share(3)) * std::exp2(2.0f * b.share(1) * wave(p));
+    const float p = advanced(phase_, b.frames * b.clock.perFrame / fxBeats(b.slot));
+    const float hz = phaserHz(b.share(3), b.share(1), wave(p));
     const float t = std::tan(std::numbers::pi_v<float> * std::min(hz / b.rate, 0.45f));
     turn_.to((t - 1.0f) / (t + 1.0f), b.frames, 1.0f);
     back_.to(b.share(2), b.frames);
@@ -498,20 +502,15 @@ void Drive::run(const FxBlock& b) noexcept
 
 void LoFi::run(const FxBlock& b) noexcept
 {
-    const auto steps = static_cast<float>(1 << (b.pick(0) - 1));
-    const auto coarse = [steps](float x)
-    {
-        return static_cast<float>(static_cast<int>(std::clamp(x, -4.0f, 4.0f) * steps + (x < 0 ? -0.5f : 0.5f))) /
-               steps;
-    };
+    const float steps = bitSteps(b.pick(0));
     tone_.set(b.knob(2), b.rate, b.frames);
     for (int i = 0; i < b.frames; ++i)
     {
         if (--held_ <= 0)
         {
             held_ = b.pick(1);
-            l_ = coarse(b.l[i]);
-            r_ = coarse(b.r[i]);
+            l_ = coarse(b.l[i], steps);
+            r_ = coarse(b.r[i], steps);
         }
         b.l[i] = l_;
         b.r[i] = r_;
@@ -519,41 +518,13 @@ void LoFi::run(const FxBlock& b) noexcept
     }
 }
 
-// The usual second-order shelves and bell (R. Bristow-Johnson's audio EQ cookbook)
-void Eq::shape(Band& band, int kind, float hz, float rate) const noexcept
+void Eq::Band::shape(int kind, float hz, float rate) noexcept
 {
-    const float db = band.db.now();
-    if (band.setHz == hz && band.setDb == db)
+    if (setHz == hz && setDb == db.now())
         return;
-    band.setHz = hz;
-    band.setDb = db;
-    const float a = std::pow(10.0f, db / 40.0f), w = 2.0f * std::numbers::pi_v<float> * hz / rate;
-    const float c = std::cos(w), alpha = std::sin(w) / (2.0f * 0.7071f);
-    float b0, b1, b2, a0, a1, a2;
-    if (kind == 0)
-    {
-        b0 = 1 + alpha * a;
-        b1 = a1 = -2 * c;
-        b2 = 1 - alpha * a;
-        a0 = 1 + alpha / a;
-        a2 = 1 - alpha / a;
-    }
-    else
-    {
-        const auto s = static_cast<float>(kind);
-        const float k = 2.0f * std::sqrt(a) * alpha;
-        b0 = a * ((a + 1) + s * (a - 1) * c + k);
-        b1 = -s * 2 * a * ((a - 1) + s * (a + 1) * c);
-        b2 = a * ((a + 1) + s * (a - 1) * c - k);
-        a0 = (a + 1) - s * (a - 1) * c + k;
-        a1 = s * 2 * ((a - 1) - s * (a + 1) * c);
-        a2 = (a + 1) - s * (a - 1) * c - k;
-    }
-    band.b0 = b0 / a0;
-    band.b1 = b1 / a0;
-    band.b2 = b2 / a0;
-    band.a1 = a1 / a0;
-    band.a2 = a2 / a0;
+    setHz = hz;
+    setDb = db.now();
+    filter = eqBand(kind, hz, setDb, rate);
 }
 
 void Eq::Band::run(float* x, int side, int frames) noexcept
@@ -561,9 +532,9 @@ void Eq::Band::run(float* x, int side, int frames) noexcept
     float z1 = s1[static_cast<std::size_t>(side)], z2 = s2[static_cast<std::size_t>(side)];
     for (int i = 0; i < frames; ++i)
     {
-        const float in = x[i], out = b0 * in + z1;
-        z1 = b1 * in - a1 * out + z2;
-        z2 = b2 * in - a2 * out;
+        const float in = x[i], out = filter.b0 * in + z1;
+        z1 = filter.b1 * in - filter.a1 * out + z2;
+        z2 = filter.b2 * in - filter.a2 * out;
         x[i] = out;
     }
     s1[static_cast<std::size_t>(side)] = z1;
@@ -579,7 +550,7 @@ void Eq::run(const FxBlock& b) noexcept
         auto& band = bands_[k];
         band.db.to(b.knob(static_cast<int>(k)), b.frames);
         band.db.skip(b.frames);
-        shape(band, static_cast<int>(k) - 1, k == 0 ? 220.0f : k == 1 ? hz_.now() : 3500.0f, b.rate);
+        band.shape(static_cast<int>(k) - 1, k == 0 ? kEqLowHz : k == 1 ? hz_.now() : kEqHighHz, b.rate);
         band.run(b.l, 0, b.frames);
         band.run(b.r, 1, b.frames);
     }
@@ -591,9 +562,7 @@ void Compressor::run(const FxBlock& b) noexcept
     const float peak = peakOf(b.l, b.r, b.frames);
     const float ms = b.knob(peak > level_ ? 2 : 3);
     level_ += (peak - level_) * (1.0f - std::exp(-frames * 1000.0f / (ms * b.rate)));
-    const float threshold = b.knob(0), slope = 1.0f - 1.0f / kRatios[b.pick(1)];
-    const float over = 20.0f * std::log10(std::max(level_, 1e-6f)) - threshold;
-    const float target = dbGain(-slope * std::max(over, 0.0f) - 0.5f * slope * threshold); // half of it made up for
+    const float target = dbGain(compressorDb(20.0f * std::log10(std::max(level_, 1e-6f)), b.knob(0), fxRatio(b.slot)));
     if (! begun_)
         gain_ = target;
     begun_ = true;

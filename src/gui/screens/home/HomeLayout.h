@@ -93,6 +93,18 @@ inline Box fxTileBox(int tile) noexcept
     const float y = kTimelineBox.y + kFxCaptionH + static_cast<float>(tile) * (kFxTileH + kFxTileGap);
     return {kTimelineBox.x, tile == kFxMainTile ? y + kFxCaptionH : y, kTimelineBox.w, kFxTileH};
 }
+// Every effect's picture and amount stand at the same place in its tile, at the right
+inline constexpr float kFxPad = 10, kFxAmountW = 6;
+inline Box fxAmountBox(int tile) noexcept
+{
+    const Box b = fxTileBox(tile);
+    return {b.x + b.w - kFxPad - kFxAmountW, b.y + 6, kFxAmountW, b.h - 12};
+}
+inline Box fxPictureBox(int tile) noexcept
+{
+    const Box a = fxAmountBox(tile);
+    return {a.x - 6 - kFxPicturePx, a.y, kFxPicturePx, a.h};
+}
 inline int fxTileAt(int x, int y) noexcept
 {
     for (int i = 0; i < kFxTiles; ++i)

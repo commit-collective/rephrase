@@ -59,9 +59,8 @@ void panel()
     const auto fader = app::homeCommand(ev(Control::TempoFader, K::Value, 700), s);
     CHECK(fader.kind == H::TempoFader && fader.value == 700);
     CHECK(app::homeCommand(ev(Control::FxOn, K::Press), s).kind == H::FxOn);
-    CHECK(app::homeCommand(ev(Control::FxOn, K::Release), s).kind == H::None); // it stays on
-    const auto pick = app::homeCommand(ev(Control::FxSelect, K::Press), s);
-    CHECK(pick.kind == H::FxPick && pick.value == 1);
+    CHECK(app::homeCommand(ev(Control::FxOn, K::Release), s).kind == H::None);   // it stays on
+    CHECK(app::homeCommand(ev(Control::FxSelect, K::Press), s).kind == H::None); // the FX page's, app/Navigator.cpp
     const auto amount = app::homeCommand(ev(Control::FxLevel, K::Value, 512), s);
     CHECK(amount.kind == H::FxLevel && amount.value == 512);
     CHECK(app::homeCommand(ev(Control::TempoRange, K::Press), s).kind == H::TempoRange);
@@ -72,6 +71,7 @@ void panel()
     CHECK(app::homeCommand(ev(Control::Strip, K::Value, 90), s).kind == H::None);
     s.shift = true;
     CHECK(app::homeCommand(ev(Control::Back, K::Press), s).kind == H::Quit);
+    CHECK(app::homeCommand(ev(Control::FxSelect, K::Press), s).kind == H::FxPick);
     const auto hold = app::homeCommand(ev(hal::step(16), K::Press), s); // SHIFT: stores over it or deletes it
     CHECK(hold.kind == H::StepHold && hold.value == 15);
     const auto nudge = app::homeCommand(ev(Control::ExtNudgeDown, K::Press), s); // SHIFT: the own clock's

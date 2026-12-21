@@ -9,6 +9,8 @@
 // Plain real-time code: no allocation, no locks (tests/effects_test.cpp).
 #pragma once
 
+#include "engine/FxShapes.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -64,6 +66,10 @@ struct FxSlot
 using FxSlots = std::array<FxSlot, kChainSlots>;
 FxSlot freshFx(FxType type) noexcept;      // with its knobs at rest
 FxSlot fittedFx(const FxSlot& s) noexcept; // kept to its knobs' ranges
+// What the names on a fitted effect's knobs stand for: the beats of its TIME, SIZE or RATE, 0 when it has none, and a
+// compressor's ratio
+double fxBeats(const FxSlot& s) noexcept;
+float fxRatio(const FxSlot& s) noexcept;
 
 // The master's beats: the place in its bar of a period's first frame, in beats from the bar, and the beats in a frame
 struct FxClock
@@ -287,13 +293,13 @@ public:
 private:
     struct Band
     {
-        float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+        shape::Biquad filter;
         std::array<float, 2> s1{}, s2{};
         FxGlide db;
         float setDb = 0, setHz = 0;
+        void shape(int kind, float hz, float rate) noexcept; // as shape::eqBand
         void run(float* x, int side, int frames) noexcept;
     };
-    void shape(Band& band, int kind, float hz, float rate) const noexcept; // kind -1 low shelf, 0 peak, 1 high shelf
     std::array<Band, 3> bands_{};
     FxGlide hz_;
 };

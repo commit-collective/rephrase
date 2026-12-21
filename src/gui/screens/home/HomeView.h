@@ -303,12 +303,28 @@ struct EncoderView
     bool held = false;     // it cannot move while a take records: drawn darker
 };
 
+// What an effect does, as the FX page draws it: a column a pixel, each from `lo` to `hi`, 0 the bottom of the box and 1
+// its top. The front is what the effect makes, and the back what it is made from.
+struct FxSpan
+{
+    float lo = 0, hi = 0; // the same: nothing there
+    bool operator==(const FxSpan&) const = default;
+};
+inline constexpr int kFxPicturePx = 128;
+struct FxPicture
+{
+    std::array<FxSpan, kFxPicturePx> back{}, front{};
+    float base = -1; // the height of a thin line across, below 0 for none
+    int parts = 1;   // the beats it shows, a thin line between them
+};
 // An effect on the FX page
 struct FxTile
 {
     std::string name, knobs; // its own knobs' values in a line
     float amount = 0;        // 0 to 1
     bool empty = true;       // no effect there
+    FxPicture picture;
+    float marker = -1; // where it is now, a share of the picture's width, below 0 for none
 };
 inline constexpr int kFxMainTile = 3, kFxTiles = kFxMainTile + 1; // a take's three effects, then MAIN's
 

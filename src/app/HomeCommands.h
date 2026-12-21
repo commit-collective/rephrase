@@ -45,7 +45,7 @@ struct HomeCommand
         Sync,       // SYNC
         Nudge,      // SHIFT + NUDGE: value 1 (+) or -1 (-) while held, 0 once let go
         FxOn,       // FX ON
-        FxPick,     // the FX button: value 1, or -1 with SHIFT
+        FxPick,     // SHIFT + FX: MAIN's next effect
         FxLevel,    // FX LEVEL: value, 0 to 1023
     };
     Kind kind = Kind::None;
@@ -88,8 +88,8 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandStat
         return {H::Sync};
     if (e.control == C::FxOn && press)
         return {H::FxOn};
-    if (e.control == C::FxSelect && press)
-        return {H::FxPick, s.shift ? -1 : 1};
+    if (e.control == C::FxSelect && press && s.shift)
+        return {H::FxPick};
     if (e.control == C::FxLevel && e.kind == K::Value)
         return {H::FxLevel, static_cast<int>(e.value)};
     if (e.control == C::Selector && e.kind == K::Turn)

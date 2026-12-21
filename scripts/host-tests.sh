@@ -45,6 +45,7 @@ ${CXX:-c++} $flags tests/effects_test.cpp src/engine/Effects.cpp -o "$out/effect
 ${CXX:-c++} $flags tests/take_voice_test.cpp -o "$out/take_voice_test"
 ${CXX:-c++} $flags tests/params_test.cpp -o "$out/params_test"
 ${CXX:-c++} $flags tests/fx_knobs_test.cpp src/engine/Effects.cpp -o "$out/fx_knobs_test"
+${CXX:-c++} $flags tests/fx_pictures_test.cpp src/app/FxPictures.cpp src/engine/Effects.cpp -o "$out/fx_pictures_test"
 ${CXX:-c++} $flags -DAPP_NAME="\"rephrase\"" tests/settings_list_test.cpp src/app/Settings.cpp src/app/SettingsList.cpp src/app/TakeName.cpp \
     src/base/os/linux/File.cpp -o "$out/settings_list_test"
 "$out/take_name_test"
@@ -75,5 +76,6 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/take_voice_test"
 "$out/params_test"
 "$out/fx_knobs_test"
+"$out/fx_pictures_test"
 "$out/settings_list_test"
 "$out/file_writer_test"

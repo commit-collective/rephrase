@@ -8,9 +8,10 @@ Takes have their own effects, and MAIN has one more on the panel's FX controls.
 
 ### Effects
 
-- SCALE opens the FX page, where each take gets up to three effects in a row, with their settings on the knobs.
+- FX opens the FX page, where each take gets up to three effects in a row, with their settings on the knobs.
 - The effects are ECHO, REVERB, DUCKER, CHORUS, FLANGER, PHASER, DRIVE, LO-FI, EQ and COMP.
-- FX ON turns on an effect over all of MAIN, FX picks ECHO, REVERB, REPEAT or DUCKER, and FX LEVEL sets how much.
+- Each effect has a picture on the page that shows what its knobs do.
+- FX ON turns on an effect over all of MAIN, SHIFT + FX picks ECHO, REVERB, REPEAT or DUCKER, and FX LEVEL sets how much.
 - Echo times, repeats, the ducker, the flanger and the phaser follow the tempo.
 - Sessions and snapshots keep the takes' effects, and NUDGE − undoes a change to them.
 

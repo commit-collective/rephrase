@@ -306,7 +306,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::FxPick:
     {
         MainFx to = mainFx_;
-        to.choose(c.value, true);
+        to.choose(1, true);
         changeMainFx(to);
         notify(std::string("MAIN EFFECT: ") + engine::fxDef(mainFx_.chosen().type).name);
         break;
@@ -556,16 +556,30 @@ void Home::sendMainFx()
     mainFxSent_ = engine_.send(c); // the queue holds 64: full only if the audio stopped. frame() sends it again
 }
 
+// Where the beat the effects follow is now
+FxNow Home::fxNow(double nowMs) const
+{
+    FxNow now;
+    now.seconds = lastFrameMs_ < 0 ? 0 : (nowMs - lastFrameMs_) / 1000.0;
+    if (const auto& m = masterBeats_; m.valid && m.bpm > 0)
+    {
+        now.beatsPerSecond = m.bpm / 60.0;
+        now.beat = std::fmod(m.barBeat - 1 + std::max(0.0, nowMs - m.beatMs) / 1000.0 * now.beatsPerSecond, 4.0);
+    }
+    return now;
+}
+
 // The FX page's tiles, and the knobs of the one chosen
-void Home::fillFx()
+void Home::fillFx(double nowMs)
 {
     const auto& t = view_.takes;
     const bool take =
         t.selected >= 0 && t.cells[static_cast<std::size_t>(t.selected)].state != gui::home::TakeCell::State::Empty;
     const engine::FxSlots fx = take ? shownControls(t.selected).fx : engine::FxSlots{};
+    const FxNow now = fxNow(nowMs);
     for (std::size_t i = 0; i < fx.size(); ++i)
-        view_.fx[i] = fxTile(fx[i]);
-    view_.fx[gui::home::kFxMainTile] = fxTile(mainFx_.chosen());
+        fxPictures_.show(view_.fx[i], i, fx[i], now);
+    fxPictures_.show(view_.fx[gui::home::kFxMainTile], gui::home::kFxMainTile, mainFx_.chosen(), now);
     view_.fxTile = fxTile_;
     const bool main = fxTile_ == gui::home::kFxMainTile;
     if (! main && ! take)
@@ -635,13 +649,13 @@ ParamContext Home::context() const noexcept
 
 // The encoder strip: what each knob does on the page and its value. SAMPLING sets the takes to come, performing
 // shows the selected take.
-void Home::fillEncoders()
+void Home::fillEncoders(double nowMs)
 {
     const auto& t = view_.takes;
     auto& e = view_.encoders;
     e = {};
     if (fxPage())
-        return fillFx();
+        return fillFx(nowMs);
     const ParamContext ctx = context();
     if (! view_.sampling || slicePage())
     {
@@ -1937,7 +1951,7 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::TempoReset] = {ownClock_.leads() && ownClock_.atReset() ? M::On : M::Off, lc::white};
     f[hal::Control::LiveSampling] = {view_.sampling ? M::On : M::Off, lc::white};
     f[hal::Control::PadModeMute] = {phonesPage() ? M::On : M::Off, lc::white};
-    f[hal::Control::PadModeScale] = {fxPage() ? M::On : M::Off, lc::white};
+    f[hal::Control::FxSelect] = {fxPage() ? M::On : M::Off, lc::white};
     f[hal::Control::FxOn] = {mainFxOn_ ? M::BlinkSlow : M::Off, lc::white};
     f[hal::Control::PadModeSlice] = {slicePage() ? M::On : M::Off, lc::white};
     // The strip: the PHONES blend, only where the strip sets it, on the PHONES page and while SHIFT is held
@@ -2003,7 +2017,7 @@ void Home::frame(double nowMs)
         notify(text);
     }
     readTitle();
-    fillEncoders();
+    fillEncoders(nowMs);
 
     namespace tk = gui::tokens;
     const float dtS = lastFrameMs_ < 0 ? 0.0f : static_cast<float>((nowMs - lastFrameMs_) / 1000.0);

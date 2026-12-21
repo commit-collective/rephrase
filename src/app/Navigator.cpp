@@ -63,7 +63,7 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
         toggle(PageKind::Slice);
         return true;
     }
-    if (e.control == C::PadModeScale && press)
+    if (e.control == C::FxSelect && press && ! shift_)
     {
         toggle(PageKind::Fx);
         return true;

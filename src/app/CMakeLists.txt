@@ -12,6 +12,7 @@ add_custom_command(
 
 add_executable(${APP_NAME}
     FileWriter.cpp
+    FxPictures.cpp
     Gui.cpp
     Home.cpp
     Main.cpp

@@ -47,6 +47,7 @@
 #include "app/Browse.h"
 #include "app/DeleteHolds.h"
 #include "app/FxKnobs.h"
+#include "app/FxPictures.h"
 #include "app/History.h"
 #include "app/HomeCommands.h"
 #include "app/InputPick.h"
@@ -249,7 +250,7 @@ private:
     bool record(int slot, bool retro);
     void turn(int knob, int steps);
     void sendSettings();
-    void fillEncoders();
+    void fillEncoders(double nowMs);
     void sendGrid(double nowMs);
     void readTakes(double nowMs);
     void readTitle();
@@ -261,7 +262,8 @@ private:
     bool takePage() const noexcept { return slicePage() || fxPage(); } // the selected take's own
     bool beginEdit(int slot, int what); // a playing take's knob moves: false when it cannot
     void editFx(int knob, ParamEdit::Kind kind, int value, bool fine); // the FX page's knobs
-    void fillFx();
+    FxNow fxNow(double nowMs) const;
+    void fillFx(double nowMs);
     void changeMainFx(const MainFx& to);
     void sendMainFx();
     const std::array<ParamId, 6>& knobs() const noexcept;
@@ -363,6 +365,7 @@ private:
     bool mainFxOn_ = false, mainFxSent_ = false;
     double mainFxMs_ = -1; // its last change not kept yet
     int fxTile_ = 0;       // the FX page's effect its knobs set
+    FxPictures fxPictures_;
     // The engine's takes as this frame read them, a copy: nothing read from it changes or goes during a call
     engine::TakesSnapshot snap_{};
     Sessions sessions_; // saved on the stick, their takes loaded into audio_

@@ -34,7 +34,7 @@ NUDGE_DOWN, NUDGE_UP = (6, 2), (6, 1)
 SYNC, TEMPO_RESET = (6, 5), (6, 3)
 TEMPO_FADER_WORD, TEMPO_FADER_MIDDLE, TEMPO_FADER_END = 0x58, 512, 1023
 STEP1, SCENE, SLICE = (3, 0), (2, 6), (1, 6)
-SCALE, FX_SELECT, FX_ON, FX_LEVEL_WORD = (1, 7), (5, 7), (6, 7), 0x5a  # SCALE: the FX page
+FX_SELECT, FX_ON, FX_LEVEL_WORD = (5, 7), (6, 7), 0x5a  # FX_SELECT: the FX page
 PROJECT, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
 KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
@@ -707,7 +707,7 @@ def check_effects(r, c):
     beat over and over, and off again the take is where it would have been."""
     p, s = Panel(r), r.session
     log, take = take_on_main(r, c)
-    p.press(SCALE)
+    p.press(FX_SELECT)
     s.pump(0.3)
     s.send("enc %d 1" % KNOB_EFFECT)  # NONE to ECHO
     s.pump(0.2)
@@ -724,9 +724,9 @@ def check_effects(r, c):
     c.expect(is_bar_loop(before) and sorted(set(before)) == take, "with no effect MAIN plays %s, not %s" % (before, take))
 
     s.send("word 0x%x 1023" % FX_LEVEL_WORD)
-    p.press(FX_SELECT)
+    p.shift(FX_SELECT)
     s.pump(0.3)
-    p.press(FX_SELECT)  # ECHO, REVERB, REPEAT
+    p.shift(FX_SELECT)  # ECHO, REVERB, REPEAT
     for down in 1, 0:
         s.send("touch %d %d %d" % ((down,) + MAIN_FX_TILE))
         s.pump(0.15)

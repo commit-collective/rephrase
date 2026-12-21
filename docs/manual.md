@@ -276,9 +276,19 @@ the tempo.
 
 ### The FX page
 
-Press **SCALE** to open the page for the selected take. It lists the take's three effects in the order they play, with
+Press **FX** to open the page for the selected take. It lists the take's three effects in the order they play, with
 MAIN's effect below them. Tap one to put it on the knobs. The pads keep launching and selecting takes while the page is
-open. SCALE or BACK closes it.
+open. FX or BACK closes it.
+
+Each effect has a picture of what its knobs do to the sound, with a bar beside it for the amount. The gray part is the
+sound that comes in, and the colored part is what the effect makes of it:
+
+- ECHO, REVERB and REPEAT show a hit and what follows it. An echo's left side is above the middle and its right side
+  below.
+- DUCKER shows the volume over one round, with a line that moves with the beat.
+- CHORUS, FLANGER and PHASER show their sweep. The line moves at its speed, not at its exact place.
+- DRIVE and LO-FI show a wave and how they bend it.
+- EQ shows the level from low to high notes. COMP shows the level that comes out for each level that goes in.
 
 Knob 1 picks the effect, and knob 6 sets how much of it you hear. The knobs between them depend on the effect:
 
@@ -305,7 +315,7 @@ A take recorded on an empty pad starts without effects.
 
 ### MAIN's effect
 
-- **FX** picks ECHO, REVERB, REPEAT or DUCKER. SHIFT + FX goes back through them.
+- **SHIFT + FX** goes to the next of ECHO, REVERB, REPEAT and DUCKER. Knob 1 on the FX page picks one too.
 - **FX ON** turns it on, and flashes while it is on. Press it again to turn it off. Echoes and reverb ring out.
 - **FX LEVEL** sets how much of it you hear. All four share it.
 

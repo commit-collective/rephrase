@@ -401,6 +401,13 @@ void Home::edit(const ParamEdit& e)
             return;
         ParamContext ctx = context();
         ctx.beats = t.cells[static_cast<std::size_t>(slot)].beats;
+        if (editMs_ >= 0 && (slot != editSlot_ || e.id != editId_))
+        {
+            editMs_ = -1; // another setting: the last one's turn is a step of its own
+            keepSteps(lastFrameMs_);
+        }
+        editSlot_ = slot;
+        editId_ = e.id;
         setControls(slot, editControl(shownControls(slot), e, ctx));
         return;
     }
@@ -1159,7 +1166,8 @@ void Home::step(bool redo)
         return;
     }
     editMs_ = -1; // a knob still turning: its change is a step of its own, undone first
-    if (! keepSteps(lastFrameMs_))
+    // With every command taken: the queue has room for the whole step, one command a pad
+    if (snap_.applied != engine_.sent() || ! keepSteps(lastFrameMs_))
     {
         notify("WAIT FOR THE LAST EDIT");
         return;
@@ -1237,6 +1245,15 @@ void Home::apply(const Session& from, const Session& to, bool stopped)
             cuts_[i] = {};
         }
     }
+}
+
+bool Home::uncopied() const
+{
+    for (std::size_t i = 0; i < snap_.takes.size(); ++i)
+        if (const auto& in = snap_.takes[i]; in.state == engine::TakeState::Playing && ! in.clearing &&
+                                             in.id == padAudio_[i].id && ! padAudio_[i].asset.valid())
+            return true;
+    return false;
 }
 
 bool Home::copied(const engine::TakesSnapshot& s) const
@@ -1460,8 +1477,18 @@ void Home::frame(double nowMs)
     readTakes(nowMs);
     keepSteps(nowMs);
     sessions_.frame(engine_.sent(), [this] { return freeHistory(); });
-    if (const auto* loaded = sessions_.loaded(); loaded != nullptr && takeLoaded(*loaded))
-        sessions_.dropLoaded(engine_.sent());
+    if (const auto* loaded = sessions_.loaded(); loaded != nullptr)
+    {
+        if (takeLoaded(*loaded))
+            sessions_.dropLoaded(engine_.sent());
+        // A playing take memory cannot copy, with no step left to let go: the load gives way, its audio freed
+        else if (uncopied() && snap_.applied == engine_.sent() && ! freeHistory())
+        {
+            sessions_.dropLoaded(engine_.sent());
+            notify("NO MEMORY LEFT TO LOAD IT");
+            APP_LOG_WARN("sessions", "LOAD dropped: no memory left for the playing takes");
+        }
+    }
     if (auto note = sessions_.takeNote(); ! note.empty())
         notify(std::move(note));
     if (! settingsSent_)

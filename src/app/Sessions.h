@@ -84,6 +84,7 @@ private:
     std::uint32_t rate_;
     std::vector<int> numbers_;
     bool listed_ = false;
+    int tried_ = 0;           // the last number a save took: a failed one may have left its folder
     bool listFailed_ = false; // no save then: its number could be one already there
     State state_ = State::Idle;
     int number_ = 0;

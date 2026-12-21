@@ -566,6 +566,17 @@ def check_undo(r, c):
     c.expect(clicks.peak(s.record(1.5)) < 0.01, "MAIN is not silent with the pad empty again")
 
 
+def check_gesture(r, c):
+    """A knob's turn is a step of its own as soon as another knob turns: LEVEL then PITCH, at once, are two steps."""
+    p, s = Panel(r), r.session
+    log, _ = take_on_main(r, c)
+    s.send("enc 1 1")  # LEVEL
+    s.pump(0.2)
+    s.send("enc 2 1")  # PITCH, before LEVEL rests
+    c.expect(log.wait("UNDO step 2 kept", 3, s.pump), "LEVEL's turn is not a step: %s" % log.recent())
+    c.expect(log.wait("UNDO step 3 kept", 3, s.pump), "PITCH's turn is not a step of its own: %s" % log.recent())
+
+
 def check_session(r, c):
     """PROJECT saves the pads as a new session. Once the take is undone, loading that session brings it back, and
     it plays its beats on MAIN again. BACK leaves the page."""
@@ -1035,7 +1046,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("session", check_session), ("sources", check_sources), ("tempo", check_tempo),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("session", check_session), ("sources", check_sources), ("tempo", check_tempo),
           ("grid_loss", check_grid_loss), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

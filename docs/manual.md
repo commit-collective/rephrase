@@ -169,7 +169,8 @@ STOP leaves your cue selection alone. Rephrase follows the tempo master and neve
 ### Undo an edit
 
 **NUDGE −** undoes the last edit, and **NUDGE +** redoes it. An edit is a take recorded, replaced or deleted, or
-a turn of one of its knobs. A turn counts once the knob rests for a moment. Rephrase keeps the last 100 edits.
+a turn of one of its knobs. A turn counts once the knob rests for a moment, or
+as soon as another knob or pad is turned. Rephrase keeps the last 100 edits.
 
 The pad changes back at once. A take that comes back on a playing pad plays in its place, in phase with the loop.
 On an empty pad it comes back stopped. Launching, stopping, cueing, PLAY and STOP are never undone. Undo is refused

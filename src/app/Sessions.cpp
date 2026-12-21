@@ -62,13 +62,13 @@ bool Sessions::save(const Session& pads)
         note_ = "THE SESSIONS COULD NOT BE READ";
     else if (busy() || ! listed_)
         note_ = "WAIT FOR THE LAST ONE";
-    else if (! numbers_.empty() && numbers_.front() >= kSessionsMax)
+    else if (std::max(numbers_.empty() ? 0 : numbers_.front(), tried_) >= kSessionsMax)
         note_ = "NO ROOM FOR MORE SESSIONS";
     else if (std::all_of(pads.begin(), pads.end(), [](const PadTake& p) { return p.empty(); }))
         note_ = "NO TAKES TO SAVE";
     else
     {
-        number_ = numbers_.empty() ? 1 : numbers_.front() + 1;
+        number_ = tried_ = std::max(numbers_.empty() ? 0 : numbers_.front(), tried_) + 1;
         for (std::size_t i = 0; i < pads.size(); ++i)
         {
             const auto& p = pads[i];

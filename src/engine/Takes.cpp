@@ -519,6 +519,8 @@ bool TakeBank::restore(int slot, const Restored& r) noexcept
     if (r.buffer == nullptr || r.length == 0 || r.cutBeats <= 0 || r.cutFramesPerBeat <= 0 || recording(old) ||
         recording(fading))
         return false;
+    if (r.stopped) // PLAY does not launch it for the take STOP stopped there
+        resume_ &= ~(1u << index(slot));
     const bool inPhase = ! r.stopped && old.state == TakeState::Playing && ! old.clearing && old.framesPerBeat > 0;
     // The take there fades out, as a replaced one does. One still fading from before is cut short.
     if (old.state == TakeState::Playing)

@@ -1478,9 +1478,37 @@ void restores()
     CHECK(i.state == engine::TakeState::Playing && ! i.onMain && ! i.inPhones && i.nextBuffer == asset.data());
 }
 
+// STOP stops a pad, and a loaded session's take comes in on it: PLAY does not launch the new one
+void restoreForgetsStop()
+{
+    Bench b;
+    b.runUntil(10000 + 3 * 22050);
+    CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+    b.runUntil(10000 + 9 * 22050);
+    b.bank.toggleMain(0);
+    b.runUntil(10000 + 14 * 22050);
+    CHECK(b.bank.info(0).onMain);
+    b.bank.stop();
+    b.runUntil(10000 + 17 * 22050);
+    const std::uint32_t length = b.bank.length(0);
+    std::vector<float> asset(b.take.begin(), b.take.begin() + 2 * static_cast<std::ptrdiff_t>(length));
+    engine::TakeBank::Restored r;
+    r.id = 50;
+    r.buffer = asset.data();
+    r.length = length;
+    r.cutBeats = 4;
+    r.cutFramesPerBeat = Bench::kFpb;
+    r.stopped = true;
+    CHECK(b.bank.restore(0, r));
+    b.bank.play();
+    b.runUntil(10000 + 26 * 22050);
+    CHECK(! b.bank.info(0).onMain);
+}
+
 int main()
 {
     restores();
+    restoreForgetsStop();
     assets();
     transportCorners();
     copyBudget();

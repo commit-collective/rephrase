@@ -30,6 +30,18 @@ std::string heldText(int slot)
     return "RECORDING FROM TAKE " + std::to_string(slot + 1);
 }
 
+// No memory for a new take once the history is let go: the snapshots that hold takes the pads do not are named
+std::string memoryNote(std::uint32_t holding)
+{
+    if (holding == 0)
+        return "NO MEMORY LEFT FOR A TAKE";
+    std::string note = "NO MEMORY: TAKES IN SNAPSHOT";
+    for (int i = 0; i < 32; ++i)
+        if ((holding & (1u << i)) != 0)
+            note += " " + std::to_string(i + 1);
+    return note;
+}
+
 const char* eventName(engine::TakeEvent::Kind k) noexcept
 {
     using K = engine::TakeEvent::Kind;
@@ -226,6 +238,12 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::Rec:
         rec();
         break;
+    case H::Arm:
+        arm(c.value);
+        break;
+    case H::Store:
+        store(c.value);
+        break;
     }
 }
 
@@ -363,7 +381,7 @@ float* Home::takeFrames(int slot)
         madeMs_ = static_cast<double>(base::os::monotonicNs() - start) / 1e6;
     }
     if (frames == nullptr)
-        notify("NO MEMORY LEFT FOR A TAKE");
+        notify(memoryNote(steps_.holding()));
     return frames;
 }
 
@@ -1151,27 +1169,45 @@ bool Home::keepSteps(double nowMs)
 {
     const auto& s = snap_;
     if (static_cast<std::int32_t>(s.applied - appliedAt_) < 0 || (editMs_ >= 0 && nowMs - editMs_ < kEditRestMs) ||
-        ! copied(s))
+        ! copied(s) || switching())
         return false;
     if (steps_.commit(session(s), engine_.sent()))
         APP_LOG_INFO("takes", "UNDO step %zu kept", steps_.undoSteps());
     return true;
 }
 
-void Home::step(bool redo)
+bool Home::switching() const noexcept
+{
+    return std::any_of(snap_.takes.begin(), snap_.takes.end(), [](const auto& t) { return t.switching; });
+}
+
+// Before a step of the history: the pads as they are kept first, a knob still turning a step of its own. With every
+// command taken, the queue has room for the whole step, one command a pad.
+bool Home::canStep(const char* what)
 {
     if (recording())
     {
-        notify(redo ? "NO REDO WHILE A TAKE RECORDS" : "NO UNDO WHILE A TAKE RECORDS");
-        return;
+        notify(std::string("NO ") + what + " WHILE A TAKE RECORDS");
+        return false;
     }
-    editMs_ = -1; // a knob still turning: its change is a step of its own, undone first
-    // With every command taken: the queue has room for the whole step, one command a pad
+    if (switching())
+    {
+        notify("WAIT FOR THE SNAPSHOT");
+        return false;
+    }
+    editMs_ = -1;
     if (snap_.applied != engine_.sent() || ! keepSteps(lastFrameMs_))
     {
         notify("WAIT FOR THE LAST EDIT");
-        return;
+        return false;
     }
+    return true;
+}
+
+void Home::step(bool redo)
+{
+    if (! canStep(redo ? "REDO" : "UNDO"))
+        return;
     const Session from = steps_.current();
     const Session* to = redo ? steps_.redo() : steps_.undo();
     if (to == nullptr)
@@ -1226,25 +1262,126 @@ void Home::apply(const Session& from, const Session& to, bool stopped)
             notify("TOO MANY PRESSES AT ONCE");
             continue;
         }
-        appliedAt_ = applyAt_[i] = engine_.sent();
-        controls_[i] = want.controls;
-        controlsBeats_[i] = want.countBeats;
-        names_[i] = want.name;
-        sources_[i] = want.source;
-        if (c.kind == K::Controls)
-            continue;
-        auto& pad = padAudio_[i];
-        if (pad.asset.valid())
-            audio_.release(pad.asset, engine_.sent());
-        pad = {};
-        if (c.kind == K::Restore)
-        {
-            audio_.retain(want.asset);
-            pad = {want.asset, want.id};
-            seen_[i] = 0; // adopted as a take of its own, its knobs kept
-            cuts_[i] = {};
-        }
+        took(c.slot, want, c.kind == K::Controls ? Took::Knobs : c.kind == K::Restore ? Took::Take : Took::Empty);
     }
+}
+
+void Home::took(int slot, const PadTake& want, Took what)
+{
+    const auto i = static_cast<std::size_t>(slot);
+    appliedAt_ = applyAt_[i] = engine_.sent();
+    controls_[i] = want.controls;
+    controlsBeats_[i] = want.countBeats;
+    names_[i] = want.name;
+    sources_[i] = want.source;
+    if (what == Took::Knobs)
+        return;
+    auto& pad = padAudio_[i];
+    if (pad.asset.valid())
+        audio_.release(pad.asset, engine_.sent());
+    pad = {};
+    if (what == Took::Take)
+    {
+        audio_.retain(want.asset);
+        pad = {want.asset, want.id};
+        seen_[i] = 0; // adopted as a take of its own, its knobs kept
+        cuts_[i] = {};
+    }
+}
+
+std::uint32_t Home::onMain() const noexcept
+{
+    std::uint32_t mask = 0;
+    for (std::size_t i = 0; i < snap_.takes.size(); ++i)
+        if (const auto& t = snap_.takes[i];
+            t.state == engine::TakeState::Playing && ! t.clearing && ((t.onMain && ! t.stopWait) || t.startWait))
+            mask |= 1u << i;
+    return mask;
+}
+
+void Home::store(int index)
+{
+    if (! canStep("SNAPSHOT"))
+        return;
+    scene_ = index;
+    if (steps_.store(index, {steps_.current(), onMain()}, engine_.sent()))
+    {
+        notify("SNAPSHOT " + std::to_string(index + 1) + " STORED");
+        APP_LOG_INFO("takes", "SNAPSHOT %d stored, undo step %zu", index + 1, steps_.undoSteps());
+    }
+    else
+        notify("SNAPSHOT " + std::to_string(index + 1) + " IS THE SAME");
+}
+
+// Each pad gets its part of the snapshot on the next bar, as one step: its take kept with the snapshot's knobs, put
+// back, or deleted, and on MAIN or not. What plays on MAIN is never a step.
+void Home::arm(int index)
+{
+    using K = engine::TakeCommand::Kind;
+    using S = engine::TakeBank::Switch::Take;
+    const auto& snap = steps_.snapshots().at(static_cast<std::size_t>(index));
+    if (snap == nullptr)
+    {
+        notify("SNAPSHOT " + std::to_string(index + 1) + " IS EMPTY");
+        return;
+    }
+    if (! canStep("SNAPSHOT"))
+        return;
+    const Snapshot to = *snap; // the history may let go of it below
+    for (const auto& p : to.pads)
+        if (! p.empty() && audio_.frames(p.asset) == nullptr)
+        {
+            notify("SNAPSHOT " + std::to_string(index + 1) + " HAS LOST A TAKE");
+            return;
+        }
+    const Session from = steps_.current();
+    for (std::size_t i = 0; i < to.pads.size(); ++i)
+    {
+        const auto& want = to.pads[i];
+        if (want.empty() && from[i].empty())
+            continue;
+        engine::TakeCommand c;
+        c.kind = K::Switch;
+        c.slot = static_cast<int>(i);
+        c.pad.main = (to.main & (1u << i)) != 0;
+        const int countBeats = want.countBeats > 0 ? want.countBeats : want.cutBeats;
+        Took what = Took::Knobs;
+        if (want.empty())
+        {
+            c.pad.take = S::Clear;
+            what = Took::Empty;
+        }
+        else if (want.asset == from[i].asset && want.id == from[i].id)
+        {
+            c.pad.controls = want.controls;
+            c.pad.countBeats = countBeats;
+        }
+        else
+        {
+            c.pad.take = S::Put;
+            c.pad.restored = {want.id,
+                              audio_.frames(want.asset),
+                              audio_.length(want.asset),
+                              want.cutBeats,
+                              want.cutFramesPerBeat,
+                              want.controls,
+                              countBeats,
+                              true};
+            what = Took::Take;
+        }
+        if (! engine_.send(c))
+        {
+            notify("TOO MANY PRESSES AT ONCE");
+            continue;
+        }
+        took(c.slot, want, what);
+    }
+    scene_ = index;
+    if (steps_.commit(to.pads, engine_.sent()))
+        APP_LOG_INFO("takes", "SNAPSHOT %d armed, undo step %zu", index + 1, steps_.undoSteps());
+    else
+        APP_LOG_INFO("takes", "SNAPSHOT %d armed", index + 1);
+    notify("SNAPSHOT " + std::to_string(index + 1));
 }
 
 bool Home::uncopied() const
@@ -1444,6 +1581,14 @@ void Home::lamps(surface::LampFrame& f) const
             break;
         }
     }
+    // The step keys: a snapshot stored, the one armed or stored last, and one waiting for its bar
+    const bool waiting = switching();
+    for (int i = 0; i < kSnapshots; ++i)
+        if (steps_.snapshots()[static_cast<std::size_t>(i)] != nullptr)
+            f[hal::step(i + 1)] = {i != scene_ ? M::Dim
+                                   : waiting   ? M::BlinkFast
+                                               : M::On,
+                                   i == scene_ ? lc::green : lc::white};
     using T = gui::home::TransportView::State;
     const auto t = view_.transport.state;
     f[hal::Control::Play] = {t == T::Playing    ? M::On

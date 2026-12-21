@@ -76,6 +76,7 @@ struct TakeInfo
     bool onMain = false;    // plays on MAIN
     bool startWait = false; // starts from its top on the master's next bar
     bool stopWait = false;  // leaves MAIN on the master's next bar
+    bool switching = false; // a snapshot's switch waits for the master's next bar
     bool inPhones = false;  // in the headphones
     // A new take of a playing pad, armed or recording: it replaces this one once whole
     TakeState next = TakeState::Empty;
@@ -199,6 +200,25 @@ public:
         bool stopped = false; // it comes in stopped, not in the place of a playing one (a loaded session)
     };
     bool restore(int slot, const Restored& r) noexcept;
+    // A pad's part of a snapshot, on the master's next bar, with the launches and stops it needs on that bar. A new
+    // take comes in stopped and launches from its top. A take kept plays on in its phase, its knobs gliding. Asked
+    // again before the bar, the last one wins. At once without bars.
+    struct Switch
+    {
+        enum class Take : std::uint8_t
+        {
+            Keep,  // the pad's take stays, `controls` are its knobs
+            Put,   // `restored` takes its place
+            Clear, // the pad empties
+        };
+        Take take = Take::Keep;
+        Restored restored;     // Put
+        TakeControls controls; // Keep
+        int countBeats = 0;    // Keep: the beats the knobs were set in, 0 for as it is counted now
+        bool main = false;     // on MAIN from the bar
+    };
+    void switchTo(int slot, const Switch& s) noexcept;
+    bool switching(int slot) const noexcept { return scheduler_.switching(slot); }
     // The take `id` reads its audio from `buffer` from now on: the same frames, moved. Refused for any other take.
     bool rebind(int slot, std::uint32_t id, float* buffer) noexcept;
     // The knobs of performing mode, kept with the take until it is cut again (engine/TakeVoice.h). START and LENGTH
@@ -304,7 +324,8 @@ private:
     const Grid& master() const noexcept { return scheduler_.clock(); }
     // The slot's own take, not its new one or its old one fading out: the one the scheduler's requests are for
     bool current(const Take& t, int slot) const noexcept { return &t == &takes_[index(slot)]; }
-    void updateTransport() noexcept; // from the takes as they stand
+    void updateTransport() noexcept;     // from the takes as they stand
+    void applySwitch(int slot) noexcept; // its bar has come
     void advance(Take& t, int slot, const CaptureRing& ring, std::uint64_t end) noexcept; // armed and recording
     // The ring a take is cut from
     const CaptureRing& source(const Take& t, const CaptureRing& lineIn) const noexcept
@@ -335,8 +356,9 @@ private:
     Grid inputGrid_; // the input deck's grid as it came: grid_ is it without the loop when the length is not learnt
     Transport transport_ = Transport::Stopped;
     bool paused_ = false;
-    bool stopping_ = false;    // STOP waits for its bar: a second STOP is at once, PLAY undoes it
-    std::uint32_t resume_ = 0; // the takes STOP stopped, one bit each: PLAY starts them again
+    bool stopping_ = false;               // STOP waits for its bar: a second STOP is at once, PLAY undoes it
+    std::array<Switch, kTakes> switch_{}; // what each pad's switch does on its bar
+    std::uint32_t resume_ = 0;            // the takes STOP stopped, one bit each: PLAY starts them again
     void setTransport(Transport t) noexcept;
     double playingSince_ = 0;         // the first beat of the deck's current run of beats
     std::int64_t audioSince_ = 0;     // the first input frame of the deck and track that play now, 0 when not known

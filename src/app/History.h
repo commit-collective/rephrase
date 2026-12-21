@@ -1,8 +1,10 @@
-// The session's undo history: the pads' takes as each edit left them. An edit is a take recorded, re-recorded or
-// deleted, or a knob turned. Playing them (launch, stop, cue, the transport) is never a step.
+// The session's undo history: the pads' takes and the snapshots as each edit left them. An edit is a take recorded,
+// re-recorded or deleted, a knob turned, a snapshot stored, or one armed that changed a take or its knobs. Playing
+// them (launch, stop, cue, the transport) is never a step.
 //
 // A step holds the takes by reference to their assets in the pool, never their audio: each session the history
-// keeps holds one reference to each of its assets. When memory runs short, the oldest steps go first.
+// keeps holds one reference to each of its assets, and each snapshot one to each of its own, shared by the steps
+// that have it. When memory runs short, the oldest steps go first. A snapshot is never let go for memory.
 //
 // Plain code for the UI thread, tested on the host (tests/history_test.cpp).
 #pragma once
@@ -15,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <memory>
 #include <string>
 
 namespace app
@@ -42,6 +45,17 @@ struct PadTake
 };
 using Session = std::array<PadTake, engine::kTakes>;
 
+// A snapshot: the pads as they were when it was stored, their takes and knobs, and which of them played on MAIN.
+// Stored in the step keys' 16 slots.
+inline constexpr int kSnapshots = 16;
+struct Snapshot
+{
+    Session pads{};
+    std::uint32_t main = 0; // one bit each pad
+    bool operator==(const Snapshot& o) const noexcept { return pads == o.pads && main == o.main; }
+};
+using Snapshots = std::array<std::shared_ptr<const Snapshot>, kSnapshots>; // none where a slot is empty
+
 class History
 {
 public:
@@ -50,7 +64,8 @@ public:
     History& operator=(const History&) = delete;
     ~History() { clear(0); }
 
-    const Session& current() const noexcept { return current_; }
+    const Session& current() const noexcept { return current_.pads; }
+    const Snapshots& snapshots() const noexcept { return current_.snapshots; }
     std::size_t undoSteps() const noexcept { return undo_.size(); }
     std::size_t redoSteps() const noexcept { return redo_.size(); }
 
@@ -58,22 +73,29 @@ public:
     // is the engine's command count, for the pool to know when the audio let go is no longer read.
     bool commit(const Session& now, std::uint32_t sent)
     {
-        if (now == current_)
+        if (now == current_.pads)
             return false;
-        for (const auto& p : now)
-            if (! p.empty())
-                pool_.retain(p.asset);
+        retain(now);
         undo_.push_back(current_);
-        current_ = now;
-        for (auto& s : redo_)
-            release(s, sent);
-        redo_.clear();
-        while (undo_.size() > kHistorySteps)
-            dropOldest(sent);
+        current_.pads = now;
+        forget(sent);
+        return true;
+    }
+    // A snapshot stored in its slot, `index` 0 to 15, a step of its own when it differs from the one there
+    bool store(int index, const Snapshot& s, std::uint32_t sent)
+    {
+        auto& slot = current_.snapshots.at(static_cast<std::size_t>(index));
+        if (slot != nullptr && *slot == s)
+            return false;
+        retain(current_.pads); // in the step kept and in the new one
+        retain(s.pads);
+        undo_.push_back(current_);
+        slot = std::make_shared<const Snapshot>(s);
+        forget(sent);
         return true;
     }
 
-    // The session to go back to, now the current one, or nullptr when there is none.
+    // The pads to go back to, now the current ones, or nullptr when there is none. The snapshots go back with them.
     const Session* undo() { return step(undo_, redo_); }
     const Session* redo() { return step(redo_, undo_); }
 
@@ -84,35 +106,70 @@ public:
         auto& from = ! undo_.empty() ? undo_ : redo_;
         if (from.empty())
             return false;
-        auto& oldest = &from == &undo_ ? undo_.front() : redo_.front();
-        release(oldest, sent);
+        release(from.front(), sent);
         from.pop_front();
         return true;
+    }
+    // The snapshots, one bit each, that hold a take the pads do not: their audio stays once the steps are gone
+    std::uint32_t holding() const noexcept
+    {
+        std::uint32_t mask = 0;
+        for (std::size_t i = 0; i < current_.snapshots.size(); ++i)
+            if (const auto& s = current_.snapshots[i]; s != nullptr)
+                for (const auto& p : s->pads)
+                    if (! p.empty() && ! onPads(p.asset))
+                        mask |= 1u << i;
+        return mask;
     }
 
     // Everything let go, the current session empty: a loaded session starts its own history.
     void clear(std::uint32_t sent)
     {
-        for (auto& s : undo_)
-            release(s, sent);
-        for (auto& s : redo_)
-            release(s, sent);
+        while (dropOldest(sent))
+            ;
         release(current_, sent);
-        undo_.clear();
-        redo_.clear();
         current_ = {};
     }
 
 private:
+    struct Step
+    {
+        Session pads{};
+        Snapshots snapshots{};
+    };
     // The redo stack's front is its oldest: the newest step is at the back of both.
-    const Session* step(std::deque<Session>& from, std::deque<Session>& to)
+    const Session* step(std::deque<Step>& from, std::deque<Step>& to)
     {
         if (from.empty())
             return nullptr;
         to.push_back(current_);
         current_ = from.back();
         from.pop_back();
-        return &current_;
+        return &current_.pads;
+    }
+    // A new step: what could be redone is gone, and the oldest steps past the limit
+    void forget(std::uint32_t sent)
+    {
+        while (! redo_.empty())
+        {
+            release(redo_.back(), sent);
+            redo_.pop_back();
+        }
+        while (undo_.size() > kHistorySteps)
+            dropOldest(sent);
+    }
+    bool onPads(AudioPool::Handle h) const noexcept
+    {
+        for (const auto& p : current_.pads)
+            if (p.asset == h)
+                return true;
+        return false;
+    }
+    void retain(const Session& s)
+    {
+        for (const auto& p : s)
+            if (! p.empty())
+                pool_.retain(p.asset);
     }
     void release(const Session& s, std::uint32_t sent)
     {
@@ -120,9 +177,17 @@ private:
             if (! p.empty())
                 pool_.release(p.asset, sent);
     }
-
+    // Before the step goes. A snapshot's assets go with the last step that has it: one step at a time, each one
+    // gone before the next is let go.
+    void release(const Step& s, std::uint32_t sent)
+    {
+        release(s.pads, sent);
+        for (const auto& snap : s.snapshots)
+            if (snap != nullptr && snap.use_count() == 1)
+                release(snap->pads, sent);
+    }
     AudioPool& pool_;
-    Session current_{};
-    std::deque<Session> undo_, redo_;
+    Step current_{};
+    std::deque<Step> undo_, redo_;
 };
 } // namespace app

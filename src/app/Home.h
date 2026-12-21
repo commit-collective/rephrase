@@ -173,14 +173,28 @@ private:
     void step(bool redo);         // NUDGE - and NUDGE +
     // The pads brought from one session to another. Stopped: the new takes come in stopped, the playing ones fade out
     void apply(const Session& from, const Session& to, bool stopped = false);
-    bool freeHistory();                                // the oldest step let go for memory, false when none
-    bool uncopied() const;                             // a playing take memory could not copy
+    // The app's side of a command that brings a pad to `want`: its knobs set, its take put back, or emptied
+    enum class Took : std::uint8_t
+    {
+        Knobs,
+        Take,
+        Empty,
+    };
+    void took(int slot, const PadTake& want, Took what);
+    bool switching() const noexcept;       // a snapshot armed waits for its bar
+    bool canStep(const char* what);        // no take records, no edit or snapshot waits: else a note says so
+    void store(int index);                 // SHIFT + a step key
+    void arm(int index);                   // a step key: the pads switch to the snapshot on the next bar
+    std::uint32_t onMain() const noexcept; // the pads on MAIN, or going on, one bit each
+    bool freeHistory();                    // the oldest step let go for memory, false when none
+    bool uncopied() const;                 // a playing take memory could not copy
     bool copied(const engine::TakesSnapshot& s) const; // every playing take's audio has its own asset
     bool takeLoaded(const Session& loaded);            // a loaded session applied, false while it cannot be
     // An undo's command to the pad is not taken yet: what the snapshot shows of it is from before
     bool applying(int slot, const engine::TakesSnapshot& s) const noexcept
     {
-        return static_cast<std::int32_t>(s.applied - applyAt_[static_cast<std::size_t>(slot)]) < 0;
+        const auto i = static_cast<std::size_t>(slot);
+        return static_cast<std::int32_t>(s.applied - applyAt_[i]) < 0 || s.takes[i].switching;
     }
     ParamContext context() const noexcept; // what the knobs' parameters need beyond their values
     void selectInput(int steps);
@@ -236,6 +250,7 @@ private:
     bool sourceSent_ = true;    // whether the engine has INPUT's source
     std::uint32_t armSent_ = 0; // Engine::sent() after the last new take: INPUT holds until the engine has it
     int recSlot_ = -1;          // the take REC armed last
+    int scene_ = -1;            // the snapshot armed or stored last
     std::string takeName_;
     std::array<std::string, 16> names_{};  // each take's, given when it is whole
     std::array<TakeSource, 16> sources_{}; // each take's track and deck when its cut began

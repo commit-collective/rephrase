@@ -49,7 +49,10 @@ public:
     // Asked at the output frame `from`: on the clock's first bar at or after it
     void requestLaunch(int slot, double from) noexcept { launch_[index(slot)] = {true, from, clock_.packetNs}; }
     void requestStop(int slot, double from) noexcept { stop_[index(slot)] = {true, from, clock_.packetNs}; }
+    void requestSwitch(int slot, double from) noexcept { switch_[index(slot)] = {true, from, clock_.packetNs}; }
     void cancelLaunch(int slot) noexcept { launch_[index(slot)].pending = false; }
+    void cancelSwitch(int slot) noexcept { switch_[index(slot)].pending = false; }
+    bool switching(int slot) const noexcept { return switch_[index(slot)].pending; }
     void cancelStop(int slot) noexcept { stop_[index(slot)].pending = false; }
     bool launching(int slot) const noexcept { return launch_[index(slot)].pending; }
     bool stopping(int slot) const noexcept { return stop_[index(slot)].pending; }
@@ -57,6 +60,12 @@ public:
     // another master, or before the bars went: it falls on the next bar from `base`, or at `base` without bars.
     std::int64_t launchAt(int slot, std::uint64_t base) noexcept { return std::llround(launchBar(slot, base)); }
     std::int64_t stopAt(int slot, std::uint64_t base) noexcept { return std::llround(due(stop_[index(slot)], base)); }
+    std::int64_t switchAt(int slot, std::uint64_t base) noexcept
+    {
+        return std::llround(due(switch_[index(slot)], base));
+    }
+    // A launch on the bar the switch falls on, asked as the switch was
+    void launchOnSwitch(int slot) noexcept { launch_[index(slot)] = switch_[index(slot)]; }
     // The bar a launch falls on, to the fraction of a frame: launchAt rounded it to the frame it starts at
     double launchBar(int slot, std::uint64_t base) noexcept { return due(launch_[index(slot)], base); }
     // Clock beats from the output frame `at` to a launch, -1 without the clock's tempo
@@ -79,6 +88,6 @@ private:
     Grid clock_;
     ClockTempo tempo_;
     double rate_ = 44100.0;
-    std::array<Request, kTakes> launch_{}, stop_{};
+    std::array<Request, kTakes> launch_{}, stop_{}, switch_{};
 };
 } // namespace engine

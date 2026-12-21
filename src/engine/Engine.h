@@ -61,6 +61,7 @@ struct TakeCommand
         Source,     // source: what the takes armed from now on are cut from
         Restore,    // slot, restored: a whole take put back
         Rebind,     // slot, take, buffer: a whole take's audio, moved
+        Switch,     // slot, pad: its part of a snapshot, on the next bar
     };
     Kind kind = Kind::Grid;
     int slot = 0;
@@ -85,6 +86,7 @@ struct TakeCommand
     std::uint32_t take = 0;      // Controls: the take they were set for, 0 for whichever plays
     int source = kSourceLineIn;  // Source
     TakeBank::Restored restored; // Restore
+    TakeBank::Switch pad;        // Switch
 };
 
 class Engine final : public hal::AudioCallback

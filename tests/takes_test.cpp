@@ -1427,6 +1427,52 @@ void controlsForAnotherTake()
 
 // A whole take moved to an exact copy of its audio, and put back: on an empty pad stopped, on a playing one at once
 // and in its phase, never on a pad that records
+// A snapshot's switch: every pad on the same bar. A pad kept leaves MAIN, a new take launches from its top, a cleared
+// pad empties
+void switches()
+{
+    Bench b;
+    using S = engine::TakeBank::Switch;
+    b.runUntil(10000 + 3 * 22050);
+    CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+    b.runUntil(10000 + 9 * 22050);
+    const std::uint32_t length = b.bank.length(0);
+    std::vector<float> asset(b.take.begin(), b.take.begin() + 2 * static_cast<std::ptrdiff_t>(length));
+    b.bank.toggleMain(0); // on MAIN from 12
+    b.runUntil(10000 + 13.5 * 22050);
+    CHECK(b.bank.info(0).onMain);
+    S keep;
+    keep.controls.level10 = -60;
+    b.bank.switchTo(0, keep); // off MAIN, quieter, on 16
+    S put;
+    put.take = S::Take::Put;
+    put.restored.id = 99;
+    put.restored.buffer = asset.data();
+    put.restored.length = length;
+    put.restored.cutBeats = 4;
+    put.restored.cutFramesPerBeat = Bench::kFpb;
+    put.main = true;
+    b.bank.switchTo(1, put);
+    S empty;
+    b.bank.switchTo(2, empty); // nothing there: nothing launches later
+    CHECK(b.bank.switching(0) && b.bank.switching(1));
+    b.runUntil(10000 + 15.5 * 22050);
+    CHECK(b.bank.info(0).onMain && b.bank.info(1).state == engine::TakeState::Empty);
+    b.runUntil(10000 + 16.5 * 22050);
+    auto i = b.bank.info(1);
+    CHECK(! b.bank.info(0).onMain);
+    CHECK(i.state == engine::TakeState::Playing && i.id == 99 && i.onMain && ! b.bank.switching(1));
+    CHECK(b.bank.info(2).state == engine::TakeState::Empty);
+    // Again, the next bar: pad 2 still empty, pad 1 cleared, pad 0 back on MAIN
+    S clear;
+    clear.take = S::Take::Clear;
+    b.bank.switchTo(1, clear);
+    keep.main = true;
+    b.bank.switchTo(0, keep);
+    b.runUntil(10000 + 20.5 * 22050);
+    CHECK(b.bank.info(0).onMain && b.bank.info(1).state != engine::TakeState::Playing);
+}
+
 void restores()
 {
     Bench b;
@@ -1508,6 +1554,7 @@ void restoreForgetsStop()
 int main()
 {
     restores();
+    switches();
     restoreForgetsStop();
     assets();
     transportCorners();

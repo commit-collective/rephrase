@@ -566,6 +566,47 @@ bool TakeBank::restore(int slot, const Restored& r) noexcept
     return true;
 }
 
+void TakeBank::switchTo(int slot, const Switch& s) noexcept
+{
+    const auto& t = takes_[index(slot)];
+    const double here = static_cast<double>(now_) + settings_.roundTripFrames;
+    const bool on = t.state == TakeState::Playing && ! t.clearing && t.toMain;
+    const bool has =
+        s.take == Switch::Take::Put || (s.take == Switch::Take::Keep && t.state == TakeState::Playing && ! t.clearing);
+    const bool want = s.main && has;
+    scheduler_.cancelLaunch(slot);
+    scheduler_.cancelStop(slot);
+    if (want && ! on && s.take == Switch::Take::Keep) // a new take asks for its own launch once it is there
+        scheduler_.requestLaunch(slot, here);
+    else if (! want && on && s.take == Switch::Take::Keep)
+        scheduler_.requestStop(slot, here);
+    switch_[index(slot)] = s;
+    scheduler_.requestSwitch(slot, here);
+    updateTransport();
+}
+
+void TakeBank::applySwitch(int slot) noexcept
+{
+    auto s = switch_[index(slot)];
+    switch (s.take)
+    {
+    case Switch::Take::Keep:
+        if (takes_[index(slot)].state == TakeState::Playing)
+            (void)setControls(slot, s.controls, s.countBeats);
+        break;
+    case Switch::Take::Put:
+        s.restored.stopped = true; // from its top on the bar
+        if (restore(slot, s.restored) && s.main)
+            scheduler_.launchOnSwitch(slot);
+        break;
+    case Switch::Take::Clear:
+        scheduler_.cancelLaunch(slot);
+        clear(slot);
+        break;
+    }
+    scheduler_.cancelSwitch(slot);
+}
+
 bool TakeBank::rebind(int slot, std::uint32_t id, float* buffer) noexcept
 {
     auto& t = takes_[index(slot)];
@@ -985,6 +1026,9 @@ void TakeBank::process(const CaptureRing& ring, std::uint64_t first, int frames,
         auto& t = takes_[i];
         auto& fresh = next_[i];
         const int slot = static_cast<int>(i);
+        // A snapshot's switch due in this period: at its start, so the launches on the bar find the pad as it will be
+        if (scheduler_.switching(slot) && scheduler_.switchAt(slot, first) < static_cast<std::int64_t>(end))
+            applySwitch(slot);
         if (t.state == TakeState::Playing) // a whole take is not cut again
             advance(fresh, slot, ring, end);
         else
@@ -1011,6 +1055,7 @@ TakeInfo TakeBank::info(int slot) const noexcept
     const auto& t = takes_[index(slot)];
     TakeInfo i;
     i.state = t.state;
+    i.switching = scheduler_.switching(slot);
     if (t.state != TakeState::Empty)
         i.buffer = t.buffer;
     if (const auto& n = next_[index(slot)]; n.state != TakeState::Empty)

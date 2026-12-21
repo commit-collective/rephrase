@@ -98,12 +98,51 @@ void oldestFirst()
     }
     CHECK(h.undoSteps() == app::kHistorySteps);
 }
+
+// A snapshot stored is a step. Its takes stay while it holds them, after the steps and the pads let them go, and go
+// with the last step that has it.
+void snapshots()
+{
+    app::AudioPool pool;
+    app::History h(pool);
+    app::Session s{};
+    s[0] = take(pool, 1);
+    CHECK(h.commit(s, 1));
+    pool.release(s[0].asset, 1);
+    const auto first = s[0].asset;
+    app::Snapshot snap;
+    snap.pads = s;
+    snap.main = 1;
+    CHECK(h.store(3, snap, 2) && ! h.store(3, snap, 2) && h.snapshots()[3] != nullptr && h.snapshots()[3]->main == 1);
+    CHECK(h.holding() == 0); // its take is on the pads
+    app::Session empty{};
+    CHECK(h.commit(empty, 3) && h.holding() == 1u << 3);
+    while (h.dropOldest(10))
+        ;
+    CHECK(! gone(pool, first) && h.snapshots()[3] != nullptr); // only the snapshot holds it
+
+    // Undone, the snapshot goes back too: stored again, then the store undone and the step let go
+    app::History g(pool);
+    s[1] = take(pool, 2);
+    const auto second = s[1].asset;
+    snap.pads = s;
+    CHECK(g.store(0, snap, 4));
+    pool.release(second, 4);
+    CHECK(g.undo() != nullptr && g.snapshots()[0] == nullptr && g.redoSteps() == 1);
+    app::Session edited{};
+    edited[5].controls.cents = 100;                   // any edit
+    CHECK(g.commit(edited, 5) && gone(pool, second)); // the store could no longer be redone
+    CHECK(! gone(pool, first));                       // h's snapshot still holds it
+    h.clear(20);
+    CHECK(gone(pool, first) && h.snapshots()[3] == nullptr);
+}
 } // namespace
 
 int main()
 {
     steps();
     oldestFirst();
+    snapshots();
     if (failures != 0)
         return 1;
     std::printf("history_test: ok\n");

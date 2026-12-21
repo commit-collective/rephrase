@@ -50,10 +50,14 @@ void panel()
     CHECK(app::homeCommand(ev(Control::Bar3, K::Press), s).value == 2);
     CHECK(app::homeCommand(ev(Control::Rec, K::Press), s).kind == H::Rec);
     CHECK(app::homeCommand(ev(Control::Rec, K::Release), s).kind == H::None);
+    const auto arm = app::homeCommand(ev(hal::step(3), K::Press), s); // a step key arms its snapshot
+    CHECK(arm.kind == H::Arm && arm.value == 2);
     // The strip is the PHONES blend on the PHONES page or with SHIFT only
     CHECK(app::homeCommand(ev(Control::Strip, K::Value, 90), s).kind == H::None);
     s.shift = true;
     CHECK(app::homeCommand(ev(Control::Back, K::Press), s).kind == H::Quit);
+    const auto store = app::homeCommand(ev(hal::step(16), K::Press), s); // and stores the pads in it with SHIFT
+    CHECK(store.kind == H::Store && store.value == 15);
     CHECK(app::homeCommand(ev(Control::ExtNudgeDown, K::Press), s).kind == H::None);
     CHECK(app::homeCommand(ev(Control::Selector, K::Turn, 1), s).kind == H::Zoom);
     const auto mix = app::homeCommand(ev(Control::Strip, K::Value, 200), s);

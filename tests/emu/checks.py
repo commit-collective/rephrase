@@ -31,6 +31,7 @@ from layout import lamp_level, rgb_lamp  # noqa: E402  (the emulator's app/, on 
 
 LIVE_SAMPLING, SHIFT, MUTE, PLAY, STOP, REC = (5, 6), (2, 0), (1, 4), (2, 3), (2, 2), (2, 1)
 NUDGE_DOWN, NUDGE_UP = (6, 2), (6, 1)
+STEP1 = (3, 0)
 PROJECT, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
 KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
@@ -577,6 +578,25 @@ def check_gesture(r, c):
     c.expect(log.wait("UNDO step 3 kept", 3, s.pump), "PITCH's turn is not a step of its own: %s" % log.recent())
 
 
+def check_snapshot(r, c):
+    """SHIFT + step 1 stores the pads, the take on MAIN. With the take off MAIN, step 1 brings it back on the next
+    bar, from its top."""
+    p, s = Panel(r), r.session
+    log, want = take_on_main(r, c)
+    p.shift(STEP1)
+    c.expect(log.wait("SNAPSHOT 1 stored", 3, s.pump), "SHIFT + step 1 does not store: %s" % log.recent())
+    p.pad(0)
+    s.pump(2.5)  # off MAIN on the next bar
+    c.expect(clicks.peak(s.record(1.0)) < 0.01, "MAIN is not silent with the take off")
+    p.press(STEP1)
+    c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "step 1 does not arm the snapshot: %s" % log.recent())
+    c.expect(log.wait("on air", 3, s.pump), "the snapshot does not bring the take on MAIN: %s" % log.recent())
+    s.pump(0.5)
+    heard = [k.left for k in decode(s.record(2.5))]
+    c.measure("snapshot", heard)
+    c.expect(len(heard) >= 4 and set(heard) <= set(want), "MAIN should play the take again %s: %s" % (want, heard))
+
+
 def check_session(r, c):
     """PROJECT saves the pads as a new session. Once the take is undone, loading that session brings it back, and
     it plays its beats on MAIN again. BACK leaves the page."""
@@ -1046,7 +1066,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("session", check_session), ("sources", check_sources), ("tempo", check_tempo),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("session", check_session), ("sources", check_sources), ("tempo", check_tempo),
           ("grid_loss", check_grid_loss), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

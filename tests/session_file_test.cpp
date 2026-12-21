@@ -78,6 +78,23 @@ void snapshots()
     const auto some =
         app::parseSession(app::sessionText({pad(0)}) + "snapshot.2.pad.1.file=take01.wav\nsnapshot.17.main=1\n");
     CHECK(some.snapshots.empty() && some.pads.size() == 1);
+
+    // 16 pads and 16 full snapshots, every title as long as a deck's and all escaped, fit what a load reads
+    auto full = pad(0);
+    full.source.title = std::string(300, '#');
+    full.name = std::string(app::kLongestTakeName, 'n');
+    std::vector<app::SavedPad> pads;
+    for (int n = 0; n < 16; ++n)
+    {
+        full.pad = n;
+        pads.push_back(full);
+    }
+    std::vector<app::SavedSnapshot> all;
+    for (int s = 0; s < 16; ++s)
+        all.push_back({s, 0xffff, pads});
+    const auto text = app::sessionText(pads, all);
+    CHECK(text.size() < app::kSessionTextBytes / 2);
+    CHECK(app::parseSession(text).snapshots == all);
 }
 
 void wav()

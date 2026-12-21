@@ -14,7 +14,6 @@ namespace app
 namespace
 {
 constexpr int kTag = 1;                              // the sessions' jobs on the file thread
-constexpr std::size_t kTextBytes = 64 * 1024;        // the most of a session.txt read
 constexpr std::size_t kTakeBytes = 64 * 1024 * 1024; // the most of a take's file read
 
 // "SESSION 0004" with `before` and `after` it
@@ -125,7 +124,7 @@ bool Sessions::load(int number)
     state_ = State::Loading;
     number_ = number;
     next_ = 0;
-    files_.read(folderOf(number) + "/" + kSessionText, kTag, kTextBytes);
+    files_.read(folderOf(number) + "/" + kSessionText, kTag, kSessionTextBytes);
     waiting_ = true;
     APP_LOG_INFO("sessions", "LOAD session %d", number);
     return true;
@@ -152,7 +151,7 @@ void Sessions::saveNext(std::uint32_t sent)
         files_.save(folder + "/" + p.file, bytes, kTag, next_ == 0);
     }
     else if (next_ == pending_.size())
-        files_.save(folder + "/" + kSessionText, sessionText(saved_, savedSnapshots_), kTag);
+        files_.save(folder + "/" + kSessionText, sessionText(saved_, savedSnapshots_), kTag, next_ == 0);
     else
     {
         numbers_.push_back(number_); // the newest first: GCC 13 misreads an insert at the front as a null dereference
@@ -224,13 +223,16 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
             stop(numbered("", number_, " IS FROM A NEWER REPHRASE"), sent);
         else if (s.format == 0)
             stop(numbered("", number_, " COULD NOT BE READ"), sent);
-        else if (takeFiles_.empty())
+        else if (takeFiles_.empty() && s.snapshots.empty())
             stop(numbered("", number_, " HAS NO TAKES"), sent);
         else
         {
             saved_ = std::move(s.pads);
             savedSnapshots_ = std::move(s.snapshots);
-            loadNext();
+            if (takeFiles_.empty()) // only empty snapshots
+                loadedWhole(sent);
+            else
+                loadNext();
         }
         return;
     }

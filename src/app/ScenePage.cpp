@@ -69,7 +69,8 @@ void ScenePage::frame()
         }
         view_.rows.push_back(std::move(row));
     }
-    view_.accent = home_.scene();
+    const int scene = home_.scene(); // gone after an undo
+    view_.accent = scene >= 0 && snapshots[static_cast<std::size_t>(scene)] != nullptr ? scene : -1;
     constexpr int shown = gui::settings::kVisibleRows;
     view_.top = std::clamp(view_.top, std::max(0, view_.focus - shown + 1), view_.focus);
     view_.hint = "PUSH: ARM IT    SHIFT + PUSH: STORE THE PADS    BACK: LEAVE";

@@ -201,8 +201,10 @@ public:
     };
     bool restore(int slot, const Restored& r) noexcept;
     // A pad's part of a snapshot, on the master's next bar, with the launches and stops it needs on that bar. A new
-    // take comes in stopped and launches from its top. A take kept plays on in its phase, its knobs gliding. Asked
-    // again before the bar, the last one wins. At once without bars.
+    // take comes in stopped and launches from its top, in the headphones if the pad was. A take kept plays on in its
+    // phase, its knobs gliding. switchTo stages a pad's part, and switchGo asks every part staged for the same bar, so
+    // a snapshot never falls on two. Asked again before the bar, the last one wins. At once without bars. STOP takes
+    // a waiting switch off MAIN.
     struct Switch
     {
         enum class Take : std::uint8_t
@@ -218,6 +220,7 @@ public:
         bool main = false;     // on MAIN from the bar
     };
     void switchTo(int slot, const Switch& s) noexcept;
+    void switchGo() noexcept;
     bool switching(int slot) const noexcept { return scheduler_.switching(slot); }
     // The take `id` reads its audio from `buffer` from now on: the same frames, moved. Refused for any other take.
     bool rebind(int slot, std::uint32_t id, float* buffer) noexcept;
@@ -358,6 +361,7 @@ private:
     bool paused_ = false;
     bool stopping_ = false;               // STOP waits for its bar: a second STOP is at once, PLAY undoes it
     std::array<Switch, kTakes> switch_{}; // what each pad's switch does on its bar
+    std::uint32_t staged_ = 0;            // the pads whose switch waits for switchGo
     std::uint32_t resume_ = 0;            // the takes STOP stopped, one bit each: PLAY starts them again
     void setTransport(Transport t) noexcept;
     double playingSince_ = 0;         // the first beat of the deck's current run of beats

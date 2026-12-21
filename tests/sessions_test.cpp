@@ -151,6 +151,17 @@ void snapshots()
     s.dropLoaded(0);
     pool.collect({});
     CHECK(pool.frames(shared) == nullptr && pool.frames(own) == nullptr); // every reference let go
+
+    // A snapshot of empty pads alone, a scene that stops them all, loads back
+    app::Snapshots silent{};
+    silent[3] = std::make_shared<const app::Snapshot>();
+    CHECK(s.save({}, silent));
+    settle(s, w);
+    CHECK(s.takeNote() == "SAVED SESSION 0003" && s.load(3));
+    settle(s, w);
+    l = s.loaded();
+    CHECK(l != nullptr && l->snapshots[3] != nullptr && l->snapshots[3]->main == 0);
+    s.dropLoaded(0);
     std::filesystem::remove_all(kFolder);
 }
 

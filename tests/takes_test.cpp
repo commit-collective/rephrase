@@ -1428,10 +1428,14 @@ void controlsForAnotherTake()
 // A whole take moved to an exact copy of its audio, and put back: on an empty pad stopped, on a playing one at once
 // and in its phase, never on a pad that records
 // A snapshot's switch: every pad on the same bar. A pad kept leaves MAIN, a new take launches from its top, a cleared
-// pad empties
-void switches()
+// pad empties. With the unit's period and round trip as well: the bar is the one the outputs play.
+void switches(int periodFrames, int roundTripFrames)
 {
     Bench b;
+    b.periodFrames = periodFrames;
+    engine::TakeSettings settings;
+    settings.roundTripFrames = roundTripFrames;
+    b.bank.setSettings(settings);
     using S = engine::TakeBank::Switch;
     b.runUntil(10000 + 3 * 22050);
     CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
@@ -1454,7 +1458,9 @@ void switches()
     put.main = true;
     b.bank.switchTo(1, put);
     S empty;
-    b.bank.switchTo(2, empty); // nothing there: nothing launches later
+    b.bank.switchTo(2, empty);    // nothing there: nothing launches later
+    CHECK(! b.bank.switching(0)); // staged until the go
+    b.bank.switchGo();
     CHECK(b.bank.switching(0) && b.bank.switching(1));
     b.runUntil(10000 + 15.5 * 22050);
     CHECK(b.bank.info(0).onMain && b.bank.info(1).state == engine::TakeState::Empty);
@@ -1469,8 +1475,38 @@ void switches()
     b.bank.switchTo(1, clear);
     keep.main = true;
     b.bank.switchTo(0, keep);
+    b.bank.switchGo();
     b.runUntil(10000 + 20.5 * 22050);
     CHECK(b.bank.info(0).onMain && b.bank.info(1).state != engine::TakeState::Playing);
+}
+
+// STOP while a snapshot waits: it still switches in on its bar, with nothing launched on MAIN
+void switchStopped()
+{
+    Bench b;
+    using S = engine::TakeBank::Switch;
+    b.runUntil(10000 + 3 * 22050);
+    CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+    b.runUntil(10000 + 9 * 22050);
+    const std::uint32_t length = b.bank.length(0);
+    std::vector<float> asset(b.take.begin(), b.take.begin() + 2 * static_cast<std::ptrdiff_t>(length));
+    b.bank.toggleMain(0);
+    b.runUntil(10000 + 13.5 * 22050);
+    S keep;
+    keep.main = true;
+    b.bank.switchTo(0, keep);
+    S put;
+    put.take = S::Take::Put;
+    put.restored = {99, asset.data(), length, 4, Bench::kFpb, {}, 0, false};
+    put.main = true;
+    b.bank.switchTo(1, put);
+    b.bank.switchGo();
+    b.bank.stop();
+    b.bank.stop(); // at once
+    b.runUntil(10000 + 16.5 * 22050);
+    const auto i = b.bank.info(1);
+    CHECK(i.state == engine::TakeState::Playing && i.id == 99 && ! i.onMain);
+    CHECK(! b.bank.info(0).onMain);
 }
 
 void restores()
@@ -1554,7 +1590,9 @@ void restoreForgetsStop()
 int main()
 {
     restores();
-    switches();
+    switches(256, 0);
+    switches(64, 192);
+    switchStopped();
     restoreForgetsStop();
     assets();
     transportCorners();

@@ -171,14 +171,16 @@ STOP leaves your cue selection alone. Rephrase follows the tempo master and neve
 A snapshot holds the 16 pads as they are: each pad's take, its knobs, and which pads play on MAIN. Keep up to 16 of
 them on the step keys and switch between them to build a progression, like scenes.
 
-- **SHIFT + a step key** stores the pads in that snapshot.
+- **SHIFT + a step key** stores the pads in that snapshot. A pad waiting to start or stop on the next bar is stored
+  as it will be then.
 - **A step key** arms that snapshot. The pads switch to it on the master's next bar, or at once with no master.
 
 When a snapshot switches in, each pad takes the snapshot's take and knobs. A pad that keeps its take and plays on
 keeps its phase, and its knobs move to the snapshot's. A pad the snapshot plays that was stopped, or that gets another
 take, starts from the top. The pads the snapshot does not play stop, and an empty pad in the snapshot is emptied. Your
 PHONES cue, the selected pad and the view stay as they are. While the switch waits for its bar, the pads it
-changes refuse presses, knob turns and recording, with WAIT FOR THE SNAPSHOT.
+changes refuse presses, knob turns and recording, and saving waits too, with WAIT FOR THE SNAPSHOT. STOP still
+switches the snapshot in on its bar, with its pads off MAIN.
 
 The step keys light white for a stored snapshot and green for the one armed or stored last. That one blinks while it
 waits for its bar. A snapshot whose take was lost is refused whole.

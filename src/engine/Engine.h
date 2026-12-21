@@ -61,7 +61,8 @@ struct TakeCommand
         Source,     // source: what the takes armed from now on are cut from
         Restore,    // slot, restored: a whole take put back
         Rebind,     // slot, take, buffer: a whole take's audio, moved
-        Switch,     // slot, pad: its part of a snapshot, on the next bar
+        Switch,     // slot, pad: its part of a snapshot, staged
+        SwitchGo,   // the parts staged: on the next bar, all on the same one
     };
     Kind kind = Kind::Grid;
     int slot = 0;

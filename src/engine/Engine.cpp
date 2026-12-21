@@ -115,6 +115,9 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
     case K::Switch:
         bank_.switchTo(c.slot, c.pad);
         break;
+    case K::SwitchGo:
+        bank_.switchGo();
+        break;
     case K::Play:
         bank_.play();
         break;

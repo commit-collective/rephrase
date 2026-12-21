@@ -1182,7 +1182,8 @@ bool Home::keepSteps(double nowMs)
 
 bool Home::switching() const noexcept
 {
-    return std::any_of(snap_.takes.begin(), snap_.takes.end(), [](const auto& t) { return t.switching; });
+    return static_cast<std::int32_t>(snap_.applied - armedAt_) < 0 ||
+           std::any_of(snap_.takes.begin(), snap_.takes.end(), [](const auto& t) { return t.switching; });
 }
 
 // A pad's own command would be undone by its switch on the bar, or the switch by it
@@ -1390,6 +1391,10 @@ void Home::arm(int index)
         }
         took(c.slot, want, what);
     }
+    engine::TakeCommand go;
+    go.kind = K::SwitchGo;
+    if (! engine_.send(go))
+        notify("TOO MANY PRESSES AT ONCE");
     scene_ = index;
     armedAt_ = engine_.sent();
     if (steps_.commit(to.pads, engine_.sent()))
@@ -1424,6 +1429,8 @@ void Home::saveSession()
         notify("NO SAVE WHILE A TAKE RECORDS");
     else if (! copied(s))
         notify("WAIT FOR THE TAKE TO BE KEPT");
+    else if (switching()) // the pads are not yet what they will be
+        notify("WAIT FOR THE SNAPSHOT");
     else if (! sessions_.save(session(s), steps_.snapshots()))
         notify(sessions_.takeNote());
 }

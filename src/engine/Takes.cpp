@@ -120,7 +120,10 @@ void TakeBank::stop() noexcept
     }
     if (on != 0)
         resume_ = on;
-    const bool now = paused_ || stopping_; // a second STOP, or paused: at once
+    const bool now = paused_ || stopping_;          // a second STOP, or paused: at once
+    for (std::size_t i = 0; i < takes_.size(); ++i) // a waiting snapshot still switches, off MAIN
+        if (scheduler_.switching(static_cast<int>(i)) || (staged_ & (1u << i)) != 0)
+            switch_[i].main = false;
     for (std::size_t i = 0; i < takes_.size(); ++i)
     {
         auto& t = takes_[i];
@@ -568,20 +571,33 @@ bool TakeBank::restore(int slot, const Restored& r) noexcept
 
 void TakeBank::switchTo(int slot, const Switch& s) noexcept
 {
-    const auto& t = takes_[index(slot)];
-    const double here = static_cast<double>(now_) + settings_.roundTripFrames;
-    const bool on = t.state == TakeState::Playing && ! t.clearing && t.toMain;
-    const bool has =
-        s.take == Switch::Take::Put || (s.take == Switch::Take::Keep && t.state == TakeState::Playing && ! t.clearing);
-    const bool want = s.main && has;
-    scheduler_.cancelLaunch(slot);
-    scheduler_.cancelStop(slot);
-    if (want && ! on && s.take == Switch::Take::Keep) // a new take asks for its own launch once it is there
-        scheduler_.requestLaunch(slot, here);
-    else if (! want && on && s.take == Switch::Take::Keep)
-        scheduler_.requestStop(slot, here);
     switch_[index(slot)] = s;
-    scheduler_.requestSwitch(slot, here);
+    staged_ |= 1u << index(slot);
+}
+
+void TakeBank::switchGo() noexcept
+{
+    const double here = static_cast<double>(now_) + settings_.roundTripFrames;
+    for (std::size_t i = 0; i < takes_.size(); ++i)
+    {
+        if ((staged_ & (1u << i)) == 0)
+            continue;
+        const int slot = static_cast<int>(i);
+        const auto& t = takes_[i];
+        const auto& s = switch_[i];
+        const bool on = t.state == TakeState::Playing && ! t.clearing && t.toMain;
+        const bool has = s.take == Switch::Take::Put ||
+                         (s.take == Switch::Take::Keep && t.state == TakeState::Playing && ! t.clearing);
+        const bool want = s.main && has;
+        scheduler_.cancelLaunch(slot);
+        scheduler_.cancelStop(slot);
+        if (want && ! on && s.take == Switch::Take::Keep) // a new take asks for its own launch once it is there
+            scheduler_.requestLaunch(slot, here);
+        else if (! want && on && s.take == Switch::Take::Keep)
+            scheduler_.requestStop(slot, here);
+        scheduler_.requestSwitch(slot, here);
+    }
+    staged_ = 0;
     updateTransport();
 }
 
@@ -595,10 +611,17 @@ void TakeBank::applySwitch(int slot) noexcept
             (void)setControls(slot, s.controls, s.countBeats);
         break;
     case Switch::Take::Put:
+    {
+        const auto& was = takes_[index(slot)];
+        const bool cued = was.state == TakeState::Playing && ! was.clearing && was.inPhones;
         s.restored.stopped = true; // from its top on the bar
-        if (restore(slot, s.restored) && s.main)
+        if (! restore(slot, s.restored))
+            break;
+        takes_[index(slot)].inPhones = cued;
+        if (s.main)
             scheduler_.launchOnSwitch(slot);
         break;
+    }
     case Switch::Take::Clear:
         scheduler_.cancelLaunch(slot);
         clear(slot);
@@ -1026,8 +1049,11 @@ void TakeBank::process(const CaptureRing& ring, std::uint64_t first, int frames,
         auto& t = takes_[i];
         auto& fresh = next_[i];
         const int slot = static_cast<int>(i);
-        // A snapshot's switch due in this period: at its start, so the launches on the bar find the pad as it will be
-        if (scheduler_.switching(slot) && scheduler_.switchAt(slot, first) < static_cast<std::int64_t>(end))
+        // A snapshot's switch due in this period, as the period plays it: at its start, so the launches on the bar
+        // find the pad as it will be
+        const auto played = static_cast<std::int64_t>(first) + settings_.roundTripFrames;
+        if (scheduler_.switching(slot) &&
+            scheduler_.switchAt(slot, static_cast<std::uint64_t>(played)) < played + frames)
             applySwitch(slot);
         if (t.state == TakeState::Playing) // a whole take is not cut again
             advance(fresh, slot, ring, end);

@@ -25,6 +25,8 @@ inline constexpr char kSessionsFolder[] = "sessions";
 inline constexpr char kSessionText[] = "session.txt";
 inline constexpr int kSessionDigits = 4; // a session's folder name: its number, 0001 to 9999
 inline constexpr int kSessionsMax = 9999;
+// The most of a session.txt read: 16 pads and 16 full snapshots, with long titles, take less than half of it
+inline constexpr std::size_t kSessionTextBytes = 1024 * 1024;
 inline constexpr int kSessionFormat = 1; // session.txt's `format`, raised when a reader of an older one would err
 
 // A pad as session.txt keeps it

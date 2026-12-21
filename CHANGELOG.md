@@ -2,7 +2,7 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.4.0
 
 Snapshots keep up to 16 states of the pads, takes included, and switch between them on the bar, like scenes.
 

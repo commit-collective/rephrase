@@ -169,12 +169,13 @@ private:
     void logMade();                                        // logs the buffer takeFrames made, if any
     void keepAudio(const engine::TakesSnapshot& s);        // a whole take's frames copied to their own asset
     Session session(const engine::TakesSnapshot& s) const; // the pads' takes as the history keeps them
-    void keepSteps(double nowMs);                          // a new step in the history once an edit is done
-    void step(bool redo);                                  // NUDGE - and NUDGE +
-    void apply(const Session& from, const Session& to);    // the pads brought from one session to another
-    bool freeHistory();                                    // the oldest step let go for memory, false when none
-    bool copied(const engine::TakesSnapshot& s) const;     // every playing take's audio has its own asset
-    bool takeLoaded(const Session& loaded);                // a loaded session applied, false while it cannot be
+    bool keepSteps(double nowMs); // a new step once an edit is done. False while it is not done yet
+    void step(bool redo);         // NUDGE - and NUDGE +
+    // The pads brought from one session to another. Stopped: the new takes come in stopped, the playing ones fade out
+    void apply(const Session& from, const Session& to, bool stopped = false);
+    bool freeHistory();                                // the oldest step let go for memory, false when none
+    bool copied(const engine::TakesSnapshot& s) const; // every playing take's audio has its own asset
+    bool takeLoaded(const Session& loaded);            // a loaded session applied, false while it cannot be
     // An undo's command to the pad is not taken yet: what the snapshot shows of it is from before
     bool applying(int slot, const engine::TakesSnapshot& s) const noexcept
     {
@@ -280,7 +281,9 @@ private:
     std::array<std::uint32_t, engine::kTakes> applyAt_{}; // Engine::sent() after an undo's command to the pad
     std::uint32_t appliedAt_ = 0;                         // the same for the last undo's last command
     double editMs_ = -1;                                  // the knobs' last change: a turn is one step once it rests
-    Sessions sessions_;                                   // saved on the stick, their takes loaded into audio_
+    // The engine's takes as this frame read them, a copy: nothing read from it changes or goes during a call
+    engine::TakesSnapshot snap_{};
+    Sessions sessions_; // saved on the stick, their takes loaded into audio_
     int madeSlot_ = -1; // the pad whose buffer takeFrames made, logged once its command is sent
     double madeMs_ = 0;
     std::array<std::uint32_t, 16> seen_{}; // the playing take the pad's knobs are for, 0 for the next one

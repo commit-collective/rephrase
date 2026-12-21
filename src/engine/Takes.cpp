@@ -519,7 +519,7 @@ bool TakeBank::restore(int slot, const Restored& r) noexcept
     if (r.buffer == nullptr || r.length == 0 || r.cutBeats <= 0 || r.cutFramesPerBeat <= 0 || recording(old) ||
         recording(fading))
         return false;
-    const bool inPhase = old.state == TakeState::Playing && ! old.clearing && old.framesPerBeat > 0;
+    const bool inPhase = ! r.stopped && old.state == TakeState::Playing && ! old.clearing && old.framesPerBeat > 0;
     // The take there fades out, as a replaced one does. One still fading from before is cut short.
     if (old.state == TakeState::Playing)
     {
@@ -1015,6 +1015,7 @@ TakeInfo TakeBank::info(int slot) const noexcept
         i.nextBuffer = n.buffer;
     i.id = t.state == TakeState::Empty ? 0 : t.id;
     i.beats = t.beats;
+    i.cutBeats = t.state == TakeState::Playing ? t.cutBeats : 0;
     i.frames = t.length;
     i.bpm = t.framesPerBeat > 0 ? static_cast<float>(settings_.rate * 60.0 / t.framesPerBeat) : 0.0f;
     i.clearing = t.state == TakeState::Playing && t.clearing;

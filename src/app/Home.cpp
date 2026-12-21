@@ -160,7 +160,10 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
             holds_.cancel();
         break;
     case H::Quit:
-        quit_ = true;
+        if (sessions_.saving())
+            notify("WAIT, THE SESSION IS SAVING");
+        else
+            quit_ = true;
         break;
     case H::Undo:
     case H::Redo:
@@ -229,7 +232,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
 // REC: the first empty pad is armed, as a press on it in SAMPLING. Again while that take waits or records: cancelled
 void Home::rec()
 {
-    const auto& takes = engine_.takes().takes;
+    const auto& takes = snap_.takes;
     const RecAct a = recAct(takes, recSlot_, page_);
     if (a.slot < 0)
     {
@@ -258,7 +261,7 @@ void Home::pad(int slot, double nowMs)
     if (slot == recSlot_)
         recSlot_ = -1; // the pad acts on its take now: REC arms the next empty pad
     using C = engine::TakeCommand::Kind;
-    const auto& take = engine_.takes().takes[static_cast<std::size_t>(slot)];
+    const auto& take = snap_.takes[static_cast<std::size_t>(slot)];
     engine::TakeCommand c;
     c.slot = slot;
     const PadAct act = padAct(take, view_.sampling, shift_, phonesPage_);
@@ -351,9 +354,9 @@ float* Home::takeFrames(int slot)
     const int made = audio_.made();
     const auto start = base::os::monotonicNs();
     const auto floats = 2 * static_cast<std::size_t>(engine_.takeCapacity());
-    float* frames = audio_.recording(engine_.takes(), floats, engine_.sent());
+    float* frames = audio_.recording(snap_, floats, engine_.sent());
     while (frames == nullptr && freeHistory()) // live recording comes first
-        frames = audio_.recording(engine_.takes(), floats, engine_.sent());
+        frames = audio_.recording(snap_, floats, engine_.sent());
     if (audio_.made() != made)
     {
         madeSlot_ = slot;
@@ -566,7 +569,7 @@ bool Home::inputSent() const noexcept
 bool Home::recording() const noexcept
 {
     using S = engine::TakeState;
-    const auto& snap = engine_.takes();
+    const auto& snap = snap_;
     if (static_cast<std::int32_t>(armSent_ - snap.applied) > 0) // sent, not in the snapshot yet
         return true;
     for (const auto& t : snap.takes)
@@ -582,7 +585,7 @@ bool Home::recordedFrom(int slot) const noexcept
     using S = engine::TakeState;
     if (picked_ - gui::home::kInputTake != slot)
         return false;
-    const auto& takes = engine_.takes().takes;
+    const auto& takes = snap_.takes;
     for (std::size_t i = 0; i < takes.size(); ++i)
     {
         const auto& t = takes[i];
@@ -879,7 +882,7 @@ void Home::event(const engine::TakeEvent& e)
     }
     case K::Finished:
     {
-        const auto& i = engine_.takes().takes[static_cast<std::size_t>(e.slot)];
+        const auto& i = snap_.takes[static_cast<std::size_t>(e.slot)];
         APP_LOG_INFO("takes", "TAKE %d finished: %d beats at %.2f BPM", pad, static_cast<int>(e.value),
                      static_cast<double>(i.bpm));
         // Its name, from what the input deck played when its cut began
@@ -987,7 +990,7 @@ void Home::setInputMonitor(bool on)
 void Home::readTakes(double nowMs)
 {
     auto& t = view_.takes;
-    const auto& s = engine_.takes();
+    const auto& s = snap_;
     view_.transport.startBeats = s.startBeats;
     t.phonesPage = phonesPage_;
     t.hint = phonesPage_      ? "PHONES \xC2\xB7 PAD: IN OR OUT"
@@ -1067,7 +1070,8 @@ void Home::readTakes(double nowMs)
 }
 
 // A whole take is copied to an asset of its exact size, one take a turn, and the engine reads it from there: its
-// recording buffer is free again for the next cut. A take that does not fit plays on from its recording buffer.
+// recording buffer is free again for the next cut. A take that does not fit plays on from its recording buffer, and
+// no step is kept and nothing saved until it is copied.
 void Home::keepAudio(const engine::TakesSnapshot& s)
 {
     bool copied = false;
@@ -1084,13 +1088,15 @@ void Home::keepAudio(const engine::TakesSnapshot& s)
             pad = {};
             continue;
         }
-        if (copied || in.id == pad.id || in.buffer == nullptr || in.frames == 0)
+        if (copied || (in.id == pad.id && pad.asset.valid()) || in.buffer == nullptr || in.frames == 0)
             continue;
         const auto start = base::os::monotonicNs();
         const auto asset = audio_.add(in.buffer, in.frames);
         if (! asset.valid())
         {
-            if (! freeHistory()) // no step left to let go: it plays on from its recording buffer, out of the history
+            // No step to let go now: it plays on from its recording buffer, tried again each turn, and the history
+            // waits
+            if (! freeHistory() && pad.id != in.id)
             {
                 APP_LOG_WARN("takes", "TAKE %d not copied: no memory left", static_cast<int>(i) + 1);
                 if (pad.asset.valid())
@@ -1127,21 +1133,22 @@ Session Home::session(const engine::TakesSnapshot& s) const
         const auto& in = s.takes[i];
         const auto& pad = padAudio_[i];
         if (in.state == engine::TakeState::Playing && ! in.clearing && pad.asset.valid() && pad.id == in.id)
-            out[i] = {pad.asset,         in.id,     in.beats,   in.cutFramesPerBeat, controls_[i],
+            out[i] = {pad.asset,         in.id,     in.cutBeats, in.cutFramesPerBeat, controls_[i],
                       controlsBeats_[i], names_[i], sources_[i]};
     }
     return out;
 }
 
 // An edit is a step once it is done: a take once its audio is copied, a knob once it rests.
-void Home::keepSteps(double nowMs)
+bool Home::keepSteps(double nowMs)
 {
-    const auto& s = engine_.takes();
+    const auto& s = snap_;
     if (static_cast<std::int32_t>(s.applied - appliedAt_) < 0 || (editMs_ >= 0 && nowMs - editMs_ < kEditRestMs) ||
         ! copied(s))
-        return;
+        return false;
     if (steps_.commit(session(s), engine_.sent()))
         APP_LOG_INFO("takes", "UNDO step %zu kept", steps_.undoSteps());
+    return true;
 }
 
 void Home::step(bool redo)
@@ -1152,7 +1159,11 @@ void Home::step(bool redo)
         return;
     }
     editMs_ = -1; // a knob still turning: its change is a step of its own, undone first
-    keepSteps(lastFrameMs_);
+    if (! keepSteps(lastFrameMs_))
+    {
+        notify("WAIT FOR THE LAST EDIT");
+        return;
+    }
     const Session from = steps_.current();
     const Session* to = redo ? steps_.redo() : steps_.undo();
     if (to == nullptr)
@@ -1168,7 +1179,7 @@ void Home::step(bool redo)
 
 // Each pad that differs: emptied, its knobs set, or its take restored. The app keeps what the session gives at once,
 // and the snapshot catches up once the engine takes the commands (applying()).
-void Home::apply(const Session& from, const Session& to)
+void Home::apply(const Session& from, const Session& to, bool stopped)
 {
     using K = engine::TakeCommand::Kind;
     for (std::size_t i = 0; i < to.size(); ++i)
@@ -1191,9 +1202,14 @@ void Home::apply(const Session& from, const Session& to)
         else
         {
             c.kind = K::Restore;
-            c.restored = {want.id,       audio_.frames(want.asset), audio_.length(want.asset),
-                          want.cutBeats, want.cutFramesPerBeat,     want.controls,
-                          countBeats};
+            c.restored = {want.id,
+                          audio_.frames(want.asset),
+                          audio_.length(want.asset),
+                          want.cutBeats,
+                          want.cutFramesPerBeat,
+                          want.controls,
+                          countBeats,
+                          stopped};
             if (c.restored.buffer == nullptr)
                 continue;
         }
@@ -1226,15 +1242,15 @@ void Home::apply(const Session& from, const Session& to)
 bool Home::copied(const engine::TakesSnapshot& s) const
 {
     for (std::size_t i = 0; i < s.takes.size(); ++i)
-        if (const auto& in = s.takes[i];
-            in.state == engine::TakeState::Playing && ! in.clearing && in.id != padAudio_[i].id)
+        if (const auto& in = s.takes[i]; in.state == engine::TakeState::Playing && ! in.clearing &&
+                                         (in.id != padAudio_[i].id || ! padAudio_[i].asset.valid()))
             return false;
     return true;
 }
 
 void Home::saveSession()
 {
-    const auto& s = engine_.takes();
+    const auto& s = snap_;
     if (recording())
         notify("NO SAVE WHILE A TAKE RECORDS");
     else if (! copied(s))
@@ -1252,17 +1268,18 @@ void Home::loadSession(int number)
 // The loaded takes on their pads, as an undo restores them, each with an id of its own: one step, undone at once
 bool Home::takeLoaded(const Session& loaded)
 {
-    const auto& s = engine_.takes();
+    const auto& s = snap_;
     if (recording() || s.applied != engine_.sent())
         return false;
     editMs_ = -1;
-    keepSteps(lastFrameMs_);
+    if (! keepSteps(lastFrameMs_)) // the pads as they are, kept first for the load to be undone
+        return false;
     Session to = loaded;
     std::uint32_t id = s.lastId;
     for (auto& p : to)
         if (! p.empty())
             p.id = ++id == 0 ? ++id : id;
-    apply(steps_.current(), to);
+    apply(steps_.current(), to, true);
     steps_.commit(to, engine_.sent());
     notify("LOADED SESSION " + sessionFolderName(sessions_.loadedNumber()));
     APP_LOG_INFO("sessions", "LOADED session %d, undo step %zu", sessions_.loadedNumber(), steps_.undoSteps());
@@ -1271,9 +1288,10 @@ bool Home::takeLoaded(const Session& loaded)
 
 bool Home::freeHistory()
 {
-    if (! steps_.dropOldest(engine_.sent()))
+    // A step's audio goes only once the engine has taken every command: until then, letting go would free nothing
+    if (snap_.applied != engine_.sent() || ! steps_.dropOldest(engine_.sent()))
         return false;
-    audio_.collect(engine_.takes());
+    audio_.collect(snap_);
     APP_LOG_INFO("takes", "UNDO oldest step let go for memory");
     return true;
 }
@@ -1434,6 +1452,7 @@ void Home::lamps(surface::LampFrame& f) const
 
 void Home::frame(double nowMs)
 {
+    snap_ = engine_.takes();
     readLink(nowMs);
     sendGrid(nowMs);
     for (engine::TakeEvent e; engine_.popTakeEvent(e);)
@@ -1503,7 +1522,7 @@ void Home::frame(double nowMs)
     in.takes = &view_.takes;
     in.transport = view_.transport;
     in.cuts = cuts_;
-    const auto& snap = engine_.takes();
+    const auto& snap = snap_;
     if (view_.sampling && snap.retroWhy < 0 && ! gui::home::internalInput(picked_)) // retro takes are from LINE IN
         in.retro = {nowMs - static_cast<double>(snap.retroFromAgoMs), nowMs - static_cast<double>(snap.retroToAgoMs)};
     in.switches = switches_;

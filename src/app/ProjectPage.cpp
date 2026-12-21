@@ -72,10 +72,11 @@ void ProjectPage::frame()
     // The focus stays on screen
     constexpr int shown = gui::settings::kVisibleRows;
     view_.top = std::clamp(view_.top, std::max(0, view_.focus - shown + 1), view_.focus);
-    view_.status = ! s.available()         ? "NO STICK TO SAVE TO"
-                   : s.busy()              ? s.progress()
-                   : ! s.listed()          ? "READING THE SESSIONS"
-                   : numbers.empty()       ? "NO SESSIONS SAVED YET"
-                                           : "";
+    view_.status = ! s.available()   ? "NO STICK TO SAVE TO"
+                   : s.busy()        ? s.progress()
+                   : s.listFailed()  ? "THE SESSIONS COULD NOT BE READ"
+                   : ! s.listed()    ? "READING THE SESSIONS"
+                   : numbers.empty() ? "NO SESSIONS SAVED YET"
+                                     : "";
 }
 } // namespace app

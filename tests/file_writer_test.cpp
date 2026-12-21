@@ -57,6 +57,25 @@ void writes()
     (void)::unlink(path.c_str());
 }
 
+// A new session's folder is made for it: one already there is never written into
+void newFolder()
+{
+    const std::string folder = "build/host-tests/file_writer_new";
+    const std::string path = folder + "/take01.wav";
+    (void)::unlink(path.c_str());
+    (void)::rmdir(folder.c_str());
+    base::threads::ThreadMap map;
+    app::FileWriter w(map);
+    w.save(path, "one", 1, true);
+    w.save(path, "two", 1, true);
+    CHECK(w.flush().empty());
+    app::FileWriter::Result r;
+    CHECK(w.popResult(r, 1) && r.ok && w.popResult(r, 1) && ! r.ok);
+    CHECK(read(path) == "one");
+    (void)::unlink(path.c_str());
+    (void)::rmdir(folder.c_str());
+}
+
 // A write that cannot be made says so, and keeps saying so after the UI has read it: a later quit or standby writes
 // it again and hears of it until it is written
 void failure()
@@ -206,6 +225,7 @@ void faultsFile()
 int main()
 {
     writes();
+    newFolder();
     failure();
     staleRetry();
     independentFiles();

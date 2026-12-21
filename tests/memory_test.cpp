@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <new>
+#include <vector>
 
 namespace
 {
@@ -48,6 +49,17 @@ constexpr double kBudgetMiB = 352.0;
 void* operator new[](std::size_t size)
 {
     return ::operator new(size);
+}
+void* operator new[](std::size_t size, const std::nothrow_t&) noexcept
+{
+    try
+    {
+        return ::operator new(size);
+    }
+    catch (const std::bad_alloc&)
+    {
+        return nullptr;
+    }
 }
 [[gnu::noinline]] void operator delete(void* p) noexcept
 {
@@ -124,6 +136,10 @@ void runsOut()
     ceiling = requested + floats; // less than one take's frames
     CHECK(pool.recording(s, floats, s.applied++) == nullptr);
     ceiling = 0;
+    // Beyond the budget with an asset made: refused before any memory is asked for
+    std::vector<float> frames(floats);
+    CHECK(pool.add(frames.data(), floats / 2).valid());
+    CHECK(pool.recording(s, app::kAudioBudgetBytes / sizeof(float), s.applied++) == nullptr);
     bool whole = true;
     for (std::size_t i = 0; i < floats; ++i)
         whole = whole && a[i] == static_cast<float>(i) && b[i] == static_cast<float>(i);

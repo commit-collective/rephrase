@@ -16,8 +16,7 @@ using settings::kRowsRight;
 using settings::kRowsTop;
 using settings::kVisibleRows;
 
-void ProjectScreen::build(DrawList& dl, const ProjectView& view, const home::HomeView& home,
-                          const UiContext& ctx) const
+void ProjectScreen::build(DrawList& dl, const ProjectView& view, const home::HomeView& home, const UiContext& ctx) const
 {
     const auto& p = ctx.palette;
     dl.fill({0, 0, static_cast<float>(tk::canvasWidth), static_cast<float>(tk::canvasHeight)}, p.bg);
@@ -52,7 +51,6 @@ void ProjectScreen::build(DrawList& dl, const ProjectView& view, const home::Hom
             view.focus == 0 ? "PUSH: SAVE THE PADS AS A NEW SESSION    BACK: LEAVE"
                             : "PUSH: LOAD IT, NUDGE - UNDOES    BACK: LEAVE");
     const bool busy = ! view.status.empty();
-    dl.text(400, 468, Align::Centre, TextStyleId::Label, busy ? p.accent : p.muted,
-            busy ? view.status : home.note);
+    dl.text(400, 468, Align::Centre, TextStyleId::Label, busy ? p.accent : p.muted, busy ? view.status : home.note);
 }
 } // namespace gui::project

@@ -36,6 +36,8 @@ public:
     // The saved sessions' numbers, newest first, once listed
     const std::vector<int>& numbers() const noexcept { return numbers_; }
     bool listed() const noexcept { return listed_; }
+    bool listFailed() const noexcept { return listFailed_; }
+    bool saving() const noexcept { return state_ == State::Saving; }
     bool busy() const noexcept { return state_ != State::Idle || loaded_.has_value(); }
     // What is going on, for the page: "SAVING 3/8", "LOADING 2/5", empty when idle
     std::string progress() const;
@@ -82,6 +84,7 @@ private:
     std::uint32_t rate_;
     std::vector<int> numbers_;
     bool listed_ = false;
+    bool listFailed_ = false; // no save then: its number could be one already there
     State state_ = State::Idle;
     int number_ = 0;
     bool waiting_ = false; // a file job is on the file thread

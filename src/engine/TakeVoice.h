@@ -135,9 +135,7 @@ struct TakeLoop
     float around(float pos) const noexcept
     {
         const auto n = static_cast<float>(audio.frames);
-        while (pos >= n)
-            pos -= n;
-        return pos;
+        return pos >= n ? std::fmod(pos, n) : pos;
     }
 };
 

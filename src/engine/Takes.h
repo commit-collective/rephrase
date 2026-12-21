@@ -86,6 +86,7 @@ struct TakeInfo
     float launchBeats = -1; // playing: beats until it launches from its top, -1 when it does not wait to
     float cutAgoMs = -1;    // recording or playing: how long ago its cut started
     int beats = 0;
+    int cutBeats = 0;         // playing: its beats as cut, before TEMPO MATCH HALF/DOUBLE
     std::uint32_t frames = 0; // one round
     float bpm = 0;            // the tempo it was cut at
     float progress = 0;       // recording: the share cut. Playing: where it plays in its round
@@ -194,7 +195,8 @@ public:
         int cutBeats = 0;
         double cutFramesPerBeat = 0;
         TakeControls controls;
-        int countBeats = 0; // the beats the knobs were set in, 0 for its cut beats
+        int countBeats = 0;   // the beats the knobs were set in, 0 for its cut beats
+        bool stopped = false; // it comes in stopped, not in the place of a playing one (a loaded session)
     };
     bool restore(int slot, const Restored& r) noexcept;
     // The take `id` reads its audio from `buffer` from now on: the same frames, moved. Refused for any other take.

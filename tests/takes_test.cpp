@@ -398,6 +398,7 @@ void halfDouble()
         auto i = b.bank.info(0);
         CHECK(i.state == engine::TakeState::Playing);
         CHECK(on ? i.tempoScale == 2.0f && i.beats == 8 : i.tempoScale == 1.0f && i.beats == 4);
+        CHECK(i.cutBeats == 4); // as cut, for the history and the sessions
         b.runUntil(10000 + 20 * 22050);
         CHECK(near(b.bank.info(0).rate, on ? 230.0 / 240.0 : 230.0 / 120.0, 0.01));
         // The master moves to 160: the choice stays
@@ -1469,6 +1470,12 @@ void restores()
     // Never on a pad that records
     CHECK(b.bank.arm(2, b.take.data() + 2 * 44100 * 10, 44100 * 10, b.at));
     CHECK(! b.bank.restore(2, r));
+    // A loaded session's on a playing pad: stopped, off MAIN, the playing one fading out
+    r.id = 100;
+    r.stopped = true;
+    CHECK(b.bank.restore(1, r));
+    i = b.bank.info(1);
+    CHECK(i.state == engine::TakeState::Playing && ! i.onMain && ! i.inPhones && i.nextBuffer == asset.data());
 }
 
 int main()

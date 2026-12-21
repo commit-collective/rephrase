@@ -43,7 +43,7 @@ public:
     // cannot be read to its end is left alone.
     void edit(std::string path, std::vector<std::pair<std::string, std::string>> keys);
     // A file of a session, its folder made first. Not written again when it fails: the result says so.
-    void save(std::string path, std::string bytes, int tag);
+    void save(std::string path, std::string bytes, int tag, bool newFolder = false);
     // The whole file, up to `maxBytes`, into the result's data
     void read(std::string path, int tag, std::size_t maxBytes);
     // The names in a folder, one a line, into the result's data. A missing folder is an empty one.
@@ -59,7 +59,7 @@ private:
     {
         Write, // the whole file: `text`
         Edit,  // keys set in the file as it is then
-        Save,  // the whole file, its folder made first, not kept when it fails
+        Save,  // the whole file, its folder made first (and new, with newFolder), not kept when it fails
         Read,
         List,
     };
@@ -71,6 +71,7 @@ private:
         std::vector<std::pair<std::string, std::string>> keys;
         int tag = 0;
         std::size_t maxBytes = 0;
+        bool newFolder = false;
     };
     void run();
     void push(Job job);

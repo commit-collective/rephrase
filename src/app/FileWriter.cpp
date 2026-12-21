@@ -105,7 +105,15 @@ FileWriter::Result FileWriter::perform(const Job& job)
     case Op::Save:
     {
         std::error_code ec;
-        std::filesystem::create_directories(std::filesystem::path(job.path).parent_path(), ec);
+        const auto folder = std::filesystem::path(job.path).parent_path();
+        if (! job.newFolder)
+            std::filesystem::create_directories(folder, ec);
+        else if (std::filesystem::create_directories(folder.parent_path(), ec);
+                 ! ec && ! std::filesystem::create_directory(folder, ec) && ! ec)
+        {
+            r = outcome(job.path, false, "the folder is there already");
+            break;
+        }
         r = ec ? outcome(job.path, false, ec.message()) : writeWhole(job.path, job.text);
         break;
     }
@@ -159,9 +167,9 @@ void FileWriter::edit(std::string path, std::vector<std::pair<std::string, std::
     push({std::move(path), Op::Edit, {}, std::move(keys)});
 }
 
-void FileWriter::save(std::string path, std::string bytes, int tag)
+void FileWriter::save(std::string path, std::string bytes, int tag, bool newFolder)
 {
-    push({std::move(path), Op::Save, std::move(bytes), {}, tag});
+    push({std::move(path), Op::Save, std::move(bytes), {}, tag, 0, newFolder});
 }
 
 void FileWriter::read(std::string path, int tag, std::size_t maxBytes)

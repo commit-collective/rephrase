@@ -40,6 +40,7 @@ std::string Sessions::folderOf(int number) const
 
 void Sessions::refresh()
 {
+    listFailed_ = false;
     if (available())
         files_.list(folder_, kTag);
 }
@@ -57,6 +58,8 @@ bool Sessions::save(const Session& pads)
 {
     if (! available())
         note_ = "NO STICK TO SAVE TO";
+    else if (listFailed_)
+        note_ = "THE SESSIONS COULD NOT BE READ";
     else if (busy() || ! listed_)
         note_ = "WAIT FOR THE LAST ONE";
     else if (! numbers_.empty() && numbers_.front() >= kSessionsMax)
@@ -119,7 +122,7 @@ void Sessions::saveNext(std::uint32_t sent)
         const std::string bytes = wavBytes(pool_.frames(p.asset), pool_.length(p.asset), rate_);
         pool_.release(p.asset, sent);
         p.asset = {};
-        files_.save(folder + "/" + takeFileName(p.pad), bytes, kTag);
+        files_.save(folder + "/" + takeFileName(p.pad), bytes, kTag, next_ == 0);
     }
     else if (next_ == pending_.size())
         files_.save(folder + "/" + kSessionText, sessionText(saved_), kTag);
@@ -152,7 +155,8 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
             at = end + 1;
         }
         std::sort(numbers_.begin(), numbers_.end(), std::greater<>());
-        listed_ = true;
+        listed_ = r.ok;
+        listFailed_ = ! r.ok;
         if (! r.ok)
             APP_LOG_WARN("sessions", "SESSIONS not listed: %s", r.error.c_str());
         return;

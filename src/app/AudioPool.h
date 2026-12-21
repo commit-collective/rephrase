@@ -54,6 +54,10 @@ public:
                 r.claimedAt = sent;
                 return r.frames.data();
             }
+        // Over the budget while assets share it: refused, for the history to let go of some first. The recording
+        // buffers alone may go over it, every pad with a take and a new one cut at the slowest tempo.
+        if (bytes_ > 0 && recordingBytes() + bytes_ + floats * sizeof(float) > kAudioBudgetBytes)
+            return nullptr;
         try
         {
             Recording r;

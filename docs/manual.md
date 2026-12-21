@@ -199,7 +199,7 @@ to choose and push it:
 - On a session, its takes replace the pads, stopped. Loading counts as one edit, so **NUDGE −** brings back the pads
   you had.
 
-Saving waits while a take records. The pads, the knobs and NUDGE still work with the page open. BACK or PROJECT
+Saving waits while a take records, and Rephrase does not quit or go to standby until a save is done. The pads, the knobs and NUDGE still work with the page open. BACK or PROJECT
 closes it. Up to 9999 sessions fit, in the `sessions` folder of Rephrase's data folder on the stick, one folder each.
 
 ## Screen

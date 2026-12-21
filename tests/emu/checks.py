@@ -31,6 +31,8 @@ from layout import lamp_level, rgb_lamp  # noqa: E402  (the emulator's app/, on 
 
 LIVE_SAMPLING, SHIFT, MUTE, PLAY, STOP, REC = (5, 6), (2, 0), (1, 4), (2, 3), (2, 2), (2, 1)
 NUDGE_DOWN, NUDGE_UP = (6, 2), (6, 1)
+SYNC, TEMPO_RESET = (6, 5), (6, 3)
+TEMPO_FADER_WORD, TEMPO_FADER_MIDDLE, TEMPO_FADER_END = 0x58, 512, 1023
 STEP1, SCENE, SLICE = (3, 0), (2, 6), (1, 6)
 PROJECT, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
@@ -443,14 +445,7 @@ def check_sources(r, c):
     """With INPUT on MAIN, REC records what Rephrase plays: a take of the take on air, on the same bar."""
     p, s = Panel(r), r.session
     log, want = take_on_main(r, c, 0)
-    p.press(LIVE_SAMPLING)
-    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
-    for _ in range(8):  # one click at a time: past the deck MASTER follows, to MAIN
-        s.send("enc %d 1" % KNOB_INPUT)
-        if log.wait("INPUT MAIN", 0.6, s.pump):
-            break
-    else:
-        c.expect(False, "knob 1 does not reach MAIN: %s" % log.recent())
+    input_main(r, c, log)
     p.press(REC)
     done = log.wait("finished:", 6, s.pump)
     c.expect(done and "TAKE 2" in done and "4 beats" in done, "REC does not record take 2 from MAIN: %s" % done)
@@ -727,6 +722,62 @@ def check_grid_loss(r, c):
     phase = median([a.frame - b.frame for a, b in met]) + PHONES_SKEW
     c.measure("realigned_phase_frames", phase)
     c.expect(abs(phase) < PHASE_LIMIT, "the take is %.1f ms off after the master came back" % ms(phase))
+
+
+def check_own_clock(r, c):
+    """With SYNC off the take plays on Rephrase's own clock: the deck's tempo does not move it, the tempo fader does
+    and RESET puts it back. With the deck stopped a take is recorded from MAIN on that clock."""
+    p, s = Panel(r), r.session
+    log, take = take_on_main(r, c)
+
+    def heard(what, speed=1.0, seconds=3.5):
+        found = decode(s.record(seconds), speed=speed)
+        gaps = c.measure("gaps_" + what, [b.frame - a.frame for a, b in zip(found, found[1:])])
+        c.expect(len(gaps) >= 4, "%s: too few clicks, %d" % (what, len(found)))
+        worst = max(abs(g - BEAT / speed) for g in gaps)
+        c.measure("beat_error_frames_" + what, round(worst, 1))
+        c.expect(worst < BEAT_LIMIT, "%s: beats are off by %.1f ms" % (what, ms(worst)))
+        loop = [k.left for k in found]
+        c.expect(is_bar_loop(loop) and sorted(set(loop)) == take, "%s: MAIN plays %s, not %s" % (what, loop, take))
+
+    def fader(value):
+        s.send("word 0x%x %d" % (TEMPO_FADER_WORD, value))
+        s.pump(0.3)
+
+    p.press(SYNC)
+    c.expect(log.wait("CLOCK its own", 2, s.pump), "SYNC does not leave the master: %s" % log.recent())
+    r.bench.post("api/deck/%d/tempo/126" % rig.TRACK_DECK)
+    s.pump(1)
+    heard("sync_off")
+    fader(0)  # past the clock's tempo, wherever the fader was
+    fader(TEMPO_FADER_END)
+    s.pump(1)
+    heard("fader", round(clicks.BPM * 1.1, 1) / clicks.BPM)
+    p.press(TEMPO_RESET)
+    s.pump(1)
+    heard("reset")
+    r.bench.post("api/deck/%d/play/0" % rig.TRACK_DECK)
+    p.press(SYNC)  # follows the master again once it plays
+    c.expect(log.wait("SYNC on", 2, s.pump), "SYNC does not come back on: %s" % log.recent())
+    s.pump(3)
+    input_main(r, c, log)
+    p.press(REC)
+    done = log.wait("finished:", 6, s.pump)
+    c.expect(done and "TAKE 2" in done and "4 beats" in done,
+             "REC does not record take 2 from MAIN without a master: %s" % log.recent())
+    screen(r, c, "own_clock")
+
+
+def input_main(r, c, log):
+    """SAMPLING, with INPUT turned to MAIN."""
+    s = r.session
+    Panel(r).press(LIVE_SAMPLING)
+    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+    for _ in range(8):  # one click at a time: past the deck MASTER follows, to MAIN
+        s.send("enc %d 1" % KNOB_INPUT)
+        if log.wait("INPUT MAIN", 0.6, s.pump):
+            return
+    c.expect(False, "knob 1 does not reach MAIN: %s" % log.recent())
 
 
 def monitor_heard(r, c):
@@ -1118,7 +1169,7 @@ def check_standby(r, c):
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
           ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("session", check_session), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice),
-          ("grid_loss", check_grid_loss), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
+          ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),
           ("slow_write", check_slow_write), ("ui_stall", check_ui_stall),

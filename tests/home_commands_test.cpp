@@ -54,13 +54,23 @@ void panel()
     CHECK(step.kind == H::Step && step.value == 2);
     const auto up = app::homeCommand(ev(hal::step(3), K::Release), s);
     CHECK(up.kind == H::StepUp && up.value == 2);
+    const auto letGo = app::homeCommand(ev(Control::ExtNudgeUp, K::Release), s); // SHIFT may go up first
+    CHECK(letGo.kind == H::Nudge && letGo.value == 0);
+    const auto fader = app::homeCommand(ev(Control::TempoFader, K::Value, 700), s);
+    CHECK(fader.kind == H::TempoFader && fader.value == 700);
+    CHECK(app::homeCommand(ev(Control::TempoRange, K::Press), s).kind == H::TempoRange);
+    CHECK(app::homeCommand(ev(Control::TempoReset, K::Press), s).kind == H::TempoReset);
+    CHECK(app::homeCommand(ev(Control::Sync, K::Press), s).kind == H::Sync);
+    CHECK(app::homeCommand(ev(Control::Sync, K::Release), s).kind == H::None);
     // The strip is the PHONES blend on the PHONES page or with SHIFT only
     CHECK(app::homeCommand(ev(Control::Strip, K::Value, 90), s).kind == H::None);
     s.shift = true;
     CHECK(app::homeCommand(ev(Control::Back, K::Press), s).kind == H::Quit);
     const auto hold = app::homeCommand(ev(hal::step(16), K::Press), s); // SHIFT: stores over it or deletes it
     CHECK(hold.kind == H::StepHold && hold.value == 15);
-    CHECK(app::homeCommand(ev(Control::ExtNudgeDown, K::Press), s).kind == H::None);
+    const auto nudge = app::homeCommand(ev(Control::ExtNudgeDown, K::Press), s); // SHIFT: the own clock's
+    CHECK(nudge.kind == H::Nudge && nudge.value == -1);
+    CHECK(app::homeCommand(ev(Control::ExtNudgeUp, K::Press), s).value == 1);
     CHECK(app::homeCommand(ev(Control::Selector, K::Turn, 1), s).kind == H::Zoom);
     const auto mix = app::homeCommand(ev(Control::Strip, K::Value, 200), s);
     CHECK(mix.kind == H::PhonesMix && mix.value == 127);

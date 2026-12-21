@@ -4,7 +4,11 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
-Takes can follow the tempo without changing pitch.
+Takes can follow the tempo without changing pitch, and Rephrase keeps time on its own when no deck leads.
+
+### Compatibility changes
+
+- With no tempo master, launches, stops and snapshots wait for the own clock's next bar. They used to happen at once.
 
 ### Takes
 
@@ -13,6 +17,13 @@ Takes can follow the tempo without changing pitch.
 - SLICE opens a page for the selected take, with its slices, WARP, MARKER for their length and SLICE GAP for what
   fills them at a slower tempo.
 - The settings hold the WARP, MARKER and SLICE GAP that new takes start with.
+- MAIN and takes can be recorded with no deck playing.
+
+### Tempo
+
+- When the tempo master stops, Rephrase's own clock goes on from its last beat at its tempo.
+- SYNC switches between following the tempo master and the own clock.
+- The tempo fader, RANGE and RESET set the own clock's tempo. SHIFT + NUDGE, held, moves its beat back or ahead.
 
 ## v0.4.0
 

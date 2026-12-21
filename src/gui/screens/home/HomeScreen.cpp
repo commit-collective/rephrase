@@ -1086,11 +1086,18 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
 
     const int master = view.link.masterNumber;
     const double tempo = view.link.masterTempo;
-    if (master != 0)
+    const bool ownClock = view.link.ownClock;
+    if (ownClock)
+        std::snprintf(text, sizeof text, "OWN CLOCK");
+    else if (master != 0)
         std::snprintf(text, sizeof text, "MASTER %d", master);
     else
         std::snprintf(text, sizeof text, "NO MASTER");
-    dl.text(kMasterX, kLabelY, Align::Left, TextStyleId::Label, master != 0 ? p.master : p.muted, text);
+    dl.text(kMasterX, kLabelY, Align::Left, TextStyleId::Label,
+            ownClock      ? p.text
+            : master != 0 ? p.master
+                          : p.muted,
+            text);
     if (tempo > 0)
         std::snprintf(text, sizeof text, "%.1f", tempo);
     else

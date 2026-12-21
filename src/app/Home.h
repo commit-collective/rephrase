@@ -33,6 +33,10 @@
 //   NUDGE -          undo the last edit: a take recorded, re-recorded or deleted, or a knob's turn. It comes back at
 //                    once, in its phase on a playing pad, stopped on an empty one. Refused while a take records
 //   NUDGE +          redo
+//   SYNC             lit: the takes play on the tempo master's beats, and on Rephrase's own clock while there are none.
+//                    Off: on its own clock (app/OwnClock.h)
+//   TEMPO, RANGE     the own clock's tempo and the fader's reach. RESET: back to the tempo it took over at
+//   SHIFT + NUDGE    held: the own clock runs ahead (+) or falls back (-)
 //   SHIFT + BACK     quit to the boot menu. POWER (handled by Main) is the boot menu's standby
 //
 // Pad lamps: off empty, white blinking armed, red recording, cyan in the headphones, green on air. A change waiting
@@ -46,6 +50,7 @@
 #include "app/HomeCommands.h"
 #include "app/InputPick.h"
 #include "app/Modes.h"
+#include "app/OwnClock.h"
 #include "app/PadPage.h"
 #include "app/Pages.h"
 #include "app/Params.h"
@@ -177,6 +182,7 @@ public:
     {
         holds_.cancel();
         stepHolds_.cancel();
+        ownClock_.nudge(0, lastFrameMs_);
     }
     // Panel events were lost: a release may be among them, so no hold goes on and SHIFT counts as up
     void inputLost()
@@ -231,6 +237,7 @@ private:
     bool recording() const noexcept; // a take is armed or recording, a new one of a pad included
     bool recordedFrom(int slot) const noexcept; // the take INPUT is on while another pad records from it
     void readLink(double nowMs);
+    void leadClock(double nowMs); // the beats the takes play on: the master's, or Rephrase's own
     void pad(int slot, double nowMs);
     void rec();
     bool record(int slot, bool retro);
@@ -278,8 +285,8 @@ private:
     int startGrid_ = 4, startOffsetMs_ = 0; // GRID and OFFSET as the settings start them: SHIFT + turn goes back
     AutoSelect autoSelect_;                 // input.select in MASTER
     bool shift_ = false, quit_ = false;
-    PadPage page_;                  // the pads' slots
-    engine::ClockTempo clockTempo_; // the timeline's scale without the master
+    PadPage page_; // the pads' slots
+    OwnClock ownClock_;
     DeleteHolds<> holds_;
     DeleteHolds<kSnapshots>
         stepHolds_;             // SHIFT + a step key: a tap stores the pads over its snapshot, a hold deletes it
@@ -318,7 +325,7 @@ private:
         bool operator==(const Beats&) const noexcept = default;
     };
     static Beats beatsOf(const prolink::Player& p, int number, double nowMs);
-    Beats beats_, masterBeats_; // the input deck's and the master's
+    Beats beats_, masterBeats_; // the input's, and those the takes play on
     struct Sent
     {
         Beats beats;

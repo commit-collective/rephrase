@@ -39,6 +39,11 @@ struct HomeCommand
         Step,       // a step key: value, the snapshot, 0 to 15
         StepHold,   // SHIFT + a step key: value, the snapshot
         StepUp,     // a step key let go: value, the snapshot
+        TempoFader, // the tempo fader: value, 0 to 1023
+        TempoRange, // RANGE
+        TempoReset, // RESET
+        Sync,       // SYNC
+        Nudge,      // SHIFT + NUDGE: value 1 (+) or -1 (-) while held, 0 once let go
     };
     Kind kind = Kind::None;
     int value = 0;
@@ -62,8 +67,22 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandStat
         return {H::Shift, press ? 1 : 0};
     if (e.control == C::Back && press && s.shift)
         return {H::Quit};
-    if ((e.control == C::ExtNudgeDown || e.control == C::ExtNudgeUp) && press && ! s.shift) // SHIFT: the clock's
-        return {e.control == C::ExtNudgeUp ? H::Redo : H::Undo};
+    if (e.control == C::ExtNudgeDown || e.control == C::ExtNudgeUp)
+    {
+        const bool up = e.control == C::ExtNudgeUp;
+        if (press)
+            return s.shift ? HomeCommand{H::Nudge, up ? 1 : -1} : HomeCommand{up ? H::Redo : H::Undo};
+        if (e.kind == K::Release) // whichever goes up first, SHIFT or NUDGE
+            return {H::Nudge, 0};
+    }
+    if (e.control == C::TempoFader && e.kind == K::Value)
+        return {H::TempoFader, static_cast<int>(e.value)};
+    if (e.control == C::TempoRange && press)
+        return {H::TempoRange};
+    if (e.control == C::TempoReset && press)
+        return {H::TempoReset};
+    if (e.control == C::Sync && press)
+        return {H::Sync};
     if (e.control == C::Selector && e.kind == K::Turn)
         return {s.shift ? H::Zoom : H::Browse, static_cast<int>(e.value)};
     if (e.control == C::SelectorPush && press)

@@ -26,7 +26,8 @@ Keep the original deck audible through the mixer. Rephrase doesn't add LINE IN t
 
 Two decks can have different jobs. The **input deck** tells Rephrase where to cut. The **tempo master**
 tells it when to launch and how fast to play. Keep the two synced. For example, you can sample a vocal
-from deck 2 while deck 1 keeps the room in time.
+from deck 2 while deck 1 keeps the room in time. With no tempo master, or with SYNC off, the takes play on
+[Rephrase's own clock](#sync-and-the-own-clock).
 
 **INPUT selects timing.** If you choose deck 2 but feed deck 1 into LINE IN, you'll record deck 1 on
 deck 2's grid. Match the audio route to your selection, manually or with a [MIDI mapping](#midi).
@@ -106,7 +107,7 @@ PHONES carries it or not. Use it to bounce a few takes into one, or to keep a ta
 take.
 
 These choices show in violet, on the knob, in the header and above the waveform. The takes are cut on the
-tempo master's beats, with the same LENGTH, GRID and OFFSET. Retro takes stay on LINE IN. SHIFT and an empty
+tempo master's beats, or on Rephrase's own clock when it leads, with the same LENGTH, GRID and OFFSET. Retro takes stay on LINE IN. SHIFT and an empty
 pad says so while INPUT is MAIN or a take.
 
 While a take waits or records, INPUT can't move to or from MAIN or a take. Its violet goes darker until the
@@ -138,7 +139,8 @@ or stop it on the master's next bar. Press again while it flashes to cancel the 
 
 Launches, stops, STOP and snapshots all wait for the master's next bar by default. **LAUNCH QUANTIZE** in the
 settings changes that to the next beat, or to the next 2 or 4 bars, counted from the first beat of the master's
-track. When the master loops fewer beats than that, they fall on the loop's first beat.
+track. When the master loops fewer beats than that, they fall on the loop's first beat. When Rephrase's own clock
+leads, they wait for its bars in the same way.
 It is not GRID: GRID says where a recording can begin, and LAUNCH QUANTIZE says when a pad you press takes effect.
 
 To edit a take without launching it, tap its clip or pad on the screen. Look for the outline around
@@ -178,8 +180,7 @@ them on the step keys and switch between them to build a progression, like scene
 
 - **An empty step key** stores the pads in that snapshot. A pad waiting to start or stop on the next bar is stored
   as it will be then.
-- **A stored step key** arms that snapshot. The pads switch to it on the master's next bar, or at once with no
-  master.
+- **A stored step key** arms that snapshot. The pads switch to it on the next bar.
 - **SHIFT + a stored step key** stores the pads over that snapshot when you let go of the key.
 - **SHIFT + holding a stored step key** for a second deletes that snapshot. The delete can be undone.
 
@@ -226,8 +227,29 @@ The PITCH knob transposes the take either way.
 
 With **TEMPO MATCH** set to HALF/DOUBLE, launching from the top chooses the closest of half, original
 or double tempo. The pad shows /2 or x2 when applicable. That choice holds until the next launch.
-If the master pauses, existing loops continue. A start or stop waiting for its bar happens at once,
-with the take from its top. When its beats return, loops realign on a bar.
+If the master pauses, Rephrase's own clock takes over. When the master's beats return, loops realign on a bar.
+
+### SYNC and the own clock
+
+**SYNC** is lit when Rephrase starts. While it is lit, the takes play on the tempo master's beats. When the master
+stops or leaves, Rephrase's own clock goes on from its last beat at its last tempo, and the takes keep playing.
+They follow the master again as soon as its beats return.
+
+Press **SYNC** to turn it off and play on the own clock, whatever the decks do. It goes on from the master's
+beat, so nothing jumps. Press SYNC again to return to the master. With no master since Rephrase started, the own
+clock runs at 120 BPM, or at the tempo of the first take in the session you load.
+
+These controls work the own clock. They leave the takes alone while a master leads.
+
+| Control | What it does |
+|---|---|
+| TEMPO | Changes the tempo, up to 10% each way at first. It takes hold once it passes the current tempo, so nothing jumps. |
+| RANGE | Sets how far TEMPO reaches: 6%, 10%, 16% or 50% each way. Starts at 10%. |
+| RESET | Goes back to the tempo the clock took over at. Lit while it is there. |
+| SHIFT + NUDGE − or + | Hold to let the beat fall back or run ahead by 3%, as you would nudge a platter. The tempo stays the same. |
+
+The header reads **OWN CLOCK** above the tempo while it leads. The takes, their launches and recordings from
+MAIN or a take use it. Recording LINE IN still needs a playing deck. The own clock isn't sent to the decks.
 
 ### The SLICE page
 
@@ -274,7 +296,7 @@ remembers its own view. Sampling starts on A and performing on C.
 the PHONES page or the SLICE page. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
-paused or about to start, the bar and the beat, the master's tempo, the deck the input follows and
+paused or about to start, the bar and the beat, the master's tempo or the own clock's, the deck the input follows and
 where PHONES sits between the cue and MAIN. The box on the right reads PERFORM or SAMPLING. SAMPLING is
 outlined in red, and filled red while a take records. The bar is Rephrase's own count of the master's bars
 since it started following them, not the bar of the master's track. The beat is the master's beat in the
@@ -403,7 +425,7 @@ control change, note and program change syntax and the available outputs.
 
 ## Preview limits
 
-- Rephrase needs a playing input deck sending beats over LINK to record. It doesn't detect beats from LINE IN.
+- Rephrase needs a playing input deck sending beats over LINK to record LINE IN. It doesn't detect beats from LINE IN.
 - You can pick players 1–4 directly. MASTER follows the network tempo master. Keep the audio feed in sync
   with that choice when the master changes.
 - There is no key lock for held sounds. A take either changes pitch with the tempo or plays in slices.
@@ -414,7 +436,7 @@ control change, note and program change syntax and the available outputs.
 | What you see or hear | What to check |
 |---|---|
 | NO CABLE or ADDRESS... | Check LINK and the switch. Allow a few seconds for automatic addressing. |
-| NO BEATS | Check INPUT and start the selected deck. Rephrase needs beats over LINK to record. |
+| NO BEATS | Check INPUT and start the selected deck. Rephrase needs beats over LINK to record LINE IN. |
 | TOO SHORT | There isn't enough audio in memory yet. Wait or choose a shorter length. |
 | TOO SOON | The deck hasn't played for the requested duration. Let it play through another boundary. |
 | IN moves but you hear nothing | Turn on the input monitor and move the PHONES blend toward CUE. |
@@ -422,7 +444,7 @@ control change, note and program change syntax and the available outputs.
 | A take loops privately but OUT stays dark | Launch the pad in performing mode and check that PLAY hasn't paused MAIN. |
 | The wrong track was recorded | Check the mixer send and INPUT together. LINK carries no audio. |
 | No blue waveform | Check whether the player's media has a readable rekordbox export with analysis. |
-| A loop drifts against the mix | Check that the input deck and tempo master are synced. POSITION adjusts a fixed offset. |
+| A loop drifts against the mix | Check that SYNC is lit, and that the input deck and tempo master are synced. POSITION adjusts a fixed offset. |
 
 When you're finished, **SHIFT + BACK** returns to the boot menu. **POWER** requests standby.
 Both end the session and clear the takes.

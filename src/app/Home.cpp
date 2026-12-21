@@ -271,6 +271,28 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::StepUp:
         stepUp(c.value, nowMs);
         break;
+    case H::TempoFader:
+        if (! ownClock_.fader(c.value, nowMs))
+        {
+            char text[48];
+            std::snprintf(text, sizeof text, "TEMPO TAKES HOLD AT %.1f BPM", ownClock_.tempo());
+            notify(text);
+        }
+        break;
+    case H::TempoRange:
+        ownClock_.nextRange();
+        notify("TEMPO RANGE " + std::to_string(ownClock_.range()) + "%");
+        break;
+    case H::TempoReset:
+        ownClock_.reset(nowMs);
+        break;
+    case H::Sync:
+        ownClock_.setSynced(! ownClock_.synced());
+        APP_LOG_INFO("takes", "SYNC %s", ownClock_.synced() ? "on" : "off");
+        break;
+    case H::Nudge:
+        ownClock_.nudge(c.value, nowMs);
+        break;
     }
 }
 
@@ -719,7 +741,7 @@ void Home::readLink(double nowMs)
     {
         v = {};
         v.internal = internal;
-        beats_ = {};
+        beats_ = masterBeats_ = {};
         return;
     }
     v.internal = internal;
@@ -861,6 +883,35 @@ void Home::readLink(double nowMs)
         c.model = d.name;
     }
     masterBeats_ = beatsOf(s.link.players[static_cast<std::size_t>(master)], master, nowMs);
+}
+
+void Home::leadClock(double nowMs)
+{
+    auto& v = view_.link;
+    const bool led = ownClock_.leads();
+    if (ownClock_.synced() && masterBeats_.valid)
+        ownClock_.follow({masterBeats_.beatMs, masterBeats_.barBeat, masterBeats_.trackBeat, masterBeats_.bpm});
+    else
+    {
+        const auto& own = ownClock_.run(nowMs);
+        masterBeats_ = {};
+        masterBeats_.valid = true;
+        masterBeats_.beatMs = own.beatMs;
+        masterBeats_.barBeat = own.barBeat;
+        masterBeats_.trackBeat = own.trackBeat;
+        masterBeats_.bpm = own.bpm;
+        v.masterTempo = own.bpm;
+    }
+    v.ownClock = ownClock_.leads();
+    if (led != v.ownClock)
+        APP_LOG_INFO("takes", "CLOCK %s at %.2f BPM", v.ownClock ? "its own" : "the master's", masterBeats_.bpm);
+    if (v.internal == 0)
+        return;
+    // INPUT inside Rephrase: cut on the beats the takes play on, whichever deck gives them
+    beats_ = masterBeats_;
+    beats_.deck = 0;
+    beats_.track = 0;
+    v.tempo = beats_.bpm;
 }
 
 // A player's beats count while it plays a track and the last one is recent (two beats and a little).
@@ -1578,6 +1629,12 @@ bool Home::takeLoaded(const LoadedSession& loaded)
     steps_.load(to, snapshots, engine_.sent());
     stepHolds_.cancel(); // a held step meant a snapshot of the session before
     scene_ = -1;
+    for (const auto& p : to) // with no master yet, at the tempo the session's takes were cut at
+        if (! p.empty() && p.cutFramesPerBeat > 0)
+        {
+            ownClock_.offer(60.0 * sampleRate_ / p.cutFramesPerBeat, lastFrameMs_);
+            break;
+        }
     notify("LOADED SESSION " + sessionFolderName(sessions_.loadedNumber()));
     APP_LOG_INFO("sessions", "LOADED session %d, undo step %zu", sessions_.loadedNumber(), steps_.undoSteps());
     return true;
@@ -1758,6 +1815,8 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::Bar1] = {layout == 0 ? M::On : M::Off, lc::white};
     f[hal::Control::Bar2] = {layout == 1 ? M::On : M::Off, lc::white};
     f[hal::Control::Bar3] = {layout == 2 ? M::On : M::Off, lc::white};
+    f[hal::Control::Sync] = {ownClock_.synced() ? M::On : M::Off, lc::white};
+    f[hal::Control::TempoReset] = {ownClock_.leads() && ownClock_.atReset() ? M::On : M::Off, lc::white};
     f[hal::Control::LiveSampling] = {view_.sampling ? M::On : M::Off, lc::white};
     f[hal::Control::PadModeMute] = {phonesPage() ? M::On : M::Off, lc::white};
     f[hal::Control::PadModeSlice] = {slicePage() ? M::On : M::Off, lc::white};
@@ -1775,6 +1834,7 @@ void Home::frame(double nowMs)
 {
     snap_ = engine_.takes();
     readLink(nowMs);
+    leadClock(nowMs);
     sendGrid(nowMs);
     for (engine::TakeEvent e; engine_.popTakeEvent(e);)
         event(e);
@@ -1840,8 +1900,6 @@ void Home::frame(double nowMs)
     TimelineInput in;
     in.nowMs = nowMs;
     in.master = {masterBeats_.valid, masterBeats_.beatMs, masterBeats_.barBeat, masterBeats_.bpm};
-    clockTempo_.update(masterBeats_.valid, masterBeats_.bpm); // the scheduler's rule, from the master it is sent
-    in.clockBpm = clockTempo_.bpm();
     in.page = page_;
     in.decks = deckClocks_;
     in.widthPx = gui::home::kLayoutWidth[static_cast<std::size_t>(gui::home::shownLayout(view_))];

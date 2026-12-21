@@ -62,7 +62,7 @@ and disappear when you quit. See [Your first take](docs/manual.md#your-first-tak
 
 ## Limitations
 
-This preview needs a playing input deck sending beats over LINK. Keep it synced to the tempo master.
+Recording LINE IN needs a playing input deck sending beats over LINK. Keep it synced to the tempo master.
 Read the [preview limits](docs/manual.md#preview-limits) before playing a set.
 
 ## Build

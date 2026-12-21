@@ -2,7 +2,7 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.3.0
 
 Edits can be undone, and the pads can be saved to the USB stick as a session and loaded again.
 

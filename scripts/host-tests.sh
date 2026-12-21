@@ -28,9 +28,9 @@ ${CXX:-c++} $flags tests/home_commands_test.cpp -o "$out/home_commands_test"
 ${CXX:-c++} $flags tests/delete_holds_test.cpp -o "$out/delete_holds_test"
 ${CXX:-c++} $flags tests/history_test.cpp -o "$out/history_test"
 ${CXX:-c++} $flags tests/pages_test.cpp -o "$out/pages_test"
-${CXX:-c++} $flags tests/session_file_test.cpp src/app/SessionFile.cpp src/app/SettingsList.cpp src/app/TakeName.cpp \
+${CXX:-c++} $flags tests/session_file_test.cpp src/app/SessionFile.cpp src/engine/Effects.cpp src/app/SettingsList.cpp src/app/TakeName.cpp \
     -o "$out/session_file_test"
-${CXX:-c++} $flags tests/sessions_test.cpp src/app/Sessions.cpp src/app/SessionFile.cpp src/app/FileWriter.cpp \
+${CXX:-c++} $flags tests/sessions_test.cpp src/app/Sessions.cpp src/app/SessionFile.cpp src/engine/Effects.cpp src/app/FileWriter.cpp \
     src/app/SettingsList.cpp src/app/TakeName.cpp src/base/Log.cpp src/base/threads/Spawn.cpp \
     src/base/threads/ThreadMap.cpp src/base/os/linux/Thread.cpp src/base/os/posix/Memory.cpp \
     src/base/os/posix/Time.cpp src/base/os/linux/File.cpp -o "$out/sessions_test"
@@ -44,6 +44,7 @@ ${CXX:-c++} $flags tests/modes_test.cpp -o "$out/modes_test"
 ${CXX:-c++} $flags tests/effects_test.cpp src/engine/Effects.cpp -o "$out/effects_test"
 ${CXX:-c++} $flags tests/take_voice_test.cpp -o "$out/take_voice_test"
 ${CXX:-c++} $flags tests/params_test.cpp -o "$out/params_test"
+${CXX:-c++} $flags tests/fx_knobs_test.cpp src/engine/Effects.cpp -o "$out/fx_knobs_test"
 ${CXX:-c++} $flags -DAPP_NAME="\"rephrase\"" tests/settings_list_test.cpp src/app/Settings.cpp src/app/SettingsList.cpp src/app/TakeName.cpp \
     src/base/os/linux/File.cpp -o "$out/settings_list_test"
 "$out/take_name_test"
@@ -73,5 +74,6 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/effects_test"
 "$out/take_voice_test"
 "$out/params_test"
+"$out/fx_knobs_test"
 "$out/settings_list_test"
 "$out/file_writer_test"

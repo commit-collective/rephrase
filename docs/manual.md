@@ -269,6 +269,54 @@ The three knobs belong to the take, so each pad can have its own. Tap a knob's n
 [settings](#settings), which hold the values new takes start with. MARKER and SLICE GAP do nothing on REPITCH. A pad
 on SLICE shows three short bars after its number.
 
+## Effects
+
+A take can have up to three effects in a row, and MAIN has one more for everything Rephrase plays there. Times follow
+the tempo.
+
+### The FX page
+
+Press **SCALE** to open the page for the selected take. It lists the take's three effects in the order they play, with
+MAIN's effect below them. Tap one to put it on the knobs. The pads keep launching and selecting takes while the page is
+open. SCALE or BACK closes it.
+
+Knob 1 picks the effect, and knob 6 sets how much of it you hear. The knobs between them depend on the effect:
+
+| Effect | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|
+| ECHO | TIME, ⅛ to 1 beat | FEEDBACK | TONE | PING-PONG |
+| REVERB | DECAY | TONE | PRE-DELAY | WIDTH |
+| DUCKER | RATE, ¼ to 4 beats | ATTACK | RELEASE | CURVE |
+| CHORUS | SPEED | DEPTH | WIDTH | |
+| FLANGER | RATE, ½ to 32 beats | DEPTH | FEEDBACK | DELAY |
+| PHASER | RATE, ½ to 32 beats | DEPTH | FEEDBACK | CENTER |
+| DRIVE | DRIVE | TONE | LEVEL | |
+| LO-FI | BITS | REDUCE, for fewer samples | TONE | |
+| EQ | LOW | MID | HIGH | MID FREQ |
+| COMP | THRESHOLD | RATIO | ATTACK | RELEASE |
+| REPEAT, on MAIN only | SIZE, ⅛ to 1 beat | | | |
+
+Hold SHIFT while turning for the smallest step. Tap a knob's name or value to put it back to its start. On EFFECT, that
+takes the effect off. A take needs to be recorded before its effects can be set.
+
+You hear a take's effects in PHONES as well as on MAIN. Echoes and reverb ring on when the take leaves MAIN, on up to
+four takes at once. A take's effects are saved with it in sessions and snapshots, and NUDGE − undoes a change to them.
+A take recorded on an empty pad starts without effects.
+
+### MAIN's effect
+
+- **FX** picks ECHO, REVERB, REPEAT or DUCKER. SHIFT + FX goes back through them.
+- **FX ON** turns it on, and flashes while it is on. Press it again to turn it off. Echoes and reverb ring out.
+- **FX LEVEL** sets how much of it you hear. All four share it.
+
+REPEAT plays the last part of a beat over and over while it is on. When you turn it off, the takes are where they
+would have been without it. Turn FX LEVEL all the way up to hear the repeat alone. DUCKER dips the sound in time with the
+beat, at the RATE you set.
+
+The effect works on what Rephrase plays on MAIN, not on the decks. PHONES has it on its MAIN side, and a recording from
+MAIN includes it. Its knobs are on the FX page. Rephrase remembers them for next time, whichever session you load, but it
+always starts with the effect off.
+
 ## Sessions
 
 A session is the 16 pads saved to the USB stick: each take's audio and its knobs, and the snapshots with their
@@ -293,7 +341,7 @@ Press **BAR 1**, **2** or **3**, or tap **A**, **B** or **C** in Rephrase's own 
 remembers its own view. Sampling starts on A and performing on C.
 
 **BACK** returns to the page you were on before: the previous view, or the view under PROJECT, SCENE, the settings,
-the PHONES page or the SLICE page. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
+the PHONES page, the SLICE page or the FX page. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
 paused or about to start, the bar and the beat, the master's tempo or the own clock's, the deck the input follows and

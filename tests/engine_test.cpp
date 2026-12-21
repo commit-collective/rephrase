@@ -479,6 +479,49 @@ void resampledOnTheBeat()
         CHECK(clicksAt(rig.mainL, 20, 27, kAhead, kTolerance, engine::levelGain(-60)));
     }
 }
+// MAIN's effect: on MAIN, in PHONES' MAIN side and in a take of MAIN, and not on the cue
+void effectOnMain()
+{
+    using K = engine::TakeCommand::Kind;
+    Rig rig;
+    rig.clicks = true;
+    rig.inputEnd = static_cast<std::int64_t>(9 * kFpb);
+    const auto capacity = rig.engine.takeCapacity();
+    std::vector<float> first(2 * static_cast<std::size_t>(capacity)), second(first.size());
+    // Between the beats, where the clicks' echoes fall and nothing else does
+    const auto echoes = [](const std::vector<float>& v, int beat)
+    { return loudest(v, (beat + 0.7) * kFpb, (beat + 0.9) * kFpb); };
+    rig.runUntil(kFpb / 2);
+    send(rig, K::Arm, 0, &first, capacity);
+    rig.runUntil(10 * kFpb);
+    send(rig, K::Main, 0); // on MAIN from beat 12
+    rig.runUntil(14 * kFpb);
+    engine::TakeCommand fx;
+    fx.kind = K::MainFx;
+    fx.fx = engine::freshFx(engine::FxType::Echo); // 3/4 of a beat
+    fx.fx.value[engine::kFxAmount] = 100;
+    fx.fxOn = true;
+    CHECK(rig.engine.send(fx));
+    rig.engine.setPhonesMix(1); // the cue alone
+    rig.runUntil(18 * kFpb);
+    rig.engine.setPhonesMix(0); // MAIN alone
+    engine::TakeCommand source;
+    source.kind = K::Source;
+    source.source = engine::kSourceMain;
+    CHECK(rig.engine.send(source));
+    send(rig, K::Arm, 1, &second, capacity); // beats 20 to 24 of MAIN
+    rig.runUntil(25 * kFpb);
+    CHECK(echoes(rig.mainL, 13) < 0.001f && echoes(rig.mainL, 17) > 0.05f);
+    CHECK(echoes(rig.phonesL, 17) < 0.001f && echoes(rig.phonesL, 21) > 0.05f);
+    CHECK(rig.engine.takes().takes[1].state == engine::TakeState::Playing);
+    fx.fxOn = false;
+    CHECK(rig.engine.send(fx));
+    send(rig, K::Main, 0); // off MAIN on beat 28, and the take of MAIN on it with its echoes
+    rig.runUntil(26 * kFpb);
+    send(rig, K::Main, 1);
+    rig.runUntil(44 * kFpb);
+    CHECK(echoes(rig.mainL, 41) > 0.05f);
+}
 } // namespace
 
 int main()
@@ -490,6 +533,7 @@ int main()
     cancelledAgain();
     clicksLandOnTheBeat();
     resampledOnTheBeat();
+    effectOnMain();
     if (failures != 0)
         return 1;
     std::printf("engine_test: ok\n");

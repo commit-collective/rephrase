@@ -4,6 +4,18 @@ Newest first. A release is a tagged commit.
 
 ## v0.5.0
 
+Takes have their own effects, and MAIN has one more on the panel's FX controls.
+
+### Effects
+
+- SCALE opens the FX page, where each take gets up to three effects in a row, with their settings on the knobs.
+- The effects are ECHO, REVERB, DUCKER, CHORUS, FLANGER, PHASER, DRIVE, LO-FI, EQ and COMP.
+- FX ON turns on an effect over all of MAIN, FX picks ECHO, REVERB, REPEAT or DUCKER, and FX LEVEL sets how much.
+- Echo times, repeats, the ducker, the flanger and the phaser follow the tempo.
+- Sessions and snapshots keep the takes' effects, and NUDGE − undoes a change to them.
+
+## v0.5.0
+
 Takes can follow the tempo without changing pitch, and Rephrase keeps time on its own when no deck leads.
 
 ### Compatibility changes

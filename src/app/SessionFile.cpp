@@ -1,5 +1,7 @@
 #include "app/SessionFile.h"
 
+#include "app/FxKnobs.h"
+
 #include "app/History.h"
 #include "app/SettingsList.h"
 #include "engine/BeatGrid.h"
@@ -134,6 +136,8 @@ void setField(SavedPad& p, std::string_view field, std::string_view value)
         (void)parse(value, c.warp.markerQuarters);
     else if (field == "slice_gap")
         (void)parseChoice(value, engine::SliceGap::PingPong, c.warp.gap);
+    else if (field.size() == 3 && field.substr(0, 2) == "fx" && field[2] >= '1' && field[2] < '1' + engine::kChainSlots)
+        c.fx[static_cast<std::size_t>(field[2] - '1')] = fxOfLine(value, false);
 }
 
 // What a pad must hold to be a take: its file, and the beats in it
@@ -208,6 +212,9 @@ void putPad(std::string& out, std::string_view prefix, const SavedPad& p)
     put(out, prefix, i, "warp", std::to_string(static_cast<int>(c.warp.mode)));
     put(out, prefix, i, "marker", std::to_string(c.warp.markerQuarters));
     put(out, prefix, i, "slice_gap", std::to_string(static_cast<int>(c.warp.gap)));
+    for (std::size_t k = 0; k < c.fx.size(); ++k)
+        if (c.fx[k].type != engine::FxType::None)
+            put(out, prefix, i, ("fx" + std::to_string(k + 1)).c_str(), fxLine(c.fx[k]));
 }
 
 // The pads read so far, of the session or of one snapshot

@@ -86,6 +86,20 @@ inline Box timelineRowsBox(bool sampling) noexcept
     const float lane = std::round(kTimelineBox.h * inputLaneShare(sampling));
     return {kTimelineBox.x, kTimelineBox.y + lane + kLaneGap, kTimelineBox.w, kTimelineBox.h - lane - kLaneGap};
 }
+// The FX page's tiles, in the timeline's place: a caption, a take's three effects, a caption, and MAIN's
+inline constexpr float kFxCaptionH = 22, kFxTileH = 58, kFxTileGap = 4;
+inline Box fxTileBox(int tile) noexcept
+{
+    const float y = kTimelineBox.y + kFxCaptionH + static_cast<float>(tile) * (kFxTileH + kFxTileGap);
+    return {kTimelineBox.x, tile == kFxMainTile ? y + kFxCaptionH : y, kTimelineBox.w, kFxTileH};
+}
+inline int fxTileAt(int x, int y) noexcept
+{
+    for (int i = 0; i < kFxTiles; ++i)
+        if (fxTileBox(i).holds(x, y))
+            return i;
+    return -1;
+}
 // The rows share the box, a pixel apart when there is room.
 inline float rowGap(const Box& rows, int count) noexcept
 {

@@ -58,6 +58,12 @@ void panel()
     CHECK(letGo.kind == H::Nudge && letGo.value == 0);
     const auto fader = app::homeCommand(ev(Control::TempoFader, K::Value, 700), s);
     CHECK(fader.kind == H::TempoFader && fader.value == 700);
+    CHECK(app::homeCommand(ev(Control::FxOn, K::Press), s).kind == H::FxOn);
+    CHECK(app::homeCommand(ev(Control::FxOn, K::Release), s).kind == H::None); // it stays on
+    const auto pick = app::homeCommand(ev(Control::FxSelect, K::Press), s);
+    CHECK(pick.kind == H::FxPick && pick.value == 1);
+    const auto amount = app::homeCommand(ev(Control::FxLevel, K::Value, 512), s);
+    CHECK(amount.kind == H::FxLevel && amount.value == 512);
     CHECK(app::homeCommand(ev(Control::TempoRange, K::Press), s).kind == H::TempoRange);
     CHECK(app::homeCommand(ev(Control::TempoReset, K::Press), s).kind == H::TempoReset);
     CHECK(app::homeCommand(ev(Control::Sync, K::Press), s).kind == H::Sync);

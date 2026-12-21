@@ -31,6 +31,7 @@ app::SavedPad pad(int n)
     p.cutBeats = 4;
     p.cutFramesPerBeat = 44100.0 * 60 / 121.37;
     p.controls = {-35, -1200, 7, 8, 2, -300, {engine::Warp::Slice, 1, engine::SliceGap::PingPong}};
+    p.controls.fx = {engine::freshFx(engine::FxType::Echo), {}, engine::freshFx(engine::FxType::LoFi)};
     p.countBeats = 8;
     return p;
 }
@@ -73,6 +74,9 @@ void text()
                                            "pad.2.warp=2\npad.2.slice_gap=x\npad.2.pitch=-2147483648\n"
                                            "pad.2.count_beats=-1\npad.2.deck=?\n");
     CHECK(damaged.pads.size() == 1 && damaged.pads[0].controls == kept.controls && damaged.pads[0].countBeats == 0);
+    // An effect of a later version: the pad keeps its take, without it
+    const auto later = app::parseSession(app::sessionText({pad(1)}) + "pad.2.fx1=granular 1 2 3 4 5\n");
+    CHECK(later.pads.size() == 1 && later.pads[0].controls.fx[0] == engine::FxSlot{});
     auto escape = pad(0);
     escape.file = "../x.wav";
     CHECK(app::parseSession(app::sessionText({escape})).pads.empty());

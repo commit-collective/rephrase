@@ -1,5 +1,6 @@
 #include "gui/screens/home/HomeScreen.h"
 
+#include "gui/screens/home/FxChainView.h"
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/SliceViewer.h"
 #include "gui/screens/home/TakeShares.h"
@@ -183,7 +184,7 @@ void layoutSelector(DrawList& dl, const HomeView& view, const UiContext& ctx)
     {
         const Box b = layoutBox(i);
         const RectF box{b.x, b.y, b.w, b.h};
-        const bool on = ! view.slicePage && static_cast<int>(view.layout) == i;
+        const bool on = view.takePage == TakePage::None && static_cast<int>(view.layout) == i;
         if (on)
             dl.fill(box, p.accent);
         else
@@ -1158,11 +1159,13 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         decks(dl, view, ctx);
         titleRow(dl, view, ctx, kBelowTiles + 5);
         meters(dl, view, p);
-        if (view.slicePage)
+        if (view.takePage == TakePage::Fx)
+            fxChainView(dl, view, ctx);
+        else if (view.takePage == TakePage::Slice)
             sliceViewer(dl, view, ctx, {kTimelineBox.x, kTimelineBox.y, kTimelineBox.w, kTimelineBox.h});
         else
             timeline(dl, view, ctx, {kTimelineBox.x, kTimelineBox.y, kTimelineBox.w, kTimelineBox.h});
-        selectedTake(dl, view, ctx, ! view.slicePage);
+        selectedTake(dl, view, ctx, view.takePage == TakePage::None);
         takes(dl, view.takes, ctx);
         break;
     case Layout::Lanes:

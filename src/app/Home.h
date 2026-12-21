@@ -46,6 +46,7 @@
 #include "app/AudioPool.h"
 #include "app/Browse.h"
 #include "app/DeleteHolds.h"
+#include "app/FxKnobs.h"
 #include "app/History.h"
 #include "app/HomeCommands.h"
 #include "app/InputPick.h"
@@ -99,6 +100,7 @@ struct HomeSettings
     double sampleRate = 44100;                       // the audio's, for POSITION in ms
     bool halfDouble = false;                         // TEMPO MATCH HALF/DOUBLE
     int launchBeats = 4;                             // LAUNCH QUANTIZE
+    MainFx mainFx;                                   // the effects on MAIN, as last left
     engine::TakeWarp warp;                           // a new take's WARP, MARKER and SLICE GAP
     std::string takeName{kDefaultTakeName};          // the takes' names (app/TakeName.h)
     std::string sessionsFolder;                      // where sessions are saved, empty for nowhere
@@ -132,12 +134,13 @@ public:
     void stepDown(int index, bool shift, double nowMs);
     void stepUp(int index, double nowMs);
     void cancelStepHolds() noexcept { stepHolds_.cancel(); }
-    // The layout shown and the PHONES or SLICE page over it, for the way back (app/Pages.h)
+    // The layout shown and the PHONES, SLICE or FX page over it, for the way back (app/Pages.h)
     Page page() const noexcept { return {over_, static_cast<int>(view_.layout), view_.sampling}; }
-    // Shows a layout, or the PHONES or SLICE page of the mode the app is in
+    // Shows a layout, or the PHONES, SLICE or FX page of the mode the app is in
     void show(const Page& p)
     {
-        over_ = p.kind == PageKind::Phones || p.kind == PageKind::Slice ? p.kind : PageKind::Layout;
+        const bool ours = p.kind == PageKind::Phones || p.kind == PageKind::Slice || p.kind == PageKind::Fx;
+        over_ = ours ? p.kind : PageKind::Layout;
         setLayout(p.layout);
     }
     // The settings page's changes that are taken at once
@@ -163,6 +166,7 @@ public:
     // Whether a layout, the mode or the input monitor changed since the last call, for the settings to remember them.
     bool takeKeptChange() { return std::exchange(keptChanged_, false); }
     const ModeLayouts& layouts() const noexcept { return layouts_; }
+    const MainFx& mainFx() const noexcept { return mainFx_; }
     void setStatus(std::string status) { view_.status = std::move(status); }
     void notify(std::string text) { view_.note = std::move(text); }
     void setSystem(const gui::home::SystemView& s) { view_.system = s; }
@@ -253,6 +257,13 @@ private:
     void pickLayout(int index);
     bool phonesPage() const noexcept { return over_ == PageKind::Phones; }
     bool slicePage() const noexcept { return over_ == PageKind::Slice; }
+    bool fxPage() const noexcept { return over_ == PageKind::Fx; }
+    bool takePage() const noexcept { return slicePage() || fxPage(); } // the selected take's own
+    bool beginEdit(int slot, int what); // a playing take's knob moves: false when it cannot
+    void editFx(int knob, ParamEdit::Kind kind, int value, bool fine); // the FX page's knobs
+    void fillFx();
+    void changeMainFx(const MainFx& to);
+    void sendMainFx();
     const std::array<ParamId, 6>& knobs() const noexcept;
     int knobTarget() const noexcept;
     void readSliceWave(std::uint32_t& budget);
@@ -347,7 +358,11 @@ private:
     // The knobs' last change: a turn is one step once it rests, or once another setting or pad turns
     double editMs_ = -1;
     int editSlot_ = -1;
-    ParamId editId_ = ParamId::None;
+    int editWhat_ = 0; // the knob last turned on it: a ParamId, or kFxEdit and on for the FX page's
+    MainFx mainFx_;
+    bool mainFxOn_ = false, mainFxSent_ = false;
+    double mainFxMs_ = -1; // its last change not kept yet
+    int fxTile_ = 0;       // the FX page's effect its knobs set
     // The engine's takes as this frame read them, a copy: nothing read from it changes or goes during a call
     engine::TakesSnapshot snap_{};
     Sessions sessions_; // saved on the stick, their takes loaded into audio_

@@ -303,6 +303,23 @@ struct EncoderView
     bool held = false;     // it cannot move while a take records: drawn darker
 };
 
+// An effect on the FX page
+struct FxTile
+{
+    std::string name, knobs; // its own knobs' values in a line
+    float amount = 0;        // 0 to 1
+    bool empty = true;       // no effect there
+};
+inline constexpr int kFxMainTile = 3, kFxTiles = kFxMainTile + 1; // a take's three effects, then MAIN's
+
+// A page of the selected take in place of layout A's timeline
+enum class TakePage
+{
+    None,
+    Slice,
+    Fx,
+};
+
 // The system meter in the header, read once a second.
 struct SystemView
 {
@@ -349,7 +366,10 @@ inline constexpr std::size_t kSliceWave = 2048;
 struct HomeView
 {
     Layout layout = Layout::Timeline;
-    bool slicePage = false; // the SLICE page over the layout
+    TakePage takePage = TakePage::None; // over the layout
+    std::array<FxTile, kFxTiles> fx{};  // for the FX page
+    int fxTile = 0;                     // the one its knobs set
+    bool mainFxOn = false;
     std::array<float, kSliceWave> sliceWave{};
     std::string_view name, version;
     LinkView link;
@@ -372,6 +392,6 @@ struct HomeView
 // The layout the screen is laid out as: the SLICE page is A with the slices in the timeline's place
 inline Layout shownLayout(const HomeView& view) noexcept
 {
-    return view.slicePage ? Layout::Timeline : view.layout;
+    return view.takePage != TakePage::None ? Layout::Timeline : view.layout;
 }
 } // namespace gui::home

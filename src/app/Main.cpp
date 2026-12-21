@@ -331,6 +331,7 @@ int run(hal::PlatformSettings settings)
             (void)mergeConfigFile(layoutFile, kept);
         homeSettings.inputMonitor = get(kept, "input_monitor", get(settings, "input_monitor", "0")) == "1";
         homeSettings.sampling = get(kept, "sampling", "0") == "1";
+        homeSettings.mainFx.read([&kept](const std::string& key) { return get(kept, key, ""); });
         homeSettings.layouts = app::keptLayouts(
             app::layoutIndex(get(kept, "layout_sampling", "")), app::layoutIndex(get(kept, "layout_performing", "")),
             app::layoutIndex(get(kept, "home_layout", get(settings, "home_layout", ""))), homeSettings.sampling);
@@ -489,7 +490,8 @@ int run(hal::PlatformSettings settings)
                                      std::atoi(settingsPage.value("timeline_ahead").c_str()));
         }
         if (home.takeKeptChange() && ! layoutFile.empty())
-            files.replace(layoutFile, app::keptText(home.layouts(), home.view().inputMonitor, home.view().sampling));
+            files.replace(layoutFile, app::keptText(home.layouts(), home.view().inputMonitor, home.view().sampling) +
+                                          home.mainFx().kept());
         if (midi)
         {
             if (now - lastMidiScan >= 1000.0) // MIDI hot-plug

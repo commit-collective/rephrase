@@ -1,6 +1,6 @@
 // The pages the screen shows and the way back through them. BACK goes to the page shown before, HOME to the mode's
-// layout with nothing over it. A page is a layout (A, B or C), or a page over it: PHONES, SLICE, the settings,
-// PROJECT or SCENE.
+// layout with nothing over it. A page is a layout (A, B or C), or a page over it: PHONES, SLICE, FX, the
+// settings, PROJECT or SCENE.
 // Changing the mode starts the way back anew, as each mode has its own layout.
 //
 // Plain code for the UI thread, tested on the host (tests/pages_test.cpp).
@@ -18,6 +18,7 @@ enum class PageKind : std::uint8_t
     Layout,
     Phones,
     Slice,
+    Fx,
     Settings,
     Project,
     Scene,

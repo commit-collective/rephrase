@@ -34,10 +34,13 @@ NUDGE_DOWN, NUDGE_UP = (6, 2), (6, 1)
 SYNC, TEMPO_RESET = (6, 5), (6, 3)
 TEMPO_FADER_WORD, TEMPO_FADER_MIDDLE, TEMPO_FADER_END = 0x58, 512, 1023
 STEP1, SCENE, SLICE = (3, 0), (2, 6), (1, 6)
+SCALE, FX_SELECT, FX_ON, FX_LEVEL_WORD = (1, 7), (5, 7), (6, 7), 0x5a  # SCALE: the FX page
 PROJECT, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
 KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
 KNOB_WARP, KNOB_GAP = 1, 3  # on the SLICE page
+KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
+MAIN_FX_TILE = (300, 377)  # there too
 LIVE_LAMP = 0x02
 STRIP_CUE, STRIP_MAIN = 127, 0  # the strip's top and bottom: cue only, MAIN only
 BEAT = clicks.RATE * 60.0 / clicks.BPM  # frames
@@ -699,6 +702,51 @@ def check_slice(r, c):
              "at 114 BPM MAIN does not play the take's beats %s: %s" % (take, heard))
 
 
+def check_effects(r, c):
+    """An echo on the take puts a click three quarters of a beat after each of its own. Beat repeat on MAIN plays one
+    beat over and over, and off again the take is where it would have been."""
+    p, s = Panel(r), r.session
+    log, take = take_on_main(r, c)
+    p.press(SCALE)
+    s.pump(0.3)
+    s.send("enc %d 1" % KNOB_EFFECT)  # NONE to ECHO
+    s.pump(0.2)
+    s.send("enc %d -12" % KNOB_FEEDBACK)  # one echo of each click
+    s.pump(2.5)
+    found = decode(s.record(4.0))
+    s.shot(os.path.join(OUT, "effects_page.png"))
+    gaps = c.measure("echo_gaps", [b.frame - a.frame for a, b in zip(found, found[1:])])
+    late = [g for g in gaps if abs(g - 0.75 * BEAT) < BEAT_LIMIT]
+    c.expect(len(late) >= 6, "the echo is not three quarters of a beat behind: %s" % gaps)
+    s.send("enc %d -1" % KNOB_EFFECT)
+    s.pump(4.5)  # the echoes ring out
+    before = [k.left for k in decode(s.record(2.5))]
+    c.expect(is_bar_loop(before) and sorted(set(before)) == take, "with no effect MAIN plays %s, not %s" % (before, take))
+
+    s.send("word 0x%x 1023" % FX_LEVEL_WORD)
+    p.press(FX_SELECT)
+    s.pump(0.3)
+    p.press(FX_SELECT)  # ECHO, REVERB, REPEAT
+    for down in 1, 0:
+        s.send("touch %d %d %d" % ((down,) + MAIN_FX_TILE))
+        s.pump(0.15)
+    s.send("enc %d 2" % KNOB_SIZE)  # a quarter of a beat to a whole one
+    s.pump(0.3)
+    p.press(FX_ON)
+    c.expect(log.wait("MAIN FX on", 2, s.pump), "FX ON does not turn MAIN's effect on: %s" % log.recent())
+    s.pump(1.5)
+    held = c.measure("repeated", [k.left for k in decode(s.record(3.0))])
+    c.expect(len(held) >= 5 and len(set(held)) == 1, "beat repeat does not hold one beat: %s" % held)
+    # Off while it records: the beats after it go on as if it had never been on
+    after = decode(s.record(5.0, lambda: p.press(FX_ON)))
+    c.measure("after", [k.left for k in after])
+    loop = [k.left for k in after][-5:]
+    c.expect(is_bar_loop(loop) and set(loop) == set(take), "after beat repeat MAIN plays %s, not %s" % (loop, take))
+    gaps, worst = spacing(after)
+    c.measure("beat_error_frames_max", round(worst, 1))
+    c.expect(worst < BEAT_LIMIT, "beat repeat moves a beat by %.1f ms" % ms(worst))
+
+
 def check_grid_loss(r, c):
     """When the master stops, the take loops on at its tempo without a jump. When the master plays again, it is
     back on a bar."""
@@ -1180,7 +1228,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("session", check_session), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("session", check_session), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("effects", check_effects),
           ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

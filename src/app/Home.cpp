@@ -23,6 +23,8 @@ float toDb(float linear) noexcept
 
 constexpr std::uint32_t kCue = 0x00C8E0;                  // the pads' cyan: in the headphones
 constexpr std::uint32_t kOverviewFramesPerTurn = 1 << 16; // about 1.5 s of a take, a few ms on the unit
+constexpr double kMainFxRestMs = 2000;                    // MAIN's effects are kept once their knobs rest that long
+constexpr int kFxEdit = 1000;                             // Home::editWhat_ for the FX page's knobs, past every ParamId
 constexpr double kEditRestMs = 600; // a knob resting that long ends its turn: one step of the undo history
 
 // A pad's take that another pad records from, refused to be deleted or taken again. It is named as INPUT names it.
@@ -158,6 +160,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     halfDouble_ = defaults.halfDouble;
     launchBeats_ = defaults.launchBeats;
     warp_ = defaults.warp;
+    mainFx_ = defaults.mainFx;
     // The settings' values, set as any edit sets them. LENGTH starts on the deck's loop: set, then put back to LOOP,
     // so take_length is its length without a loop. GRID and OFFSET start where a tap puts them back.
     edit({ParamId::Length, kNextTakes, ParamEdit::Kind::Set, defaults.lengthBeats, false});
@@ -294,6 +297,27 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::Nudge:
         ownClock_.nudge(c.value, nowMs);
         break;
+    case H::FxOn:
+        mainFxOn_ = ! mainFxOn_;
+        sendMainFx();
+        notify(std::string(engine::fxDef(mainFx_.chosen().type).name) + (mainFxOn_ ? " ON MAIN" : " OFF"));
+        APP_LOG_INFO("takes", "MAIN FX %s", mainFxOn_ ? "on" : "off");
+        break;
+    case H::FxPick:
+    {
+        MainFx to = mainFx_;
+        to.choose(c.value, true);
+        changeMainFx(to);
+        notify(std::string("MAIN EFFECT: ") + engine::fxDef(mainFx_.chosen().type).name);
+        break;
+    }
+    case H::FxLevel:
+    {
+        MainFx to = mainFx_;
+        to.setAmount((c.value * 100 + 511) / 1023);
+        changeMainFx(to);
+        break;
+    }
     }
 }
 
@@ -454,11 +478,13 @@ const std::array<ParamId, 6>& Home::knobs() const noexcept
 }
 int Home::knobTarget() const noexcept
 {
-    return view_.sampling && ! slicePage() ? kNextTakes : view_.takes.selected;
+    return view_.sampling && ! takePage() ? kNextTakes : view_.takes.selected;
 }
 
 void Home::turn(int knob, int steps)
 {
+    if (fxPage())
+        return editFx(knob, ParamEdit::Kind::Step, steps, shift_);
     const ParamId id = knobParam(knobs(), knob);
     if (id == ParamId::None)
         return;
@@ -471,6 +497,84 @@ void Home::turn(int knob, int steps)
     edit({id, knobTarget(), ParamEdit::Kind::Step, steps, shift_});
 }
 
+bool Home::beginEdit(int slot, int what)
+{
+    if (slot < 0 || slot >= engine::kTakes ||
+        view_.takes.cells[static_cast<std::size_t>(slot)].state != gui::home::TakeCell::State::Playing)
+        return false;
+    if (editMs_ >= 0 && (slot != editSlot_ || what != editWhat_))
+    {
+        editMs_ = -1; // another setting: the last one's turn is a step of its own
+        keepSteps(lastFrameMs_);
+    }
+    editSlot_ = slot;
+    editWhat_ = what;
+    return true;
+}
+
+// The FX page's knobs, on the effect of the tile chosen: one of the selected take's, or MAIN's
+void Home::editFx(int knob, ParamEdit::Kind kind, int value, bool fine)
+{
+    if (fxTile_ == gui::home::kFxMainTile)
+    {
+        MainFx to = mainFx_;
+        to.edit(knob, kind, value, fine);
+        changeMainFx(to);
+        return;
+    }
+    const int slot = view_.takes.selected;
+    if (! beginEdit(slot, kFxEdit + fxTile_ * (kFxAmountKnob + 1) + knob))
+        return;
+    auto k = shownControls(slot);
+    auto& fx = k.fx[static_cast<std::size_t>(fxTile_)];
+    if (knob != kFxPickKnob)
+        fx = editFxValue(fx, knob, kind, value, fine);
+    else // another effect starts with its knobs at rest
+    {
+        const auto type = kind == ParamEdit::Kind::Step ? stepFx(fx.type, value, false, false) : engine::FxType::None;
+        if (type != fx.type)
+            fx = engine::freshFx(type);
+    }
+    setControls(slot, k);
+}
+
+void Home::changeMainFx(const MainFx& to)
+{
+    if (to == mainFx_)
+        return;
+    mainFx_ = to;
+    mainFxMs_ = lastFrameMs_;
+    sendMainFx();
+}
+
+void Home::sendMainFx()
+{
+    engine::TakeCommand c;
+    c.kind = engine::TakeCommand::Kind::MainFx;
+    c.fx = mainFx_.chosen();
+    c.fxOn = mainFxOn_;
+    mainFxSent_ = engine_.send(c); // the queue holds 64: full only if the audio stopped. frame() sends it again
+}
+
+// The FX page's tiles, and the knobs of the one chosen
+void Home::fillFx()
+{
+    const auto& t = view_.takes;
+    const bool take =
+        t.selected >= 0 && t.cells[static_cast<std::size_t>(t.selected)].state != gui::home::TakeCell::State::Empty;
+    const engine::FxSlots fx = take ? shownControls(t.selected).fx : engine::FxSlots{};
+    for (std::size_t i = 0; i < fx.size(); ++i)
+        view_.fx[i] = fxTile(fx[i]);
+    view_.fx[gui::home::kFxMainTile] = fxTile(mainFx_.chosen());
+    view_.fxTile = fxTile_;
+    const bool main = fxTile_ == gui::home::kFxMainTile;
+    if (! main && ! take)
+        return;
+    const auto& s = main ? mainFx_.chosen() : fx[static_cast<std::size_t>(fxTile_)];
+    for (int knob = kFxPickKnob; knob <= kFxAmountKnob; ++knob)
+        view_.encoders[static_cast<std::size_t>(knob - 1)] = fxEncoder(s, knob);
+}
+
 // Every change of a parameter: SAMPLING's on the takes to come, performing mode's on a playing take
 void Home::edit(const ParamEdit& e)
 {
@@ -478,18 +582,10 @@ void Home::edit(const ParamEdit& e)
     if (e.target != kNextTakes)
     {
         const int slot = e.target;
-        if (slot < 0 || slot >= engine::kTakes ||
-            t.cells[static_cast<std::size_t>(slot)].state != gui::home::TakeCell::State::Playing)
+        if (! beginEdit(slot, static_cast<int>(e.id)))
             return;
         ParamContext ctx = context();
         ctx.beats = t.cells[static_cast<std::size_t>(slot)].beats;
-        if (editMs_ >= 0 && (slot != editSlot_ || e.id != editId_))
-        {
-            editMs_ = -1; // another setting: the last one's turn is a step of its own
-            keepSteps(lastFrameMs_);
-        }
-        editSlot_ = slot;
-        editId_ = e.id;
         setControls(slot, editControl(shownControls(slot), e, ctx));
         return;
     }
@@ -544,6 +640,8 @@ void Home::fillEncoders()
     const auto& t = view_.takes;
     auto& e = view_.encoders;
     e = {};
+    if (fxPage())
+        return fillFx();
     const ParamContext ctx = context();
     if (! view_.sampling || slicePage())
     {
@@ -1037,8 +1135,10 @@ void Home::touch(int x, int y)
         resetKnob(knob);
     else if (gui::home::inMeterAt(layout, x, y))
         setInputMonitor(! view_.inputMonitor);
-    else if (const int pad = slicePage() ? gui::home::miniPadAt(x, y)
-                                         : gui::home::takeAt(layout, view_.timeline, view_.sampling, x, y);
+    else if (const int tile = fxPage() ? gui::home::fxTileAt(x, y) : -1; tile >= 0)
+        fxTile_ = tile;
+    else if (const int pad = takePage() ? gui::home::miniPadAt(x, y)
+                                        : gui::home::takeAt(layout, view_.timeline, view_.sampling, x, y);
              page_.slotOf(pad) >= 0)
         view_.takes.selected = page_.slotOf(pad); // selected only: nothing is cued or switched
     else if (const int deck = gui::home::deckAt(layout, view_.timeline, x, y); deck != 0)
@@ -1049,6 +1149,8 @@ void Home::touch(int x, int y)
 // started. Performing: the selected take's knob as a take starts.
 void Home::resetKnob(int knob)
 {
+    if (fxPage())
+        return editFx(knob, ParamEdit::Kind::Reset, 0, false);
     const ParamId id = knobParam(knobs(), knob);
     if (id != ParamId::None)
         edit({id, knobTarget(), ParamEdit::Kind::Reset, 0, false});
@@ -1086,10 +1188,10 @@ void Home::setTimelineSpan(int backBars, int aheadBars)
     aheadBars_ = std::clamp(aheadBars, 1, 16);
 }
 
-// BAR 1 to 3 and the A B C boxes: the layout, out of the SLICE page
+// BAR 1 to 3 and the A B C boxes: the layout, out of the SLICE and FX pages
 void Home::pickLayout(int index)
 {
-    if (slicePage())
+    if (takePage())
         over_ = PageKind::Layout;
     setLayout(index);
 }
@@ -1130,9 +1232,13 @@ void Home::readTakes(double nowMs)
     const auto& s = snap_;
     view_.transport.startBeats = s.startBeats;
     t.phonesPage = phonesPage();
-    view_.slicePage = slicePage();
+    view_.takePage = fxPage()      ? gui::home::TakePage::Fx
+                     : slicePage() ? gui::home::TakePage::Slice
+                                   : gui::home::TakePage::None;
+    view_.mainFxOn = mainFxOn_;
     t.hint = phonesPage()     ? "PHONES \xC2\xB7 PAD: IN OR OUT"
              : slicePage()    ? "SLICE \xC2\xB7 THE LAST PAD PRESSED"
+             : fxPage()       ? "FX \xC2\xB7 THE LAST PAD PRESSED"
              : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
                               : "PAD STARTS OR STOPS ON THE BAR";
     t.focus = -1;
@@ -1823,7 +1929,7 @@ void Home::lamps(surface::LampFrame& f) const
                              : t == T::Paused   ? M::BlinkSlow
                                                 : M::Off,
                              lc::white};
-    const int layout = slicePage() ? -1 : static_cast<int>(view_.layout); // SLICE has its own
+    const int layout = takePage() ? -1 : static_cast<int>(view_.layout); // SLICE and FX have their own
     f[hal::Control::Bar1] = {layout == 0 ? M::On : M::Off, lc::white};
     f[hal::Control::Bar2] = {layout == 1 ? M::On : M::Off, lc::white};
     f[hal::Control::Bar3] = {layout == 2 ? M::On : M::Off, lc::white};
@@ -1831,6 +1937,8 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::TempoReset] = {ownClock_.leads() && ownClock_.atReset() ? M::On : M::Off, lc::white};
     f[hal::Control::LiveSampling] = {view_.sampling ? M::On : M::Off, lc::white};
     f[hal::Control::PadModeMute] = {phonesPage() ? M::On : M::Off, lc::white};
+    f[hal::Control::PadModeScale] = {fxPage() ? M::On : M::Off, lc::white};
+    f[hal::Control::FxOn] = {mainFxOn_ ? M::BlinkSlow : M::Off, lc::white};
     f[hal::Control::PadModeSlice] = {slicePage() ? M::On : M::Off, lc::white};
     // The strip: the PHONES blend, only where the strip sets it, on the PHONES page and while SHIFT is held
     if (phonesPage() || shift_)
@@ -1869,6 +1977,13 @@ void Home::frame(double nowMs)
         sendSettings();
     if (! sourceSent_)
         sendSource();
+    if (! mainFxSent_)
+        sendMainFx();
+    if (mainFxMs_ >= 0 && nowMs - mainFxMs_ >= kMainFxRestMs)
+    {
+        mainFxMs_ = -1;
+        keptChanged_ = true;
+    }
     for (int i; (i = stepHolds_.due(nowMs)) >= 0;)
         removeSnapshot(i);
     for (int i; (i = holds_.due(nowMs)) >= 0;)

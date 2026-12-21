@@ -580,8 +580,8 @@ def check_gesture(r, c):
 
 def check_snapshot(r, c):
     """Step 1, empty, stores the pads, the take on MAIN. With the take off MAIN, step 1 brings it back on the next
-    bar, from its top. SCENE lists the snapshots: a push arms the one in focus, and BACK leaves. SHIFT + a tap on
-    step 1 stores over it, and SHIFT + holding it deletes it."""
+    bar, from its top. SCENE lists the snapshots: a push arms the one in focus, and BACK leaves. With the pads
+    changed, SHIFT + a tap on step 1 stores over it, and SHIFT + holding it deletes it."""
     p, s = Panel(r), r.session
     log, want = take_on_main(r, c)
     p.press(STEP1)
@@ -602,6 +602,8 @@ def check_snapshot(r, c):
     c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "a push on SCENE does not arm: %s" % log.recent())
     p.press(BACK)
     c.expect(log.wait("SCENE closed", 2, s.pump), "BACK does not leave the page")
+    p.pad(0)  # a change to store: the take off MAIN on the next bar
+    s.pump(2.5)
     p.shift(STEP1)
     c.expect(log.wait("SNAPSHOT 1 stored", 3, s.pump), "SHIFT + step 1 does not store over it: %s" % log.recent())
     p.hold(SHIFT, True)

@@ -57,6 +57,8 @@ std::string Sessions::progress() const
         return "SAVING " + std::to_string(std::min(next_, pending_.size())) + "/" + std::to_string(pending_.size());
     if (state_ == State::Loading)
         return "LOADING " + std::to_string(next_) + "/" + std::to_string(takeFiles_.size());
+    if (state_ == State::Removing)
+        return numbered("DELETING ", number_, "");
     return {};
 }
 
@@ -112,6 +114,23 @@ bool Sessions::save(const Session& pads, const Snapshots& snapshots)
         return true;
     }
     return false;
+}
+
+bool Sessions::remove(int number)
+{
+    if (! available() || busy())
+    {
+        note_ = "WAIT FOR THE LAST ONE";
+        return false;
+    }
+    if (std::find(numbers_.begin(), numbers_.end(), number) == numbers_.end()) // only a folder the list found
+        return false;
+    state_ = State::Removing;
+    number_ = number;
+    files_.removeFolder(folderOf(number), std::string(kSessionText), kTag);
+    waiting_ = true;
+    APP_LOG_INFO("sessions", "DELETE session %d", number);
+    return true;
 }
 
 bool Sessions::load(int number)
@@ -191,6 +210,15 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
     if (! waiting_)
         return;
     waiting_ = false;
+    if (state_ == State::Removing)
+    {
+        if (r.ok)
+            numbers_.erase(std::remove(numbers_.begin(), numbers_.end(), number_), numbers_.end());
+        else
+            APP_LOG_WARN("sessions", "DELETE %s failed: %s", r.path.c_str(), r.error.c_str());
+        stop(numbered("", number_, r.ok ? " DELETED" : " NOT DELETED"), sent);
+        return;
+    }
     if (state_ == State::Saving)
     {
         if (! r.ok)

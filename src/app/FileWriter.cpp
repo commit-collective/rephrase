@@ -102,6 +102,19 @@ FileWriter::Result FileWriter::perform(const Job& job)
         }
         break;
     }
+    case Op::Remove:
+    {
+        std::error_code ec;
+        std::filesystem::remove(std::filesystem::path(job.path) / job.text, ec);
+        if (! ec)
+        {
+            base::os::syncAllFileSystems();
+            std::filesystem::remove_all(job.path, ec);
+            base::os::syncAllFileSystems();
+        }
+        r = outcome(job.path, ! ec, ec ? ec.message() : std::string());
+        break;
+    }
     case Op::Save:
     {
         std::error_code ec;
@@ -180,6 +193,11 @@ void FileWriter::read(std::string path, int tag, std::size_t maxBytes)
 void FileWriter::list(std::string path, int tag)
 {
     push({std::move(path), Op::List, {}, {}, tag});
+}
+
+void FileWriter::removeFolder(std::string path, std::string first, int tag)
+{
+    push({std::move(path), Op::Remove, std::move(first), {}, tag});
 }
 
 void FileWriter::push(Job job)

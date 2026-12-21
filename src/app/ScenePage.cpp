@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <string>
+#include <vector>
 
 namespace app
 {
@@ -27,7 +28,7 @@ void ScenePage::close()
     APP_LOG_INFO("app", "SCENE closed");
 }
 
-bool ScenePage::control(const hal::ControlEvent& e, bool shift)
+bool ScenePage::control(const hal::ControlEvent& e, bool shift, double nowMs)
 {
     using K = hal::ControlEvent::Kind;
     using C = hal::Control;
@@ -37,10 +38,14 @@ bool ScenePage::control(const hal::ControlEvent& e, bool shift)
         view_.focus = std::clamp(view_.focus + e.value, 0, kSnapshots - 1);
     else if (e.control == C::SelectorPush && e.kind == K::Press)
     {
-        if (shift)
-            home_.store(view_.focus);
-        else
-            home_.arm(view_.focus);
+        pushed_ = view_.focus;
+        home_.stepDown(pushed_, shift, nowMs);
+    }
+    else if (e.control == C::SelectorPush && e.kind == K::Release)
+    {
+        if (pushed_ >= 0)
+            home_.stepUp(pushed_);
+        pushed_ = -1;
     }
     else
         return false;
@@ -51,21 +56,24 @@ bool ScenePage::control(const hal::ControlEvent& e, bool shift)
 void ScenePage::frame()
 {
     const auto& snapshots = home_.snapshots();
+    using gui::Align;
     view_.title = "SCENE";
+    view_.columns = {{"SNAPSHOT", 130, Align::Centre}, {"TAKES", 400, Align::Centre}, {"ON MAIN", 640, Align::Centre}};
     view_.rows.clear();
     for (int i = 0; i < kSnapshots; ++i)
     {
-        std::string row = "SNAPSHOT " + std::to_string(i + 1);
-        if (const auto& s = snapshots[static_cast<std::size_t>(i)]; s == nullptr)
-            row += "    EMPTY";
-        else
+        std::vector<std::string> row{std::to_string(i + 1), "-", "-"};
+        if (const auto& s = snapshots[static_cast<std::size_t>(i)]; s != nullptr)
         {
-            const auto takes = std::count_if(s->pads.begin(), s->pads.end(), [](const auto& p) { return ! p.empty(); });
-            int main = 0;
+            int takes = 0, main = 0;
             for (std::size_t pad = 0; pad < s->pads.size(); ++pad)
-                main += ! s->pads[pad].empty() && (s->main & (1u << pad)) != 0 ? 1 : 0;
-            row += "    " + std::to_string(takes) + (takes == 1 ? " TAKE, " : " TAKES, ") + std::to_string(main) +
-                   " ON MAIN";
+                if (! s->pads[pad].empty())
+                {
+                    ++takes;
+                    main += (s->main & (1u << pad)) != 0 ? 1 : 0;
+                }
+            row[1] = std::to_string(takes);
+            row[2] = std::to_string(main);
         }
         view_.rows.push_back(std::move(row));
     }
@@ -73,8 +81,9 @@ void ScenePage::frame()
     view_.accent = scene >= 0 && snapshots[static_cast<std::size_t>(scene)] != nullptr ? scene : -1;
     constexpr int shown = gui::settings::kVisibleRows;
     view_.top = std::clamp(view_.top, std::max(0, view_.focus - shown + 1), view_.focus);
-    view_.hint = "PUSH: ARM IT    SHIFT + PUSH: STORE THE PADS    BACK: LEAVE";
-    view_.status =
-        home_.sceneWaits() ? "SNAPSHOT " + std::to_string(home_.scene() + 1) + " ON THE NEXT BAR" : std::string();
+    view_.hint = snapshots[static_cast<std::size_t>(view_.focus)] == nullptr
+                     ? "PUSH: STORE THE PADS    BACK: LEAVE"
+                     : "PUSH: ARM IT    SHIFT + PUSH: STORE OVER IT    SHIFT + HOLD: DELETE    BACK: LEAVE";
+    view_.status = home_.sceneWaits() ? "SNAPSHOT " + std::to_string(home_.scene() + 1) + " ARMED" : std::string();
 }
 } // namespace app

@@ -19,7 +19,13 @@ Page Navigator::current() const
     return p;
 }
 
-bool Navigator::control(const hal::ControlEvent& e)
+void Navigator::inputLost() noexcept
+{
+    shift_ = false;
+    project_.cancelHold();
+}
+
+bool Navigator::control(const hal::ControlEvent& e, double nowMs)
 {
     using K = hal::ControlEvent::Kind;
     using C = hal::Control;
@@ -27,6 +33,8 @@ bool Navigator::control(const hal::ControlEvent& e)
     if (e.control == C::Shift)
     {
         shift_ = press || (shift_ && e.kind != K::Release);
+        if (! shift_)
+            project_.cancelHold();
         return false;
     }
     if (e.control == C::Home && press)
@@ -50,7 +58,7 @@ bool Navigator::control(const hal::ControlEvent& e)
         toggle(PageKind::Scene);
         return true;
     }
-    return project_.control(e) || scene_.control(e, shift_);
+    return project_.control(e, shift_, nowMs) || scene_.control(e, shift_, nowMs);
 }
 
 // A page's key: it opens the page, over the layout, or goes back from it

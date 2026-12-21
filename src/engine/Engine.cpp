@@ -149,6 +149,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         settings_.lengthBeats = std::clamp(c.lengthBeats, 1, kLongestTake);
         settings_.learnLength = c.learnLength;
         settings_.halfDouble = c.halfDouble;
+        settings_.launchBeats = std::clamp(c.launchBeats, 1, 16);
         settings_.gridBeats = std::clamp(c.gridBeats, 1, 16);
         settings_.offsetFrames = static_cast<int>(std::lround(c.offsetMs * sampleRate_ / 1000.0));
         bank_.setSettings(settings_);

@@ -91,6 +91,7 @@ struct HomeSettings
     int pitchRange = 12;                             // PITCH's reach, in semitones
     double sampleRate = 44100;                       // the audio's, for POSITION in ms
     bool halfDouble = false;                         // TEMPO MATCH HALF/DOUBLE
+    int launchBeats = 4;                             // LAUNCH QUANTIZE
     std::string takeName{kDefaultTakeName};          // the takes' names (app/TakeName.h)
     std::string sessionsFolder;                      // where sessions are saved, empty for nowhere
 };
@@ -113,12 +114,15 @@ public:
     void refreshSessions() { sessions_.refresh(); }
     void saveSession();
     void loadSession(int number);
+    void removeSession(int number); // deleted from the stick, not undone
     // The snapshots, for SCENE and the step keys: the one armed last, -1 for none, and whether it waits for its bar
     const Snapshots& snapshots() const noexcept { return steps_.snapshots(); }
     int scene() const noexcept { return scene_; }
     bool sceneWaits() const noexcept { return switching(); }
-    void store(int index); // the pads as they are, in snapshot `index`
-    void arm(int index);   // the pads switch to snapshot `index` on the next bar
+    // A step key, or the SCENE page's push, on snapshot `index`. Where there is none, the pads are stored in it.
+    // Pressed, it arms the one there. With SHIFT, a tap stores the pads over it and a hold of a second deletes it.
+    void stepDown(int index, bool shift, double nowMs);
+    void stepUp(int index);
     // The layout shown and the PHONES page over it, for the way back (app/Pages.h)
     Page page() const noexcept
     {
@@ -140,6 +144,11 @@ public:
         halfDouble_ = halfDouble;
         sendSettings();
     }
+    void setLaunchQuantize(int beats)
+    {
+        launchBeats_ = beats;
+        sendSettings();
+    }
     // Whether a layout, the mode or the input monitor changed since the last call, for the settings to remember them.
     bool takeKeptChange() { return std::exchange(keptChanged_, false); }
     const ModeLayouts& layouts() const noexcept { return layouts_; }
@@ -158,11 +167,15 @@ public:
     // selector before the grid of the deck it selects. Without a sink they wait for takeActions().
     void setActionSink(std::function<void(const Action&)> sink) { sink_ = std::move(sink); }
     // Forgets pads held for a delete: the settings page takes their releases.
-    void cancelHolds() { holds_.cancel(); }
+    void cancelHolds()
+    {
+        holds_.cancel();
+        stepHolds_.cancel();
+    }
     // Panel events were lost: a release may be among them, so no hold goes on and SHIFT counts as up
     void inputLost()
     {
-        holds_.cancel();
+        cancelHolds();
         shift_ = false;
     }
     // A parameter's change: every knob's turn and tap comes here, and a setting or MIDI can send one
@@ -187,6 +200,9 @@ private:
         Empty,
     };
     void took(int slot, const PadTake& want, Took what);
+    void store(int index);                 // the pads as they are, in snapshot `index`
+    void arm(int index);                   // the pads switch to snapshot `index` on the launch quantize
+    void removeSnapshot(int index);        // a step of its own
     bool switching() const noexcept;       // a snapshot armed waits for its bar
     bool switchWaits(int slot);            // the pad's part of a snapshot waits for its bar: a note says so
     bool canStep(const char* what);        // no take records, no edit or snapshot waits: else a note says so
@@ -237,6 +253,7 @@ private:
     std::array<engine::TakeControls, engine::kTakes> controls_{}; // performing mode's knobs, each take's
     int pitchRange_ = 12;
     bool halfDouble_ = false;
+    int launchBeats_ = 4; // LAUNCH QUANTIZE
     void setControls(int slot, const engine::TakeControls& c);
     int picked_ = 0; // the player picked with SELECT, 0 for MASTER
     double sampleRate_ = 44100;
@@ -250,7 +267,9 @@ private:
     bool shift_ = false, quit_ = false;
     PadPage page_;                  // the pads' slots
     engine::ClockTempo clockTempo_; // the timeline's scale without the master
-    DeleteHolds holds_;
+    DeleteHolds<> holds_;
+    DeleteHolds<kSnapshots>
+        stepHolds_;             // SHIFT + a step key: a tap stores the pads over its snapshot, a hold deletes it
     bool settingsSent_ = false; // whether the engine has the last take settings
     bool sourceSent_ = true;    // whether the engine has INPUT's source
     std::uint32_t armSent_ = 0; // Engine::sent() after the last new take: INPUT holds until the engine has it

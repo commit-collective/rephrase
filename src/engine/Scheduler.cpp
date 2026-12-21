@@ -22,7 +22,7 @@ double Scheduler::nextBar(double frame, std::int64_t packetNs) const noexcept
     // A repeat can come in a later receive, with a later time: anything within a quarter beat of it is the same.
     const bool gone = packetNs != 0 && m.framesPerBeat > 0 &&
                       std::fabs(static_cast<double>(m.packetNs - packetNs)) * 1e-9 * rate_ < m.framesPerBeat * 0.25;
-    const auto b = nextStart(m, gone ? std::max(frame, m.anchor.frame + m.framesPerBeat * 0.5) : frame, 4);
+    const auto b = nextStart(m, gone ? std::max(frame, m.anchor.frame + m.framesPerBeat * 0.5) : frame, launchBeats_);
     return b ? b->frame : frame;
 }
 

@@ -8,9 +8,18 @@ Snapshots keep up to 16 states of the pads, takes included, and switch between t
 
 ### Takes
 
-- SHIFT + a step key stores the pads in a snapshot, and the step key arms it for the next bar.
-- SCENE lists the snapshots, to arm or store one with SELECT.
+- A step key stores the pads in an empty snapshot and arms a stored one. SHIFT + the key stores over it, and SHIFT +
+  holding it deletes it.
+- The armed snapshot's step key blinks slowly once the pads no longer match it.
+- SCENE shows the snapshots in a table, to store, arm or delete one with SELECT.
 - Sessions save and load the snapshots with their takes.
+- SHIFT + holding SELECT on a session in PROJECT deletes it from the stick.
+- LAUNCH QUANTIZE in the settings sets when pads, snapshots and STOP take effect: the next beat, bar, 2 bars or 4
+  bars.
+
+### Screen
+
+- Text sits centred in its line and in the selection bar.
 
 ## v0.3.0
 

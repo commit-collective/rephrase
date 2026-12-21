@@ -1,4 +1,5 @@
-// SHIFT and an occupied pad held for a second delete its take (docs/manual.md). A hold ends when the pad or SHIFT is
+// SHIFT and an occupied pad, or a step key with a snapshot, held for a second delete its take or the snapshot
+// (docs/manual.md). A hold ends when the pad or SHIFT is
 // released, and on anything that could hide a release: the settings page taking the panel, or panel events lost. A
 // take is never deleted on a release the app did not see. Tested in tests/delete_holds_test.cpp.
 #pragma once
@@ -10,7 +11,7 @@
 
 namespace app
 {
-class DeleteHolds
+template <int N = engine::kTakes> class DeleteHolds
 {
 public:
     static constexpr double kHoldMs = 1000;
@@ -21,12 +22,16 @@ public:
         if (valid(slot))
             since_[static_cast<std::size_t>(slot)] = nowMs;
     }
-    void release(int slot) noexcept
+    // True when the slot was held and its hold had not come due: a tap
+    bool release(int slot) noexcept
     {
-        if (valid(slot))
-            since_[static_cast<std::size_t>(slot)] = -1;
+        if (! valid(slot) || since_[static_cast<std::size_t>(slot)] < 0)
+            return false;
+        since_[static_cast<std::size_t>(slot)] = -1;
+        return true;
     }
     void cancel() noexcept { since_.fill(-1); }
+    bool held(int slot) const noexcept { return valid(slot) && since_[static_cast<std::size_t>(slot)] >= 0; }
     // A slot held for kHoldMs, its hold then ended, or -1 when none is
     int due(double nowMs) noexcept
     {
@@ -40,7 +45,7 @@ public:
     }
 
 private:
-    static bool valid(int slot) noexcept { return slot >= 0 && slot < engine::kTakes; }
-    std::array<double, engine::kTakes> since_{}; // when each hold began, -1 for none
+    static bool valid(int slot) noexcept { return slot >= 0 && slot < N; }
+    std::array<double, N> since_{}; // when each hold began, -1 for none
 };
 } // namespace app

@@ -107,6 +107,19 @@ public:
         return true;
     }
 
+    // The snapshot in slot `index` deleted, a step of its own. False when the slot is empty.
+    bool remove(int index, std::uint32_t sent)
+    {
+        auto& slot = current_.snapshots.at(static_cast<std::size_t>(index));
+        if (slot == nullptr)
+            return false;
+        retain(current_.pads); // in the step kept and in the new one
+        undo_.push_back(current_);
+        slot = nullptr;
+        forget(sent);
+        return true;
+    }
+
     // The pads to go back to, now the current ones, or nullptr when there is none. The snapshots go back with them.
     const Session* undo() { return step(undo_, redo_); }
     const Session* redo() { return step(redo_, undo_); }

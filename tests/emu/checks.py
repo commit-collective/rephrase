@@ -579,12 +579,13 @@ def check_gesture(r, c):
 
 
 def check_snapshot(r, c):
-    """SHIFT + step 1 stores the pads, the take on MAIN. With the take off MAIN, step 1 brings it back on the next
-    bar, from its top. SCENE lists the snapshots: a push arms the one in focus, and BACK leaves."""
+    """Step 1, empty, stores the pads, the take on MAIN. With the take off MAIN, step 1 brings it back on the next
+    bar, from its top. SCENE lists the snapshots: a push arms the one in focus, and BACK leaves. SHIFT + a tap on
+    step 1 stores over it, and SHIFT + holding it deletes it."""
     p, s = Panel(r), r.session
     log, want = take_on_main(r, c)
-    p.shift(STEP1)
-    c.expect(log.wait("SNAPSHOT 1 stored", 3, s.pump), "SHIFT + step 1 does not store: %s" % log.recent())
+    p.press(STEP1)
+    c.expect(log.wait("SNAPSHOT 1 stored", 3, s.pump), "step 1 does not store: %s" % log.recent())
     p.pad(0)
     s.pump(2.5)  # off MAIN on the next bar
     c.expect(clicks.peak(s.record(1.0)) < 0.01, "MAIN is not silent with the take off")
@@ -601,6 +602,14 @@ def check_snapshot(r, c):
     c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "a push on SCENE does not arm: %s" % log.recent())
     p.press(BACK)
     c.expect(log.wait("SCENE closed", 2, s.pump), "BACK does not leave the page")
+    p.shift(STEP1)
+    c.expect(log.wait("SNAPSHOT 1 stored", 3, s.pump), "SHIFT + step 1 does not store over it: %s" % log.recent())
+    p.hold(SHIFT, True)
+    p.hold(STEP1, True)
+    s.pump(1.3)
+    p.hold(STEP1, False)
+    p.hold(SHIFT, False)
+    c.expect(log.wait("SNAPSHOT 1 deleted", 2, s.pump), "SHIFT + holding step 1 does not delete: %s" % log.recent())
 
 
 def check_session(r, c):

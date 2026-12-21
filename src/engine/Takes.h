@@ -66,6 +66,7 @@ struct TakeSettings
     // top picks half, its own or double its tempo, whichever is nearest the master's, and keeps it until it launches
     // again.
     bool halfDouble = false;
+    int launchBeats = 4; // LAUNCH QUANTIZE: launches, stops and switches fall every 1, 4 (the bar), 8 or 16 beats
 };
 
 // What the UI shows of a take.

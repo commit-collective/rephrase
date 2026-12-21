@@ -27,8 +27,10 @@ void holds()
     CHECK(h.due(1100) == 3);
     CHECK(h.due(5000) == -1); // once
 
-    h.press(3, 100); // released early
-    h.release(3);
+    h.press(3, 100); // released early: a tap
+    CHECK(h.held(3));
+    CHECK(h.release(3));
+    CHECK(! h.held(3) && ! h.release(3));
     CHECK(h.due(5000) == -1);
 
     h.press(-1, 0); // not a pad

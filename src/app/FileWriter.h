@@ -48,6 +48,9 @@ public:
     void read(std::string path, int tag, std::size_t maxBytes);
     // The names in a folder, one a line, into the result's data. A missing folder is an empty one.
     void list(std::string path, int tag);
+    // A folder and what is in it, `first` gone and the stick synced before the rest: a session without its
+    // session.txt is no longer one
+    void removeFolder(std::string path, std::string first, int tag);
     // What became of a job with this tag, in order
     bool popResult(Result& out, int tag = 0);
     // Writes again what failed, waits until every job is done, and returns the first file still not written
@@ -62,6 +65,7 @@ private:
         Save,  // the whole file, its folder made first (and new, with newFolder), not kept when it fails
         Read,
         List,
+        Remove, // the folder `path`, its file `text` first
     };
     struct Job
     {

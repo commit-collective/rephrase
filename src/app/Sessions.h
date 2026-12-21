@@ -52,6 +52,8 @@ public:
 
     // Saves `pads` and `snapshots` as a new session. False with a reason in note() when it cannot start.
     bool save(const Session& pads, const Snapshots& snapshots = {});
+    // Deletes session `number` from the stick. False with a reason in note() when it cannot start.
+    bool remove(int number);
     // Reads session `number`. Once read, loaded() holds it.
     bool load(int number);
 
@@ -75,6 +77,7 @@ private:
         Idle,
         Saving,
         Loading,
+        Removing,
     };
     struct Pending
     {

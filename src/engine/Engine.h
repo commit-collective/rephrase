@@ -81,6 +81,7 @@ struct TakeCommand
     int lengthBeats = 4, gridBeats = 4;
     bool learnLength = true;
     bool halfDouble = false; // TEMPO MATCH HALF/DOUBLE
+    int launchBeats = 4;     // LAUNCH QUANTIZE
     double offsetMs = 0;
     TakeControls controls;       // Controls
     int countBeats = 0;          // Controls: the take's beats they were set in, 0 for as it is counted now

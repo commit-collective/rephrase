@@ -36,8 +36,9 @@ struct HomeCommand
         PadUp,      // value: the pad, 0 to 15
         Knob,       // knob 1 to 6 turned by value clicks
         Rec,        // REC
-        Arm,        // a step key: value, the snapshot, 0 to 15
-        Store,      // SHIFT + a step key: value, the snapshot
+        Step,       // a step key: value, the snapshot, 0 to 15
+        StepHold,   // SHIFT + a step key: value, the snapshot
+        StepUp,     // a step key let go: value, the snapshot
     };
     Kind kind = Kind::None;
     int value = 0;
@@ -86,7 +87,9 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandStat
     if (e.control == C::Rec && press)
         return {H::Rec};
     if (hal::isStep(e.control) && press)
-        return {s.shift ? H::Store : H::Arm, hal::indexOf(e.control) - 1};
+        return {s.shift ? H::StepHold : H::Step, hal::indexOf(e.control) - 1};
+    if (hal::isStep(e.control) && e.kind == K::Release)
+        return {H::StepUp, hal::indexOf(e.control) - 1};
     if (hal::isKnob(e.control) && e.kind == K::Turn)
         return {H::Knob, static_cast<int>(e.value), hal::indexOf(e.control)};
     return {};

@@ -192,6 +192,7 @@ void TakeBank::setSettings(const TakeSettings& s) noexcept
 {
     settings_ = s;
     scheduler_.setRate(s.rate);
+    scheduler_.setLaunchBeats(s.launchBeats);
     const Grid g = inputGrid_;
     setGrid(g);
 }

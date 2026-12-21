@@ -136,6 +136,11 @@ Turning down the cue blend doesn't remove any take from your cue selection.
 Turn off **LIVE SAMPLING** and close the PHONES page. Press a recorded pad to launch it from the top
 or stop it on the master's next bar. Press again while it flashes to cancel the request.
 
+Launches, stops, STOP and snapshots all wait for the master's next bar by default. **LAUNCH QUANTIZE** in the
+settings changes that to the next beat, or to the next 2 or 4 bars, counted from the first beat of the master's
+track.
+It is not GRID: GRID says where a recording can begin, and LAUNCH QUANTIZE says when a pad you press takes effect.
+
 To edit a take without launching it, tap its clip or pad on the screen. Look for the outline around
 the selected take. Pressing a physical pad also selects it, but runs that pad's action.
 
@@ -171,9 +176,12 @@ STOP leaves your cue selection alone. Rephrase follows the tempo master and neve
 A snapshot holds the 16 pads as they are: each pad's take, its knobs, and which pads play on MAIN. Keep up to 16 of
 them on the step keys and switch between them to build a progression, like scenes.
 
-- **SHIFT + a step key** stores the pads in that snapshot. A pad waiting to start or stop on the next bar is stored
+- **An empty step key** stores the pads in that snapshot. A pad waiting to start or stop on the next bar is stored
   as it will be then.
-- **A step key** arms that snapshot. The pads switch to it on the master's next bar, or at once with no master.
+- **A stored step key** arms that snapshot. The pads switch to it on the master's next bar, or at once with no
+  master.
+- **SHIFT + a stored step key** stores the pads over that snapshot when you let go of the key.
+- **SHIFT + holding a stored step key** for a second deletes that snapshot. The delete can be undone.
 
 When a snapshot switches in, each pad takes the snapshot's take and knobs. A pad that keeps its take and plays on
 keeps its phase, and its knobs move to the snapshot's. A pad the snapshot plays that was stopped, or that gets another
@@ -182,12 +190,14 @@ PHONES cue, the selected pad and the view stay as they are. While the switch wai
 changes refuse presses, knob turns and recording, and saving waits too, with WAIT FOR THE SNAPSHOT. STOP still
 switches the snapshot in on its bar, with its pads off MAIN.
 
-The step keys light white for a stored snapshot and green for the one armed or stored last. That one blinks while it
-waits for its bar. A snapshot whose take was lost is refused whole.
+The step keys light white for a stored snapshot and green for the one armed or stored last. That one blinks fast
+while it waits for its bar, and slowly once the pads no longer match it, after a knob turn, a new take or a pad
+started or stopped. A snapshot whose take was lost is refused whole.
 
-Press **SCENE** to open the SCENE page, which lists the 16 snapshots with how many takes each holds and how many play
-on MAIN. Turn SELECT to choose one. Push to arm it, or SHIFT + push to store the pads in it. BACK or SCENE closes the
-page. The pads and the knobs still work with it open.
+Press **SCENE** to open the SCENE page, a table of the 16 snapshots with how many takes each holds and how many play
+on MAIN. Turn SELECT to choose one. The push works like the step key: it stores into an empty snapshot and arms a
+stored one. SHIFT + push stores over it, and SHIFT + holding the push deletes it. BACK or SCENE closes the page. The
+pads and the knobs still work with it open.
 
 Storing a snapshot is one edit, and so is arming one when it changes a take or a knob. What plays on MAIN is never
 undone. A take that only a snapshot holds keeps its memory. When memory runs out, the oldest edits are forgotten
@@ -225,8 +235,9 @@ to choose and push it:
 
 - On **SAVE NEW**, the pads are saved as a new session, numbered 0001, 0002 and so on. The pads keep playing while it
   saves, and the line at the bottom shows how far it got.
-- On a session, its takes replace the pads, stopped, and its snapshots replace yours. Loading counts as one edit, so **NUDGE −** brings back the pads
-  you had.
+- On a session, its takes replace the pads, stopped, and its snapshots replace yours. Loading counts as one edit, so
+  **NUDGE −** brings back the pads you had.
+- SHIFT + holding the push on a session for a second deletes it from the stick. This cannot be undone.
 
 Saving waits while a take records, and Rephrase does not quit or go to standby until a save is done. The pads, the
 knobs and NUDGE still work with the page open. BACK or PROJECT closes it. Up to 9999 sessions fit, in the `sessions` folder of Rephrase's data folder on the stick, one folder each.
@@ -326,6 +337,7 @@ the chosen setting does. Settings are written to `rephrase.conf` on the USB stic
 |---|---|
 | PITCH RANGE | 1–24 semitones in either direction. Starts at 12. |
 | TEMPO MATCH | NORMAL or HALF/DOUBLE. Starts at NORMAL. |
+| LAUNCH QUANTIZE | 1 BEAT, 1 BAR, 2 BARS or 4 BARS. Starts at 1 BAR. |
 | TAKE NAME | Starts with `{title} {bpm} {n}`. Choose a preset or edit the template on USB. |
 | TIMELINE BACK / TIMELINE AHEAD | 1–16 bars each. Starts at 4 bars on each side. |
 

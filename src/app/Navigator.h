@@ -22,8 +22,8 @@ public:
     }
 
     // A panel event the settings page did not take. True when it was a page's.
-    bool control(const hal::ControlEvent& e);
-    void inputLost() noexcept { shift_ = false; }
+    bool control(const hal::ControlEvent& e, double nowMs);
+    void inputLost() noexcept;
     // Once per frame, after the pages': notes the page shown
     void frame() { history_.seen(current()); }
     Page current() const;

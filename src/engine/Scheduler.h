@@ -40,6 +40,8 @@ class Scheduler
 {
 public:
     void setRate(double rate) noexcept { rate_ = rate; }
+    // LAUNCH QUANTIZE: where launches, stops and switches fall, as startsTake counts the beats (1, 4, 8 or 16)
+    void setLaunchBeats(int beats) noexcept { launchBeats_ = beats; }
     // The source's beats
     void setClock(const Grid& g) noexcept;
     const Grid& clock() const noexcept { return clock_; }
@@ -71,8 +73,8 @@ public:
     // Clock beats from the output frame `at` to a launch, -1 without the clock's tempo
     double beatsToLaunch(int slot, double at) const noexcept;
 
-    // The clock's first bar at or after `frame`, asked when its anchor was the packet `packetNs`. `frame` itself
-    // without bars.
+    // The clock's first launch boundary (a bar by default) at or after `frame`, asked when its anchor was the packet
+    // `packetNs`. `frame` itself without bars.
     double nextBar(double frame, std::int64_t packetNs) const noexcept;
 
 private:
@@ -88,6 +90,7 @@ private:
     Grid clock_;
     ClockTempo tempo_;
     double rate_ = 44100.0;
+    int launchBeats_ = 4; // the bar
     std::array<Request, kTakes> launch_{}, stop_{}, switch_{};
 };
 } // namespace engine

@@ -338,6 +338,7 @@ int run(hal::PlatformSettings settings)
     homeSettings.takeName = settingOf(settings, "take_name");
     homeSettings.pitchRange = std::atoi(settingOf(settings, "pitch_range").c_str());
     homeSettings.halfDouble = settingOf(settings, "tempo_match") == "halfdouble";
+    homeSettings.launchBeats = std::atoi(settingOf(settings, "launch_quantize").c_str());
     homeSettings.timelineAheadBars = std::atoi(settingOf(settings, "timeline_ahead").c_str());
     homeSettings.sessionsFolder = paths.data.empty() ? std::string{} : paths.data + "/" + kSessionsFolder;
     FileWriter files(map, faults.writeDelayMs);
@@ -437,7 +438,7 @@ int run(hal::PlatformSettings settings)
                         standby.request();
                         return;
                     }
-                    if (! settingsPage.control(e, now) && ! navigator.control(e))
+                    if (! settingsPage.control(e, now) && ! navigator.control(e, now))
                         home.control(e, now);
                 },
                 [&](long lost)
@@ -459,7 +460,7 @@ int run(hal::PlatformSettings settings)
         settingsPage.set("input_monitor", home.view().inputMonitor ? "1" : "0"); // one state: the live one
         settingsPage.frame(now);
         if (projectPage.isOpen())
-            projectPage.frame();
+            projectPage.frame(now);
         if (scenePage.isOpen())
             scenePage.frame();
         navigator.frame();
@@ -474,6 +475,8 @@ int run(hal::PlatformSettings settings)
                 home.setTakeName(v);
             else if (key == "tempo_match")
                 home.setTempoMatch(v == "halfdouble");
+            else if (key == "launch_quantize")
+                home.setLaunchQuantize(std::atoi(v.c_str()));
             else if (key == "pitch_range")
                 home.setPitchRange(std::atoi(v.c_str()));
             else if (key == "timeline_back" || key == "timeline_ahead")

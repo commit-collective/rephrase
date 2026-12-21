@@ -136,6 +136,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     auto& t = view_.takes;
     sampleRate_ = defaults.sampleRate > 0 ? defaults.sampleRate : 44100;
     halfDouble_ = defaults.halfDouble;
+    launchBeats_ = defaults.launchBeats;
     // The settings' values, set as any edit sets them. LENGTH starts on the deck's loop: set, then put back to LOOP,
     // so take_length is its length without a loop. GRID and OFFSET start where a tap puts them back.
     edit({ParamId::Length, kNextTakes, ParamEdit::Kind::Set, defaults.lengthBeats, false});
@@ -169,7 +170,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::Shift:
         shift_ = c.value != 0;
         if (! shift_)
-            holds_.cancel();
+            cancelHolds();
         break;
     case H::Quit:
         if (sessions_.saving())
@@ -238,11 +239,12 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::Rec:
         rec();
         break;
-    case H::Arm:
-        arm(c.value);
+    case H::Step:
+    case H::StepHold:
+        stepDown(c.value, c.kind == H::StepHold, nowMs);
         break;
-    case H::Store:
-        store(c.value);
+    case H::StepUp:
+        stepUp(c.value);
         break;
     }
 }
@@ -540,6 +542,7 @@ void Home::sendSettings()
     c.gridBeats = view_.takes.gridBeats;
     c.offsetMs = view_.takes.offsetMs;
     c.halfDouble = halfDouble_;
+    c.launchBeats = launchBeats_;
     settingsSent_ = engine_.send(c); // the queue holds 64: full only if the audio stopped. frame() sends it again
 }
 
@@ -1328,6 +1331,37 @@ void Home::store(int index)
         notify("SNAPSHOT " + std::to_string(index + 1) + " IS THE SAME");
 }
 
+void Home::stepDown(int index, bool shift, double nowMs)
+{
+    if (steps_.snapshots().at(static_cast<std::size_t>(index)) == nullptr)
+        store(index);
+    else if (! shift)
+        arm(index);
+    else // a tap stores over it, a hold deletes it (frame)
+    {
+        stepHolds_.press(index, nowMs);
+        notify("HOLD TO DELETE SNAPSHOT " + std::to_string(index + 1));
+    }
+}
+
+void Home::stepUp(int index)
+{
+    if (stepHolds_.release(index))
+        store(index);
+}
+
+void Home::removeSnapshot(int index)
+{
+    if (! canStep("SNAPSHOT"))
+        return;
+    if (! steps_.remove(index, engine_.sent()))
+        return;
+    if (scene_ == index)
+        scene_ = -1;
+    notify("SNAPSHOT " + std::to_string(index + 1) + " DELETED");
+    APP_LOG_INFO("takes", "SNAPSHOT %d deleted, undo step %zu", index + 1, steps_.undoSteps());
+}
+
 // Each pad gets its part of the snapshot on the next bar, as one step: its take kept with the snapshot's knobs, put
 // back, or deleted, and on MAIN or not. What plays on MAIN is never a step.
 void Home::arm(int index)
@@ -1432,6 +1466,12 @@ void Home::saveSession()
     else if (switching()) // the pads are not yet what they will be
         notify("WAIT FOR THE SNAPSHOT");
     else if (! sessions_.save(session(s), steps_.snapshots()))
+        notify(sessions_.takeNote());
+}
+
+void Home::removeSession(int number)
+{
+    if (! sessions_.remove(number))
         notify(sessions_.takeNote());
 }
 
@@ -1628,13 +1668,15 @@ void Home::lamps(surface::LampFrame& f) const
             break;
         }
     }
-    // The step keys: a snapshot stored, the one armed or stored last, and one waiting for its bar
+    // The step keys: a snapshot stored, the one armed or stored last, one waiting for its bar, and the last one
+    // flashing slowly once the pads are no longer as it has them
     const bool waiting = switching();
     for (int i = 0; i < kSnapshots; ++i)
-        if (steps_.snapshots()[static_cast<std::size_t>(i)] != nullptr)
-            f[hal::step(i + 1)] = {i != scene_ ? M::Dim
-                                   : waiting   ? M::BlinkFast
-                                               : M::On,
+        if (const auto& s = steps_.snapshots()[static_cast<std::size_t>(i)]; s != nullptr)
+            f[hal::step(i + 1)] = {i != scene_                                      ? M::Dim
+                                   : waiting                                        ? M::BlinkFast
+                                   : ! (*s == Snapshot{steps_.current(), onMain()}) ? M::BlinkSlow
+                                                                                    : M::On,
                                    i == scene_ ? lc::green : lc::white};
     using T = gui::home::TransportView::State;
     const auto t = view_.transport.state;
@@ -1687,6 +1729,8 @@ void Home::frame(double nowMs)
         sendSettings();
     if (! sourceSent_)
         sendSource();
+    for (int i; (i = stepHolds_.due(nowMs)) >= 0;)
+        removeSnapshot(i);
     for (int i; (i = holds_.due(nowMs)) >= 0;)
     {
         if (recordedFrom(i)) // a take started recording from it while the pad was held

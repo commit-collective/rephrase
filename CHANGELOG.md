@@ -2,6 +2,16 @@
 
 Newest first. A release is a tagged commit.
 
+## Not yet released
+
+Snapshots keep up to 16 states of the pads, takes included, and switch between them on the bar, like scenes.
+
+### Takes
+
+- SHIFT + a step key stores the pads in a snapshot, and the step key arms it for the next bar.
+- SCENE lists the snapshots, to arm or store one with SELECT.
+- Sessions save and load the snapshots with their takes.
+
 ## v0.3.0
 
 Edits can be undone, and the pads can be saved to the USB stick as a session and loaded again.

@@ -166,6 +166,31 @@ Tap a knob's name or value to reset that parameter. **START** picks a part of th
 
 STOP leaves your cue selection alone. Rephrase follows the tempo master and never takes over as master.
 
+### Snapshots
+
+A snapshot holds the 16 pads as they are: each pad's take, its knobs, and which pads play on MAIN. Keep up to 16 of
+them on the step keys and switch between them to build a progression, like scenes.
+
+- **SHIFT + a step key** stores the pads in that snapshot.
+- **A step key** arms that snapshot. The pads switch to it on the master's next bar, or at once with no master.
+
+When a snapshot switches in, each pad takes the snapshot's take and knobs. A pad that keeps its take and plays on
+keeps its phase, and its knobs move to the snapshot's. A pad the snapshot plays that was stopped, or that gets another
+take, starts from the top. The pads the snapshot does not play stop, and an empty pad in the snapshot is emptied. Your
+PHONES cue, the selected pad and the view stay as they are. While the switch waits for its bar, the pads it
+changes refuse presses, knob turns and recording, with WAIT FOR THE SNAPSHOT.
+
+The step keys light white for a stored snapshot and green for the one armed or stored last. That one blinks while it
+waits for its bar. A snapshot whose take was lost is refused whole.
+
+Press **SCENE** to open the SCENE page, which lists the 16 snapshots with how many takes each holds and how many play
+on MAIN. Turn SELECT to choose one. Push to arm it, or SHIFT + push to store the pads in it. BACK or SCENE closes the
+page. The pads and the knobs still work with it open.
+
+Storing a snapshot is one edit, and so is arming one when it changes a take or a knob. What plays on MAIN is never
+undone. A take that only a snapshot holds keeps its memory. When memory runs out, the oldest edits are forgotten
+first, and then a new recording is refused with NO MEMORY: TAKES IN SNAPSHOT and the snapshots that hold them.
+
 ### Undo an edit
 
 **NUDGE −** undoes the last edit, and **NUDGE +** redoes it. An edit is a take recorded, replaced or deleted, or
@@ -189,7 +214,8 @@ with the take from its top. When its beats return, loops realign on a bar.
 
 ## Sessions
 
-A session is the 16 pads saved to the USB stick: each take's audio and its knobs. Rephrase starts with empty pads,
+A session is the 16 pads saved to the USB stick: each take's audio and its knobs, and the snapshots with their
+takes. Rephrase starts with empty pads,
 and you load a session when you want one back.
 
 Press **PROJECT** to open the PROJECT page. It lists **SAVE NEW**, then the saved sessions, newest first. Turn SELECT
@@ -197,19 +223,19 @@ to choose and push it:
 
 - On **SAVE NEW**, the pads are saved as a new session, numbered 0001, 0002 and so on. The pads keep playing while it
   saves, and the line at the bottom shows how far it got.
-- On a session, its takes replace the pads, stopped. Loading counts as one edit, so **NUDGE −** brings back the pads
+- On a session, its takes replace the pads, stopped, and its snapshots replace yours. Loading counts as one edit, so **NUDGE −** brings back the pads
   you had.
 
-Saving waits while a take records, and Rephrase does not quit or go to standby until a save is done. The pads, the knobs and NUDGE still work with the page open. BACK or PROJECT
-closes it. Up to 9999 sessions fit, in the `sessions` folder of Rephrase's data folder on the stick, one folder each.
+Saving waits while a take records, and Rephrase does not quit or go to standby until a save is done. The pads, the
+knobs and NUDGE still work with the page open. BACK or PROJECT closes it. Up to 9999 sessions fit, in the `sessions` folder of Rephrase's data folder on the stick, one folder each.
 
 ## Screen
 
 Press **BAR 1**, **2** or **3**, or tap **A**, **B** or **C** in Rephrase's own tile, top right. Each mode
 remembers its own view. Sampling starts on A and performing on C.
 
-**BACK** returns to the page you were on before: the previous view, or the view under PROJECT, the settings or the
-PHONES page. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
+**BACK** returns to the page you were on before: the previous view, or the view under PROJECT, SCENE, the settings or
+the PHONES page. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
 paused or about to start, the bar and the beat, the master's tempo, the deck the input follows and

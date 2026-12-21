@@ -49,7 +49,7 @@ public:
     // The names in a folder, one a line, into the result's data. A missing folder is an empty one.
     void list(std::string path, int tag);
     // A folder and what is in it, `first` gone and the stick synced before the rest: a session without its
-    // session.txt is no longer one
+    // session.txt is no longer one. A link, or a folder without `first`, is left alone and the result says so.
     void removeFolder(std::string path, std::string first, int tag);
     // What became of a job with this tag, in order
     bool popResult(Result& out, int tag = 0);

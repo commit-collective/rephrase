@@ -22,10 +22,13 @@ public:
         if (valid(slot))
             since_[static_cast<std::size_t>(slot)] = nowMs;
     }
-    // True when the slot was held and its hold had not come due: a tap
-    bool release(int slot) noexcept
+    // True when the slot was held for less than kHoldMs: a tap. A longer hold is left for due(), even when its release
+    // comes before the frame that would have seen it.
+    bool release(int slot, double nowMs) noexcept
     {
         if (! valid(slot) || since_[static_cast<std::size_t>(slot)] < 0)
+            return false;
+        if (nowMs - since_[static_cast<std::size_t>(slot)] >= kHoldMs)
             return false;
         since_[static_cast<std::size_t>(slot)] = -1;
         return true;

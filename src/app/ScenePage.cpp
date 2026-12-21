@@ -25,6 +25,9 @@ void ScenePage::close()
     if (! open_)
         return;
     open_ = false;
+    if (pushed_ >= 0) // its release goes elsewhere now
+        home_.cancelStepHolds();
+    pushed_ = -1;
     APP_LOG_INFO("app", "SCENE closed");
 }
 
@@ -44,7 +47,7 @@ bool ScenePage::control(const hal::ControlEvent& e, bool shift, double nowMs)
     else if (e.control == C::SelectorPush && e.kind == K::Release)
     {
         if (pushed_ >= 0)
-            home_.stepUp(pushed_);
+            home_.stepUp(pushed_, nowMs);
         pushed_ = -1;
     }
     else

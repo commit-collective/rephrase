@@ -122,7 +122,8 @@ public:
     // A step key, or the SCENE page's push, on snapshot `index`. Where there is none, the pads are stored in it.
     // Pressed, it arms the one there. With SHIFT, a tap stores the pads over it and a hold of a second deletes it.
     void stepDown(int index, bool shift, double nowMs);
-    void stepUp(int index);
+    void stepUp(int index, double nowMs);
+    void cancelStepHolds() noexcept { stepHolds_.cancel(); }
     // The layout shown and the PHONES page over it, for the way back (app/Pages.h)
     Page page() const noexcept
     {

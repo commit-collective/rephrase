@@ -76,6 +76,26 @@ void newFolder()
     (void)::rmdir(folder.c_str());
 }
 
+// Only a folder with its marker file is removed: one the app did not make is left with what is in it
+void removeFolder()
+{
+    const std::string folder = "build/host-tests/file_writer_remove";
+    base::threads::ThreadMap map;
+    app::FileWriter w(map);
+    w.save(folder + "/take01.wav", "one", 1);
+    CHECK(w.flush().empty());
+    w.removeFolder(folder, "session.txt", 1);
+    CHECK(w.flush().empty());
+    app::FileWriter::Result r;
+    CHECK(w.popResult(r, 1) && r.ok && w.popResult(r, 1) && ! r.ok);
+    CHECK(read(folder + "/take01.wav") == "one");
+    w.save(folder + "/session.txt", "pads", 1);
+    w.removeFolder(folder, "session.txt", 1);
+    CHECK(w.flush().empty());
+    CHECK(w.popResult(r, 1) && r.ok && w.popResult(r, 1) && r.ok);
+    CHECK(read(folder + "/take01.wav").empty() && ::rmdir(folder.c_str()) != 0);
+}
+
 // A write that cannot be made says so, and keeps saying so after the UI has read it: a later quit or standby writes
 // it again and hears of it until it is written
 void failure()
@@ -226,6 +246,7 @@ int main()
 {
     writes();
     newFolder();
+    removeFolder();
     failure();
     staleRetry();
     independentFiles();

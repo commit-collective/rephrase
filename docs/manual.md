@@ -138,7 +138,7 @@ or stop it on the master's next bar. Press again while it flashes to cancel the 
 
 Launches, stops, STOP and snapshots all wait for the master's next bar by default. **LAUNCH QUANTIZE** in the
 settings changes that to the next beat, or to the next 2 or 4 bars, counted from the first beat of the master's
-track.
+track. When the master loops fewer beats than that, they fall on the loop's first beat.
 It is not GRID: GRID says where a recording can begin, and LAUNCH QUANTIZE says when a pad you press takes effect.
 
 To edit a take without launching it, tap its clip or pad on the screen. Look for the outline around

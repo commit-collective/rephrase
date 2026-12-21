@@ -29,9 +29,13 @@ void holds()
 
     h.press(3, 100); // released early: a tap
     CHECK(h.held(3));
-    CHECK(h.release(3));
-    CHECK(! h.held(3) && ! h.release(3));
+    CHECK(h.release(3, 600));
+    CHECK(! h.held(3) && ! h.release(3, 600));
     CHECK(h.due(5000) == -1);
+
+    h.press(3, 100); // released after a second, before a frame saw it: still a hold
+    CHECK(! h.release(3, 1110));
+    CHECK(h.due(1110) == 3);
 
     h.press(-1, 0); // not a pad
     h.press(16, 0);
@@ -106,7 +110,7 @@ void releasesLost()
                 holds.press(2, 0);
         }
         else if (e.control == C::Pad3 && e.kind == K::Release)
-            holds.release(2);
+            holds.release(2, 0);
     };
     app::drainPanel(panel, seen, dispatch,
                     [&](long n)

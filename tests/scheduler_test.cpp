@@ -56,6 +56,23 @@ void onTheBar()
     CHECK(s.launchAt(2, 900) == 1000 + 4 * 22050);
 }
 
+// The master loops 4 beats: 4 BARS falls on the loop's first beat, a bar it reaches
+void shortLoop()
+{
+    engine::Scheduler s;
+    s.setLaunchBeats(16);
+    engine::Grid g = bars();
+    g.anchor = {1000, 3, 7}; // beat 7 of a loop over beats 5 to 8
+    g.loopFirst = 5;
+    g.loopBeats = 4;
+    s.setClock(g);
+    s.requestLaunch(0, 2000);
+    CHECK(s.launchAt(0, 2000) == 1000 + 2 * 22050);
+    g.loopBeats = 32; // a long one reaches beat 17, its next 4 bars
+    s.setClock(g);
+    CHECK(s.launchAt(0, 2000) == 1000 + 10 * 22050);
+}
+
 // A bar that fell before the period was another master's: the new one's next bar from the period
 void newMaster()
 {
@@ -132,6 +149,7 @@ int main()
 {
     withoutBars();
     onTheBar();
+    shortLoop();
     newMaster();
     keptTempo();
     fractionalDownbeat();

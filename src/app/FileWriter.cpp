@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <system_error>
 #include <thread>
 #include <utility>
 
@@ -104,14 +105,24 @@ FileWriter::Result FileWriter::perform(const Job& job)
     }
     case Op::Remove:
     {
+        // Only a folder of its own, not a link, that holds the marker file: anything else is not the app's to delete
+        namespace fs = std::filesystem;
         std::error_code ec;
-        std::filesystem::remove(std::filesystem::path(job.path) / job.text, ec);
-        if (! ec)
+        const fs::path folder(job.path), marker = folder / job.text;
+        if (fs::symlink_status(folder, ec).type() != fs::file_type::directory ||
+            fs::symlink_status(marker, ec).type() != fs::file_type::regular)
+        {
+            r = outcome(job.path, false, "not a session folder");
+            break;
+        }
+        if (fs::remove(marker, ec) && ! ec)
         {
             base::os::syncAllFileSystems();
-            std::filesystem::remove_all(job.path, ec);
+            fs::remove_all(folder, ec);
             base::os::syncAllFileSystems();
         }
+        else if (! ec)
+            ec = std::make_error_code(std::errc::no_such_file_or_directory);
         r = outcome(job.path, ! ec, ec ? ec.message() : std::string());
         break;
     }

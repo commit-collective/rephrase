@@ -169,8 +169,12 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         break;
     case H::Shift:
         shift_ = c.value != 0;
-        if (! shift_)
-            cancelHolds();
+        if (! shift_) // a step tapped with SHIFT stores, whichever key goes up first
+        {
+            holds_.cancel();
+            for (int i = 0; i < kSnapshots; ++i)
+                stepUp(i, nowMs);
+        }
         break;
     case H::Quit:
         if (sessions_.saving())
@@ -231,7 +235,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         pad(page_.slotOf(c.value), nowMs);
         break;
     case H::PadUp:
-        holds_.release(page_.slotOf(c.value));
+        holds_.release(page_.slotOf(c.value), nowMs);
         break;
     case H::Knob:
         turn(c.knob, c.value);
@@ -244,7 +248,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         stepDown(c.value, c.kind == H::StepHold, nowMs);
         break;
     case H::StepUp:
-        stepUp(c.value);
+        stepUp(c.value, nowMs);
         break;
     }
 }
@@ -1234,6 +1238,7 @@ void Home::step(bool redo)
         return;
     }
     apply(from, *to);
+    stepHolds_.cancel(); // a held step meant a snapshot of the step before
     notify(redo ? "REDONE" : "UNDONE");
     APP_LOG_INFO("takes", "%s, %zu steps back, %zu ahead", redo ? "REDO" : "UNDO", steps_.undoSteps(),
                  steps_.redoSteps());
@@ -1344,9 +1349,9 @@ void Home::stepDown(int index, bool shift, double nowMs)
     }
 }
 
-void Home::stepUp(int index)
+void Home::stepUp(int index, double nowMs)
 {
-    if (stepHolds_.release(index))
+    if (stepHolds_.release(index, nowMs))
         store(index);
 }
 
@@ -1521,6 +1526,7 @@ bool Home::takeLoaded(const LoadedSession& loaded)
             snapshots[n] = std::make_shared<const Snapshot>(Snapshot{withIds(snap->pads), snap->main});
     apply(steps_.current(), to, true);
     steps_.load(to, snapshots, engine_.sent());
+    stepHolds_.cancel(); // a held step meant a snapshot of the session before
     scene_ = -1;
     notify("LOADED SESSION " + sessionFolderName(sessions_.loadedNumber()));
     APP_LOG_INFO("sessions", "LOADED session %d, undo step %zu", sessions_.loadedNumber(), steps_.undoSteps());

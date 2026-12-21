@@ -49,7 +49,7 @@ bool ProjectPage::control(const hal::ControlEvent& e, bool shift, double nowMs)
             home_.loadSession(focusNumber_);
     }
     else if (e.control == C::SelectorPush && e.kind == K::Release)
-        holds_.release(0);
+        holds_.release(0, nowMs);
     else
         return false;
     frame(nowMs);

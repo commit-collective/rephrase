@@ -16,13 +16,25 @@ double Scheduler::nextBar(double frame, std::int64_t packetNs) const noexcept
     if (! clock_.valid)
         return frame;
     Grid m = clock_;
-    m.loopBeats = m.loopFirst = 0; // the bars, whatever the master loops
     // An anchor already there when asked is a beat gone by: the same packet sent again, its frame estimated a little
     // later, is not a bar to come.
     // A repeat can come in a later receive, with a later time: anything within a quarter beat of it is the same.
     const bool gone = packetNs != 0 && m.framesPerBeat > 0 &&
                       std::fabs(static_cast<double>(m.packetNs - packetNs)) * 1e-9 * rate_ < m.framesPerBeat * 0.25;
-    const auto b = nextStart(m, gone ? std::max(frame, m.anchor.frame + m.framesPerBeat * 0.5) : frame, launchBeats_);
+    const double from = gone ? std::max(frame, m.anchor.frame + m.framesPerBeat * 0.5) : frame;
+    const std::uint32_t at = m.anchor.trackBeat, first = m.loopFirst, length = m.loopBeats;
+    // A master loop shorter than LAUNCH QUANTIZE never reaches a bar that far: its first beat instead
+    if (length > 0 && first > 0 && at >= first && at < first + length &&
+        length < static_cast<std::uint32_t>(launchBeats_))
+    {
+        const double loop = length * m.framesPerBeat;
+        double start = m.anchor.frame + ((first + length - at) % length) * m.framesPerBeat;
+        if (start < from)
+            start += std::ceil((from - start) / loop - 1e-6) * loop;
+        return start;
+    }
+    m.loopBeats = m.loopFirst = 0; // the bars, whatever the master loops
+    const auto b = nextStart(m, from, launchBeats_);
     return b ? b->frame : frame;
 }
 

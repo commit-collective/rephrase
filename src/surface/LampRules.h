@@ -38,6 +38,7 @@ struct LampState
     double sinceMs = 0;             // flash start, blink phase origin
     std::uint8_t level = 255;       // Level: the level. Pulse: the lowest level. Flash: the level it settles at
     LampMode settle = LampMode::On; // Flash: the state it fades back to
+    std::uint32_t offRgb = 0;       // BlinkSlow, BlinkFast: the colour of the dark half, dim, 0 for off
     bool operator==(const LampState&) const noexcept = default;
 };
 

@@ -97,6 +97,11 @@ LampOutput resolve(const LampState& s, double nowMs, LampBrightness b) noexcept
     }
     else
         level = steadyLevel(s, nowMs);
+    if (level == 0 && s.offRgb != 0 && (s.mode == LampMode::BlinkSlow || s.mode == LampMode::BlinkFast))
+    {
+        rgb = s.offRgb;
+        level = kDimLevel;
+    }
     if (rgb == 0)
         level = 0;
     level = shape == LampMode::Faint && level > 0 ? std::max(1, level * brightnessScale(b) / 255)

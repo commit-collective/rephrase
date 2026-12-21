@@ -191,7 +191,7 @@ changes refuse presses, knob turns and recording, and saving waits too, with WAI
 switches the snapshot in on its bar, with its pads off MAIN.
 
 The step keys light white for a stored snapshot and green for the one armed or stored last. That one blinks fast
-while it waits for its bar, and slowly once the pads no longer match it, after a knob turn, a new take or a pad
+while it waits for its bar, and slowly between green and white once the pads no longer match it, after a knob turn, a new take or a pad
 started or stopped. A snapshot whose take was lost is refused whole.
 
 Press **SCENE** to open the SCENE page, a table of the 16 snapshots with how many takes each holds and how many play

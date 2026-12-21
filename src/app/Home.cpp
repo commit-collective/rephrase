@@ -1678,6 +1678,9 @@ void Home::lamps(surface::LampFrame& f) const
                                    : ! (*s == Snapshot{steps_.current(), onMain()}) ? M::BlinkSlow
                                                                                     : M::On,
                                    i == scene_ ? lc::green : lc::white};
+    // A snapshot no longer as the pads are blinks between green and the white of the others
+    if (scene_ >= 0 && f[hal::step(scene_ + 1)].mode == M::BlinkSlow)
+        f[hal::step(scene_ + 1)].offRgb = lc::white;
     using T = gui::home::TransportView::State;
     const auto t = view_.transport.state;
     f[hal::Control::Play] = {t == T::Playing    ? M::On

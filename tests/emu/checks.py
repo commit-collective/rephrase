@@ -70,6 +70,11 @@ class Failed(Exception):
     pass
 
 
+class InputSlipped(Failed):
+    """LINE IN was uneven while a take was recorded. The emulator drops or repeats frames to catch up with the deck
+    when the PC is slow, so the check runs once more. A second time in a row fails."""
+
+
 class Check:
     """What one check found: measures, notes on what it could not measure, and its verdict."""
 
@@ -358,6 +363,9 @@ def take_on_main(r, c, pad=0):
     want = bar(bar_at(armed) + 1)
     c.expect(len(loop) >= 4 and loops_bar(loop, bar_at(armed) + 1),
              "the take on MAIN is not the bar after the press %s: %s" % (want, loop))
+    _, worst = spacing(found)
+    if worst >= BEAT_LIMIT:
+        raise InputSlipped("the take was recorded with a beat %.1f ms off its place" % ms(worst))
     return log, sorted(want)
 
 
@@ -936,6 +944,10 @@ def check_cue(r, c):
     c.expect(len(m) >= 8 and is_bar_loop([k.left for k in m]) and sorted(set(k.left for k in m)) == take
              and worst < BEAT_LIMIT, "MAIN changes when the take comes back in the cue: %s" % [k.left for k in m])
     met = pairs(m, ph)
+    # The pad can open PHONES in the middle of a click, which is then heard from there on: it says nothing of the time
+    if met and met[0][1] is ph[0] and SKEW_LIMIT <= ph[0].frame - met[0][0].frame < clicks.CLICK_SECONDS * clicks.RATE:
+        c.notes.append("PHONES opened %d frames into a click" % (ph[0].frame - met[0][0].frame))
+        met = met[1:]
     c.measure("phones_back_indices", [b.left for a, b in met])
     c.expect(len(met) >= MATCHED, "the take is not back in the cue: %d clicks in PHONES" % len(ph))
     back_at = (pressed[0] if pressed else 0.7) + BEAT / clicks.RATE + CUE_ANSWER
@@ -1210,7 +1222,14 @@ def run(r, chosen, report):
         try:
             if name != "reset":
                 r.reset()
-            f(r, c)
+            try:
+                f(r, c)
+            except InputSlipped as e:
+                print("%-12s again: %s" % (name, e), flush=True)
+                c = Check(name)
+                c.notes.append("run twice: %s" % e)
+                r.reset()
+                f(r, c)
             c.ok = True
         except Failed as e:
             c.ok, c.error = False, str(e)

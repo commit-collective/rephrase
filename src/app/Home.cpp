@@ -1704,7 +1704,7 @@ bool Home::copied(const engine::TakesSnapshot& s) const
     return true;
 }
 
-void Home::saveSession()
+void Home::saveSession(int over)
 {
     const auto& s = snap_;
     if (recording())
@@ -1713,7 +1713,7 @@ void Home::saveSession()
         notify("WAIT FOR THE TAKE TO BE KEPT");
     else if (switching()) // the pads are not yet what they will be
         notify("WAIT FOR THE SNAPSHOT");
-    else if (! sessions_.save(session(s), steps_.snapshots()))
+    else if (! sessions_.save(session(s), steps_.snapshots(), over))
         notify(sessions_.takeNote());
 }
 
@@ -1987,7 +1987,10 @@ void Home::frame(double nowMs)
     if (const auto* loaded = sessions_.loaded(); loaded != nullptr)
     {
         if (takeLoaded(*loaded))
+        {
+            sessions_.tookLoaded();
             sessions_.dropLoaded(engine_.sent());
+        }
         // A playing take memory cannot copy, with no step left to let go: the load gives way, its audio freed
         else if (uncopied() && snap_.applied == engine_.sent() && ! freeHistory())
         {

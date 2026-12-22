@@ -5,6 +5,9 @@
 //   takeNN.wav    each filled pad's take, 32-bit float stereo at the engine's rate, NN its pad from 01
 //   snapSS-takeNN.wav  a take only snapshots hold, named after the first snapshot SS that has it, on pad NN
 //
+// A session saved over writes its takes beside the old ones, with a version before their names (v2-take01.wav), then
+// session.txt over the old one. Only then are the old takes deleted, so the old session is whole until the new one is.
+//
 // This file makes and reads their contents. Writing and reading the stick is FileWriter's and the caller's. Plain
 // code, tested on the host (tests/session_file_test.cpp).
 #pragma once
@@ -62,6 +65,11 @@ struct SavedSession
 std::string takeFileName(int pad);
 // The file name of a take only snapshots hold, after snapshot `snapshot` and pad `pad`, both from 0
 std::string snapshotFileName(int snapshot, int pad);
+// The same name in version `version` of its session: as it is in the first one, then v2- and on before it
+std::string versionedFileName(const std::string& name, int version);
+// The version of a take's file, or of what a failed write left of one, 0 for any other file. The stick may give names
+// in capitals.
+int takeFileVersion(std::string_view name);
 // A session's folder name: 0001 to 9999
 std::string sessionFolderName(int number);
 // The number of a session's folder name, 0 when it is not one

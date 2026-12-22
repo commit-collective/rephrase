@@ -336,11 +336,14 @@ A session is the 16 pads saved to the USB stick: each take's audio and its knobs
 takes. Rephrase starts with empty pads,
 and you load a session when you want one back.
 
-Press **PROJECT** to open the PROJECT page. It lists **SAVE NEW**, then the saved sessions, newest first. Turn SELECT
-to choose and push it:
+Press **PROJECT** to open the PROJECT page. It lists **SAVE NEW**, **SAVE OVER** once you have saved or loaded a
+session, then the saved sessions, newest first. Turn SELECT to choose and push it:
 
 - On **SAVE NEW**, the pads are saved as a new session, numbered 0001, 0002 and so on. The pads keep playing while it
   saves, and the line at the bottom shows how far it got.
+- On **SAVE OVER 0004**, the pads replace the session you last saved or loaded, here number 0004. Rephrase asks first.
+  Turn SELECT to SAVE OVER and push it to go ahead. CANCEL or BACK changes nothing. This cannot be undone. The old
+  session stays on the stick until the new one is complete, so the stick needs room for both.
 - On a session, its takes replace the pads, stopped, and its snapshots replace yours. Loading counts as one edit, so
   **NUDGE −** brings back the pads you had.
 - SHIFT + holding the push on a session for a second deletes it from the stick. This cannot be undone.

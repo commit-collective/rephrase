@@ -45,7 +45,8 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
     }
     if (e.control == C::Back && press && ! shift_)
     {
-        back();
+        if (! project_.dismiss(nowMs)) // its question first
+            back();
         return true;
     }
     if (e.control == C::ExtProject && press)

@@ -123,7 +123,7 @@ public:
     // The saved sessions, for PROJECT. A save keeps the pads as they are, a load is one undo step.
     const Sessions& sessions() const noexcept { return sessions_; }
     void refreshSessions() { sessions_.refresh(); }
-    void saveSession();
+    void saveSession(int over = 0); // as a new one, or over session `over`
     void loadSession(int number);
     void removeSession(int number); // deleted from the stick, not undone
     // The snapshots, for SCENE and the step keys: the one armed last, -1 for none, and whether it waits for its bar

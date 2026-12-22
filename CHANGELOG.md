@@ -19,6 +19,10 @@ Takes have their own effects, and MAIN has one more on the panel's FX controls.
 
 - SCALE makes the pads only select a take, to change its settings without launching or stopping it.
 
+### Sessions
+
+- SAVE OVER on the PROJECT page replaces the session you last saved or loaded, and asks first.
+
 ## v0.5.0
 
 Takes can follow the tempo without changing pitch, and Rephrase keeps time on its own when no deck leads.

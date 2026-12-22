@@ -19,6 +19,9 @@
 
 namespace app
 {
+// Ends the name of a file being written, until it takes the place of the one before
+inline constexpr char kNewSuffix[] = ".new";
+
 class FileWriter
 {
 public:
@@ -51,6 +54,8 @@ public:
     // A folder and what is in it, `first` gone and the stick synced before the rest: a session without its
     // session.txt is no longer one. A link, or a folder without `first`, is left alone and the result says so.
     void removeFolder(std::string path, std::string first, int tag);
+    // Files of a folder, by name. One that is not there is not a failure.
+    void removeFiles(std::string folder, const std::vector<std::string>& names, int tag);
     // What became of a job with this tag, in order
     bool popResult(Result& out, int tag = 0);
     // Writes again what failed, waits until every job is done, and returns the first file still not written
@@ -66,6 +71,7 @@ private:
         Read,
         List,
         Remove, // the folder `path`, its file `text` first
+        Clean,  // the files `text` names, one a line, from the folder `path`
     };
     struct Job
     {

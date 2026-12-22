@@ -1,12 +1,13 @@
 #include "app/SessionFile.h"
 
+#include "app/FileWriter.h"
 #include "app/FxKnobs.h"
-
 #include "app/History.h"
 #include "app/SettingsList.h"
 #include "engine/BeatGrid.h"
 #include "engine/Scheduler.h"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <charconv>
@@ -273,6 +274,35 @@ std::string snapshotFileName(int snapshot, int pad)
     char buf[48]; // room for any two ints
     std::snprintf(buf, sizeof buf, "snap%02d-take%02d.wav", snapshot + 1, pad + 1);
     return buf;
+}
+
+std::string versionedFileName(const std::string& name, int version)
+{
+    return version <= 1 ? name : "v" + std::to_string(version) + "-" + name;
+}
+
+int takeFileVersion(std::string_view name)
+{
+    std::string s(name);
+    std::transform(s.begin(), s.end(), s.begin(),
+                   [](char ch) { return ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch - 'A' + 'a') : ch; });
+    int version = 1;
+    if (int read = 0, at = 0; std::sscanf(s.c_str(), "v%6d-%n", &read, &at) == 1 && at > 0 && read > 1)
+    {
+        version = read;
+        s.erase(0, static_cast<std::size_t>(at));
+    }
+    if (constexpr std::string_view left = kNewSuffix; s.ends_with(left))
+        s.resize(s.size() - left.size());
+    for (int pad = 0; pad < engine::kTakes; ++pad)
+    {
+        if (s == takeFileName(pad))
+            return version;
+        for (int snapshot = 0; snapshot < kSnapshots; ++snapshot)
+            if (s == snapshotFileName(snapshot, pad))
+                return version;
+    }
+    return 0;
 }
 
 std::string sessionFolderName(int number)

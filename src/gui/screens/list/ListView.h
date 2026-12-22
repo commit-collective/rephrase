@@ -4,6 +4,7 @@
 
 #include "gui/render/DrawList.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -16,6 +17,14 @@ struct ListColumn
     Align align = Align::Left;
 };
 
+// A question over the list. While it shows, the browse knob picks a choice and its push takes it.
+struct ListDialog
+{
+    std::string title, text;
+    std::vector<std::string> choices;
+    int focus = 0;
+};
+
 struct ListView
 {
     std::string title;                          // PROJECT, SCENE
@@ -25,5 +34,6 @@ struct ListView
     int accent = -1;    // a row drawn apart when not in focus, -1 for none: SAVE NEW, the snapshot playing
     std::string hint;   // what the keys do
     std::string status; // SAVING 3/8, LOADING 2/5, or why there is no list
+    std::optional<ListDialog> dialog;
 };
 } // namespace gui::list

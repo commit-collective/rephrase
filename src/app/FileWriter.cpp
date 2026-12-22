@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <sstream>
 #include <system_error>
 #include <thread>
 #include <utility>
@@ -46,7 +47,7 @@ FileWriter::Result outcome(const std::string& path, bool ok, std::string error =
 FileWriter::Result writeWhole(const std::string& path, const std::string& text)
 {
     FileWriter::Result r = outcome(path, true);
-    const std::string temp = path + ".new";
+    const std::string temp = path + kNewSuffix;
     std::FILE* f = std::fopen(temp.c_str(), "wb");
     bool ok = f != nullptr && std::fwrite(text.data(), 1, text.size(), f) == text.size();
     if (f != nullptr)
@@ -124,6 +125,21 @@ FileWriter::Result FileWriter::perform(const Job& job)
         else if (! ec)
             ec = std::make_error_code(std::errc::no_such_file_or_directory);
         r = outcome(job.path, ! ec, ec ? ec.message() : std::string());
+        break;
+    }
+    case Op::Clean:
+    {
+        std::error_code failed;
+        std::istringstream names(job.text);
+        for (std::string name; std::getline(names, name);)
+        {
+            std::error_code ec;
+            std::filesystem::remove(std::filesystem::path(job.path) / name, ec);
+            if (ec)
+                failed = ec;
+        }
+        base::os::syncAllFileSystems();
+        r = outcome(job.path, ! failed, failed ? failed.message() : std::string());
         break;
     }
     case Op::Save:
@@ -209,6 +225,14 @@ void FileWriter::list(std::string path, int tag)
 void FileWriter::removeFolder(std::string path, std::string first, int tag)
 {
     push({std::move(path), Op::Remove, std::move(first), {}, tag});
+}
+
+void FileWriter::removeFiles(std::string folder, const std::vector<std::string>& names, int tag)
+{
+    std::string text;
+    for (const auto& name : names)
+        text += name + "\n";
+    push({std::move(folder), Op::Clean, std::move(text), {}, tag});
 }
 
 void FileWriter::push(Job job)

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <memory>
 #include <span>
+#include <sstream>
 #include <string_view>
 #include <utility>
 
@@ -62,7 +63,17 @@ std::string Sessions::progress() const
     return {};
 }
 
-bool Sessions::save(const Session& pads, const Snapshots& snapshots)
+bool Sessions::hasNumber(int number) const noexcept
+{
+    return std::find(numbers_.begin(), numbers_.end(), number) != numbers_.end();
+}
+
+int Sessions::current() const noexcept
+{
+    return hasNumber(current_) ? current_ : 0;
+}
+
+bool Sessions::save(const Session& pads, const Snapshots& snapshots, int over)
 {
     if (! available())
         note_ = "NO STICK TO SAVE TO";
@@ -70,14 +81,18 @@ bool Sessions::save(const Session& pads, const Snapshots& snapshots)
         note_ = "THE SESSIONS COULD NOT BE READ";
     else if (busy() || ! listed_)
         note_ = "WAIT FOR THE LAST ONE";
-    else if (std::max(numbers_.empty() ? 0 : numbers_.front(), tried_) >= kSessionsMax)
+    else if (over != 0 && ! hasNumber(over))
+        note_ = numbered("", over, " IS NOT THERE");
+    else if (over == 0 && std::max(numbers_.empty() ? 0 : numbers_.front(), tried_) >= kSessionsMax)
         note_ = "NO ROOM FOR MORE SESSIONS";
     else if (std::all_of(pads.begin(), pads.end(), [](const PadTake& p) { return p.empty(); }) &&
              std::all_of(snapshots.begin(), snapshots.end(), [](const auto& s) { return s == nullptr; }))
         note_ = "NO TAKES TO SAVE";
     else
     {
-        number_ = tried_ = std::max(numbers_.empty() ? 0 : numbers_.front(), tried_) + 1;
+        if (over == 0)
+            tried_ = std::max(numbers_.empty() ? 0 : numbers_.front(), tried_) + 1;
+        number_ = over == 0 ? tried_ : over;
         // Each take's file, written once however many pads and snapshots have it
         const auto fileOf = [this](AudioPool::Handle asset, std::string name)
         {
@@ -110,7 +125,13 @@ bool Sessions::save(const Session& pads, const Snapshots& snapshots)
         }
         state_ = State::Saving;
         next_ = 0;
-        APP_LOG_INFO("sessions", "SAVE session %d, %zu takes", number_, pending_.size());
+        if (over != 0)
+        {
+            over_ = Over::Listing;
+            files_.list(folderOf(number_), kTag);
+            waiting_ = true;
+        }
+        APP_LOG_INFO("sessions", "SAVE %ssession %d, %zu takes", over != 0 ? "over " : "", number_, pending_.size());
         return true;
     }
     return false;
@@ -123,7 +144,7 @@ bool Sessions::remove(int number)
         note_ = "WAIT FOR THE LAST ONE";
         return false;
     }
-    if (std::find(numbers_.begin(), numbers_.end(), number) == numbers_.end()) // only a folder the list found
+    if (! hasNumber(number)) // only a folder the list found
         return false;
     state_ = State::Removing;
     number_ = number;
@@ -157,7 +178,30 @@ void Sessions::frame(std::uint32_t sent, const std::function<bool()>& freeMemory
         saveNext(sent);
 }
 
-// One file a turn: each take, then session.txt, which makes it a session
+void Sessions::saveBeside(const std::string& names)
+{
+    std::vector<int> versions;
+    std::istringstream in(names);
+    for (std::string name; std::getline(in, name);)
+        if (const int v = takeFileVersion(name); v > 0)
+        {
+            oldFiles_.push_back(name);
+            versions.push_back(v);
+        }
+    int version = 1;
+    while (std::find(versions.begin(), versions.end(), version) != versions.end())
+        ++version;
+    for (auto& p : pending_)
+        p.file = versionedFileName(p.file, version);
+    for (auto& p : saved_)
+        p.file = versionedFileName(p.file, version);
+    for (auto& s : savedSnapshots_)
+        for (auto& p : s.pads)
+            p.file = versionedFileName(p.file, version);
+}
+
+// One file a turn: each take, then session.txt, which makes it a session. Saved over an old one, the old takes go
+// last.
 void Sessions::saveNext(std::uint32_t sent)
 {
     const std::string folder = folderOf(number_);
@@ -167,14 +211,27 @@ void Sessions::saveNext(std::uint32_t sent)
         const std::string bytes = wavBytes(pool_.frames(p.asset), pool_.length(p.asset), rate_);
         pool_.release(p.asset, sent);
         p.asset = {};
-        files_.save(folder + "/" + p.file, bytes, kTag, next_ == 0);
+        files_.save(folder + "/" + p.file, bytes, kTag, next_ == 0 && over_ == Over::No);
     }
     else if (next_ == pending_.size())
-        files_.save(folder + "/" + kSessionText, sessionText(saved_, savedSnapshots_), kTag, next_ == 0);
+        files_.save(folder + "/" + kSessionText, sessionText(saved_, savedSnapshots_), kTag,
+                    next_ == 0 && over_ == Over::No);
+    else if (over_ == Over::Writing && ! oldFiles_.empty())
+    {
+        over_ = Over::Cleaning;
+        files_.removeFiles(folder, oldFiles_, kTag);
+        waiting_ = true;
+        return;
+    }
     else
     {
-        numbers_.push_back(number_); // the newest first: GCC 13 misreads an insert at the front as a null dereference
-        std::rotate(numbers_.begin(), numbers_.end() - 1, numbers_.end());
+        if (! hasNumber(number_))
+        {
+            numbers_.push_back(
+                number_); // the newest first: GCC 13 misreads an insert at the front as a null dereference
+            std::rotate(numbers_.begin(), numbers_.end() - 1, numbers_.end());
+        }
+        current_ = number_;
         stop(numbered("SAVED ", number_, ""), sent);
         return;
     }
@@ -221,10 +278,32 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
     }
     if (state_ == State::Saving)
     {
-        if (! r.ok)
+        if (over_ == Over::Undoing)
+            stop(numbered("", number_, " NOT SAVED"), sent);
+        else if (! r.ok && over_ == Over::Cleaning) // the new session is whole, and the next save over it tries again
+            APP_LOG_WARN("sessions", "SAVE left old files in %s: %s", r.path.c_str(), r.error.c_str());
+        else if (r.ok && over_ == Over::Listing)
+        {
+            saveBeside(r.data);
+            over_ = Over::Writing;
+        }
+        else if (! r.ok)
         {
             APP_LOG_WARN("sessions", "SAVE %s failed: %s", r.path.c_str(), r.error.c_str());
-            stop(numbered("", number_, " NOT SAVED"), sent);
+            if (over_ == Over::Writing && next_ <= pending_.size()) // a take: the old session.txt names none of these
+            {
+                std::vector<std::string> written;
+                for (const auto& p : pending_)
+                {
+                    written.push_back(p.file);
+                    written.push_back(p.file + kNewSuffix);
+                }
+                over_ = Over::Undoing;
+                files_.removeFiles(folderOf(number_), written, kTag);
+                waiting_ = true;
+            }
+            else
+                stop(numbered("", number_, " NOT SAVED"), sent);
         }
         return;
     }
@@ -363,6 +442,8 @@ void Sessions::stop(std::string note, std::uint32_t sent)
     frames_ = {};
     state_ = State::Idle;
     waiting_ = false;
+    over_ = Over::No;
+    oldFiles_.clear();
     next_ = 0;
     if (! note.empty())
     {

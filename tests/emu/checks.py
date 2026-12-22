@@ -639,10 +639,27 @@ def check_session(r, c):
     c.expect(log.wait("UNDO, 1 steps back", 2, s.pump), "NUDGE - does not undo the store: %s" % log.recent())
     p.press(NUDGE_DOWN)
     c.expect(log.wait("UNDO, 0 steps back", 2, s.pump), "NUDGE - does not empty the pad: %s" % log.recent())
-    s.send("enc %d 1" % BROWSE)  # the newest session, the one just saved
+    s.send("enc %d 2" % BROWSE)  # past SAVE OVER to the newest session, the one just saved
     s.pump(0.2)
     p.press(BROWSE_PUSH)
     c.expect(log.wait("LOADED session", 10, s.pump), "the session is not loaded: %s" % log.recent())
+    s.send("enc %d -1" % BROWSE)  # SAVE OVER
+    s.pump(0.2)
+    p.press(BROWSE_PUSH)
+    s.pump(0.3)
+    s.shot(os.path.join(OUT, "save_over.png"))
+    p.press(BROWSE_PUSH)  # CANCEL is in focus
+    c.expect(not log.wait("SAVE over", 0.7, s.pump), "SAVE OVER does not start on CANCEL")
+    p.press(BROWSE_PUSH)
+    s.pump(0.2)
+    s.send("enc %d 1" % BROWSE)
+    s.pump(0.2)
+    p.press(BROWSE_PUSH)
+    c.expect(log.wait("SAVED SESSION", 10, s.pump), "the session is not saved over: %s" % log.recent())
+    s.send("enc %d 1" % BROWSE)
+    s.pump(0.2)
+    p.press(BROWSE_PUSH)
+    c.expect(log.wait("LOADED session", 10, s.pump), "the session saved over is not loaded: %s" % log.recent())
     p.press(BACK)
     c.expect(log.wait("PROJECT closed", 2, s.pump), "BACK does not leave the page")
     p.press(STEP1)

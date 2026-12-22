@@ -50,8 +50,11 @@ public:
     // What is going on, for the page: "SAVING 3/8", "LOADING 2/5", empty when idle
     std::string progress() const;
 
-    // Saves `pads` and `snapshots` as a new session. False with a reason in note() when it cannot start.
-    bool save(const Session& pads, const Snapshots& snapshots = {});
+    // Saves `pads` and `snapshots` as a new session, or over session `over` when it is not 0. The one saved over stays
+    // whole on the stick until the new one is. False with a reason in note() when it cannot start.
+    bool save(const Session& pads, const Snapshots& snapshots = {}, int over = 0);
+    // The session saved last, or the one the pads were loaded from last: what SAVE OVER writes. 0 when there is none.
+    int current() const noexcept;
     // Deletes session `number` from the stick. False with a reason in note() when it cannot start.
     bool remove(int number);
     // Reads session `number`. Once read, loaded() holds it.
@@ -65,6 +68,8 @@ public:
     // held here. Their ids are 0.
     const LoadedSession* loaded() const noexcept { return state_ == State::Idle && loaded_ ? &*loaded_ : nullptr; }
     int loadedNumber() const noexcept { return number_; }
+    // Home has the loaded session on the pads: it is the current one
+    void tookLoaded() noexcept { current_ = number_; }
     // Lets go of the loaded session's references, once Home holds its own or gives up
     void dropLoaded(std::uint32_t sent);
 
@@ -86,7 +91,9 @@ private:
     };
     std::string folderOf(int number) const;
     void result(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory);
+    bool hasNumber(int number) const noexcept;
     void saveNext(std::uint32_t sent);
+    void saveBeside(const std::string& names); // the files of the session saved over: the new ones take other names
     void loadNext();
     void loadedWhole(std::uint32_t sent);
     void stop(std::string note, std::uint32_t sent);
@@ -100,7 +107,18 @@ private:
     int tried_ = 0;           // the last number a save took: a failed one may have left its folder
     bool listFailed_ = false; // no save then: its number could be one already there
     State state_ = State::Idle;
-    int number_ = 0;
+    int number_ = 0, current_ = 0;
+    // A save over a session: its files are listed first, and its old takes deleted last
+    enum class Over
+    {
+        No,
+        Listing,
+        Writing,
+        Cleaning,
+        Undoing, // a take could not be written: the new ones go, the old session stays
+    };
+    Over over_ = Over::No;
+    std::vector<std::string> oldFiles_;
     bool waiting_ = false; // a file job is on the file thread
     std::vector<Pending> pending_;
     std::size_t next_ = 0; // the next of pending_ or takeFiles_

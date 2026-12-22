@@ -165,6 +165,88 @@ void snapshots()
     std::filesystem::remove_all(kFolder);
 }
 
+// A session saved over: its number stays, the takes of before are gone, and it is the old one until session.txt is
+// written
+void savedOver()
+{
+    std::filesystem::remove_all(kFolder);
+    base::threads::ThreadMap map;
+    app::FileWriter w(map);
+    app::AudioPool pool;
+    app::Sessions s(kFolder, w, pool, kRate);
+    s.refresh();
+    settle(s, w);
+    const std::string folder = kFolder + "/0001/";
+    const auto there = [&](const char* name) { return std::filesystem::exists(folder + name); };
+    app::Session first{}, second{};
+    first[0] = take(pool, 0.5f, 1000);
+    first[1] = take(pool, 0.25f, 400);
+    second[0] = take(pool, 0.75f, 600);
+    CHECK(s.current() == 0 && ! s.save(first, {}, 1) && s.takeNote() == "SESSION 0001 IS NOT THERE");
+    CHECK(s.save(first));
+    settle(s, w);
+    CHECK(s.current() == 1 && s.takeNote() == "SAVED SESSION 0001");
+
+    // Stopped half way, as when the stick is pulled: the old session loads as it was
+    {
+        app::Sessions cut(kFolder, w, pool, kRate);
+        cut.refresh();
+        settle(cut, w);
+        CHECK(cut.current() == 0 && cut.save(second, {}, 1));
+        for (int i = 0; i < 2 && ! there("v2-take01.wav"); ++i)
+        {
+            (void)w.flush();
+            cut.frame(0, [] { return false; });
+            (void)w.flush();
+        }
+        CHECK(there("v2-take01.wav") && there("take01.wav"));
+    }
+    app::Sessions again(kFolder, w, pool, kRate);
+    again.refresh();
+    settle(again, w);
+    CHECK(again.load(1));
+    settle(again, w);
+    CHECK(again.loaded() != nullptr && pool.length(again.loaded()->pads[0].asset) == 1000);
+    CHECK(again.current() == 0);
+    again.tookLoaded();
+    again.dropLoaded(0);
+    CHECK(again.current() == 1);
+
+    // The next save over it takes names of its own and clears what both left
+    CHECK(again.save(second, {}, 1));
+    settle(again, w);
+    CHECK(again.takeNote() == "SAVED SESSION 0001" && again.numbers() == std::vector<int>({1}));
+    CHECK(there("v3-take01.wav") && ! there("v2-take01.wav") && ! there("take01.wav") && ! there("take02.wav"));
+    CHECK(again.load(1));
+    settle(again, w);
+    CHECK(again.loaded() != nullptr && pool.length(again.loaded()->pads[0].asset) == 600 &&
+          again.loaded()->pads[1].empty());
+    again.dropLoaded(0);
+    CHECK(again.save(first, {}, 1));
+    settle(again, w);
+    CHECK(there("take01.wav") && there("take02.wav") && ! there("v3-take01.wav"));
+
+    // A take that cannot be written, its name taken by a folder here: the new files go and the old session stays
+    second[1] = second[0];
+    second[1].asset = pool.add(std::vector<float>(200, 0.1f).data(), 100);
+    CHECK(again.save(second, {}, 1));
+    for (int i = 0; i < 3 && ! there("v2-take01.wav"); ++i)
+    {
+        again.frame(0, [] { return false; });
+        (void)w.flush();
+    }
+    CHECK(there("v2-take01.wav"));
+    std::filesystem::create_directory(folder + "v2-take02.wav.new");
+    settle(again, w);
+    CHECK(! again.busy() && again.takeNote() == "SESSION 0001 NOT SAVED");
+    CHECK(there("take01.wav") && there("take02.wav") && ! there("v2-take01.wav"));
+
+    CHECK(again.remove(1));
+    settle(again, w);
+    CHECK(again.current() == 0 && again.numbers().empty());
+    std::filesystem::remove_all(kFolder);
+}
+
 // A session that is not there, or from a later format, is not loaded and says why
 void refused()
 {
@@ -212,6 +294,7 @@ int main()
     base::Log::instance().setStderr(false);
     roundTrip();
     snapshots();
+    savedOver();
     refused();
     if (failures == 0)
         std::printf("sessions_test: ok\n");

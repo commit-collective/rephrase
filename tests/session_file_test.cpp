@@ -40,6 +40,13 @@ void names()
 {
     CHECK(app::takeFileName(0) == "take01.wav");
     CHECK(app::takeFileName(15) == "take16.wav");
+    CHECK(app::versionedFileName("take01.wav", 1) == "take01.wav");
+    CHECK(app::versionedFileName("snap02-take05.wav", 12) == "v12-snap02-take05.wav");
+    CHECK(app::takeFileVersion("take16.wav") == 1 && app::takeFileVersion("SNAP16-TAKE01.WAV") == 1);
+    CHECK(app::takeFileVersion("v12-snap02-take05.wav") == 12 && app::takeFileVersion("v2-take01.wav.new") == 2);
+    for (const char* other : {"session.txt", "session.txt.new", "take17.wav", "take00.wav", "v1-take01.wav", "v2-", "",
+                              "my take01.wav", "v2-notes.txt", "v-3-take01.wav"})
+        CHECK(app::takeFileVersion(other) == 0);
     CHECK(app::sessionFolderName(7) == "0007");
     CHECK(app::sessionNumber("0007") == 7);
     CHECK(app::sessionNumber("abc") == 0);

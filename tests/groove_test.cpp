@@ -70,8 +70,8 @@ void tablesReadWell()
                     const int from = engine::groove::digit(p.order[i]);
                     CHECK(from >= 0 && from < static_cast<int>(n));
                     CHECK(std::strchr(row == 1   ? "1248"
-                                      : row == 2 ? ".-"
-                                      : row == 3 ? ".<"
+                                      : row == 2 ? ".<"
+                                      : row == 3 ? ".-"
                                                  : ".",
                                       p.how[i]) != nullptr);
                 }
@@ -96,7 +96,7 @@ void everyPickChangesSomething()
                 }
             }
     // A round of one slice: nothing to trade or drop
-    CHECK(changed({{4, 0, 4, 0}, 15}, 1, 4) == 0 && changed({{0, 1, 0, 0}, 0}, 1, 4) == 1);
+    CHECK(changed({{4, 0, 0, 4}, 15}, 1, 4) == 0 && changed({{0, 1, 0, 0}, 0}, 1, 4) == 1);
 }
 
 void picksOfABarDiffer()
@@ -146,7 +146,7 @@ void rowsAddUp()
     const auto both = from({{2, 2, 0, 0}, 0}, 16, 4);
     CHECK((both == std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 4, 4, 4, 4}));
     // The last beat backward is its slices from the last to the first
-    const auto back = from({{0, 0, 0, 2}, 0}, 16, 4);
+    const auto back = from({{0, 0, 2, 0}, 0}, 16, 4);
     CHECK((back == std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15, 14, 13, 12}));
 }
 
@@ -191,7 +191,7 @@ void savedGroovesHold()
                         sum = sum * 31 + static_cast<std::uint32_t>(s.from * 64 + s.parts * 4 + (s.silent ? 2 : 0) +
                                                                     (s.back ? 1 : 0));
                     }
-    CHECK(sum == 0x124c8aa9u);
+    CHECK(sum == 0x6e134a0du);
 }
 } // namespace
 

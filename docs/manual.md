@@ -294,8 +294,8 @@ Each pad is a fixed pattern over a bar, so it always does the same thing:
 |---|---|---|---|---|
 | SHUFFLE (top) | Two offbeats trade places | Beat 4 plays beat 2 | The second half is turned around | The whole bar is reordered |
 | STUTTER | A roll on the last half beat | A roll on the last beat | A roll that speeds up over two beats | Rolls all through the bar |
-| MUTE | The last half beat drops out | Beat 4 drops out | Only the offbeats play | A few hits are left |
-| REVERSE (bottom) | The last half beat plays backward | The last beat | Every offbeat | The second half |
+| REVERSE | The last half beat plays backward | The last beat | Every offbeat | The second half |
+| MUTE (bottom) | The last half beat drops out | Beat 4 drops out | Only the offbeats play | A few hits are left |
 
 The patterns are cut from the take's slices, so MARKER sets how fine they are. With a slice a beat, or a loop shorter
 than a bar, they play in a simpler form.
@@ -303,13 +303,13 @@ than a bar, they play in a simpler form.
 - **Tap** a pad to turn its variation on. It replaces the one that was on in its row. Tap it again to turn the row off.
   The pad that is on lights white.
 - **Hold** a pad for a fill. When you let go, its row goes back to what it was.
-- Each row can be on or off by itself, and they add up. STUTTER repeats what SHUFFLE put there, REVERSE turns that
-  around, and MUTE takes slices out last. The order you press them in makes no difference.
+- Each row can be on or off by itself, and they add up from the top row down. STUTTER repeats what SHUFFLE put there,
+  REVERSE turns that around, and MUTE takes slices out last. The order you press them in makes no difference.
 - Turn **DISTURB** to move away from the patterns. At 0 they play as they are. Each click changes one more slice of
   every bar, and turning back undoes the same changes. The rows that are on take turns, from the top, so with SHUFFLE
-  and MUTE the first click shuffles a slice and the second drops one. The slices between the beats change first. It goes up to 15, which
-  changes every slice but the first of a bar with 16. A bar with fewer slices stops changing sooner. DISTURB stays
-  where it is when you press another pad.
+  and MUTE the first click shuffles a slice and the second drops one. The slices between the beats change first.
+  It goes up to 15, which changes every slice but the first of a bar with 16. A bar with fewer slices stops changing
+  sooner. DISTURB stays where it is when you press another pad.
 - To save a variation you like, store a [snapshot](#snapshots). A snapshot that keeps the take playing changes its
   variation without restarting it.
 

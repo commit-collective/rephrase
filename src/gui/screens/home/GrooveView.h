@@ -19,8 +19,8 @@ struct GrooveRowLook
 inline constexpr std::array<GrooveRowLook, kGrooveRows> kGrooveLook{{
     {"SHUFFLE", 0x20C8FF},
     {"STUTTER", 0xFFA020},
-    {"MUTE", 0xB040FF},
     {"REVERSE", 0xFF3060},
+    {"MUTE", 0xB040FF},
 }};
 // How brightly a variation that is off shows, from subtle to wild: its lamp, 0 to 255, and its cell on the screen. The
 // panel has 74 steps of light, so a lamp much under 28 loses its colour and looks white.

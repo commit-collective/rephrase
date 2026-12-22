@@ -14,7 +14,7 @@ HOT SLICE turns the pads into variations of the selected take, and SLICE now edi
 
 - The SLICE page has START, LENGTH and POSITION on knobs 4 to 6, and shows where the loop sits in the whole take.
 - HOT SLICE, or REGROOVE on the SLICE page, puts variations of the selected take on the pads.
-- Four rows of pads shuffle, stutter, drop out or reverse a take's slices, from subtle to wild. The rows add up.
+- Four rows of pads shuffle, stutter, reverse or mute a take's slices, from subtle to wild. The rows add up.
 - Tap a pad to turn its variation on or off, or hold it for a fill.
 - Each pad is a fixed pattern. DISTURB moves away from it one slice at a time, and back.
 - Sessions and snapshots keep the variation, and NUDGE − undoes a change to it.

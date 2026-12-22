@@ -1,4 +1,4 @@
-// Regroove: a take's slices rearranged into variations of it. Four rows, SHUFFLE, STUTTER, MUTE and REVERSE, each off
+// Regroove: a take's slices rearranged into variations of it. Four rows, SHUFFLE, STUTTER, REVERSE and MUTE, each off
 // or on one of four patterns, from subtle to wild, and any of them together. The patterns are written by hand for a
 // bar, so a pad always plays the same one. DISTURB moves away from them, one more slice of each bar a step. What a
 // slice plays comes from the picks and DISTURB alone. A saved session holds only those: changing the patterns or the
@@ -16,8 +16,8 @@ enum class GrooveRow : std::uint8_t
 {
     Shuffle, // slices play in the place of others
     Stutter, // slices repeat, whole or their start
-    Mute,    // slices drop out
     Reverse, // slices play backward
+    Mute,    // slices drop out
 };
 inline constexpr int kGrooveRows = 4;
 inline constexpr int kGroovePicks = 4;
@@ -76,26 +76,26 @@ inline constexpr Pattern kPatterns[kSizes][kGrooveRows][kGroovePicks] = {
     {
         {{"0", "."}, {"0", "."}, {"0", "."}, {"0", "."}},
         {{"0", "2"}, {"0", "4"}, {"0", "4"}, {"0", "8"}},
-        {{"0", "."}, {"0", "."}, {"0", "."}, {"0", "."}},
         {{"0", "<"}, {"0", "<"}, {"0", "<"}, {"0", "<"}},
+        {{"0", "."}, {"0", "."}, {"0", "."}, {"0", "."}},
     },
     {
         {{"00", ".."}, {"00", ".."}, {"00", ".."}, {"00", ".."}},
         {{"01", "12"}, {"01", "14"}, {"00", "12"}, {"00", "14"}},
-        {{"01", ".-"}, {"01", ".-"}, {"01", ".-"}, {"01", ".-"}},
         {{"01", ".<"}, {"01", ".<"}, {"01", ".<"}, {"01", ".<"}},
+        {{"01", ".-"}, {"01", ".-"}, {"01", ".-"}, {"01", ".-"}},
     },
     {
         {{"0321", "...."}, {"0121", "...."}, {"0132", "...."}, {"0312", "...."}},
         {{"0123", "1112"}, {"0123", "1114"}, {"0122", "1124"}, {"0022", "1224"}},
-        {{"0123", "...-"}, {"0123", "..--"}, {"0123", ".-.-"}, {"0123", ".---"}},
         {{"0123", "...<"}, {"0132", "..<<"}, {"0123", ".<.<"}, {"0321", ".<<<"}},
+        {{"0123", "...-"}, {"0123", "..--"}, {"0123", ".-.-"}, {"0123", ".---"}},
     },
     {
         {{"01274563", "........"}, {"01234523", "........"}, {"01237654", "........"}, {"03617425", "........"}},
         {{"01234567", "11111112"}, {"01234566", "11111122"}, {"01234444", "11111124"}, {"00224466", "12121244"}},
-        {{"01234567", ".......-"}, {"01234567", "......--"}, {"01234567", "..-.-.-."}, {"01234567", ".--.--.-"}},
         {{"01234567", ".......<"}, {"01234576", "......<<"}, {"01234567", ".<.<.<.<"}, {"01237654", "....<<<<"}},
+        {{"01234567", ".......-"}, {"01234567", "......--"}, {"01234567", "..-.-.-."}, {"01234567", ".--.--.-"}},
     },
     {
         {{"012345e789abcd6f", kWhole},              // the offbeats of beats 2 and 4 trade places
@@ -106,14 +106,14 @@ inline constexpr Pattern kPatterns[kSizes][kGrooveRows][kGroovePicks] = {
          {"0123456789abcccc", "1111111111111111"},  // on the last beat
          {"0123456789898888", "1111111111111122"},  // one that speeds up over two beats
          {"0022446688aaccee", "1212121212124444"}}, // all through the bar
-        {{kStraight, "..............--"},           // the last half beat drops out
-         {kStraight, "............----"},           // beat 4
-         {kStraight, ".-..--..--..--.."},           // all but the offbeats
-         {kStraight, ".--.--.---.--.--"}},          // a few hits left
         {{"0123456789abcdfe", "..............<<"},  // the last half beat backward
          {"0123456789abfedc", "............<<<<"},  // the last beat
          {"0132457689bacdfe", "..<<..<<..<<..<<"},  // every offbeat
          {"01234567fedcba98", "........<<<<<<<<"}}, // the second half
+        {{kStraight, "..............--"},           // the last half beat drops out
+         {kStraight, "............----"},           // beat 4
+         {kStraight, ".-..--..--..--.."},           // all but the offbeats
+         {kStraight, ".--.--.---.--.--"}},          // a few hits left
     },
 };
 // The order DISTURB reaches a pattern's slices in: the ones between the beats first, late in the bar, the beats last

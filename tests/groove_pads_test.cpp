@@ -20,7 +20,7 @@ const app::GroovePads::Take kTake{3, 41};
 void places()
 {
     CHECK(app::grooveRow(12) == 0 && app::groovePick(12) == 1); // the top left pad: SHUFFLE, subtle
-    CHECK(app::grooveRow(3) == 3 && app::groovePick(3) == 4);   // the bottom right one: REVERSE, wild
+    CHECK(app::grooveRow(3) == 3 && app::groovePick(3) == 4);   // the bottom right one: MUTE, wild
 }
 
 void tapsStay()

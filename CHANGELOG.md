@@ -2,7 +2,7 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.6.0
 
 Takes have their own effects, and MAIN has one more on the panel's FX controls.
 

@@ -294,7 +294,7 @@ Each pad is a fixed pattern over a bar, so it always does the same thing:
 |---|---|---|---|---|
 | SHUFFLE (top) | Two offbeats trade places | Beat 4 plays beat 2 | The second half is turned around | The whole bar is reordered |
 | STUTTER | A roll on the last half beat | A roll on the last beat | A roll that speeds up over two beats | Rolls all through the bar |
-| SPACE | The last half beat drops out | Beat 4 drops out | Only the offbeats play | A few hits are left |
+| MUTE | The last half beat drops out | Beat 4 drops out | Only the offbeats play | A few hits are left |
 | REVERSE (bottom) | The last half beat plays backward | The last beat | Every offbeat | The second half |
 
 The patterns are cut from the take's slices, so MARKER sets how fine they are. With a slice a beat, or a loop shorter
@@ -303,9 +303,11 @@ than a bar, they play in a simpler form.
 - **Tap** a pad to turn its variation on. It replaces the one that was on in its row. Tap it again to turn the row off.
   The pad that is on lights white.
 - **Hold** a pad for a fill. When you let go, its row goes back to what it was.
-- Each row can be on or off by itself, and they add up.
+- Each row can be on or off by itself, and they add up. STUTTER repeats what SHUFFLE put there, REVERSE turns that
+  around, and MUTE takes slices out last. The order you press them in makes no difference.
 - Turn **DISTURB** to move away from the patterns. At 0 they play as they are. Each click changes one more slice of
-  every bar, in the way of the rows that are on, and turning back undoes the same changes. It goes up to 15, which
+  every bar, and turning back undoes the same changes. The rows that are on take turns, from the top, so with SHUFFLE
+  and MUTE the first click shuffles a slice and the second drops one. The slices between the beats change first. It goes up to 15, which
   changes every slice but the first of a bar with 16. A bar with fewer slices stops changing sooner. DISTURB stays
   where it is when you press another pad.
 - To save a variation you like, store a [snapshot](#snapshots). A snapshot that keeps the take playing changes its
@@ -315,8 +317,9 @@ A change starts with the next slice, and the take stays in phase. The variations
 first slice always plays at its place, unless it is the only one. The waveform shows the result, with each changed
 slice in its row's colour and dropped ones empty.
 
-The selected take must be playing. A variation belongs to its take and keeps playing after you close the page.
-Snapshots and sessions keep it, and NUDGE − undoes a change to it. You can also tap the variations on the screen.
+The selected take must be playing. With none selected the pads stay dim until you hold SHIFT and press a take. A
+variation belongs to its take and keeps playing after you close the page. Snapshots and sessions keep it, and NUDGE −
+undoes a change to it. You can also tap the variations on the screen.
 
 ## Effects
 

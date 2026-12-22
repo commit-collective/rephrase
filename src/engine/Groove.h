@@ -1,4 +1,4 @@
-// Regroove: a take's slices rearranged into variations of it. Four rows, SHUFFLE, STUTTER, SPACE and REVERSE, each off
+// Regroove: a take's slices rearranged into variations of it. Four rows, SHUFFLE, STUTTER, MUTE and REVERSE, each off
 // or on one of four patterns, from subtle to wild, and any of them together. The patterns are written by hand for a
 // bar, so a pad always plays the same one. DISTURB moves away from them, one more slice of each bar a step. What a
 // slice plays comes from the picks and DISTURB alone. A saved session holds only those: changing the patterns or the
@@ -16,7 +16,7 @@ enum class GrooveRow : std::uint8_t
 {
     Shuffle, // slices play in the place of others
     Stutter, // slices repeat, whole or their start
-    Space,   // slices drop out
+    Mute,    // slices drop out
     Reverse, // slices play backward
 };
 inline constexpr int kGrooveRows = 4;
@@ -61,7 +61,7 @@ namespace groove
 inline constexpr int kSizes = 5, kMaxSize = 16; // 1, 2, 4, 8 and 16 slices
 
 // A pattern has a character for each slice. `order` is the slice that plays there, in hexadecimal. `how` is how many
-// times STUTTER plays its start, what SPACE drops (-) and what REVERSE plays backward (<), whose order turns with it so
+// times STUTTER plays its start, what MUTE drops (-) and what REVERSE plays backward (<), whose order turns with it so
 // neighbours sound as one.
 struct Pattern
 {
@@ -166,7 +166,7 @@ inline void disturb(SliceStep& s, GrooveRow row, int size, int perBeat) noexcept
         s.parts = s.parts > 1 ? 1 : 2;
         s.roll = true;
         break;
-    case GrooveRow::Space:
+    case GrooveRow::Mute:
         s.silent = true;
         break;
     case GrooveRow::Reverse:
@@ -205,7 +205,7 @@ inline SliceStep sliceStep(const Groove& g, int slice, int slices, int perBeat) 
     }
     if (const auto* p = pattern(GrooveRow::Shuffle))
         s.from = groove::digit(p->order[s.from]);
-    if (const auto* p = pattern(GrooveRow::Space))
+    if (const auto* p = pattern(GrooveRow::Mute))
         s.silent = p->how[at] == '-';
 
     std::array<GrooveRow, kGrooveRows> on{};

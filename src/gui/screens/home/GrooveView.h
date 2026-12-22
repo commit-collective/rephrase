@@ -19,7 +19,7 @@ struct GrooveRowLook
 inline constexpr std::array<GrooveRowLook, kGrooveRows> kGrooveLook{{
     {"SHUFFLE", 0x20C8FF},
     {"STUTTER", 0xFFA020},
-    {"SPACE", 0xB040FF},
+    {"MUTE", 0xB040FF},
     {"REVERSE", 0xFF3060},
 }};
 // How brightly a variation that is off shows, from subtle to wild: its lamp, 0 to 255, and its cell on the screen. The

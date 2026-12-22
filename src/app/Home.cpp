@@ -389,11 +389,11 @@ void Home::fillGroove()
 {
     auto& v = view_.groove;
     v = {};
+    v.pads = groovePads(); // with no take selected too: the pads never launch one here
     const int slot = view_.takes.selected;
     if (! slicePages() || slot < 0 || slot >= engine::kTakes)
         return;
     const auto& c = view_.takes.cells[static_cast<std::size_t>(slot)];
-    v.pads = groovePads();
     v.ready = c.state == gui::home::TakeCell::State::Playing;
     const engine::TakeControls k = shownControls(slot);
     if (! v.ready || ! k.groove.on() || c.markerBeats <= 0)
@@ -405,7 +405,7 @@ void Home::fillGroove()
     {
         using R = engine::GrooveRow;
         const engine::SliceStep s = engine::sliceStep(k.groove, i, slices, perBeat);
-        const int row = s.silent      ? static_cast<int>(R::Space)
+        const int row = s.silent      ? static_cast<int>(R::Mute)
                         : s.back      ? static_cast<int>(R::Reverse)
                         : s.roll      ? static_cast<int>(R::Stutter)
                         : s.from != i ? static_cast<int>(R::Shuffle)

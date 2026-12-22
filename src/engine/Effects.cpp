@@ -67,7 +67,7 @@ constexpr std::array<FxDef, static_cast<std::size_t>(FxType::Count)> kDefs{{
        {"ATTACK", "MS", 1, 50, 5, nullptr},
        {"RELEASE", "%", 5, 100, 60, nullptr},
        {"CURVE", "", -50, 50, 0, nullptr},
-       percent("AMOUNT", 80)}}},
+       percent("AMOUNT", 100)}}},
     {"CHORUS",
      "chorus",
      false,

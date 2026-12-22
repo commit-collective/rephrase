@@ -72,7 +72,7 @@ void tails()
 // Down on the beat and back up. The marker is where the beat is.
 void ducks()
 {
-    const auto s = engine::freshFx(FxType::Ducker); // one beat, 80 %
+    const auto s = engine::freshFx(FxType::Ducker); // one beat, all the way
     const auto p = app::fxPicture(s, kBeats);
     const auto least = std::min_element(p.front.begin(), p.front.end(),
                                         [](const auto& a, const auto& b) { return middle(a) < middle(b); });

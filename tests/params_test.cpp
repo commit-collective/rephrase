@@ -87,6 +87,15 @@ void specials()
     for (const auto id : {ParamId::Warp, ParamId::Marker, ParamId::SliceGap})
         k = app::editControl(k, {id, 0, app::ParamEdit::Kind::Reset, 0, false}, ctx);
     CHECK(k.warp == ctx.warp);
+    // EVOLVE: the rows that are on move, each from its own version, and never below the first
+    k.groove = {{1, 0, 3, 0}, {4, 5, 0, 0}};
+    k = app::editControl(k, {ParamId::Evolve, 0, app::ParamEdit::Kind::Step, 2, false}, ctx);
+    CHECK((k.groove.version == std::array<std::uint16_t, 4>{6, 5, 2, 0}));
+    k = app::editControl(k, {ParamId::Evolve, 0, app::ParamEdit::Kind::Step, -4, false}, ctx);
+    CHECK((k.groove.version == std::array<std::uint16_t, 4>{2, 5, 0, 0}));
+    CHECK(app::takeValue(k, ParamId::Evolve) == 2 && app::showParam(ParamId::Evolve, 2, ctx) == "3");
+    k = app::editControl(k, {ParamId::Evolve, 0, app::ParamEdit::Kind::Reset, 0, false}, ctx);
+    CHECK((k.groove.version == std::array<std::uint16_t, 4>{0, 5, 0, 0}));
     // The knobs map to their pages
     CHECK(app::knobParam(app::kSamplingKnobs, 4) == ParamId::Offset &&
           app::knobParam(app::kTakeKnobs, 6) == ParamId::Position);

@@ -48,6 +48,7 @@
 #include "app/DeleteHolds.h"
 #include "app/FxKnobs.h"
 #include "app/FxPictures.h"
+#include "app/GroovePads.h"
 #include "app/History.h"
 #include "app/HomeCommands.h"
 #include "app/InputPick.h"
@@ -193,6 +194,7 @@ public:
     {
         holds_.cancel();
         stepHolds_.cancel();
+        groovePads_.cancel();
         ownClock_.nudge(0, lastFrameMs_);
     }
     // Panel events were lost: a release may be among them, so no hold goes on and SHIFT counts as up
@@ -252,6 +254,11 @@ private:
     void leadClock(double nowMs); // the beats the takes play on: the master's, or Rephrase's own
     void pad(int slot, double nowMs);
     void rec();
+    void groovePad(int pad, double nowMs); // on the SLICE page: a variation of the selected take
+    void groovePadUp(int pad, double nowMs);
+    void setGroove(int slot, int pad, const engine::Groove& g);
+    void keepGroove(); // the selected take as it is now, copied to the first empty pad
+    void fillGroove();
     bool record(int slot, bool retro);
     void turn(int knob, int steps);
     void sendSettings();
@@ -263,6 +270,7 @@ private:
     void pickLayout(int index);
     bool phonesPage() const noexcept { return over_ == PageKind::Phones; }
     bool slicePage() const noexcept { return over_ == PageKind::Slice; }
+    bool groovePage() const noexcept { return slicePage() && ! shift_; } // the pads are variations. SHIFT: takes
     bool fxPage() const noexcept { return over_ == PageKind::Fx; }
     bool takePage() const noexcept { return slicePage() || fxPage(); } // the selected take's own
     bool beginEdit(int slot, int what); // a playing take's knob moves: false when it cannot
@@ -308,6 +316,7 @@ private:
     PadPage page_; // the pads' slots
     OwnClock ownClock_;
     DeleteHolds<> holds_;
+    GroovePads groovePads_;
     DeleteHolds<kSnapshots>
         stepHolds_;             // SHIFT + a step key: a tap stores the pads over its snapshot, a hold deletes it
     bool settingsSent_ = false; // whether the engine has the last take settings

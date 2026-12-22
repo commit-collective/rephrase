@@ -38,7 +38,7 @@ FX_SELECT, FX_ON, FX_LEVEL_WORD = (5, 7), (6, 7), 0x5a  # FX_SELECT: the FX page
 PROJECT, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
 KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
-KNOB_WARP, KNOB_GAP = 1, 3  # on the SLICE page
+KNOB_WARP, KNOB_MARKER, KNOB_GAP = 1, 2, 3  # on the SLICE page
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
 MAIN_FX_TILE = (300, 377)  # there too
 DIALOG_CANCEL, DIALOG_SAVE_OVER = (268, 287), (532, 287)  # the two choices of SAVE OVER's question
@@ -734,6 +734,52 @@ def check_slice(r, c):
              "at 114 BPM MAIN does not play the take's beats %s: %s" % (take, heard))
 
 
+def check_groove(r, c):
+    """On the SLICE page a tapped pad changes the order of the take's beats and a held one stops with the pad. The take
+    stays on the beat and comes back in phase. REC keeps the variation on an empty pad, and NUDGE - takes it back."""
+    p, s = Panel(r), r.session
+    log, take = take_on_main(r, c)
+    p.press(SLICE)
+    s.pump(0.3)
+    s.send("enc %d 1" % KNOB_MARKER)  # a slice a beat
+    s.pump(0.3)
+    wild = 15  # the last pad of the top row: SHUFFLE, wild
+
+    def heard(what, seconds=5.0):
+        found = decode(s.record(seconds))
+        gaps, worst = spacing(found)
+        c.measure(what, [k.left for k in found])
+        c.expect(worst < BEAT_LIMIT, "%s: beats are off by %.1f ms" % (what, ms(worst)))
+        return [k.left for k in found]
+
+    p.pad(wild)
+    s.pump(1.5)
+    shuffled = heard("shuffled")
+    s.shot(os.path.join(OUT, "groove_shuffle.png"))
+    c.expect(len(shuffled) >= 8 and not is_bar_loop(shuffled), "SHUFFLE leaves the beats in order: %s" % shuffled)
+    c.expect(shuffled[4:8] == shuffled[:4], "the groove is not the same each round: %s" % shuffled)
+    c.expect(sorted(shuffled[:4]) == take, "SHUFFLE loses beats of the take: %s" % shuffled)
+    p.press(REC)
+    c.expect(log.wait("KEPT ON PAD 2", 2, s.pump), "REC does not keep the variation: %s" % log.recent())
+    s.pump(1.5)
+    p.press(NUDGE_DOWN)
+    c.expect(log.wait("UNDO", 2, s.pump), "NUDGE - does not undo KEEP: %s" % log.recent())
+    s.pump(0.5)
+    p.pad(wild)
+    s.pump(1.5)
+    loop = heard("off")
+    c.expect(is_bar_loop(loop) and sorted(set(loop)) == take, "with no variation MAIN plays %s, not %s" % (loop, take))
+
+    s.send("pad %d 800 800" % wild)
+    s.pump(1.5)
+    fill = heard("fill")
+    s.send("pad %d 0 0" % wild)
+    c.expect(not is_bar_loop(fill), "a held pad plays no fill: %s" % fill)
+    s.pump(1.5)
+    loop = heard("after_fill")
+    c.expect(is_bar_loop(loop) and sorted(set(loop)) == take, "after the fill MAIN plays %s, not %s" % (loop, take))
+
+
 def check_effects(r, c):
     """An echo on the take puts a click three quarters of a beat after each of its own. Beat repeat on MAIN plays one
     beat over and over, and off again the take is where it would have been."""
@@ -1258,7 +1304,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("session", check_session), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("effects", check_effects),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("session", check_session), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("effects", check_effects),
           ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

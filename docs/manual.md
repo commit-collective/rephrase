@@ -255,14 +255,16 @@ MAIN or a take use it. Recording LINE IN still needs a playing deck. The own clo
 
 ### The SLICE page
 
-Press **SLICE** to open the page for the selected take. It shows the take's waveform, cut into its slices. The pads
-keep launching and selecting takes while the page is open. SLICE or BACK closes it.
+Press **SLICE** to open the page for the selected take. It shows the take's waveform, cut into its slices. While
+the page is open the pads play [variations](#variations) of that take instead of launching takes. Hold SHIFT and
+press a pad to select another take. SLICE or BACK closes the page and gives the pads back.
 
 | Knob | What it changes |
 |---|---|
 | 1 WARP | REPITCH or SLICE |
 | 2 MARKER | How long a slice is: ¼, ½ or 1 beat |
 | 3 SLICE GAP | What fills the time left in a slice when the master is slower than the take |
+| 4 EVOLVE | Which version of the variations plays. OFF when none is on |
 
 SLICE GAP can be SILENCE, LOOP to play the slice again from its start, or PING-PONG to play it backward and forward.
 When the master is faster, each slice stops where the next one starts.
@@ -270,9 +272,37 @@ When the master is faster, each slice stops where the next one starts.
 On SLICE the waveform shows what you hear at the current tempo. A gap that LOOP or PING-PONG fills is shaded, and
 what fills it is drawn fainter. SILENCE leaves it empty. At the take's own tempo or faster there are no gaps.
 
-The three knobs belong to the take, so each pad can have its own. Tap a knob's name or value to go back to the
-[settings](#settings), which hold the values new takes start with. MARKER and SLICE GAP do nothing on REPITCH. A pad
-on SLICE shows three short bars after its number.
+The knobs belong to the take, so each pad can have its own. Tap a knob's name or value to go back to the
+[settings](#settings), which hold the values new takes start with. SLICE GAP does nothing on REPITCH, and MARKER
+only sets the slices of the variations there. A pad on SLICE shows three short bars after its number.
+
+### Variations
+
+On the SLICE page the pads rearrange the slices of the selected take while it plays. Each row changes them in its own
+way, gently on the left and wildly on the right.
+
+| Row | What it does |
+|---|---|
+| SHUFFLE (top) | Slices trade places |
+| STUTTER | Slices repeat their start |
+| SPACE | Slices drop out |
+| REVERSE (bottom) | Slices play backward |
+
+- **Tap** a pad to turn its variation on. It replaces the one that was on in its row. Tap it again to turn the row off.
+  The pad that is on lights white.
+- **Hold** a pad for a fill. When you let go, its row goes back to what it was.
+- Each row can be on or off by itself, and they add up.
+- Turn **EVOLVE** for other versions of the rows that are on. The other rows stay as they are, and turning back
+  brings the earlier version back.
+- **REC** or **KEEP** on the screen copies the take with its variation to the first empty pad of the page. The take
+  you are working on stays selected and keeps playing.
+
+A change starts with the next slice, and the take stays in phase. The variations work on both REPITCH and SLICE. The
+first slice always plays at its place, unless it is the only one. The waveform shows the result, with each changed
+slice in its row's colour and dropped ones empty.
+
+The selected take must be playing. A variation belongs to its take and keeps playing after you close the page.
+Snapshots and sessions keep it, and NUDGE − undoes a change to it. You can also tap the variations on the screen.
 
 ## Effects
 

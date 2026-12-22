@@ -86,6 +86,12 @@ inline Box timelineRowsBox(bool sampling) noexcept
     const float lane = std::round(kTimelineBox.h * inputLaneShare(sampling));
     return {kTimelineBox.x, kTimelineBox.y + lane + kLaneGap, kTimelineBox.w, kTimelineBox.h - lane - kLaneGap};
 }
+// The SLICE page, there too: the waveform, and under it the variations that are on and KEEP
+inline constexpr float kGrooveStripH = 40, kGrooveStripGap = 8, kGrooveKeepW = 110;
+inline constexpr Box kSliceBox{kTimelineBox.x, kTimelineBox.y, kTimelineBox.w,
+                               kTimelineBox.h - kGrooveStripH - kGrooveStripGap};
+inline constexpr Box kGrooveKeepBox{kTimelineBox.x + kTimelineBox.w - kGrooveKeepW, kContentBottom - kGrooveStripH,
+                                    kGrooveKeepW, kGrooveStripH};
 // The FX page's tiles, in the timeline's place: a caption, a take's three effects, a caption, and MAIN's
 inline constexpr float kFxCaptionH = 22, kFxTileH = 58, kFxTileGap = 4;
 inline Box fxTileBox(int tile) noexcept

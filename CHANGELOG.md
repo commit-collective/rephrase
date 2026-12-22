@@ -2,6 +2,22 @@
 
 Newest first. A release is a tagged commit.
 
+## Not yet released
+
+The SLICE page turns the pads into variations of the selected take, to play and keep.
+
+### Compatibility changes
+
+- On the SLICE page the pads no longer launch takes. SHIFT + pad selects one, and REC keeps the variation that plays.
+
+### Takes
+
+- Four rows of pads shuffle, stutter, drop out or reverse a take's slices, from subtle to wild. The rows add up.
+- Tap a pad to turn its variation on or off, or hold it for a fill.
+- EVOLVE gives other versions of the variations that are on.
+- KEEP copies the take with its variation to an empty pad.
+- The waveform shows the variation as you hear it, in the pads' colours.
+
 ## v0.6.0
 
 Takes have their own effects, and MAIN has one more on the panel's FX controls.

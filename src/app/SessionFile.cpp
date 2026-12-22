@@ -95,6 +95,36 @@ void put(std::string& out, std::string_view prefix, int pad, const char* field, 
     out += '\n';
 }
 
+// A take's groove: its rows' picks, then their versions. A line that does not read is no groove.
+std::string grooveLine(const engine::Groove& g)
+{
+    std::string line;
+    for (const auto p : g.pick)
+        line += std::to_string(p) + " ";
+    for (const auto v : g.version)
+        line += std::to_string(v) + " ";
+    line.pop_back();
+    return line;
+}
+engine::Groove grooveOfLine(std::string_view line)
+{
+    engine::Groove g;
+    for (std::size_t i = 0; i < 2 * g.pick.size(); ++i)
+    {
+        const std::size_t end = std::min(line.find(' '), line.size());
+        const bool pick = i < g.pick.size();
+        int v = 0;
+        if (! parse(line.substr(0, end), v) || v < 0 || v > (pick ? engine::kGroovePicks : engine::kGrooveVersions - 1))
+            return {};
+        if (pick)
+            g.pick[i] = static_cast<std::uint8_t>(v);
+        else
+            g.version[i - g.pick.size()] = static_cast<std::uint16_t>(v);
+        line.remove_prefix(std::min(end + 1, line.size()));
+    }
+    return line.empty() ? g : engine::Groove{};
+}
+
 // A field of a pad, from its key's part after "pad.<n>.". One that does not read keeps its default.
 void setField(SavedPad& p, std::string_view field, std::string_view value)
 {
@@ -137,6 +167,8 @@ void setField(SavedPad& p, std::string_view field, std::string_view value)
         (void)parse(value, c.warp.markerQuarters);
     else if (field == "slice_gap")
         (void)parseChoice(value, engine::SliceGap::PingPong, c.warp.gap);
+    else if (field == "groove")
+        c.groove = grooveOfLine(value);
     else if (field.size() == 3 && field.substr(0, 2) == "fx" && field[2] >= '1' && field[2] < '1' + engine::kChainSlots)
         c.fx[static_cast<std::size_t>(field[2] - '1')] = fxOfLine(value, false);
 }
@@ -213,6 +245,8 @@ void putPad(std::string& out, std::string_view prefix, const SavedPad& p)
     put(out, prefix, i, "warp", std::to_string(static_cast<int>(c.warp.mode)));
     put(out, prefix, i, "marker", std::to_string(c.warp.markerQuarters));
     put(out, prefix, i, "slice_gap", std::to_string(static_cast<int>(c.warp.gap)));
+    if (c.groove != engine::Groove{})
+        put(out, prefix, i, "groove", grooveLine(c.groove));
     for (std::size_t k = 0; k < c.fx.size(); ++k)
         if (c.fx[k].type != engine::FxType::None)
             put(out, prefix, i, ("fx" + std::to_string(k + 1)).c_str(), fxLine(c.fx[k]));

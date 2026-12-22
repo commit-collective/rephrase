@@ -32,6 +32,7 @@ app::SavedPad pad(int n)
     p.cutFramesPerBeat = 44100.0 * 60 / 121.37;
     p.controls = {-35, -1200, 7, 8, 2, -300, {engine::Warp::Slice, 1, engine::SliceGap::PingPong}};
     p.controls.fx = {engine::freshFx(engine::FxType::Echo), {}, engine::freshFx(engine::FxType::LoFi)};
+    p.controls.groove = {{4, 0, 2, 1}, {0, 7, 999, 3}};
     p.countBeats = 8;
     return p;
 }
@@ -72,6 +73,14 @@ void text()
     const auto old = app::parseSession("format=1\npad.1.file=take01.wav\npad.1.beats=4\n"
                                        "pad.1.frames_per_beat=22050\n");
     CHECK(old.pads.size() == 1 && old.pads[0].controls.warp == engine::TakeWarp{});
+    CHECK(! old.pads[0].controls.groove.on());
+    for (const char* bad : {"5 0 0 0 0 0 0 0", "1 0 0 0 0 0 0 1000", "1 0 0 0", "1 0 0 0 0 0 0 0 0", "1 0 0 0 0 0 0 x"})
+    {
+        const auto p = app::parseSession("format=1\npad.1.file=take01.wav\npad.1.beats=4\n"
+                                         "pad.1.frames_per_beat=22050\npad.1.groove=" +
+                                         std::string(bad) + "\n");
+        CHECK(p.pads.size() == 1 && p.pads[0].controls.groove == engine::Groove{});
+    }
     // A damaged setting is at its default, and the take and its other settings stay
     auto kept = pad(1);
     kept.controls = {};

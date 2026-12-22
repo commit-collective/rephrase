@@ -1,6 +1,7 @@
 #include "gui/screens/home/HomeScreen.h"
 
 #include "gui/screens/home/FxChainView.h"
+#include "gui/screens/home/GrooveView.h"
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/SliceViewer.h"
 #include "gui/screens/home/TakeShares.h"
@@ -1162,11 +1163,20 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         if (view.takePage == TakePage::Fx)
             fxChainView(dl, view, ctx);
         else if (view.takePage == TakePage::Slice)
-            sliceViewer(dl, view, ctx, {kTimelineBox.x, kTimelineBox.y, kTimelineBox.w, kTimelineBox.h});
+        {
+            sliceViewer(dl, view, ctx, {kSliceBox.x, kSliceBox.y, kSliceBox.w, kSliceBox.h});
+            grooveStrip(dl, view, ctx);
+        }
         else
             timeline(dl, view, ctx, {kTimelineBox.x, kTimelineBox.y, kTimelineBox.w, kTimelineBox.h});
         selectedTake(dl, view, ctx, view.takePage == TakePage::None);
-        takes(dl, view.takes, ctx);
+        if (grooveShown(view))
+        {
+            takeLine(dl, view.takes, p);
+            grooveGrid(dl, view, ctx);
+        }
+        else
+            takes(dl, view.takes, ctx);
         break;
     case Layout::Lanes:
         ownTile(dl, view, ctx, tileX(4));

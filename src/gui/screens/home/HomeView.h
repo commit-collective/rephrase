@@ -397,6 +397,28 @@ inline std::string beatsText(float beats)
 // The SLICE page's waveform: the loudest sample of each part of the whole selected take
 inline constexpr std::size_t kSliceWave = 2048;
 
+// The selected take's groove, for the SLICE page: the variation on in each row, and what each slice plays
+inline constexpr int kGrooveRows = 4, kGroovePicks = 4; // as the engine has them, asserted by the app
+struct GrooveView
+{
+    static constexpr int kMaxSlices = 256;
+    struct Slice
+    {
+        std::uint8_t from = 0;  // the slice it plays
+        std::uint8_t parts = 1; // how many times its start plays
+        bool silent = false, back = false;
+        std::int8_t row = -1; // the row that changed it, for its colour, -1 when none did
+    };
+    bool ready = false;                  // a playing take is selected
+    bool pads = false;                   // the pads are the variations now, not the takes
+    std::array<int, kGrooveRows> pick{}; // 0 off, 1 subtle to 4 wild
+    std::array<Slice, kMaxSlices> slices{};
+    bool on() const noexcept
+    {
+        return std::any_of(pick.begin(), pick.end(), [](int p) { return p != 0; });
+    }
+};
+
 struct HomeView
 {
     Layout layout = Layout::Timeline;
@@ -405,6 +427,7 @@ struct HomeView
     int fxTile = 0;                     // the one its knobs set
     bool mainFxOn = false;
     std::array<float, kSliceWave> sliceWave{};
+    GrooveView groove;
     std::string_view name, version;
     LinkView link;
     bool lineIn = false;              // the device opened LINE IN

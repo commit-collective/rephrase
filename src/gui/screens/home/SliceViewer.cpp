@@ -1,5 +1,6 @@
 #include "gui/screens/home/SliceViewer.h"
 
+#include "gui/screens/home/GrooveView.h"
 #include "gui/screens/home/TakeShares.h"
 #include "gui/theme/Theme.h"
 
@@ -41,16 +42,18 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
     if (c == nullptr || c->state != TakeCell::State::Playing || c->roundBeats <= 0 || c->markerBeats <= 0)
     {
         dl.text(box.x + box.w * 0.5f, box.y + box.h * 0.5f, Align::Centre, TextStyleId::Label, p.muted,
-                "PRESS A PAD WITH A TAKE");
+                "SHIFT + PAD SELECTS A TAKE");
         return;
     }
 
-    // In REPITCH the markers do nothing yet: they show, dim, where SLICE would cut
+    // On REPITCH the markers do nothing until a variation is on: they show, dim, where SLICE would cut
+    const auto& g = view.groove;
+    const bool grooves = g.on(), cut = c->sliced || grooves;
     const int slices = std::max(static_cast<int>(std::ceil(c->roundBeats / c->markerBeats - 0.001f)), 1);
     char text[32];
     std::snprintf(text, sizeof text, slices == 1 ? "%d SLICE" : "%d SLICES", slices);
-    dl.text(r.x, captionY, Align::Left, TextStyleId::Label, c->sliced ? p.text : p.muted, text);
-    if (! c->sliced)
+    dl.text(r.x, captionY, Align::Left, TextStyleId::Label, cut ? p.text : p.muted, text);
+    if (! cut)
         dl.text(r.x + r.w, captionY, Align::Right, TextStyleId::Label, p.muted, "OFF ON REPITCH");
 
     const float perBeat = box.w / c->roundBeats, progress = std::clamp(c->progress, 0.0f, 1.0f);
@@ -59,15 +62,25 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
     const int now = std::min(static_cast<int>(progress * c->roundBeats / c->markerBeats), slices - 1);
     const float nowFrom = edge(now), nowTo = edge(now + 1);
     const std::uint32_t colour = c->onMain ? p.on : p.cue;
-    if (c->sliced)
+    if (cut)
         dl.fill({nowFrom, box.y, nowTo - nowFrom, box.h}, faded(colour, 0.22f));
+    const auto tint = [](int row) { return 0xFF000000u | kGrooveLook[static_cast<std::size_t>(row)].rgb; };
+    // What the groove changes is marked in its row's colour, a silent slice too
+    if (grooves)
+        for (int i = 0; i < std::min(slices, GrooveView::kMaxSlices); ++i)
+            if (const auto& s = g.slices[static_cast<std::size_t>(i)]; s.row >= 0)
+                dl.fill({edge(i), box.y, edge(i + 1) - edge(i), s.silent ? box.h : 4.0f},
+                        faded(tint(s.row), s.silent ? 0.16f : 1.0f));
 
     // A gap that LOOP or PING-PONG fills is shaded, as what fills it can be too quiet to see
     if (c->sliced && c->speed < 1 && c->sliceGap != TakeCell::SliceGap::Silence)
         for (int i = 0; i < slices; ++i)
         {
-            const float gapFrom = edge(i) + (edge(i + 1) - edge(i)) * c->speed;
-            dl.fill({gapFrom, box.y, edge(i + 1) - gapFrom, box.h}, p.unlit);
+            const auto step = grooves ? g.slices[static_cast<std::size_t>(std::min(i, GrooveView::kMaxSlices - 1))]
+                                      : GrooveView::Slice{};
+            const float part = (edge(i + 1) - edge(i)) / step.parts, gap = part * (1 - c->speed);
+            for (int k = 1; k <= step.parts && ! step.silent; ++k)
+                dl.fill({edge(i) + static_cast<float>(k) * part - gap, box.y, gap, box.h}, p.unlit);
         }
 
     const float middle = box.y + box.h * 0.5f, reach = box.h * 0.5f - 4;
@@ -78,25 +91,37 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
         const float x = box.x + static_cast<float>(i);
         float beat = static_cast<float>(i) / perBeat;
         SliceSound sound;
-        if (c->sliced)
+        std::uint32_t ink = colour;
+        if (cut)
         {
-            const float top = std::floor(beat / c->markerBeats) * c->markerBeats;
-            const float length = std::min(c->markerBeats, c->roundBeats - top);
-            sound = sliceSound(beat - top, length, c->speed, c->sliceGap);
-            beat = top + sound.at;
+            const int slice = std::min(static_cast<int>(beat / c->markerBeats), slices - 1);
+            const float top = static_cast<float>(slice) * c->markerBeats;
+            GrooveView::Slice step;
+            step.from = static_cast<std::uint8_t>(slice);
+            if (grooves && slice < GrooveView::kMaxSlices)
+                step = g.slices[static_cast<std::size_t>(slice)];
+            const float speed = c->sliced ? c->speed : 1;
+            const float part = std::min(c->markerBeats, c->roundBeats - top) / step.parts;
+            sound = sliceSound(std::fmod(beat - top, part), part, speed, c->sliceGap);
+            if (step.back && speed > 0)
+                sound.at = std::max(std::min(part, part / speed) - sound.at, 0.0f);
+            sound.silent = sound.silent || step.silent;
+            beat = std::min(step.from * c->markerBeats + sound.at, c->roundBeats);
+            if (step.row >= 0)
+                ink = tint(step.row);
         }
         const float from = playedShare(*c, beat / c->roundBeats);
         const float level = sound.silent ? 0 : loudest(view.sliceWave, from, std::min(from + column, 1.0f));
         const float h = std::max(level * reach, 0.5f);
-        const bool lit = c->sliced && x >= nowFrom && x < nowTo;
-        dl.fill({x, middle - h, 1, 2 * h}, faded(colour, (lit ? 1.0f : 0.6f) * (sound.filled ? 0.5f : 1.0f)));
+        const bool lit = cut && x >= nowFrom && x < nowTo;
+        dl.fill({x, middle - h, 1, 2 * h}, faded(ink, (lit ? 1.0f : 0.6f) * (sound.filled ? 0.5f : 1.0f)));
     }
 
     for (int i = 0; i < slices; ++i) // the ones on a beat stand out
     {
         const float beats = static_cast<float>(i) * c->markerBeats;
         const bool onBeat = std::fabs(beats - std::round(beats)) < 0.01f;
-        dl.fill({std::round(edge(i)), box.y, 1, box.h}, faded(p.text, (onBeat ? 0.6f : 0.3f) * (c->sliced ? 1 : 0.4f)));
+        dl.fill({std::round(edge(i)), box.y, 1, box.h}, faded(p.text, (onBeat ? 0.6f : 0.3f) * (cut ? 1 : 0.4f)));
     }
     if (c->launchBeats < 0)
         dl.fill({box.x + progress * box.w - 1, box.y, 2, box.h}, p.text);

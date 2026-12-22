@@ -39,6 +39,7 @@ enum class ParamId : std::uint8_t
     Warp,     // engine::Warp
     Marker,   // quarter beats
     SliceGap, // engine::SliceGap
+    Evolve,   // the version of its groove's rows that are on (engine::Groove)
     Count,
 };
 
@@ -69,6 +70,7 @@ enum class Show : std::uint8_t
     Warp,      // REPITCH or SLICE
     Marker,    // a part of a beat
     Gap,       // SILENCE, LOOP or PING-PONG
+    Version,   // counted from 1
 };
 
 // The names of WARP and SLICE GAP, in their enums' order, for the strip and the settings
@@ -150,6 +152,7 @@ inline constexpr std::array<Param, static_cast<std::size_t>(ParamId::Count)> kPa
     {ParamId::Warp, "WARP", "", 0, 1, 0, 1, 1, false, Stepper::Linear, {}, Show::Warp},
     {ParamId::Marker, "MARKER", "1/4 beat", 1, 4, 2, 1, 1, false, Stepper::List, engine::kMarkerQuarters, Show::Marker},
     {ParamId::SliceGap, "SLICE GAP", "", 0, 2, 1, 1, 1, false, Stepper::Linear, {}, Show::Gap},
+    {ParamId::Evolve, "EVOLVE", "", 0, engine::kGrooveVersions - 1, 0, 1, 1, false, Stepper::Linear, {}, Show::Version},
 }};
 
 inline const Param& param(ParamId id) noexcept
@@ -162,8 +165,8 @@ inline constexpr std::array<ParamId, 6> kSamplingKnobs{ParamId::Input,  ParamId:
                                                        ParamId::Offset, ParamId::None,   ParamId::None};
 inline constexpr std::array<ParamId, 6> kTakeKnobs{ParamId::Level, ParamId::Pitch, ParamId::Filter,
                                                    ParamId::Start, ParamId::Loop,  ParamId::Position};
-inline constexpr std::array<ParamId, 6> kSliceKnobs{ParamId::Warp, ParamId::Marker, ParamId::SliceGap,
-                                                    ParamId::None, ParamId::None,   ParamId::None};
+inline constexpr std::array<ParamId, 6> kSliceKnobs{ParamId::Warp,   ParamId::Marker, ParamId::SliceGap,
+                                                    ParamId::Evolve, ParamId::None,   ParamId::None};
 inline ParamId knobParam(const std::array<ParamId, 6>& page, int knob) noexcept
 {
     return knob >= 1 && knob <= 6 ? page[static_cast<std::size_t>(knob - 1)] : ParamId::None;
@@ -274,6 +277,8 @@ inline int takeValue(const engine::TakeControls& k, ParamId id) noexcept
         return k.warp.markerQuarters;
     case ParamId::SliceGap:
         return static_cast<int>(k.warp.gap);
+    case ParamId::Evolve:
+        return engine::versionOf(k.groove);
     default:
         return 0;
     }
@@ -368,6 +373,12 @@ inline engine::TakeControls editControl(engine::TakeControls k, const ParamEdit&
     case ParamId::SliceGap:
         k.warp.gap = static_cast<engine::SliceGap>(editParam(e, takeValue(k, e.id), takeStart(e.id, c), c));
         break;
+    case ParamId::Evolve: // each row moves on from its own version
+    {
+        const int now = takeValue(k, e.id);
+        k.groove = engine::evolved(k.groove, reset ? -engine::kGrooveVersions : editParam(e, now, 0, c) - now);
+        break;
+    }
     case ParamId::Start:
     {
         const int slice = (k.lengthQuarters <= 0 ? quarters : k.lengthQuarters) * 4;
@@ -455,6 +466,8 @@ inline std::string showParam(ParamId id, int value, const ParamContext& c)
         return kWarpNames[static_cast<std::size_t>(std::clamp(value, p.min, p.max))];
     case Show::Marker:
         return gui::home::beatsText(static_cast<float>(value) / 4) + " BEAT";
+    case Show::Version:
+        return std::to_string(value + 1);
     case Show::Gap:
         return kGapNames[static_cast<std::size_t>(std::clamp(value, p.min, p.max))];
     }

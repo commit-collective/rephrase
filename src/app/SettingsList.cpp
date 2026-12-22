@@ -85,7 +85,7 @@ const std::vector<SettingDef>& defs()
          "SLICE GAP",
          "What fills a new take's slices when the tempo is slower, on SLICE",
          K::Choice,
-         "loop",
+         "silence",
          false,
          {"silence", "loop", "pingpong"},
          {std::begin(kGapNames), std::end(kGapNames)}},

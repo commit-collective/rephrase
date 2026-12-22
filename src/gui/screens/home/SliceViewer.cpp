@@ -15,6 +15,7 @@ namespace
 {
 constexpr float kCaptionH = 22;              // the line over the waveforms
 constexpr float kWholeH = 30, kWholeGap = 8; // the whole take, over its loop
+constexpr float kGridMin = 7;                // the least room between two lines of the whole take's grid
 
 // The loudest part of the take from `from` to `to`, shares of it
 float loudest(const std::array<float, kSliceWave>& wave, float from, float to)
@@ -27,22 +28,41 @@ float loudest(const std::array<float, kSliceWave>& wave, float from, float to)
     return m;
 }
 
-// The whole take, with the part START and LENGTH loop lit in it, and where it plays
+// A marker's line in either waveform: the ones on a beat stand out
+void markerLine(DrawList& dl, const UiContext& ctx, float x, float y, float h, float beats, float opacity)
+{
+    const bool onBeat = std::fabs(beats - std::round(beats)) < 0.01f;
+    dl.fill({std::round(x), y, 1, h}, ::gui::theme::withOpacity(ctx.palette.text, (onBeat ? 0.6f : 0.3f) * opacity));
+}
+
+// The whole take, with the part START and LENGTH loop lit in it, and where it plays. The loop is drawn as POSITION
+// moves it, so it lines up with the waveform below.
 void wholeTake(DrawList& dl, const HomeView& view, const UiContext& ctx, const TakeCell& c, const RectF& r)
 {
     const auto& p = ctx.palette;
     const std::uint32_t colour = c.onMain ? p.on : p.cue;
     const float share = roundShare(c), start = wrapShare(c.roundStart), middle = r.y + r.h * 0.5f;
-    const auto looped = [&](float at) { return share >= 1 || wrapShare(at - start) < share; };
     for (int i = 0; static_cast<float>(i) < r.w; ++i)
     {
         const float at = (static_cast<float>(i) + 0.5f) / r.w, x = r.x + static_cast<float>(i);
-        const bool in = looped(at);
+        const float into = wrapShare(at - start);
+        const bool in = share >= 1 || into < share;
         if (in)
             dl.fill({x, r.y, 1, r.h}, ::gui::theme::withOpacity(colour, 0.16f));
-        const float level = loudest(view.sliceWave, static_cast<float>(i) / r.w, at);
+        const float from = in ? playedShare(c, into / share) : at;
+        const float level = loudest(view.sliceWave, from, std::min(from + 1 / r.w, 1.0f));
         const float h = std::max(level * (r.h * 0.5f - 2), 0.5f);
         dl.fill({x, middle - h, 1, 2 * h}, in ? colour : p.muted);
+    }
+    // The slices' markers, from the loop's start. A long take shows every second one, or fewer.
+    const float beats = static_cast<float>(c.beats);
+    float step = c.markerBeats;
+    while (step < beats && step * r.w / beats < kGridMin)
+        step *= 2;
+    for (int i = 0; static_cast<float>(i) * step < beats - 0.001f; ++i)
+    {
+        const float beat = static_cast<float>(i) * step;
+        markerLine(dl, ctx, r.x + wrapShare(start + beat / beats) * r.w, r.y, r.h, beat, 0.6f);
     }
     dl.stroke(r, p.line, static_cast<float>(::gui::tokens::borderHairline));
     const auto mark = [&](float at)
@@ -54,7 +74,7 @@ void wholeTake(DrawList& dl, const HomeView& view, const UiContext& ctx, const T
         mark(end > 1.001f ? end - 1 : end);
     }
     if (c.launchBeats < 0)
-        mark(playedShare(c, c.progress));
+        mark(wrapShare(start + std::clamp(c.progress, 0.0f, 1.0f) * share));
 }
 } // namespace
 
@@ -151,12 +171,8 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
         dl.fill({x, middle - h, 1, 2 * h}, faded(ink, (lit ? 1.0f : 0.6f) * (sound.filled ? 0.5f : 1.0f)));
     }
 
-    for (int i = 0; i < slices; ++i) // the ones on a beat stand out
-    {
-        const float beats = static_cast<float>(i) * c->markerBeats;
-        const bool onBeat = std::fabs(beats - std::round(beats)) < 0.01f;
-        dl.fill({std::round(edge(i)), box.y, 1, box.h}, faded(p.text, (onBeat ? 0.6f : 0.3f) * (cut ? 1 : 0.4f)));
-    }
+    for (int i = 0; i < slices; ++i)
+        markerLine(dl, ctx, edge(i), box.y, box.h, static_cast<float>(i) * c->markerBeats, cut ? 1 : 0.4f);
     if (c->launchBeats < 0)
         dl.fill({box.x + progress * box.w - 1, box.y, 2, box.h}, p.text);
 }

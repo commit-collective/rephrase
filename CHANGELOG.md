@@ -6,6 +6,10 @@ Newest first. A release is a tagged commit.
 
 HOT SLICE turns the pads into variations of the selected take, to play and keep, and SLICE now edits its loop too.
 
+### Compatibility changes
+
+- SLICE GAP starts on SILENCE for new takes, not LOOP. A SLICE GAP you chose in the settings stays.
+
 ### Takes
 
 - The SLICE page has START, LENGTH and POSITION on knobs 4 to 6, and shows where the loop sits in the whole take.

@@ -38,7 +38,7 @@ FX_SELECT, FX_ON, FX_LEVEL_WORD = (5, 7), (6, 7), 0x5a  # FX_SELECT: the FX page
 PROJECT, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
 KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
-KNOB_WARP, KNOB_MARKER, KNOB_GAP = 1, 2, 3  # on the SLICE page, the first two on HOT SLICE too
+KNOB_WARP, KNOB_MARKER = 1, 2  # on the SLICE and HOT SLICE pages
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
 MAIN_FX_TILE = (300, 377)  # there too
 DIALOG_CANCEL, DIALOG_SAVE_OVER = (268, 287), (532, 287)  # the two choices of SAVE OVER's question
@@ -710,13 +710,13 @@ def check_tempo(r, c):
 
 
 def check_slice(r, c):
-    """On SLICE, set on its page, the take follows a slower master with its clicks at their own pitch."""
+    """On SLICE, set on its page, the take follows a slower master with its clicks at their own pitch. SLICE GAP starts
+    on SILENCE, so no click plays twice."""
     p, s = Panel(r), r.session
     log, take = take_on_main(r, c)
     p.press(SLICE)
     s.pump(0.3)
     s.send("enc %d 1" % KNOB_WARP)  # REPITCH to SLICE
-    s.send("enc %d -1" % KNOB_GAP)  # LOOP to SILENCE, so no click plays twice
     s.pump(0.5)
     r.bench.post("api/deck/%d/tempo/114" % rig.TRACK_DECK)
     s.pump(5.5)  # settled: the jump in tempo moves the take back in line once, on a bar

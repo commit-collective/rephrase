@@ -488,7 +488,7 @@ the chosen setting does. Settings are written to `rephrase.conf` on the USB stic
 | TEMPO MATCH | NORMAL or HALF/DOUBLE. Starts at NORMAL. |
 | WARP | REPITCH or SLICE, for new takes. Starts at REPITCH. |
 | MARKER | 1/4, 1/2 or 1 BEAT, for new takes. Starts at 1/2 BEAT. |
-| SLICE GAP | SILENCE, LOOP or PING-PONG, for new takes. Starts at LOOP. |
+| SLICE GAP | SILENCE, LOOP or PING-PONG, for new takes. Starts at SILENCE. |
 | LAUNCH QUANTIZE | 1 BEAT, 1 BAR, 2 BARS or 4 BARS. Starts at 1 BAR. |
 | TAKE NAME | Starts with `{title} {bpm} {n}`. Choose a preset or edit the template on USB. |
 | TIMELINE BACK / TIMELINE AHEAD | 1–16 bars each. Starts at 4 bars on each side. |

@@ -82,7 +82,7 @@ void values()
     CHECK(app::settingOf(s, "unknown").empty());
     CHECK(app::settingsHelp().find("  pitch_range=1..24") != std::string::npos);
     // A new take's warp, from its three settings
-    CHECK(app::newTakeWarp("repitch", "1/2", "loop") == engine::TakeWarp{});
+    CHECK(app::newTakeWarp("repitch", "1/2", "silence") == engine::TakeWarp{});
     CHECK(app::newTakeWarp("slice", "1/4", "pingpong") ==
           (engine::TakeWarp{engine::Warp::Slice, 1, engine::SliceGap::PingPong}));
     CHECK(app::newTakeWarp("x", "", "?") == engine::TakeWarp{});

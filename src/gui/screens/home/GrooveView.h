@@ -22,8 +22,9 @@ inline constexpr std::array<GrooveRowLook, kGrooveRows> kGrooveLook{{
     {"SPACE", 0xB040FF},
     {"REVERSE", 0xFF3060},
 }};
-// How brightly a variation that is off shows, from subtle to wild: its lamp, 0 to 255, and its cell on the screen
-inline constexpr std::array<std::uint8_t, kGroovePicks> kGrooveLamp{12, 30, 60, 110};
+// How brightly a variation that is off shows, from subtle to wild: its lamp, 0 to 255, and its cell on the screen. The
+// panel has 74 steps of light, so a lamp much under 28 loses its colour and looks white.
+inline constexpr std::array<std::uint8_t, kGroovePicks> kGrooveLamp{28, 55, 95, 160};
 inline constexpr std::array<float, kGroovePicks> kGrooveCell{0.14f, 0.24f, 0.36f, 0.5f};
 
 // Whether the grid shows in the place of the takes: not while SHIFT or the browse knob picks another take

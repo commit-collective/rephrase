@@ -40,7 +40,7 @@ struct TakeWarp
 {
     Warp mode = Warp::Repitch;
     int markerQuarters = 2; // MARKER: a slice every 1, 2 or 4 quarter beats
-    SliceGap gap = SliceGap::Loop;
+    SliceGap gap = SliceGap::Silence;
     bool operator==(const TakeWarp&) const = default;
 };
 inline constexpr int kMarkerQuarters[] = {1, 2, 4};

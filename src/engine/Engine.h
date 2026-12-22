@@ -141,9 +141,13 @@ public:
         if (! commands_.push(c))
             return false;
         ++sent_;
+        if (c.kind != TakeCommand::Kind::Grid && c.kind != TakeCommand::Kind::MasterGrid)
+            edited_ = sent_;
         return true;
     }
     std::uint32_t sent() const noexcept { return sent_; } // the commands sent so far: TakesSnapshot::applied follows
+    // The last of them that was not a deck's beats, which come all the time and change no pad
+    std::uint32_t edited() const noexcept { return edited_; }
     bool popTakeEvent(TakeEvent& out) noexcept { return events_.pop(out); }
     const TakesSnapshot& takes() const noexcept { return snapshot_.read(); }
 
@@ -192,6 +196,7 @@ private:
     TakeSettings settings_;
     base::rt::SpscQueue<TakeCommand, 64> commands_;
     std::uint32_t sent_ = 0;    // [UI]
+    std::uint32_t edited_ = 0;  // [UI]
     std::uint32_t applied_ = 0; // [audio]
     TakeEvents events_;
     base::rt::TripleBuffer<TakesSnapshot> snapshot_;

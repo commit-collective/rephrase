@@ -215,6 +215,7 @@ private:
     void store(int index);                 // the pads as they are, in snapshot `index`
     void arm(int index);                   // the pads switch to snapshot `index` on the launch quantize
     void removeSnapshot(int index);        // a step of its own
+    bool editsTaken() const noexcept;      // the engine has every command but the decks' last beats
     bool switching() const noexcept;       // a snapshot armed waits for its bar
     bool switchWaits(int slot);            // the pad's part of a snapshot waits for its bar: a note says so
     bool canStep(const char* what);        // no take records, no edit or snapshot waits: else a note says so

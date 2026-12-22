@@ -1295,6 +1295,11 @@ bool Home::keepSteps(double nowMs)
     return true;
 }
 
+bool Home::editsTaken() const noexcept
+{
+    return static_cast<std::int32_t>(snap_.applied - engine_.edited()) >= 0;
+}
+
 bool Home::switching() const noexcept
 {
     return static_cast<std::int32_t>(snap_.applied - armedAt_) < 0 ||
@@ -1326,7 +1331,7 @@ bool Home::canStep(const char* what)
         return false;
     }
     editMs_ = -1;
-    if (snap_.applied != engine_.sent() || ! keepSteps(lastFrameMs_))
+    if (! editsTaken() || ! keepSteps(lastFrameMs_))
     {
         notify("WAIT FOR THE LAST EDIT");
         return false;
@@ -1599,7 +1604,7 @@ void Home::loadSession(int number)
 bool Home::takeLoaded(const LoadedSession& loaded)
 {
     const auto& s = snap_;
-    if (recording() || s.applied != engine_.sent())
+    if (recording() || ! editsTaken())
         return false;
     editMs_ = -1;
     if (! keepSteps(lastFrameMs_)) // the pads as they are, kept first for the load to be undone

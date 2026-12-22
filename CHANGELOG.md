@@ -28,6 +28,7 @@ Takes can follow the tempo without changing pitch, and Rephrase keeps time on it
 ### Fixes
 
 - A damaged setting in a session no longer leaves its take out.
+- A snapshot, undo or redo pressed right on a beat is no longer ignored now and then.
 
 ## v0.4.0
 

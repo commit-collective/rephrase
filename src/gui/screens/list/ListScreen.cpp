@@ -1,5 +1,6 @@
 #include "gui/screens/list/ListScreen.h"
 
+#include "gui/screens/list/ListLayout.h"
 #include "gui/screens/settings/SettingsView.h"
 #include "gui/screens/status/StatusHeader.h"
 #include "gui/theme/Theme.h"
@@ -22,25 +23,23 @@ namespace
 void dialog(DrawList& dl, const ListDialog& d, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
-    constexpr float w = 560, h = 190, gap = 16, pad = 24, buttonH = 48;
-    constexpr RectF box{(tk::canvasWidth - w) * 0.5f, (tk::canvasHeight - h) * 0.5f, w, h};
-    const float centre = box.x + w * 0.5f;
+    constexpr RectF box{kDialogBox.x, kDialogBox.y, kDialogBox.w, kDialogBox.h};
+    const float centre = box.x + box.w * 0.5f;
     dl.fill({0, 0, static_cast<float>(tk::canvasWidth), static_cast<float>(tk::canvasHeight)},
             ::gui::theme::withOpacity(p.bg, 0.7f));
     dl.fill(box, p.bg);
     dl.stroke(box, p.text, static_cast<float>(tk::borderHairline));
     dl.text(centre, box.y + 36, Align::Centre, TextStyleId::Heading, p.text, d.title);
     dl.text(centre, box.y + 76, Align::Centre, TextStyleId::Label, p.muted, d.text);
-    const auto count = static_cast<float>(d.choices.size());
-    const float each = (w - 2 * pad - gap * (count - 1)) / count;
     for (std::size_t i = 0; i < d.choices.size(); ++i)
     {
         const bool focus = static_cast<int>(i) == d.focus;
-        const RectF b{box.x + pad + static_cast<float>(i) * (each + gap), box.y + h - pad - buttonH, each, buttonH};
+        const auto at = dialogChoiceBox(static_cast<int>(i), static_cast<int>(d.choices.size()));
+        const RectF b{at.x, at.y, at.w, at.h};
         if (focus)
             dl.fill(b, p.unlit);
         dl.stroke(b, focus ? p.accent : p.line, static_cast<float>(focus ? tk::borderFocus : tk::borderHairline));
-        dl.text(b.x + each * 0.5f, b.y + buttonH * 0.5f, Align::Centre, TextStyleId::Heading, focus ? p.text : p.muted,
+        dl.text(b.x + b.w * 0.5f, b.y + b.h * 0.5f, Align::Centre, TextStyleId::Heading, focus ? p.text : p.muted,
                 d.choices[i]);
     }
 }

@@ -341,7 +341,7 @@ session, then the saved sessions, newest first. Turn SELECT to choose and push i
 - On **SAVE NEW**, the pads are saved as a new session, numbered 0001, 0002 and so on. The pads keep playing while it
   saves, and the line at the bottom shows how far it got.
 - On **SAVE OVER 0004**, the pads replace the session you last saved or loaded, here number 0004. Rephrase asks first.
-  Turn SELECT to SAVE OVER and push it to go ahead. CANCEL or BACK changes nothing. This cannot be undone. The old
+  Tap SAVE OVER on the screen, or turn SELECT to it and push, to go ahead. CANCEL or BACK changes nothing. This cannot be undone. The old
   session stays on the stick until the new one is complete, so the stick needs room for both.
 - On a session, its takes replace the pads, stopped, and its snapshots replace yours. Loading counts as one edit, so
   **NUDGE −** brings back the pads you had.

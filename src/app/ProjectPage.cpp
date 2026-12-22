@@ -3,6 +3,7 @@
 #include "app/Home.h"
 #include "app/SessionFile.h"
 #include "base/Log.h"
+#include "gui/screens/list/ListLayout.h"
 #include "gui/screens/settings/SettingsView.h"
 
 #include <algorithm>
@@ -56,11 +57,7 @@ bool ProjectPage::control(const hal::ControlEvent& e, bool shift, double nowMs)
 void ProjectPage::push(bool shift, double nowMs)
 {
     if (asked_ != 0)
-    {
-        if (saveOver_)
-            home_.saveSession(asked_);
-        asked_ = 0;
-    }
+        answer(saveOver_);
     else if (focused_ == kSaveNew)
         home_.saveSession();
     else if (focused_ == kSaveOver)
@@ -72,6 +69,24 @@ void ProjectPage::push(bool shift, double nowMs)
         holds_.press(0, nowMs);
     else
         home_.loadSession(focused_);
+}
+
+void ProjectPage::answer(bool saveOver)
+{
+    if (saveOver)
+        home_.saveSession(asked_);
+    asked_ = 0;
+}
+
+void ProjectPage::touch(int x, int y, double nowMs)
+{
+    if (! open_ || asked_ == 0 || ! view_.dialog)
+        return;
+    const int choice = gui::list::dialogChoiceAt(static_cast<int>(view_.dialog->choices.size()), x, y);
+    if (choice < 0)
+        return;
+    answer(choice == 1);
+    frame(nowMs);
 }
 
 bool ProjectPage::dismiss(double nowMs)

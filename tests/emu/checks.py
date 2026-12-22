@@ -41,6 +41,7 @@ KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
 KNOB_WARP, KNOB_GAP = 1, 3  # on the SLICE page
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
 MAIN_FX_TILE = (300, 377)  # there too
+DIALOG_CANCEL, DIALOG_SAVE_OVER = (268, 287), (532, 287)  # the two choices of SAVE OVER's question
 LIVE_LAMP = 0x02
 STRIP_CUE, STRIP_MAIN = 127, 0  # the strip's top and bottom: cue only, MAIN only
 BEAT = clicks.RATE * 60.0 / clicks.BPM  # frames
@@ -123,6 +124,12 @@ class Panel:
             self.s.send("strip -1")
             self.s.pump(0.1)
         self.hold(SHIFT, False)
+
+    def tap(self, at):
+        """A touch on the screen at (x, y)."""
+        for down in 1, 0:
+            self.s.send("touch %d %d %d" % ((down,) + at))
+            self.s.pump(0.15)
 
     def pad(self, n):
         self.s.pad(n)
@@ -651,11 +658,19 @@ def check_session(r, c):
     p.press(BROWSE_PUSH)  # CANCEL is in focus
     c.expect(not log.wait("SAVE over", 0.7, s.pump), "SAVE OVER does not start on CANCEL")
     p.press(BROWSE_PUSH)
+    s.pump(0.3)
+    p.tap(DIALOG_CANCEL)
+    c.expect(not log.wait("SAVE over", 0.7, s.pump), "a tap on CANCEL saves over")
+    p.press(BROWSE_PUSH)
     s.pump(0.2)
     s.send("enc %d 1" % BROWSE)
     s.pump(0.2)
     p.press(BROWSE_PUSH)
     c.expect(log.wait("SAVED SESSION", 10, s.pump), "the session is not saved over: %s" % log.recent())
+    p.press(BROWSE_PUSH)
+    s.pump(0.3)
+    p.tap(DIALOG_SAVE_OVER)
+    c.expect(log.wait("SAVED SESSION", 10, s.pump), "a tap on SAVE OVER does not save: %s" % log.recent())
     s.send("enc %d 1" % BROWSE)
     s.pump(0.2)
     p.press(BROWSE_PUSH)
@@ -744,9 +759,7 @@ def check_effects(r, c):
     p.shift(FX_SELECT)
     s.pump(0.3)
     p.shift(FX_SELECT)  # ECHO, REVERB, REPEAT
-    for down in 1, 0:
-        s.send("touch %d %d %d" % ((down,) + MAIN_FX_TILE))
-        s.pump(0.15)
+    p.tap(MAIN_FX_TILE)
     s.send("enc %d 2" % KNOB_SIZE)  # a quarter of a beat to a whole one
     s.pump(0.3)
     p.press(FX_ON)

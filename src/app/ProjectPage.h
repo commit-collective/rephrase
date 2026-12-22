@@ -23,6 +23,7 @@ public:
     void close();
     // A panel event, `shift` whether SHIFT is held. True when the page took it: the browse knob, while open.
     bool control(const hal::ControlEvent& e, bool shift, double nowMs);
+    void touch(int x, int y, double nowMs);         // a tap on one of the question's choices takes it
     bool dismiss(double nowMs);                     // BACK: closes the question and stays. False when there is none
     void cancelHold() noexcept { holds_.cancel(); } // SHIFT let go, or panel events lost
     void frame(double nowMs);                       // once per frame while open: the list and what is going on
@@ -33,6 +34,7 @@ private:
     int rowOf(int item) const;                         // -1 when it is not in the list
     void focus(int row);
     void push(bool shift, double nowMs);
+    void answer(bool saveOver);
 
     Home& home_;
     gui::list::ListView view_;

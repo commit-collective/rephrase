@@ -532,6 +532,7 @@ bool TakeBank::restore(int slot, const Restored& r) noexcept
     if (r.stopped) // PLAY does not launch it for the take STOP stopped there
         resume_ &= ~(1u << index(slot));
     const bool inPhase = ! r.stopped && old.state == TakeState::Playing && ! old.clearing && old.framesPerBeat > 0;
+    effects_[index(slot)].replaced = true;
     // The take there fades out, as a replaced one does. One still fading from before is cut short.
     if (old.state == TakeState::Playing)
     {
@@ -680,7 +681,7 @@ void TakeBank::beginJump(Take& t) noexcept
         t.oldPitch = t.pitch;
         t.oldFilter = t.filter;
     }
-    t.jumpLeft = kJumpFrames;
+    t.jumpLeft = t.jumpFrames = kJumpFrames;
     t.rebase = true;
 }
 
@@ -932,6 +933,8 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
                 t.clock = c;
                 t.oldClock = co;
                 beginJump(t);
+                if (t.freshMain && throughEffects_) // one sound goes into them for MAIN and PHONES: MAIN's sharp start
+                    t.jumpLeft = t.jumpFrames = kLaunchFadeFrames;
                 old = oldReaderOf(t);
                 co = t.oldClock;
                 q = wrapAround(co, t.oldLoop);
@@ -978,7 +981,8 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             float lo, ro;
             old.read(t.oldPitch, q, ratio, lo, ro);
             t.oldFilter.next(t.controls.filter, rate, lo, ro);
-            const float w = static_cast<float>(t.jumpLeft) / kJumpFrames, mw = t.freshMain ? 0.0f : w;
+            const float w = static_cast<float>(t.jumpLeft) / static_cast<float>(t.jumpFrames),
+                        mw = t.freshMain ? 0.0f : w;
             ml = l * (1 - mw) + lo * mw;
             mr = r * (1 - mw) + ro * mw;
             l = l * (1 - w) + lo * w;
@@ -1069,29 +1073,93 @@ FxClock TakeBank::fxClock(std::int64_t frame) const noexcept
     return c;
 }
 
-// The takes are rendered dry on their own, with their fades, and go through the effects once. What comes out is then
-// heard where the take is. Once it is heard nowhere, the effects ring out where it last was.
 bool TakeBank::leaves(int slot) const noexcept
 {
     return std::any_of(tails_.begin(), tails_.end(), [slot](const Tail& t) { return t.slot == slot; });
 }
 
+TakeBank::Tail* TakeBank::ringOut(int slot, Tail::Feed feed) noexcept
+{
+    const auto free = std::find_if(tails_.begin(), tails_.end(), [](const Tail& t) { return t.slot < 0; });
+    if (free == tails_.end())
+        return nullptr;
+    auto& e = effects_[index(slot)];
+    e.chain.handOver(free->effects.chain);
+    free->effects.toMain = e.toMain;
+    free->effects.toPhones = e.toPhones;
+    free->slot = slot;
+    free->feed = feed;
+    free->cue = 0;
+    return &*free;
+}
+
+// The takes are rendered dry on their own, with their fades, and go through the effects once. What comes out is then
+// heard where the take is. Once it is heard nowhere, the effects ring out where it last was.
 void TakeBank::renderThrough(int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
                              float* phonesR) noexcept
 {
+    using Feed = Tail::Feed;
     auto& t = takes_[index(slot)];
     auto& old = next_[index(slot)];
     auto& e = effects_[index(slot)];
     const bool playing = t.state == TakeState::Playing, fading = old.state == TakeState::Playing;
     if (e.chain.idle() && ! playing && ! fading && ! leaves(slot))
         return;
+    const auto count = static_cast<std::size_t>(frames);
     auto& [toMainL, toMainR, toPhonesL, toPhonesR, tapL, tapR, tailL, tailR] = dry_;
     for (auto& d : dry_)
-        std::fill(d.begin(), d.begin() + frames, 0.0f);
-    float *const outL = tapL_, *const outR = tapR_;
+        std::fill_n(d.begin(), count, 0.0f);
     const FxClock clock = fxClock(static_cast<std::int64_t>(first) + settings_.roundTripFrames);
-    const float mainWas = std::max(t.main, old.main), phonesWas = std::max(t.phones, old.phones);
     const bool tapped = slot == tapSlot_ && playing;
+    float *const outL = tapL_, *const outR = tapR_;
+    // MAIN and PHONES hear the same take, each with its own fades: the louder of the two goes in
+    const auto louder = [count](const auto& from, auto& into)
+    {
+        for (std::size_t i = 0; i < count; ++i)
+            if (std::fabs(from[i]) > std::fabs(into[i]))
+                into[i] = from[i];
+    };
+    // tailL and tailR through a tail, to where it is heard and to what INPUT records
+    const auto ring = [&](Tail& tail)
+    {
+        tail.effects.chain.process(tailL.data(), tailR.data(), frames, clock, settings_.rate);
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            const float l = tailL[i], r = tailR[i];
+            mainL[i] += tail.effects.toMain * l;
+            mainR[i] += tail.effects.toMain * r;
+            phonesL[i] += tail.effects.toPhones * l;
+            phonesR[i] += tail.effects.toPhones * r;
+            if (tapped)
+            {
+                outL[i] += l;
+                outR[i] += r;
+            }
+        }
+        if (tail.feed == Feed::None && ! tail.effects.chain.rings())
+            tail.slot = -1;
+    };
+
+    // The take before, through the effects it had
+    const auto replaced = std::find_if(tails_.begin(), tails_.end(), [slot](const Tail& tail)
+                                       { return tail.slot == slot && tail.feed == Feed::Old; });
+    const bool apart = replaced != tails_.end();
+    if (apart)
+    {
+        if (fading)
+            render(old, slot, first, frames, tailL.data(), tailR.data(), toPhonesL.data(), toPhonesR.data());
+        else
+            replaced->feed = Feed::None;
+        louder(toPhonesL, tailL);
+        louder(toPhonesR, tailR);
+        ring(*replaced);
+        std::fill_n(toPhonesL.begin(), count, 0.0f);
+        std::fill_n(toPhonesR.begin(), count, 0.0f);
+    }
+
+    const bool both = fading && ! apart;
+    const float mainWas = std::max(t.main, both ? old.main : 0.0f);
+    const float phonesWas = std::max(t.phones, both ? old.phones : 0.0f);
     if (tapped)
     {
         tapL_ = tapL.data();
@@ -1099,81 +1167,114 @@ void TakeBank::renderThrough(int slot, std::uint64_t first, int frames, float* m
     }
     if (playing)
         render(t, slot, first, frames, toMainL.data(), toMainR.data(), toPhonesL.data(), toPhonesR.data());
-    if (fading)
+    if (both)
         render(old, slot, first, frames, toMainL.data(), toMainR.data(), toPhonesL.data(), toPhonesR.data());
     tapL_ = outL;
     tapR_ = outR;
     // Heard there from this period on: one that fades out, for a stop on the bar, is not any more
-    const auto heard = [](float was, float a, float b) { return std::max(a, b) > 0 && std::max(a, b) >= was; };
-    const bool onMain = heard(mainWas, t.main, old.main), inPhones = heard(phonesWas, t.phones, old.phones);
-    if (e.chain.idle() && (onMain || inPhones)) // nothing rings: at once where it is heard
+    const float mainIs = std::max(t.main, both ? old.main : 0.0f),
+                phonesIs = std::max(t.phones, both ? old.phones : 0.0f);
+    const bool onMain = mainIs > 0 && mainIs >= mainWas, inPhones = phonesIs > 0 && phonesIs >= phonesWas;
+    const bool goesOn = onMain || inPhones || tapped; // sound still goes in
+    if (goesOn && ! e.chain.rings())                  // nothing of it is left where it was heard before
+    {
+        if (! onMain && mainWas == 0)
+            e.toMain = 0;
+        if (! inPhones && phonesWas == 0)
+            e.toPhones = 0;
+    }
+    if (goesOn && e.chain.idle()) // nothing rings: at once where it is heard
     {
         e.toMain = onMain ? 1.0f : 0.0f;
         e.toPhones = inPhones ? 1.0f : 0.0f;
     }
 
-    // Off MAIN and still in PHONES: what rings goes on there without it
-    const bool offMain = ! onMain && mainWas > 0;
-    if (offMain && inPhones && e.toMain > 0 && e.chain.rings())
-        if (auto* free = std::find_if(tails_.begin(), tails_.end(), [](const Tail& t0) { return t0.slot < 0; });
-            free != tails_.end())
-        {
-            e.chain.handOver(free->effects.chain);
-            free->effects.toMain = std::exchange(e.toMain, 0.0f);
-            free->effects.toPhones = e.toPhones;
-            free->slot = slot;
-            free->fed = true;
-        }
-    bool handed = false; // MAIN's part, to a tail
-    for (auto& tail : tails_)
-    {
-        if (tail.slot != slot)
-            continue;
-        tail.fed = tail.fed && offMain;
-        handed = handed || tail.fed;
-        for (std::size_t i = 0; i < static_cast<std::size_t>(frames); ++i)
-        {
-            tailL[i] = tail.fed ? toMainL[i] : 0.0f;
-            tailR[i] = tail.fed ? toMainR[i] : 0.0f;
-        }
-        tail.effects.chain.process(tailL.data(), tailR.data(), frames, clock, settings_.rate);
-        for (std::size_t i = 0; i < static_cast<std::size_t>(frames); ++i)
-        {
-            mainL[i] += tail.effects.toMain * tailL[i];
-            mainR[i] += tail.effects.toMain * tailR[i];
-            phonesL[i] += tail.effects.toPhones * (tailL[i] - (tail.fed ? toMainL[i] : 0.0f));
-            phonesR[i] += tail.effects.toPhones * (tailR[i] - (tail.fed ? toMainR[i] : 0.0f));
-        }
-        if (! tail.fed && ! tail.effects.chain.rings())
-            tail.slot = -1;
-    }
-
-    // MAIN and PHONES hear the same take, each with its own fades: the louder of the two goes in
-    auto &inL = tapped ? tapL : toPhonesL, &inR = tapped ? tapR : toPhonesR;
     // Where MAIN's part begins, so its effects do not start before a launch on the bar
     int begin = 0;
     if (onMain && mainWas == 0)
         while (begin < frames && toMainL[static_cast<std::size_t>(begin)] == 0 &&
                toMainR[static_cast<std::size_t>(begin)] == 0)
             ++begin;
-    if (! tapped && ! handed)
-        for (std::size_t i = 0; i < static_cast<std::size_t>(frames); ++i)
+
+    // What rings where the take no longer is goes on there by itself
+    if (e.chain.rings())
+    {
+        const bool leftMain = ! onMain && e.toMain > 0, leftPhones = ! inPhones && e.toPhones > 0;
+        if (goesOn && ! onMain && (leftMain || leftPhones))
         {
-            if (std::fabs(toMainL[i]) > std::fabs(inL[i]))
-                inL[i] = toMainL[i];
-            if (std::fabs(toMainR[i]) > std::fabs(inR[i]))
-                inR[i] = toMainR[i];
+            if (ringOut(slot, Feed::Left) != nullptr)
+            {
+                e.toMain = 0;
+                if (leftPhones)
+                    e.toPhones = 0;
+            }
         }
+        else if (onMain && mainWas == 0 && phonesWas > 0 && begin < frames) // MAIN hears nothing of the cue
+            if (auto* const tail = ringOut(slot, Feed::Cue); tail != nullptr)
+            {
+                tail->cue = begin + kLaunchFadeFrames;
+                e.toMain = 1;
+                e.toPhones = inPhones ? 1.0f : 0.0f;
+            }
+    }
+
+    auto &inL = tapped ? tapL : toPhonesL, &inR = tapped ? tapR : toPhonesR;
+    const bool offMain = ! onMain && mainWas > 0, offPhones = ! inPhones && phonesWas > 0;
+    if (! tapped)
+    {
+        louder(toMainL, inL);
+        louder(toMainR, inR);
+    }
+    // What feeds a tail goes over from the pad's effects to it, or back: together they get the take once
+    const auto give = [&](std::size_t i, float l, float r)
+    {
+        tailL[i] = l;
+        tailR[i] = r;
+        inL[i] -= l;
+        inR[i] -= r;
+    };
+    for (auto& tail : tails_)
+    {
+        if (tail.slot != slot || tail.feed == Feed::Old)
+            continue;
+        if ((tail.feed == Feed::Left && ! offMain && ! offPhones) || (tail.feed == Feed::Cue && tail.cue == 0))
+            tail.feed = Feed::None;
+        std::fill_n(tailL.begin(), count, 0.0f);
+        std::fill_n(tailR.begin(), count, 0.0f);
+        if (tail.feed == Feed::Left)
+        {
+            if (offMain)
+            {
+                louder(toMainL, tailL);
+                louder(toMainR, tailR);
+            }
+            if (offPhones)
+            {
+                louder(toPhonesL, tailL);
+                louder(toPhonesR, tailR);
+            }
+            for (std::size_t i = 0; i < count; ++i)
+                give(i, tailL[i], tailR[i]);
+        }
+        else if (tail.feed == Feed::Cue)
+            for (std::size_t i = 0; i < count && tail.cue > 0; ++i, --tail.cue)
+            {
+                const float share = std::min(static_cast<float>(tail.cue) / kLaunchFadeFrames, 1.0f);
+                give(i, share * inL[i], share * inR[i]);
+            }
+        ring(tail);
+    }
+
     e.chain.process(inL.data(), inR.data(), frames, clock, settings_.rate);
     if (tapped)
-        for (std::size_t i = 0; i < static_cast<std::size_t>(frames); ++i)
+        for (std::size_t i = 0; i < count; ++i)
         {
             outL[i] += inL[i];
             outR[i] += inR[i];
         }
     const auto send = [&](float& gain, bool on, int from, float* l, float* r)
     {
-        const float to = on ? 1.0f : onMain || inPhones ? 0.0f : gain;
+        const float to = on ? 1.0f : goesOn ? 0.0f : gain;
         for (int i = from; i < frames; ++i)
         {
             gain = to > gain ? std::min(to, gain + 1.0f / kLaunchFadeFrames) : std::max(to, gain - 1.0f / kRampFrames);
@@ -1225,16 +1326,24 @@ void TakeBank::process(const CaptureRing& ring, std::uint64_t first, int frames,
             t.toMain = fresh.toMain;
             t.inPhones = fresh.inPhones; // its launch or stop waits on in the scheduler, the slot's
             fresh.clearing = true;
+            effects_[i].replaced = true;
         }
         auto& chain = effects_[i].chain;
         if (t.state == TakeState::Playing)
+        {
+            if (std::exchange(effects_[i].replaced, false) && chain.cuts(t.controls.fx))
+                (void)ringOut(slot, Tail::Feed::Old);
             chain.set(t.controls.fx);
+        }
         if (chain.attached() && ! (chain.idle() && t.controls.fx == FxSlots{} && ! leaves(slot)) &&
             frames <= kPeriodMax)
         {
+            throughEffects_ = true;
             renderThrough(slot, first, frames, mainL, mainR, phonesL, phonesR);
+            throughEffects_ = false;
             continue;
         }
+        chain.passBy();
         if (t.state == TakeState::Playing)
             render(t, slot, first, frames, mainL, mainR, phonesL, phonesR);
         if (fresh.state == TakeState::Playing)

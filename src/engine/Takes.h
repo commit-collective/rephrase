@@ -243,7 +243,8 @@ public:
 
     // The takes' effects: kEffectFloats of memory for them, set before the first period. Without it every
     // take plays dry.
-    static constexpr std::size_t kTails = 4; // the takes that can ring out on MAIN while they go on in PHONES
+    static constexpr std::size_t kTails =
+        4; // the pads whose old effects can ring out at once while they go on with new ones
     static constexpr std::size_t kEffectFloats = (kTakes + kTails) * FxChain::kFloats;
     void attachEffects(float* floats) noexcept
     {
@@ -301,7 +302,7 @@ private:
         // place during a jump.
         double clock = 0, oldClock = 0;
         std::int64_t clockFrame = 0;
-        int jumpLeft = 0;
+        int jumpLeft = 0, jumpFrames = kJumpFrames;
         float phones = 0, main = 0;       // gains now
         int fadePhones = 0, fadeMain = 0; // frames left of the short fade in from silence at a launch
         bool toMain = false;              // plays on MAIN
@@ -403,26 +404,39 @@ private:
     std::uint64_t now_ = 0;           // the end of the last period
     std::array<Take, kTakes> next_{}; // a playing pad's new take, then the old one as it fades out
     std::array<Take, kTakes> takes_{};
-    // A pad's effects. They stay with the pad, so an echo rings on when its take stops or a new one comes in.
+    // A pad's effects. They stay with the pad, so an echo rings on when its take stops or one with the same effects
+    // comes in.
     struct PadEffects
     {
         FxChain chain;
         float toMain = 0, toPhones = 0; // where they are heard: kept where they were last while they ring out
+        bool replaced = false;          // another take came to the pad: its effects are not set yet
     };
     std::array<PadEffects, kTakes> effects_{};
-    // What a take left on MAIN when it went on in PHONES alone: the effects it had, which ring out here while the pad's
-    // begin again. The cue hears what rings too, so nothing stops short in it.
+    // What still rings of a sound that is over, while the pad goes on with another: the effects move here with where
+    // they are heard, fade out with what fed them, and the pad's begin again.
     struct Tail
     {
+        // What feeds it as it fades out
+        enum class Feed
+        {
+            None,
+            Left, // what the take leaves, MAIN or PHONES too, while it goes on in PHONES or for INPUT
+            Old,  // the take before, replaced on the pad
+            Cue,  // the place it was at in PHONES, before its launch onto MAIN
+        };
         PadEffects effects;
         int slot = -1;
-        bool fed = false; // while the take fades out of MAIN
+        Feed feed = Feed::None;
+        int cue = 0; // frames of the cue's fade left
     };
     std::array<Tail, kTails> tails_{};
-    bool leaves(int slot) const noexcept; // a tail of its own still rings
-    Grid beats_;                          // the master's, as it last gave any
+    bool leaves(int slot) const noexcept;              // a tail of its own still rings
+    Tail* ringOut(int slot, Tail::Feed feed) noexcept; // the pad's effects to a free tail, null when there is none
+    Grid beats_;                                       // the master's, as it last gave any
     // The pad being rendered through its effects: for MAIN, PHONES and the tap
     std::array<std::array<float, kPeriodMax>, 8> dry_{};
+    bool throughEffects_ = false; // the take rendered now goes into its effects
     std::array<TakeEvent, 64> events_{};
     std::size_t eventHead_ = 0, eventTail_ = 0;
     int copyLeft_ = kCopyFramesPerPeriod;  // what the takes may still copy this period

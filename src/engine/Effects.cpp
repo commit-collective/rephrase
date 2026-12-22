@@ -121,12 +121,13 @@ constexpr std::array<FxDef, static_cast<std::size_t>(FxType::Count)> kDefs{{
        percent("AMOUNT", 100)}}},
 }};
 
-constexpr int kBlock = 32;            // the knobs and the sweeps move in steps of this, straight in between
-constexpr float kSilence = 3e-5f;     // -90 dB
-constexpr float kFadeFrames = 192;    // an effect comes in and goes over about 4 ms
-constexpr std::uint32_t kSeam = 96;   // a repeat's crossfades
-constexpr std::uint32_t kWarm = 1024; // a chorus or a flanger is heard once its delay holds sound, 23 ms on
-constexpr int kEchoFade = 1024;       // from one echo time to another
+constexpr int kBlock = 32;             // the knobs and the sweeps move in steps of this, straight in between
+constexpr float kSilence = 3e-5f;      // -90 dB
+constexpr float kFadeFrames = 192;     // an effect comes in and goes over about 4 ms
+constexpr std::uint32_t kSeam = 96;    // a repeat's crossfades
+constexpr float kRepeatDrift = 0.002f; // a repeat's length off the beat's by this share: it is set anew
+constexpr std::uint32_t kWarm = 1024;  // a chorus or a flanger is heard once its delay holds sound, 23 ms on
+constexpr int kEchoFade = 1024;        // from one echo time to another
 
 // The share a one-pole filter moves by each frame
 float poleOf(float hz, float rate) noexcept
@@ -285,10 +286,12 @@ void Reverb::run(const FxBlock& b) noexcept
     tone_.set(b.knob(1), b.rate, b.frames);
     pre_.to(1.0f + b.knob(2) * b.rate / 1000.0f, b.frames);
     width_.to(b.share(3), b.frames);
-    const float seconds = reverbSeconds(b.share(0));
-    std::array<float, kLines> back{};
-    for (std::size_t k = 0; k < kLines; ++k)
-        back[k] = std::pow(10.0f, -3.0f * static_cast<float>(longs[k]) / (seconds * b.rate)) * 0.35355339f;
+    if (const float seconds = reverbSeconds(b.share(0)); std::fabs(seconds - seconds_) > 1e-6f)
+    {
+        seconds_ = seconds;
+        for (std::size_t k = 0; k < kLines; ++k)
+            back_[k] = std::pow(10.0f, -3.0f * static_cast<float>(longs[k]) / (seconds * b.rate)) * 0.35355339f;
+    }
     const float damp = poleOf(7000.0f * std::pow(2.0f, b.knob(1) / 25.0f), b.rate);
 
     float* const pre = b.line.data();
@@ -330,7 +333,7 @@ void Reverb::run(const FxBlock& b) noexcept
                     s[j + half] = p - q;
                 }
         for (std::size_t k = 0; k < kLines; ++k)
-            tank[k * kLong + (pos_ & (kLong - 1))] = x + back[k] * s[k];
+            tank[k * kLong + (pos_ & (kLong - 1))] = x + back_[k] * s[k];
         ++pos_;
         written_ += written_ < kPre ? 1 : 0;
         const float middle = 0.5f * (l + r), side = 0.5f * width_.next() * (l - r);
@@ -341,9 +344,9 @@ void Reverb::run(const FxBlock& b) noexcept
 }
 
 // The last `size` frames before it began, round and round, each round's end faded into what came before its start
-void Repeat::loop(const FxLine& line, std::uint32_t size, float& l, float& r) const noexcept
+void Repeat::loop(const FxLine& line, std::uint32_t size, std::uint32_t played, float& l, float& r) noexcept
 {
-    const std::uint32_t at = played_ % size;
+    const std::uint32_t at = played % size;
     line.at(size - at, l, r);
     if (at + kSeam > size)
     {
@@ -374,12 +377,25 @@ void Repeat::run(const FxBlock& b) noexcept
         size_ = size;
         pick_ = b.pick(0);
     }
-    else if (looping_ && b.on && pick_ != b.pick(0) && enough && fade_ == 0)
+    else if (looping_ && b.on && fade_ == 0)
     {
+        // Another SIZE, halved until what it holds is enough. At another tempo, the same place in the beat.
+        const bool picked = pick_ != b.pick(0);
+        std::uint32_t to = size;
+        while (picked && b.line.written() < to + kSeam && to > 2 * kSeam)
+            to /= 2;
+        const auto apart = static_cast<float>(std::max(to, size_) - std::min(to, size_));
         pick_ = b.pick(0);
-        oldSize_ = size_;
-        size_ = size;
-        fade_ = static_cast<int>(kSeam);
+        if (b.line.written() >= to + kSeam && apart > (picked ? 0.0f : kRepeatDrift * static_cast<float>(size_)))
+        {
+            oldSize_ = size_;
+            oldPlayed_ = played_;
+            if (! picked)
+                played_ =
+                    static_cast<std::uint32_t>(std::llround(static_cast<double>(played_ % (64 * size_)) * to / size_));
+            size_ = to;
+            fade_ = static_cast<int>(kSeam);
+        }
     }
     for (int i = 0; i < b.frames; ++i)
     {
@@ -389,12 +405,12 @@ void Repeat::run(const FxBlock& b) noexcept
             continue;
         }
         float l, r;
-        loop(b.line, size_, l, r);
+        loop(b.line, size_, played_, l, r);
         if (fade_ > 0)
         {
             const float old = static_cast<float>(fade_--) / static_cast<float>(kSeam);
             float l0, r0;
-            loop(b.line, oldSize_, l0, r0);
+            loop(b.line, oldSize_, oldPlayed_++, l0, r0);
             l += old * (l0 - l);
             r += old * (r0 - r);
         }
@@ -637,6 +653,7 @@ void FxUnit::handOver(FxUnit& to) noexcept
     // Those that play from the memory begin again, the others go on as they are
     if (rings() || type() == FxType::Chorus || type() == FxType::Flanger)
         start(type());
+    sounding_ = false;
 }
 
 // NOLINTNEXTLINE(bugprone-exception-escape)
@@ -654,11 +671,17 @@ void FxUnit::process(float* l, float* r, int frames, const FxClock& clock, doubl
             start(wanted_.type);
         const FxType kind = type();
         if (kind == FxType::None)
+        {
+            sounding_ = peakOf(l + frames - n, r + frames - n, n) >= kSilence;
             return;
+        }
         const bool leaving = wanted_.type != kind;
         if (! leaving)
             slot_ = wanted_;
         const float in = peakOf(x, y, n);
+        // A sound that begins now goes into it whole, first hit and all
+        const bool begins = ! sounding_ || in < kSilence;
+        sounding_ = in >= kSilence;
         // An echo and a reverb mix themselves, on or off, and a ducker's amount is its depth
         const bool sends = kind == FxType::Echo || kind == FxType::Reverb;
         const bool rings = sends && ! on_; // only what is left of it sounds, whatever comes in
@@ -675,14 +698,16 @@ void FxUnit::process(float* l, float* r, int frames, const FxClock& clock, doubl
         std::array<float, kBlock> dryL, dryR;
         if (fills)
             target = 0;
+        else if (fed_ == 0 && begins)
+            blend_ = target;
         const bool whole = blend_ == 1 && target == 1 && ! rings;
         if (! whole)
         {
             std::copy(x, x + n, dryL.begin());
             std::copy(y, y + n, dryR.begin());
         }
-        // Its first block counts as off, so what goes into an echo in the middle of a sound fades in
-        const FxBlock block{x, y, n, slot_, on_ && fed_ > 0, now, static_cast<float>(rate), line_};
+        // In the middle of a sound its first block counts as off, so what goes into an echo fades in
+        const FxBlock block{x, y, n, slot_, on_ && (fed_ > 0 || begins), now, static_cast<float>(rate), line_};
         std::visit([&](auto& e) { e.run(block); }, effect_);
         fed_ = std::min(fed_ + static_cast<std::uint32_t>(n), kWarm);
         float left = 0; // of what it adds

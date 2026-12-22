@@ -212,7 +212,8 @@ private:
     static constexpr std::size_t kLines = 8;
     FxGlide send_, dry_, wet_, pre_, width_;
     FxTone tone_;
-    std::array<float, kLines> damp_{};
+    std::array<float, kLines> damp_{}, back_{}; // back_: what each delay gives back for `seconds_`
+    float seconds_ = 0;
     std::uint32_t pos_ = 0, written_ = 0;
 };
 class Repeat
@@ -221,10 +222,10 @@ public:
     void run(const FxBlock& b) noexcept;
 
 private:
-    void loop(const FxLine& line, std::uint32_t size, float& l, float& r) const noexcept;
+    static void loop(const FxLine& line, std::uint32_t size, std::uint32_t played, float& l, float& r) noexcept;
     bool looping_ = false;
-    std::uint32_t size_ = 0, oldSize_ = 0; // the loop's frames, and the size it fades from
-    std::uint32_t played_ = 0;             // frames since it began
+    std::uint32_t size_ = 0, oldSize_ = 0;     // the loop's frames, and the size it fades from
+    std::uint32_t played_ = 0, oldPlayed_ = 0; // frames since it began, at each size's tempo
     int fade_ = 0, release_ = 0;
     int pick_ = 0; // SIZE as it loops
 };
@@ -331,8 +332,13 @@ public:
     bool idle() const noexcept { return wanted_.type == type() && (type() == FxType::None || asleep_); }
     // An echo or a reverb that may still sound once nothing comes in
     bool rings() const noexcept { return ! asleep_ && (type() == FxType::Echo || type() == FxType::Reverb); }
-    // `to`, which is idle, goes on as this one, with all it holds. This one starts afresh with the memory of `to`.
+    // Setting `slot` cuts short what still rings
+    bool cuts(const FxSlot& slot) const noexcept { return rings() && slot.type != type(); }
+    // `to`, which is idle, goes on as this one, with all it holds. This one starts afresh with the memory of `to`, and
+    // with a sound that begins now.
     void handOver(FxUnit& to) noexcept;
+    // Its sound was played without it: what comes next may be in the middle of one
+    void passBy() noexcept { sounding_ = true; }
 
 private:
     using Effect = std::variant<fx::None, fx::Echo, fx::Reverb, fx::Repeat, fx::Ducker, fx::Chorus, fx::Flanger,
@@ -344,6 +350,7 @@ private:
     Effect effect_;
     FxSlot wanted_, slot_; // what is asked for, and what runs: its last values while it fades out
     bool on_ = true, asleep_ = false;
+    bool sounding_ = true;    // the last frames in were not silent
     float blend_ = 0;         // how much of the effect replaces what came in
     std::uint32_t quiet_ = 0; // frames of silence so far
     std::uint32_t fed_ = 0;   // frames since it began, up to kWarm
@@ -380,6 +387,15 @@ public:
     {
         for (std::size_t i = 0; i < units_.size(); ++i)
             units_[i].handOver(to.units_[i]);
+    }
+    bool cuts(const FxSlots& slots) const noexcept
+    {
+        return units_[0].cuts(slots[0]) || units_[1].cuts(slots[1]) || units_[2].cuts(slots[2]);
+    }
+    void passBy() noexcept
+    {
+        for (auto& u : units_)
+            u.passBy();
     }
     bool idle() const noexcept { return units_[0].idle() && units_[1].idle() && units_[2].idle(); }
 

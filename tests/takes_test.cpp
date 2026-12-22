@@ -151,6 +151,8 @@ struct Bench
     bool playing = true;
     bool resend = false; // each downbeat's packet comes twice, the second with its frame estimated 0.4 beat later
     std::vector<float> mainL, phonesL;
+    int tap = -1;               // the take INPUT listens to
+    std::vector<float> tappedL; // what it hears of it
     // The deck is the input and the master. With masterShift, the master is another deck in sync, its bars that many
     // beats later.
     int masterShift = 0;
@@ -196,7 +198,7 @@ struct Bench
     void period()
     {
         const auto n = static_cast<std::size_t>(periodFrames);
-        std::vector<float> l(n), r(n), ml(n), mr(n), pl(n), pr(n);
+        std::vector<float> l(n), r(n), ml(n), mr(n), pl(n), pr(n), tl(n), tr(n);
         for (std::size_t i = 0; i < n; ++i)
             l[i] = r[i] = click(at + i);
         ring.write(l.data(), r.data(), n);
@@ -229,7 +231,8 @@ struct Bench
         else
             send(resend && g.anchor.barBeat == 1 ? resent(g) : g);
         bank.startPeriod();
-        bank.process(ring, at, periodFrames, ml.data(), mr.data(), pl.data(), pr.data());
+        bank.process(ring, at, periodFrames, ml.data(), mr.data(), pl.data(), pr.data(), tap, tl.data(), tr.data());
+        tappedL.insert(tappedL.end(), tl.begin(), tl.end());
         mainL.insert(mainL.end(), ml.begin(), ml.end());
         phonesL.insert(phonesL.end(), pl.begin(), pl.end());
         at += n;
@@ -1684,7 +1687,91 @@ void throughItsEffects()
     float apart = 0; // the cue's rounds, before and after
     for (auto i = static_cast<std::size_t>(beat(28)); i < beat(32); ++i)
         apart = std::max(apart, std::fabs(cued.phonesL[i] - cued.phonesL[i + 4 * 22050]));
-    CHECK(apart < 0.05f); // the two fade into each other
+    CHECK(apart <
+          0.15f); // the two fade into each other, and the echo's limiter holds back less of a click in two parts
+}
+
+// What rings belongs to the sound that made it: it never brings that sound where it is not heard, and is not cut short
+// by the next one
+void ringsOutWithItsSound()
+{
+    const auto beat = [](double k) { return static_cast<std::uint64_t>(10000 + k * 22050); };
+    const auto peak = [](const std::vector<float>& x, std::uint64_t from, std::uint64_t to)
+    {
+        float p = 0;
+        for (auto i = from; i < to; ++i)
+            p = std::max(p, std::fabs(x[static_cast<std::size_t>(i)]));
+        return p;
+    };
+    // Eight beats of a tone, quiet in the first two
+    std::vector<float> steps(2 * 8 * 22050), silence(2 * 8 * 22050);
+    for (std::size_t i = 0; i < steps.size(); ++i)
+        steps[i] = (i < 2 * 2 * 22050 ? 0.2f : 0.6f) * std::sin(static_cast<float>(i / 2 % 441) * 6.2831853f / 147.0f);
+    engine::TakeBank::Restored r;
+    r.id = 50;
+    r.buffer = steps.data();
+    r.length = 8 * 22050;
+    r.cutBeats = 8;
+    r.cutFramesPerBeat = Bench::kFpb;
+    r.stopped = true;
+    r.controls.fx[0] = engine::freshFx(engine::FxType::Echo);
+    r.controls.fx[0].value = {3, 40, 0, 0, 50}; // half a beat, 40 %, all of both
+    std::vector<std::vector<float>> memory(3, std::vector<float>(engine::TakeBank::kEffectFloats, 100.0f));
+
+    // Stopped on MAIN while INPUT records it: it is over there after its echoes, and INPUT hears it go on
+    static Bench tapped;
+    tapped.bank.attachEffects(memory[0].data());
+    tapped.runUntil(beat(8));
+    CHECK(tapped.bank.restore(0, r));
+    tapped.tap = 0;
+    tapped.bank.toggleMain(0); // on the bar at 12
+    tapped.runUntil(beat(26));
+    tapped.bank.toggleMain(0); // on the bar at 28
+    tapped.runUntil(beat(46));
+    CHECK(peak(tapped.mainL, beat(26), beat(28)) > 0.5f);
+    CHECK(peak(tapped.mainL, beat(28) + 1000, beat(28.5)) > 0.05f);
+    CHECK(peak(tapped.mainL, beat(38), beat(46)) < 0.01f);
+    float apart = 0;
+    for (auto i = static_cast<std::size_t>(beat(28)); i < beat(36); ++i)
+        apart = std::max(apart, std::fabs(tapped.tappedL[i] - tapped.tappedL[i + 8 * 22050]));
+    CHECK(apart < 0.12f); // the limiter, as above
+
+    // Launched from its top while the cue is elsewhere in it: MAIN hears its top alone, the cue its echoes too
+    static Bench cued;
+    cued.bank.attachEffects(memory[1].data());
+    cued.runUntil(beat(8));
+    CHECK(cued.bank.restore(0, r));
+    cued.bank.togglePhones(0);
+    cued.runUntil(beat(18));
+    if (peak(cued.phonesL, beat(16.1), beat(17)) > 0.5f) // the bar at 20 would be its top in the cue too
+        cued.runUntil(beat(22));
+    const double launch = std::ceil((static_cast<double>(cued.at) - 10000) / 22050 / 4) * 4;
+    cued.bank.toggleMain(0);
+    cued.runUntil(beat(launch + 4));
+    CHECK(peak(cued.phonesL, beat(launch - 1), beat(launch)) > 0.5f);
+    CHECK(peak(cued.mainL, beat(launch - 1), beat(launch) - 4) == 0.0f);
+    CHECK(peak(cued.mainL, beat(launch), beat(launch + 0.4)) > 0.15f);
+    CHECK(peak(cued.mainL, beat(launch) + 40, beat(launch + 0.4)) < 0.21f);
+    CHECK(peak(cued.mainL, beat(launch) + 300, beat(launch + 1.9)) < 0.52f);
+    CHECK(peak(cued.phonesL, beat(launch) + 1000, beat(launch + 0.4)) > 0.4f);
+
+    // Another take in its place, without an echo: the one before rings on
+    static Bench replaced;
+    replaced.bank.attachEffects(memory[2].data());
+    replaced.runUntil(beat(8));
+    CHECK(replaced.bank.restore(0, r));
+    replaced.bank.toggleMain(0);
+    replaced.runUntil(beat(23));
+    auto next = r;
+    next.id = 51;
+    next.buffer = silence.data();
+    next.stopped = false;
+    next.controls = {};
+    CHECK(replaced.bank.restore(0, next));
+    replaced.runUntil(beat(36));
+    CHECK(peak(replaced.mainL, beat(22), beat(23)) > 0.5f);
+    CHECK(peak(replaced.mainL, beat(23) + 1000, beat(23.5)) > 0.15f);
+    CHECK(peak(replaced.mainL, beat(33), beat(36)) < 0.01f);
 }
 
 int main()
@@ -1746,6 +1833,7 @@ int main()
         replacementOwnsItsFrames(period);
     controlsForAnotherTake();
     throughItsEffects();
+    ringsOutWithItsSound();
     if (failures != 0)
     {
         std::printf("%d failed\n", failures);

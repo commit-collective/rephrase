@@ -38,7 +38,7 @@ struct Bench
         for (std::size_t at = 0; at < l.size(); at += 128)
         {
             const int n = static_cast<int>(std::min<std::size_t>(128, l.size() - at));
-            unit.process(l.data() + at, r.data() + at, n, {static_cast<double>(frame) / kBeat, 1.0 / kBeat}, kRate);
+            unit.process(l.data() + at, r.data() + at, n, {static_cast<double>(frame) / beat, 1.0 / beat}, kRate);
             frame += n;
         }
         return l;
@@ -46,6 +46,7 @@ struct Bench
     std::vector<float> memory;
     FxUnit unit;
     std::int64_t frame = 0;
+    double beat = kBeat;
 };
 
 float peak(const std::vector<float>& x, std::size_t from = 0, std::size_t to = SIZE_MAX)
@@ -139,6 +140,68 @@ void repeat()
     b.unit.set(freshFx(FxType::Repeat), false);
     const auto back = b.play(cut(off, off + kBeat)); // in phase: the set went on underneath
     CHECK(std::equal(back.begin() + 512, back.end(), in.begin() + off + 512));
+}
+
+// A held repeat stays as long as the beat says at another tempo, and a SIZE longer than what it holds is halved
+void repeatFollows()
+{
+    // The frames after which `x` says the same again, away from the seams
+    const auto roundOf = [](const std::vector<float>& x, int from, std::initializer_list<int> sizes)
+    {
+        int best = 0;
+        float least = 1e9f;
+        for (const int size : sizes)
+        {
+            float sum = 0;
+            for (int i = from; i < from + 4000; ++i)
+                sum += std::fabs(x[static_cast<std::size_t>(i)] - x[static_cast<std::size_t>(i + size)]);
+            if (sum < least)
+            {
+                least = sum;
+                best = size;
+            }
+        }
+        return best;
+    };
+    Bench b;
+    const int quarter = 5513, slower = 6064; // of 22050 frames and of 24255
+    b.unit.set(freshFx(FxType::Repeat), false);
+    (void)b.play(noise(2 * kBeat, 3));
+    b.unit.set(freshFx(FxType::Repeat), true);
+    CHECK(roundOf(b.play(noise(kBeat, 4)), 1000, {quarter, slower}) == quarter);
+    b.beat = kBeat * 1.1;
+    CHECK(roundOf(b.play(noise(kBeat, 5)), 1000, {quarter, slower}) == slower);
+
+    Bench s;
+    s.unit.set(freshFx(FxType::Repeat), false);
+    (void)s.play(noise(kBeat * 6 / 10, 6)); // a little over half a beat
+    s.unit.set(freshFx(FxType::Repeat), true);
+    (void)s.play(noise(kBeat, 7));
+    auto one = freshFx(FxType::Repeat);
+    while (fxBeats(one) < 1.0)
+        ++one.value[0];
+    s.unit.set(one, true);
+    const auto held = s.play(noise(2 * kBeat, 8));
+    float off = 0; // half a beat of it, twice
+    for (int i = 1000; i < 9000; ++i)
+        off =
+            std::max(off, std::fabs(held[static_cast<std::size_t>(i)] - held[static_cast<std::size_t>(i + kBeat / 2)]));
+    float quarters = 0;
+    for (int i = 1000; i < 4000; ++i)
+        quarters = std::max(quarters,
+                            std::fabs(held[static_cast<std::size_t>(i)] - held[static_cast<std::size_t>(i + quarter)]));
+    CHECK(off < 1e-4f && quarters > 0.1f);
+}
+
+// The hit that ends a silence goes into a new echo whole
+void firstHit()
+{
+    Bench b;
+    (void)b.play(std::vector<float>(1024));
+    b.unit.set(with(FxType::Echo, {3, 50, 0, 0, 50}));
+    std::vector<float> in(kBeat);
+    in[0] = 0.5f;
+    CHECK(peak(b.play(in), kBeat / 2 - 2, kBeat / 2 + 2) > 0.4f);
 }
 
 void ducker()
@@ -257,6 +320,8 @@ int main()
     echo();
     reverb();
     repeat();
+    repeatFollows();
+    firstHit();
     ducker();
     flatAndClickless();
     nothingBlowsUp();

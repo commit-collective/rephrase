@@ -115,7 +115,8 @@ take is complete. The take INPUT records from can't be deleted or recorded again
 from it. Recording a take over itself still works, since the old take plays on until the new one is complete.
 
 **To delete a take**, hold SHIFT and its occupied pad for one second. Release early to cancel.
-Check the pad first. SHIFT on an occupied pad means delete, even on the PHONES page.
+Check the pad first. SHIFT + holding an occupied pad means delete, even on the PHONES page. A short SHIFT + tap only
+selects the take.
 
 ## Headphones
 
@@ -144,7 +145,8 @@ leads, they wait for its bars in the same way.
 It is not GRID: GRID says where a recording can begin, and LAUNCH QUANTIZE says when a pad you press takes effect.
 
 To edit a take without launching it, tap its clip or pad on the screen. Look for the outline around
-the selected take. Pressing a physical pad also selects it, but runs that pad's action.
+the selected take. Pressing a physical pad also selects it, but runs that pad's action. To only select it from the
+pads, tap the pad with **SHIFT** held. Let go within a second, since holding it deletes the take.
 
 ### Shape the selected take
 

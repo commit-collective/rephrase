@@ -372,7 +372,7 @@ void Home::pad(int slot, double nowMs)
     {
         holds_.press(slot, nowMs);
         char text[40];
-        std::snprintf(text, sizeof text, "HOLD TO DELETE TAKE %d", page_.padOf(slot) + 1);
+        std::snprintf(text, sizeof text, "TAKE %d SELECTED, HOLD TO DELETE", page_.padOf(slot) + 1);
         notify(text);
         return;
     }

@@ -257,7 +257,6 @@ private:
     void groovePad(int pad, double nowMs); // on HOT SLICE: a variation of the selected take
     void groovePadUp(int pad, double nowMs);
     void setGroove(int slot, int pad, const engine::Groove& g);
-    void keepGroove(); // the selected take as it is now, copied to the first empty pad
     void fillGroove();
     bool record(int slot, bool retro);
     void turn(int knob, int steps);

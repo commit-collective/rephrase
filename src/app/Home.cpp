@@ -275,10 +275,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         turn(c.knob, c.value);
         break;
     case H::Rec:
-        if (groovePage())
-            keepGroove();
-        else
-            rec();
+        rec();
         break;
     case H::Step:
     case H::StepHold:
@@ -387,34 +384,6 @@ void Home::setGroove(int slot, int pad, const engine::Groove& g)
     setControls(slot, k);
 }
 
-// The same audio with its knobs and its groove, as an undo or a session brings a take: a step of the history
-void Home::keepGroove()
-{
-    if (! view_.groove.ready)
-    {
-        notify("NO TAKE TO KEEP");
-        return;
-    }
-    if (! canStep("KEEP"))
-        return;
-    const RecAct a = recAct(snap_.takes, -1, page_);
-    if (a.slot < 0)
-    {
-        notify("NO EMPTY PAD");
-        return;
-    }
-    const Session from = steps_.current();
-    const auto& take = from[static_cast<std::size_t>(view_.takes.selected)];
-    if (take.empty())
-        return;
-    Session to = from;
-    to[static_cast<std::size_t>(a.slot)] = take;
-    apply(from, to, true);
-    const std::string text = "KEPT ON PAD " + std::to_string(page_.padOf(a.slot) + 1);
-    notify(text);
-    APP_LOG_INFO("takes", "TAKE %d %s", view_.takes.selected + 1, text.c_str());
-}
-
 // What the selected take's slices play, worked out once a frame for the screen as the engine does for the sound
 void Home::fillGroove()
 {
@@ -438,7 +407,7 @@ void Home::fillGroove()
         const engine::SliceStep s = engine::sliceStep(k.groove, i, slices, perBeat);
         const int row = s.silent      ? static_cast<int>(R::Space)
                         : s.back      ? static_cast<int>(R::Reverse)
-                        : s.parts > 1 ? static_cast<int>(R::Stutter)
+                        : s.roll      ? static_cast<int>(R::Stutter)
                         : s.from != i ? static_cast<int>(R::Shuffle)
                                       : -1;
         v.slices[static_cast<std::size_t>(i)] = {static_cast<std::uint8_t>(s.from), static_cast<std::uint8_t>(s.parts),
@@ -768,10 +737,6 @@ void Home::fillEncoders(double nowMs)
         for (int knob = 1; knob <= 6; ++knob)
             if (const ParamId id = knobParam(knobs(), knob); id != ParamId::None)
                 e[static_cast<std::size_t>(knob - 1)] = encoderView(id, takeValue(k, id), ctx, takeStart(id, ctx));
-        if (! k.groove.on())
-            for (int knob = 1; knob <= 6; ++knob)
-                if (knobParam(knobs(), knob) == ParamId::Evolve)
-                    e[static_cast<std::size_t>(knob - 1)].value = "OFF";
         return;
     }
     for (int knob = 1; knob <= 6; ++knob)
@@ -1260,8 +1225,6 @@ void Home::touch(int x, int y)
         fxTile_ = tile;
     else if (slicePages() && gui::home::kGrooveModeBox.holds(x, y))
         over_ = groovePage() ? PageKind::Slice : PageKind::Groove;
-    else if (groovePage() && gui::home::kGrooveKeepBox.holds(x, y))
-        keepGroove();
     else if (const int cell = gui::home::grooveShown(view_) ? gui::home::miniPadAt(x, y) : -1; cell >= 0)
     {
         groovePad(cell, lastFrameMs_); // a tap: only the panel's pads hold a fill

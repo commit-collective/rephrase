@@ -95,31 +95,25 @@ void put(std::string& out, std::string_view prefix, int pad, const char* field, 
     out += '\n';
 }
 
-// A take's groove: its rows' picks, then their versions. A line that does not read is no groove.
+// A take's groove: its rows' picks, then DISTURB. A line that does not read is no groove.
 std::string grooveLine(const engine::Groove& g)
 {
     std::string line;
     for (const auto p : g.pick)
         line += std::to_string(p) + " ";
-    for (const auto v : g.version)
-        line += std::to_string(v) + " ";
-    line.pop_back();
-    return line;
+    return line + std::to_string(g.disturb);
 }
 engine::Groove grooveOfLine(std::string_view line)
 {
     engine::Groove g;
-    for (std::size_t i = 0; i < 2 * g.pick.size(); ++i)
+    for (std::size_t i = 0; i <= g.pick.size(); ++i)
     {
         const std::size_t end = std::min(line.find(' '), line.size());
         const bool pick = i < g.pick.size();
         int v = 0;
-        if (! parse(line.substr(0, end), v) || v < 0 || v > (pick ? engine::kGroovePicks : engine::kGrooveVersions - 1))
+        if (! parse(line.substr(0, end), v) || v < 0 || v > (pick ? engine::kGroovePicks : engine::kDisturbMax))
             return {};
-        if (pick)
-            g.pick[i] = static_cast<std::uint8_t>(v);
-        else
-            g.version[i - g.pick.size()] = static_cast<std::uint16_t>(v);
+        (pick ? g.pick[i] : g.disturb) = static_cast<std::uint8_t>(v);
         line.remove_prefix(std::min(end + 1, line.size()));
     }
     return line.empty() ? g : engine::Groove{};

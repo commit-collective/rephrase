@@ -4,7 +4,7 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
-HOT SLICE turns the pads into variations of the selected take, to play and keep, and SLICE now edits its loop too.
+HOT SLICE turns the pads into variations of the selected take, and SLICE now edits its loop too.
 
 ### Compatibility changes
 
@@ -16,8 +16,8 @@ HOT SLICE turns the pads into variations of the selected take, to play and keep,
 - HOT SLICE, or REGROOVE on the SLICE page, puts variations of the selected take on the pads.
 - Four rows of pads shuffle, stutter, drop out or reverse a take's slices, from subtle to wild. The rows add up.
 - Tap a pad to turn its variation on or off, or hold it for a fill.
-- EVOLVE gives other versions of the variations that are on.
-- KEEP copies the take with its variation to an empty pad.
+- Each pad is a fixed pattern. DISTURB moves away from it one slice at a time, and back.
+- Sessions and snapshots keep the variation, and NUDGE − undoes a change to it.
 - The waveform shows the variation as you hear it, in the pads' colours.
 
 ## v0.6.0

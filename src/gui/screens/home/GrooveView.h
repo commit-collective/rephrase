@@ -1,5 +1,5 @@
 // HOT SLICE's variations: the grid of four rows of four, as on the pads, and the strip SLICE has too: the names of the
-// rows that are on, REGROOVE and KEEP. The rows' names and colours are here once, for the screen and the pads' lamps.
+// rows that are on, and REGROOVE. The rows' names and colours are here once, for the screen and the pads' lamps.
 #pragma once
 
 #include "gui/core/Widget.h"

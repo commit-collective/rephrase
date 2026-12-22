@@ -38,7 +38,7 @@ FX_SELECT, FX_ON, FX_LEVEL_WORD = (5, 7), (6, 7), 0x5a  # FX_SELECT: the FX page
 PROJECT, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
 KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
-KNOB_WARP, KNOB_MARKER = 1, 2  # on the SLICE and HOT SLICE pages
+KNOB_WARP, KNOB_MARKER, KNOB_DISTURB = 1, 2, 3  # on the SLICE and HOT SLICE pages, DISTURB on HOT SLICE
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
 MAIN_FX_TILE = (300, 377)  # there too
 DIALOG_CANCEL, DIALOG_SAVE_OVER = (268, 287), (532, 287)  # the two choices of SAVE OVER's question
@@ -736,10 +736,10 @@ def check_slice(r, c):
 
 def check_groove(r, c):
     """On HOT SLICE a tapped pad changes the order of the take's beats and a held one stops with the pad. The take
-    stays on the beat and comes back in phase. REC keeps the variation on an empty pad, and NUDGE - takes it back. On
-    SLICE the variation plays on and the pads launch takes again."""
+    stays on the beat and comes back in phase. DISTURB changes one beat more, and turned back it gives the variation
+    back. On SLICE the variation plays on and the pads launch takes again."""
     p, s = Panel(r), r.session
-    log, take = take_on_main(r, c)
+    _, take = take_on_main(r, c)
     p.press(HOT_SLICE)
     s.pump(0.3)
     s.send("enc %d 1" % KNOB_MARKER)  # a slice a beat
@@ -753,6 +753,10 @@ def check_groove(r, c):
         c.expect(worst < BEAT_LIMIT, "%s: beats are off by %.1f ms" % (what, ms(worst)))
         return [k.left for k in found]
 
+    def in_step(found, like):
+        """The bar of `found` that is nearest to `like`'s first: a recording starts anywhere in the round."""
+        return min((found[i:i + 4] for i in range(4)), key=lambda bar: sum(a != b for a, b in zip(bar, like)))
+
     p.pad(wild)
     s.pump(1.5)
     shuffled = heard("shuffled")
@@ -760,12 +764,15 @@ def check_groove(r, c):
     c.expect(len(shuffled) >= 8 and not is_bar_loop(shuffled), "SHUFFLE leaves the beats in order: %s" % shuffled)
     c.expect(shuffled[4:8] == shuffled[:4], "the groove is not the same each round: %s" % shuffled)
     c.expect(sorted(shuffled[:4]) == take, "SHUFFLE loses beats of the take: %s" % shuffled)
-    p.press(REC)
-    c.expect(log.wait("KEPT ON PAD 2", 2, s.pump), "REC does not keep the variation: %s" % log.recent())
+    s.send("enc %d 1" % KNOB_DISTURB)
     s.pump(1.5)
-    p.press(NUDGE_DOWN)
-    c.expect(log.wait("UNDO", 2, s.pump), "NUDGE - does not undo KEEP: %s" % log.recent())
-    s.pump(0.5)
+    disturbed = heard("disturbed")
+    moved = [a != b for a, b in zip(shuffled[:4], in_step(disturbed, shuffled))]
+    c.expect(sum(moved) == 1, "a click of DISTURB changes %d beats: %s" % (sum(moved), disturbed))
+    s.send("enc %d -1" % KNOB_DISTURB)
+    s.pump(1.5)
+    back = heard("undisturbed")
+    c.expect(in_step(back, shuffled) == shuffled[:4], "DISTURB back at 0 plays %s, not %s" % (back, shuffled))
     p.pad(wild)
     s.pump(1.5)
     loop = heard("off")

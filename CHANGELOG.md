@@ -36,7 +36,7 @@ Takes can follow the tempo without changing pitch, and Rephrase keeps time on it
 - WARP sets how each take follows the tempo. REPITCH plays it like a record, and SLICE cuts it into slices that start
   on the beat and keep their pitch.
 - SLICE opens a page for the selected take, with its slices, WARP, MARKER for their length and SLICE GAP for what
-  fills them at a slower tempo.
+  fills them at a slower tempo. Its waveform shows the result.
 - The settings hold the WARP, MARKER and SLICE GAP that new takes start with.
 - MAIN and takes can be recorded with no deck playing.
 

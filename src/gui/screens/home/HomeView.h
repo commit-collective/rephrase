@@ -145,7 +145,15 @@ struct TakeCell
     float positionShare = 0;  // playing: POSITION, a share of the whole take, later when positive
     bool sliced = false;      // playing: on SLICE (engine::Warp)
     float markerBeats = 0.5f; // playing: its slices' length
-    std::string notice;       // why a take could not be made, for a moment (app/TakeNotice.h)
+    enum class SliceGap       // what fills a slice that ends before the next marker
+    {
+        Silence,
+        Loop,
+        PingPong,
+    };
+    SliceGap sliceGap = SliceGap::Loop;
+    float speed = 1;    // playing: how fast its beats go by, 1 at its own tempo
+    std::string notice; // why a take could not be made, for a moment (app/TakeNotice.h)
     float bpm = 0;
     float progress = 0;     // recording: the share cut. Playing: where it plays in its round
     float waitBeats = 0;    // armed: beats until it starts

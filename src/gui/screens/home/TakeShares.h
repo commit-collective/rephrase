@@ -25,4 +25,26 @@ inline float playedShare(const TakeCell& c, float at) noexcept
     const float share = roundShare(c);
     return wrapShare(c.roundStart + wrapShare(wrapShare(at) - c.positionShare / share) * share);
 }
+// What a slice plays `into` it: slices start on the markers and read at the take's own speed, so at a slower tempo one
+// ends early and its gap is filled, as the engine does (engine::TakeReader). `into` and `length` are in one unit.
+struct SliceSound
+{
+    float at = 0;        // the place in the slice that plays
+    bool filled = false; // in the gap
+    bool silent = false;
+};
+inline SliceSound sliceSound(float into, float length, float speed, TakeCell::SliceGap gap) noexcept
+{
+    if (speed <= 0 || length <= 0)
+        return {into};
+    const float at = into / speed;
+    if (at < length)
+        return {at};
+    if (gap == TakeCell::SliceGap::Silence)
+        return {length, true, true};
+    if (gap == TakeCell::SliceGap::Loop)
+        return {std::fmod(at, length), true};
+    const float turn = std::fmod(at, 2 * length); // forward, then backward
+    return {turn < length ? turn : 2 * length - turn, true};
+}
 } // namespace gui::home

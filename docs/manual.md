@@ -267,6 +267,9 @@ keep launching and selecting takes while the page is open. SLICE or BACK closes 
 SLICE GAP can be SILENCE, LOOP to play the slice again from its start, or PING-PONG to play it backward and forward.
 When the master is faster, each slice stops where the next one starts.
 
+On SLICE the waveform shows what you hear at the current tempo. A gap that LOOP or PING-PONG fills is shaded, and
+what fills it is drawn fainter. SILENCE leaves it empty. At the take's own tempo or faster there are no gaps.
+
 The three knobs belong to the take, so each pad can have its own. Tap a knob's name or value to go back to the
 [settings](#settings), which hold the values new takes start with. MARKER and SLICE GAP do nothing on REPITCH. A pad
 on SLICE shows three short bars after its number.

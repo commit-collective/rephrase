@@ -62,15 +62,34 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
     if (c->sliced)
         dl.fill({nowFrom, box.y, nowTo - nowFrom, box.h}, faded(colour, 0.22f));
 
+    // A gap that LOOP or PING-PONG fills is shaded, as what fills it can be too quiet to see
+    if (c->sliced && c->speed < 1 && c->sliceGap != TakeCell::SliceGap::Silence)
+        for (int i = 0; i < slices; ++i)
+        {
+            const float gapFrom = edge(i) + (edge(i + 1) - edge(i)) * c->speed;
+            dl.fill({gapFrom, box.y, edge(i + 1) - gapFrom, box.h}, p.unlit);
+        }
+
     const float middle = box.y + box.h * 0.5f, reach = box.h * 0.5f - 4;
+    // On SLICE, the round as it sounds: each slice at the take's own speed, its gap filled and fainter
+    const float column = roundShare(*c) / box.w / (c->sliced && c->speed > 0 ? c->speed : 1.0f);
     for (int i = 0; static_cast<float>(i) < box.w; ++i)
     {
         const float x = box.x + static_cast<float>(i);
-        const float from = playedShare(*c, static_cast<float>(i) / box.w);
-        const float h =
-            std::max(loudest(view.sliceWave, from, std::min(from + roundShare(*c) / box.w, 1.0f)) * reach, 0.5f);
+        float beat = static_cast<float>(i) / perBeat;
+        SliceSound sound;
+        if (c->sliced)
+        {
+            const float top = std::floor(beat / c->markerBeats) * c->markerBeats;
+            const float length = std::min(c->markerBeats, c->roundBeats - top);
+            sound = sliceSound(beat - top, length, c->speed, c->sliceGap);
+            beat = top + sound.at;
+        }
+        const float from = playedShare(*c, beat / c->roundBeats);
+        const float level = sound.silent ? 0 : loudest(view.sliceWave, from, std::min(from + column, 1.0f));
+        const float h = std::max(level * reach, 0.5f);
         const bool lit = c->sliced && x >= nowFrom && x < nowTo;
-        dl.fill({x, middle - h, 1, 2 * h}, faded(colour, lit ? 1.0f : 0.6f));
+        dl.fill({x, middle - h, 1, 2 * h}, faded(colour, (lit ? 1.0f : 0.6f) * (sound.filled ? 0.5f : 1.0f)));
     }
 
     for (int i = 0; i < slices; ++i) // the ones on a beat stand out

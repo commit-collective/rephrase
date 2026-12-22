@@ -2,6 +2,7 @@
 // the middle, and the knobs stay in their bounds.
 #include "app/Params.h"
 #include "engine/TakeVoice.h"
+#include "gui/screens/home/TakeShares.h"
 
 #include <chrono>
 #include <cmath>
@@ -634,6 +635,24 @@ void slices()
             CHECK(std::fabs(fast[static_cast<std::size_t>(k) * 5000 + 100] - static_cast<float>(k % 4 * 10000 + 100)) <
                   2);
     }
+    // The SLICE page draws what is heard, at any tempo. A PING-PONG turns a fade early each time.
+    for (const G gap : {G::Silence, G::Loop, G::PingPong})
+        for (const double rate : {0.3, 0.5, 0.8, 1.0, 1.7})
+        {
+            const auto heard = play(rate, gap, static_cast<int>(n / rate));
+            const auto shown = static_cast<gui::home::TakeCell::SliceGap>(gap);
+            bool ok = true;
+            for (std::size_t i = 0; i < heard.size(); i += 97)
+            {
+                const float p = static_cast<float>(static_cast<double>(i) * rate), top = std::floor(p / 10000) * 10000;
+                const auto s = gui::home::sliceSound(p - top, 10000, static_cast<float>(rate), shown);
+                const float off = std::fabs(heard[i] - (s.silent ? 0 : top + s.at));
+                const float into = std::fmod((p - top) / static_cast<float>(rate), 10000.0f);
+                const bool fading = into > 9800 || into < 200 || p - top > 10000 - 200 * static_cast<float>(rate);
+                ok = ok && (fading || off < 6 * engine::kSliceFade);
+            }
+            CHECK(ok);
+        }
     CHECK(play(0.5, G::Silence, 20000)[15000] == 0.0f);
     CHECK(std::fabs(play(0.5, G::Loop, 20000)[15000] - 5000) < 4);
     CHECK(std::fabs(play(0.5, G::Loop, 20000)[10000]) < 4); // the repeat's top is whole too

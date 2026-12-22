@@ -1315,6 +1315,8 @@ void Home::readTakes(double nowMs)
             overview(i, in.buffer, in.frames, budget);
         c.sliced = in.warp.mode == engine::Warp::Slice;
         c.markerBeats = static_cast<float>(in.warp.markerQuarters) / 4;
+        c.sliceGap = static_cast<gui::home::TakeCell::SliceGap>(in.warp.gap);
+        c.speed = in.rate;
         // Only a take that follows like a record changes pitch
         c.tempoOff = in.state == engine::TakeState::Playing && ! c.sliced &&
                      std::fabs(in.rate - 1.0f) * 100.0f > gui::home::kTempoOffPercent;

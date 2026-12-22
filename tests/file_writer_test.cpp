@@ -229,6 +229,23 @@ void slowWrite()
     (void)::unlink(path.c_str());
 }
 
+// A folder that is not there has no names, and one that cannot be looked into is a failure
+void lists()
+{
+    const std::string loop = "build/host-tests/file_writer_loop";
+    (void)::unlink(loop.c_str());
+    CHECK(::symlink("file_writer_loop", loop.c_str()) == 0);
+    base::threads::ThreadMap map;
+    app::FileWriter w(map);
+    w.list(loop + "/0001", 1);
+    w.list("build/host-tests/file_writer_nowhere", 1);
+    (void)w.flush();
+    app::FileWriter::Result r;
+    CHECK(w.popResult(r, 1) && ! r.ok && ! r.error.empty());
+    CHECK(w.popResult(r, 1) && r.ok && r.data.empty());
+    (void)::unlink(loop.c_str());
+}
+
 void faultsFile()
 {
     const app::Faults none = app::parseFaults("");
@@ -251,6 +268,7 @@ int main()
     staleRetry();
     independentFiles();
     slowWrite();
+    lists();
     faultsFile();
     if (failures == 0)
         std::printf("file writer: all passed\n");

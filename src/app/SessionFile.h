@@ -59,6 +59,7 @@ struct SavedSession
     int format = 0; // 0: not a session file
     std::vector<SavedPad> pads;
     std::vector<SavedSnapshot> snapshots;
+    bool whole = true; // no pad or snapshot it names was left out
 };
 
 // The take's file name of pad `pad` (0 to 15): take01.wav to take16.wav
@@ -70,6 +71,8 @@ std::string versionedFileName(const std::string& name, int version);
 // The version of a take's file, or of what a failed write left of one, 0 for any other file. The stick may give names
 // in capitals.
 int takeFileVersion(std::string_view name);
+// Whether a file is a session's text, whose name the stick may give in capitals too
+bool isSessionText(std::string_view name);
 // A session's folder name: 0001 to 9999
 std::string sessionFolderName(int number);
 // The number of a session's folder name, 0 when it is not one

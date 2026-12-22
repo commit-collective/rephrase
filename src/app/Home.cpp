@@ -1767,7 +1767,8 @@ bool Home::takeLoaded(const LoadedSession& loaded)
             ownClock_.offer(60.0 * sampleRate_ / p.cutFramesPerBeat, lastFrameMs_);
             break;
         }
-    notify("LOADED SESSION " + sessionFolderName(sessions_.loadedNumber()));
+    notify("LOADED SESSION " + sessionFolderName(sessions_.loadedNumber()) +
+           (sessions_.loadedAll() ? "" : ", SOME TAKES ARE DAMAGED"));
     APP_LOG_INFO("sessions", "LOADED session %d, undo step %zu", sessions_.loadedNumber(), steps_.undoSteps());
     return true;
 }

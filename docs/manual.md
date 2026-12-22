@@ -314,8 +314,8 @@ Knob 1 picks the effect, and knob 6 sets how much of it you hear, except for MAI
 Hold SHIFT while turning for the smallest step. Tap a knob's name or value to put it back to its start. On EFFECT, that
 takes the effect off. A take needs to be recorded before its effects can be set.
 
-You hear a take's effects in PHONES as well as on MAIN. Echoes and reverb ring on when the take leaves MAIN, on up to
-four takes at once. A take's effects are saved with it in sessions and snapshots, and NUDGE − undoes a change to them.
+You hear a take's effects in PHONES as well as on MAIN. Echoes and reverb ring on when the take leaves MAIN or another
+take replaces it, on up to four takes at once. A take's effects are saved with it in sessions and snapshots, and NUDGE − undoes a change to them.
 A take recorded on an empty pad starts without effects.
 
 ### MAIN's effect
@@ -344,10 +344,11 @@ session, then the saved sessions, newest first. Turn SELECT to choose and push i
 - On **SAVE NEW**, the pads are saved as a new session, numbered 0001, 0002 and so on. The pads keep playing while it
   saves, and the line at the bottom shows how far it got.
 - On **SAVE OVER 0004**, the pads replace the session you last saved or loaded, here number 0004. Rephrase asks first.
-  Tap SAVE OVER on the screen, or turn SELECT to it and push, to go ahead. CANCEL or BACK changes nothing. This cannot be undone. The old
-  session stays on the stick until the new one is complete, so the stick needs room for both.
+  Tap SAVE OVER on the screen, or turn SELECT to it and push, to go ahead. CANCEL or BACK changes nothing. This cannot
+  be undone. The old session stays on the stick until the new one is complete, so the stick needs room for both.
 - On a session, its takes replace the pads, stopped, and its snapshots replace yours. Loading counts as one edit, so
-  **NUDGE −** brings back the pads you had.
+  **NUDGE −** brings back the pads you had. If Rephrase says SOME TAKES ARE DAMAGED, it loaded the rest. SAVE OVER is
+  then not offered for that session, so nothing in it is lost. Use SAVE NEW.
 - SHIFT + holding the push on a session for a second deletes it from the stick. This cannot be undone.
 
 Saving waits while a take records, and Rephrase does not quit or go to standby until a save is done. The pads, the

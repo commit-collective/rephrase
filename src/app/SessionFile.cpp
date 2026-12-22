@@ -240,7 +240,8 @@ struct PadsRead
         setField(pads[i], key.substr(dot + 1), value);
         return true;
     }
-    std::vector<SavedPad> usablePads() const
+    // `whole` is cleared when one is left out
+    std::vector<SavedPad> usablePads(bool& whole) const
     {
         std::vector<SavedPad> out;
         for (std::size_t i = 0; i < pads.size(); ++i)
@@ -249,9 +250,19 @@ struct PadsRead
                 out.push_back(pads[i]);
                 repair(out.back());
             }
+            else if (seen[i])
+                whole = false;
         return out;
     }
 };
+
+std::string lowered(std::string_view name)
+{
+    std::string s(name);
+    std::transform(s.begin(), s.end(), s.begin(),
+                   [](char ch) { return ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch - 'A' + 'a') : ch; });
+    return s;
+}
 
 bool tag(const std::byte* p, const char* t)
 {
@@ -283,9 +294,7 @@ std::string versionedFileName(const std::string& name, int version)
 
 int takeFileVersion(std::string_view name)
 {
-    std::string s(name);
-    std::transform(s.begin(), s.end(), s.begin(),
-                   [](char ch) { return ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch - 'A' + 'a') : ch; });
+    std::string s = lowered(name);
     int version = 1;
     if (int read = 0, at = 0; std::sscanf(s.c_str(), "v%6d-%n", &read, &at) == 1 && at > 0 && read > 1)
     {
@@ -303,6 +312,11 @@ int takeFileVersion(std::string_view name)
                 return version;
     }
     return 0;
+}
+
+bool isSessionText(std::string_view name)
+{
+    return lowered(name) == kSessionText;
 }
 
 std::string sessionFolderName(int number)
@@ -339,7 +353,7 @@ SavedSession parseSession(std::string_view text)
     SavedSession out;
     PadsRead pads;
     std::array<PadsRead, kSnapshots> snaps{};
-    std::array<bool, kSnapshots> stored{};
+    std::array<bool, kSnapshots> stored{}, named{};
     std::array<std::uint32_t, kSnapshots> main{};
     std::size_t at = 0;
     while (at < text.size())
@@ -361,6 +375,7 @@ SavedSession parseSession(std::string_view text)
                 continue;
             const auto i = static_cast<std::size_t>(n - 1);
             key.remove_prefix(dot + 1);
+            named[i] = true;
             if (key == "main")
                 stored[i] = parse(line.value, main[i]);
             else
@@ -371,10 +386,12 @@ SavedSession parseSession(std::string_view text)
     }
     if (out.format < 1)
         return {};
-    out.pads = pads.usablePads();
+    out.pads = pads.usablePads(out.whole);
     for (std::size_t i = 0; i < snaps.size(); ++i)
         if (stored[i])
-            out.snapshots.push_back({static_cast<int>(i), main[i], snaps[i].usablePads()});
+            out.snapshots.push_back({static_cast<int>(i), main[i], snaps[i].usablePads(out.whole)});
+        else if (named[i])
+            out.whole = false;
     return out;
 }
 

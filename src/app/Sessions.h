@@ -68,8 +68,11 @@ public:
     // held here. Their ids are 0.
     const LoadedSession* loaded() const noexcept { return state_ == State::Idle && loaded_ ? &*loaded_ : nullptr; }
     int loadedNumber() const noexcept { return number_; }
-    // Home has the loaded session on the pads: it is the current one
-    void tookLoaded() noexcept { current_ = number_; }
+    // False when a damaged session.txt left a take of it out
+    bool loadedAll() const noexcept { return whole_; }
+    // Home has the loaded session on the pads: it is the current one. One with a take left out is not, as a save over
+    // it would delete that take.
+    void tookLoaded() noexcept { current_ = whole_ ? number_ : 0; }
     // Lets go of the loaded session's references, once Home holds its own or gives up
     void dropLoaded(std::uint32_t sent);
 
@@ -93,7 +96,8 @@ private:
     void result(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory);
     bool hasNumber(int number) const noexcept;
     void saveNext(std::uint32_t sent);
-    void saveBeside(const std::string& names); // the files of the session saved over: the new ones take other names
+    // The files of the session saved over: the new ones take other names. False when they are not a session's.
+    bool saveBeside(const std::string& names);
     void loadNext();
     void loadedWhole(std::uint32_t sent);
     void stop(std::string note, std::uint32_t sent);
@@ -108,6 +112,7 @@ private:
     bool listFailed_ = false; // no save then: its number could be one already there
     State state_ = State::Idle;
     int number_ = 0, current_ = 0;
+    bool whole_ = true; // the loaded session has all its takes
     // A save over a session: its files are listed first, and its old takes deleted last
     enum class Over
     {

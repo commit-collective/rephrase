@@ -178,16 +178,21 @@ void Sessions::frame(std::uint32_t sent, const std::function<bool()>& freeMemory
         saveNext(sent);
 }
 
-void Sessions::saveBeside(const std::string& names)
+bool Sessions::saveBeside(const std::string& names)
 {
     std::vector<int> versions;
+    bool session = false;
     std::istringstream in(names);
     for (std::string name; std::getline(in, name);)
-        if (const int v = takeFileVersion(name); v > 0)
+        if (isSessionText(name))
+            session = true;
+        else if (const int v = takeFileVersion(name); v > 0)
         {
             oldFiles_.push_back(name);
             versions.push_back(v);
         }
+    if (! session)
+        return false;
     int version = 1;
     while (std::find(versions.begin(), versions.end(), version) != versions.end())
         ++version;
@@ -198,6 +203,7 @@ void Sessions::saveBeside(const std::string& names)
     for (auto& s : savedSnapshots_)
         for (auto& p : s.pads)
             p.file = versionedFileName(p.file, version);
+    return true;
 }
 
 // One file a turn: each take, then session.txt, which makes it a session. Saved over an old one, the old takes go
@@ -284,8 +290,13 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
             APP_LOG_WARN("sessions", "SAVE left old files in %s: %s", r.path.c_str(), r.error.c_str());
         else if (r.ok && over_ == Over::Listing)
         {
-            saveBeside(r.data);
-            over_ = Over::Writing;
+            if (saveBeside(r.data))
+                over_ = Over::Writing;
+            else
+            {
+                APP_LOG_WARN("sessions", "SAVE over %s: no %s there", r.path.c_str(), kSessionText);
+                stop(numbered("", number_, " NOT SAVED"), sent);
+            }
         }
         else if (! r.ok)
         {
@@ -318,6 +329,7 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
     if (takeFiles_.empty()) // session.txt
     {
         auto s = parseSession(r.data);
+        whole_ = s.whole;
         const auto add = [this](const SavedPad& p)
         {
             if (std::find(takeFiles_.begin(), takeFiles_.end(), p.file) == takeFiles_.end())

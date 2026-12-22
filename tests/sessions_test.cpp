@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <memory>
+#include <string>
 #include <vector>
 
 // The unit's FPU switch (base/os/posix/Fpu.cpp is ARM's): nothing to switch for a file thread on the host
@@ -247,6 +249,47 @@ void savedOver()
     std::filesystem::remove_all(kFolder);
 }
 
+// A save over a session keeps what it cannot account for: a take a damaged session.txt left out, and a folder whose
+// files could not be listed or that holds no session
+void neverLosesTakes()
+{
+    namespace fs = std::filesystem;
+    fs::remove_all(kFolder);
+    base::threads::ThreadMap map;
+    app::FileWriter w(map);
+    app::AudioPool pool;
+    app::Sessions s(kFolder, w, pool, kRate);
+    s.refresh();
+    settle(s, w);
+    app::Session pads{};
+    pads[0] = take(pool, 0.5f, 1000);
+    pads[1] = take(pool, 0.25f, 400);
+    CHECK(s.save(pads));
+    settle(s, w);
+    CHECK(s.current() == 1);
+
+    const std::string text = kFolder + "/0001/session.txt", aside = kFolder + "/aside.txt";
+    fs::rename(text, aside);
+    CHECK(s.save(pads, {}, 1));
+    settle(s, w);
+    CHECK(! s.busy() && s.takeNote() == "SESSION 0001 NOT SAVED");
+    CHECK(fs::exists(kFolder + "/0001/take01.wav") && ! fs::exists(text));
+
+    std::ifstream in(aside);
+    std::ofstream out(text);
+    for (std::string line; std::getline(in, line);)
+        if (line.rfind("pad.2.beats", 0) != 0)
+            out << line << "\n";
+    out.close();
+    CHECK(s.load(1));
+    settle(s, w);
+    CHECK(s.loaded() != nullptr && ! s.loadedAll() && ! s.loaded()->pads[0].empty() && s.loaded()->pads[1].empty());
+    s.tookLoaded();
+    s.dropLoaded(0);
+    CHECK(s.current() == 0);
+    fs::remove_all(kFolder);
+}
+
 // A session that is not there, or from a later format, is not loaded and says why
 void refused()
 {
@@ -295,6 +338,7 @@ int main()
     roundTrip();
     snapshots();
     savedOver();
+    neverLosesTakes();
     refused();
     if (failures == 0)
         std::printf("sessions_test: ok\n");

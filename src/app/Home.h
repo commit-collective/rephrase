@@ -166,6 +166,12 @@ public:
     }
     // Whether a layout, the mode or the input monitor changed since the last call, for the settings to remember them.
     bool takeKeptChange() { return std::exchange(keptChanged_, false); }
+    // The same as the app is about to leave: a change of MAIN's effects that waits for the knob to rest counts too
+    bool takeLastKeptChange()
+    {
+        const bool waiting = std::exchange(mainFxMs_, -1.0) >= 0;
+        return takeKeptChange() || waiting;
+    }
     const ModeLayouts& layouts() const noexcept { return layouts_; }
     const MainFx& mainFx() const noexcept { return mainFx_; }
     void setStatus(std::string status) { view_.status = std::move(status); }

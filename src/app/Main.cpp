@@ -386,6 +386,12 @@ int run(hal::PlatformSettings settings)
     home.setStatus(upper(gui.rendererName()));
     crashContext = "running";
 
+    const auto keep = [&] // the mode, its layouts, the input monitor and MAIN's effects
+    {
+        if (! layoutFile.empty())
+            files.replace(layoutFile, app::keptText(home.layouts(), home.view().inputMonitor, home.view().sampling) +
+                                          home.mainFx().kept());
+    };
     StandbyHandoff standby(base::os::environment(StandbyHandoff::kVariable).value_or(""));
     StripInput stripInput;
     gui::FocusState focus;
@@ -494,9 +500,8 @@ int run(hal::PlatformSettings settings)
                 home.setTimelineSpan(std::atoi(settingsPage.value("timeline_back").c_str()),
                                      std::atoi(settingsPage.value("timeline_ahead").c_str()));
         }
-        if (home.takeKeptChange() && ! layoutFile.empty())
-            files.replace(layoutFile, app::keptText(home.layouts(), home.view().inputMonitor, home.view().sampling) +
-                                          home.mainFx().kept());
+        if (home.takeKeptChange())
+            keep();
         if (midi)
         {
             if (now - lastMidiScan >= 1000.0) // MIDI hot-plug
@@ -519,6 +524,8 @@ int run(hal::PlatformSettings settings)
             {
                 if (home.sessions().saving())
                     return base::Result<void>::failure("Wait, the session is saving", "a session save runs");
+                if (home.takeLastKeptChange())
+                    keep();
                 if (const auto failed = settingsPage.flush(); ! failed.empty())
                     return base::Result<void>::failure("Settings not saved", failed);
                 platform.storage()
@@ -700,6 +707,8 @@ int run(hal::PlatformSettings settings)
         strip->stop();
     if (auto* panel = platform.panel())
         panel->stop();
+    if (home.takeLastKeptChange())
+        keep();
     if (const auto failed = settingsPage.flush(); ! failed.empty())
         APP_LOG_WARN("app", "STOP with a file not written: %s", failed.c_str());
     gui.close(); // the renderer before its surface

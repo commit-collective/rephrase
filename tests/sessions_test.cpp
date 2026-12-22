@@ -184,6 +184,23 @@ void refused()
     CHECK(s.load(8));
     settle(s, w);
     CHECK(s.loaded() == nullptr && s.takeNote() == "SESSION 0008 IS FROM A NEWER REPHRASE");
+    // A beat its audio does not have: counted from the audio again
+    std::filesystem::remove_all(kFolder);
+    app::Session pads{};
+    pads[0] = take(pool, 0.5f, 1000);
+    s.refresh();
+    settle(s, w);
+    CHECK(s.save(pads));
+    settle(s, w);
+    if (std::FILE* f = std::fopen((kFolder + "/0001/session.txt").c_str(), "ab"))
+    {
+        std::fputs("pad.1.frames_per_beat=0.000001\n", f);
+        std::fclose(f);
+    }
+    CHECK(s.load(1));
+    settle(s, w);
+    CHECK(s.loaded() != nullptr && s.loaded()->pads[0].cutFramesPerBeat == 250);
+    s.dropLoaded(0);
     app::Sessions none({}, w, pool, kRate);
     CHECK(! none.save({}) && none.takeNote() == "NO STICK TO SAVE TO");
     std::filesystem::remove_all(kFolder);

@@ -25,6 +25,10 @@ Takes can follow the tempo without changing pitch, and Rephrase keeps time on it
 - SYNC switches between following the tempo master and the own clock.
 - The tempo fader, RANGE and RESET set the own clock's tempo. SHIFT + NUDGE, held, moves its beat back or ahead.
 
+### Fixes
+
+- A damaged setting in a session no longer leaves its take out.
+
 ## v0.4.0
 
 Snapshots keep up to 16 states of the pads, takes included, and switch between them on the bar, like scenes.

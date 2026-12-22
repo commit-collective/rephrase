@@ -68,8 +68,8 @@ std::string sessionFolderName(int number);
 int sessionNumber(std::string_view folder);
 
 std::string sessionText(const std::vector<SavedPad>& pads, const std::vector<SavedSnapshot>& snapshots = {});
-// The pads and snapshots of a session.txt. A line it does not know is skipped, a pad without a file or with values out
-// of range is left out.
+// The pads and snapshots of a session.txt. A line it does not know is skipped, a setting out of its range is at its
+// default, and a pad without its file, its beats or their tempo is left out.
 SavedSession parseSession(std::string_view text);
 
 // A WAV file of `frames` stereo frames, interleaved

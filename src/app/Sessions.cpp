@@ -298,8 +298,16 @@ void Sessions::loadedWhole(std::uint32_t sent)
             const auto at = std::find(takeFiles_.begin(), takeFiles_.end(), pad.file) - takeFiles_.begin();
             const auto h = takesRead_.at(static_cast<std::size_t>(at));
             pool_.retain(h);
+            const std::uint32_t length = pool_.length(h);
+            double framesPerBeat = pad.cutFramesPerBeat;
+            if (! engine::timingFits(length, pad.cutBeats, framesPerBeat)) // damaged: its audio says
+            {
+                framesPerBeat = static_cast<double>(length) / pad.cutBeats;
+                APP_LOG_WARN("sessions", "LOAD pad %d: its tempo is not its audio's, now %.1f frames a beat",
+                             pad.pad + 1, framesPerBeat);
+            }
             to.at(static_cast<std::size_t>(pad.pad)) = {
-                h, 0, pad.cutBeats, pad.cutFramesPerBeat, pad.controls, pad.countBeats, pad.name, pad.source};
+                h, 0, pad.cutBeats, framesPerBeat, pad.controls, pad.countBeats, pad.name, pad.source};
         }
     };
     loaded_.emplace();

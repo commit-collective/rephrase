@@ -54,18 +54,25 @@ void text()
     CHECK(back.format == app::kSessionFormat);
     CHECK(back.pads == pads);
 
-    // A pad out of range or without its file is left out, an unknown line is skipped
+    // A pad without its file, beats or tempo is left out, an unknown line is skipped
     auto t = app::sessionText({pad(1), pad(2), pad(3)});
-    t += "pad.3.pitch=99999\npad.4.file=\npad.9.level=0\nlater=1\npad.17.file=x.wav\n";
+    t += "pad.3.frames_per_beat=0\npad.4.file=\npad.9.level=0\nlater=1\npad.17.file=x.wav\n";
     const auto some = app::parseSession(t);
     CHECK(some.pads.size() == 1 && some.pads[0] == pad(1));
     CHECK(app::parseSession("pad.1.file=take01.wav\npad.1.beats=4\n").format == 0); // no format line
-    // A session saved before WARP: its takes on REPITCH. A slice's length no take has: the pad is left out
+    // A session saved before WARP: its takes on REPITCH
     const auto old = app::parseSession("format=1\npad.1.file=take01.wav\npad.1.beats=4\n"
                                        "pad.1.frames_per_beat=22050\n");
     CHECK(old.pads.size() == 1 && old.pads[0].controls.warp == engine::TakeWarp{});
-    CHECK(app::parseSession(app::sessionText({pad(1)}) + "pad.2.marker=3\n").pads.empty());
-    CHECK(app::parseSession(app::sessionText({pad(1)}) + "pad.2.warp=2\n").pads.empty());
+    // A damaged setting is at its default, and the take and its other settings stay
+    auto kept = pad(1);
+    kept.controls = {};
+    kept.controls.level10 = -35;
+    const auto damaged = app::parseSession("format=1\npad.2.file=take02.wav\npad.2.beats=4\n"
+                                           "pad.2.frames_per_beat=22050\npad.2.level=-35\npad.2.marker=3\n"
+                                           "pad.2.warp=2\npad.2.slice_gap=x\npad.2.pitch=-2147483648\n"
+                                           "pad.2.count_beats=-1\npad.2.deck=?\n");
+    CHECK(damaged.pads.size() == 1 && damaged.pads[0].controls == kept.controls && damaged.pads[0].countBeats == 0);
     auto escape = pad(0);
     escape.file = "../x.wav";
     CHECK(app::parseSession(app::sessionText({escape})).pads.empty());

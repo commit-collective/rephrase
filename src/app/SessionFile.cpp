@@ -92,8 +92,8 @@ void put(std::string& out, std::string_view prefix, int pad, const char* field, 
     out += '\n';
 }
 
-// A field of a pad, from its key's part after "pad.<n>."
-bool setField(SavedPad& p, std::string_view field, std::string_view value)
+// A field of a pad, from its key's part after "pad.<n>.". One that does not read keeps its default.
+void setField(SavedPad& p, std::string_view field, std::string_view value)
 {
     auto& c = p.controls;
     if (field == "file")
@@ -103,51 +103,65 @@ bool setField(SavedPad& p, std::string_view field, std::string_view value)
     else if (field == "title")
         p.source.title = decode(value);
     else if (field == "tempo")
-        return parse(value, p.source.tempo);
+        (void)parse(value, p.source.tempo);
     else if (field == "deck")
-        return parse(value, p.source.deck);
+        (void)parse(value, p.source.deck);
     else if (field == "drive")
-        return parse(value, p.source.drive);
+        (void)parse(value, p.source.drive);
     else if (field == "track")
-        return parse(value, p.source.id);
+        (void)parse(value, p.source.id);
     else if (field == "beats")
-        return parse(value, p.cutBeats);
+        (void)parse(value, p.cutBeats);
     else if (field == "frames_per_beat")
-        return parse(value, p.cutFramesPerBeat);
+        (void)parse(value, p.cutFramesPerBeat);
     else if (field == "count_beats")
-        return parse(value, p.countBeats);
+        (void)parse(value, p.countBeats);
     else if (field == "level")
-        return parse(value, c.level10);
+        (void)parse(value, c.level10);
     else if (field == "pitch")
-        return parse(value, c.cents);
+        (void)parse(value, c.cents);
     else if (field == "filter")
-        return parse(value, c.filter);
+        (void)parse(value, c.filter);
     else if (field == "start")
-        return parse(value, c.start16);
+        (void)parse(value, c.start16);
     else if (field == "length")
-        return parse(value, c.lengthQuarters);
+        (void)parse(value, c.lengthQuarters);
     else if (field == "position")
-        return parse(value, c.position);
+        (void)parse(value, c.position);
     else if (field == "warp")
-        return parseChoice(value, engine::Warp::Slice, c.warp.mode);
+        (void)parseChoice(value, engine::Warp::Slice, c.warp.mode);
     else if (field == "marker")
-        return parse(value, c.warp.markerQuarters);
+        (void)parse(value, c.warp.markerQuarters);
     else if (field == "slice_gap")
-        return parseChoice(value, engine::SliceGap::PingPong, c.warp.gap);
-    return true;
+        (void)parseChoice(value, engine::SliceGap::PingPong, c.warp.gap);
 }
 
-// What a pad must hold for the engine to take it back
+// What a pad must hold to be a take: its file, and the beats in it
 bool usable(const SavedPad& p)
 {
-    const auto& c = p.controls;
     return ! p.file.empty() && p.file.find_first_of("/\\") == std::string::npos && p.cutBeats > 0 &&
-           p.cutBeats <= engine::kLongestTake && std::isfinite(p.cutFramesPerBeat) && p.cutFramesPerBeat > 0 &&
-           p.countBeats >= 0 && p.countBeats <= 4 * engine::kLongestTake &&
-           c.level10 >= engine::TakeControls::kLevelOff && c.level10 <= engine::kLevelMax10 &&
-           std::abs(c.cents) <= engine::kCentsMax && std::abs(c.filter) <= engine::kFilterSteps &&
-           std::abs(c.position) <= engine::kPositionMax && c.start16 >= 0 && c.lengthQuarters >= 0 &&
-           engine::isMarker(c.warp.markerQuarters);
+           p.cutBeats <= engine::kLongestTake && std::isfinite(p.cutFramesPerBeat) && p.cutFramesPerBeat > 0;
+}
+
+// A setting out of its range is damaged: it goes to its default, and the take stays with the others
+void repair(SavedPad& p)
+{
+    const engine::TakeControls rest;
+    auto& c = p.controls;
+    const auto within = [](int& v, int low, int high, int otherwise)
+    {
+        if (v < low || v > high)
+            v = otherwise;
+    };
+    within(p.countBeats, 0, 4 * engine::kLongestTake, 0);
+    within(c.level10, engine::TakeControls::kLevelOff, engine::kLevelMax10, rest.level10);
+    within(c.cents, -engine::kCentsMax, engine::kCentsMax, rest.cents);
+    within(c.filter, -engine::kFilterSteps, engine::kFilterSteps, rest.filter);
+    within(c.position, -engine::kPositionMax, engine::kPositionMax, rest.position);
+    within(c.start16, 0, 16 * 4 * engine::kLongestTake, rest.start16);
+    within(c.lengthQuarters, 0, 4 * 4 * engine::kLongestTake, rest.lengthQuarters);
+    if (! engine::isMarker(c.warp.markerQuarters))
+        c.warp.markerQuarters = rest.warp.markerQuarters;
 }
 
 void put16(std::string& out, std::uint16_t v)
@@ -200,7 +214,7 @@ void putPad(std::string& out, std::string_view prefix, const SavedPad& p)
 struct PadsRead
 {
     std::array<SavedPad, engine::kTakes> pads{};
-    std::array<bool, engine::kTakes> seen{}, bad{};
+    std::array<bool, engine::kTakes> seen{};
 
     // A line whose key, after its prefix, is pad.<n>.<field>. False when it is not a pad's.
     bool line(std::string_view key, std::string_view value)
@@ -215,16 +229,18 @@ struct PadsRead
         const auto i = static_cast<std::size_t>(n - 1);
         seen[i] = true;
         pads[i].pad = n - 1;
-        if (! setField(pads[i], key.substr(dot + 1), value))
-            bad[i] = true;
+        setField(pads[i], key.substr(dot + 1), value);
         return true;
     }
     std::vector<SavedPad> usablePads() const
     {
         std::vector<SavedPad> out;
         for (std::size_t i = 0; i < pads.size(); ++i)
-            if (seen[i] && ! bad[i] && usable(pads[i]))
+            if (seen[i] && usable(pads[i]))
+            {
                 out.push_back(pads[i]);
+                repair(out.back());
+            }
         return out;
     }
 };

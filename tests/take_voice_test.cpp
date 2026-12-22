@@ -701,6 +701,54 @@ void sliceResumes()
 }
 
 // SLICE with PITCH: a slice's hit is on its marker, whatever the shift
+// A groove: every slice plays what its rules say, whole and on its marker, at the take's own speed and the master's
+void grooves()
+{
+    constexpr int kEach = 5000, kSlices = 16, kFrames = kEach * kSlices;
+    std::vector<float> audio(kFrames * 2);
+    for (int i = 0; i < kFrames; ++i) // a ramp over the take: what plays says where it was read
+        audio[static_cast<std::size_t>(2 * i)] = audio[static_cast<std::size_t>(2 * i + 1)] =
+            static_cast<float>(i) / kFrames;
+    const engine::TakeLoop round{{audio.data(), kFrames}, 0, static_cast<float>(kFrames)};
+    for (const double rate : {1.0, 0.8, 1.25})
+        for (const bool own : {false, true})
+            for (int row = 0; row < engine::kGrooveRows; ++row)
+            {
+                const engine::Groove g = engine::toggled({}, row, 4);
+                engine::SlicePlace place;
+                engine::GrainPitch pitch;
+                const engine::TakeReader reader{round,  kFrames,          0, rate, kEach, engine::SliceGap::Silence,
+                                                &place, own ? 1.0 : rate, 4, g};
+                const double speed = own ? 1.0 : rate;
+                double p = 0;
+                reader.rebase(pitch, p);
+                int wrong = 0;
+                for (int i = 0; i < static_cast<int>(kFrames / rate) - 200; ++i)
+                {
+                    float l = 0, r = 0;
+                    reader.readPlain(pitch, p, l, r);
+                    const int slice = static_cast<int>(p / kEach);
+                    const engine::SliceStep s = engine::sliceStep(g, slice, kSlices, 4);
+                    const double part = static_cast<double>(kEach) / s.parts;
+                    const double into = std::fmod(p - slice * static_cast<double>(kEach), part) / rate; // in frames
+                    const double lasts = std::min(part / rate, part / speed);
+                    // Away from the crossfades: the frame of the take that plays, or silence
+                    if (into > 4 && into < lasts - engine::kSliceFade - 4)
+                    {
+                        const double top = s.from * static_cast<double>(kEach);
+                        const double at =
+                            s.back ? top + std::min(part, part / rate * speed) - into * speed : top + into * speed;
+                        const double want = s.silent ? 0 : at / kFrames;
+                        wrong += std::fabs(static_cast<double>(l) - want) > 3.0 / kFrames ? 1 : 0;
+                    }
+                    reader.step(pitch, p);
+                }
+                if (wrong != 0)
+                    std::printf("groove row %d, rate %.2f, own %d: %d frames wrong\n", row, rate, own ? 1 : 0, wrong);
+                CHECK(wrong == 0);
+            }
+}
+
 void sliceHitWithPitch()
 {
     constexpr std::uint32_t n = 40000;
@@ -764,6 +812,7 @@ int main()
     aroundAnyRound();
     sliceResumes();
     sliceHitWithPitch();
+    grooves();
     bandLimitBackward();
     rescale();
     pitch();

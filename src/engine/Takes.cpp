@@ -372,6 +372,7 @@ void TakeBank::begin(Take& t, int slot, const Beat& start, std::int64_t startFra
     t.controls = t.given = freshControls(settings_.warp);
     t.givenBeats = beats;
     t.slice = t.oldSlice = sliceOf(t);
+    t.ownSpeed = t.oldOwnSpeed = t.controls.warp.mode == Warp::Slice;
     t.sliced = t.oldSliced = {};
     t.loop = t.oldLoop = beats * grid_.framesPerBeat;
     t.startAt = t.oldStartAt = 0;
@@ -572,6 +573,7 @@ bool TakeBank::restore(int slot, const Restored& r) noexcept
     t.loop = t.oldLoop = roundOf(t);
     t.startAt = t.oldStartAt = startOf(t);
     t.slice = t.oldSlice = sliceOf(t);
+    t.ownSpeed = t.oldOwnSpeed = t.controls.warp.mode == Warp::Slice;
     t.position = t.oldPosition = t.controls.position;
     t.level = levelGain(t.controls.level10);
     t.rebase = true;
@@ -658,8 +660,10 @@ double TakeBank::roundOf(const Take& t) noexcept
 
 double TakeBank::sliceOf(const Take& t) noexcept
 {
+    // On REPITCH a groove needs the slices too, and its last one ends on its marker once it is taken off
     const auto& warp = t.controls.warp;
-    return warp.mode == Warp::Slice ? warp.markerQuarters * t.framesPerBeat / 4 : 0;
+    const bool grooves = t.controls.groove.on() || (t.slice > 0 && t.sliced.changed);
+    return warp.mode == Warp::Slice || grooves ? warp.markerQuarters * t.framesPerBeat / 4 : 0;
 }
 
 std::uint32_t TakeBank::startOf(const Take& t) noexcept
@@ -677,6 +681,7 @@ void TakeBank::beginJump(Take& t) noexcept
         t.oldPosition = t.position;
         t.oldSlice = t.slice;
         t.oldSliced = t.sliced;
+        t.oldOwnSpeed = t.ownSpeed;
         t.oldRate = t.rate;
         t.oldPitch = t.pitch;
         t.oldFilter = t.filter;
@@ -707,6 +712,9 @@ void TakeBank::fitControls(Take& t, const TakeControls& c) noexcept
     t.controls.lengthQuarters = std::clamp(c.lengthQuarters, 0, t.beats * 4);
     if (! isMarker(c.warp.markerQuarters))
         t.controls.warp.markerQuarters = TakeWarp{}.markerQuarters;
+    for (auto& pick : t.controls.groove.pick)
+        if (pick > kGroovePicks)
+            pick = 0;
 }
 
 void TakeBank::chooseTempo(Take& t) const noexcept
@@ -785,13 +793,18 @@ void TakeBank::followControls(Take& t) noexcept
     const std::uint32_t startAt = startOf(t);
     const double position = t.controls.position; // POSITION: the audio moves, the loop stays
     const double slice = sliceOf(t);
-    if ((loop != t.loop || startAt != t.startAt || position != t.position || slice != t.slice) && t.jumpLeft == 0)
+    const bool ownSpeed = t.controls.warp.mode == Warp::Slice;
+    if ((loop != t.loop || startAt != t.startAt || position != t.position || slice != t.slice ||
+         ownSpeed != t.ownSpeed) &&
+        t.jumpLeft == 0)
     {
         beginJump(t);
         t.loop = loop;
         t.startAt = startAt;
         t.position = position;
+        t.sliced.waits = t.slice <= 0 && slice > 0 && ! ownSpeed; // a groove put on waits for a marker
         t.slice = slice;
+        t.ownSpeed = ownSpeed;
     }
 }
 
@@ -804,7 +817,10 @@ TakeReader TakeBank::readerOf(Take& t, double speed) noexcept
             speed,
             t.slice,
             t.controls.warp.gap,
-            &t.sliced};
+            &t.sliced,
+            t.ownSpeed ? 1 : speed,
+            4 / t.controls.warp.markerQuarters,
+            t.controls.groove};
 }
 
 TakeReader TakeBank::oldReaderOf(Take& t) noexcept
@@ -816,7 +832,10 @@ TakeReader TakeBank::oldReaderOf(Take& t) noexcept
             t.oldRate,
             t.oldSlice,
             t.controls.warp.gap,
-            &t.oldSliced};
+            &t.oldSliced,
+            t.oldOwnSpeed ? 1 : t.oldRate,
+            4 / t.controls.warp.markerQuarters,
+            t.controls.groove};
 }
 
 void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
@@ -950,6 +969,9 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             t.pull = 0; // and no correction from before: the rest of the period at its rate
             step = t.rate;
             now.rate = step;
+            if (! t.ownSpeed)
+                now.own = step;
+            t.sliced.waits = false; // a groove plays from the launch's top
             p = wrapAround(c, t.loop);
             launch = false;
             scheduler_.cancelLaunch(slot);

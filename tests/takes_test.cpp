@@ -394,6 +394,33 @@ void slicesFollowTheTempo()
     }
 }
 
+// A groove on and off a playing take, on REPITCH and on SLICE: its top stays on the master's bars, as the first slice
+// always plays, and with it off the take plays as before
+void groovesKeepTheBars()
+{
+    for (const auto mode : {engine::Warp::Repitch, engine::Warp::Slice})
+    {
+        Bench b;
+        b.runUntil(10000 + 5 * 22050 + 300);
+        CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+        b.runUntil(10000 + 13 * 22050);
+        b.masterFpb = Bench::kFpb * 120.0 / 100.0;
+        b.deckZero = 10000 + 16 * 22050;
+        b.runUntil(static_cast<std::uint64_t>(b.deckZero + 8 * b.masterFpb));
+        (void)b.events();
+        engine::TakeControls k;
+        k.warp.mode = mode;
+        for (const int pick : {1, 4, 0})
+        {
+            k.groove.pick.fill(static_cast<std::uint8_t>(pick));
+            CHECK(b.bank.setControls(0, k));
+            const int bar = static_cast<int>((static_cast<double>(b.at) - b.deckZero) / (4 * b.masterFpb)) + 2;
+            b.runUntil(static_cast<std::uint64_t>(b.deckZero + (bar + 10) * 4 * b.masterFpb));
+            CHECK(clicksOnBars(b, bar, bar + 9) == 9 && realigned(b) == 0);
+        }
+    }
+}
+
 // LENGTH at a quarter beat on a take at 120 under a master at 100: the short rounds are a quarter of the master's beat
 // each, not a rounded number of frames, so they stay on its bars too.
 void shortRoundsFollowTheTempo()
@@ -1792,6 +1819,7 @@ int main()
     knobs();
     followsTheTempo();
     slicesFollowTheTempo();
+    groovesKeepTheBars();
     shortRoundsFollowTheTempo();
     halfDouble();
     cancel();

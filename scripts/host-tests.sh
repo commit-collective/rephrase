@@ -16,6 +16,7 @@ ${CXX:-c++} $flags -DAPP_RT_CHECKS=1 tests/engine_test.cpp src/engine/Engine.cpp
     src/base/os/posix/Time.cpp -o "$out/engine_test"
 ${CXX:-c++} $flags tests/memory_test.cpp src/engine/Engine.cpp src/engine/BeatGrid.cpp src/engine/Scheduler.cpp \
     src/engine/Takes.cpp src/engine/Effects.cpp src/base/os/posix/Memory.cpp src/base/os/posix/Time.cpp -o "$out/memory_test"
+${CXX:-c++} $flags tests/groove_test.cpp -o "$out/groove_test"
 ${CXX:-c++} $flags tests/scheduler_test.cpp src/engine/BeatGrid.cpp src/engine/Scheduler.cpp -o "$out/scheduler_test"
 ${CXX:-c++} $flags tests/system_meter_test.cpp src/app/SystemMeter.cpp src/base/os/linux/File.cpp \
     src/base/os/posix/Process.cpp src/base/os/posix/Time.cpp -o "$out/system_meter_test"
@@ -55,6 +56,7 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/takes_test"
 "$out/engine_test"
 "$out/memory_test"
+"$out/groove_test"
 "$out/scheduler_test"
 "$out/system_meter_test"
 "$out/net_test"

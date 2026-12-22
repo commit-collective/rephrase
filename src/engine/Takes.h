@@ -322,7 +322,8 @@ private:
         double position = 0, oldPosition = 0; // POSITION in frames, as it plays and during a jump
         double slice = 0, oldSlice = 0;       // SLICE's frames between markers, 0 for REPITCH, and during a jump
         SlicePlace sliced, oldSliced;
-        float level = 1; // LEVEL's gain now
+        bool ownSpeed = false, oldOwnSpeed = false; // its slices at the take's own speed, as on SLICE
+        float level = 1;                            // LEVEL's gain now
         double rate = 1,
                oldRate = 1;         // tempo follow: its frames a frame of the master's, the master's tempo over its own
         double pull = 0;            // its frames it still has to come back by, a little each period, inaudibly
@@ -344,9 +345,9 @@ private:
     void begin(Take& t, int slot, const Beat& start, std::int64_t startFrame, int beats) noexcept;
     void startTake(Take& t, int slot, const Beat& b, const CaptureRing& ring) noexcept;
     void copy(Take& t, int slot, const CaptureRing& ring) noexcept;
-    void startPlaying(Take& t, int slot) noexcept;        // whole, `clock` set: plays on at the master's tempo and bars
-    static double roundOf(const Take& t) noexcept;        // a round's frames as it plays, LENGTH's
-    static double sliceOf(const Take& t) noexcept;        // a slice's frames as it plays, MARKER's, 0 on REPITCH
+    void startPlaying(Take& t, int slot) noexcept; // whole, `clock` set: plays on at the master's tempo and bars
+    static double roundOf(const Take& t) noexcept; // a round's frames as it plays, LENGTH's
+    static double sliceOf(const Take& t) noexcept; // a slice's frames as it plays, MARKER's, 0 on a plain REPITCH
     static std::uint32_t startOf(const Take& t) noexcept; // where a round starts in its frames, START's
     void render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
                 float* phonesR) noexcept;

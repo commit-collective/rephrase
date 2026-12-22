@@ -2,7 +2,7 @@
 
 Newest first. A release is a tagged commit.
 
-## v0.5.0
+## Not yet released
 
 Takes have their own effects, and MAIN has one more on the panel's FX controls.
 
@@ -15,13 +15,13 @@ Takes have their own effects, and MAIN has one more on the panel's FX controls.
 - Echo times, repeats, the ducker, the flanger and the phaser follow the tempo.
 - Sessions and snapshots keep the takes' effects, and NUDGE − undoes a change to them.
 
+### Takes
+
+- SLICE's waveform shows what the slices and the gaps between them play.
+
 ### Sessions
 
 - SAVE OVER on the PROJECT page replaces the session you last saved or loaded, and asks first.
-
-### Fixes
-
-- NUDGE − and + and storing a snapshot no longer ask to wait for the last edit when pressed right on a deck's beat.
 
 ## v0.5.0
 
@@ -36,7 +36,7 @@ Takes can follow the tempo without changing pitch, and Rephrase keeps time on it
 - WARP sets how each take follows the tempo. REPITCH plays it like a record, and SLICE cuts it into slices that start
   on the beat and keep their pitch.
 - SLICE opens a page for the selected take, with its slices, WARP, MARKER for their length and SLICE GAP for what
-  fills them at a slower tempo. Its waveform shows the result.
+  fills them at a slower tempo.
 - The settings hold the WARP, MARKER and SLICE GAP that new takes start with.
 - MAIN and takes can be recorded with no deck playing.
 

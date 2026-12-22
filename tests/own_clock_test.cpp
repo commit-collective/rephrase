@@ -80,6 +80,24 @@ void fader()
     CHECK(c.range() == 10);
 }
 
+// RANGE skips one the tempo is outside of: the fader could never reach it
+void rangeKeepsTheTempo()
+{
+    OwnClock c;
+    c.follow({0, 1, 1, 120});
+    c.run(100);
+    CHECK(c.nextRange() && c.nextRange() && c.range() == 50);
+    c.fader(500, 110);
+    CHECK(c.fader(768, 120) && c.tempo() > 145);
+    CHECK(! c.nextRange() && c.range() == 50);
+    CHECK(c.fader(800, 130)); // and it still holds
+    c.fader(624, 140);
+    CHECK(c.tempo() > 131 && c.nextRange() && c.range() == 16); // about 10.3 % up
+    CHECK(c.fader(1023, 150));                                  // it passed the tempo
+    c.reset(170);
+    CHECK(c.nextRange() && c.range() == 50);
+}
+
 void nudge()
 {
     OwnClock c, still;
@@ -120,6 +138,7 @@ int main()
     alone();
     goesOn();
     fader();
+    rangeKeepsTheTempo();
     nudge();
     session();
     if (failures == 0)

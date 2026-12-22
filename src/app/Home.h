@@ -236,6 +236,7 @@ private:
     bool inputSent() const noexcept; // INPUT's source and its deck's beats are both on their way to the engine
     bool recording() const noexcept; // a take is armed or recording, a new one of a pad included
     bool recordedFrom(int slot) const noexcept; // the take INPUT is on while another pad records from it
+    void followLink(double nowMs); // the decks' beats, the clock that leads and what the engine gets of them, as one
     void readLink(double nowMs);
     void leadClock(double nowMs); // the beats the takes play on: the master's, or Rephrase's own
     void pad(int slot, double nowMs);

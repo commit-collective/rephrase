@@ -244,7 +244,7 @@ These controls work the own clock. They leave the takes alone while a master lea
 | Control | What it does |
 |---|---|
 | TEMPO | Changes the tempo, up to 10% each way at first. It takes hold once it passes the current tempo, so nothing jumps. |
-| RANGE | Sets how far TEMPO reaches: 6%, 10%, 16% or 50% each way. Starts at 10%. |
+| RANGE | Sets how far TEMPO reaches: 6%, 10%, 16% or 50% each way. Starts at 10%. It skips a range the current tempo is outside of. |
 | RESET | Goes back to the tempo the clock took over at. Lit while it is there. |
 | SHIFT + NUDGE − or + | Hold to let the beat fall back or run ahead by 3%, as you would nudge a platter. The tempo stays the same. |
 

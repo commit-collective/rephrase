@@ -190,8 +190,9 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         break;
     case H::Shift:
         shift_ = c.value != 0;
-        if (! shift_) // a step tapped with SHIFT stores, whichever key goes up first
+        if (! shift_) // whichever key goes up first, a step tapped with SHIFT stores and a NUDGE held with it ends
         {
+            ownClock_.nudge(0, nowMs);
             holds_.cancel();
             for (int i = 0; i < kSnapshots; ++i)
                 stepUp(i, nowMs);
@@ -280,8 +281,8 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         }
         break;
     case H::TempoRange:
-        ownClock_.nextRange();
-        notify("TEMPO RANGE " + std::to_string(ownClock_.range()) + "%");
+        notify(ownClock_.nextRange() ? "TEMPO RANGE " + std::to_string(ownClock_.range()) + "%"
+                                     : "TEMPO TOO FAR FOR A SMALLER RANGE");
         break;
     case H::TempoReset:
         ownClock_.reset(nowMs);
@@ -728,8 +729,14 @@ void Home::setInput(int number)
     if (number >= 1 && number <= 4)
         fire({"input.select", number});
     sendSource();
-    readLink(lastFrameMs_);
-    sendGrid(lastFrameMs_); // before any take on the new deck
+    followLink(lastFrameMs_); // before any take on the new deck
+}
+
+void Home::followLink(double nowMs)
+{
+    readLink(nowMs);
+    leadClock(nowMs);
+    sendGrid(nowMs);
 }
 
 void Home::readLink(double nowMs)
@@ -1833,9 +1840,7 @@ void Home::lamps(surface::LampFrame& f) const
 void Home::frame(double nowMs)
 {
     snap_ = engine_.takes();
-    readLink(nowMs);
-    leadClock(nowMs);
-    sendGrid(nowMs);
+    followLink(nowMs);
     for (engine::TakeEvent e; engine_.popTakeEvent(e);)
         event(e);
     readTakes(nowMs);

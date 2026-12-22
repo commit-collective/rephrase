@@ -85,11 +85,18 @@ public:
         return held_ || before < 0;
     }
     int range() const noexcept { return kRanges[range_]; }
-    // The next RANGE. The tempo stays where it is until the fader passes it again.
-    void nextRange() noexcept
+    // The next RANGE that holds the tempo, or the fader could never pass it. The tempo stays where it is until the
+    // fader passes it again. False when no other one does.
+    bool nextRange() noexcept
     {
-        range_ = (range_ + 1) % kRanges.size();
+        const std::size_t before = range_;
+        do
+            range_ = (range_ + 1) % kRanges.size();
+        while (range_ != before && std::fabs(tempo_ - base_) > base_ * range() / 100.0 + kNear);
+        if (range_ == before)
+            return false;
         held_ = false;
+        return true;
     }
     // Back to the tempo it took over at
     void reset(double nowMs) noexcept

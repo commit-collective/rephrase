@@ -61,7 +61,7 @@ struct TakeControls
     int position = 0;       // POSITION: its audio moved inside its loop, in frames, later when positive
     TakeWarp warp;
     Groove groove{}; // its slices rearranged, on SLICE and on REPITCH
-    FxSlots fx{};  // its effects, one after the other
+    FxSlots fx{};    // its effects, one after the other
     bool operator==(const TakeControls&) const = default;
 };
 // A new take's controls: every knob at rest, its warp as the settings say

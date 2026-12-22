@@ -41,13 +41,23 @@ inline Groove toggled(Groove g, int row, int pick) noexcept
     p = static_cast<std::uint8_t>(p == pick ? 0 : pick);
     return g;
 }
-// EVOLVE: the next version of each row that is on. The others stay as they are.
-inline Groove evolved(Groove g) noexcept
+// EVOLVE: another version of each row that is on, `steps` on from its own or back. The others stay as they are.
+inline constexpr int kGrooveVersions = 1000;
+inline Groove evolved(Groove g, int steps = 1) noexcept
 {
     for (std::size_t r = 0; r < g.pick.size(); ++r)
         if (g.pick[r] != 0)
-            ++g.version[r];
+            g.version[r] = static_cast<std::uint16_t>(std::clamp(g.version[r] + steps, 0, kGrooveVersions - 1));
     return g;
+}
+// The version shown: the furthest of the rows that are on
+inline int versionOf(const Groove& g) noexcept
+{
+    int v = 0;
+    for (std::size_t r = 0; r < g.pick.size(); ++r)
+        if (g.pick[r] != 0)
+            v = std::max<int>(v, g.version[r]);
+    return v;
 }
 
 // What plays in a slice's place
@@ -88,28 +98,64 @@ inline std::uint32_t draw(const Groove& g, int row, int slice, std::uint32_t wha
                               (static_cast<std::uint32_t>(g.pick[r]) << 20) ^ (what << 28);
     return mix(mix(key + 0x9e3779b9u) + static_cast<std::uint32_t>(slice));
 }
-// Whether the row changes this slice: the ones with the lowest draws of their block, and at least one in the round. The
-// round's first slice stays, so a groove keeps its one, unless it is alone.
+// The block of slices around one, as a row sees it: it changes the ones with the lowest draws, and at least one in the
+// round (two for SHUFFLE, which swaps them). The round's first slice stays, so a groove keeps its one, unless it is
+// alone.
+class Block
+{
+public:
+    Block(const Groove& g, GrooveRow which, int slice, int slices) noexcept
+        : from_(slice / kBlock * kBlock), size_(std::min(kBlock, slices - from_)), alone_(slices <= 1)
+    {
+        const int row = static_cast<int>(which), pick = g.pick[static_cast<std::size_t>(row)];
+        if (pick < 1 || pick > kGroovePicks)
+            return;
+        const int share = (size_ * kShare[row][pick - 1] + kBlock / 2) / kBlock;
+        const int least = which == GrooveRow::Shuffle ? 2 : 1;
+        count_ = from_ == 0 ? std::max(share, least) : share;
+        if (alone_)
+            count_ = which == GrooveRow::Stutter || which == GrooveRow::Reverse ? 1 : 0;
+        for (int i = 0; i < size_; ++i)
+            draws_[static_cast<std::size_t>(i)] = draw(g, row, from_ + i, 0);
+    }
+    bool changes(int slice) const noexcept
+    {
+        if (count_ == 0 || (slice == 0 && ! alone_))
+            return false;
+        int before = 0;
+        for (int i = from_ == 0 ? 1 : 0; i < size_; ++i)
+            before += lower(from_ + i, slice) ? 1 : 0;
+        return before < count_;
+    }
+    // For a changed slice, the changed one it plays: the next in the order of the draws, and the first for the last, so
+    // they trade places and none is lost. Only those `each` apart, or -1 when there is no other.
+    int swapped(int slice, int each) const noexcept
+    {
+        int next = -1, first = -1;
+        for (int i = from_ + (slice - from_) % each; i < from_ + size_; i += each)
+        {
+            if (i == slice || ! changes(i))
+                continue;
+            if (lower(slice, i) && (next < 0 || lower(i, next)))
+                next = i;
+            if (first < 0 || lower(i, first))
+                first = i;
+        }
+        return next >= 0 ? next : first;
+    }
+
+private:
+    std::uint32_t at(int slice) const noexcept { return draws_[static_cast<std::size_t>(slice - from_)]; }
+    bool lower(int a, int b) const noexcept { return at(a) < at(b) || (at(a) == at(b) && a < b); }
+
+    int from_, size_;
+    bool alone_;
+    int count_ = 0; // how many it changes
+    std::array<std::uint32_t, kBlock> draws_{};
+};
 inline bool changes(const Groove& g, GrooveRow which, int slice, int slices) noexcept
 {
-    const int row = static_cast<int>(which), pick = g.pick[static_cast<std::size_t>(row)];
-    if (pick < 1 || pick > kGroovePicks)
-        return false;
-    if (slices <= 1)
-        return which == GrooveRow::Stutter || which == GrooveRow::Reverse;
-    if (slice == 0)
-        return false;
-    const int from = slice / kBlock * kBlock, to = std::min(from + kBlock, slices);
-    const int share = ((to - from) * kShare[row][pick - 1] + kBlock / 2) / kBlock;
-    const int count = from == 0 ? std::max(share, 1) : share;
-    const std::uint32_t mine = draw(g, row, slice, 0);
-    int before = 0;
-    for (int i = std::max(from, 1); i < to; ++i)
-    {
-        const std::uint32_t other = draw(g, row, i, 0);
-        before += other < mine || (other == mine && i < slice) ? 1 : 0;
-    }
-    return before < count;
+    return g.pick[static_cast<std::size_t>(which)] != 0 && Block(g, which, slice, slices).changes(slice);
 }
 } // namespace groove
 
@@ -118,12 +164,15 @@ inline bool changes(const Groove& g, GrooveRow which, int slice, int slices) noe
 inline SliceStep sliceStep(const Groove& g, int slice, int slices, int perBeat) noexcept
 {
     SliceStep s{slice};
-    if (groove::changes(g, GrooveRow::Shuffle, slice, slices))
+    if (const groove::Block block(g, GrooveRow::Shuffle, slice, slices); block.changes(slice))
     {
         const std::uint32_t d = groove::draw(g, static_cast<int>(GrooveRow::Shuffle), slice, 1);
         const int each = std::max(perBeat, 1), place = slice % each;
         const int alike = (slices - place + each - 1) / each; // the slices at that place of a beat
-        if (g.pick[static_cast<std::size_t>(GrooveRow::Shuffle)] <= 2 && alike > 1)
+        const bool gentle = g.pick[static_cast<std::size_t>(GrooveRow::Shuffle)] <= 2 && alike > 1;
+        if (const int other = block.swapped(slice, gentle ? each : 1); other >= 0)
+            s.from = other;
+        else if (gentle) // alone at its place: a copy from another beat
             s.from =
                 (slice / each + 1 + static_cast<int>(d % static_cast<std::uint32_t>(alike - 1))) % alike * each + place;
         else

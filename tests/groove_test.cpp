@@ -83,6 +83,21 @@ void gentleShufflesKeepThePlace()
             CHECK(engine::sliceStep(engine::toggled({}, 0, pick), i, 16, 4).from % 4 == i % 4);
 }
 
+void wildShufflesLoseNothing()
+{
+    for (int pick = 3; pick <= 4; ++pick)
+        for (const int slices : {4, 8, 16, 32})
+            for (int version = 0; version < 50; ++version)
+            {
+                Groove g = engine::toggled({}, 0, pick);
+                g.version[0] = static_cast<std::uint16_t>(version);
+                std::uint64_t heard = 0;
+                for (int i = 0; i < slices; ++i)
+                    heard |= std::uint64_t{1} << engine::sliceStep(g, i, slices, 4).from;
+                CHECK(heard == (std::uint64_t{1} << slices) - 1); // every slice once
+            }
+}
+
 void rowsAreTheirOwn()
 {
     // A row on or evolved leaves what the others do
@@ -112,7 +127,7 @@ void savedGroovesHold()
                 sum = sum * 31 +
                       static_cast<std::uint32_t>(s.from * 64 + s.parts * 4 + (s.silent ? 2 : 0) + (s.back ? 1 : 0));
             }
-    CHECK(sum == 0x2bce1aa8u);
+    CHECK(sum == 0xbfdcbb68u);
 }
 } // namespace
 
@@ -122,6 +137,7 @@ int main()
     everyPickChangesSomething();
     stepsStayInTheTake();
     gentleShufflesKeepThePlace();
+    wildShufflesLoseNothing();
     rowsAreTheirOwn();
     savedGroovesHold();
     std::printf(failures == 0 ? "groove: ok\n" : "groove: %d failed\n", failures);

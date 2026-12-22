@@ -23,6 +23,10 @@ Takes have their own effects, and MAIN has one more on the panel's FX controls.
 
 - SAVE OVER on the PROJECT page replaces the session you last saved or loaded, and asks first.
 
+### Fixes
+
+- NUDGE − and + and storing a snapshot no longer ask to wait for the last edit when pressed right on a deck's beat.
+
 ## v0.5.0
 
 Takes can follow the tempo without changing pitch, and Rephrase keeps time on its own when no deck leads.

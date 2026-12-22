@@ -1425,11 +1425,6 @@ bool Home::keepSteps(double nowMs)
     return true;
 }
 
-bool Home::editsTaken() const noexcept
-{
-    return static_cast<std::int32_t>(snap_.applied - engine_.edited()) >= 0;
-}
-
 bool Home::switching() const noexcept
 {
     return static_cast<std::int32_t>(snap_.applied - armedAt_) < 0 ||
@@ -1446,8 +1441,8 @@ bool Home::switchWaits(int slot)
     return true;
 }
 
-// Before a step of the history: the pads as they are kept first, a knob still turning a step of its own. With every
-// command taken, the queue has room for the whole step, one command a pad.
+// Before a step of the history: the pads as they are kept first, a knob still turning a step of its own. The
+// decks' beats still on their way to the engine do not hold it up.
 bool Home::canStep(const char* what)
 {
     if (recording())
@@ -1461,9 +1456,10 @@ bool Home::canStep(const char* what)
         return false;
     }
     editMs_ = -1;
-    if (! editsTaken() || ! keepSteps(lastFrameMs_))
+    if (! engine_.editsApplied(snap_.applied) || ! keepSteps(lastFrameMs_))
     {
         notify("WAIT FOR THE LAST EDIT");
+        APP_LOG_INFO("takes", "%s refused: %u of %u commands taken", what, snap_.applied, engine_.sent());
         return false;
     }
     return true;
@@ -1734,7 +1730,7 @@ void Home::loadSession(int number)
 bool Home::takeLoaded(const LoadedSession& loaded)
 {
     const auto& s = snap_;
-    if (recording() || ! editsTaken())
+    if (recording() || ! engine_.editsApplied(s.applied))
         return false;
     editMs_ = -1;
     if (! keepSteps(lastFrameMs_)) // the pads as they are, kept first for the load to be undone

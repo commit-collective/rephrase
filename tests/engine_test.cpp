@@ -147,6 +147,26 @@ void monitorInPhones()
     CHECK(loudest(rig.mainL, 0, kRate) == 0.0f);
 }
 
+// A deck's beats on their way hold up no undo or snapshot, an edit does, and so do beats that fill the queue
+void editsApplied()
+{
+    Rig rig;
+    const auto applied = [&] { return rig.engine.editsApplied(rig.engine.takes().applied); };
+    rig.beat();
+    CHECK(rig.engine.takes().applied != rig.engine.sent() && applied());
+    engine::TakeCommand edit;
+    edit.kind = engine::TakeCommand::Kind::Clear;
+    CHECK(rig.engine.send(edit) && ! applied());
+    rig.runUntil(kFpb / 4);
+    CHECK(applied());
+    engine::TakeCommand beat;
+    beat.kind = engine::TakeCommand::Kind::MasterGrid;
+    while (rig.engine.send(beat))
+    {
+    }
+    CHECK(! applied());
+}
+
 void takeOnMain()
 {
     Rig rig;
@@ -159,7 +179,8 @@ void takeOnMain()
     arm.capacity = rig.engine.takeCapacity();
     CHECK(rig.engine.send(arm));
     CHECK(rig.engine.takes().applied != rig.engine.sent()); // sent, not taken yet
-    rig.runUntil(9 * kFpb);                                 // recorded from beat 4 to 8
+    CHECK(! rig.engine.editsApplied(rig.engine.takes().applied));
+    rig.runUntil(9 * kFpb); // recorded from beat 4 to 8
     CHECK(rig.engine.takes().takes[0].state == engine::TakeState::Playing);
     CHECK(rig.engine.takes().applied == rig.engine.sent());
     engine::TakeCommand main;
@@ -528,6 +549,7 @@ int main()
 {
     guardCatchesAllocation();
     monitorInPhones();
+    editsApplied();
     takeOnMain();
     everyTakeAtOnce();
     cancelledAgain();

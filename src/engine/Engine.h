@@ -145,12 +145,16 @@ public:
             return false;
         ++sent_;
         if (c.kind != TakeCommand::Kind::Grid && c.kind != TakeCommand::Kind::MasterGrid)
-            edited_ = sent_;
+            editSent_ = sent_;
         return true;
     }
+    // Whether a snapshot that has `applied` commands has every one sent but the decks' beats, which come all the time
+    // and change no pad, with room in the queue for a command a pad
+    bool editsApplied(std::uint32_t applied) const noexcept
+    {
+        return static_cast<std::int32_t>(applied - editSent_) >= 0 && sent_ - applied <= kCommands - 2 * kTakes;
+    }
     std::uint32_t sent() const noexcept { return sent_; } // the commands sent so far: TakesSnapshot::applied follows
-    // The last of them that was not a deck's beats, which come all the time and change no pad
-    std::uint32_t edited() const noexcept { return edited_; }
     bool popTakeEvent(TakeEvent& out) noexcept { return events_.pop(out); }
     const TakesSnapshot& takes() const noexcept { return snapshot_.read(); }
 
@@ -199,10 +203,11 @@ private:
     TakeSettings settings_;
     std::vector<float> effectStorage_; // the takes' effects' and MAIN's
     FxUnit mainFx_;
-    base::rt::SpscQueue<TakeCommand, 64> commands_;
-    std::uint32_t sent_ = 0;    // [UI]
-    std::uint32_t edited_ = 0;  // [UI]
-    std::uint32_t applied_ = 0; // [audio]
+    static constexpr std::uint32_t kCommands = 64;
+    base::rt::SpscQueue<TakeCommand, kCommands> commands_;
+    std::uint32_t sent_ = 0;     // [UI]
+    std::uint32_t editSent_ = 0; // [UI] sent_ after the last one that is not a deck's beat
+    std::uint32_t applied_ = 0;  // [audio]
     TakeEvents events_;
     base::rt::TripleBuffer<TakesSnapshot> snapshot_;
     bool clockSet_ = false;

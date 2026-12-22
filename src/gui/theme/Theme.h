@@ -35,6 +35,19 @@ inline std::uint32_t withOpacity(std::uint32_t argb, float opacity) noexcept
     return (a << 24) | (argb & 0x00FFFFFFu);
 }
 
+// The opaque colour that `argb` shows as, drawn over an opaque ground.
+inline std::uint32_t flattened(std::uint32_t ground, std::uint32_t argb) noexcept
+{
+    const float share = static_cast<float>(argb >> 24) / 255.0f;
+    std::uint32_t out = 0xFF000000u;
+    for (const int at : {0, 8, 16})
+    {
+        const auto a = static_cast<float>((ground >> at) & 0xFFu), b = static_cast<float>((argb >> at) & 0xFFu);
+        out |= static_cast<std::uint32_t>(std::lround(a + (b - a) * share)) << at;
+    }
+    return out;
+}
+
 // 50 % duty blink of the given period (motion.blink-slow or blink-fast): true in the "on" half.
 inline bool blinkOn(double nowMs, int periodMs) noexcept
 {

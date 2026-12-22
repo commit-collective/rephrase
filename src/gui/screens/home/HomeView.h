@@ -311,9 +311,19 @@ struct FxSpan
     bool operator==(const FxSpan&) const = default;
 };
 inline constexpr int kFxPicturePx = 128;
+enum class FxDraw : std::uint8_t
+{
+    Bars, // the columns as they are
+    Line, // a line through their middles
+    Area, // filled, with smooth edges
+};
+struct FxLayer : std::array<FxSpan, kFxPicturePx>
+{
+    FxDraw as = FxDraw::Bars;
+};
 struct FxPicture
 {
-    std::array<FxSpan, kFxPicturePx> back{}, front{};
+    FxLayer back{}, front{};
     float base = -1; // the height of a thin line across, below 0 for none
     int parts = 1;   // the beats it shows, a thin line between them
 };

@@ -15,10 +15,11 @@ namespace
 namespace shape = engine::shape;
 using engine::FxSlot;
 using engine::FxType;
+using gui::home::FxDraw;
+using gui::home::FxLayer;
 using gui::home::FxPicture;
 using gui::home::FxSpan;
 using gui::home::kFxPicturePx;
-using Spans = decltype(FxPicture::front);
 
 constexpr float kLine = 0.045f; // a curve's thickness, a share of the height
 constexpr float kHalf = 0.46f;  // a full wave's height on either side of the middle
@@ -42,25 +43,24 @@ FxSpan span(float a, float b)
 }
 
 // A curve: `height` gives it, 0 to 1, at a place across the box, 0 to 1
-template <typename Height> void curve(Spans& to, Height&& height)
+template <typename Height> void curve(FxLayer& to, Height&& height)
 {
-    float last = std::clamp(height(0.0f), 0.0f, 1.0f);
+    to.as = FxDraw::Line;
     for (int i = 0; i < kFxPicturePx; ++i)
     {
-        const float next = std::clamp(height(static_cast<float>(i + 1) / kFxPicturePx), 0.0f, 1.0f);
-        to[static_cast<std::size_t>(i)] =
-            span(std::min(last, next) - 0.5f * kLine, std::max(last, next) + 0.5f * kLine);
-        last = next;
+        const float at = height((static_cast<float>(i) + 0.5f) / kFxPicturePx);
+        to[static_cast<std::size_t>(i)] = span(at - 0.5f * kLine, at + 0.5f * kLine);
     }
 }
 // The room between a curve and a level
-template <typename Height> void area(Spans& to, float level, Height&& height)
+template <typename Height> void area(FxLayer& to, float level, Height&& height)
 {
+    to.as = FxDraw::Area;
     for (int i = 0; i < kFxPicturePx; ++i)
         to[static_cast<std::size_t>(i)] = span(level, height((static_cast<float>(i) + 0.5f) / kFxPicturePx));
 }
 // A hit, two pixels wide: the left side up from the middle, the right side down
-void hit(Spans& to, float at, float left, float right)
+void hit(FxLayer& to, float at, float left, float right)
 {
     const int x = static_cast<int>(std::lround(at * kFxPicturePx));
     for (int i = std::max(x, 0); i < std::min(x + 2, kFxPicturePx); ++i)
@@ -91,6 +91,7 @@ void reverb(FxPicture& p, const FxSlot& s)
 {
     p.base = 0.5f;
     const float amount = share(s, engine::kFxAmount), wet = shape::sendWet(amount), dry = shape::sendDry(amount);
+    p.front.as = FxDraw::Area;
     const float wait = knob(s, 2) / 1000.0f, fall = shape::reverbSeconds(share(s, 0));
     for (int i = 0; i < kFxPicturePx; ++i)
     {
@@ -106,6 +107,7 @@ void reverb(FxPicture& p, const FxSlot& s)
 void repeat(FxPicture& p, const FxSlot& s)
 {
     p.parts = kRepeatBeats;
+    p.back.as = p.front.as = FxDraw::Area;
     p.base = 0.5f;
     const auto size = static_cast<float>(engine::fxBeats(s) / kRepeatBeats);
     const float amount = share(s, engine::kFxAmount);

@@ -11,6 +11,7 @@
 // rects, or forces a full redraw); clear() drops it with the commands.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -53,7 +54,8 @@ struct DrawCmd
     {
         Fill,   // rounded rectangle, radius may be 0
         Stroke, // rounded rectangle outline of strokeWidth, centred on the rect edge
-        Text
+        Text,
+        Curve // a line of strokeWidth through points evenly spaced across the rect, its edges smooth
     };
     Op op = Op::Fill;
     Align align = Align::Left;
@@ -61,7 +63,7 @@ struct DrawCmd
     RectF rect{}; // Text: x = anchor x, y = centre line
     float radius = 0, strokeWidth = 0;
     std::uint32_t argb = 0;
-    std::uint32_t textOffset = 0, textLength = 0;
+    std::uint32_t textOffset = 0, textLength = 0; // Curve: its points
 };
 
 class DrawList
@@ -71,12 +73,14 @@ public:
     {
         cmds_.reserve(commands);
         text_.reserve(textBytes);
+        curves_.reserve(textBytes);
         damage_.reserve(32);
     }
     void clear() noexcept
     {
         cmds_.clear();
         text_.clear();
+        curves_.clear();
         damage_.clear();
         damageAll_ = false;
     }
@@ -116,12 +120,36 @@ public:
                          static_cast<std::uint32_t>(utf8.size())});
     }
 
+    // A line from x on, through a height each `step`: at least two of them, top to bottom like every y.
+    void curve(float x, float step, std::span<const float> ys, float width, std::uint32_t argb)
+    {
+        if ((argb >> 24) == 0 || ys.size() < 2)
+            return;
+        const auto [low, high] = std::minmax_element(ys.begin(), ys.end());
+        const auto offset = static_cast<std::uint32_t>(curves_.size());
+        curves_.insert(curves_.end(), ys.begin(), ys.end());
+        cmds_.push_back({DrawCmd::Op::Curve,
+                         Align::Left,
+                         TextStyleId::Body,
+                         {x, *low, step * static_cast<float>(ys.size() - 1), *high - *low},
+                         0,
+                         width,
+                         argb,
+                         offset,
+                         static_cast<std::uint32_t>(ys.size())});
+    }
+
     std::span<const DrawCmd> commands() const noexcept { return cmds_; }
+    std::span<const float> curveOf(const DrawCmd& c) const noexcept
+    {
+        return {curves_.data() + c.textOffset, c.textLength};
+    }
     std::string_view textOf(const DrawCmd& c) const noexcept { return {text_.data() + c.textOffset, c.textLength}; }
 
 private:
     std::vector<DrawCmd> cmds_;
     std::vector<char> text_;
+    std::vector<float> curves_;
     std::vector<RectF> damage_;
     bool damageAll_ = false;
 };

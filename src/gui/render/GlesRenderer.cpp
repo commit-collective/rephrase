@@ -1,6 +1,7 @@
 #include "gui/render/GlesRenderer.h"
 
 #include "base/os/Time.h"
+#include "gui/render/CurvePiece.h"
 #include "gui/render/GlyphAtlas.h"
 #include "hal/Display.h"
 #include "hal/Gles2.h"
@@ -270,6 +271,40 @@ private:
                 {xs[k], ys[k], us[k], vs[k], xs[k] - cx, ys[k] - cy, hw, hh, r, sw, {c[0], c[1], c[2], c[3]}, 0});
     }
 
+    // A curve's strips. The shader's box is the line's width one way and its tallest reach the other.
+    void curve(const DrawCmd& c, std::span<const float> ys, const CanvasTransform& t)
+    {
+        const std::uint8_t rgba[4] = {static_cast<std::uint8_t>(c.argb >> 16), static_cast<std::uint8_t>(c.argb >> 8),
+                                      static_cast<std::uint8_t>(c.argb), static_cast<std::uint8_t>(c.argb >> 24)};
+        for (std::size_t i = 0; i + 1 < ys.size(); ++i)
+        {
+            const CurvePiece p(c, ys, i, t);
+            const float reach = p.reach();
+            const auto corner = [&](float x, float side)
+            {
+                const float y = p.at(x) + side * reach;
+                verts_.push_back({x,
+                                  y,
+                                  -1,
+                                  -1,
+                                  y - p.middle,
+                                  side * reach * p.across,
+                                  p.halfTall,
+                                  p.halfWidth,
+                                  0,
+                                  0,
+                                  {rgba[0], rgba[1], rgba[2], rgba[3]},
+                                  0});
+            };
+            corner(p.x0, -1);
+            corner(p.x1, -1);
+            corner(p.x0, 1);
+            corner(p.x0, 1);
+            corner(p.x1, -1);
+            corner(p.x1, 1);
+        }
+    }
+
     void build(const DrawList& list)
     {
         verts_.clear();
@@ -305,6 +340,11 @@ private:
                     }
                     pen += g->advance;
                 }
+                continue;
+            }
+            if (c.op == DrawCmd::Op::Curve)
+            {
+                curve(c, list.curveOf(c), t);
                 continue;
             }
             // Edges on whole pixels. A stroke's centre line is half its whole-pixel width inside its outer edge.

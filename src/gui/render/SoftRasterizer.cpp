@@ -5,6 +5,7 @@
 // value a full draw gives it, so partial redraws are bit-identical. The blend loops are the integer kernels of
 // base/simd/Pixels.h. From freesp16 v2 gui/render/SoftRasterizer.cpp.
 #include "base/simd/Pixels.h"
+#include "gui/render/CurvePiece.h"
 #include "gui/render/GlyphAtlas.h"
 #include "gui/render/Renderer.h"
 
@@ -68,7 +69,7 @@ public:
             }
             else
             {
-                const float g = c.op == DrawCmd::Op::Stroke ? c.strokeWidth : 0.0f;
+                const float g = c.op == DrawCmd::Op::Fill ? 0.0f : c.strokeWidth + 1;
                 if (c.rect.y - g > cy1 || c.rect.bottom() + g < cy0 || c.rect.x - g > cx1 || c.rect.right() + g < cx0)
                     continue;
             }
@@ -82,6 +83,9 @@ public:
                 break;
             case DrawCmd::Op::Text:
                 text(c, list.textOf(c));
+                break;
+            case DrawCmd::Op::Curve:
+                curve(c, list.curveOf(c));
                 break;
             }
         }
@@ -186,6 +190,27 @@ private:
             const float ii = cornerInset(yc, iy0, iy1, ri);
             span(y, l, std::min(ix0 + ii, rr), cy, argb);
             span(y, std::max(ix1 - ii, l), rr, cy, argb);
+        }
+    }
+
+    void curve(const DrawCmd& c, std::span<const float> ys) noexcept
+    {
+        for (std::size_t i = 0; i + 1 < ys.size(); ++i)
+        {
+            const CurvePiece p(c, ys, i, t_);
+            // The columns whose middle is in the piece
+            const int xa = std::max(clip_.x0, static_cast<int>(std::ceil(p.x0 - 0.5f))),
+                      xb = std::min(clip_.x1, static_cast<int>(std::ceil(p.x1 - 0.5f)));
+            for (int x = xa; x < xb; ++x)
+            {
+                const float mid = static_cast<float>(x) + 0.5f, y = p.at(mid);
+                const float reach = p.reach(), most = p.halfTall + 0.5f;
+                const int ya = std::max(clip_.y0, static_cast<int>(std::max(y - reach, p.middle - most))),
+                          yb = std::min(clip_.y1, static_cast<int>(std::ceil(std::min(y + reach, p.middle + most))));
+                for (int row = ya; row < yb; ++row)
+                    span(row, static_cast<float>(x), static_cast<float>(x + 1),
+                         p.coverage(mid, static_cast<float>(row) + 0.5f), c.argb);
+            }
         }
     }
 

@@ -146,9 +146,6 @@ It is not GRID: GRID says where a recording can begin, and LAUNCH QUANTIZE says 
 To edit a take without launching it, tap its clip or pad on the screen. Look for the outline around
 the selected take. Pressing a physical pad also selects it, but runs that pad's action.
 
-Press **SCALE** to make the pads only select. While SCALE is lit, a pad never launches, stops, records or deletes, on
-any page and with SHIFT too. Press SCALE again to play the pads. Rephrase always starts with it off.
-
 ### Shape the selected take
 
 | Knob | What it changes | With SHIFT |

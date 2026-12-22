@@ -186,7 +186,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
 void Home::control(const hal::ControlEvent& e, double nowMs)
 {
     using H = HomeCommand::Kind;
-    const HomeCommand c = homeCommand(e, {shift_, phonesPage(), selectOnly_});
+    const HomeCommand c = homeCommand(e, {shift_, phonesPage()});
     switch (c.kind)
     {
     case H::None:
@@ -258,15 +258,6 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         break;
     case H::Pad:
         pad(page_.slotOf(c.value), nowMs);
-        break;
-    case H::PadSelect:
-        if (const int slot = page_.slotOf(c.value); slot >= 0)
-            view_.takes.selected = slot;
-        break;
-    case H::SelectOnly:
-        selectOnly_ = ! selectOnly_;
-        holds_.cancel(); // a take held to be deleted stays
-        notify(selectOnly_ ? "PADS ONLY SELECT" : "PADS PLAY AGAIN");
         break;
     case H::PadUp:
         holds_.release(page_.slotOf(c.value), nowMs);
@@ -1259,8 +1250,7 @@ void Home::readTakes(double nowMs)
                      : slicePage() ? gui::home::TakePage::Slice
                                    : gui::home::TakePage::None;
     view_.mainFxOn = mainFxOn_;
-    t.hint = selectOnly_      ? "PAD SELECTS ONLY \xC2\xB7 SCALE: OFF"
-             : phonesPage()   ? "PHONES \xC2\xB7 PAD: IN OR OUT"
+    t.hint = phonesPage()     ? "PHONES \xC2\xB7 PAD: IN OR OUT"
              : slicePage()    ? "SLICE \xC2\xB7 THE LAST PAD PRESSED"
              : fxPage()       ? "FX \xC2\xB7 THE LAST PAD PRESSED"
              : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
@@ -1956,7 +1946,6 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::Sync] = {ownClock_.synced() ? M::On : M::Off, lc::white};
     f[hal::Control::TempoReset] = {ownClock_.leads() && ownClock_.atReset() ? M::On : M::Off, lc::white};
     f[hal::Control::LiveSampling] = {view_.sampling ? M::On : M::Off, lc::white};
-    f[hal::Control::PadModeScale] = {selectOnly_ ? M::On : M::Off, lc::white};
     f[hal::Control::PadModeMute] = {phonesPage() ? M::On : M::Off, lc::white};
     f[hal::Control::FxSelect] = {fxPage() ? M::On : M::Off, lc::white};
     f[hal::Control::FxOn] = {mainFxOn_ ? M::BlinkSlow : M::Off, lc::white};

@@ -34,8 +34,6 @@ struct HomeCommand
         PhonesPage, // PAD MODE MUTE
         Pad,        // value: the pad, 0 to 15
         PadUp,      // value: the pad, 0 to 15
-        PadSelect,  // a pad while pads only select: value, the pad, 0 to 15
-        SelectOnly, // PAD MODE SCALE: pads only select, or act again
         Knob,       // knob 1 to 6 turned by value clicks
         Rec,        // REC
         Step,       // a step key: value, the snapshot, 0 to 15
@@ -60,7 +58,6 @@ struct HomeCommandState
 {
     bool shift = false;
     bool phonesPage = false;
-    bool selectOnly = false;
 };
 
 inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandState& s) noexcept
@@ -111,10 +108,8 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandStat
         return {H::PhonesMix, std::clamp(static_cast<int>(e.value), 0, 127)};
     if (e.control == C::PadModeMute && press)
         return {H::PhonesPage};
-    if (e.control == C::PadModeScale && press)
-        return {H::SelectOnly};
     if (hal::isPad(e.control) && press)
-        return {s.selectOnly ? H::PadSelect : H::Pad, hal::indexOf(e.control) - 1};
+        return {H::Pad, hal::indexOf(e.control) - 1};
     if (hal::isPad(e.control) && e.kind == K::Release)
         return {H::PadUp, hal::indexOf(e.control) - 1};
     if (e.control == C::Rec && press)

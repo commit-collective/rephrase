@@ -34,7 +34,7 @@ NUDGE_DOWN, NUDGE_UP = (6, 2), (6, 1)
 SYNC, TEMPO_RESET = (6, 5), (6, 3)
 TEMPO_FADER_WORD, TEMPO_FADER_MIDDLE, TEMPO_FADER_END = 0x58, 512, 1023
 STEP1, SCENE, SLICE = (3, 0), (2, 6), (1, 6)
-SCALE, FX_SELECT, FX_ON, FX_LEVEL_WORD = (1, 7), (5, 7), (6, 7), 0x5a  # FX_SELECT: the FX page
+FX_SELECT, FX_ON, FX_LEVEL_WORD = (5, 7), (6, 7), 0x5a  # FX_SELECT: the FX page
 PROJECT, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
 KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
@@ -726,15 +726,12 @@ def check_effects(r, c):
     log, take = take_on_main(r, c)
     p.press(FX_SELECT)
     s.pump(0.3)
-    p.press(SCALE)  # the pad only selects, so the take plays on
-    p.pad(0)
     s.send("enc %d 1" % KNOB_EFFECT)  # NONE to ECHO
     s.pump(0.2)
     s.send("enc %d -12" % KNOB_FEEDBACK)  # one echo of each click
     s.pump(2.5)
     found = decode(s.record(4.0))
     s.shot(os.path.join(OUT, "effects_page.png"))
-    p.press(SCALE)
     gaps = c.measure("echo_gaps", [b.frame - a.frame for a, b in zip(found, found[1:])])
     late = [g for g in gaps if abs(g - 0.75 * BEAT) < BEAT_LIMIT]
     c.expect(len(late) >= 6, "the echo is not three quarters of a beat behind: %s" % gaps)

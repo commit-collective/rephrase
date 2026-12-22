@@ -2,7 +2,7 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.5.0
 
 Takes can follow the tempo without changing pitch, and Rephrase keeps time on its own when no deck leads.
 

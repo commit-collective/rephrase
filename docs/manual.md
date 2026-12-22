@@ -255,16 +255,17 @@ MAIN or a take use it. Recording LINE IN still needs a playing deck. The own clo
 
 ### The SLICE page
 
-Press **SLICE** to open the page for the selected take. It shows the take's waveform, cut into its slices. While
-the page is open the pads play [variations](#variations) of that take instead of launching takes. Hold SHIFT and
-press a pad to select another take. SLICE or BACK closes the page and gives the pads back.
+Press **SLICE** to edit the selected take. The strip at the top shows the whole recording, with the part that loops
+lit in it. The waveform under it shows that loop, cut into its slices. The pads keep launching and selecting takes
+while the page is open, and the small pads at the right show which one is selected. Tap one there to select a take
+without launching it. SLICE or BACK closes the page.
 
 | Knob | What it changes |
 |---|---|
 | 1 WARP | REPITCH or SLICE |
 | 2 MARKER | How long a slice is: ¼, ½ or 1 beat |
 | 3 SLICE GAP | What fills the time left in a slice when the master is slower than the take |
-| 4 EVOLVE | Which version of the variations plays. OFF when none is on |
+| 4 START, 5 LENGTH, 6 POSITION | The same as when [performing](#shape-the-selected-take) |
 
 SLICE GAP can be SILENCE, LOOP to play the slice again from its start, or PING-PONG to play it backward and forward.
 When the master is faster, each slice stops where the next one starts.
@@ -272,14 +273,20 @@ When the master is faster, each slice stops where the next one starts.
 On SLICE the waveform shows what you hear at the current tempo. A gap that LOOP or PING-PONG fills is shaded, and
 what fills it is drawn fainter. SILENCE leaves it empty. At the take's own tempo or faster there are no gaps.
 
-The knobs belong to the take, so each pad can have its own. Tap a knob's name or value to go back to the
-[settings](#settings), which hold the values new takes start with. SLICE GAP does nothing on REPITCH, and MARKER
-only sets the slices of the variations there. A pad on SLICE shows three short bars after its number.
+The knobs belong to the take, so each pad can have its own. Tap the name or value of WARP, MARKER or SLICE GAP to go
+back to the [settings](#settings), which hold the values new takes start with. SLICE GAP does nothing on REPITCH, and
+MARKER only sets the slices of the variations there. A pad on SLICE shows three short bars after its number.
 
 ### Variations
 
-On the SLICE page the pads rearrange the slices of the selected take while it plays. Each row changes them in its own
-way, gently on the left and wildly on the right.
+Press **HOT SLICE**, or tap **REGROOVE** on the SLICE page, to play variations of the selected take. The page looks like
+SLICE, but the pads now rearrange the take's slices while it plays. Each row changes them in its own way, gently on the
+left and wildly on the right. Hold SHIFT to see the takes again and press a pad to select another one.
+
+Press SLICE or tap REGROOVE again to go to the SLICE page, where the pads launch takes. The variation plays on there.
+HOT SLICE or BACK closes both.
+
+Knob 3 is **EVOLVE** on this page. The other knobs are the same as on SLICE.
 
 | Row | What it does |
 |---|---|
@@ -390,7 +397,7 @@ Press **BAR 1**, **2** or **3**, or tap **A**, **B** or **C** in Rephrase's own 
 remembers its own view. Sampling starts on A and performing on C.
 
 **BACK** returns to the page you were on before: the previous view, or the view under PROJECT, SCENE, the settings,
-the PHONES page, the SLICE page or the FX page. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
+the PHONES page, the SLICE and HOT SLICE pages or the FX page. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
 paused or about to start, the bar and the beat, the master's tempo or the own clock's, the deck the input follows and

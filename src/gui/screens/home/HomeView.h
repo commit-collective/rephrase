@@ -351,6 +351,7 @@ enum class TakePage
 {
     None,
     Slice,
+    Groove, // HOT SLICE
     Fx,
 };
 
@@ -397,7 +398,7 @@ inline std::string beatsText(float beats)
 // The SLICE page's waveform: the loudest sample of each part of the whole selected take
 inline constexpr std::size_t kSliceWave = 2048;
 
-// The selected take's groove, for the SLICE page: the variation on in each row, and what each slice plays
+// The selected take's groove, for SLICE and HOT SLICE: the variation on in each row, and what each slice plays
 inline constexpr int kGrooveRows = 4, kGroovePicks = 4; // as the engine has them, asserted by the app
 struct GrooveView
 {

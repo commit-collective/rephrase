@@ -1,5 +1,5 @@
-// The SLICE page's variations: the grid of four rows of four, as on the pads, the names of the rows that are on, and
-// KEEP. The rows' names and colours are here once, for the screen and the pads' lamps.
+// HOT SLICE's variations: the grid of four rows of four, as on the pads, and the strip SLICE has too: the names of the
+// rows that are on, REGROOVE and KEEP. The rows' names and colours are here once, for the screen and the pads' lamps.
 #pragma once
 
 #include "gui/core/Widget.h"
@@ -29,7 +29,7 @@ inline constexpr std::array<float, kGroovePicks> kGrooveCell{0.14f, 0.24f, 0.36f
 // Whether the grid shows in the place of the takes: not while SHIFT or the browse knob picks another take
 inline bool grooveShown(const HomeView& view) noexcept
 {
-    return view.takePage == TakePage::Slice && view.groove.pads && view.takes.browseTake < 0;
+    return view.takePage == TakePage::Groove && view.groove.pads && view.takes.browseTake < 0;
 }
 void grooveGrid(DrawList& dl, const HomeView& view, const UiContext& ctx);
 // Under the waveform

@@ -101,6 +101,9 @@ void specials()
           app::knobParam(app::kTakeKnobs, 6) == ParamId::Position);
     CHECK(app::knobParam(app::kSamplingKnobs, 5) == ParamId::None &&
           app::knobParam(app::kTakeKnobs, 7) == ParamId::None);
+    for (int knob = 4; knob <= 6; ++knob) // START, LENGTH and POSITION stay under the same hand on each page
+        CHECK(app::knobParam(app::kSliceKnobs, knob) == app::knobParam(app::kTakeKnobs, knob) &&
+              app::knobParam(app::kGrooveKnobs, knob) == app::knobParam(app::kTakeKnobs, knob));
 }
 
 // The values as shown, the same as before the table

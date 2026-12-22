@@ -136,12 +136,12 @@ public:
     void stepDown(int index, bool shift, double nowMs);
     void stepUp(int index, double nowMs);
     void cancelStepHolds() noexcept { stepHolds_.cancel(); }
-    // The layout shown and the PHONES, SLICE or FX page over it, for the way back (app/Pages.h)
+    // The layout shown and the PHONES, SLICE, HOT SLICE or FX page over it, for the way back (app/Pages.h)
     Page page() const noexcept { return {over_, static_cast<int>(view_.layout), view_.sampling}; }
-    // Shows a layout, or the PHONES, SLICE or FX page of the mode the app is in
+    // Shows a layout, or the PHONES, SLICE, HOT SLICE or FX page of the mode the app is in
     void show(const Page& p)
     {
-        const bool ours = p.kind == PageKind::Phones || p.kind == PageKind::Slice || p.kind == PageKind::Fx;
+        const bool ours = p.kind == PageKind::Phones || slices(p.kind) || p.kind == PageKind::Fx;
         over_ = ours ? p.kind : PageKind::Layout;
         setLayout(p.layout);
     }
@@ -254,7 +254,7 @@ private:
     void leadClock(double nowMs); // the beats the takes play on: the master's, or Rephrase's own
     void pad(int slot, double nowMs);
     void rec();
-    void groovePad(int pad, double nowMs); // on the SLICE page: a variation of the selected take
+    void groovePad(int pad, double nowMs); // on HOT SLICE: a variation of the selected take
     void groovePadUp(int pad, double nowMs);
     void setGroove(int slot, int pad, const engine::Groove& g);
     void keepGroove(); // the selected take as it is now, copied to the first empty pad
@@ -269,10 +269,11 @@ private:
     void setLayout(int index);
     void pickLayout(int index);
     bool phonesPage() const noexcept { return over_ == PageKind::Phones; }
-    bool slicePage() const noexcept { return over_ == PageKind::Slice; }
-    bool groovePage() const noexcept { return slicePage() && ! shift_; } // the pads are variations. SHIFT: takes
+    bool groovePage() const noexcept { return over_ == PageKind::Groove; } // HOT SLICE
+    bool slicePages() const noexcept { return slices(over_); }             // SLICE or HOT SLICE: one waveform
+    bool groovePads() const noexcept { return groovePage() && ! shift_; }  // the pads are variations. SHIFT: takes
     bool fxPage() const noexcept { return over_ == PageKind::Fx; }
-    bool takePage() const noexcept { return slicePage() || fxPage(); } // the selected take's own
+    bool takePage() const noexcept { return slicePages() || fxPage(); } // the selected take's own
     bool beginEdit(int slot, int what); // a playing take's knob moves: false when it cannot
     void editFx(int knob, ParamEdit::Kind kind, int value, bool fine); // the FX page's knobs
     FxNow fxNow(double nowMs) const;
@@ -386,7 +387,8 @@ private:
     int madeSlot_ = -1; // the pad whose buffer takeFrames made, logged once its command is sent
     double madeMs_ = 0;
     std::array<std::uint32_t, 16> seen_{}; // the playing take the pad's knobs are for, 0 for the next one
-    PageKind over_ = PageKind::Layout;    // PHONES (the pads put takes in and out of the headphones), SLICE, or neither
+    PageKind over_ =
+        PageKind::Layout; // PHONES (the pads put takes in and out of the headphones), SLICE, HOT SLICE, FX or none
     std::uint32_t sliceTake_ = 0;         // the take the SLICE page's waveform is of, 0 for none
     std::size_t sliceParts_ = 0;          // the parts of it drawn so far
     BrowseCursor browse_;                 // the browse knob's cursor

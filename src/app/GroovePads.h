@@ -1,4 +1,4 @@
-// The pads on the SLICE page: the variations of the selected take's groove, four rows of four. A tap turns one on, in
+// The pads on HOT SLICE: the variations of the selected take's groove, four rows of four. A tap turns one on, in
 // the place of the other in its row, or off again. One held is a fill: let go, its row is back to what it was.
 // Plain code, tested on the host (tests/groove_pads_test.cpp).
 #pragma once

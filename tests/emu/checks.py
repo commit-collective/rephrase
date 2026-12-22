@@ -33,12 +33,12 @@ LIVE_SAMPLING, SHIFT, MUTE, PLAY, STOP, REC = (5, 6), (2, 0), (1, 4), (2, 3), (2
 NUDGE_DOWN, NUDGE_UP = (6, 2), (6, 1)
 SYNC, TEMPO_RESET = (6, 5), (6, 3)
 TEMPO_FADER_WORD, TEMPO_FADER_MIDDLE, TEMPO_FADER_END = 0x58, 512, 1023
-STEP1, SCENE, SLICE = (3, 0), (2, 6), (1, 6)
+STEP1, SCENE, SLICE, HOT_SLICE = (3, 0), (2, 6), (1, 6), (1, 5)
 FX_SELECT, FX_ON, FX_LEVEL_WORD = (5, 7), (6, 7), 0x5a  # FX_SELECT: the FX page
 PROJECT, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
 KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
-KNOB_WARP, KNOB_MARKER, KNOB_GAP = 1, 2, 3  # on the SLICE page
+KNOB_WARP, KNOB_MARKER, KNOB_GAP = 1, 2, 3  # on the SLICE page, the first two on HOT SLICE too
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
 MAIN_FX_TILE = (300, 377)  # there too
 DIALOG_CANCEL, DIALOG_SAVE_OVER = (268, 287), (532, 287)  # the two choices of SAVE OVER's question
@@ -735,11 +735,12 @@ def check_slice(r, c):
 
 
 def check_groove(r, c):
-    """On the SLICE page a tapped pad changes the order of the take's beats and a held one stops with the pad. The take
-    stays on the beat and comes back in phase. REC keeps the variation on an empty pad, and NUDGE - takes it back."""
+    """On HOT SLICE a tapped pad changes the order of the take's beats and a held one stops with the pad. The take
+    stays on the beat and comes back in phase. REC keeps the variation on an empty pad, and NUDGE - takes it back. On
+    SLICE the variation plays on and the pads launch takes again."""
     p, s = Panel(r), r.session
     log, take = take_on_main(r, c)
-    p.press(SLICE)
+    p.press(HOT_SLICE)
     s.pump(0.3)
     s.send("enc %d 1" % KNOB_MARKER)  # a slice a beat
     s.pump(0.3)
@@ -778,6 +779,17 @@ def check_groove(r, c):
     s.pump(1.5)
     loop = heard("after_fill")
     c.expect(is_bar_loop(loop) and sorted(set(loop)) == take, "after the fill MAIN plays %s, not %s" % (loop, take))
+
+    p.pad(wild)
+    s.pump(0.3)
+    p.press(SLICE)
+    s.pump(1.5)
+    s.shot(os.path.join(OUT, "groove_on_slice.png"))
+    c.expect(not is_bar_loop(heard("on_slice")), "the variation does not play on while SLICE is open")
+    p.pad(0)
+    s.pump(2.5)
+    left = decode(s.record(2.0))
+    c.expect(not left, "on SLICE the pad does not stop its take: %s" % [k.left for k in left])
 
 
 def check_effects(r, c):

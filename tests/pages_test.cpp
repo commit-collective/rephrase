@@ -52,6 +52,22 @@ void homeAndMode()
     CHECK(! h.back());
 }
 
+// Going between SLICE and HOT SLICE, however often: BACK leaves both
+void slicePages()
+{
+    app::PageHistory h;
+    const Page pads{PageKind::Layout, 2, false}, slice{PageKind::Slice, 2, false}, groove{PageKind::Groove, 2, false};
+    h.seen(pads);
+    for (const Page& p : {slice, groove, slice, groove})
+        h.seen(p);
+    CHECK(h.depth() == 1);
+    h.seen({PageKind::Project, 2, false});
+    auto p = h.back();
+    CHECK(p && *p == groove);
+    p = h.back();
+    CHECK(p && *p == pads);
+}
+
 // The oldest pages go first
 void kept()
 {
@@ -66,6 +82,7 @@ int main()
 {
     backThroughPages();
     homeAndMode();
+    slicePages();
     kept();
     if (failures == 0)
         std::printf("pages_test: ok\n");

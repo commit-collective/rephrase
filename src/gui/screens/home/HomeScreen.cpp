@@ -1162,7 +1162,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         meters(dl, view, p);
         if (view.takePage == TakePage::Fx)
             fxChainView(dl, view, ctx);
-        else if (view.takePage == TakePage::Slice)
+        else if (view.takePage == TakePage::Slice || view.takePage == TakePage::Groove)
         {
             sliceViewer(dl, view, ctx, {kSliceBox.x, kSliceBox.y, kSliceBox.w, kSliceBox.h});
             grooveStrip(dl, view, ctx);

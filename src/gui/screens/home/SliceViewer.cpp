@@ -13,7 +13,8 @@ namespace gui::home
 {
 namespace
 {
-constexpr float kCaptionH = 22; // the line over the waveform
+constexpr float kCaptionH = 22;              // the line over the waveforms
+constexpr float kWholeH = 30, kWholeGap = 8; // the whole take, over its loop
 
 // The loudest part of the take from `from` to `to`, shares of it
 float loudest(const std::array<float, kSliceWave>& wave, float from, float to)
@@ -25,6 +26,36 @@ float loudest(const std::array<float, kSliceWave>& wave, float from, float to)
         m = std::max(m, wave[k]);
     return m;
 }
+
+// The whole take, with the part START and LENGTH loop lit in it, and where it plays
+void wholeTake(DrawList& dl, const HomeView& view, const UiContext& ctx, const TakeCell& c, const RectF& r)
+{
+    const auto& p = ctx.palette;
+    const std::uint32_t colour = c.onMain ? p.on : p.cue;
+    const float share = roundShare(c), start = wrapShare(c.roundStart), middle = r.y + r.h * 0.5f;
+    const auto looped = [&](float at) { return share >= 1 || wrapShare(at - start) < share; };
+    for (int i = 0; static_cast<float>(i) < r.w; ++i)
+    {
+        const float at = (static_cast<float>(i) + 0.5f) / r.w, x = r.x + static_cast<float>(i);
+        const bool in = looped(at);
+        if (in)
+            dl.fill({x, r.y, 1, r.h}, ::gui::theme::withOpacity(colour, 0.16f));
+        const float level = loudest(view.sliceWave, static_cast<float>(i) / r.w, at);
+        const float h = std::max(level * (r.h * 0.5f - 2), 0.5f);
+        dl.fill({x, middle - h, 1, 2 * h}, in ? colour : p.muted);
+    }
+    dl.stroke(r, p.line, static_cast<float>(::gui::tokens::borderHairline));
+    const auto mark = [&](float at)
+    { dl.fill({std::min(std::round(r.x + at * r.w), r.x + r.w - 2), r.y, 2, r.h}, p.text); };
+    if (share < 1)
+    {
+        const float end = start + share;
+        mark(start);
+        mark(end > 1.001f ? end - 1 : end);
+    }
+    if (c.launchBeats < 0)
+        mark(playedShare(c, c.progress));
+}
 } // namespace
 
 void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
@@ -32,7 +63,8 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
     const auto& p = ctx.palette;
     const auto faded = [](std::uint32_t c, float a) { return ::gui::theme::withOpacity(c, a); };
     const float captionY = r.y + 6;
-    const RectF box{r.x, r.y + kCaptionH, r.w, r.h - kCaptionH};
+    const float over = kCaptionH + kWholeH + kWholeGap;
+    const RectF box{r.x, r.y + over, r.w, r.h - over};
     dl.stroke(box, p.line, static_cast<float>(::gui::tokens::borderHairline));
 
     const int sel = view.takes.selected;
@@ -42,9 +74,11 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
     if (c == nullptr || c->state != TakeCell::State::Playing || c->roundBeats <= 0 || c->markerBeats <= 0)
     {
         dl.text(box.x + box.w * 0.5f, box.y + box.h * 0.5f, Align::Centre, TextStyleId::Label, p.muted,
-                "SHIFT + PAD SELECTS A TAKE");
+                view.takePage == TakePage::Groove ? "SHIFT + PAD SELECTS A TAKE" : "A PAD SELECTS A TAKE");
         return;
     }
+
+    wholeTake(dl, view, ctx, *c, {r.x, r.y + kCaptionH, r.w, kWholeH});
 
     // On REPITCH the markers do nothing until a variation is on: they show, dim, where SLICE would cut
     const auto& g = view.groove;

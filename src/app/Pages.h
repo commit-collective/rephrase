@@ -1,6 +1,6 @@
 // The pages the screen shows and the way back through them. BACK goes to the page shown before, HOME to the mode's
-// layout with nothing over it. A page is a layout (A, B or C), or a page over it: PHONES, SLICE, FX, the
-// settings, PROJECT or SCENE.
+// layout with nothing over it. A page is a layout (A, B or C), or a page over it: PHONES, SLICE, HOT SLICE,
+// FX, the settings, PROJECT or SCENE. SLICE and HOT SLICE are two sides of one page: going between them is no step.
 // Changing the mode starts the way back anew, as each mode has its own layout.
 //
 // Plain code for the UI thread, tested on the host (tests/pages_test.cpp).
@@ -18,6 +18,7 @@ enum class PageKind : std::uint8_t
     Layout,
     Phones,
     Slice,
+    Groove, // HOT SLICE
     Fx,
     Settings,
     Project,
@@ -32,6 +33,12 @@ struct Page
     bool operator==(const Page&) const noexcept = default;
 };
 
+// The pages that edit the selected take's slices
+inline constexpr bool slices(PageKind k) noexcept
+{
+    return k == PageKind::Slice || k == PageKind::Groove;
+}
+
 class PageHistory
 {
 public:
@@ -45,7 +52,7 @@ public:
             return;
         if (! known_ || now.sampling != current_.sampling)
             back_.clear();
-        else
+        else if (! slices(now.kind) || ! slices(current_.kind))
         {
             if (back_.size() == kKept)
                 back_.erase(back_.begin());

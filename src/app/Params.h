@@ -35,7 +35,7 @@ enum class ParamId : std::uint8_t
     Start,    // sixteenths of a beat, in slices of the loop
     Loop,     // quarter beats, 0 all of the take
     Position, // frames
-    // The SLICE page: the selected take's warp (engine::TakeWarp)
+    // SLICE and HOT SLICE: the selected take's warp (engine::TakeWarp) and its groove
     Warp,     // engine::Warp
     Marker,   // quarter beats
     SliceGap, // engine::SliceGap
@@ -165,8 +165,10 @@ inline constexpr std::array<ParamId, 6> kSamplingKnobs{ParamId::Input,  ParamId:
                                                        ParamId::Offset, ParamId::None,   ParamId::None};
 inline constexpr std::array<ParamId, 6> kTakeKnobs{ParamId::Level, ParamId::Pitch, ParamId::Filter,
                                                    ParamId::Start, ParamId::Loop,  ParamId::Position};
-inline constexpr std::array<ParamId, 6> kSliceKnobs{ParamId::Warp,   ParamId::Marker, ParamId::SliceGap,
-                                                    ParamId::Evolve, ParamId::None,   ParamId::None};
+inline constexpr std::array<ParamId, 6> kSliceKnobs{ParamId::Warp,  ParamId::Marker, ParamId::SliceGap,
+                                                    ParamId::Start, ParamId::Loop,   ParamId::Position};
+inline constexpr std::array<ParamId, 6> kGrooveKnobs{ParamId::Warp,  ParamId::Marker, ParamId::Evolve,
+                                                     ParamId::Start, ParamId::Loop,   ParamId::Position};
 inline ParamId knobParam(const std::array<ParamId, 6>& page, int knob) noexcept
 {
     return knob >= 1 && knob <= 6 ? page[static_cast<std::size_t>(knob - 1)] : ParamId::None;
@@ -342,10 +344,10 @@ inline int editParam(const ParamEdit& e, int value, int start, const ParamContex
     return value;
 }
 
-// A take's controls after an edit (kTakeKnobs, kSliceKnobs). `c.beats` is the take's. START picks a slice of the take
-// as long as its LENGTH, and wraps around the take. LENGTH halves and doubles, from a quarter beat up to the beats the
-// take recorded, never past them. Set outright, it takes the longest of those at or under the value. Either way START
-// comes down to a slice of the new length. POSITION moves by frames, a turn's clicks already sped up.
+// A take's controls after an edit (kTakeKnobs, kSliceKnobs, kGrooveKnobs). `c.beats` is the take's. START picks a slice
+// of the take as long as its LENGTH, and wraps around the take. LENGTH halves and doubles, from a quarter beat up to
+// the beats the take recorded, never past them. Set outright, it takes the longest of those at or under the value.
+// Either way START comes down to a slice of the new length. POSITION moves by frames, a turn's clicks already sped up.
 inline engine::TakeControls editControl(engine::TakeControls k, const ParamEdit& e, const ParamContext& c) noexcept
 {
     const int sixteenths = std::max(c.beats * 16, 1), quarters = std::max(c.beats * 4, 1);

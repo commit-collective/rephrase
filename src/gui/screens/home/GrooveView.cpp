@@ -40,7 +40,8 @@ void grooveGrid(DrawList& dl, const HomeView& view, const UiContext& ctx)
 void grooveStrip(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
-    const Box keep = kGrooveKeepBox;
+    const bool grooving = view.takePage == TakePage::Groove;
+    const Box mode = kGrooveModeBox, keep = kGrooveKeepBox;
     const float y = keep.y + keep.h * 0.5f;
     float x = kTimelineBox.x;
     for (std::size_t row = 0; row < kGrooveLook.size(); ++row)
@@ -50,8 +51,15 @@ void grooveStrip(DrawList& dl, const HomeView& view, const UiContext& ctx)
             dl.text(x, y, Align::Left, TextStyleId::Label, opaque(look.rgb), look.name);
             x += ctx.measure(TextStyleId::Label, look.name) + tk::space[3];
         }
-    if (! view.groove.on())
-        dl.text(x, y, Align::Left, TextStyleId::Label, p.muted, "THE PADS PLAY VARIATIONS");
+    if (grooving && ! view.groove.on())
+        dl.text(x, y, Align::Left, TextStyleId::Label, p.muted, "PADS PLAY VARIATIONS");
+    if (grooving)
+        dl.fill({mode.x, mode.y, mode.w, mode.h}, p.text);
+    else
+        inside(dl, mode, p.text, static_cast<float>(tk::borderHairline));
+    dl.text(mode.x + mode.w * 0.5f, y, Align::Centre, TextStyleId::Label, grooving ? p.bg : p.text, "REGROOVE");
+    if (! grooving)
+        return;
     inside(dl, keep, view.groove.ready ? p.text : p.line, static_cast<float>(tk::borderHairline));
     dl.text(keep.x + keep.w * 0.5f, y, Align::Centre, TextStyleId::Label, view.groove.ready ? p.text : p.muted, "KEEP");
 }

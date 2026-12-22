@@ -1,4 +1,4 @@
-// The SLICE page's pads (app/GroovePads.h): taps, fills, and two pads of a row at once.
+// HOT SLICE's pads (app/GroovePads.h): taps, fills, and two pads of a row at once.
 #include "app/GroovePads.h"
 
 #include <cstdio>

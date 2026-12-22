@@ -4,14 +4,12 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
-The SLICE page turns the pads into variations of the selected take, to play and keep.
-
-### Compatibility changes
-
-- On the SLICE page the pads no longer launch takes. SHIFT + pad selects one, and REC keeps the variation that plays.
+HOT SLICE turns the pads into variations of the selected take, to play and keep, and SLICE now edits its loop too.
 
 ### Takes
 
+- The SLICE page has START, LENGTH and POSITION on knobs 4 to 6, and shows where the loop sits in the whole take.
+- HOT SLICE, or REGROOVE on the SLICE page, puts variations of the selected take on the pads.
 - Four rows of pads shuffle, stutter, drop out or reverse a take's slices, from subtle to wild. The rows add up.
 - Tap a pad to turn its variation on or off, or hold it for a fill.
 - EVOLVE gives other versions of the variations that are on.

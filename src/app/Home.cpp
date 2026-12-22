@@ -260,9 +260,9 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         over_ = phonesPage() ? PageKind::Layout : PageKind::Phones;
         break;
     case H::Pad:
-        if (groovePage())
+        if (groovePads())
             groovePad(c.value, nowMs);
-        else if (slicePage()) // selected only: nothing is launched, recorded or deleted
+        else if (groovePage()) // selected only: nothing is launched, recorded or deleted
             view_.takes.selected = page_.slotOf(c.value);
         else
             pad(page_.slotOf(c.value), nowMs);
@@ -275,7 +275,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         turn(c.knob, c.value);
         break;
     case H::Rec:
-        if (slicePage())
+        if (groovePage())
             keepGroove();
         else
             rec();
@@ -421,10 +421,10 @@ void Home::fillGroove()
     auto& v = view_.groove;
     v = {};
     const int slot = view_.takes.selected;
-    if (! slicePage() || slot < 0 || slot >= engine::kTakes)
+    if (! slicePages() || slot < 0 || slot >= engine::kTakes)
         return;
     const auto& c = view_.takes.cells[static_cast<std::size_t>(slot)];
-    v.pads = groovePage();
+    v.pads = groovePads();
     v.ready = c.state == gui::home::TakeCell::State::Playing;
     const engine::TakeControls k = shownControls(slot);
     if (! v.ready || ! k.groove.on() || c.markerBeats <= 0)
@@ -575,7 +575,7 @@ void Home::logMade()
 // What the knobs are on the page shown, and whose: the takes to come or the selected take
 const std::array<ParamId, 6>& Home::knobs() const noexcept
 {
-    return slicePage() ? kSliceKnobs : view_.sampling ? kSamplingKnobs : kTakeKnobs;
+    return groovePage() ? kGrooveKnobs : slicePages() ? kSliceKnobs : view_.sampling ? kSamplingKnobs : kTakeKnobs;
 }
 int Home::knobTarget() const noexcept
 {
@@ -760,7 +760,7 @@ void Home::fillEncoders(double nowMs)
     if (fxPage())
         return fillFx(nowMs);
     const ParamContext ctx = context();
-    if (! view_.sampling || slicePage())
+    if (! view_.sampling || slicePages())
     {
         if (t.selected < 0 || t.cells[static_cast<std::size_t>(t.selected)].state == gui::home::TakeCell::State::Empty)
             return;
@@ -768,7 +768,7 @@ void Home::fillEncoders(double nowMs)
         for (int knob = 1; knob <= 6; ++knob)
             if (const ParamId id = knobParam(knobs(), knob); id != ParamId::None)
                 e[static_cast<std::size_t>(knob - 1)] = encoderView(id, takeValue(k, id), ctx, takeStart(id, ctx));
-        if (slicePage() && ! k.groove.on())
+        if (! k.groove.on())
             for (int knob = 1; knob <= 6; ++knob)
                 if (knobParam(knobs(), knob) == ParamId::Evolve)
                     e[static_cast<std::size_t>(knob - 1)].value = "OFF";
@@ -1258,7 +1258,9 @@ void Home::touch(int x, int y)
         setInputMonitor(! view_.inputMonitor);
     else if (const int tile = fxPage() ? gui::home::fxTileAt(x, y) : -1; tile >= 0)
         fxTile_ = tile;
-    else if (slicePage() && gui::home::kGrooveKeepBox.holds(x, y))
+    else if (slicePages() && gui::home::kGrooveModeBox.holds(x, y))
+        over_ = groovePage() ? PageKind::Slice : PageKind::Groove;
+    else if (groovePage() && gui::home::kGrooveKeepBox.holds(x, y))
         keepGroove();
     else if (const int cell = gui::home::grooveShown(view_) ? gui::home::miniPadAt(x, y) : -1; cell >= 0)
     {
@@ -1360,13 +1362,15 @@ void Home::readTakes(double nowMs)
     const auto& s = snap_;
     view_.transport.startBeats = s.startBeats;
     t.phonesPage = phonesPage();
-    view_.takePage = fxPage()      ? gui::home::TakePage::Fx
-                     : slicePage() ? gui::home::TakePage::Slice
-                                   : gui::home::TakePage::None;
+    view_.takePage = fxPage()       ? gui::home::TakePage::Fx
+                     : groovePage() ? gui::home::TakePage::Groove
+                     : slicePages() ? gui::home::TakePage::Slice
+                                    : gui::home::TakePage::None;
     view_.mainFxOn = mainFxOn_;
-    t.hint = phonesPage()     ? "PHONES \xC2\xB7 PAD: IN OR OUT"
-             : slicePage()    ? (shift_ ? "SLICE \xC2\xB7 PAD SELECTS A TAKE" : "SLICE \xC2\xB7 HOLD A PAD: A FILL")
-             : fxPage()       ? "FX \xC2\xB7 THE LAST PAD PRESSED"
+    t.hint = phonesPage()   ? "PHONES \xC2\xB7 PAD: IN OR OUT"
+             : groovePage() ? (shift_ ? "REGROOVE \xC2\xB7 PAD SELECTS A TAKE" : "REGROOVE \xC2\xB7 HOLD A PAD: A FILL")
+             : slicePages() ? "SLICE \xC2\xB7 THE LAST PAD PRESSED"
+             : fxPage()     ? "FX \xC2\xB7 THE LAST PAD PRESSED"
              : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
                               : "PAD STARTS OR STOPS ON THE BAR";
     t.focus = -1;
@@ -1444,7 +1448,7 @@ void Home::readTakes(double nowMs)
                             in.next != engine::TakeState::Empty))
             t.focus = i;
     }
-    if (slicePage())
+    if (slicePages())
         readSliceWave(budget);
     fillGroove();
     keepAudio(s);
@@ -2005,7 +2009,7 @@ void Home::lamps(surface::LampFrame& f) const
     using L = gui::home::PadLook;
     for (int pad = 0; pad < kPadsPerPage; ++pad)
     {
-        if (groovePage())
+        if (groovePads())
         {
             const auto row = static_cast<std::size_t>(grooveRow(pad));
             const int pick = groovePick(pad);
@@ -2079,7 +2083,8 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::PadModeMute] = {phonesPage() ? M::On : M::Off, lc::white};
     f[hal::Control::FxSelect] = {fxPage() ? M::On : M::Off, lc::white};
     f[hal::Control::FxOn] = {mainFxOn_ ? M::BlinkSlow : M::Off, lc::white};
-    f[hal::Control::PadModeSlice] = {slicePage() ? M::On : M::Off, lc::white};
+    f[hal::Control::PadModeSlice] = {over_ == PageKind::Slice ? M::On : M::Off, lc::white};
+    f[hal::Control::PadModeHotSlice] = {groovePage() ? M::On : M::Off, lc::white};
     // The strip: the PHONES blend, only where the strip sets it, on the PHONES page and while SHIFT is held
     if (phonesPage() || shift_)
     {

@@ -362,6 +362,7 @@ private:
     int editSlot_ = -1;
     int editWhat_ = 0; // the knob last turned on it: a ParamId, or kFxEdit and on for the FX page's
     MainFx mainFx_;
+    bool selectOnly_ = false; // SCALE: the pads only select
     bool mainFxOn_ = false, mainFxSent_ = false;
     double mainFxMs_ = -1; // its last change not kept yet
     int fxTile_ = 0;       // the FX page's effect its knobs set

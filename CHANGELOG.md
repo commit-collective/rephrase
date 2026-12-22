@@ -15,6 +15,10 @@ Takes have their own effects, and MAIN has one more on the panel's FX controls.
 - Echo times, repeats, the ducker, the flanger and the phaser follow the tempo.
 - Sessions and snapshots keep the takes' effects, and NUDGE − undoes a change to them.
 
+### Pads
+
+- SCALE makes the pads only select a take, to change its settings without launching or stopping it.
+
 ## v0.5.0
 
 Takes can follow the tempo without changing pitch, and Rephrase keeps time on its own when no deck leads.

@@ -59,7 +59,17 @@ void panel()
     const auto fader = app::homeCommand(ev(Control::TempoFader, K::Value, 700), s);
     CHECK(fader.kind == H::TempoFader && fader.value == 700);
     CHECK(app::homeCommand(ev(Control::FxOn, K::Press), s).kind == H::FxOn);
-    CHECK(app::homeCommand(ev(Control::FxOn, K::Release), s).kind == H::None);   // it stays on
+    CHECK(app::homeCommand(ev(Control::FxOn, K::Release), s).kind == H::None); // it stays on
+    CHECK(app::homeCommand(ev(Control::PadModeScale, K::Press), s).kind == H::SelectOnly);
+    s.selectOnly = true;
+    for (const bool shift : {false, true}) // SHIFT does not delete or record either
+    {
+        s.shift = shift;
+        const auto only = app::homeCommand(ev(hal::pad(3), K::Press), s);
+        CHECK(only.kind == H::PadSelect && only.value == 2);
+    }
+    s.shift = s.selectOnly = false;
+    CHECK(app::homeCommand(ev(hal::pad(3), K::Press), s).kind == H::Pad);
     CHECK(app::homeCommand(ev(Control::FxSelect, K::Press), s).kind == H::None); // the FX page's, app/Navigator.cpp
     const auto amount = app::homeCommand(ev(Control::FxLevel, K::Value, 512), s);
     CHECK(amount.kind == H::FxLevel && amount.value == 512);

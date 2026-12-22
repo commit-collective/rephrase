@@ -587,6 +587,8 @@ void Home::fillFx(double nowMs)
     const auto& s = main ? mainFx_.chosen() : fx[static_cast<std::size_t>(fxTile_)];
     for (int knob = kFxPickKnob; knob <= kFxAmountKnob; ++knob)
         view_.encoders[static_cast<std::size_t>(knob - 1)] = fxEncoder(s, knob);
+    if (main)
+        view_.encoders[kFxAmountKnob - 1].name = "FX LEVEL"; // the panel's own knob: this one does nothing
 }
 
 // Every change of a parameter: SAMPLING's on the takes to come, performing mode's on a playing take

@@ -292,7 +292,7 @@ sound that comes in, and the colored part is what the effect makes of it:
 - DRIVE and LO-FI show a wave and how they bend it.
 - EQ shows the level from low to high notes. COMP shows the level that comes out for each level that goes in.
 
-Knob 1 picks the effect, and knob 6 sets how much of it you hear. The knobs between them depend on the effect:
+Knob 1 picks the effect, and knob 6 sets how much of it you hear, except for MAIN's, which follows FX LEVEL. The knobs between them depend on the effect:
 
 | Effect | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|
@@ -319,7 +319,7 @@ A take recorded on an empty pad starts without effects.
 
 - **SHIFT + FX** goes to the next of ECHO, REVERB, REPEAT and DUCKER. Knob 1 on the FX page picks one too.
 - **FX ON** turns it on, and flashes while it is on. Press it again to turn it off. Echoes and reverb ring out.
-- **FX LEVEL** sets how much of it you hear. All four share it.
+- **FX LEVEL** sets how much of it you hear. All four share it. Knob 6 shows the level but does not change it.
 
 REPEAT plays the last part of a beat over and over while it is on. When you turn it off, the takes are where they
 would have been without it. Turn FX LEVEL all the way up to hear the repeat alone. DUCKER dips the sound in time with the

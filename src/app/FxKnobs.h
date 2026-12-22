@@ -187,12 +187,10 @@ public:
                 choose(value, false);
             return;
         }
-        if (knob == kFxAmountKnob && kind == ParamEdit::Kind::Reset)
-            return setAmount(kStartAmount);
+        if (knob == kFxAmountKnob)
+            return; // FX LEVEL alone sets it
         auto& s = each_[static_cast<std::size_t>(type_)];
         s = editFxValue(s, knob, kind, value, fine);
-        if (knob == kFxAmountKnob)
-            setAmount(s.value[engine::kFxAmount]);
     }
     // Its lines in layout.conf: the effect chosen, then each one's knobs
     std::string kept() const

@@ -81,6 +81,8 @@ void onMain()
     CHECK(m.chosen().type == FxType::Echo && m.chosen().value[engine::kFxAmount] == app::MainFx::kStartAmount);
     m.setAmount(80); // FX LEVEL is every effect's
     m.edit(2, Kind::Step, -1, false);
+    m.edit(app::kFxAmountKnob, Kind::Step, 5, false); // and only FX LEVEL's
+    m.edit(app::kFxAmountKnob, Kind::Reset, 0, false);
     const auto echo = m.chosen();
     m.choose(1, true);
     CHECK(m.chosen().type == FxType::Reverb && m.chosen().value[engine::kFxAmount] == 80);

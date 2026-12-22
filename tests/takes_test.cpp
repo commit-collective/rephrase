@@ -1583,6 +1583,10 @@ void restores()
     // Never on a pad that records
     CHECK(b.bank.arm(2, b.take.data() + 2 * 44100 * 10, 44100 * 10, b.at));
     CHECK(! b.bank.restore(2, r));
+    // Never with a beat its audio does not have
+    r.cutFramesPerBeat = 1e-9;
+    CHECK(! b.bank.restore(3, r));
+    r.cutFramesPerBeat = Bench::kFpb;
     // A loaded session's on a playing pad: stopped, off MAIN, the playing one fading out
     r.id = 100;
     r.stopped = true;

@@ -360,11 +360,6 @@ private:
     {
         return t.clock + (frame - static_cast<double>(t.clockFrame)) * t.rate;
     }
-    static double wrapped(double x, double n) noexcept
-    {
-        const double m = std::fmod(x, n);
-        return m < 0 ? m + n : m;
-    }
 
     TakeSettings settings_;
     Grid grid_;

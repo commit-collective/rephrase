@@ -648,8 +648,104 @@ void slices()
     CHECK(std::fabs(play(1, G::Loop, 200, -1000)[100] - 1100) < 2); // POSITION moves the audio under the markers
 }
 
+// SLICE coming back in the middle of a slice or its gap plays what it would have played there, had it never stopped
+void sliceResumes()
+{
+    constexpr std::uint32_t n = 40000;
+    std::vector<float> none(2 * n);
+    const engine::TakeLoop round{{none.data(), n}, 0, static_cast<float>(n)};
+    using G = engine::SliceGap;
+    for (const G gap : {G::Silence, G::Loop, G::PingPong})
+        for (const double rate : {0.23, 0.31, 0.5, 0.7, 1.0, 1.7})
+            for (double from = 1100; from < n; from += 1370)
+            {
+                engine::SlicePlace a, b;
+                engine::GrainPitch pitch;
+                const engine::TakeReader steady{round, n, 0, rate, 10000, gap, &a};
+                const engine::TakeReader back{round, n, 0, rate, 10000, gap, &b};
+                double p = 0;
+                steady.rebase(pitch, p);
+                while (p < from)
+                    steady.step(pitch, p);
+                double q = p;
+                back.rebase(pitch, q);
+                bool same = true;
+                for (int i = 0; i < 6000; ++i) // each turn is on a whole frame, so they may be a few apart
+                {
+                    steady.step(pitch, p);
+                    back.step(pitch, q);
+                    if (i > 200 && a.fadeLeft == 0 && b.fadeLeft == 0)
+                        same = same && a.silent == b.silent && (a.silent || std::fabs(a.at - b.at) < 8);
+                }
+                CHECK(same);
+            }
+}
+
+// SLICE with PITCH: a slice's hit is on its marker, whatever the shift
+void sliceHitWithPitch()
+{
+    constexpr std::uint32_t n = 40000;
+    std::vector<float> click(2 * n);
+    click[2 * 10000] = click[2 * 10000 + 1] = 1;
+    const engine::TakeLoop round{{click.data(), n}, 0, static_cast<float>(n)};
+    for (const float ratio : {0.5f, 1.5f, 2.0f, 3.9f})
+    {
+        engine::SlicePlace place;
+        engine::GrainPitch pitch;
+        const engine::TakeReader reader{round, n, 0, 0.5, 10000, engine::SliceGap::Silence, &place};
+        double p = 0;
+        reader.rebase(pitch, p);
+        int hit = -1;
+        float most = 0;
+        for (int i = 0; i < 24000; ++i)
+        {
+            float l, r;
+            reader.read(pitch, p, ratio, l, r);
+            if (std::fabs(l) > most)
+            {
+                most = std::fabs(l);
+                hit = i;
+            }
+            reader.step(pitch, p);
+        }
+        CHECK(std::abs(hit - 20000) <= 8);
+    }
+}
+
+// Read backward, a PING-PONG gap an octave up is held to the band as the same read forward is
+void bandLimitBackward()
+{
+    constexpr std::uint32_t n = 44100;
+    auto buf = sine(n, 18000.0f);
+    const engine::TakeLoop audio{{buf.data(), n}, 0, static_cast<float>(n)};
+    engine::GrainPitch g;
+    double at = 0, power = 0;
+    for (int i = 0; i < 16384; ++i)
+    {
+        float l, r;
+        g.next(audio, at, 2.0f, l, r, -1.0f);
+        at = at < 1 ? at - 1 + n : at - 1;
+        if (i >= 4096)
+            power += static_cast<double>(l) * static_cast<double>(l);
+    }
+    CHECK(std::sqrt(power / (16384 - 4096)) < 0.1);
+}
+
+// Around a round of any size in one go, a damaged one of nearly nothing included: the audio thread never counts it out
+void aroundAnyRound()
+{
+    CHECK(engine::wrapAround(-1, 10) == 9 && engine::wrapAround(10, 10) == 0 && engine::wrapAround(25, 10) == 5);
+    const double in = engine::wrapAround(1e6, 1e-9);
+    CHECK(in >= 0 && in < 1e-9);
+    CHECK(engine::wrapAround(-1e-20, 10) < 10);
+}
+
 int main()
 {
+    aroundAnyRound();
+    sliceResumes();
+    sliceHitWithPitch();
+    bandLimitBackward();
     rescale();
     pitch();
     shortRound();

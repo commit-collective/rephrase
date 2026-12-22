@@ -245,7 +245,7 @@ void TakeBank::setMasterGrid(const Grid& g) noexcept
             continue;
         }
         const double everyOut = every / t.rate;
-        double apart = wrapped(deltaOut - t.move, everyOut); // around the bar
+        double apart = wrapAround(deltaOut - t.move, everyOut); // around the bar
         if (apart > everyOut / 2)
             apart -= everyOut;
         if (! t.moveSeen || std::fabs(apart) > kDriftFrames)
@@ -523,7 +523,7 @@ bool TakeBank::restore(int slot, const Restored& r) noexcept
     auto& old = takes_[index(slot)];
     auto& fading = next_[index(slot)];
     const auto recording = [](const Take& t) { return t.state == TakeState::Armed || t.state == TakeState::Recording; };
-    if (r.buffer == nullptr || r.length == 0 || r.cutBeats <= 0 || r.cutFramesPerBeat <= 0 || recording(old) ||
+    if (r.buffer == nullptr || ! timingFits(r.length, r.cutBeats, r.cutFramesPerBeat) || recording(old) ||
         recording(fading))
         return false;
     if (r.stopped) // PLAY does not launch it for the take STOP stopped there
@@ -796,7 +796,7 @@ TakeReader TakeBank::readerOf(Take& t, double speed) noexcept
     const TakeAudio audio{t.buffer, t.length};
     return {{audio, t.startAt, static_cast<float>(t.loop)},
             t.loop,
-            wrapped(t.position, t.loop),
+            wrapAround(t.position, t.loop),
             speed,
             t.slice,
             t.controls.warp.gap,
@@ -808,7 +808,7 @@ TakeReader TakeBank::oldReaderOf(Take& t) noexcept
     const TakeAudio audio{t.buffer, t.length};
     return {{audio, t.oldStartAt, static_cast<float>(t.oldLoop)},
             t.oldLoop,
-            wrapped(t.oldPosition, t.oldLoop),
+            wrapAround(t.oldPosition, t.oldLoop),
             t.oldRate,
             t.oldSlice,
             t.controls.warp.gap,
@@ -824,7 +824,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     const float ratio = pitchRatio(static_cast<float>(t.controls.cents) / 100), gain = levelGain(t.controls.level10);
     TakeReader now = readerOf(t, step), old = oldReaderOf(t);
     double c = t.clock, co = t.oldClock;
-    double p = wrapped(c, t.loop), q = wrapped(co, t.oldLoop);
+    double p = wrapAround(c, t.loop), q = wrapAround(co, t.oldLoop);
     const auto rate = static_cast<float>(settings_.rate);
     // The bar a launch or a stop waits for, the slot's own take's: an old one fading out waits for none
     const bool mine = current(t, slot);
@@ -931,7 +931,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
                 beginJump(t);
                 old = oldReaderOf(t);
                 co = t.oldClock;
-                q = wrapped(co, t.oldLoop);
+                q = wrapAround(co, t.oldLoop);
             }
             else // from silence: the grains start at its top
                 t.rebase = true;
@@ -944,7 +944,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             t.pull = 0; // and no correction from before: the rest of the period at its rate
             step = t.rate;
             now.rate = step;
-            p = wrapped(c, t.loop);
+            p = wrapAround(c, t.loop);
             launch = false;
             scheduler_.cancelLaunch(slot);
             t.launched = launched = true;
@@ -1161,7 +1161,7 @@ TakeInfo TakeBank::info(int slot) const noexcept
                 std::max(0.0, scheduler_.beatsToLaunch(slot, static_cast<double>(now_) + settings_.roundTripFrames)));
         if (t.loop > 0)
             i.progress = static_cast<float>(
-                wrapped(clockAt(t, static_cast<double>(now_) + settings_.roundTripFrames), t.loop) / t.loop);
+                wrapAround(clockAt(t, static_cast<double>(now_) + settings_.roundTripFrames), t.loop) / t.loop);
         i.roundBeats = t.framesPerBeat > 0 ? static_cast<float>(t.loop / t.framesPerBeat) : 0;
         i.roundStart =
             t.beats > 0 && t.framesPerBeat > 0 ? static_cast<float>(t.startAt / (t.beats * t.framesPerBeat)) : 0;

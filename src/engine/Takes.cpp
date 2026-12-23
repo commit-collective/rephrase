@@ -589,7 +589,7 @@ void TakeBank::switchTo(int slot, const Switch& s) noexcept
     staged_ |= 1u << index(slot);
 }
 
-void TakeBank::switchGo() noexcept
+void TakeBank::switchGo(int beats) noexcept
 {
     const double here = static_cast<double>(now_) + settings_.roundTripFrames;
     for (std::size_t i = 0; i < takes_.size(); ++i)
@@ -606,10 +606,10 @@ void TakeBank::switchGo() noexcept
         scheduler_.cancelLaunch(slot);
         scheduler_.cancelStop(slot);
         if (want && ! on && s.take == Switch::Take::Keep) // a new take asks for its own launch once it is there
-            scheduler_.requestLaunch(slot, here);
+            scheduler_.requestLaunch(slot, here, beats);
         else if (! want && on && s.take == Switch::Take::Keep)
-            scheduler_.requestStop(slot, here);
-        scheduler_.requestSwitch(slot, here);
+            scheduler_.requestStop(slot, here, beats);
+        scheduler_.requestSwitch(slot, here, beats);
     }
     staged_ = 0;
     updateTransport();

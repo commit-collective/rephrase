@@ -3,7 +3,10 @@
 //   session.txt   the pads' settings, key=value lines as in rephrase.conf: pad.<n>.<field>=<value>, and the
 //                 snapshots': snapshot.<s>.main=<pads on MAIN, one bit each> and snapshot.<s>.pad.<n>.<field>=<value>
 //   takeNN.wav    each filled pad's take, 32-bit float stereo at the engine's rate, NN its pad from 01
+//                 The arrangement's: arrangement.beats, .loop, .pad.<n>.<field> for its take <n> and a line
+//                 arrangement.event=<beat>|<pad>|<take>|<on MAIN>|<field>=<value>... for each change of a pad
 //   snapSS-takeNN.wav  a take only snapshots hold, named after the first snapshot SS that has it, on pad NN
+//   arrNNN.wav    a take only the arrangement holds, its take NNN
 //   takeNN-drums.wav, -bass, -vocals, -other  the stems of a take that is split, beside it, in the same format
 //
 // A session saved over writes its takes beside the old ones, with a version before their names (v2-take01.wav), then
@@ -13,6 +16,7 @@
 // code, tested on the host (tests/session_file_test.cpp).
 #pragma once
 
+#include "app/Arrangement.h"
 #include "app/TakeName.h"
 #include "engine/TakeVoice.h"
 
@@ -29,8 +33,9 @@ inline constexpr char kSessionsFolder[] = "sessions";
 inline constexpr char kSessionText[] = "session.txt";
 inline constexpr int kSessionDigits = 4; // a session's folder name: its number, 0001 to 9999
 inline constexpr int kSessionsMax = 9999;
-// The most of a session.txt read: 16 pads and 16 full snapshots, with long titles, take less than half of it
-inline constexpr std::size_t kSessionTextBytes = 1024 * 1024;
+// The most of a session.txt read: 16 pads, 16 full snapshots and a full arrangement, with long titles, take less than
+// half of it
+inline constexpr std::size_t kSessionTextBytes = 4 * 1024 * 1024;
 inline constexpr int kSessionFormat = 1; // session.txt's `format`, raised when a reader of an older one would err
 
 // A pad as session.txt keeps it
@@ -56,13 +61,23 @@ struct SavedSnapshot
     std::vector<SavedPad> pads;
     bool operator==(const SavedSnapshot&) const = default;
 };
+// The arrangement as session.txt keeps it, its takes' `pad` their place
+struct SavedArrangement
+{
+    double beats = 0; // 0: none
+    bool loop = false;
+    std::vector<SavedPad> takes;
+    std::vector<Arrangement::Event> events;
+    bool operator==(const SavedArrangement&) const = default;
+};
 struct SavedSession
 {
     int format = 0; // 0: not a session file
     std::string name;
     std::vector<SavedPad> pads;
     std::vector<SavedSnapshot> snapshots;
-    bool whole = true; // no pad or snapshot it names was left out
+    SavedArrangement arrangement;
+    bool whole = true; // no pad, snapshot or change it names was left out
 };
 
 // What tells a session apart in a list
@@ -78,6 +93,8 @@ struct SessionInfo
 std::string takeFileName(int pad);
 // The file name of a take only snapshots hold, after snapshot `snapshot` and pad `pad`, both from 0
 std::string snapshotFileName(int snapshot, int pad);
+// The file name of a take only the arrangement holds, its place there from 0
+std::string arrangementFileName(int take);
 // The file name of stem `stem` of the take in `file`: take01-drums.wav
 std::string stemFileName(const std::string& file, int stem);
 // The same name in version `version` of its session: as it is in the first one, then v2- and on before it
@@ -93,14 +110,14 @@ std::string sessionFolderName(int number);
 int sessionNumber(std::string_view folder);
 
 std::string sessionText(const std::vector<SavedPad>& pads, const std::vector<SavedSnapshot>& snapshots = {},
-                        std::string_view name = {});
-// The name, pads and snapshots of a session.txt. A line it does not know is skipped, a setting out of its range is at
-// its default, and a pad without its file, its beats or their tempo is left out.
+                        std::string_view name = {}, const SavedArrangement& arrangement = {});
+// The name, pads, snapshots and arrangement of a session.txt. A line it does not know is skipped, a setting out of its
+// range is at its default, and a pad without its file, its beats or their tempo is left out.
 SavedSession parseSession(std::string_view text);
 // The same session.txt with another name, empty for none
 std::string renamedSession(std::string_view text, std::string_view name);
 SessionInfo sessionInfo(std::string name, const std::vector<SavedPad>& pads);
-// The same from a session.txt, its snapshots skipped
+// The same from a session.txt, its snapshots and arrangement skipped
 SessionInfo describeSession(std::string_view text);
 
 // A WAV file of `frames` stereo frames, interleaved

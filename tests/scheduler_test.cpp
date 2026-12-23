@@ -125,6 +125,21 @@ void masterGone()
     CHECK(s.launchAt(2, 62100) == 1000 + 4 * 22050);
 }
 
+// A request with a quantize of its own, and the switch's carried over to the launch it brings
+void ownQuantize()
+{
+    engine::Scheduler s;
+    s.setRate(44100);
+    s.setLaunchBeats(16);
+    s.setClock(bars());
+    s.requestSwitch(0, 1000 + 22050, 1);
+    s.requestStop(1, 1000 + 1.5 * 22050, 1);
+    s.requestLaunch(2, 1000 + 22050);
+    s.launchOnSwitch(0);
+    CHECK(s.switchAt(0, 0) == s.launchAt(0, 0) && s.stopAt(1, 0) == s.switchAt(0, 0) + 22050);
+    CHECK(s.launchAt(2, 0) > s.stopAt(1, 0));
+}
+
 // The tempo stays when the source stops: what the timeline scales by
 void keptTempo()
 {
@@ -151,6 +166,7 @@ int main()
     onTheBar();
     shortLoop();
     newMaster();
+    ownQuantize();
     keptTempo();
     fractionalDownbeat();
     masterGone();

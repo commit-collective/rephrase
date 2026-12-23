@@ -120,7 +120,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         bank_.switchTo(c.slot, c.pad);
         break;
     case K::SwitchGo:
-        bank_.switchGo();
+        bank_.switchGo(c.goBeats);
         break;
     case K::MainFx:
         mainFx_.set(c.fx, c.fxOn);

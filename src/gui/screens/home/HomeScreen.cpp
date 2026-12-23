@@ -1,6 +1,7 @@
 #include "gui/screens/home/HomeScreen.h"
 
 #include "gui/core/FitText.h"
+#include "gui/screens/home/ArrangerLanes.h"
 #include "gui/screens/home/FxChainView.h"
 #include "gui/screens/home/GrooveView.h"
 #include "gui/screens/home/HomeLayout.h"
@@ -15,6 +16,7 @@
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace gui::home
@@ -179,7 +181,7 @@ void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const Lin
     }
 }
 
-// The layout selector at the right of Rephrase's own tile: A, B, C, the one in use filled.
+// The layout selector at the right of Rephrase's own tile: A, B, C, D, the one in use filled.
 void layoutSelector(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
@@ -210,20 +212,22 @@ void ownTile(DrawList& dl, const HomeView& view, const UiContext& ctx, float x)
     {
         char text[16];
         std::snprintf(text, sizeof text, "%d", link.number);
-        dl.text(x + kTilePad, mid, Align::Left, TextStyleId::Heading, p.text, text);
-        dl.text(x + kTilePad + 22, mid, Align::Left, TextStyleId::Label, p.sync, "SYNC");
+        dl.text(x + kTilePad, mid - 8, Align::Left, TextStyleId::Heading, p.text, text);
+        dl.text(x + kTilePad, mid + 11, Align::Left, TextStyleId::Caption, p.sync, "SYNC");
     }
     else
     {
-        const char* why = link.phase == Phase::Off          ? "LINK OFF"
-                          : link.phase == Phase::NoNetwork  ? "NO NETWORK"
-                          : link.phase == Phase::NoCable    ? "NO CABLE"
-                          : link.phase == Phase::Addressing ? "ADDRESS..."
-                          : link.phase == Phase::Listening  ? "LISTENING"
-                                                            : "NO NUMBER";
+        using Words = std::pair<const char*, const char*>; // over one another, the selector has the rest
+        const Words why = link.phase == Phase::Off          ? Words{"LINK", "OFF"}
+                          : link.phase == Phase::NoNetwork  ? Words{"NO", "LINK"}
+                          : link.phase == Phase::NoCable    ? Words{"NO", "CABLE"}
+                          : link.phase == Phase::Addressing ? Words{"LINK", "WAITS"}
+                          : link.phase == Phase::Listening  ? Words{"LINK", "WAITS"}
+                                                            : Words{"NO", "NUM."};
         const bool warn =
             link.phase == Phase::NoNetwork || link.phase == Phase::NoNumber || link.phase == Phase::NoCable;
-        dl.text(x + kTilePad, mid, Align::Left, TextStyleId::Caption, warn ? p.warn : p.muted, why);
+        dl.text(x + kTilePad, mid - 7, Align::Left, TextStyleId::Caption, warn ? p.warn : p.muted, why.first);
+        dl.text(x + kTilePad, mid + 8, Align::Left, TextStyleId::Caption, warn ? p.warn : p.muted, why.second);
     }
     layoutSelector(dl, view, ctx);
 }
@@ -1178,6 +1182,12 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         meters(dl, view, p);
         barStrip(dl, view, ctx, {kBarStripBox.x, kBarStripBox.y, kBarStripBox.w, kBarStripBox.h});
         bigPads(dl, view, ctx, {kBigPadsBox.x, kBigPadsBox.y, kBigPadsBox.w, kBigPadsBox.h});
+        break;
+    case Layout::Arranger:
+        decks(dl, view, ctx);
+        titleRow(dl, view, ctx, kBelowTiles + 5);
+        meters(dl, view, p);
+        arrangerLanes(dl, view, ctx);
         break;
     }
 

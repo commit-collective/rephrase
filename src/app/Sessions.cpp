@@ -152,7 +152,7 @@ int Sessions::current() const noexcept
     return hasNumber(current_) ? current_ : 0;
 }
 
-bool Sessions::save(const Session& pads, const Snapshots& snapshots, int over)
+bool Sessions::save(const Session& pads, const Snapshots& snapshots, int over, const Arrangement* arrangement)
 {
     if (! available())
         note_ = "NO STICK TO SAVE TO";
@@ -165,7 +165,8 @@ bool Sessions::save(const Session& pads, const Snapshots& snapshots, int over)
     else if (over == 0 && std::max(numbers_.empty() ? 0 : numbers_.front(), tried_) >= kSessionsMax)
         note_ = "NO ROOM FOR MORE SESSIONS";
     else if (std::all_of(pads.begin(), pads.end(), [](const PadTake& p) { return p.empty(); }) &&
-             std::all_of(snapshots.begin(), snapshots.end(), [](const auto& s) { return s == nullptr; }))
+             std::all_of(snapshots.begin(), snapshots.end(), [](const auto& s) { return s == nullptr; }) &&
+             arrangement == nullptr)
         note_ = "NO TAKES TO SAVE";
     else
     {
@@ -174,7 +175,7 @@ bool Sessions::save(const Session& pads, const Snapshots& snapshots, int over)
         number_ = over == 0 ? tried_ : over;
         const auto* kept = over == 0 ? nullptr : info(over);
         name_ = kept != nullptr ? kept->name : std::string{};
-        // Each take's file, written once however many pads and snapshots have it
+        // Each take's file, written once however many pads, snapshots and changes have it
         const auto fileOf = [this](AudioPool::Handle asset, std::string name)
         {
             for (const auto& p : pending_)
@@ -210,6 +211,16 @@ bool Sessions::save(const Session& pads, const Snapshots& snapshots, int over)
                     snap.pads.push_back(saved(pad, p, fileOf(p.asset, snapshotFileName(index, pad)), split(p)));
                 }
             savedSnapshots_.push_back(std::move(snap));
+        }
+        if (arrangement != nullptr)
+        {
+            savedArrangement_ = {arrangement->beats, arrangement->loop, {}, arrangement->events};
+            for (const auto& t : arrangement->takes)
+            {
+                const int place = static_cast<int>(savedArrangement_.takes.size());
+                savedArrangement_.takes.push_back(
+                    saved(place, t, fileOf(t.asset, arrangementFileName(place)), split(t)));
+            }
         }
         state_ = State::Saving;
         next_ = 0;
@@ -295,6 +306,8 @@ bool Sessions::saveBeside(const std::string& names)
     for (auto& s : savedSnapshots_)
         for (auto& p : s.pads)
             p.file = versionedFileName(p.file, version);
+    for (auto& t : savedArrangement_.takes)
+        t.file = versionedFileName(t.file, version);
     return true;
 }
 
@@ -320,7 +333,7 @@ void Sessions::saveNext(std::uint32_t sent)
         files_.save(folder + "/" + p.file, bytes, kTag, next_ == 0 && over_ == Over::No);
     }
     else if (next_ == pending_.size())
-        files_.save(folder + "/" + kSessionText, sessionText(saved_, savedSnapshots_, name_), kTag,
+        files_.save(folder + "/" + kSessionText, sessionText(saved_, savedSnapshots_, name_, savedArrangement_), kTag,
                     next_ == 0 && over_ == Over::No);
     else if (over_ == Over::Writing && ! oldFiles_.empty())
     {
@@ -474,6 +487,7 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
         std::for_each(s.pads.begin(), s.pads.end(), add);
         for (const auto& snap : s.snapshots)
             std::for_each(snap.pads.begin(), snap.pads.end(), add);
+        std::for_each(s.arrangement.takes.begin(), s.arrangement.takes.end(), add);
         if (s.format > kSessionFormat)
             stop(numbered("", number_, " IS FROM A NEWER REPHRASE"), sent);
         else if (s.format == 0)
@@ -485,6 +499,7 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
             infos_.insert_or_assign(number_, sessionInfo(std::move(s.name), s.pads));
             saved_ = std::move(s.pads);
             savedSnapshots_ = std::move(s.snapshots);
+            savedArrangement_ = std::move(s.arrangement);
             if (takeFiles_.empty()) // only empty snapshots
                 loadedWhole(sent);
             else
@@ -557,30 +572,31 @@ void Sessions::loadedStem(FileWriter::Result& r, std::uint32_t sent, const std::
     loadOn(sent);
 }
 
-// Each pad and snapshot with a reference of its own to its take, the reads' let go
+// Each pad, snapshot and arranged take with a reference of its own to its take, the reads' let go
 void Sessions::loadedWhole(std::uint32_t sent)
 {
-    const auto put = [this](const std::vector<SavedPad>& from, Session& to)
+    const auto takeOf = [this](const SavedPad& pad) -> PadTake
+    {
+        const auto at = std::find(takeFiles_.begin(), takeFiles_.end(), pad.file) - takeFiles_.begin();
+        const auto h = takesRead_.at(static_cast<std::size_t>(at));
+        pool_.retain(h);
+        const std::uint32_t length = pool_.length(h);
+        double framesPerBeat = pad.cutFramesPerBeat;
+        if (! engine::timingFits(length, pad.cutBeats, framesPerBeat)) // damaged: its audio says
+        {
+            framesPerBeat = static_cast<double>(length) / pad.cutBeats;
+            APP_LOG_WARN("sessions", "LOAD %s: its tempo is not its audio's, now %.1f frames a beat", pad.file.c_str(),
+                         framesPerBeat);
+        }
+        auto controls = pad.controls;
+        if (pool_.stems(h) == nullptr)
+            controls.stems = engine::kAllStems; // its stems did not come, and a later split starts whole
+        return {h, 0, pad.cutBeats, framesPerBeat, controls, pad.countBeats, pad.name, pad.source};
+    };
+    const auto put = [&takeOf](const std::vector<SavedPad>& from, Session& to)
     {
         for (const auto& pad : from)
-        {
-            const auto at = std::find(takeFiles_.begin(), takeFiles_.end(), pad.file) - takeFiles_.begin();
-            const auto h = takesRead_.at(static_cast<std::size_t>(at));
-            pool_.retain(h);
-            const std::uint32_t length = pool_.length(h);
-            double framesPerBeat = pad.cutFramesPerBeat;
-            if (! engine::timingFits(length, pad.cutBeats, framesPerBeat)) // damaged: its audio says
-            {
-                framesPerBeat = static_cast<double>(length) / pad.cutBeats;
-                APP_LOG_WARN("sessions", "LOAD pad %d: its tempo is not its audio's, now %.1f frames a beat",
-                             pad.pad + 1, framesPerBeat);
-            }
-            auto controls = pad.controls;
-            if (pool_.stems(h) == nullptr)
-                controls.stems = engine::kAllStems; // its stems did not come, and a later split starts whole
-            to.at(static_cast<std::size_t>(pad.pad)) = {
-                h, 0, pad.cutBeats, framesPerBeat, controls, pad.countBeats, pad.name, pad.source};
-        }
+            to.at(static_cast<std::size_t>(pad.pad)) = takeOf(pad);
     };
     loaded_.emplace();
     put(saved_, loaded_->pads);
@@ -591,6 +607,18 @@ void Sessions::loadedWhole(std::uint32_t sent)
         put(snap.pads, s.pads);
         loaded_->snapshots.at(static_cast<std::size_t>(snap.index)) = std::make_shared<const Snapshot>(std::move(s));
     }
+    auto& arranged = loaded_->arrangement;
+    arranged.beats = savedArrangement_.beats;
+    arranged.loop = savedArrangement_.loop;
+    for (const auto& t : savedArrangement_.takes)
+        arranged.takes.push_back(takeOf(t));
+    for (auto e : savedArrangement_.events) // a take left out moved those after it
+    {
+        const auto& from = savedArrangement_.takes;
+        e.take = static_cast<int>(
+            std::find_if(from.begin(), from.end(), [&e](const SavedPad& t) { return t.pad == e.take; }) - from.begin());
+        arranged.events.push_back(e);
+    }
     for (const auto h : takesRead_)
         pool_.release(h, sent);
     takesRead_.clear();
@@ -598,6 +626,7 @@ void Sessions::loadedWhole(std::uint32_t sent)
     stemFiles_.clear();
     saved_.clear();
     savedSnapshots_.clear();
+    savedArrangement_ = {};
     frames_ = {};
     state_ = State::Idle; // loaded_ waits for Home
     APP_LOG_INFO("sessions", "LOAD session %d read", number_);
@@ -617,6 +646,8 @@ void Sessions::dropLoaded(std::uint32_t sent)
     for (const auto& s : loaded_->snapshots)
         if (s != nullptr)
             release(s->pads);
+    for (const auto& t : loaded_->arrangement.takes)
+        pool_.release(t.asset, sent);
     loaded_.reset();
 }
 
@@ -634,6 +665,7 @@ void Sessions::stop(std::string note, std::uint32_t sent)
     stemsRead_.reset();
     saved_.clear();
     savedSnapshots_.clear();
+    savedArrangement_ = {};
     dropLoaded(sent);
     frames_ = {};
     state_ = State::Idle;

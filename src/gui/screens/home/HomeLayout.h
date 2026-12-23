@@ -10,7 +10,7 @@
 namespace gui::home
 {
 // The width the timeline is drawn at in each layout (app/Home fills it at that width).
-inline constexpr int kLayoutWidth[kLayouts] = {470, 470, 740};
+inline constexpr int kLayoutWidth[kLayouts] = {470, 470, 740, 740};
 // Places on the screen that a touch finds, shared by the drawing (HomeScreen) and the touch (app/Home).
 struct Box
 {
@@ -168,6 +168,8 @@ inline int miniPadAt(int x, int y) noexcept
 // The take under a touch, 0 to 15, or -1: its row on A's timeline, or its pad in C, or its miniature pad in A and B.
 inline int takeAt(Layout layout, const TimelineView& t, bool sampling, int x, int y) noexcept
 {
+    if (layout == Layout::Arranger) // arrangerLaneAt
+        return -1;
     if (layout == Layout::Pads)
     {
         for (int i = 0; i < 16; ++i)
@@ -184,6 +186,43 @@ inline int takeAt(Layout layout, const TimelineView& t, bool sampling, int x, in
         if (rowBox(rows, t.rowCount, c.row).holds(x, y))
             return c.pad >= 1 && c.pad <= 16 ? c.pad - 1 : -1; // pads count from 1
     }
+    return -1;
+}
+
+// Layout D: its buttons along the top, the arrangement's lanes under them, each pad's number at its left
+enum class ArrangerPart : std::uint8_t
+{
+    Record,
+    Play,
+    Loop,
+    Clear,
+    None,
+};
+inline constexpr Box kArrangerLanes{50, 160, kScreenRight - 50, kContentBottom - 160};
+inline constexpr float kArrangerPadW = 28;
+inline constexpr Box arrangerPartBox(ArrangerPart part) noexcept
+{
+    return {kArrangerLanes.x + static_cast<float>(part) * 106, 118, 98, 34};
+}
+inline ArrangerPart arrangerPartAt(int x, int y) noexcept
+{
+    for (const auto part : {ArrangerPart::Record, ArrangerPart::Play, ArrangerPart::Loop, ArrangerPart::Clear})
+        if (arrangerPartBox(part).holds(x, y))
+            return part;
+    return ArrangerPart::None;
+}
+inline Box arrangerLaneBox(int count, int lane) noexcept
+{
+    const float h = std::min(40.0f, kArrangerLanes.h / static_cast<float>(std::max(count, 1)));
+    return {kArrangerLanes.x, kArrangerLanes.y + static_cast<float>(lane) * h, kArrangerLanes.w, h - 1};
+}
+// The pad whose lane is under a touch, 0 to 15, or -1
+inline int arrangerLaneAt(const ArrangerView& v, int x, int y) noexcept
+{
+    const auto count = static_cast<int>(v.lanes.size());
+    for (int i = 0; i < count; ++i)
+        if (arrangerLaneBox(count, i).holds(x, y))
+            return v.lanes[static_cast<std::size_t>(i)].pad;
     return -1;
 }
 
@@ -206,8 +245,8 @@ inline int encoderAt(int x, int y) noexcept
     return std::clamp(k, 1, 6);
 }
 
-// The layout selector, at the right of Rephrase's own tile: three boxes side by side.
-inline constexpr float kLayoutBoxSize = 22, kLayoutBoxGap = 4;
+// The layout selector, at the right of Rephrase's own tile: four boxes side by side.
+inline constexpr float kLayoutBoxSize = 20, kLayoutBoxGap = 4;
 inline Box layoutBox(int i) noexcept
 {
     const Box own = tileBox(4);

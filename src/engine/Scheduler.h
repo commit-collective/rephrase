@@ -48,10 +48,20 @@ public:
     bool hasBars() const noexcept { return clock_.valid; }
     double bpm() const noexcept { return tempo_.bpm(); }
 
-    // Asked at the output frame `from`: on the clock's first bar at or after it
-    void requestLaunch(int slot, double from) noexcept { launch_[index(slot)] = {true, from, clock_.packetNs}; }
-    void requestStop(int slot, double from) noexcept { stop_[index(slot)] = {true, from, clock_.packetNs}; }
-    void requestSwitch(int slot, double from) noexcept { switch_[index(slot)] = {true, from, clock_.packetNs}; }
+    // Asked at the output frame `from`: on the clock's first bar at or after it. `beats` other than 0 takes the place
+    // of LAUNCH QUANTIZE for this one.
+    void requestLaunch(int slot, double from, int beats = 0) noexcept
+    {
+        launch_[index(slot)] = {true, from, clock_.packetNs, beats};
+    }
+    void requestStop(int slot, double from, int beats = 0) noexcept
+    {
+        stop_[index(slot)] = {true, from, clock_.packetNs, beats};
+    }
+    void requestSwitch(int slot, double from, int beats = 0) noexcept
+    {
+        switch_[index(slot)] = {true, from, clock_.packetNs, beats};
+    }
     void cancelLaunch(int slot) noexcept { launch_[index(slot)].pending = false; }
     void cancelSwitch(int slot) noexcept { switch_[index(slot)].pending = false; }
     bool switching(int slot) const noexcept { return switch_[index(slot)].pending; }
@@ -74,8 +84,8 @@ public:
     double beatsToLaunch(int slot, double at) const noexcept;
 
     // The clock's first launch boundary (a bar by default) at or after `frame`, asked when its anchor was the packet
-    // `packetNs`. `frame` itself without bars.
-    double nextBar(double frame, std::int64_t packetNs) const noexcept;
+    // `packetNs`. `frame` itself without bars. `beats` other than 0 takes the place of LAUNCH QUANTIZE.
+    double nextBar(double frame, std::int64_t packetNs, int beats = 0) const noexcept;
 
 private:
     struct Request
@@ -83,6 +93,7 @@ private:
         bool pending = false;
         double from = 0;
         std::int64_t packet = 0; // the clock's anchor when it was asked
+        int beats = 0;           // where it falls, 0 for LAUNCH QUANTIZE
     };
     static std::size_t index(int slot) noexcept { return static_cast<std::size_t>(slot) % kTakes; }
     double due(Request& r, std::uint64_t base) const noexcept;

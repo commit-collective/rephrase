@@ -249,16 +249,19 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         break;
     }
     case H::Play:
-    case H::Stop:
-    {
-        engine::TakeCommand t;
-        t.kind = c.kind == H::Play ? engine::TakeCommand::Kind::Play : engine::TakeCommand::Kind::Stop;
-        if (! engine_.send(t))
-            notify("TOO MANY PRESSES AT ONCE");
-        else if (c.kind == H::Stop)
-            cancelLaunches();
+        transport(engine::TakeCommand::Kind::Play);
         break;
-    }
+    case H::Stop:
+        if (transport(engine::TakeCommand::Kind::Stop))
+            cancelLaunches();
+        stopArranger();
+        break;
+    case H::Arrange:
+        playArrangement();
+        break;
+    case H::ArrangeRec:
+        recordArrangement();
+        break;
     case H::PhonesMix: // PHONES between the cue (up) and MAIN (down). It stays where it is left
         phonesMix_ = c.value;
         view_.phonesMix = static_cast<float>(phonesMix_) / 127.0f;
@@ -447,7 +450,7 @@ StemPads Home::stemPads() const noexcept
 void Home::swapStem(int slot, engine::Stem stem, bool alone)
 {
     const bool waits = switching();
-    if (waits && ! stemSwitch_)
+    if (waits && switchFor_ != SwitchFor::Stems)
     {
         notify(switchText());
         return;
@@ -489,7 +492,7 @@ void Home::swapStem(int slot, engine::Stem stem, bool alone)
                 pads[i].controls.stems = to.on[i];
             }
         switchPads(from, pads, to.main, which);
-        stemSwitch_ = true;
+        switchFor_ = SwitchFor::Stems;
         // One step for all that comes in on the same beat
         const bool amends = waits && stemStep_;
         stemLaunched_ = ((amends ? stemLaunched_ : 0) | (to.main & ~was.main)) & to.main;
@@ -746,7 +749,8 @@ float* Home::takeFrames(int slot)
         madeMs_ = static_cast<double>(base::os::monotonicNs() - start) / 1e6;
     }
     if (frames == nullptr)
-        notify(memoryNote(steps_.holding()));
+        notify(steps_.holding() == 0 && steps_.arrangementHolds() ? "NO MEMORY: TAKES IN THE ARRANGEMENT"
+                                                                  : memoryNote(steps_.holding()));
     return frames;
 }
 
@@ -1458,6 +1462,8 @@ void Home::touch(int x, int y)
         view_.takes.selected = page_.slotOf(pad); // selected only: nothing is cued or switched
     else if (const int deck = gui::home::deckAt(layout, view_.timeline, x, y); deck != 0)
         setInput(deck);
+    else if (layout == gui::home::Layout::Arranger)
+        touchArranger(x, y);
 }
 
 // A tap on a knob's label or value puts it back. SAMPLING: MASTER, the deck's loop, and GRID and OFFSET as they
@@ -1503,7 +1509,7 @@ void Home::setTimelineSpan(int backBars, int aheadBars)
     aheadBars_ = std::clamp(aheadBars, 1, 16);
 }
 
-// BAR 1 to 3 and the A B C boxes: the layout, out of the SLICE and FX pages
+// BAR 1 to 4 and the A B C D boxes: the layout, out of the SLICE and FX pages
 void Home::pickLayout(int index)
 {
     if (takePage())
@@ -1715,6 +1721,16 @@ bool Home::sendAudio(int slot, std::uint32_t id, AudioPool::Handle asset)
     return engine_.send(c);
 }
 
+bool Home::transport(engine::TakeCommand::Kind kind)
+{
+    engine::TakeCommand t;
+    t.kind = kind;
+    const bool sent = engine_.send(t);
+    if (! sent)
+        notify("TOO MANY PRESSES AT ONCE");
+    return sent;
+}
+
 Session Home::session(const engine::TakesSnapshot& s) const
 {
     Session out{};
@@ -1736,7 +1752,9 @@ bool Home::keepSteps(double nowMs, bool fills)
     if ((groovePads_.held() && ! fills) || static_cast<std::int32_t>(s.applied - appliedAt_) < 0 ||
         (editMs_ >= 0 && nowMs - editMs_ < kEditRestMs) || ! copied(s) || switching())
         return false;
-    if (steps_.commit(session(s), engine_.sent()))
+    const Session now = session(s);
+    followSteps(now);
+    if (steps_.commit(now, engine_.sent()))
         APP_LOG_INFO("takes", "UNDO step %zu kept", steps_.undoSteps());
     return true;
 }
@@ -1759,7 +1777,9 @@ bool Home::switchWaits(int slot)
 
 const char* Home::switchText() const noexcept
 {
-    return stemSwitch_ ? "WAIT FOR THE STEMS" : "WAIT FOR THE SNAPSHOT";
+    return switchFor_ == SwitchFor::Stems         ? "WAIT FOR THE STEMS"
+           : switchFor_ == SwitchFor::Arrangement ? "WAIT FOR THE ARRANGEMENT"
+                                                  : "WAIT FOR THE SNAPSHOT";
 }
 
 bool Home::recordingHolds(const char* what)
@@ -1823,7 +1843,7 @@ void Home::step(bool redo)
             if ((*to)[i] != from[i])
                 which |= 1u << i;
         switchPads(from, *to, redo ? main | launched : main & ~launched, which);
-        stemSwitch_ = true;
+        switchFor_ = SwitchFor::Stems;
         stemStep_ = false; // a step of its own, whatever is added to it
     }
     else
@@ -1979,7 +1999,8 @@ void Home::arm(int index)
         }
     groovePads_.cancel(); // the snapshot says what each take plays, not a fill let go later
     switchPads(steps_.current(), to.pads, to.main, (1u << engine::kTakes) - 1);
-    stemSwitch_ = stemStep_ = false;
+    switchFor_ = SwitchFor::Snapshot;
+    stemStep_ = false;
     scene_ = index;
     if (steps_.commit(to.pads, engine_.sent()))
         APP_LOG_INFO("takes", "SNAPSHOT %d armed, undo step %zu", index + 1, steps_.undoSteps());
@@ -1988,7 +2009,7 @@ void Home::arm(int index)
     notify("SNAPSHOT " + std::to_string(index + 1));
 }
 
-void Home::switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which)
+void Home::switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which, int beats)
 {
     using K = engine::TakeCommand::Kind;
     using S = engine::TakeBank::Switch::Take;
@@ -2036,10 +2057,11 @@ void Home::switchPads(const Session& from, const Session& to, std::uint32_t main
     }
     engine::TakeCommand go;
     go.kind = K::SwitchGo;
+    go.goBeats = beats;
     if (! engine_.send(go))
         notify("TOO MANY PRESSES AT ONCE");
     armedAt_ = engine_.sent();
-    switchMain_ = main;
+    switchMain_ = (switchMain_ & ~which) | (main & which);
 }
 
 bool Home::uncopied() const
@@ -2065,11 +2087,13 @@ void Home::saveSession(int over)
     const auto& s = snap_;
     if (recording())
         notify("NO SAVE WHILE A TAKE RECORDS");
+    else if (arranger_.recording())
+        notify("NO SAVE WHILE THE ARRANGEMENT RECORDS");
     else if (! copied(s))
         notify("WAIT FOR THE TAKE TO BE KEPT");
     else if (switching()) // the pads are not yet what they will be
         notify("WAIT FOR THE SNAPSHOT");
-    else if (! sessions_.save(session(s), steps_.snapshots(), over))
+    else if (! sessions_.save(session(s), steps_.snapshots(), over, steps_.arrangement()))
         notify(sessions_.takeNote());
 }
 
@@ -2129,8 +2153,22 @@ bool Home::takeLoaded(const LoadedSession& loaded)
     for (std::size_t n = 0; n < snapshots.size(); ++n)
         if (const auto& snap = loaded.snapshots[n]; snap != nullptr)
             snapshots[n] = std::make_shared<const Snapshot>(Snapshot{withIds(snap->pads), snap->main});
+    std::shared_ptr<Arrangement> arrangement;
+    if (! loaded.arrangement.events.empty())
+    {
+        arrangement = std::make_shared<Arrangement>(loaded.arrangement);
+        for (auto& t :
+             arrangement->takes) // a pad's own id for its take, so that it plays on when the arrangement starts
+        {
+            const auto it =
+                std::find_if(given.begin(), given.end(), [&](const Given& g) { return g.asset == t.asset; });
+            t.id = it != given.end() ? it->id : (++id == 0 ? ++id : id);
+        }
+        arrangement->tidy();
+    }
+    arranger_.drop(engine_.sent());
     apply(steps_.current(), to, true);
-    steps_.load(to, snapshots, engine_.sent());
+    steps_.load(to, snapshots, engine_.sent(), std::move(arrangement));
     stepHolds_.cancel(); // a held step meant a snapshot of the session before
     scene_ = -1;
     for (const auto& p : to) // with no master yet, at the tempo the session's takes were cut at
@@ -2346,6 +2384,8 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::Bar1] = {layout == 0 ? M::On : M::Off, lc::white};
     f[hal::Control::Bar2] = {layout == 1 ? M::On : M::Off, lc::white};
     f[hal::Control::Bar3] = {layout == 2 ? M::On : M::Off, lc::white};
+    f[hal::Control::Bar4] = {layout == 3 ? M::On : M::Off, lc::white};
+    f[hal::Control::Pattern] = {arranger_.recording() ? M::BlinkSlow : arranger_.playing() ? M::On : M::Off, lc::white};
     f[hal::Control::Sync] = {ownClock_.synced() ? M::On : M::Off, lc::white};
     f[hal::Control::TempoReset] = {ownClock_.leads() && ownClock_.atReset() ? M::On : M::Off, lc::white};
     f[hal::Control::LiveSampling] = {view_.sampling ? M::On : M::Off, lc::white};
@@ -2463,6 +2503,7 @@ void Home::frame(double nowMs)
         in.retro = {nowMs - static_cast<double>(snap.retroFromAgoMs), nowMs - static_cast<double>(snap.retroToAgoMs)};
     in.switches = switches_;
     fillTimeline(view_.timeline, in);
+    runArranger(nowMs);
     // Instant attack, a fall of 20 dB per meter-release. The peak holds for peak-hold, then follows the level.
     const float fallDb = dtS * 20.0f * 1000.0f / static_cast<float>(tk::motionMeterReleaseMs);
     for (int ch = 0; ch < 4; ++ch) // IN left and right, then OUT

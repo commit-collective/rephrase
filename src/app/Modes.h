@@ -45,7 +45,7 @@ inline ModeState samplingPress(ModeState s, bool shift) noexcept
     return s;
 }
 
-// Each mode keeps its own layout: 0 A, 1 B, 2 C. SAMPLING starts on A, performing on C.
+// Each mode keeps its own layout: 0 A, 1 B, 2 C, 3 D. SAMPLING starts on A, performing on C.
 struct ModeLayouts
 {
     int sampling = 0, performing = 2;
@@ -60,7 +60,7 @@ inline int layoutIndex(std::string_view name) noexcept
     if (name.size() != 1)
         return -1;
     const char c = static_cast<char>(name[0] | 0x20);
-    return c >= 'a' && c <= 'c' ? c - 'a' : -1;
+    return c >= 'a' && c <= 'd' ? c - 'a' : -1;
 }
 
 // The layouts kept in layout.conf, each -1 when missing. An older file kept one layout for both: it becomes the
@@ -81,7 +81,7 @@ inline ModeLayouts keptLayouts(int sampling, int performing, int single, bool in
 // kept, so it starts in the middle on every run. Keys an older file still has are read by no one.
 inline std::string keptText(const ModeLayouts& layouts, bool inputMonitor, bool sampling)
 {
-    const auto letter = [](int layout) { return std::string(1, static_cast<char>('A' + std::clamp(layout, 0, 2))); };
+    const auto letter = [](int layout) { return std::string(1, static_cast<char>('A' + std::clamp(layout, 0, 3))); };
     return "layout_sampling=" + letter(layouts.sampling) + "\nlayout_performing=" + letter(layouts.performing) +
            "\ninput_monitor=" + (inputMonitor ? "1" : "0") + "\nsampling=" + (sampling ? "1" : "0") + "\n";
 }

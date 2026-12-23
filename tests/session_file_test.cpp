@@ -133,6 +133,27 @@ void snapshots()
     CHECK(app::parseSession(text).snapshots == all);
 }
 
+// The arrangement's takes and changes come back as they were, one that lost its take is left out, and the list skips it
+void arrangement()
+{
+    app::SavedArrangement a{16, true, {pad(0), pad(1)}, {}};
+    app::Arrangement::Event e{0, 3, 1, true, {}, 8, false};
+    a.events.push_back(e);
+    e.beat = 6.125;
+    e.on = false;
+    e.controls.level10 = -30;
+    e.controls.stems = 5;
+    e.controls.warp.mode = engine::Warp::Slice;
+    a.events.push_back(e);
+    const auto text = app::sessionText({pad(0)}, {}, "x", a);
+    const auto back = app::parseSession(text);
+    CHECK(back.whole && back.arrangement == a);
+    CHECK(app::describeSession(text).takes == 1);
+    CHECK(app::takeFileVersion("v2-arr012-drums.wav") == 2 && app::takeFileVersion("arr12.wav") == 0);
+    const auto lost = app::parseSession(text + "arrangement.event=2|1|9|1\n");
+    CHECK(! lost.whole && lost.arrangement == a);
+}
+
 // A name is kept whatever its characters, changed in place, and an older file without one takes one
 void described()
 {
@@ -186,6 +207,7 @@ int main()
     names();
     text();
     snapshots();
+    arrangement();
     described();
     wav();
     if (failures == 0)

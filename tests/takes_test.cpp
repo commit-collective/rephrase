@@ -1570,6 +1570,12 @@ void switches(int periodFrames, int roundTripFrames)
     b.bank.switchGo();
     b.runUntil(10000 + 20.5 * 22050);
     CHECK(b.bank.info(0).onMain && b.bank.info(1).state != engine::TakeState::Playing);
+    // On the next beat, for a go that says so
+    keep.main = false;
+    b.bank.switchTo(0, keep);
+    b.bank.switchGo(1);
+    b.runUntil(10000 + 22.5 * 22050);
+    CHECK(! b.bank.info(0).onMain);
 }
 
 // STOP while a snapshot waits: it still switches in on its bar, with nothing launched on MAIN

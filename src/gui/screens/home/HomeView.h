@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace gui::home
 {
@@ -369,15 +370,16 @@ struct SystemView
     bool xrunLately = false; // one in the last minute
 };
 
-// The home screen's three layouts, picked on the screen or with BAR 1 to 3.
+// The home screen's four layouts, picked on the screen or with BAR 1 to 4.
 enum class Layout : std::uint8_t
 {
     Timeline, // A: one big timeline
     Lanes,    // B: a lane for each deck, and one for the takes
     Pads,     // C: big pads
+    Arranger, // D: the arrangement, a lane for each pad
 };
-inline constexpr int kLayouts = 3;
-inline constexpr const char* kLayoutNames[kLayouts] = {"A", "B", "C"};
+inline constexpr int kLayouts = 4;
+inline constexpr const char* kLayoutNames[kLayouts] = {"A", "B", "C", "D"};
 
 // A length in beats as a CDJ shows a loop's: the number alone, 1/4, 1/2, 1, 2, 4 and so on, and to the sixteenth
 // between them: 3/4, 1 1/2.
@@ -441,6 +443,29 @@ struct StemColumn
     bool waiting = false; // its launch or its stop waits for the launch quantize
 };
 
+// The arrangement: a lane for each pad it has, where the pad is heard on MAIN and where a knob of it is turned. Places
+// are in beats from its start.
+struct ArrangerView
+{
+    struct Block
+    {
+        double from = 0, to = 0;
+        int take = 0; // of `names`
+    };
+    struct Lane
+    {
+        int pad = 0;
+        std::vector<Block> blocks;
+        std::vector<double> turns;
+    };
+    std::vector<Lane> lanes;
+    std::vector<std::string> names; // the takes'
+    double beats = 0;               // its length, 0 for none
+    bool loop = false;
+    bool playing = false, recording = false;
+    double at = 0; // playing or recording: where it is, below 0 until its first bar
+};
+
 struct HomeView
 {
     Layout layout = Layout::Timeline;
@@ -464,6 +489,7 @@ struct HomeView
     TakesView takes;
     TransportView transport;
     TimelineView timeline;
+    ArrangerView arranger;
     std::array<EncoderView, 6> encoders; // knob 1 first
     SystemView system;
     std::string status; // the renderer: "DJS-1000 · GLES2"

@@ -1,5 +1,6 @@
 // The session's undo history: the pads' takes and the snapshots as each edit left them. An edit is a take recorded,
-// re-recorded or deleted, a knob turned, a snapshot stored, or one armed that changed a take or its knobs. Playing
+// re-recorded or deleted, a knob turned, a snapshot stored, one armed that changed a take or its knobs, or an
+// arrangement recorded or cleared. Playing
 // them (launch, stop, cue, the transport) is never a step. A step that brought a take to MAIN with its stems says so,
 // since its takes only make sense together with the launch.
 //
@@ -10,41 +11,22 @@
 // Plain code for the UI thread, tested on the host (tests/history_test.cpp).
 #pragma once
 
+#include "app/Arrangement.h"
 #include "app/AudioPool.h"
-#include "app/TakeName.h"
-#include "engine/Takes.h"
+#include "app/PadTake.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <memory>
-#include <string>
+#include <utility>
 
 namespace app
 {
 // The steps kept back. Their audio is the real limit, and the oldest go first when it runs short.
 inline constexpr std::size_t kHistorySteps = 100;
-
-// A pad's take as the session keeps it: what brings it back as it was
-struct PadTake
-{
-    AudioPool::Handle asset; // none: the pad is empty
-    std::uint32_t id = 0;
-    int cutBeats = 0;
-    double cutFramesPerBeat = 0;
-    engine::TakeControls controls{};
-    int countBeats = 0; // the beats the knobs were set in, 0 for its cut beats
-    std::string name;
-    TakeSource source;
-    bool empty() const noexcept { return ! asset.valid(); }
-    bool operator==(const PadTake& o) const noexcept
-    {
-        return asset == o.asset && id == o.id && cutBeats == o.cutBeats && cutFramesPerBeat == o.cutFramesPerBeat &&
-               controls == o.controls && countBeats == o.countBeats && name == o.name;
-    }
-};
-using Session = std::array<PadTake, engine::kTakes>;
 
 // A snapshot: the pads as they were when it was stored, their takes and knobs, and which of them played on MAIN.
 // Stored in the step keys' 16 slots.
@@ -67,6 +49,8 @@ public:
 
     const Session& current() const noexcept { return current_.pads; }
     const Snapshots& snapshots() const noexcept { return current_.snapshots; }
+    // None while nothing is arranged. Held by the history alone: look at it, do not keep it.
+    const Arrangement* arrangement() const noexcept { return current_.arrangement.get(); }
     std::uint32_t launched() const noexcept { return current_.launched; } // the pads the last step brought to MAIN
     std::size_t undoSteps() const noexcept { return undo_.size(); }
     std::size_t redoSteps() const noexcept { return redo_.size(); }
@@ -100,16 +84,40 @@ public:
         undo_.pop_back();
         return false;
     }
-    // A loaded session's pads and snapshots, the current ones, a step of their own. The snapshots are new, held by
-    // nothing else the history keeps.
-    void load(const Session& pads, const Snapshots& snapshots, std::uint32_t sent)
+    // `now` in the place of the current session, no step of its own: the arrangement moves the pads as it plays
+    void follow(const Session& now, std::uint32_t sent)
     {
+        retain(now);
+        release(current_.pads, sent);
+        current_.pads = now;
+        forget(sent);
+    }
+
+    // Another arrangement, or none, a step of its own
+    void arrange(std::shared_ptr<const Arrangement> a, std::uint32_t sent)
+    {
+        retain(current_.pads); // in the step kept and in the new one
+        if (a != nullptr)
+            retain(*a);
+        undo_.push_back(current_);
+        current_.launched = 0;
+        current_.arrangement = std::move(a);
+        forget(sent);
+    }
+
+    // A loaded session's pads, snapshots and arrangement, the current ones, a step of their own. They are new, held
+    // by nothing else the history keeps.
+    void load(const Session& pads, const Snapshots& snapshots, std::uint32_t sent,
+              std::shared_ptr<const Arrangement> arrangement = nullptr)
+    {
+        if (arrangement != nullptr)
+            retain(*arrangement);
         retain(pads);
         for (const auto& snap : snapshots)
             if (snap != nullptr)
                 retain(snap->pads);
         undo_.push_back(current_);
-        current_ = {pads, snapshots, 0};
+        current_ = {pads, snapshots, std::move(arrangement), 0};
         forget(sent);
     }
     // A snapshot stored in its slot, `index` 0 to 15, a step of its own when it differs from the one there
@@ -168,6 +176,14 @@ public:
         return mask;
     }
 
+    // Whether the arrangement holds a take the pads do not
+    bool arrangementHolds() const noexcept
+    {
+        return current_.arrangement != nullptr &&
+               std::any_of(current_.arrangement->takes.begin(), current_.arrangement->takes.end(),
+                           [this](const PadTake& t) { return ! onPads(t.asset); });
+    }
+
     // Everything let go, the current session empty: a loaded session starts its own history.
     void clear(std::uint32_t sent)
     {
@@ -182,6 +198,7 @@ private:
     {
         Session pads{};
         Snapshots snapshots{};
+        std::shared_ptr<const Arrangement> arrangement;
         std::uint32_t launched = 0; // the pads it brought to MAIN from the step before
     };
     // The redo stack's front is its oldest: the newest step is at the back of both.
@@ -224,14 +241,23 @@ private:
             if (! p.empty())
                 pool_.release(p.asset, sent);
     }
-    // Before the step goes. A snapshot's assets go with the last step that has it: one step at a time, each one
-    // gone before the next is let go.
+    void retain(const Arrangement& a)
+    {
+        for (const auto& t : a.takes)
+            pool_.retain(t.asset);
+    }
+
+    // Before the step goes. A snapshot's or an arrangement's assets go with the last step that has it: one step at a
+    // time, each one gone before the next is let go.
     void release(const Step& s, std::uint32_t sent)
     {
         release(s.pads, sent);
         for (const auto& snap : s.snapshots)
             if (snap != nullptr && snap.use_count() == 1)
                 release(snap->pads, sent);
+        if (s.arrangement != nullptr && s.arrangement.use_count() == 1)
+            for (const auto& t : s.arrangement->takes)
+                pool_.release(t.asset, sent);
     }
     AudioPool& pool_;
     Step current_{};

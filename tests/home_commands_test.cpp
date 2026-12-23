@@ -48,6 +48,9 @@ void panel()
     const auto knob = app::homeCommand(ev(Control::Knob3, K::Turn, -1), s);
     CHECK(knob.kind == H::Knob && knob.knob == 3 && knob.value == -1);
     CHECK(app::homeCommand(ev(Control::Bar3, K::Press), s).value == 2);
+    CHECK(app::homeCommand(ev(Control::Bar4, K::Press), s).value == 3);
+    CHECK(app::homeCommand(ev(Control::Pattern, K::Press), s).kind == H::Arrange);
+    CHECK(app::homeCommand(ev(Control::Pattern, K::Press), {true, false}).kind == H::ArrangeRec);
     CHECK(app::homeCommand(ev(Control::Rec, K::Press), s).kind == H::Rec);
     CHECK(app::homeCommand(ev(Control::Rec, K::Release), s).kind == H::None);
     const auto step = app::homeCommand(ev(hal::step(3), K::Press), s); // a step key stores or arms its snapshot

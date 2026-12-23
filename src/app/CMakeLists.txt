@@ -11,10 +11,12 @@ add_custom_command(
     VERBATIM)
 
 add_executable(${APP_NAME}
+    Arranger.cpp
     FileWriter.cpp
     FxPictures.cpp
     Gui.cpp
     Home.cpp
+    HomeArranger.cpp
     Main.cpp
     Navigator.cpp
     ProjectPage.cpp

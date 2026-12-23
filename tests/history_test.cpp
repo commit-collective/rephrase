@@ -178,10 +178,39 @@ void amends()
     pool.release(one[0].asset, 6);
     CHECK(gone(pool, one[0].asset));
 }
+// The pads followed are no step. An arrangement is one, holds its takes, and comes and goes with undo and redo.
+void arrangements()
+{
+    app::AudioPool pool;
+    app::History h(pool);
+    app::Session s{};
+    s[0] = take(pool, 1);
+    const auto first = s[0].asset;
+    CHECK(h.commit(s, 1));
+    pool.release(first, 1);
+    s[0].controls.cents = 100;
+    h.follow(s, 2);
+    CHECK(h.undoSteps() == 1 && h.current() == s && ! h.commit(s, 2));
+
+    auto a = std::make_shared<app::Arrangement>();
+    a->takes.push_back(take(pool, 2));
+    const auto second = a->takes[0].asset;
+    h.arrange(a, 3);
+    a.reset();
+    pool.release(second, 3);
+    CHECK(h.undoSteps() == 2 && h.arrangement() != nullptr && h.arrangementHolds() && h.current() == s);
+    CHECK(h.undo() != nullptr && h.arrangement() == nullptr && ! gone(pool, second));
+    CHECK(h.redo() != nullptr && h.arrangement() != nullptr);
+    h.arrange(nullptr, 4);
+    CHECK(h.arrangement() == nullptr && ! gone(pool, second)); // an undo can bring it back
+    h.clear(5);
+    CHECK(gone(pool, first) && gone(pool, second));
+}
 } // namespace
 
 int main()
 {
+    arrangements();
     steps();
     launches();
     amends();

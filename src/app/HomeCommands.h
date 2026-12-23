@@ -26,7 +26,9 @@ struct HomeCommand
         Zoom,       // SHIFT + the browse knob: value, the clicks, in when negative
         Browse,     // the browse knob: value, the clicks
         BrowsePush, // the browse knob pushed
-        Layout,     // BAR 1 to 3: value 0 to 2
+        Layout,     // BAR 1 to 4: value 0 to 3
+        Arrange,    // PATTERN
+        ArrangeRec, // SHIFT + PATTERN
         Sampling,   // LIVE SAMPLING
         Play,
         Stop,
@@ -96,7 +98,9 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandStat
         return {s.shift ? H::Zoom : H::Browse, static_cast<int>(e.value)};
     if (e.control == C::SelectorPush && press)
         return {H::BrowsePush};
-    if ((e.control == C::Bar1 || e.control == C::Bar2 || e.control == C::Bar3) && press)
+    if (e.control == C::Pattern && press)
+        return {s.shift ? H::ArrangeRec : H::Arrange};
+    if ((e.control == C::Bar1 || e.control == C::Bar2 || e.control == C::Bar3 || e.control == C::Bar4) && press)
         return {H::Layout, static_cast<int>(e.control) - static_cast<int>(C::Bar1)};
     if (e.control == C::LiveSampling && press)
         return {H::Sampling};

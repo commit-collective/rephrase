@@ -22,6 +22,8 @@ namespace app
 namespace
 {
 constexpr std::string_view kNameKey = "name";
+constexpr std::string_view kSnapshotKeys = "snapshot.", kArrangementKeys = "arrangement.";
+constexpr char kEventMark = '|'; // between the parts of an arrangement's event
 
 static_assert(std::endian::native == std::endian::little, "WAV files are little-endian, as the unit and the host are");
 
@@ -225,10 +227,34 @@ std::uint16_t get16(const std::byte* p)
     std::memcpy(&v, p, 2);
     return v;
 }
+struct Field
+{
+    std::string name, value;
+};
+// The knobs' fields, as setField reads them: always the same first ones, then the groove and effects there are
+std::vector<Field> controlFields(const engine::TakeControls& c, int countBeats)
+{
+    std::vector<Field> f{{"count_beats", std::to_string(countBeats)},
+                         {"level", std::to_string(c.level10)},
+                         {"pitch", std::to_string(c.cents)},
+                         {"filter", std::to_string(c.filter)},
+                         {"start", std::to_string(c.start16)},
+                         {"length", std::to_string(c.lengthQuarters)},
+                         {"position", std::to_string(c.position)},
+                         {"warp", std::to_string(static_cast<int>(c.warp.mode))},
+                         {"marker", std::to_string(c.warp.markerQuarters)},
+                         {"slice_gap", std::to_string(static_cast<int>(c.warp.gap))}};
+    if (c.groove != engine::Groove{})
+        f.push_back({"groove", grooveLine(c.groove)});
+    for (std::size_t k = 0; k < c.fx.size(); ++k)
+        if (c.fx[k].type != engine::FxType::None)
+            f.push_back({"fx" + std::to_string(k + 1), fxLine(c.fx[k])});
+    return f;
+}
+
 // A pad's lines, each key after `prefix`
 void putPad(std::string& out, std::string_view prefix, const SavedPad& p)
 {
-    const auto& c = p.controls;
     const int i = p.pad;
     put(out, prefix, i, "file", encode(p.file));
     put(out, prefix, i, "name", encode(p.name));
@@ -239,30 +265,67 @@ void putPad(std::string& out, std::string_view prefix, const SavedPad& p)
     put(out, prefix, i, "track", std::to_string(p.source.id));
     put(out, prefix, i, "beats", std::to_string(p.cutBeats));
     put(out, prefix, i, "frames_per_beat", number(p.cutFramesPerBeat));
-    put(out, prefix, i, "count_beats", std::to_string(p.countBeats));
-    put(out, prefix, i, "level", std::to_string(c.level10));
-    put(out, prefix, i, "pitch", std::to_string(c.cents));
-    put(out, prefix, i, "filter", std::to_string(c.filter));
-    put(out, prefix, i, "start", std::to_string(c.start16));
-    put(out, prefix, i, "length", std::to_string(c.lengthQuarters));
-    put(out, prefix, i, "position", std::to_string(c.position));
-    put(out, prefix, i, "warp", std::to_string(static_cast<int>(c.warp.mode)));
-    put(out, prefix, i, "marker", std::to_string(c.warp.markerQuarters));
-    put(out, prefix, i, "slice_gap", std::to_string(static_cast<int>(c.warp.gap)));
-    if (c.groove != engine::Groove{})
-        put(out, prefix, i, "groove", grooveLine(c.groove));
+    for (const auto& f : controlFields(p.controls, p.countBeats))
+        put(out, prefix, i, f.name.c_str(), f.value);
     if (p.split)
-        put(out, prefix, i, "stems", std::to_string(c.stems));
-    for (std::size_t k = 0; k < c.fx.size(); ++k)
-        if (c.fx[k].type != engine::FxType::None)
-            put(out, prefix, i, ("fx" + std::to_string(k + 1)).c_str(), fxLine(c.fx[k]));
+        put(out, prefix, i, "stems", std::to_string(p.controls.stems));
 }
 
-// The pads read so far, of the session or of one snapshot
+// A change of a pad on one line, with only the knobs that are not at rest
+void putEvent(std::string& out, const Arrangement::Event& e)
+{
+    static const auto rest = controlFields({}, 0);
+    const auto part = [&out](const std::string& text) { out.append(1, kEventMark).append(text); };
+    out.append(kArrangementKeys).append("event=").append(number(e.beat));
+    part(std::to_string(e.pad + 1));
+    part(std::to_string(e.take + 1));
+    part(e.on ? "1" : "0");
+    const auto fields = controlFields(e.controls, e.countBeats);
+    for (std::size_t i = 0; i < fields.size(); ++i)
+        if (i >= rest.size() || fields[i].value != rest[i].value)
+            part(fields[i].name + "=" + fields[i].value);
+    if (e.controls.stems != engine::TakeControls{}.stems)
+        part("stems=" + std::to_string(e.controls.stems));
+    out += '\n';
+}
+
+// The same read back. False when it is damaged.
+bool eventOfLine(std::string_view line, Arrangement::Event& e)
+{
+    const auto part = [&line]
+    {
+        const auto end = std::min(line.find(kEventMark), line.size());
+        const auto p = line.substr(0, end);
+        line.remove_prefix(std::min(end + 1, line.size()));
+        return p;
+    };
+    int on = 0;
+    if (! parse(part(), e.beat) || ! parse(part(), e.pad) || ! parse(part(), e.take) || ! parse(part(), on))
+        return false;
+    --e.pad;
+    --e.take;
+    e.on = on != 0;
+    if (! std::isfinite(e.beat) || e.beat < 0 || e.pad < 0 || e.pad >= engine::kTakes || e.take < 0)
+        return false;
+    SavedPad knobs;
+    while (! line.empty())
+    {
+        const auto p = part();
+        if (const auto eq = p.find('='); eq != std::string_view::npos)
+            setField(knobs, p.substr(0, eq), p.substr(eq + 1));
+    }
+    repair(knobs);
+    e.controls = knobs.controls;
+    e.countBeats = knobs.countBeats;
+    return true;
+}
+
+// The pads read so far, of the session or of one snapshot, or the arrangement's takes
 struct PadsRead
 {
-    std::array<SavedPad, engine::kTakes> pads{};
-    std::array<bool, engine::kTakes> seen{};
+    std::size_t most = engine::kTakes;
+    std::vector<SavedPad> pads{};
+    std::vector<bool> seen{};
 
     // A line whose key, after its prefix, is pad.<n>.<field>. False when it is not a pad's.
     bool line(std::string_view key, std::string_view value)
@@ -272,9 +335,15 @@ struct PadsRead
         key.remove_prefix(4);
         const auto dot = key.find('.');
         int n = 0;
-        if (dot == std::string_view::npos || ! parse(key.substr(0, dot), n) || n < 1 || n > engine::kTakes)
+        if (dot == std::string_view::npos || ! parse(key.substr(0, dot), n) || n < 1 ||
+            static_cast<std::size_t>(n) > most)
             return false;
         const auto i = static_cast<std::size_t>(n - 1);
+        if (i >= pads.size())
+        {
+            pads.resize(i + 1);
+            seen.resize(i + 1);
+        }
         seen[i] = true;
         pads[i].pad = n - 1;
         setField(pads[i], key.substr(dot + 1), value);
@@ -293,6 +362,47 @@ struct PadsRead
             else if (seen[i])
                 whole = false;
         return out;
+    }
+};
+
+struct ArrangementRead
+{
+    SavedArrangement out;
+    PadsRead takes{kArrangementEvents};
+    bool named = false, whole = true;
+
+    void line(std::string_view key, std::string_view value)
+    {
+        named = true;
+        int on = 0;
+        if (key == "beats")
+            (void)parse(value, out.beats);
+        else if (key == "loop")
+            out.loop = parse(value, on) && on != 0;
+        else if (key == "event")
+        {
+            Arrangement::Event e;
+            if (out.events.size() < 2 * kArrangementEvents && eventOfLine(value, e))
+                out.events.push_back(e);
+            else
+                whole = false;
+        }
+        else
+            takes.line(key, value);
+    }
+    // What is left of it once each event has its take. `all` is cleared when something is left out.
+    SavedArrangement read(bool& all)
+    {
+        out.takes = takes.usablePads(whole);
+        const auto lost = std::erase_if(out.events,
+                                        [this](const Arrangement::Event& e)
+                                        {
+                                            return std::none_of(out.takes.begin(), out.takes.end(),
+                                                                [&e](const SavedPad& t) { return t.pad == e.take; });
+                                        });
+        const bool usable = std::isfinite(out.beats) && out.beats > 0 && ! out.events.empty();
+        all = all && whole && lost == 0 && (usable || ! named);
+        return usable ? out : SavedArrangement{};
     }
 };
 
@@ -328,6 +438,13 @@ std::string snapshotFileName(int snapshot, int pad)
     return buf;
 }
 
+std::string arrangementFileName(int take)
+{
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "arr%03d.wav", take + 1);
+    return buf;
+}
+
 std::string stemFileName(const std::string& file, int stem)
 {
     const std::string_view base(file.data(), file.size() - (file.ends_with(kWav) ? kWav.size() : 0));
@@ -356,6 +473,8 @@ int takeFileVersion(std::string_view name)
             s.replace(s.size() - end.size(), end.size(), kWav);
             break;
         }
+    if (int take = 0; std::sscanf(s.c_str(), "arr%6d", &take) == 1 && take > 0 && s == arrangementFileName(take - 1))
+        return version;
     for (int pad = 0; pad < engine::kTakes; ++pad)
     {
         if (s == takeFileName(pad))
@@ -386,7 +505,7 @@ int sessionNumber(std::string_view folder)
 }
 
 std::string sessionText(const std::vector<SavedPad>& pads, const std::vector<SavedSnapshot>& snapshots,
-                        std::string_view name)
+                        std::string_view name, const SavedArrangement& arrangement)
 {
     std::string out =
         "# A Rephrase session: each pad's take and its settings\nformat=" + std::to_string(kSessionFormat) + "\n";
@@ -395,10 +514,20 @@ std::string sessionText(const std::vector<SavedPad>& pads, const std::vector<Sav
         putPad(out, "", p);
     for (const auto& s : snapshots)
     {
-        const std::string prefix = "snapshot." + std::to_string(s.index + 1) + ".";
+        const std::string prefix = std::string(kSnapshotKeys) + std::to_string(s.index + 1) + ".";
         out += prefix + "main=" + std::to_string(s.main) + "\n";
         for (const auto& p : s.pads)
             putPad(out, prefix, p);
+    }
+    if (arrangement.beats > 0)
+    {
+        const std::string prefix(kArrangementKeys);
+        out += prefix + "beats=" + number(arrangement.beats) + "\n";
+        out += prefix + "loop=" + (arrangement.loop ? "1" : "0") + "\n";
+        for (const auto& t : arrangement.takes)
+            putPad(out, prefix, t);
+        for (const auto& e : arrangement.events)
+            putEvent(out, e);
     }
     return out;
 }
@@ -407,6 +536,7 @@ SavedSession parseSession(std::string_view text)
 {
     SavedSession out;
     PadsRead pads;
+    ArrangementRead arrangement;
     std::array<PadsRead, kSnapshots> snaps{};
     std::array<bool, kSnapshots> stored{}, named{};
     std::array<std::uint32_t, kSnapshots> main{};
@@ -423,9 +553,11 @@ SavedSession parseSession(std::string_view text)
             parse(line.value, out.format);
         else if (key == kNameKey)
             out.name = decode(line.value);
-        else if (key.substr(0, 9) == "snapshot.")
+        else if (key.starts_with(kArrangementKeys))
+            arrangement.line(key.substr(kArrangementKeys.size()), line.value);
+        else if (key.starts_with(kSnapshotKeys))
         {
-            key.remove_prefix(9);
+            key.remove_prefix(kSnapshotKeys.size());
             const auto dot = key.find('.');
             int n = 0;
             if (dot == std::string_view::npos || ! parse(key.substr(0, dot), n) || n < 1 || n > kSnapshots)
@@ -449,6 +581,7 @@ SavedSession parseSession(std::string_view text)
             out.snapshots.push_back({static_cast<int>(i), main[i], snaps[i].usablePads(out.whole)});
         else if (named[i])
             out.whole = false;
+    out.arrangement = arrangement.read(out.whole);
     return out;
 }
 
@@ -469,11 +602,12 @@ SessionInfo sessionInfo(std::string name, const std::vector<SavedPad>& pads)
 
 SessionInfo describeSession(std::string_view text)
 {
-    std::string kept; // most of a full session is its snapshots' lines
+    std::string kept; // most of a full session is its snapshots' and its arrangement's lines
     for (std::size_t at = 0; at < text.size();)
     {
         const auto end = std::min(text.find('\n', at), text.size());
-        if (const auto line = text.substr(at, end - at); line.substr(0, 9) != "snapshot.")
+        if (const auto line = text.substr(at, end - at);
+            ! line.starts_with(kSnapshotKeys) && ! line.starts_with(kArrangementKeys))
             kept.append(line).append("\n");
         at = end + 1;
     }

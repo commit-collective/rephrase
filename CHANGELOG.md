@@ -2,6 +2,15 @@
 
 Newest first. A release is a tagged commit.
 
+## Not yet released
+
+### Arranger
+
+- SHIFT + PATTERN records your launches, stops, snapshots and knob turns, and PATTERN plays them back on the beat.
+- BAR 4 opens a fourth view with the arrangement, a lane for each pad.
+- SHIFT + PATTERN while it plays records more on top, and LOOP repeats it.
+- Sessions keep the arrangement, and NUDGE − undoes a recording of it.
+
 ## v0.10.0
 
 Name your sessions, and see which tracks each one holds before you load it.

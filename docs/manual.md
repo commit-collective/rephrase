@@ -206,6 +206,31 @@ Storing a snapshot is one edit, and so is arming one when it changes a take or a
 undone. A take that only a snapshot holds keeps its memory. When memory runs out, the oldest edits are forgotten
 first, and then a new recording is refused with NO MEMORY: TAKES IN SNAPSHOT and the snapshots that hold them.
 
+### Record an arrangement
+
+An arrangement is a recording of what you do with the pads. It keeps the launches and stops, the snapshots you arm and
+the knobs you turn, not the sound. Playing it back does the same things again on the beat, with the takes still open to
+change.
+
+1. Press **SHIFT + PATTERN** to record. PATTERN blinks. The first bar is the one where a take first plays on MAIN.
+2. Play the pads and the snapshots as usual.
+3. Press **PATTERN** to stop. The recording ends on a whole bar.
+4. Press **PATTERN** again to play it from the next bar. PATTERN stays lit. Press it once more to stop it.
+
+Press **BAR 4** or tap **D** to see it. Each pad has a lane, with a block where its take plays on MAIN and a small mark
+where a knob is turned. RECORD, PLAY, LOOP and CLEAR are at the top. Tap a lane to select its pad.
+
+- **SHIFT + PATTERN while it plays** records over it. What you do is added, and the rest stays. With LOOP on, each round
+  adds to the last one.
+- **LOOP** starts it over at the end. Without it, the pads are left as they are after the last bar.
+- **You can play along.** A pad keeps a knob you turned until the arrangement launches it again. A pad you give a new
+  take is yours until you press PATTERN again.
+- **STOP** stops the arrangement, a recording of it and the takes.
+- Pads that are not in the arrangement are left alone.
+
+NUDGE − brings back an arrangement you cleared or recorded over, and once it played, the pads as they were before it.
+Sessions keep the arrangement. A recording is refused without beats, and stops by itself after 4000 changes.
+
 ### Undo an edit
 
 **NUDGE −** undoes the last edit, and **NUDGE +** redoes it. An edit is a take recorded, replaced or deleted, or
@@ -439,9 +464,8 @@ always starts with the effect off.
 
 ## Sessions
 
-A session is the 16 pads saved to the USB stick: each take's audio and its knobs, and the snapshots with their
-takes. Rephrase starts with empty pads,
-and you load a session when you want one back.
+A session is the 16 pads saved to the USB stick: each take's audio and its knobs, and the snapshots and the arrangement with
+their takes. Rephrase starts with empty pads, and you load a session when you want one back.
 
 Press **PROJECT** to open the PROJECT page. It lists **SAVE NEW**, **SAVE OVER** once you have saved or loaded a
 session, then the saved sessions, newest first. Each shows its tracks and how many takes are on its pads, or the name
@@ -452,7 +476,7 @@ you gave it. Turn SELECT to choose and push it, or tap a row and use the buttons
 - On **SAVE OVER 0004**, the pads replace the session you last saved or loaded, here number 0004. Rephrase asks first.
   Tap SAVE OVER on the screen, or turn SELECT to it and push, to go ahead. CANCEL or BACK changes nothing. This cannot
   be undone. The old session stays on the stick until the new one is complete, so the stick needs room for both.
-- On a session, its takes replace the pads, stopped, and its snapshots replace yours. Loading counts as one edit, so
+- On a session, its takes replace the pads, stopped, and its snapshots and arrangement replace yours. Loading counts as one edit, so
   **NUDGE −** brings back the pads you had. If Rephrase says SOME TAKES ARE DAMAGED, it loaded the rest. SAVE OVER is
   then not offered for that session, so nothing in it is lost. Use SAVE NEW.
 - SHIFT + a push, or **RENAME**, gives a session a name. SHIFT + holding the push for a second deletes it from the
@@ -469,7 +493,7 @@ knobs and NUDGE still work with the page open. BACK or PROJECT closes it. Up to 
 
 ## Screen
 
-Press **BAR 1**, **2** or **3**, or tap **A**, **B** or **C** in Rephrase's own tile, top right. Each mode
+Press **BAR 1**, **2**, **3** or **4**, or tap **A**, **B**, **C** or **D** in Rephrase's own tile, top right. Each mode
 remembers its own view. Sampling starts on A and performing on C.
 
 **BACK** returns to the page you were on before: the previous view, or the view under PROJECT, SCENE, the settings,
@@ -482,7 +506,7 @@ outlined in red, and filled red while a take records. The bar is Rephrase's own 
 since it started following them, not the bar of the master's track. The beat is the master's beat in the
 bar.
 
-In A and C, four deck tiles sit under it: the deck's number, its tempo, **M** for the tempo master or SYNC, and
+In A, C and D, four deck tiles sit under it: the deck's number, its tempo, **M** for the tempo master or SYNC, and
 four thin segments for the beat in the bar. They light while the deck plays, red on the first beat
 and white on the others, or green while the deck is on air.
 The deck the input follows is framed in red. The fifth tile is Rephrase's own number on Pro DJ Link, or
@@ -493,6 +517,7 @@ why it has none. B shows the players in lanes instead, and Rephrase's own tile b
 | A · Timeline | The input track, LINE IN waveform and take clips against the master's bars. Tap a take row to select it. |
 | B · Deck lanes | Players 1–4, their bars and the MAIN lane. The input is outlined in red. Tap a player lane to pick it. |
 | C · Pads | Large pads with take names, lengths, waveforms and progress. Tap one to select it. |
+| D · Arrangement | The [arrangement](#record-an-arrangement), a lane for each pad it uses. Tap a lane to select its pad. |
 
 A shows up to eight take rows, in pad order. With more takes, the rows go first to the selected one,
 then to those recording or armed, then to those you hear. "N HIDDEN", above the small pads, counts

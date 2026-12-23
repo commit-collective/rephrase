@@ -84,6 +84,7 @@ struct TakeCommand
     bool learnLength = true;
     bool halfDouble = false; // TEMPO MATCH HALF/DOUBLE
     int launchBeats = 4;     // LAUNCH QUANTIZE
+    int goBeats = 0;         // SwitchGo: where it falls, 0 for LAUNCH QUANTIZE
     double offsetMs = 0;
     TakeWarp warp;               // a new take's
     TakeControls controls;       // Controls

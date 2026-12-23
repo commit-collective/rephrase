@@ -31,6 +31,7 @@ struct LoadedSession
 {
     Session pads{};
     Snapshots snapshots{};
+    Arrangement arrangement{}; // no events: none
 };
 
 class Sessions
@@ -67,9 +68,11 @@ public:
     // Gives session `number` a name, empty to take its name away. False with a reason in note() when it cannot start.
     bool rename(int number, std::string name);
 
-    // Saves `pads` and `snapshots` as a new session, or over session `over` when it is not 0, which keeps its name. The
-    // one saved over stays whole on the stick until the new one is. False with a reason in note() when it cannot start.
-    bool save(const Session& pads, const Snapshots& snapshots = {}, int over = 0);
+    // Saves `pads`, `snapshots` and `arrangement`, null for none, as a new session, or over session `over` when it is
+    // not 0, which keeps its name. The one saved over stays whole on the stick until the new one is. False with a
+    // reason in note() when it cannot start.
+    bool save(const Session& pads, const Snapshots& snapshots = {}, int over = 0,
+              const Arrangement* arrangement = nullptr);
     // The session saved last, or the one the pads were loaded from last: what SAVE OVER writes. 0 when there is none.
     int current() const noexcept;
     // Deletes session `number` from the stick. False with a reason in note() when it cannot start.
@@ -81,8 +84,8 @@ public:
     // false when there is none.
     void frame(std::uint32_t sent, const std::function<bool()>& freeMemory);
 
-    // A session read whole: its takes are in the pool, one reference for each pad that has one, the snapshots' too,
-    // held here. Their ids are 0.
+    // A session read whole: its takes are in the pool, one reference for each pad that has one, the snapshots' and the
+    // arrangement's takes too, held here. Their ids are 0.
     const LoadedSession* loaded() const noexcept { return state_ == State::Idle && loaded_ ? &*loaded_ : nullptr; }
     int loadedNumber() const noexcept { return number_; }
     // False when a damaged session.txt left a take of it out, or a take came without its stems
@@ -167,6 +170,7 @@ private:
     std::size_t next_ = 0; // the next of pending_, or of takeFiles_ then stemFiles_
     std::vector<SavedPad> saved_;
     std::vector<SavedSnapshot> savedSnapshots_;
+    SavedArrangement savedArrangement_;
     std::vector<std::string> takeFiles_;       // a load's take files, each once, read in turn
     std::vector<AudioPool::Handle> takesRead_; // theirs as they are read, one reference each
     std::vector<StemFile> stemFiles_;          // read after the takes, every stem of a take in turn

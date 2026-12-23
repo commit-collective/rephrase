@@ -42,6 +42,8 @@ KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
 KNOB_WARP, KNOB_MARKER, KNOB_DISTURB = 1, 2, 3  # on the SLICE and HOT SLICE pages, DISTURB on HOT SLICE
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
 MAIN_FX_TILE = (300, 377)  # there too
+BAR4, PATTERN = (5, 3), (2, 7)
+ARRANGER_CLEAR = (417, 135)  # its button on layout D
 DIALOG_CANCEL, DIALOG_SAVE_OVER = (268, 287), (532, 287)  # the two choices of SAVE OVER's question
 LIST_RENAME = (292, 406)  # the second button under a list
 KEYBOARD_OK = ((652, 224), (580, 284))  # O and K
@@ -703,6 +705,37 @@ def check_session(r, c):
     c.measure("indices", heard)
     c.expect(len(heard) >= 4 and sorted(set(heard)) == take,
              "the loaded take does not play its beats %s on MAIN: %s" % (take, heard))
+
+
+def check_arranger(r, c):
+    """SHIFT + PATTERN records what the pads do, PATTERN ends it and plays it back: the take is on MAIN, then off, as
+    recorded. CLEAR drops the arrangement and NUDGE - brings it back."""
+    p, s = Panel(r), r.session
+    log, _ = take_on_main(r, c)
+    p.press(BAR4)
+    p.shift(PATTERN)
+    c.expect(log.wait("RECORD", 2, s.pump), "SHIFT + PATTERN does not record: %s" % log.recent())
+    s.pump(2.0)
+    p.pad(0)
+    s.pump(4.5)  # off MAIN for a bar at least
+    p.press(PATTERN)
+    c.expect(log.wait("RECORDED", 2, s.pump), "PATTERN does not end the recording: %s" % log.recent())
+    p.press(PATTERN)
+    c.expect(log.wait("PLAY,", 2, s.pump), "PATTERN does not play: %s" % log.recent())
+    c.expect(log.wait("on air", 4, s.pump), "the arrangement does not bring the take on MAIN: %s" % log.recent())
+    s.pump(0.5)
+    s.shot(os.path.join(OUT, "arranger.png"))
+    heard = len(decode(s.record(1.2)))
+    s.pump(3.5)
+    after = len(decode(s.record(1.2)))
+    c.measure("heard", [heard, after])
+    c.expect(heard >= 1 and after == 0, "the take is not on then off as recorded: %d, %d beats" % (heard, after))
+    p.tap(ARRANGER_CLEAR)
+    c.expect(log.wait("CLEARED", 2, s.pump), "CLEAR does not clear: %s" % log.recent())
+    p.press(NUDGE_DOWN)
+    c.expect(log.wait("UNDO,", 2, s.pump), "NUDGE - does not bring it back: %s" % log.recent())
+    p.press(PATTERN)
+    c.expect(log.wait("PLAY,", 2, s.pump), "the arrangement is not back: %s" % log.recent())
 
 
 def check_tempo(r, c):
@@ -1459,7 +1492,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("session", check_session), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("stems", check_stems), ("stem_swap", check_stem_swap), ("effects", check_effects),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("stems", check_stems), ("stem_swap", check_stem_swap), ("effects", check_effects),
           ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

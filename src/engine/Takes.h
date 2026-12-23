@@ -226,7 +226,7 @@ public:
         bool main = false;     // on MAIN from the bar
     };
     void switchTo(int slot, const Switch& s) noexcept;
-    void switchGo() noexcept;
+    void switchGo(int beats = 0) noexcept; // on the next `beats`, 0 for LAUNCH QUANTIZE
     bool switching(int slot) const noexcept { return scheduler_.switching(slot); }
     // The take `id` reads its audio from `buffer` and its stems from `stems` from now on: the same frames, moved or
     // just split. Refused for any other take.

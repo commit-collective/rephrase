@@ -169,6 +169,44 @@ void snapshots()
     std::filesystem::remove_all(kFolder);
 }
 
+// An arrangement saved with the pads: a take only it holds gets a file of its own, and its changes come back
+void arrangement()
+{
+    std::filesystem::remove_all(kFolder);
+    base::threads::ThreadMap map;
+    app::FileWriter w(map);
+    app::AudioPool pool;
+    app::Sessions s(kFolder, w, pool, kRate);
+    s.refresh();
+    settle(s, w);
+    app::Session pads{};
+    pads[2] = take(pool, 0.5f, 1000);
+    app::Arrangement a;
+    a.takes = {pads[2], take(pool, 0.75f, 600)};
+    a.beats = 8;
+    a.events = {{0, 2, 0, true, {}, 0, true}, {4, 5, 1, true, {}, 0, true}};
+    CHECK(s.save(pads, {}, 0, &a));
+    settle(s, w);
+    CHECK(std::filesystem::exists(kFolder + "/0001/arr002.wav") &&
+          ! std::filesystem::exists(kFolder + "/0001/arr001.wav"));
+    CHECK(s.save(pads, {}, 1, &a)); // over itself: the old files go
+    settle(s, w);
+    CHECK(! std::filesystem::exists(kFolder + "/0001/arr002.wav") && s.load(1));
+    settle(s, w);
+    const auto* l = s.loaded();
+    CHECK(l != nullptr);
+    if (l == nullptr)
+        return;
+    const auto& b = l->arrangement;
+    CHECK(b.beats == 8 && b.events.size() == 2 && b.takes.size() == 2 && b.takes[0].asset == l->pads[2].asset);
+    const auto own = b.takes[1].asset;
+    CHECK(pool.length(own) == 600 && b.events[1].take == 1 && b.events[1].beat == 4);
+    s.dropLoaded(0);
+    pool.collect({});
+    CHECK(pool.frames(own) == nullptr);
+    std::filesystem::remove_all(kFolder);
+}
+
 // A split take keeps its stems and which of them are on. One stem that cannot be read leaves the take whole.
 void stems()
 {
@@ -515,6 +553,7 @@ int main()
     base::Log::instance().setStderr(false);
     roundTrip();
     snapshots();
+    arrangement();
     stems();
     savedOver();
     neverLosesTakes();

@@ -28,8 +28,9 @@
 //                    Paused: unmute them at once, where they are then
 //   STOP             stop: takes on air are silent, cued takes still play in the headphones. The next PLAY launches
 //                    from the top
-//   BAR 1 to 3       the layout: A one big timeline, B a lane for each deck, C big pads. So does a touch on the
-//                    A B C boxes at the right edge of the screen. The last one is remembered
+//   BAR 1 to 4       the layout: A one big timeline, B a lane for each deck, C big pads, D the arrangement. So does a
+//   touch on the
+//                    A B C D boxes at the right edge of the screen. The last one is remembered
 //   NUDGE -          undo the last edit: a take recorded, re-recorded or deleted, or a knob's turn. It comes back at
 //                    once, in its phase on a playing pad, stopped on an empty one. Refused while a take records
 //   NUDGE +          redo
@@ -43,6 +44,7 @@
 // for its line blinks fast in the colour it goes to.
 #pragma once
 
+#include "app/Arranger.h"
 #include "app/AudioPool.h"
 #include "app/Browse.h"
 #include "app/DeleteHolds.h"
@@ -63,6 +65,7 @@
 #include "app/TakeName.h"
 #include "app/TakeNotice.h"
 #include "app/Timeline.h"
+#include "engine/Engine.h"
 #include "engine/Takes.h"
 #include "gui/screens/home/HomeView.h"
 #include "hal/Controls.h"
@@ -234,18 +237,36 @@ private:
     void store(int index); // the pads as they are, in snapshot `index`
     void arm(int index);   // the pads switch to snapshot `index` on the launch quantize
     // The pads of `which` go from one session to another on the launch quantize, all on the same beat, those of `main`
-    // on MAIN from there. One bit a pad in both masks.
-    void switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which);
-    const char* switchText() const noexcept; // why a press is refused while they wait
-    void removeSnapshot(int index);          // a step of its own
-    bool switching() const noexcept;         // a snapshot armed waits for its bar
-    bool switchWaits(int slot);              // the pad's part of a snapshot waits for its bar: a note says so
-    void cancelLaunches();                   // STOP: what waits still switches, off MAIN
-    bool recordingHolds(const char* what);   // a take records, so `what` has to wait: a note says so
-    bool canStep(const char* what);          // no take records, no edit or snapshot waits: else a note says so
-    std::uint32_t onMain() const noexcept;   // the pads on MAIN, or going on, one bit each
-    bool freeHistory();                      // the oldest step let go for memory, false when none
-    bool uncopied() const;                   // a playing take memory could not copy
+    // on MAIN from there. One bit a pad in both masks. `beats`: a quantize of its own, 0 for the launch quantize
+    void switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which, int beats = 0);
+    // The arrangement (HomeArranger.cpp)
+    double arrangerNow() const noexcept // in beats of the master, a bar at each multiple of 4
+    {
+        return static_cast<double>(view_.timeline.bar) * 4 + static_cast<double>(view_.timeline.phase);
+    }
+    Arranger::Live livePads() const;
+    std::uint32_t arrangeable(std::uint32_t settled) const noexcept; // of those pads, the ones no take records on
+    void runArranger(double nowMs);
+    void followArrangement(const Arranger::Due& due, const Arranger::Live& live);
+    void followSteps(const Session& now);
+    void playArrangement();                             // PATTERN: plays or stops it, or stops recording
+    void recordArrangement();                           // SHIFT + PATTERN: records one, or over the one that plays
+    void arrange(std::shared_ptr<const Arrangement> a); // another arrangement, or none, a step of its own
+    void endArrangement();
+    void stopArranger();
+    void touchArranger(int x, int y);
+    void fillArranger(const Arrangement* a, double nowMs);
+    bool transport(engine::TakeCommand::Kind kind); // PLAY or STOP, false when it could not be sent
+    const char* switchText() const noexcept;        // why a press is refused while they wait
+    void removeSnapshot(int index);                 // a step of its own
+    bool switching() const noexcept;                // a snapshot armed waits for its bar
+    bool switchWaits(int slot);                     // the pad's part of a snapshot waits for its bar: a note says so
+    void cancelLaunches();                          // STOP: what waits still switches, off MAIN
+    bool recordingHolds(const char* what);          // a take records, so `what` has to wait: a note says so
+    bool canStep(const char* what);                 // no take records, no edit or snapshot waits: else a note says so
+    std::uint32_t onMain() const noexcept;          // the pads on MAIN, or going on, one bit each
+    bool freeHistory();                             // the oldest step let go for memory, false when none
+    bool uncopied() const;                          // a playing take memory could not copy
     bool copied(const engine::TakesSnapshot& s) const; // every playing take's audio has its own asset
     bool takeLoaded(const LoadedSession& loaded);      // a loaded session applied, false while it cannot be
     // An undo's command to the pad is not taken yet: what the snapshot shows of it is from before
@@ -339,16 +360,22 @@ private:
     DeleteHolds<> holds_;
     GroovePads groovePads_;
     DeleteHolds<kSnapshots>
-        stepHolds_;                  // SHIFT + a step key: a tap stores the pads over its snapshot, a hold deletes it
-    bool settingsSent_ = false;      // whether the engine has the last take settings
-    bool sourceSent_ = true;         // whether the engine has INPUT's source
-    std::uint32_t armSent_ = 0;      // Engine::sent() after the last new take: INPUT holds until the engine has it
-    int recSlot_ = -1;               // the take REC armed last
-    int scene_ = -1;                 // the snapshot armed or stored last
-    std::uint32_t armedAt_ = 0;      // the engine's command count once the last switch of the pads was sent
-    std::uint32_t switchMain_ = 0;   // the pads that switch leaves on MAIN, one bit each
-    bool stemSwitch_ = false;        // the stem page asked for it, so its pads can still add to it
-    bool stemStep_ = false;          // the history's last step is that switch, and what is added to it amends it
+        stepHolds_;                // SHIFT + a step key: a tap stores the pads over its snapshot, a hold deletes it
+    bool settingsSent_ = false;    // whether the engine has the last take settings
+    bool sourceSent_ = true;       // whether the engine has INPUT's source
+    std::uint32_t armSent_ = 0;    // Engine::sent() after the last new take: INPUT holds until the engine has it
+    int recSlot_ = -1;             // the take REC armed last
+    int scene_ = -1;               // the snapshot armed or stored last
+    std::uint32_t armedAt_ = 0;    // the engine's command count once the last switch of the pads was sent
+    std::uint32_t switchMain_ = 0; // the pads that switch leaves on MAIN, one bit each
+    enum class SwitchFor : std::uint8_t
+    {
+        Snapshot,
+        Stems, // its pads can still add to it
+        Arrangement,
+    };
+    SwitchFor switchFor_ = SwitchFor::Snapshot; // what asked for it
+    bool stemStep_ = false;          // the history's last step is a stem switch, and what is added to it amends it
     std::uint32_t stemLaunched_ = 0; // the pads it brings to MAIN, one bit each
     std::string takeName_;
     std::array<std::string, 16> names_{};  // each take's, given when it is whole
@@ -394,7 +421,14 @@ private:
         std::uint32_t id = 0;    // that take's
     };
     std::array<PadAudio, engine::kTakes> padAudio_{};
-    History steps_{audio_};                               // the undo history, holding its takes' assets in audio_
+    History steps_{audio_}; // the undo history, holding its takes' assets in audio_
+    Arranger arranger_{audio_};
+    const Arrangement* arranged_ = nullptr;            // the arrangement as the last frame saw it, only compared
+    std::array<PadTake, engine::kTakes> arrangedTo_{}; // what it last asked of each pad of arrangedPads_
+    std::uint32_t arrangedPads_ = 0;
+    bool arrangedFirst_ = false;   // it moved the pads since PATTERN started it
+    bool arrangedFollows_ = false; // and that is kept as a step
+    double lanesMs_ = 0;
     std::array<std::uint32_t, engine::kTakes> applyAt_{}; // Engine::sent() after an undo's command to the pad
     std::uint32_t appliedAt_ = 0;                         // the same for the last undo's last command
     // The knobs' last change: a turn is one step once it rests, or once another setting or pad turns

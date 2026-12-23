@@ -136,11 +136,27 @@ void snapshots()
     h.clear(20);
     CHECK(gone(pool, first) && h.snapshots()[3] == nullptr);
 }
+
+// The pads a step launched stay with it through undo and redo
+void launches()
+{
+    app::AudioPool pool;
+    app::History h(pool);
+    app::Session s{};
+    s[0].controls.cents = 1;
+    CHECK(h.commit(s, 1, 0b10) && h.launched() == 0b10);
+    s[0].controls.cents = 2;
+    CHECK(h.commit(s, 2) && h.launched() == 0);
+    CHECK(h.undo() != nullptr && h.launched() == 0b10);
+    CHECK(h.undo() != nullptr && h.launched() == 0);
+    CHECK(h.redo() != nullptr && h.launched() == 0b10);
+}
 } // namespace
 
 int main()
 {
     steps();
+    launches();
     oldestFirst();
     snapshots();
     if (failures != 0)

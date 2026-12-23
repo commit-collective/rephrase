@@ -2,6 +2,15 @@
 
 Newest first. A release is a tagged commit.
 
+## Not yet released
+
+### Stem swap
+
+- One stem of each type plays on MAIN at a time. Bring in the drums of one take, and the other take drops its own.
+- A stem of a take that isn't on MAIN launches the take with that stem alone, on the launch quantize.
+- SHIFT + a pad of a split take changes only that take.
+- NUDGE − undoes the whole swap, the launch included.
+
 ## v0.8.0
 
 Split a take into drums, bass, vocals and other, and play its stems on the pads.

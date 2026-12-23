@@ -28,7 +28,7 @@ std::string stateText(const StemColumn& c)
     case StemColumn::State::Splitting:
         return c.percent < 0 ? "SPLITTING" : "SPLITTING " + std::to_string(c.percent) + "%";
     case StemColumn::State::Split:
-        return "SPLIT";
+        return c.waiting ? (c.main ? "STARTING" : "STOPPING") : c.main ? "ON MAIN" : "SPLIT";
     }
     return "";
 }
@@ -57,8 +57,8 @@ void stemGrid(DrawList& dl, const HomeView& view, const UiContext& ctx)
         const auto row = static_cast<std::size_t>(stemRow(pad));
         const auto& look = kStemLook[row];
         const Box b = stemBox(pad);
-        const bool split = c.state == StemColumn::State::Split, on = split && c.on[row];
-        dl.fill({b.x, b.y, b.w, b.h}, opaque(look.rgb, on ? 1.0f : split ? 0.2f : 0.06f));
+        const bool split = c.state == StemColumn::State::Split, ready = split && c.on[row], on = ready && c.main;
+        dl.fill({b.x, b.y, b.w, b.h}, opaque(look.rgb, on ? 1.0f : ready ? 0.45f : split ? 0.2f : 0.06f));
         dl.text(b.x + b.w * 0.5f, b.y + b.h * 0.5f, Align::Centre, TextStyleId::Label,
                 on      ? p.bg
                 : split ? p.text

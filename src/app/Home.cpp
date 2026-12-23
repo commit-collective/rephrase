@@ -11,6 +11,7 @@
 #include "link/Link.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <span>
 
@@ -408,18 +409,87 @@ void Home::stemPad(int pad)
     const State state = view_.stems[static_cast<std::size_t>(column)].state;
     if (state != State::NoTake)
         view_.takes.selected = slot; // its row stays the one shown
-    if (shift_)
+    if (state == State::Split)
+        swapStem(slot, static_cast<engine::Stem>(stem), shift_);
+    else if (shift_)
         splitTake(slot);
     else if (state == State::Whole)
         notify("SHIFT + PAD SPLITS THIS TAKE");
     else if (state == State::Queued || state == State::Splitting)
         notify("WAIT, THE TAKE IS BEING SPLIT");
-    else if (state == State::Split && ! switchWaits(slot) && beginEdit(slot, kStemEdit + stem))
+}
+
+StemPads Home::stemPads() const noexcept
+{
+    StemPads p;
+    for (int slot = 0; slot < engine::kTakes; ++slot)
     {
-        auto k = shownControls(slot);
-        k.stems ^= engine::stemBit(static_cast<engine::Stem>(stem));
-        setControls(slot, k);
+        const auto i = static_cast<std::size_t>(slot);
+        const auto& t = snap_.takes[i];
+        if (t.state != engine::TakeState::Playing || t.clearing)
+            continue;
+        const std::uint32_t bit = 1u << i;
+        p.on[i] = shownControls(slot).stems;
+        if (audio_.stems(padAudio_[i].asset) != nullptr)
+            p.split |= bit;
+        if (t.onMain && ! t.stopWait)
+            p.heard |= bit;
+        p.main |= (t.switching || applying(slot, snap_) ? switchMain_ : p.heard) & bit;
     }
+    return p;
+}
+
+// At once when no take has to come to MAIN for it. Otherwise the take launches on the launch quantize and the others
+// drop the stem on the same beat, and what is pressed until then joins them.
+void Home::swapStem(int slot, engine::Stem stem, bool alone)
+{
+    const bool waits = switching();
+    if (waits && ! stemSwitch_)
+    {
+        notify(switchText());
+        return;
+    }
+    const StemPads was = stemPads(), to = pressStem(was, slot, stem, alone);
+    std::uint32_t which = was.main ^ to.main;
+    for (std::size_t i = 0; i < to.on.size(); ++i)
+        if (to.on[i] != was.on[i])
+            which |= 1u << i;
+    if (! waits && to.main == was.main)
+    {
+        if (! beginEdit(slot, kStemEdit + static_cast<int>(stem)))
+            return;
+        for (int i = 0; i < engine::kTakes; ++i)
+            if ((which & (1u << i)) != 0)
+            {
+                auto k = shownControls(i);
+                k.stems = to.on[static_cast<std::size_t>(i)];
+                setControls(i, k);
+            }
+    }
+    else
+    {
+        if (! waits && ! canStep("STEM LAUNCH"))
+            return;
+        const Session from = steps_.current();
+        Session pads = from;
+        for (std::size_t i = 0; i < pads.size(); ++i)
+            if ((which & (1u << i)) != 0)
+            {
+                if (pads[i].empty() || pads[i].id != snap_.takes[i].id) // recorded since
+                {
+                    notify("WAIT, THE TAKE IS NOT READY");
+                    return;
+                }
+                pads[i].controls.stems = to.on[i];
+            }
+        switchPads(from, pads, to.main, which);
+        stemSwitch_ = true;
+        steps_.commit(pads, engine_.sent(), to.main & ~was.main);
+        APP_LOG_INFO("stems", "STEMS wait for the launch of take %d", slot + 1);
+    }
+    const bool on = (to.on[static_cast<std::size_t>(slot)] & engine::stemBit(stem)) != 0;
+    if (const std::uint32_t whole = to.main & ~to.split; on && ! alone && whole != 0)
+        notify("TAKE " + std::to_string(std::countr_zero(whole) + 1) + " IS NOT SPLIT, IT PLAYS WHOLE");
 }
 
 void Home::splitTake(int slot)
@@ -497,6 +567,7 @@ void Home::fillStems()
         return;
     using State = gui::home::StemColumn::State;
     const auto now = splits_.empty() ? StemSplitter::Progress{} : splitter_->progress();
+    const StemPads pads = stemPads();
     for (int column = 0; column < gui::home::kStemColumns; ++column)
     {
         auto& v = view_.stems[static_cast<std::size_t>(column)];
@@ -512,7 +583,9 @@ void Home::fillStems()
                                                           : State::Queued;
         if (v.state == State::Splitting)
             v.percent = now.percent;
-        const auto mask = shownControls(v.slot).stems;
+        v.main = (pads.main >> i & 1) != 0;
+        v.waiting = ((pads.main ^ pads.heard) >> i & 1) != 0;
+        const auto mask = pads.on[i];
         for (int stem = 0; stem < engine::kStems; ++stem)
             v.on[static_cast<std::size_t>(stem)] = (mask & engine::stemBit(static_cast<engine::Stem>(stem))) != 0;
     }
@@ -1472,9 +1545,10 @@ void Home::readTakes(double nowMs)
     view_.mainFxOn = mainFxOn_;
     t.hint = phonesPage()   ? "PHONES \xC2\xB7 PAD: IN OR OUT"
              : groovePage() ? (shift_ ? "REGROOVE \xC2\xB7 PAD SELECTS A TAKE" : "REGROOVE \xC2\xB7 HOLD A PAD: A FILL")
-             : stemsPage()  ? "STEMS \xC2\xB7 SHIFT + PAD SPLITS ITS TAKE"
-             : slicePages() ? "SLICE \xC2\xB7 THE LAST PAD PRESSED"
-             : fxPage()     ? "FX \xC2\xB7 THE LAST PAD PRESSED"
+             : stemsPage()
+                 ? (shift_ ? "STEMS \xC2\xB7 SPLIT, OR THIS TAKE ONLY" : "STEMS \xC2\xB7 PAD: ITS STEM ON MAIN")
+             : slicePages()   ? "SLICE \xC2\xB7 THE LAST PAD PRESSED"
+             : fxPage()       ? "FX \xC2\xB7 THE LAST PAD PRESSED"
              : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
                               : "PAD STARTS OR STOPS ON THE BAR";
     t.focus = -1;
@@ -1669,8 +1743,13 @@ bool Home::switchWaits(int slot)
     if (! snap_.takes.at(static_cast<std::size_t>(slot)).switching &&
         static_cast<std::int32_t>(snap_.applied - armedAt_) >= 0)
         return false;
-    notify("WAIT FOR THE SNAPSHOT");
+    notify(switchText());
     return true;
+}
+
+const char* Home::switchText() const noexcept
+{
+    return stemSwitch_ ? "WAIT FOR THE STEMS" : "WAIT FOR THE SNAPSHOT";
 }
 
 // Before a step of the history: the pads as they are kept first, a knob still turning a step of its own. The
@@ -1684,7 +1763,7 @@ bool Home::canStep(const char* what)
     }
     if (switching())
     {
-        notify("WAIT FOR THE SNAPSHOT");
+        notify(switchText());
         return false;
     }
     editMs_ = -1;
@@ -1702,6 +1781,7 @@ void Home::step(bool redo)
     if (! canStep(redo ? "REDO" : "UNDO"))
         return;
     const Session from = steps_.current();
+    const std::uint32_t undone = steps_.launched();
     const Session* to = redo ? steps_.redo() : steps_.undo();
     if (to == nullptr)
     {
@@ -1709,7 +1789,20 @@ void Home::step(bool redo)
         return;
     }
     groovePads_.cancel(); // the step says what each take plays, not a fill let go later
-    apply(from, *to);
+    // A launch from the stem page goes back with its stems, or comes again with them: on the launch quantize too, so
+    // that no stem plays twice until then
+    const std::uint32_t main = onMain(), launched = redo ? steps_.launched() : undone;
+    if ((launched & (redo ? ~main : main)) != 0)
+    {
+        std::uint32_t which = launched;
+        for (std::size_t i = 0; i < to->size(); ++i)
+            if ((*to)[i] != from[i])
+                which |= 1u << i;
+        switchPads(from, *to, redo ? main | launched : main & ~launched, which);
+        stemSwitch_ = true;
+    }
+    else
+        apply(from, *to);
     stepHolds_.cancel(); // a held step meant a snapshot of the step before
     notify(redo ? "REDONE" : "UNDONE");
     APP_LOG_INFO("takes", "%s, %zu steps back, %zu ahead", redo ? "REDO" : "UNDO", steps_.undoSteps(),
@@ -1844,8 +1937,6 @@ void Home::removeSnapshot(int index)
 // back, or deleted, and on MAIN or not. What plays on MAIN is never a step.
 void Home::arm(int index)
 {
-    using K = engine::TakeCommand::Kind;
-    using S = engine::TakeBank::Switch::Take;
     const auto& snap = steps_.snapshots().at(static_cast<std::size_t>(index));
     if (snap == nullptr)
     {
@@ -1862,16 +1953,29 @@ void Home::arm(int index)
             return;
         }
     groovePads_.cancel(); // the snapshot says what each take plays, not a fill let go later
-    const Session from = steps_.current();
-    for (std::size_t i = 0; i < to.pads.size(); ++i)
+    switchPads(steps_.current(), to.pads, to.main, (1u << engine::kTakes) - 1);
+    stemSwitch_ = false;
+    scene_ = index;
+    if (steps_.commit(to.pads, engine_.sent()))
+        APP_LOG_INFO("takes", "SNAPSHOT %d armed, undo step %zu", index + 1, steps_.undoSteps());
+    else
+        APP_LOG_INFO("takes", "SNAPSHOT %d armed", index + 1);
+    notify("SNAPSHOT " + std::to_string(index + 1));
+}
+
+void Home::switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which)
+{
+    using K = engine::TakeCommand::Kind;
+    using S = engine::TakeBank::Switch::Take;
+    for (std::size_t i = 0; i < to.size(); ++i)
     {
-        const auto& want = to.pads[i];
-        if (want.empty() && from[i].empty())
+        const auto& want = to[i];
+        if ((which & (1u << i)) == 0 || (want.empty() && from[i].empty()))
             continue;
         engine::TakeCommand c;
         c.kind = K::Switch;
         c.slot = static_cast<int>(i);
-        c.pad.main = (to.main & (1u << i)) != 0;
+        c.pad.main = (main & (1u << i)) != 0;
         const int countBeats = want.countBeats > 0 ? want.countBeats : want.cutBeats;
         Took what = Took::Knobs;
         if (want.empty())
@@ -1909,13 +2013,8 @@ void Home::arm(int index)
     go.kind = K::SwitchGo;
     if (! engine_.send(go))
         notify("TOO MANY PRESSES AT ONCE");
-    scene_ = index;
     armedAt_ = engine_.sent();
-    if (steps_.commit(to.pads, engine_.sent()))
-        APP_LOG_INFO("takes", "SNAPSHOT %d armed, undo step %zu", index + 1, steps_.undoSteps());
-    else
-        APP_LOG_INFO("takes", "SNAPSHOT %d armed", index + 1);
-    notify("SNAPSHOT " + std::to_string(index + 1));
+    switchMain_ = main;
 }
 
 bool Home::uncopied() const
@@ -2151,9 +2250,10 @@ void Home::lamps(surface::LampFrame& f) const
             const auto row = static_cast<std::size_t>(gui::home::stemRow(pad));
             const auto rgb = gui::home::kStemLook[row].rgb;
             auto& lamp = f[hal::pad(pad + 1)];
-            if (column.state == State::Split)
-                lamp = column.on[row] ? surface::LampState{M::On, rgb}
-                                      : surface::LampState{M::Level, rgb, 0, gui::home::kStemOffLamp};
+            if (column.state == State::Split && column.on[row] && column.main)
+                lamp = {column.waiting ? M::BlinkFast : M::On, rgb};
+            else if (column.state == State::Split)
+                lamp = {M::Level, rgb, 0, column.on[row] ? gui::home::kStemReadyLamp : gui::home::kStemOffLamp};
             else if (column.state != State::NoTake)
                 lamp = {column.state == State::Whole ? M::Dim : M::BlinkSlow, lc::white};
             continue;

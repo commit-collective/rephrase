@@ -783,6 +783,53 @@ def check_stems(r, c):
         c.expect(not decode(s.record(2.0)), "with SCALE closed the pad does not stop its take")
 
 
+def check_stem_swap(r, c):
+    """A stem of a take that is not on MAIN launches it with that stem alone, and the take on MAIN drops the same one on
+    the same beat. A second stem swaps at once. Undo takes the launch back with the stems, and redo brings it again."""
+    with r.stems_service() as setting:
+        r.sh_data("mkdir -p rephrase && printf '%s' > rephrase/rephrase.conf" % setting)
+        r.reset(keep_data=True)
+        p, s = Panel(r), r.session
+        log, armed = record_take(r, c, 0)
+        first = sorted(bar(bar_at(armed) + 1))
+        _, armed = record_take(r, c, 1, log)
+        second = sorted(bar(bar_at(armed) + 1))
+        c.expect(not set(first) & set(second), "the two takes are the same bar: %s" % first)
+        launch(r, c, log, 0)
+        p.press(SCALE)
+        p.hold(SHIFT, True)
+        p.pad(STEM_PADS[0])
+        p.pad(STEM_PADS[0] + 1)
+        p.hold(SHIFT, False)
+        for _ in range(2):
+            c.expect(log.wait("SPLIT done", 15, s.pump), "the stems do not come: %s" % log.recent())
+        s.pump(1.0)
+
+        def heard(what, swapped):
+            """MAIN plays the first take with the beats of the stems `swapped` from the second, each on its beat."""
+            found = decode(s.record(4.5))
+            _, worst = spacing(found)
+            c.measure(what, [k.left for k in found])
+            want = sorted(take_beat(second if n in swapped else first, n) for n in range(4))
+            c.expect(sorted({k.left for k in found}) == want, "%s: MAIN plays %s, not %s" % (what, c.measures[what], want))
+            c.expect(worst < BEAT_LIMIT, "%s: beats are off by %.1f ms" % (what, ms(worst)))
+
+        p.pad(STEM_PADS[0] + 1)
+        c.expect(log.wait("STEMS wait for the launch of take 2", 2, s.pump), "the stem launches nothing: %s" % log.recent())
+        s.shot(os.path.join(OUT, "stem_swap_waiting.png"))
+        s.pump(2.5)
+        heard("drums", (0,))
+        p.pad(STEM_PADS[2] + 1)
+        s.pump(0.5)
+        heard("drums_vocals", (0, 2))
+        s.shot(os.path.join(OUT, "stem_swap.png"))
+        for what, key, swapped in (("undo_vocals", NUDGE_DOWN, (0,)), ("undo_launch", NUDGE_DOWN, ()),
+                                   ("redo_launch", NUDGE_UP, (0,))):
+            p.press(key)
+            s.pump(2.8)
+            heard(what, swapped)
+
+
 def take_beat(take, n):
     """Beat `n` of a take of a bar, from 0: its index in the track, which counts around STEPS."""
     return next(k for k in take if k % 4 == n)
@@ -1377,7 +1424,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("session", check_session), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("stems", check_stems), ("effects", check_effects),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("session", check_session), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("stems", check_stems), ("stem_swap", check_stem_swap), ("effects", check_effects),
           ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

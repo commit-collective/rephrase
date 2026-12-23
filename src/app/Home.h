@@ -59,6 +59,7 @@
 #include "app/Params.h"
 #include "app/Sessions.h"
 #include "app/StemSplitter.h"
+#include "app/StemSwap.h"
 #include "app/TakeName.h"
 #include "app/TakeNotice.h"
 #include "app/Timeline.h"
@@ -228,15 +229,19 @@ private:
         Empty,
     };
     void took(int slot, const PadTake& want, Took what);
-    void store(int index);                 // the pads as they are, in snapshot `index`
-    void arm(int index);                   // the pads switch to snapshot `index` on the launch quantize
-    void removeSnapshot(int index);        // a step of its own
-    bool switching() const noexcept;       // a snapshot armed waits for its bar
-    bool switchWaits(int slot);            // the pad's part of a snapshot waits for its bar: a note says so
-    bool canStep(const char* what);        // no take records, no edit or snapshot waits: else a note says so
-    std::uint32_t onMain() const noexcept; // the pads on MAIN, or going on, one bit each
-    bool freeHistory();                    // the oldest step let go for memory, false when none
-    bool uncopied() const;                 // a playing take memory could not copy
+    void store(int index); // the pads as they are, in snapshot `index`
+    void arm(int index);   // the pads switch to snapshot `index` on the launch quantize
+    // The pads of `which` go from one session to another on the launch quantize, all on the same beat, those of `main`
+    // on MAIN from there. One bit a pad in both masks.
+    void switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which);
+    const char* switchText() const noexcept; // why a press is refused while they wait
+    void removeSnapshot(int index);          // a step of its own
+    bool switching() const noexcept;         // a snapshot armed waits for its bar
+    bool switchWaits(int slot);              // the pad's part of a snapshot waits for its bar: a note says so
+    bool canStep(const char* what);          // no take records, no edit or snapshot waits: else a note says so
+    std::uint32_t onMain() const noexcept;   // the pads on MAIN, or going on, one bit each
+    bool freeHistory();                      // the oldest step let go for memory, false when none
+    bool uncopied() const;                   // a playing take memory could not copy
     bool copied(const engine::TakesSnapshot& s) const; // every playing take's audio has its own asset
     bool takeLoaded(const LoadedSession& loaded);      // a loaded session applied, false while it cannot be
     // An undo's command to the pad is not taken yet: what the snapshot shows of it is from before
@@ -267,6 +272,8 @@ private:
     void fillStems();
     int stemSlot(int column) const noexcept; // the take of a column of SCALE's
     bool splitting(AudioPool::Handle asset) const noexcept;
+    StemPads stemPads() const noexcept;                     // as they will be once what waits is through
+    void swapStem(int slot, engine::Stem stem, bool alone); // a pad of a split take (app/StemSwap.h)
     bool record(int slot, bool retro);
     void turn(int knob, int steps);
     void sendSettings();
@@ -328,14 +335,15 @@ private:
     DeleteHolds<> holds_;
     GroovePads groovePads_;
     DeleteHolds<kSnapshots>
-        stepHolds_;             // SHIFT + a step key: a tap stores the pads over its snapshot, a hold deletes it
-    bool settingsSent_ = false; // whether the engine has the last take settings
-    bool sourceSent_ = true;    // whether the engine has INPUT's source
-    std::uint32_t armSent_ = 0; // Engine::sent() after the last new take: INPUT holds until the engine has it
-    int recSlot_ = -1;          // the take REC armed last
-    int scene_ = -1;
-    std::uint32_t armedAt_ = 0; // the engine's command count once the last snapshot armed was sent            // the
-                                // snapshot armed or stored last
+        stepHolds_;                // SHIFT + a step key: a tap stores the pads over its snapshot, a hold deletes it
+    bool settingsSent_ = false;    // whether the engine has the last take settings
+    bool sourceSent_ = true;       // whether the engine has INPUT's source
+    std::uint32_t armSent_ = 0;    // Engine::sent() after the last new take: INPUT holds until the engine has it
+    int recSlot_ = -1;             // the take REC armed last
+    int scene_ = -1;               // the snapshot armed or stored last
+    std::uint32_t armedAt_ = 0;    // the engine's command count once the last switch of the pads was sent
+    std::uint32_t switchMain_ = 0; // the pads that switch leaves on MAIN, one bit each
+    bool stemSwitch_ = false;      // the stem page asked for it, so its pads can still add to it
     std::string takeName_;
     std::array<std::string, 16> names_{};  // each take's, given when it is whole
     std::array<TakeSource, 16> sources_{}; // each take's track and deck when its cut began

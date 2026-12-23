@@ -24,7 +24,8 @@ inline constexpr std::array<StemRowLook, kStemRows> kStemLook{{
     {"VOCALS", 0x40E060},
     {"OTHER", 0x20C8FF},
 }};
-inline constexpr std::uint8_t kStemOffLamp = 28; // a stem that is off, 0 to 255 (kGrooveLamp says why not less)
+// 0 to 255: a stem that is off (kGrooveLamp says why not less), and one that is on in a take that is not on MAIN
+inline constexpr std::uint8_t kStemOffLamp = 28, kStemReadyLamp = 95;
 
 // The page's parts are numbered as the pads, from the bottom left
 inline constexpr int stemRow(int pad) noexcept

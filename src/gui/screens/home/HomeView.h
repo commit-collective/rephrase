@@ -437,6 +437,8 @@ struct StemColumn
     State state = State::NoTake;
     int percent = -1; // of the split, -1 when not known
     std::array<bool, kStemRows> on{};
+    bool main = false;    // on MAIN, or on its way there
+    bool waiting = false; // its launch or its stop waits for the launch quantize
 };
 
 struct HomeView

@@ -348,9 +348,28 @@ small pads at the right. SCALE or BACK closes the page.
 
 - **SHIFT + a pad** splits the take of its column. The take keeps playing, and the top of its column shows how far the
   split is. You can ask for several takes. They are split one after the other.
-- **A pad** of a split take turns that stem off, or on again, at once. A stem that is on is lit in its row's colour,
-  and one that is off is dim. The pads of a take that isn't split are dim white, and blink while it is being split.
-- You can also tap the stems on the screen. Pads don't launch takes while the page is open.
+- **A pad** of a split take brings its stem to MAIN, or drops it. A stem you hear on MAIN is brightly lit in its row's
+  colour. It is dimmer when its take isn't on MAIN, and dimmest when it is off.
+- The pads of a take that isn't split are dim white, and blink while it is being split.
+- You can also tap the stems on the screen.
+
+### Swap stems between takes
+
+One stem of each type plays on MAIN at a time. Bring in the drums of one take, and the take that played its drums drops
+them.
+
+- **From a take already on MAIN**, the stem comes in at once.
+- **From a take that isn't on MAIN**, the pad launches the take with that stem alone. It starts on the LAUNCH QUANTIZE,
+  and the other take drops its stem on the same beat. The pad blinks until then. Other stems you press meanwhile join
+  it, and pressing the pad again calls the launch off. The stem the other take gave up stays off.
+- **SHIFT + a pad** of a split take changes that take only. Use it to play the same stem from two takes, or to choose
+  the stems of a take in PHONES before it goes to MAIN.
+
+A take on MAIN that isn't split can't drop a stem, so it plays on whole. A message tells you which one. The swap reaches
+takes on other rows of pads too. Launching a take from the normal page doesn't take stems from the others.
+
+NUDGE − undoes a swap. If the swap launched a take, NUDGE − also takes it off MAIN, on the LAUNCH QUANTIZE. You can't
+launch a take from this page while another one records.
 
 A take can be split once it is recorded, up to 64 seconds of it. With all four stems on you hear the recording itself.
 The knobs, the variations and the effects work on the stems that are on. Snapshots and sessions keep the stems, and

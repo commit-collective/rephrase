@@ -1,6 +1,7 @@
 // The session's undo history: the pads' takes and the snapshots as each edit left them. An edit is a take recorded,
 // re-recorded or deleted, a knob turned, a snapshot stored, or one armed that changed a take or its knobs. Playing
-// them (launch, stop, cue, the transport) is never a step.
+// them (launch, stop, cue, the transport) is never a step. A step that brought a take to MAIN with its stems says so,
+// since its takes only make sense together with the launch.
 //
 // A step holds the takes by reference to their assets in the pool, never their audio: each session the history
 // keeps holds one reference to each of its assets, and each snapshot one to each of its own, shared by the steps
@@ -66,18 +67,21 @@ public:
 
     const Session& current() const noexcept { return current_.pads; }
     const Snapshots& snapshots() const noexcept { return current_.snapshots; }
+    std::uint32_t launched() const noexcept { return current_.launched; } // the pads the last step brought to MAIN
     std::size_t undoSteps() const noexcept { return undo_.size(); }
     std::size_t redoSteps() const noexcept { return redo_.size(); }
 
     // `now` becomes the current session, a new step, when it differs from it. What could be redone is gone. `sent`
-    // is the engine's command count, for the pool to know when the audio let go is no longer read.
-    bool commit(const Session& now, std::uint32_t sent)
+    // is the engine's command count, for the pool to know when the audio let go is no longer read. `launched`: the
+    // pads the step brought to MAIN, one bit each.
+    bool commit(const Session& now, std::uint32_t sent, std::uint32_t launched = 0)
     {
         if (now == current_.pads)
             return false;
         retain(now);
         undo_.push_back(current_);
         current_.pads = now;
+        current_.launched = launched;
         forget(sent);
         return true;
     }
@@ -90,7 +94,7 @@ public:
             if (snap != nullptr)
                 retain(snap->pads);
         undo_.push_back(current_);
-        current_ = {pads, snapshots};
+        current_ = {pads, snapshots, 0};
         forget(sent);
     }
     // A snapshot stored in its slot, `index` 0 to 15, a step of its own when it differs from the one there
@@ -102,6 +106,7 @@ public:
         retain(current_.pads); // in the step kept and in the new one
         retain(s.pads);
         undo_.push_back(current_);
+        current_.launched = 0;
         slot = std::make_shared<const Snapshot>(s);
         forget(sent);
         return true;
@@ -115,6 +120,7 @@ public:
             return false;
         retain(current_.pads); // in the step kept and in the new one
         undo_.push_back(current_);
+        current_.launched = 0;
         slot = nullptr;
         forget(sent);
         return true;
@@ -161,6 +167,7 @@ private:
     {
         Session pads{};
         Snapshots snapshots{};
+        std::uint32_t launched = 0; // the pads it brought to MAIN from the step before
     };
     // The redo stack's front is its oldest: the newest step is at the back of both.
     const Session* step(std::deque<Step>& from, std::deque<Step>& to)

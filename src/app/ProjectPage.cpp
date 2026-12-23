@@ -36,7 +36,7 @@ void ProjectPage::open()
     holds_.cancel();
     question_.reset();
     typing_.reset();
-    frame(0);
+    frame(0, false);
     APP_LOG_INFO("app", "PROJECT open");
 }
 
@@ -83,7 +83,7 @@ bool ProjectPage::control(const hal::ControlEvent& e, bool shift, double nowMs)
     }
     else
         return false;
-    frame(nowMs);
+    frame(nowMs, shift);
     return true;
 }
 
@@ -156,7 +156,7 @@ void ProjectPage::touch(int x, int y, bool shift, double nowMs)
         rename();
     else if (action == kDelete)
         ask(focused_, true);
-    frame(nowMs);
+    frame(nowMs, shift);
 }
 
 bool ProjectPage::dismiss(double nowMs)
@@ -165,7 +165,7 @@ bool ProjectPage::dismiss(double nowMs)
         return false;
     question_.reset();
     typing_.reset();
-    frame(nowMs);
+    frame(nowMs, false);
     return true;
 }
 
@@ -219,7 +219,7 @@ void ProjectPage::buildQuestion()
                         question_->yes ? 1 : 0};
 }
 
-void ProjectPage::buildKeyboard()
+void ProjectPage::buildKeyboard(bool shift)
 {
     if (! typing_)
         return;
@@ -229,10 +229,10 @@ void ProjectPage::buildKeyboard()
     keyboard_.text = entry.text();
     keyboard_.placeholder = info == nullptr ? std::string() : joined(info->titles, kTitlesShown) + moreOf(info->titles);
     keyboard_.focus = entry.focus();
-    keyboard_.capitals = entry.capitals();
+    keyboard_.capitals = entry.capitals(shift);
 }
 
-void ProjectPage::frame(double nowMs)
+void ProjectPage::frame(double nowMs, bool shift)
 {
     if (holds_.due(nowMs) == 0 && focused_ > 0)
         home_.removeSession(focused_);
@@ -265,7 +265,7 @@ void ProjectPage::frame(double nowMs)
     else
         view_.actions = {"LOAD", "RENAME", "DELETE"};
     buildQuestion();
-    buildKeyboard();
+    buildKeyboard(shift);
     view_.hint = question_               ? "TURN: CHOOSE    PUSH: CONFIRM    BACK: CANCEL"
                  : focused_ == kSaveNew  ? "PUSH: SAVE THE PADS AS A NEW SESSION    BACK: LEAVE"
                  : focused_ == kSaveOver ? "PUSH: SAVE THE PADS OVER IT    SHIFT + PUSH: RENAME    BACK: LEAVE"

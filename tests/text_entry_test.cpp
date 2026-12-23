@@ -39,10 +39,10 @@ void type(TextEntry& t, std::string_view labels)
 void typing()
 {
     TextEntry t;
-    CHECK(t.capitals());
+    CHECK(t.capitals(false));
     type(t, " FRIDAY 2 ");
     CHECK(t.text() == "Friday 2 ");
-    CHECK(! t.capitals());
+    CHECK(! t.capitals(false) && t.capitals(true));
     (void)t.press(keyNamed("A"), true);
     CHECK(t.text() == "Friday 2 A");
     (void)t.press(keyNamed("CAPS"), false);
@@ -70,7 +70,7 @@ void deleting()
     (void)t.press(keyNamed("DELETE"), false);
     CHECK(t.text() == "Caf");
     (void)t.press(keyNamed("CLEAR"), false);
-    CHECK(t.text().empty() && t.capitals());
+    CHECK(t.text().empty() && t.capitals(false));
     (void)t.press(keyNamed("DELETE"), false);
     type(t, "OK");
     CHECK(t.text() == "Ok");

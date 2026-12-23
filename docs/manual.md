@@ -459,7 +459,7 @@ you gave it. Turn SELECT to choose and push it, or tap a row and use the buttons
   stick, and **DELETE** does the same after asking. This cannot be undone.
 
 RENAME opens a keyboard on the screen. Tap the keys, or turn SELECT and push. The first letter is a capital. CAPS turns
-capitals on and off, and SHIFT gives one while you hold it. DONE keeps the name, CANCEL or BACK leaves it as it was. A
+capitals on and off, and the keys are capitals while you hold SHIFT. DONE keeps the name, CANCEL or BACK leaves it as it was. A
 name has up to 40 characters. Clear it to see the tracks again. SAVE OVER keeps the name, and SAVE NEW never asks for
 one.
 

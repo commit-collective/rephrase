@@ -479,7 +479,7 @@ int run(hal::PlatformSettings settings)
         settingsPage.set("input_monitor", home.view().inputMonitor ? "1" : "0"); // one state: the live one
         settingsPage.frame(now);
         if (projectPage.isOpen())
-            projectPage.frame(now);
+            projectPage.frame(now, navigator.shiftHeld());
         if (scenePage.isOpen())
             scenePage.frame();
         navigator.frame();

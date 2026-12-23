@@ -26,7 +26,8 @@ public:
 
     const std::string& text() const noexcept { return text_; }
     int focus() const noexcept { return focus_; }
-    bool capitals() const noexcept { return caps_ || (first_ && text_.empty()); }
+    // What a letter types as now, `shift` whether SHIFT is held
+    bool capitals(bool shift) const noexcept { return shift || caps_ || (first_ && text_.empty()); }
 
     // The browse knob: through the keys, round the ends
     void turn(int steps) noexcept
@@ -45,14 +46,14 @@ public:
         switch (k.kind)
         {
         case KeyKind::Character:
-            type(shift || capitals() ? k.character : lower(k.character));
+            type(capitals(shift) ? k.character : lower(k.character));
             break;
         case KeyKind::Space:
             if (! text_.empty())
                 type(' ');
             break;
         case KeyKind::Caps:
-            caps_ = ! capitals();
+            caps_ = ! capitals(false);
             first_ = false;
             break;
         case KeyKind::Delete:

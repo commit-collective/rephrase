@@ -33,7 +33,8 @@ public:
     // BACK: closes the question or the keyboard and stays. False when there is none
     bool dismiss(double nowMs);
     void cancelHold() noexcept { holds_.cancel(); } // SHIFT let go, or panel events lost
-    void frame(double nowMs);                       // once per frame while open: the list and what is going on
+    // Once per frame while open: the list and what is going on. The keyboard's letters are capitals while `shift`.
+    void frame(double nowMs, bool shift);
     const gui::list::ListView& view() const noexcept { return view_; }
     // The keyboard, in place of the list while a name is typed, else null
     const gui::keyboard::KeyboardView* keyboard() const noexcept { return typing_ ? &keyboard_ : nullptr; }
@@ -69,7 +70,7 @@ private:
     std::vector<gui::list::ListCell> rowFor(int item) const;
     std::string labelOf(int session) const; // "0004 Friday warmup", or its number alone
     void buildQuestion();
-    void buildKeyboard();
+    void buildKeyboard(bool shift);
 
     Home& home_;
     gui::list::ListView view_;

@@ -46,8 +46,7 @@ std::string fittedName(const TextMeasure& measure, TextStyleId style, const std:
     for (int i = 0; i < kEndWords; ++i)
     {
         const auto space = end == 0 ? std::string::npos : name.rfind(' ', end - 1);
-        if (space == std::string::npos || space == 0 ||
-            ! hasDigit(std::string_view(name).substr(space, end - space)) ||
+        if (space == std::string::npos || space == 0 || ! hasDigit(std::string_view(name).substr(space, end - space)) ||
             measure(style, name.substr(space)) > width * 0.5f)
             break;
         end = space;

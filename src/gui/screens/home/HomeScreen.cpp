@@ -1016,7 +1016,8 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
     }
 }
 
-// A and B's panel over the miniature pads: the selected take by its number and its name, which scrolls when too long.
+// The panel over the miniature pads: the selected take by its number, its own tempo and its name, which scrolls when
+// too long.
 void selectedTake(DrawList& dl, const HomeView& view, const UiContext& ctx, bool countHidden)
 {
     const auto& p = ctx.palette;
@@ -1025,7 +1026,7 @@ void selectedTake(DrawList& dl, const HomeView& view, const UiContext& ctx, bool
     if (countHidden && view.timeline.hiddenTakes > 0) // the takes left out of A's rows, away from them and their touch
     {
         char more[32];
-        std::snprintf(more, sizeof more, "%d TAKES HIDDEN", view.timeline.hiddenTakes);
+        std::snprintf(more, sizeof more, "%d HIDDEN", view.timeline.hiddenTakes);
         dl.text(kRight, y, Align::Right, TextStyleId::Label, p.muted, more);
     }
     if (sel < 0 || sel >= static_cast<int>(view.takes.cells.size()) ||
@@ -1038,6 +1039,12 @@ void selectedTake(DrawList& dl, const HomeView& view, const UiContext& ctx, bool
     char text[16];
     std::snprintf(text, sizeof text, "TAKE %d", sel + 1);
     dl.text(kPanelLeft, y, Align::Left, TextStyleId::Label, p.accent, text);
+    if (c.bpm > 0)
+    {
+        const float x = kPanelLeft + ctx.measure(TextStyleId::Label, text) + 2 * tk::space[2];
+        std::snprintf(text, sizeof text, "%.1f BPM", static_cast<double>(c.bpm));
+        dl.text(x, y, Align::Left, TextStyleId::Label, p.muted, text);
+    }
     padName(dl, ctx, c.name.empty() ? std::string("UNNAMED") : c.name, kPanelLeft, y + 24, kRight - kPanelLeft, true,
             c.name.empty() ? p.muted : p.text, true);
 }

@@ -152,9 +152,9 @@ struct TakeCell
         PingPong,
     };
     SliceGap sliceGap = SliceGap::Loop;
-    float speed = 1;    // playing: how fast its beats go by, 1 at its own tempo
-    std::string notice; // why a take could not be made, for a moment (app/TakeNotice.h)
-    float bpm = 0;
+    float speed = 1;        // playing: how fast its beats go by, 1 at its own tempo
+    std::string notice;     // why a take could not be made, for a moment (app/TakeNotice.h)
+    float bpm = 0;          // playing: the tempo it was cut at, whatever TEMPO MATCH counts it at. 0 unknown
     float progress = 0;     // recording: the share cut. Playing: where it plays in its round
     float waitBeats = 0;    // armed: beats until it starts
     float launchBeats = -1; // playing: beats until it launches from its top, -1 when it does not wait to

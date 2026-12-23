@@ -486,8 +486,10 @@ why it has none. B shows the players in lanes instead, and Rephrase's own tile b
 | C · Pads | Large pads with take names, lengths, waveforms and progress. Tap one to select it. |
 
 A shows up to eight take rows, in pad order. With more takes, the rows go first to the selected one,
-then to those recording or armed, then to those you hear. "N TAKES HIDDEN", above the small pads, counts
-the rest. In A and B the selected take's number and name sit above small pads at the right.
+then to those recording or armed, then to those you hear. "N HIDDEN", above the small pads, counts
+the rest. In A and B the selected take's number, BPM and name sit above small pads at the right. The BPM is the
+one the take was recorded at, and stays the same when the master's tempo changes. The SLICE, HOT SLICE, stem and FX
+pages show it too.
 
 On a pad the number and the length stay in the top corners. On a big pad what the take waits for sits
 between them. The name runs across the pad, in the same size on every pad, over the centre line of the

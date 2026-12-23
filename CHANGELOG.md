@@ -4,6 +4,10 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
+### Takes
+
+- The BPM a take was recorded at shows next to its number, above the small pads.
+
 ### Stem swap
 
 - One stem of each type plays on MAIN at a time. Bring in the drums of one take, and the other take drops its own.

@@ -1580,7 +1580,7 @@ void Home::readTakes(double nowMs)
         c.nextWaitBeats = in.nextWaitBeats;
         c.waiting = in.waiting;
         c.beats = in.beats;
-        c.bpm = in.bpm;
+        c.bpm = in.cutFramesPerBeat > 0 ? static_cast<float>(60.0 * sampleRate_ / in.cutFramesPerBeat) : 0.0f;
         c.progress = in.progress;
         c.roundBeats = in.roundBeats;
         c.roundStart = in.roundStart;

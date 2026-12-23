@@ -4,7 +4,8 @@
 //
 // A save writes each take once, the pads' and those only the snapshots hold. It holds a reference to each take's
 // asset until its file is made, so an undo or a delete meanwhile does not take the audio away. A load puts each take
-// in the pool and holds the session, its pads and snapshots, until Home takes it as an undo step.
+// in the pool and holds the session, its pads and snapshots, until Home takes it as an undo step. The stems of a split
+// take are files of their own after it. When one cannot be read, its take is loaded without them.
 // UI thread.
 #pragma once
 
@@ -15,6 +16,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -68,10 +70,10 @@ public:
     // held here. Their ids are 0.
     const LoadedSession* loaded() const noexcept { return state_ == State::Idle && loaded_ ? &*loaded_ : nullptr; }
     int loadedNumber() const noexcept { return number_; }
-    // False when a damaged session.txt left a take of it out
+    // False when a damaged session.txt left a take of it out, or a take came without its stems
     bool loadedAll() const noexcept { return whole_; }
-    // Home has the loaded session on the pads: it is the current one. One with a take left out is not, as a save over
-    // it would delete that take.
+    // Home has the loaded session on the pads: it is the current one. One with something left out is not, as a save
+    // over it would delete that.
     void tookLoaded() noexcept { current_ = whole_ ? number_ : 0; }
     // Lets go of the loaded session's references, once Home holds its own or gives up
     void dropLoaded(std::uint32_t sent);
@@ -91,6 +93,12 @@ private:
     {
         std::string file;
         AudioPool::Handle asset;
+        int stem = -1; // -1: the take itself
+    };
+    struct StemFile
+    {
+        std::size_t take; // of takeFiles_
+        int stem;
     };
     std::string folderOf(int number) const;
     void result(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory);
@@ -99,6 +107,11 @@ private:
     // The files of the session saved over: the new ones take other names. False when they are not a session's.
     bool saveBeside(const std::string& names);
     void loadNext();
+    void loadedTake(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory);
+    void loadedStem(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory);
+    // Reads the next file, or ends the load after the last
+    void loadOn(std::uint32_t sent);
+    std::size_t filesToLoad() const noexcept { return takeFiles_.size() + stemFiles_.size(); }
     void loadedWhole(std::uint32_t sent);
     void stop(std::string note, std::uint32_t sent);
 
@@ -126,11 +139,13 @@ private:
     std::vector<std::string> oldFiles_;
     bool waiting_ = false; // a file job is on the file thread
     std::vector<Pending> pending_;
-    std::size_t next_ = 0; // the next of pending_ or takeFiles_
+    std::size_t next_ = 0; // the next of pending_, or of takeFiles_ then stemFiles_
     std::vector<SavedPad> saved_;
     std::vector<SavedSnapshot> savedSnapshots_;
     std::vector<std::string> takeFiles_;       // a load's take files, each once, read in turn
     std::vector<AudioPool::Handle> takesRead_; // theirs as they are read, one reference each
+    std::vector<StemFile> stemFiles_;          // read after the takes, every stem of a take in turn
+    std::unique_ptr<float[]> stemsRead_;       // the stems read so far of the take being read
     std::optional<LoadedSession> loaded_;
     std::vector<float> frames_; // a take as it is read
     std::string note_;

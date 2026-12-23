@@ -4,6 +4,7 @@
 //                 snapshots': snapshot.<s>.main=<pads on MAIN, one bit each> and snapshot.<s>.pad.<n>.<field>=<value>
 //   takeNN.wav    each filled pad's take, 32-bit float stereo at the engine's rate, NN its pad from 01
 //   snapSS-takeNN.wav  a take only snapshots hold, named after the first snapshot SS that has it, on pad NN
+//   takeNN-drums.wav, -bass, -vocals, -other  the stems of a take that is split, beside it, in the same format
 //
 // A session saved over writes its takes beside the old ones, with a version before their names (v2-take01.wav), then
 // session.txt over the old one. Only then are the old takes deleted, so the old session is whole until the new one is.
@@ -43,6 +44,7 @@ struct SavedPad
     double cutFramesPerBeat = 0;
     engine::TakeControls controls{};
     int countBeats = 0; // the beats the knobs were set in, 0 for its cut beats
+    bool split = false; // its stems are beside its file
     bool operator==(const SavedPad&) const = default;
 };
 
@@ -66,6 +68,8 @@ struct SavedSession
 std::string takeFileName(int pad);
 // The file name of a take only snapshots hold, after snapshot `snapshot` and pad `pad`, both from 0
 std::string snapshotFileName(int snapshot, int pad);
+// The file name of stem `stem` of the take in `file`: take01-drums.wav
+std::string stemFileName(const std::string& file, int stem);
 // The same name in version `version` of its session: as it is in the first one, then v2- and on before it
 std::string versionedFileName(const std::string& name, int version);
 // The version of a take's file, or of what a failed write left of one, 0 for any other file. The stick may give names

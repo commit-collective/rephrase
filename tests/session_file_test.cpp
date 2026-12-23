@@ -45,6 +45,9 @@ void names()
     CHECK(app::versionedFileName("snap02-take05.wav", 12) == "v12-snap02-take05.wav");
     CHECK(app::takeFileVersion("take16.wav") == 1 && app::takeFileVersion("SNAP16-TAKE01.WAV") == 1);
     CHECK(app::takeFileVersion("v12-snap02-take05.wav") == 12 && app::takeFileVersion("v2-take01.wav.new") == 2);
+    CHECK(app::stemFileName("v2-take01.wav", 3) == "v2-take01-other.wav");
+    CHECK(app::takeFileVersion("v2-take01-other.wav") == 2 && app::takeFileVersion("SNAP01-TAKE02-DRUMS.WAV") == 1);
+    CHECK(app::takeFileVersion("take01-bass.wav.new") == 1 && app::takeFileVersion("take01-guitar.wav") == 0);
     for (const char* other : {"session.txt", "session.txt.new", "take17.wav", "take00.wav", "v1-take01.wav", "v2-", "",
                               "my take01.wav", "v2-notes.txt", "v-3-take01.wav"})
         CHECK(app::takeFileVersion(other) == 0);

@@ -1,5 +1,6 @@
 #include "app/Sessions.h"
 
+#include "app/StemAudio.h"
 #include "base/Log.h"
 
 #include <algorithm>
@@ -24,9 +25,9 @@ std::string numbered(std::string_view before, int number, std::string_view after
 }
 
 // A pad as session.txt keeps it, its take in `file`
-SavedPad saved(int pad, const PadTake& p, std::string file)
+SavedPad saved(int pad, const PadTake& p, std::string file, bool split)
 {
-    return {pad, std::move(file), p.name, p.source, p.cutBeats, p.cutFramesPerBeat, p.controls, p.countBeats};
+    return {pad, std::move(file), p.name, p.source, p.cutBeats, p.cutFramesPerBeat, p.controls, p.countBeats, split};
 }
 } // namespace
 
@@ -57,7 +58,7 @@ std::string Sessions::progress() const
     if (state_ == State::Saving)
         return "SAVING " + std::to_string(std::min(next_, pending_.size())) + "/" + std::to_string(pending_.size());
     if (state_ == State::Loading)
-        return "LOADING " + std::to_string(next_) + "/" + std::to_string(takeFiles_.size());
+        return "LOADING " + std::to_string(next_) + "/" + std::to_string(filesToLoad());
     if (state_ == State::Removing)
         return numbered("DELETING ", number_, "");
     return {};
@@ -101,13 +102,20 @@ bool Sessions::save(const Session& pads, const Snapshots& snapshots, int over)
                     return p.file;
             pool_.retain(asset);
             pending_.push_back({name, asset});
+            if (pool_.stems(asset) != nullptr)
+                for (int stem = 0; stem < engine::kStems; ++stem)
+                {
+                    pool_.retain(asset);
+                    pending_.push_back({stemFileName(name, stem), asset, stem});
+                }
             return name;
         };
+        const auto split = [this](const PadTake& p) { return pool_.stems(p.asset) != nullptr; };
         for (std::size_t i = 0; i < pads.size(); ++i)
             if (const auto& p = pads[i]; ! p.empty())
             {
                 const int pad = static_cast<int>(i);
-                saved_.push_back(saved(pad, p, fileOf(p.asset, takeFileName(pad))));
+                saved_.push_back(saved(pad, p, fileOf(p.asset, takeFileName(pad)), split(p)));
             }
         for (std::size_t n = 0; n < snapshots.size(); ++n)
         {
@@ -119,7 +127,7 @@ bool Sessions::save(const Session& pads, const Snapshots& snapshots, int over)
                 if (const auto& p = snapshots[n]->pads[i]; ! p.empty())
                 {
                     const int pad = static_cast<int>(i);
-                    snap.pads.push_back(saved(pad, p, fileOf(p.asset, snapshotFileName(index, pad))));
+                    snap.pads.push_back(saved(pad, p, fileOf(p.asset, snapshotFileName(index, pad)), split(p)));
                 }
             savedSnapshots_.push_back(std::move(snap));
         }
@@ -131,7 +139,7 @@ bool Sessions::save(const Session& pads, const Snapshots& snapshots, int over)
             files_.list(folderOf(number_), kTag);
             waiting_ = true;
         }
-        APP_LOG_INFO("sessions", "SAVE %ssession %d, %zu takes", over != 0 ? "over " : "", number_, pending_.size());
+        APP_LOG_INFO("sessions", "SAVE %ssession %d, %zu files", over != 0 ? "over " : "", number_, pending_.size());
         return true;
     }
     return false;
@@ -214,7 +222,15 @@ void Sessions::saveNext(std::uint32_t sent)
     if (next_ < pending_.size())
     {
         auto& p = pending_[next_];
-        const std::string bytes = wavBytes(pool_.frames(p.asset), pool_.length(p.asset), rate_);
+        const std::uint32_t length = pool_.length(p.asset);
+        const float* audio = pool_.frames(p.asset);
+        if (p.stem >= 0)
+        {
+            frames_.resize(2 * static_cast<std::size_t>(length));
+            takeStem(pool_.stems(p.asset), p.stem, frames_.data(), length);
+            audio = frames_.data();
+        }
+        const std::string bytes = wavBytes(audio, length, rate_);
         pool_.release(p.asset, sent);
         p.asset = {};
         files_.save(folder + "/" + p.file, bytes, kTag, next_ == 0 && over_ == Over::No);
@@ -247,8 +263,24 @@ void Sessions::saveNext(std::uint32_t sent)
 
 void Sessions::loadNext()
 {
-    files_.read(folderOf(number_) + "/" + takeFiles_[next_], kTag, kTakeBytes);
+    std::string file;
+    if (next_ < takeFiles_.size())
+        file = takeFiles_[next_];
+    else
+    {
+        const auto& s = stemFiles_[next_ - takeFiles_.size()];
+        file = stemFileName(takeFiles_[s.take], s.stem);
+    }
+    files_.read(folderOf(number_) + "/" + file, kTag, kTakeBytes);
     waiting_ = true;
+}
+
+void Sessions::loadOn(std::uint32_t sent)
+{
+    if (next_ < filesToLoad())
+        loadNext();
+    else
+        loadedWhole(sent);
 }
 
 void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory)
@@ -320,6 +352,11 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
     }
     if (state_ != State::Loading)
         return;
+    if (! takeFiles_.empty() && next_ >= takeFiles_.size())
+    {
+        loadedStem(r, sent, freeMemory);
+        return;
+    }
     if (! r.ok)
     {
         APP_LOG_WARN("sessions", "LOAD %s failed: %s", r.path.c_str(), r.error.c_str());
@@ -332,8 +369,12 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
         whole_ = s.whole;
         const auto add = [this](const SavedPad& p)
         {
-            if (std::find(takeFiles_.begin(), takeFiles_.end(), p.file) == takeFiles_.end())
-                takeFiles_.push_back(p.file);
+            if (std::find(takeFiles_.begin(), takeFiles_.end(), p.file) != takeFiles_.end())
+                return;
+            if (p.split)
+                for (int stem = 0; stem < engine::kStems; ++stem)
+                    stemFiles_.push_back({takeFiles_.size(), stem});
+            takeFiles_.push_back(p.file);
         };
         std::for_each(s.pads.begin(), s.pads.end(), add);
         for (const auto& snap : s.snapshots)
@@ -355,6 +396,11 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
         }
         return;
     }
+    loadedTake(r, sent, freeMemory);
+}
+
+void Sessions::loadedTake(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory)
+{
     std::uint32_t rate = 0;
     if (! readWav(std::as_bytes(std::span(r.data)), frames_, rate) || rate != rate_)
     {
@@ -373,10 +419,44 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
         return;
     }
     takesRead_.push_back(h);
-    if (++next_ < takeFiles_.size())
-        loadNext();
-    else
-        loadedWhole(sent);
+    ++next_;
+    loadOn(sent);
+}
+
+void Sessions::loadedStem(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory)
+{
+    const auto at = stemFiles_[next_ - takeFiles_.size()];
+    const auto take = takesRead_[at.take];
+    const std::uint32_t length = pool_.length(take);
+    std::uint32_t rate = 0;
+    if (! r.ok || ! readWav(std::as_bytes(std::span(r.data)), frames_, rate) || rate != rate_ ||
+        frames_.size() != 2 * static_cast<std::size_t>(length))
+    {
+        APP_LOG_WARN("sessions", "LOAD %s: not a stem of its take, which is left whole", r.path.c_str());
+        whole_ = false;
+        stemsRead_.reset();
+        next_ += static_cast<std::size_t>(engine::kStems - at.stem); // the take's others are not read
+        loadOn(sent);
+        return;
+    }
+    r.data = {};
+    if (at.stem == 0)
+    {
+        bool room = pool_.fits(AudioPool::stemBytes(length));
+        while (! room && freeMemory())
+            room = pool_.fits(AudioPool::stemBytes(length));
+        if (room)
+            stemsRead_ = makeStems(length);
+    }
+    if (stemsRead_ != nullptr)
+        putStem(stemsRead_.get(), at.stem, frames_.data(), length);
+    if (stemsRead_ == nullptr || (at.stem == engine::kStems - 1 && ! pool_.attachStems(take, std::move(stemsRead_))))
+    {
+        stop(numbered("NOT ENOUGH MEMORY FOR ", number_, ""), sent);
+        return;
+    }
+    ++next_;
+    loadOn(sent);
 }
 
 // Each pad and snapshot with a reference of its own to its take, the reads' let go
@@ -414,6 +494,7 @@ void Sessions::loadedWhole(std::uint32_t sent)
         pool_.release(h, sent);
     takesRead_.clear();
     takeFiles_.clear();
+    stemFiles_.clear();
     saved_.clear();
     savedSnapshots_.clear();
     frames_ = {};
@@ -448,6 +529,8 @@ void Sessions::stop(std::string note, std::uint32_t sent)
         pool_.release(h, sent);
     takesRead_.clear();
     takeFiles_.clear();
+    stemFiles_.clear();
+    stemsRead_.reset();
     saved_.clear();
     savedSnapshots_.clear();
     dropLoaded(sent);

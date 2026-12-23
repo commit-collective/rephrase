@@ -1,5 +1,6 @@
 // Sessions saved on the stick and loaded back (app/Sessions.h), through the file thread
 #include "app/Sessions.h"
+#include "app/StemAudio.h"
 #include "base/Log.h"
 #include "base/os/Fpu.h"
 
@@ -165,6 +166,55 @@ void snapshots()
     CHECK(l != nullptr && l->snapshots[3] != nullptr && l->snapshots[3]->main == 0);
     s.dropLoaded(0);
     std::filesystem::remove_all(kFolder);
+}
+
+// A split take keeps its stems and which of them are on. One stem that cannot be read leaves the take whole.
+void stems()
+{
+    namespace fs = std::filesystem;
+    fs::remove_all(kFolder);
+    base::threads::ThreadMap map;
+    app::FileWriter w(map);
+    app::AudioPool pool;
+    app::Sessions s(kFolder, w, pool, kRate);
+    s.refresh();
+    settle(s, w);
+    app::Session pads{};
+    pads[0] = take(pool, 0.5f, 1000);
+    pads[1] = take(pool, 0.25f, 400);
+    auto split = app::makeStems(1000);
+    for (int stem = 0; stem < engine::kStems; ++stem)
+        app::putStem(split.get(), stem, std::vector<float>(2000, 0.1f * static_cast<float>(stem + 1)).data(), 1000);
+    CHECK(pool.attachStems(pads[0].asset, std::move(split)));
+    pads[0].controls.stems = 0b0101;
+    pads[2] = pads[0]; // the same take on another pad, written once
+    CHECK(s.save(pads));
+    settle(s, w);
+    CHECK(fs::exists(kFolder + "/0001/take01-vocals.wav") && ! fs::exists(kFolder + "/0001/take03-vocals.wav") &&
+          ! fs::exists(kFolder + "/0001/take02-vocals.wav"));
+
+    CHECK(s.load(1));
+    settle(s, w);
+    CHECK(s.loaded() != nullptr && s.loadedAll());
+    if (s.loaded() == nullptr)
+        return;
+    const auto& back = s.loaded()->pads;
+    const float* read = pool.stems(back[0].asset);
+    CHECK(read != nullptr && read != pool.stems(pads[0].asset) && back[0].asset == back[2].asset);
+    CHECK(read != nullptr && read[0] == 0.1f && read[7999] == 0.4f && back[0].controls.stems == 0b0101);
+    CHECK(pool.stems(back[1].asset) == nullptr && back[1].controls.stems == engine::kAllStems);
+    s.dropLoaded(0);
+
+    CHECK(s.save(pads, {}, 1)); // over it: the stems of before go too
+    settle(s, w);
+    CHECK(fs::exists(kFolder + "/0001/v2-take01-bass.wav") && ! fs::exists(kFolder + "/0001/take01-bass.wav"));
+    fs::remove(kFolder + "/0001/v2-take01-bass.wav");
+    CHECK(s.load(1));
+    settle(s, w);
+    CHECK(s.loaded() != nullptr && ! s.loadedAll() && ! s.loaded()->pads[0].empty() &&
+          pool.stems(s.loaded()->pads[0].asset) == nullptr);
+    s.dropLoaded(0);
+    fs::remove_all(kFolder);
 }
 
 // A session saved over: its number stays, the takes of before are gone, and it is the old one until session.txt is
@@ -337,6 +387,7 @@ int main()
     base::Log::instance().setStderr(false);
     roundTrip();
     snapshots();
+    stems();
     savedOver();
     neverLosesTakes();
     refused();

@@ -4,6 +4,7 @@
 #include "app/FxKnobs.h"
 #include "app/History.h"
 #include "app/SettingsList.h"
+#include "app/StemAudio.h"
 #include "engine/BeatGrid.h"
 #include "engine/Scheduler.h"
 
@@ -163,6 +164,13 @@ void setField(SavedPad& p, std::string_view field, std::string_view value)
         (void)parseChoice(value, engine::SliceGap::PingPong, c.warp.gap);
     else if (field == "groove")
         c.groove = grooveOfLine(value);
+    else if (field == "stems") // only a split take has it
+    {
+        p.split = true;
+        int on = 0;
+        if (parse(value, on) && on >= 0 && on <= engine::kAllStems)
+            c.stems = static_cast<engine::StemMask>(on);
+    }
     else if (field.size() == 3 && field.substr(0, 2) == "fx" && field[2] >= '1' && field[2] < '1' + engine::kChainSlots)
         c.fx[static_cast<std::size_t>(field[2] - '1')] = fxOfLine(value, false);
 }
@@ -241,6 +249,8 @@ void putPad(std::string& out, std::string_view prefix, const SavedPad& p)
     put(out, prefix, i, "slice_gap", std::to_string(static_cast<int>(c.warp.gap)));
     if (c.groove != engine::Groove{})
         put(out, prefix, i, "groove", grooveLine(c.groove));
+    if (p.split)
+        put(out, prefix, i, "stems", std::to_string(c.stems));
     for (std::size_t k = 0; k < c.fx.size(); ++k)
         if (c.fx[k].type != engine::FxType::None)
             put(out, prefix, i, ("fx" + std::to_string(k + 1)).c_str(), fxLine(c.fx[k]));
@@ -299,6 +309,7 @@ bool tag(const std::byte* p, const char* t)
 
 constexpr std::uint16_t kIeeeFloat = 3;
 constexpr std::uint16_t kChannels = 2;
+constexpr std::string_view kWav = ".wav";
 } // namespace
 
 std::string takeFileName(int pad)
@@ -313,6 +324,12 @@ std::string snapshotFileName(int snapshot, int pad)
     char buf[48]; // room for any two ints
     std::snprintf(buf, sizeof buf, "snap%02d-take%02d.wav", snapshot + 1, pad + 1);
     return buf;
+}
+
+std::string stemFileName(const std::string& file, int stem)
+{
+    const std::string_view base(file.data(), file.size() - (file.ends_with(kWav) ? kWav.size() : 0));
+    return std::string(base) + "-" + std::string(kStemNames.at(static_cast<std::size_t>(stem))) + std::string(kWav);
 }
 
 std::string versionedFileName(const std::string& name, int version)
@@ -331,6 +348,12 @@ int takeFileVersion(std::string_view name)
     }
     if (constexpr std::string_view left = kNewSuffix; s.ends_with(left))
         s.resize(s.size() - left.size());
+    for (const auto stem : kStemNames) // a stem's is its take's
+        if (const std::string end = "-" + std::string(stem) + std::string(kWav); s.ends_with(end))
+        {
+            s.replace(s.size() - end.size(), end.size(), kWav);
+            break;
+        }
     for (int pad = 0; pad < engine::kTakes; ++pad)
     {
         if (s == takeFileName(pad))

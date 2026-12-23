@@ -1395,7 +1395,10 @@ TakeInfo TakeBank::info(int slot) const noexcept
     i.state = t.state;
     i.switching = scheduler_.switching(slot);
     if (t.state != TakeState::Empty)
+    {
         i.buffer = t.buffer;
+        i.stems = t.stems;
+    }
     if (const auto& n = next_[index(slot)]; n.state != TakeState::Empty)
         i.nextBuffer = n.buffer;
     i.id = t.state == TakeState::Empty ? 0 : t.id;

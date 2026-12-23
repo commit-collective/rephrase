@@ -12,6 +12,7 @@
 // Plain code for the UI thread, tested on the host (tests/takes_test.cpp).
 #pragma once
 
+#include "engine/Stems.h"
 #include "engine/TakesSnapshot.h"
 
 #include <algorithm>
@@ -80,7 +81,7 @@ public:
     Handle add(const float* frames, std::uint32_t length)
     {
         const std::size_t floats = 2 * static_cast<std::size_t>(length);
-        if (frames == nullptr || length == 0 || recordingBytes() + bytes_ + floats * sizeof(float) > kAudioBudgetBytes)
+        if (frames == nullptr || length == 0 || ! fits(floats * sizeof(float)))
             return {};
         std::unique_ptr<float[]> copy(new (std::nothrow) float[floats]);
         if (copy == nullptr)
@@ -114,6 +115,29 @@ public:
         return a != nullptr ? a->length : 0;
     }
 
+    // The asset's stems, engine::kStemChannels floats a frame (engine/Stems.h), once it is split. They stay with it,
+    // so whatever holds the take holds them too. False when there is no room for them or the asset has gone.
+    bool attachStems(Handle h, std::unique_ptr<float[]> stems) noexcept
+    {
+        Asset* a = find(h);
+        if (a == nullptr || a->stems != nullptr || stems == nullptr || ! fits(stemBytes(a->length)))
+            return false;
+        a->stems = std::move(stems);
+        bytes_ += stemBytes(a->length);
+        return true;
+    }
+    const float* stems(Handle h) const noexcept
+    {
+        const Asset* a = find(h);
+        return a != nullptr ? a->stems.get() : nullptr;
+    }
+    // The memory the stems of `length` frames take, and whether there is room for as much
+    static std::size_t stemBytes(std::uint32_t length) noexcept
+    {
+        return static_cast<std::size_t>(engine::kStemChannels) * length * sizeof(float);
+    }
+    bool fits(std::size_t bytes) const noexcept { return recordingBytes() + bytes_ + bytes <= kAudioBudgetBytes; }
+
     void retain(Handle h) noexcept
     {
         if (Asset* a = find(h))
@@ -144,7 +168,10 @@ public:
                 ! read(s, a.frames.get()))
             {
                 bytes_ -= 2 * static_cast<std::size_t>(a.length) * sizeof(float);
+                if (a.stems != nullptr)
+                    bytes_ -= stemBytes(a.length);
                 a.frames.reset();
+                a.stems.reset();
                 a.length = 0;
             }
     }
@@ -167,6 +194,7 @@ private:
     struct Asset
     {
         std::unique_ptr<float[]> frames;
+        std::unique_ptr<float[]> stems; // null until it is split
         std::uint32_t length = 0;
         std::uint32_t refs = 0;
         std::uint32_t generation = 0;

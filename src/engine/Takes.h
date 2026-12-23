@@ -107,6 +107,7 @@ struct TakeInfo
     // for none. The UI cuts a new take into neither, and reads a playing take's frames from `buffer`.
     const float* buffer = nullptr;
     const float* nextBuffer = nullptr;
+    const float* stems = nullptr; // what it reads of its stems, null when it is not split
 };
 
 struct TakeEvent

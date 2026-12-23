@@ -366,7 +366,7 @@ public:
         if (alias_.active())
         {
             const int n = alias_.reads();
-            float ml[3], mr[3];
+            float ml[3]{}, mr[3]{};
             for (int k = 1; k < n; ++k)
                 read(round, at, speed, step, static_cast<float>(k) / static_cast<float>(n), ml[k - 1], mr[k - 1]);
             alias_.next(l, r, ml, mr);

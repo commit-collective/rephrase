@@ -1463,6 +1463,15 @@ void assets()
     const auto b = pool.add(take.data(), 1000);
     CHECK(b.valid() && b.index == a.index && pool.frames(a) == nullptr && pool.frames(b) != nullptr);
     CHECK(! pool.add(take.data(), static_cast<std::uint32_t>(app::kAudioBudgetBytes / 8)).valid());
+
+    // Its stems count with it, and go with it
+    const auto stems = [] { return std::make_unique<float[]>(engine::kStemChannels * 1000); };
+    CHECK(pool.stems(b) == nullptr && ! pool.attachStems(a, stems()) && ! pool.attachStems(b, nullptr));
+    CHECK(pool.attachStems(b, stems()) && pool.stems(b) != nullptr && ! pool.attachStems(b, stems()));
+    CHECK(pool.assetBytes() == (2 + engine::kStemChannels) * 1000 * sizeof(float));
+    pool.release(b, 7);
+    pool.collect(s);
+    CHECK(pool.stems(b) == nullptr && pool.assetBytes() == 0);
 }
 
 // Knobs turned for a take that another one replaced before they arrived: the new take ignores them.

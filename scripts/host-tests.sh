@@ -35,6 +35,8 @@ ${CXX:-c++} $flags tests/delete_holds_test.cpp -o "$out/delete_holds_test"
 ${CXX:-c++} $flags tests/history_test.cpp -o "$out/history_test"
 ${CXX:-c++} $flags tests/pages_test.cpp -o "$out/pages_test"
 ${CXX:-c++} $flags tests/stem_swap_test.cpp -o "$out/stem_swap_test"
+${CXX:-c++} $flags tests/text_entry_test.cpp -o "$out/text_entry_test"
+${CXX:-c++} $flags tests/fit_text_test.cpp src/gui/core/FitText.cpp -o "$out/fit_text_test"
 ${CXX:-c++} $flags tests/session_file_test.cpp src/app/SessionFile.cpp src/engine/Effects.cpp src/app/SettingsList.cpp src/app/TakeName.cpp \
     -o "$out/session_file_test"
 ${CXX:-c++} $flags tests/sessions_test.cpp src/app/Sessions.cpp src/app/SessionFile.cpp src/engine/Effects.cpp src/app/FileWriter.cpp \
@@ -77,6 +79,8 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/history_test"
 "$out/pages_test"
 "$out/stem_swap_test"
+"$out/text_entry_test"
+"$out/fit_text_test"
 "$out/session_file_test"
 "$out/sessions_test"
 "$out/stem_splitter_test"

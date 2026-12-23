@@ -444,7 +444,8 @@ takes. Rephrase starts with empty pads,
 and you load a session when you want one back.
 
 Press **PROJECT** to open the PROJECT page. It lists **SAVE NEW**, **SAVE OVER** once you have saved or loaded a
-session, then the saved sessions, newest first. Turn SELECT to choose and push it:
+session, then the saved sessions, newest first. Each shows its tracks and how many takes are on its pads, or the name
+you gave it. Turn SELECT to choose and push it, or tap a row and use the buttons under the list:
 
 - On **SAVE NEW**, the pads are saved as a new session, numbered 0001, 0002 and so on. The pads keep playing while it
   saves, and the line at the bottom shows how far it got.
@@ -454,7 +455,13 @@ session, then the saved sessions, newest first. Turn SELECT to choose and push i
 - On a session, its takes replace the pads, stopped, and its snapshots replace yours. Loading counts as one edit, so
   **NUDGE −** brings back the pads you had. If Rephrase says SOME TAKES ARE DAMAGED, it loaded the rest. SAVE OVER is
   then not offered for that session, so nothing in it is lost. Use SAVE NEW.
-- SHIFT + holding the push on a session for a second deletes it from the stick. This cannot be undone.
+- SHIFT + a push, or **RENAME**, gives a session a name. SHIFT + holding the push for a second deletes it from the
+  stick, and **DELETE** does the same after asking. This cannot be undone.
+
+RENAME opens a keyboard on the screen. Tap the keys, or turn SELECT and push. The first letter is a capital. CAPS turns
+capitals on and off, and SHIFT gives one while you hold it. DONE keeps the name, CANCEL or BACK leaves it as it was. A
+name has up to 40 characters. Clear it to see the tracks again. SAVE OVER keeps the name, and SAVE NEW never asks for
+one.
 
 Saving waits while a take records, and Rephrase does not quit or go to standby until a save is done. The pads, the
 knobs and NUDGE still work with the page open. BACK or PROJECT closes it. Up to 9999 sessions fit, in the `sessions` folder of Rephrase's data folder on the stick, one folder each.
@@ -494,8 +501,8 @@ pages show it too.
 
 On a pad the number and the length stay in the top corners. On a big pad what the take waits for sits
 between them. The name runs across the pad, in the same size on every pad, over the centre line of the
-take's waveform. A long name is cut with "...". On the selected pad it scrolls instead, as it does above
-the small pads. The selected take has a thick white frame.
+take's waveform. A long name is cut with "...", but its BPM and number stay at the end. On the selected
+pad it scrolls instead, as it does above the small pads. The selected take has a thick white frame.
 
 When the player's rekordbox export is readable, Rephrase can show title and artist. With track analysis
 available, the blue waveform extends ahead of the playhead. On a shared lane, the track is above the

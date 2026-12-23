@@ -2,6 +2,18 @@
 
 Newest first. A release is a tagged commit.
 
+## Not yet released
+
+### Sessions
+
+- The PROJECT page shows each session's tracks and how many takes it has, instead of a number alone.
+- RENAME gives a session a name, typed on the screen or with SELECT. SAVE OVER keeps it.
+- Tap a session to choose it, then LOAD, RENAME or DELETE under the list.
+
+### Screen
+
+- A long take name keeps its BPM and number on the pads, so two takes of one track look different.
+
 ## v0.9.0
 
 Swap stems between takes. Bring in the drums of one, and the other drops its own on the same beat.

@@ -133,6 +133,32 @@ void snapshots()
     CHECK(app::parseSession(text).snapshots == all);
 }
 
+// A name is kept whatever its characters, changed in place, and an older file without one takes one
+void described()
+{
+    auto a = pad(0), b = pad(3), c = pad(5);
+    a.source.title = "Faded";
+    b.source.title = "Faded";
+    c.source.title.clear();
+    const auto text = app::sessionText({a, b, c}, {{2, 1, {pad(7)}}}, " Friday #1 ");
+    CHECK(app::parseSession(text).name == " Friday #1 ");
+    const app::SessionInfo want{" Friday #1 ", {"Faded", c.name}, 3};
+    CHECK(app::describeSession(text) == want);
+
+    const auto renamed = app::renamedSession(text, "50% = half");
+    CHECK(app::parseSession(renamed).name == "50% = half" &&
+          app::parseSession(renamed).pads == app::parseSession(text).pads);
+    CHECK(app::parseSession(renamed).snapshots == app::parseSession(text).snapshots);
+    CHECK(app::renamedSession(renamed, " Friday #1 ") == text);
+    CHECK(app::parseSession(app::renamedSession(text, "")).name.empty());
+
+    auto old = text;
+    old.erase(old.find("name="), old.find('\n', old.find("name=")) - old.find("name=") + 1);
+    CHECK(app::parseSession(old).name.empty() && app::parseSession(old).pads.size() == 3);
+    CHECK(app::parseSession(app::renamedSession(old, "Late")).name == "Late");
+    CHECK(app::describeSession("not a session").takes == 0);
+}
+
 void wav()
 {
     std::vector<float> frames;
@@ -160,6 +186,7 @@ int main()
     names();
     text();
     snapshots();
+    described();
     wav();
     if (failures == 0)
         std::printf("session_file_test: ok\n");

@@ -21,6 +21,8 @@ namespace app
 {
 namespace
 {
+constexpr std::string_view kNameKey = "name";
+
 static_assert(std::endian::native == std::endian::little, "WAV files are little-endian, as the unit and the host are");
 
 // A value as one line keeps it: '%', '#' (a comment), control characters and spaces at either end as %XX
@@ -383,10 +385,12 @@ int sessionNumber(std::string_view folder)
     return folder.size() == kSessionDigits && parse(folder, n) && n > 0 ? n : 0;
 }
 
-std::string sessionText(const std::vector<SavedPad>& pads, const std::vector<SavedSnapshot>& snapshots)
+std::string sessionText(const std::vector<SavedPad>& pads, const std::vector<SavedSnapshot>& snapshots,
+                        std::string_view name)
 {
     std::string out =
         "# A Rephrase session: each pad's take and its settings\nformat=" + std::to_string(kSessionFormat) + "\n";
+    out.append(kNameKey).append("=").append(encode(name)).append("\n");
     for (const auto& p : pads)
         putPad(out, "", p);
     for (const auto& s : snapshots)
@@ -417,6 +421,8 @@ SavedSession parseSession(std::string_view text)
         std::string_view key = line.key;
         if (key == "format")
             parse(line.value, out.format);
+        else if (key == kNameKey)
+            out.name = decode(line.value);
         else if (key.substr(0, 9) == "snapshot.")
         {
             key.remove_prefix(9);
@@ -444,6 +450,35 @@ SavedSession parseSession(std::string_view text)
         else if (named[i])
             out.whole = false;
     return out;
+}
+
+std::string renamedSession(std::string_view text, std::string_view name)
+{
+    return setConfigLine(text, kNameKey, encode(name));
+}
+
+SessionInfo sessionInfo(std::string name, const std::vector<SavedPad>& pads)
+{
+    SessionInfo out{std::move(name), {}, static_cast<int>(pads.size())};
+    for (const auto& p : pads)
+        if (const auto& title = p.source.title.empty() ? p.name : p.source.title;
+            ! title.empty() && std::find(out.titles.begin(), out.titles.end(), title) == out.titles.end())
+            out.titles.push_back(title);
+    return out;
+}
+
+SessionInfo describeSession(std::string_view text)
+{
+    std::string kept; // most of a full session is its snapshots' lines
+    for (std::size_t at = 0; at < text.size();)
+    {
+        const auto end = std::min(text.find('\n', at), text.size());
+        if (const auto line = text.substr(at, end - at); line.substr(0, 9) != "snapshot.")
+            kept.append(line).append("\n");
+        at = end + 1;
+    }
+    auto s = parseSession(kept);
+    return sessionInfo(std::move(s.name), s.pads);
 }
 
 std::string wavBytes(const float* interleaved, std::uint32_t frames, std::uint32_t rate)

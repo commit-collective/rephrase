@@ -16,6 +16,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -52,8 +53,14 @@ public:
     // What is going on, for the page: "SAVING 3/8", "LOADING 2/5", empty when idle
     std::string progress() const;
 
-    // Saves `pads` and `snapshots` as a new session, or over session `over` when it is not 0. The one saved over stays
-    // whole on the stick until the new one is. False with a reason in note() when it cannot start.
+    // What session `number` holds, null until it is read: one session.txt at a time, the newest first, when nothing
+    // else goes on
+    const SessionInfo* info(int number) const;
+    // Gives session `number` a name, empty to take its name away. False with a reason in note() when it cannot start.
+    bool rename(int number, std::string name);
+
+    // Saves `pads` and `snapshots` as a new session, or over session `over` when it is not 0, which keeps its name. The
+    // one saved over stays whole on the stick until the new one is. False with a reason in note() when it cannot start.
     bool save(const Session& pads, const Snapshots& snapshots = {}, int over = 0);
     // The session saved last, or the one the pads were loaded from last: what SAVE OVER writes. 0 when there is none.
     int current() const noexcept;
@@ -88,6 +95,7 @@ private:
         Saving,
         Loading,
         Removing,
+        Renaming,
     };
     struct Pending
     {
@@ -103,6 +111,9 @@ private:
     std::string folderOf(int number) const;
     void result(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory);
     bool hasNumber(int number) const noexcept;
+    void describeNext();
+    void described(const FileWriter::Result& r);
+    void renamed(const FileWriter::Result& r, std::uint32_t sent);
     void saveNext(std::uint32_t sent);
     // The files of the session saved over: the new ones take other names. False when they are not a session's.
     bool saveBeside(const std::string& names);
@@ -120,6 +131,9 @@ private:
     AudioPool& pool_;
     std::uint32_t rate_;
     std::vector<int> numbers_;
+    std::map<int, SessionInfo> infos_; // by number, those read, saved or loaded
+    int describing_ = 0;               // the session whose session.txt is being read for it, 0 for none
+    std::string name_;                 // the name of the session being saved, loaded or renamed
     bool listed_ = false;
     int tried_ = 0;           // the last number a save took: a failed one may have left its folder
     bool listFailed_ = false; // no save then: its number could be one already there

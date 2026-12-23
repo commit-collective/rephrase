@@ -59,9 +59,19 @@ struct SavedSnapshot
 struct SavedSession
 {
     int format = 0; // 0: not a session file
+    std::string name;
     std::vector<SavedPad> pads;
     std::vector<SavedSnapshot> snapshots;
     bool whole = true; // no pad or snapshot it names was left out
+};
+
+// What tells a session apart in a list
+struct SessionInfo
+{
+    std::string name;                // given by the DJ, empty for none
+    std::vector<std::string> titles; // its takes' tracks, each once, in the order of the pads
+    int takes = 0;                   // on its pads
+    bool operator==(const SessionInfo&) const = default;
 };
 
 // The take's file name of pad `pad` (0 to 15): take01.wav to take16.wav
@@ -82,10 +92,16 @@ std::string sessionFolderName(int number);
 // The number of a session's folder name, 0 when it is not one
 int sessionNumber(std::string_view folder);
 
-std::string sessionText(const std::vector<SavedPad>& pads, const std::vector<SavedSnapshot>& snapshots = {});
-// The pads and snapshots of a session.txt. A line it does not know is skipped, a setting out of its range is at its
-// default, and a pad without its file, its beats or their tempo is left out.
+std::string sessionText(const std::vector<SavedPad>& pads, const std::vector<SavedSnapshot>& snapshots = {},
+                        std::string_view name = {});
+// The name, pads and snapshots of a session.txt. A line it does not know is skipped, a setting out of its range is at
+// its default, and a pad without its file, its beats or their tempo is left out.
 SavedSession parseSession(std::string_view text);
+// The same session.txt with another name, empty for none
+std::string renamedSession(std::string_view text, std::string_view name);
+SessionInfo sessionInfo(std::string name, const std::vector<SavedPad>& pads);
+// The same from a session.txt, its snapshots skipped
+SessionInfo describeSession(std::string_view text);
 
 // A WAV file of `frames` stereo frames, interleaved
 std::string wavBytes(const float* interleaved, std::uint32_t frames, std::uint32_t rate);

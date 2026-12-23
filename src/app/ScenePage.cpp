@@ -2,7 +2,7 @@
 
 #include "app/Home.h"
 #include "base/Log.h"
-#include "gui/screens/settings/SettingsView.h"
+#include "gui/screens/list/ListLayout.h"
 
 #include <algorithm>
 #include <string>
@@ -65,7 +65,7 @@ void ScenePage::frame()
     view_.rows.clear();
     for (int i = 0; i < kSnapshots; ++i)
     {
-        std::vector<std::string> row{std::to_string(i + 1), "-", "-"};
+        std::vector<gui::list::ListCell> row{std::to_string(i + 1), "-", "-"};
         if (const auto& s = snapshots[static_cast<std::size_t>(i)]; s != nullptr)
         {
             int takes = 0, main = 0;
@@ -82,8 +82,7 @@ void ScenePage::frame()
     }
     const int scene = home_.scene(); // gone after an undo
     view_.accent = scene >= 0 && snapshots[static_cast<std::size_t>(scene)] != nullptr ? scene : -1;
-    constexpr int shown = gui::settings::kVisibleRows;
-    view_.top = std::clamp(view_.top, std::max(0, view_.focus - shown + 1), view_.focus);
+    gui::list::keepFocusShown(view_);
     view_.hint = snapshots[static_cast<std::size_t>(view_.focus)] == nullptr
                      ? "PUSH: STORE THE PADS    BACK: LEAVE"
                      : "PUSH: ARM IT    SHIFT + PUSH: STORE OVER IT    SHIFT + HOLD: DELETE    BACK: LEAVE";

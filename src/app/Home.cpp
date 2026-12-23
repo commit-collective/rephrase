@@ -2079,6 +2079,12 @@ void Home::removeSession(int number)
         notify(sessions_.takeNote());
 }
 
+void Home::renameSession(int number, std::string name)
+{
+    if (! sessions_.rename(number, std::move(name)))
+        notify(sessions_.takeNote());
+}
+
 void Home::loadSession(int number)
 {
     if (! sessions_.load(number))

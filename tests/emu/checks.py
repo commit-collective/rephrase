@@ -43,6 +43,9 @@ KNOB_WARP, KNOB_MARKER, KNOB_DISTURB = 1, 2, 3  # on the SLICE and HOT SLICE pag
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
 MAIN_FX_TILE = (300, 377)  # there too
 DIALOG_CANCEL, DIALOG_SAVE_OVER = (268, 287), (532, 287)  # the two choices of SAVE OVER's question
+LIST_RENAME = (292, 406)  # the second button under a list
+KEYBOARD_OK = ((652, 224), (580, 284))  # O and K
+KEYBOARD_DONE = (700, 404)
 LIVE_LAMP = 0x02
 STRIP_CUE, STRIP_MAIN = 127, 0  # the strip's top and bottom: cue only, MAIN only
 BEAT = clicks.RATE * 60.0 / clicks.BPM  # frames
@@ -676,6 +679,16 @@ def check_session(r, c):
     s.pump(0.2)
     p.press(BROWSE_PUSH)
     c.expect(log.wait("LOADED session", 10, s.pump), "the session saved over is not loaded: %s" % log.recent())
+    p.tap(LIST_RENAME)
+    s.pump(0.3)
+    for key in KEYBOARD_OK:
+        p.tap(key)
+    s.pump(0.2)
+    s.shot(os.path.join(OUT, "keyboard.png"))
+    p.tap(KEYBOARD_DONE)
+    c.expect(log.wait("RENAMED SESSION", 5, s.pump), "the session is not renamed: %s" % log.recent())
+    s.pump(0.3)
+    s.shot(os.path.join(OUT, "sessions.png"))
     p.press(BACK)
     c.expect(log.wait("PROJECT closed", 2, s.pump), "BACK does not leave the page")
     p.press(STEP1)

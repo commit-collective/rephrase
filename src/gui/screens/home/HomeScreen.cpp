@@ -1,5 +1,6 @@
 #include "gui/screens/home/HomeScreen.h"
 
+#include "gui/core/FitText.h"
 #include "gui/screens/home/FxChainView.h"
 #include "gui/screens/home/GrooveView.h"
 #include "gui/screens/home/HomeLayout.h"
@@ -255,9 +256,6 @@ void decks(DrawList& dl, const HomeView& view, const UiContext& ctx)
         browseMark(dl, {tileX(view.browseDeck - 1), kTileTop, kTileW, kTileH}, ctx.palette);
 }
 
-std::string fitted(const UiContext& ctx, TextStyleId style, const std::string& text, float width,
-                   std::string_view more = "...");
-
 // A text's width with each digit as wide as a 0: centred on it, a word stays still while its number turns
 float steadyWidth(const UiContext& ctx, TextStyleId style, std::string text)
 {
@@ -278,8 +276,8 @@ void encoders(DrawList& dl, const HomeView& view, const UiContext& ctx)
         const float x = knobX(k), edge = std::min(x, static_cast<float>(tk::canvasWidth) - x) - 4;
         const float width = std::min(kKnobPitch - tk::space[3], 2 * edge);
         dl.text(x, kEncNameY, Align::Centre, TextStyleId::Label, p.muted,
-                fitted(ctx, TextStyleId::Label, e.name, width));
-        const std::string value = fitted(ctx, TextStyleId::Heading, e.value, width);
+                fitted(ctx.measure, TextStyleId::Label, e.name, width));
+        const std::string value = fitted(ctx.measure, TextStyleId::Heading, e.value, width);
         dl.text(x - steadyWidth(ctx, TextStyleId::Heading, value) / 2, kEncValueY, Align::Left, TextStyleId::Heading,
                 e.held       ? withAlpha(p.accent, 0.45f)
                 : e.internal ? p.accent
@@ -407,7 +405,7 @@ void cell(DrawList& dl, const TakeCell& c, int pad, const Box& b, const UiContex
     {
         if (! c.notice.empty()) // why a take could not be made, for a moment
             dl.text(r.x + r.w * 0.5f, r.y + r.h * 0.6f, Align::Centre, TextStyleId::Caption, p.warn,
-                    fitted(ctx, TextStyleId::Caption, c.notice, r.w - 2 * pad2));
+                    fitted(ctx.measure, TextStyleId::Caption, c.notice, r.w - 2 * pad2));
         return;
     }
     if (c.beats > 0)
@@ -420,7 +418,7 @@ void cell(DrawList& dl, const TakeCell& c, int pad, const Box& b, const UiContex
         dl.text(r.x + pad2, nameY, Align::Left, TextStyleId::Caption, p.warn, "TEMPO");
     else if (! c.name.empty())
         dl.text(r.x + pad2, nameY, Align::Left, TextStyleId::Caption, k.text,
-                fitted(ctx, TextStyleId::Caption, c.name, r.w - 2 * pad2));
+                fittedName(ctx.measure, TextStyleId::Caption, c.name, r.w - 2 * pad2));
 }
 
 void takes(DrawList& dl, const TakesView& t, const UiContext& ctx)
@@ -436,28 +434,6 @@ void takes(DrawList& dl, const TakesView& t, const UiContext& ctx)
             browseMark(dl, {b.x, b.y, b.w, b.h}, ctx.palette);
     }
 }
-// Cut to fit `width`, with `more` after it (an ellipsis), on a code point's boundary: the longest start that fits,
-// found by halving.
-std::string fitted(const UiContext& ctx, TextStyleId style, const std::string& text, float width, std::string_view more)
-{
-    if (ctx.measure(style, text) <= width)
-        return text;
-    std::vector<std::size_t> cuts; // where each code point starts
-    for (std::size_t i = 0; i < text.size(); ++i)
-        if ((static_cast<unsigned char>(text[i]) & 0xC0) != 0x80)
-            cuts.push_back(i);
-    std::size_t fits = 0, over = cuts.size(); // the first `fits` code points fit, the first `over` do not
-    while (over - fits > 1)
-    {
-        const std::size_t mid = (fits + over) / 2;
-        if (ctx.measure(style, text.substr(0, cuts[mid]).append(more)) <= width)
-            fits = mid;
-        else
-            over = mid;
-    }
-    return fits == 0 ? std::string(more) : text.substr(0, cuts[fits]).append(more);
-}
-
 // The input deck and its track, as the drive it is on names it, or the input inside Rephrase, centred on `y`. The
 // note for the DJ at the right.
 void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y, float right = kRight)
@@ -486,14 +462,14 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y,
         return;
     if (link.titleState == T::Found)
     {
-        const std::string title = fitted(ctx, TextStyleId::Label, link.title.empty() ? "UNTITLED" : link.title,
+        const std::string title = fitted(ctx.measure, TextStyleId::Label, link.title.empty() ? "UNTITLED" : link.title,
                                          (right - x) * (link.artist.empty() ? 1.0f : 0.65f));
         dl.text(x, y, Align::Left, TextStyleId::Label, p.text, title);
         if (link.artist.empty())
             return;
         const float ax = x + ctx.measure(TextStyleId::Label, title) + tk::space[4];
         dl.text(ax, y, Align::Left, TextStyleId::Label, p.muted,
-                fitted(ctx, TextStyleId::Label, link.artist, right - ax));
+                fitted(ctx.measure, TextStyleId::Label, link.artist, right - ax));
         return;
     }
     static constexpr const char* kSlots[] = {"", "", "SD", "USB"};
@@ -724,7 +700,7 @@ void clipRows(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ax
                 label += "  " + cell.name;
             const TextStyleId style = rowH >= 20 ? TextStyleId::Label : TextStyleId::Caption;
             dl.text(x0 + 4, y + rowH * 0.5f, Align::Left, style, c.kind == K::Recording ? p.bg : p.text,
-                    fitted(ctx, style, label, x1 - x0 - 8));
+                    fittedName(ctx.measure, style, label, x1 - x0 - 8));
         }
     }
 }
@@ -885,7 +861,7 @@ void padName(DrawList& dl, const UiContext& ctx, const std::string& name, float 
     constexpr TextStyleId kSmall = TextStyleId::BodyStrong;
     if (! scroll || ctx.measure(kSmall, name) <= width)
     {
-        dl.text(x, y, Align::Left, kSmall, colour, fitted(ctx, kSmall, name, width));
+        dl.text(x, y, Align::Left, kSmall, colour, fittedName(ctx.measure, kSmall, name, width));
         return;
     }
     std::vector<std::size_t> starts; // where each code point starts
@@ -898,7 +874,7 @@ void padName(DrawList& dl, const UiContext& ctx, const std::string& name, float 
     constexpr double kHoldMs = 1500, kStepMs = 180;
     const double t = std::fmod(std::max(ctx.nowMs, 0.0), 2 * kHoldMs + static_cast<double>(last) * kStepMs);
     const auto k = static_cast<std::size_t>(std::clamp((t - kHoldMs) / kStepMs, 0.0, static_cast<double>(last)));
-    dl.text(x, y, Align::Left, kSmall, colour, fitted(ctx, kSmall, name.substr(starts[k]), width, ""));
+    dl.text(x, y, Align::Left, kSmall, colour, fitted(ctx.measure, kSmall, name.substr(starts[k]), width, ""));
 }
 
 // C: the pads as they lie, big. Each has its number and its length in the top corners, where they never move, and
@@ -952,7 +928,7 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         {
             if (! c.notice.empty()) // why a take could not be made, for a moment
                 dl.text(cell.x + kPad, row, Align::Left, TextStyleId::Label, p.warn,
-                        fitted(ctx, TextStyleId::Label, c.notice, cell.w - 2 * kPad));
+                        fitted(ctx.measure, TextStyleId::Label, c.notice, cell.w - 2 * kPad));
             continue;
         }
         const int beats =
@@ -1010,7 +986,7 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         const std::string_view shown = ! state.empty() ? state : c.tempoOff ? std::string_view("TEMPO") : "";
         if (! shown.empty() && stateRight > stateLeft)
             dl.text(stateRight, top, Align::Right, TextStyleId::Label, ! state.empty() ? stateColour : p.warn,
-                    fitted(ctx, TextStyleId::Label, std::string(shown), stateRight - stateLeft));
+                    fitted(ctx.measure, TextStyleId::Label, std::string(shown), stateRight - stateLeft));
         // The name across the pad, in one size on every pad
         padName(dl, ctx, c.name, cell.x + kPad, row, cell.w - 2 * kPad, i == view.takes.selected, p.text, false);
     }

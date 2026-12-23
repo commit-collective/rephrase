@@ -1,12 +1,17 @@
-// The PROJECT page: SAVE NEW, SAVE OVER for the session last loaded or saved, then the saved sessions, newest first.
-// The browse knob picks one and a push saves or loads it. Saving over asks first. The pads and the other controls still
-// play while it is open. UI thread.
+// The PROJECT page: SAVE NEW, SAVE OVER for the session last loaded or saved, then the saved sessions, newest first,
+// each with its name or its tracks. The browse knob picks one and a push saves or loads it. A touch picks a row too,
+// and the buttons under the rows do the rest. Saving over and deleting by touch ask first. RENAME opens the on-screen
+// keyboard. The pads and the other controls still play while it is open. UI thread.
 #pragma once
 
 #include "app/DeleteHolds.h"
+#include "app/TextEntry.h"
+#include "gui/screens/keyboard/KeyboardView.h"
 #include "gui/screens/list/ListView.h"
 #include "hal/Controls.h"
 
+#include <optional>
+#include <string>
 #include <vector>
 
 namespace app
@@ -23,27 +28,59 @@ public:
     void close();
     // A panel event, `shift` whether SHIFT is held. True when the page took it: the browse knob, while open.
     bool control(const hal::ControlEvent& e, bool shift, double nowMs);
-    void touch(int x, int y, double nowMs);         // a tap on one of the question's choices takes it
-    bool dismiss(double nowMs);                     // BACK: closes the question and stays. False when there is none
+    // A tap on a key, a choice of the question, a row or a button
+    void touch(int x, int y, bool shift, double nowMs);
+    // BACK: closes the question or the keyboard and stays. False when there is none
+    bool dismiss(double nowMs);
     void cancelHold() noexcept { holds_.cancel(); } // SHIFT let go, or panel events lost
     void frame(double nowMs);                       // once per frame while open: the list and what is going on
     const gui::list::ListView& view() const noexcept { return view_; }
+    // The keyboard, in place of the list while a name is typed, else null
+    const gui::keyboard::KeyboardView* keyboard() const noexcept { return typing_ ? &keyboard_ : nullptr; }
 
 private:
     static constexpr int kSaveNew = 0, kSaveOver = -1; // the rows that are not a session's
-    int rowOf(int item) const;                         // -1 when it is not in the list
+    // The buttons under the rows, in order. SAVE NEW has only the first, SAVE OVER no DELETE.
+    enum Action
+    {
+        kPush,
+        kRename,
+        kDelete,
+    };
+    struct Question
+    {
+        int session;
+        bool deletes;     // else it saves over it
+        bool yes = false; // the choice in focus: CANCEL first
+    };
+    struct Typing
+    {
+        int session;
+        TextEntry entry;
+    };
+    int rowOf(int item) const; // -1 when it is not in the list
     void focus(int row);
-    void push(bool shift, double nowMs);
-    void answer(bool saveOver);
+    void push();
+    void ask(int session, bool deletes) { question_ = Question{session, deletes}; }
+    void answer(const Question& q);
+    void rename();
+    void typed(TextEntry::Outcome outcome);
+    int focusedSession() const; // SAVE OVER's too, 0 for SAVE NEW
+    std::vector<gui::list::ListCell> rowFor(int item) const;
+    std::string labelOf(int session) const; // "0004 Friday warmup", or its number alone
+    void buildQuestion();
+    void buildKeyboard();
 
     Home& home_;
     gui::list::ListView view_;
+    gui::keyboard::KeyboardView keyboard_;
     bool open_ = false;
     std::vector<int> items_; // the rows: kSaveNew, kSaveOver or a session's number
     int focused_ = kSaveNew; // the one in focus: it stays so when the list changes
-    int asked_ = 0;          // the session the question is about saving over, 0 for no question
-    bool saveOver_ = false;  // its choice in focus: CANCEL first
-    DeleteHolds<1> holds_;   // SHIFT + the push held on a session: deleted after a second
-    bool holding_ = false;   // whether the hold note shows
+    std::optional<Question> question_;
+    std::optional<Typing> typing_; // a session's name on the keyboard
+    // SHIFT + the push on a session: a tap renames it, held for a second it deletes it
+    DeleteHolds<1> holds_;
+    bool holding_ = false; // whether the hold note shows
 };
 } // namespace app

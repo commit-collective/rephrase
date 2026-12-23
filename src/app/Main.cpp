@@ -31,6 +31,7 @@
 #include "base/threads/Spawn.h"
 #include "engine/Engine.h"
 #include "gui/screens/home/HomeScreen.h"
+#include "gui/screens/keyboard/KeyboardScreen.h"
 #include "gui/screens/list/ListScreen.h"
 #include "gui/screens/settings/SettingsScreen.h"
 #include "gui/theme/Theme.h"
@@ -375,6 +376,7 @@ int run(hal::PlatformSettings settings)
     ProjectPage projectPage(home);
     ScenePage scenePage(home);
     gui::list::ListScreen listScreen;
+    gui::keyboard::KeyboardScreen keyboardScreen;
     Navigator navigator(home, settingsPage, projectPage, scenePage);
     Gui gui;
     std::unique_ptr<hal::RenderSurface> surface;
@@ -470,7 +472,7 @@ int run(hal::PlatformSettings settings)
                 if (t.kind != hal::TouchEvent::Kind::Down || settingsPage.isOpen() || scenePage.isOpen())
                     continue; // a list over the layout is the browse knob's
                 if (projectPage.isOpen())
-                    projectPage.touch(t.x, t.y, now); // its question only
+                    projectPage.touch(t.x, t.y, navigator.shiftHeld(), now);
                 else
                     home.touch(t.x, t.y);
             }
@@ -551,6 +553,8 @@ int run(hal::PlatformSettings settings)
                     const gui::UiContext ctx{gui::theme::palette(), gui.measure(), now, focus};
                     if (settingsPage.isOpen())
                         settingsScreen.build(dl, settingsPage.view(), home.view(), ctx);
+                    else if (projectPage.isOpen() && projectPage.keyboard() != nullptr)
+                        keyboardScreen.build(dl, *projectPage.keyboard(), home.view(), ctx);
                     else if (projectPage.isOpen())
                         listScreen.build(dl, projectPage.view(), home.view(), ctx);
                     else if (scenePage.isOpen())

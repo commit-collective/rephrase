@@ -16,6 +16,7 @@ namespace app
 namespace
 {
 constexpr int kTag = 1;                              // the sessions' jobs on the file thread
+constexpr int kInfoTag = 2;                          // the reads for the list, which wait for nothing
 constexpr std::size_t kTakeBytes = 64 * 1024 * 1024; // the most of a take's file read
 
 // "SESSION 0004" with `before` and `after` it
@@ -61,7 +62,77 @@ std::string Sessions::progress() const
         return "LOADING " + std::to_string(next_) + "/" + std::to_string(filesToLoad());
     if (state_ == State::Removing)
         return numbered("DELETING ", number_, "");
+    if (state_ == State::Renaming)
+        return numbered("RENAMING ", number_, "");
     return {};
+}
+
+const SessionInfo* Sessions::info(int number) const
+{
+    const auto it = infos_.find(number);
+    return it == infos_.end() ? nullptr : &it->second;
+}
+
+void Sessions::describeNext()
+{
+    for (const int n : numbers_)
+        if (info(n) == nullptr)
+        {
+            describing_ = n;
+            files_.read(folderOf(n) + "/" + kSessionText, kInfoTag, kSessionTextBytes);
+            return;
+        }
+}
+
+// What a save or a load told meanwhile is newer. A file that does not read tells nothing, and is not read again.
+void Sessions::described(const FileWriter::Result& r)
+{
+    const int n = std::exchange(describing_, 0);
+    if (! hasNumber(n))
+        return;
+    if (! r.ok)
+        APP_LOG_WARN("sessions", "INFO %s not read: %s", r.path.c_str(), r.error.c_str());
+    infos_.try_emplace(n, r.ok ? describeSession(r.data) : SessionInfo{});
+}
+
+bool Sessions::rename(int number, std::string name)
+{
+    if (! available() || busy())
+        note_ = "WAIT FOR THE LAST ONE";
+    else if (! hasNumber(number))
+        note_ = numbered("", number, " IS NOT THERE");
+    else
+    {
+        state_ = State::Renaming;
+        number_ = number;
+        name_ = std::move(name);
+        next_ = 0; // its session.txt is read, then written
+        files_.read(folderOf(number) + "/" + kSessionText, kTag, kSessionTextBytes);
+        waiting_ = true;
+        return true;
+    }
+    return false;
+}
+
+void Sessions::renamed(const FileWriter::Result& r, std::uint32_t sent)
+{
+    if (! r.ok || (next_ == 0 && parseSession(r.data).format < 1))
+    {
+        APP_LOG_WARN("sessions", "RENAME %s failed: %s", r.path.c_str(), r.error.c_str());
+        stop(numbered("", number_, " NOT RENAMED"), sent);
+    }
+    else if (next_ == 0)
+    {
+        ++next_;
+        infos_.insert_or_assign(number_, describeSession(r.data));
+        files_.save(r.path, renamedSession(r.data, name_), kTag);
+        waiting_ = true;
+    }
+    else
+    {
+        infos_[number_].name = name_;
+        stop(numbered("RENAMED ", number_, ""), sent);
+    }
 }
 
 bool Sessions::hasNumber(int number) const noexcept
@@ -94,6 +165,8 @@ bool Sessions::save(const Session& pads, const Snapshots& snapshots, int over)
         if (over == 0)
             tried_ = std::max(numbers_.empty() ? 0 : numbers_.front(), tried_) + 1;
         number_ = over == 0 ? tried_ : over;
+        const auto* kept = over == 0 ? nullptr : info(over);
+        name_ = kept != nullptr ? kept->name : std::string{};
         // Each take's file, written once however many pads and snapshots have it
         const auto fileOf = [this](AudioPool::Handle asset, std::string name)
         {
@@ -180,10 +253,14 @@ bool Sessions::load(int number)
 
 void Sessions::frame(std::uint32_t sent, const std::function<bool()>& freeMemory)
 {
+    for (FileWriter::Result r; files_.popResult(r, kInfoTag);)
+        described(r);
     for (FileWriter::Result r; files_.popResult(r, kTag);)
         result(r, sent, freeMemory);
     if (state_ == State::Saving && ! waiting_)
         saveNext(sent);
+    if (! busy() && describing_ == 0)
+        describeNext();
 }
 
 bool Sessions::saveBeside(const std::string& names)
@@ -236,7 +313,7 @@ void Sessions::saveNext(std::uint32_t sent)
         files_.save(folder + "/" + p.file, bytes, kTag, next_ == 0 && over_ == Over::No);
     }
     else if (next_ == pending_.size())
-        files_.save(folder + "/" + kSessionText, sessionText(saved_, savedSnapshots_), kTag,
+        files_.save(folder + "/" + kSessionText, sessionText(saved_, savedSnapshots_, name_), kTag,
                     next_ == 0 && over_ == Over::No);
     else if (over_ == Over::Writing && ! oldFiles_.empty())
     {
@@ -254,6 +331,7 @@ void Sessions::saveNext(std::uint32_t sent)
             std::rotate(numbers_.begin(), numbers_.end() - 1, numbers_.end());
         }
         current_ = number_;
+        infos_.insert_or_assign(number_, sessionInfo(name_, saved_));
         stop(numbered("SAVED ", number_, ""), sent);
         return;
     }
@@ -308,10 +386,18 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
     if (state_ == State::Removing)
     {
         if (r.ok)
+        {
             numbers_.erase(std::remove(numbers_.begin(), numbers_.end(), number_), numbers_.end());
+            infos_.erase(number_);
+        }
         else
             APP_LOG_WARN("sessions", "DELETE %s failed: %s", r.path.c_str(), r.error.c_str());
         stop(numbered("", number_, r.ok ? " DELETED" : " NOT DELETED"), sent);
+        return;
+    }
+    if (state_ == State::Renaming)
+    {
+        renamed(r, sent);
         return;
     }
     if (state_ == State::Saving)
@@ -387,6 +473,7 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
             stop(numbered("", number_, " HAS NO TAKES"), sent);
         else
         {
+            infos_.insert_or_assign(number_, sessionInfo(std::move(s.name), s.pads));
             saved_ = std::move(s.pads);
             savedSnapshots_ = std::move(s.snapshots);
             if (takeFiles_.empty()) // only empty snapshots

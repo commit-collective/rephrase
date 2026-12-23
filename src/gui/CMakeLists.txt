@@ -16,6 +16,7 @@ file(GLOB_RECURSE APP_GUI_SCREENS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/
 app_module(gui
     SOURCES
         ${APP_THEME_HEADER}
+        core/FitText.cpp
         render/Damage.cpp
         render/EmbeddedAtlas.cpp
         render/GlesRenderer.cpp

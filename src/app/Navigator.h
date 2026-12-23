@@ -27,6 +27,7 @@ public:
     // Once per frame, after the pages': notes the page shown
     void frame() { history_.seen(current()); }
     Page current() const;
+    bool shiftHeld() const noexcept { return shift_; }
 
 private:
     void show(const Page& p);

@@ -4,12 +4,29 @@
 #include "app/SessionFile.h"
 #include "base/Log.h"
 #include "gui/screens/list/ListLayout.h"
-#include "gui/screens/settings/SettingsView.h"
 
 #include <algorithm>
 
 namespace app
 {
+namespace
+{
+constexpr std::size_t kTitlesShown = 2; // in a row, how many more after them
+
+std::string joined(const std::vector<std::string>& titles, std::size_t most)
+{
+    std::string out;
+    for (std::size_t i = 0; i < std::min(titles.size(), most); ++i)
+        out += (i == 0 ? "" : ", ") + titles[i];
+    return out;
+}
+// "+3" for the titles not shown
+std::string moreOf(const std::vector<std::string>& titles)
+{
+    return titles.size() > kTitlesShown ? " +" + std::to_string(titles.size() - kTitlesShown) : std::string();
+}
+} // namespace
+
 void ProjectPage::open()
 {
     if (open_)
@@ -17,7 +34,8 @@ void ProjectPage::open()
     open_ = true;
     home_.refreshSessions();
     holds_.cancel();
-    asked_ = 0;
+    question_.reset();
+    typing_.reset();
     frame(0);
     APP_LOG_INFO("app", "PROJECT open");
 }
@@ -27,6 +45,7 @@ void ProjectPage::close()
     if (! open_)
         return;
     open_ = false;
+    typing_.reset();
     APP_LOG_INFO("app", "PROJECT closed");
 }
 
@@ -39,61 +58,113 @@ bool ProjectPage::control(const hal::ControlEvent& e, bool shift, double nowMs)
     if (e.control == C::Selector && e.kind == K::Turn)
     {
         holds_.cancel();
-        if (asked_ != 0)
-            saveOver_ = e.value > 0;
+        if (typing_)
+            typing_->entry.turn(e.value);
+        else if (question_)
+            question_->yes = e.value > 0;
         else
             focus(view_.focus + e.value);
     }
     else if (e.control == C::SelectorPush && e.kind == K::Press)
-        push(shift, nowMs);
+    {
+        if (typing_)
+            typed(typing_->entry.push(shift));
+        else if (question_)
+            answer(*question_);
+        else if (shift && focusedSession() != 0)
+            holds_.press(0, nowMs);
+        else
+            push();
+    }
     else if (e.control == C::SelectorPush && e.kind == K::Release)
-        holds_.release(0, nowMs);
+    {
+        if (holds_.release(0, nowMs))
+            rename();
+    }
     else
         return false;
     frame(nowMs);
     return true;
 }
 
-void ProjectPage::push(bool shift, double nowMs)
+int ProjectPage::focusedSession() const
 {
-    if (asked_ != 0)
-        answer(saveOver_);
-    else if (focused_ == kSaveNew)
+    return focused_ == kSaveOver ? home_.sessions().current() : focused_;
+}
+
+void ProjectPage::push()
+{
+    if (focused_ == kSaveNew)
         home_.saveSession();
     else if (focused_ == kSaveOver)
-    {
-        asked_ = home_.sessions().current();
-        saveOver_ = false;
-    }
-    else if (shift)
-        holds_.press(0, nowMs);
+        ask(focusedSession(), false);
     else
         home_.loadSession(focused_);
 }
 
-void ProjectPage::answer(bool saveOver)
+void ProjectPage::answer(const Question& q)
 {
-    if (saveOver)
-        home_.saveSession(asked_);
-    asked_ = 0;
+    if (q.yes && q.deletes)
+        home_.removeSession(q.session);
+    else if (q.yes)
+        home_.saveSession(q.session);
+    question_.reset();
 }
 
-void ProjectPage::touch(int x, int y, double nowMs)
+void ProjectPage::rename()
 {
-    if (! open_ || asked_ == 0 || ! view_.dialog)
+    const int session = focusedSession();
+    const auto& s = home_.sessions();
+    if (const auto* info = s.info(session); s.busy() || info == nullptr)
+        home_.notify("WAIT FOR THE LAST ONE");
+    else
+        typing_ = Typing{session, TextEntry(info->name)};
+}
+
+void ProjectPage::typed(TextEntry::Outcome outcome)
+{
+    if (outcome == TextEntry::Outcome::Typing)
         return;
-    const int choice = gui::list::dialogChoiceAt(static_cast<int>(view_.dialog->choices.size()), x, y);
-    if (choice < 0)
+    if (outcome == TextEntry::Outcome::Done)
+        home_.renameSession(typing_->session, typing_->entry.text());
+    typing_.reset();
+}
+
+void ProjectPage::touch(int x, int y, bool shift, double nowMs)
+{
+    if (! open_)
         return;
-    answer(choice == 1);
+    if (typing_)
+    {
+        if (const int key = gui::keyboard::keyAt(x, y); key >= 0)
+            typed(typing_->entry.press(key, shift));
+    }
+    else if (question_ && view_.dialog)
+    {
+        if (const int choice = gui::list::dialogChoiceAt(static_cast<int>(view_.dialog->choices.size()), x, y);
+            choice >= 0)
+            answer({question_->session, question_->deletes, choice == 1});
+    }
+    else if (const int row = gui::list::rowAt(view_, x, y); row >= 0)
+    {
+        holds_.cancel();
+        focus(row);
+    }
+    else if (const int action = gui::list::actionAt(view_, x, y); action == kPush)
+        push();
+    else if (action == kRename)
+        rename();
+    else if (action == kDelete)
+        ask(focused_, true);
     frame(nowMs);
 }
 
 bool ProjectPage::dismiss(double nowMs)
 {
-    if (! open_ || asked_ == 0)
+    if (! open_ || (! question_ && ! typing_))
         return false;
-    asked_ = 0;
+    question_.reset();
+    typing_.reset();
     frame(nowMs);
     return true;
 }
@@ -109,44 +180,97 @@ void ProjectPage::focus(int row)
     focused_ = items_[static_cast<std::size_t>(std::clamp(row, 0, static_cast<int>(items_.size()) - 1))];
 }
 
+std::string ProjectPage::labelOf(int session) const
+{
+    const auto* info = home_.sessions().info(session);
+    return sessionFolderName(session) + (info != nullptr && ! info->name.empty() ? "  " + info->name : std::string());
+}
+
+std::vector<gui::list::ListCell> ProjectPage::rowFor(int item) const
+{
+    if (item == kSaveNew)
+        return {"SAVE NEW"};
+    if (item == kSaveOver)
+        return {"SAVE OVER " + labelOf(home_.sessions().current())};
+    const auto* info = home_.sessions().info(item);
+    if (info == nullptr) // not read yet
+        return {sessionFolderName(item), "", ""};
+    gui::list::ListCell what(info->name);
+    if (info->name.empty())
+        what = {joined(info->titles, kTitlesShown), moreOf(info->titles)};
+    return {sessionFolderName(item), std::move(what), std::to_string(info->takes)};
+}
+
+void ProjectPage::buildQuestion()
+{
+    view_.dialog.reset();
+    if (! question_)
+        return;
+    const auto session = labelOf(question_->session);
+    if (question_->deletes)
+        view_.dialog = {"DELETE SESSION " + session + "?",
+                        "IT GOES FROM THE STICK. THIS CANNOT BE UNDONE.",
+                        {"CANCEL", "DELETE"},
+                        question_->yes ? 1 : 0};
+    else
+        view_.dialog = {"SAVE OVER SESSION " + session + "?",
+                        "THE PADS AND SNAPSHOTS REPLACE IT. THIS CANNOT BE UNDONE.",
+                        {"CANCEL", "SAVE OVER"},
+                        question_->yes ? 1 : 0};
+}
+
+void ProjectPage::buildKeyboard()
+{
+    if (! typing_)
+        return;
+    const auto& entry = typing_->entry;
+    const auto* info = home_.sessions().info(typing_->session);
+    keyboard_.title = "NAME OF SESSION " + sessionFolderName(typing_->session);
+    keyboard_.text = entry.text();
+    keyboard_.placeholder = info == nullptr ? std::string() : joined(info->titles, kTitlesShown) + moreOf(info->titles);
+    keyboard_.focus = entry.focus();
+    keyboard_.capitals = entry.capitals();
+}
+
 void ProjectPage::frame(double nowMs)
 {
     if (holds_.due(nowMs) == 0 && focused_ > 0)
         home_.removeSession(focused_);
-    holding_ = holds_.held(0);
+    holding_ = holds_.held(0) && focused_ > 0;
     const auto& s = home_.sessions();
     const auto& numbers = s.numbers();
     const int current = s.current();
-    if (asked_ != current)
-        asked_ = 0; // that session is gone
+    const auto gone = [&numbers](int n) { return std::find(numbers.begin(), numbers.end(), n) == numbers.end(); };
+    if (question_ && gone(question_->session))
+        question_.reset();
     items_.assign(1, kSaveNew);
     if (current != 0)
         items_.push_back(kSaveOver);
     items_.insert(items_.end(), numbers.begin(), numbers.end());
     view_.title = "PROJECT";
-    view_.columns.clear();
+    using gui::Align;
+    view_.columns = {
+        {"SESSION", 52, Align::Left}, {"NAME OR TRACKS", 140, Align::Left, 530}, {"TAKES", 748, Align::Right}};
     view_.rows.clear();
     for (const int item : items_)
-        view_.rows.push_back({item == kSaveNew    ? "SAVE NEW"
-                              : item == kSaveOver ? "SAVE OVER " + sessionFolderName(current)
-                                                  : "SESSION " + sessionFolderName(item)});
+        view_.rows.push_back(rowFor(item));
     view_.accent = 0;
     if (rowOf(focused_) < 0)
         focused_ = kSaveNew; // gone from the list
     view_.focus = rowOf(focused_);
-    view_.dialog.reset();
-    if (asked_ != 0)
-        view_.dialog = {"SAVE OVER SESSION " + sessionFolderName(asked_) + "?",
-                        "THE PADS AND SNAPSHOTS REPLACE IT. THIS CANNOT BE UNDONE.",
-                        {"CANCEL", "SAVE OVER"},
-                        saveOver_ ? 1 : 0};
-    view_.hint = asked_ != 0             ? "TURN: CHOOSE    PUSH: CONFIRM    BACK: CANCEL"
+    if (focused_ == kSaveNew)
+        view_.actions = {"SAVE NEW"};
+    else if (focused_ == kSaveOver)
+        view_.actions = {"SAVE OVER", "RENAME"};
+    else
+        view_.actions = {"LOAD", "RENAME", "DELETE"};
+    buildQuestion();
+    buildKeyboard();
+    view_.hint = question_               ? "TURN: CHOOSE    PUSH: CONFIRM    BACK: CANCEL"
                  : focused_ == kSaveNew  ? "PUSH: SAVE THE PADS AS A NEW SESSION    BACK: LEAVE"
-                 : focused_ == kSaveOver ? "PUSH: SAVE THE PADS OVER THIS SESSION    BACK: LEAVE"
-                                         : "PUSH: LOAD IT, NUDGE - UNDOES    SHIFT + HOLD: DELETE    BACK: LEAVE";
-    // The focus stays on screen
-    constexpr int shown = gui::settings::kVisibleRows;
-    view_.top = std::clamp(view_.top, std::max(0, view_.focus - shown + 1), view_.focus);
+                 : focused_ == kSaveOver ? "PUSH: SAVE THE PADS OVER IT    SHIFT + PUSH: RENAME    BACK: LEAVE"
+                                         : "PUSH: LOAD    SHIFT + PUSH: RENAME    SHIFT + HOLD: DELETE    BACK: LEAVE";
+    gui::list::keepFocusShown(view_);
     view_.status = holding_          ? "HOLD TO DELETE SESSION " + sessionFolderName(focused_)
                    : ! s.available() ? "NO STICK TO SAVE TO"
                    : s.busy()        ? s.progress()

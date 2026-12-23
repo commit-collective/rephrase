@@ -395,6 +395,77 @@ void refused()
 }
 } // namespace
 
+// A session's name stays through a save over it, a fresh start reads it from the stick, and a new session has none
+namespace
+{
+void names()
+{
+    std::filesystem::remove_all(kFolder);
+    base::threads::ThreadMap map;
+    app::FileWriter w(map);
+    app::AudioPool pool;
+    app::Session pads{};
+    pads[2] = take(pool, 0.5f, 1000);
+    pads[2].source.title = "Faded";
+    pads[4] = take(pool, 0.25f, 400);
+    {
+        app::Sessions s(kFolder, w, pool, kRate);
+        s.refresh();
+        settle(s, w);
+        CHECK(s.save(pads));
+        settle(s, w);
+        (void)s.takeNote();
+        const auto* info = s.info(1);
+        CHECK(info != nullptr && info->name.empty() && info->takes == 2 && info->titles.size() == 2);
+        CHECK(s.rename(1, "Friday warmup") && s.busy());
+        CHECK(! s.save(pads) && s.takeNote() == "WAIT FOR THE LAST ONE");
+        settle(s, w);
+        CHECK(s.takeNote() == "RENAMED SESSION 0001");
+        CHECK(info != nullptr && s.info(1)->name == "Friday warmup" && s.info(1)->takes == 2);
+        pads[9] = pads[2];
+        CHECK(s.save(pads, {}, 1));
+        settle(s, w);
+        CHECK(s.takeNote() == "SAVED SESSION 0001");
+        CHECK(s.info(1)->name == "Friday warmup" && s.info(1)->takes == 3);
+        CHECK(s.save(pads));
+        settle(s, w);
+        (void)s.takeNote();
+        CHECK(s.info(2) != nullptr && s.info(2)->name.empty());
+        CHECK(! s.rename(3, "x") && s.takeNote() == "SESSION 0003 IS NOT THERE");
+    }
+    app::Sessions s(kFolder, w, pool, kRate);
+    CHECK(s.info(1) == nullptr);
+    s.refresh();
+    settle(s, w);
+    CHECK(s.info(1) != nullptr && s.info(1)->name == "Friday warmup" && s.info(1)->takes == 3);
+    CHECK(s.info(2) != nullptr && s.info(2)->titles == (std::vector<std::string>{"Faded", "TAKE 2"}));
+    // Loaded, then saved over: its name stays
+    CHECK(s.load(1));
+    settle(s, w);
+    s.tookLoaded();
+    s.dropLoaded(0);
+    CHECK(s.save(pads, {}, s.current()));
+    settle(s, w);
+    (void)s.takeNote();
+    CHECK(app::describeSession(
+              []
+              {
+                  std::ifstream in(kFolder + "/0001/session.txt");
+                  return std::string(std::istreambuf_iterator<char>(in), {});
+              }())
+              .name == "Friday warmup");
+    CHECK(s.remove(1));
+    settle(s, w);
+    CHECK(s.info(1) == nullptr && s.numbers().size() == 1);
+    // A session that lost its text takes no name, and its list row stays
+    std::filesystem::remove(kFolder + "/0002/session.txt");
+    (void)s.takeNote();
+    CHECK(s.rename(2, "Lost"));
+    settle(s, w);
+    CHECK(s.takeNote() == "SESSION 0002 NOT RENAMED" && s.info(2)->name.empty());
+}
+} // namespace
+
 int main()
 {
     base::Log::instance().setStderr(false);
@@ -404,6 +475,7 @@ int main()
     savedOver();
     neverLosesTakes();
     refused();
+    names();
     if (failures == 0)
         std::printf("sessions_test: ok\n");
     return failures == 0 ? 0 : 1;

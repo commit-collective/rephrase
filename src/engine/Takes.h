@@ -200,8 +200,9 @@ public:
         int cutBeats = 0;
         double cutFramesPerBeat = 0;
         TakeControls controls;
-        int countBeats = 0;   // the beats the knobs were set in, 0 for its cut beats
-        bool stopped = false; // it comes in stopped, not in the place of a playing one (a loaded session)
+        int countBeats = 0;           // the beats the knobs were set in, 0 for its cut beats
+        bool stopped = false;         // it comes in stopped, not in the place of a playing one (a loaded session)
+        const float* stems = nullptr; // `length` frames of its stems (engine/Stems.h), null when it is not split
     };
     bool restore(int slot, const Restored& r) noexcept;
     // A pad's part of a snapshot, on the master's next bar, with the launches and stops it needs on that bar. A new
@@ -226,8 +227,9 @@ public:
     void switchTo(int slot, const Switch& s) noexcept;
     void switchGo() noexcept;
     bool switching(int slot) const noexcept { return scheduler_.switching(slot); }
-    // The take `id` reads its audio from `buffer` from now on: the same frames, moved. Refused for any other take.
-    bool rebind(int slot, std::uint32_t id, float* buffer) noexcept;
+    // The take `id` reads its audio from `buffer` and its stems from `stems` from now on: the same frames, moved or
+    // just split. Refused for any other take.
+    bool rebind(int slot, std::uint32_t id, float* buffer, const float* stems = nullptr) noexcept;
     // The knobs of performing mode, kept with the take until it is cut again (engine/TakeVoice.h). START and LENGTH
     // move with a short crossfade, the others are smoothed.
     // `countBeats`: the take's beats the UI counted them in. Counted anew since (TEMPO MATCH), they are moved to the
@@ -282,7 +284,8 @@ private:
         std::int64_t startFrame = 0; // where it was cut
         int cutBeats = 0;            // as it was cut
         double cutFramesPerBeat = 0;
-        std::uint32_t length = 0; // frames in one round
+        std::uint32_t length = 0;     // frames in one round
+        const float* stems = nullptr; // null when it is not split
     };
     // The cut while it is armed and recording
     struct CaptureJob
@@ -329,6 +332,7 @@ private:
         double pull = 0;            // its frames it still has to come back by, a little each period, inaudibly
         GrainPitch pitch, oldPitch; // the old one plays the old place during a jump
         bool rebase = false;        // a jump began: the grains go on from the new place
+        StemMix stemMix;            // how much of each stem plays, at the old place too during a jump
         DjFilter filter, oldFilter; // the old one filters the old place during a jump
         bool freshMain = false;     // launched onto a silent MAIN: MAIN hears none of the old place in the jump
     };
@@ -379,6 +383,7 @@ private:
     // START, LENGTH, POSITION and WARP as they are now: a change starts a jump to them
     static void followControls(Take& t) noexcept;
     // What it reads, at its place and rate now, or as it was before a jump
+    static TakeAudio audioOf(const Take& t) noexcept; // what it reads now, its stems only while it plays them
     static TakeReader readerOf(Take& t, double speed) noexcept;
     static TakeReader oldReaderOf(Take& t) noexcept;
     // Its clock at the output frame `frame` (round trip included), at its rate now

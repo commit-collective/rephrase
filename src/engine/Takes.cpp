@@ -545,6 +545,7 @@ bool TakeBank::restore(int slot, const Restored& r) noexcept
     t.id = r.id;
     lastId_ = std::max(lastId_, r.id);
     t.buffer = r.buffer;
+    t.stems = r.stems;
     t.capacity = t.length = r.length;
     t.beats = t.cutBeats = r.cutBeats;
     t.framesPerBeat = t.cutFramesPerBeat = r.cutFramesPerBeat;
@@ -576,6 +577,8 @@ bool TakeBank::restore(int slot, const Restored& r) noexcept
     t.ownSpeed = t.oldOwnSpeed = t.controls.warp.mode == Warp::Slice;
     t.position = t.oldPosition = t.controls.position;
     t.level = levelGain(t.controls.level10);
+    t.stemMix.aim(t.stems != nullptr, t.controls.stems);
+    t.stemMix.settle();
     t.rebase = true;
     return true;
 }
@@ -641,12 +644,13 @@ void TakeBank::applySwitch(int slot) noexcept
     scheduler_.cancelSwitch(slot);
 }
 
-bool TakeBank::rebind(int slot, std::uint32_t id, float* buffer) noexcept
+bool TakeBank::rebind(int slot, std::uint32_t id, float* buffer, const float* stems) noexcept
 {
     auto& t = takes_[index(slot)];
     if (buffer == nullptr || t.state != TakeState::Playing || t.clearing || t.id != id)
         return false;
     t.buffer = buffer;
+    t.stems = stems;
     t.capacity = t.length;
     return true;
 }
@@ -710,6 +714,7 @@ void TakeBank::fitControls(Take& t, const TakeControls& c) noexcept
     t.controls.start16 = std::clamp(c.start16, 0, std::max(t.beats * 16 - 1, 0));
     t.controls.position = std::clamp(c.position, -kPositionMax, kPositionMax);
     t.controls.lengthQuarters = std::clamp(c.lengthQuarters, 0, t.beats * 4);
+    t.controls.stems = c.stems & kAllStems;
     if (! isMarker(c.warp.markerQuarters))
         t.controls.warp.markerQuarters = TakeWarp{}.markerQuarters;
     for (auto& pick : t.controls.groove.pick)
@@ -808,9 +813,14 @@ void TakeBank::followControls(Take& t) noexcept
     }
 }
 
+TakeAudio TakeBank::audioOf(const Take& t) noexcept
+{
+    return {t.buffer, t.length, t.stemMix.wholeOnly() ? nullptr : t.stems, &t.stemMix};
+}
+
 TakeReader TakeBank::readerOf(Take& t, double speed) noexcept
 {
-    const TakeAudio audio{t.buffer, t.length};
+    const TakeAudio audio = audioOf(t);
     return {{audio, t.startAt, static_cast<float>(t.loop)},
             t.loop,
             wrapAround(t.position, t.loop),
@@ -825,7 +835,7 @@ TakeReader TakeBank::readerOf(Take& t, double speed) noexcept
 
 TakeReader TakeBank::oldReaderOf(Take& t) noexcept
 {
-    const TakeAudio audio{t.buffer, t.length};
+    const TakeAudio audio = audioOf(t);
     return {{audio, t.oldStartAt, static_cast<float>(t.oldLoop)},
             t.oldLoop,
             wrapAround(t.oldPosition, t.oldLoop),
@@ -844,6 +854,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     const auto base = static_cast<std::int64_t>(first) + settings_.roundTripFrames;
     double step = stepClock(t, base, frames);
     followControls(t);
+    t.stemMix.aim(t.stems != nullptr, t.controls.stems);
     const float ratio = pitchRatio(static_cast<float>(t.controls.cents) / 100), gain = levelGain(t.controls.level10);
     TakeReader now = readerOf(t, step), old = oldReaderOf(t);
     double c = t.clock, co = t.oldClock;
@@ -875,6 +886,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
         t.rebase = true;
         t.pitch.settle(ratio, frames);
         t.filter.settle(t.controls.filter);
+        t.stemMix.settle();
         if (t.clearing)
             t.state = TakeState::Empty;
         return;
@@ -884,7 +896,8 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     const float phonesTo = silentOff || ! t.inPhones ? 0.0f : 1.0f;
     const float mainTo = silentOff || ! t.toMain || paused_ ? 0.0f : 1.0f;
     if (! (launch && launchAt < end) && ! (stopWait && stopAt - kRampFrames < end) && t.jumpLeft == 0 &&
-        t.level == gain && t.phones == phonesTo && t.main == mainTo && t.fadePhones == 0 && t.fadeMain == 0)
+        t.level == gain && t.stemMix.settled() && t.phones == phonesTo && t.main == mainTo && t.fadePhones == 0 &&
+        t.fadeMain == 0)
     {
         const bool plain = now.plain(t.pitch, ratio), centred = t.filter.centred(t.controls.filter);
         if (t.rebase)
@@ -1012,6 +1025,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             if (--t.jumpLeft == 0)
                 t.freshMain = false;
         }
+        t.stemMix.next();
         easeToward(t.level, gain, 0.002f);
         l *= t.level;
         r *= t.level;

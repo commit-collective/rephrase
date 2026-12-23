@@ -1801,8 +1801,87 @@ void ringsOutWithItsSound()
     CHECK(peak(replaced.mainL, beat(33), beat(36)) < 0.01f);
 }
 
+// A split take plays its own audio, bit for bit, until a stem goes off. Then the stems left, gliding both ways, and
+// PITCH and a jump read them too.
+void stems()
+{
+    const auto cut = [](Bench& b)
+    {
+        b.runUntil(10000 + 3 * 22050);
+        CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+        b.runUntil(10000 + 9 * 22050);
+        b.bank.toggleMain(0); // on MAIN from 12
+        b.runUntil(10000 + 13 * 22050);
+    };
+    Bench whole, split;
+    cut(whole);
+    cut(split);
+    const std::uint32_t length = split.bank.length(0), id = split.bank.info(0).id;
+    const float part[engine::kStems] = {0.125f, 0.25f, 0.0625f, 0.03125f}; // the right channel's negative
+    std::vector<float> stems(static_cast<std::size_t>(engine::kStemChannels) * length);
+    for (std::size_t i = 0; i < stems.size(); ++i)
+        stems[i] = (i % 2 == 0 ? 1.0f : -1.0f) * part[i % engine::kStemChannels / 2];
+    const auto last = [](const Bench& b) { return b.mainL[static_cast<std::size_t>(b.at) - 1]; };
+    const auto run = [&](double beats)
+    {
+        whole.runUntil(static_cast<double>(whole.at) + beats * 22050);
+        split.runUntil(static_cast<double>(split.at) + beats * 22050);
+    };
+    const auto set = [&](engine::StemMask on, int cents = 0)
+    {
+        engine::TakeControls c;
+        c.stems = on;
+        c.cents = cents;
+        split.bank.setControls(0, c);
+    };
+    set(engine::stemBit(engine::Stem::Bass)); // not split yet: the take whole
+    run(0.5);
+    CHECK(whole.mainL == split.mainL);
+    set(engine::kAllStems);
+    CHECK(split.bank.rebind(0, id, split.take.data(), stems.data()));
+    run(4);
+    CHECK(whole.mainL == split.mainL && whole.phonesL == split.phonesL);
+
+    set(engine::stemBit(engine::Stem::Drums) | engine::stemBit(engine::Stem::Bass));
+    run(0.1);
+    CHECK(near(last(split), 0.375f, 1e-5));
+    set(engine::stemBit(engine::Stem::Bass));
+    const auto from = static_cast<std::size_t>(split.at);
+    run(0.1);
+    CHECK(near(last(split), 0.25f, 1e-5));
+    float most = 0; // no step larger than the glide's
+    for (std::size_t i = from; i < split.mainL.size(); ++i)
+        most = std::max(most, std::fabs(split.mainL[i] - split.mainL[i - 1]));
+    CHECK(most > 0 && most < 1.1f * 0.125f / engine::StemMix::kGlideFrames);
+    set(engine::stemBit(engine::Stem::Bass), 700); // its grains read the stem
+    run(0.5);
+    CHECK(near(last(split), 0.25f, 1e-3));
+    set(0);
+    run(0.1);
+    CHECK(last(split) == 0);
+    set(engine::kAllStems);
+    run(1);
+    const auto settled = static_cast<std::ptrdiff_t>(split.mainL.size());
+    run(4);
+    CHECK(std::equal(whole.mainL.begin() + settled, whole.mainL.end(), split.mainL.begin() + settled));
+
+    // Put back with a stem alone: that stem from the start
+    engine::TakeBank::Restored r;
+    r.id = id;
+    r.buffer = split.take.data();
+    r.stems = stems.data();
+    r.length = length;
+    r.cutBeats = 4;
+    r.cutFramesPerBeat = Bench::kFpb;
+    r.controls.stems = engine::stemBit(engine::Stem::Vocals);
+    CHECK(split.bank.restore(0, r));
+    run(0.5);
+    CHECK(near(last(split), 0.0625f, 1e-5));
+}
+
 int main()
 {
+    stems();
     restores();
     switches(256, 0);
     switches(64, 192);

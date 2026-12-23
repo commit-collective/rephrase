@@ -114,7 +114,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         (void)bank_.restore(c.slot, c.restored);
         break;
     case K::Rebind:
-        (void)bank_.rebind(c.slot, c.take, c.buffer);
+        (void)bank_.rebind(c.slot, c.take, c.buffer, c.stems);
         break;
     case K::Switch:
         bank_.switchTo(c.slot, c.pad);

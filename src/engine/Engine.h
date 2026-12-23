@@ -60,7 +60,7 @@ struct TakeCommand
         Controls,   // slot, controls: performing mode's knobs
         Source,     // source: what the takes armed from now on are cut from
         Restore,    // slot, restored: a whole take put back
-        Rebind,     // slot, take, buffer: a whole take's audio, moved
+        Rebind,     // slot, take, buffer, stems: a whole take's audio, moved or just split
         Switch,     // slot, pad: its part of a snapshot, staged
         SwitchGo,   // the parts staged: on the next bar, all on the same one
         MainFx,     // fx, fxOn: the effect on MAIN
@@ -68,7 +68,8 @@ struct TakeCommand
     Kind kind = Kind::Grid;
     int slot = 0;
     float* buffer = nullptr;
-    std::uint32_t capacity = 0; // frames
+    std::uint32_t capacity = 0;   // frames
+    const float* stems = nullptr; // Rebind
     // Grid: whether the deck plays and beats, its last beat (when, place in the bar and in the track), tempo, loop.
     bool valid = false;
     std::int64_t beatNs = 0;

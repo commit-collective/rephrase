@@ -35,11 +35,12 @@ struct Case
 {
     const char* name;
     const char* what;
-    int heard;   // the takes on MAIN, from slot 0. The rest are in no output
-    int pitched; // of those heard, the ones with PITCH turned, from slot 0
-    int filter;  // FILTER on the heard takes
-    bool synced; // the master at the input deck's tempo, so the takes play at their own speed
-    bool moving; // a take's controls or outputs change every few periods
+    int heard;     // the takes on MAIN, from slot 0. The rest are in no output
+    int pitched;   // of those heard, the ones with PITCH turned, from slot 0
+    int filter;    // FILTER on the heard takes
+    bool synced;   // the master at the input deck's tempo, so the takes play at their own speed
+    bool moving;   // a take's controls or outputs change every few periods
+    int split = 0; // of those heard, the ones with a stem off, from slot 0
 };
 
 constexpr Case kCases[] = {
@@ -51,6 +52,9 @@ constexpr Case kCases[] = {
     {"pitched", "16 heard, 13 pitched", 16, 13, 0, false, false},
     {"stress", "16 heard, 13 pitched, filtered", 16, 13, 8, false, false},
     {"moving", "8 heard, the knobs turning", 8, 0, 0, true, true},
+    {"stems4", "4 heard, a stem off each", 4, 0, 0, false, false, 4},
+    {"stems16", "16 heard, a stem off each", 16, 0, 0, false, false, 16},
+    {"worst", "16 heard, 13 pitched, stems off", 16, 13, 8, false, false, 16},
 };
 
 // A deck's music made here, the same on every run: a kick on each beat over a tone and a little noise, with another
@@ -89,7 +93,7 @@ engine::Grid grid(std::uint64_t end, double fpb, int deck)
 struct Bench
 {
     std::vector<float> storage = std::vector<float>(2 * 44100 * 40);
-    std::vector<std::vector<float>> takes;
+    std::vector<std::vector<float>> takes, stems;
     engine::CaptureRing ring;
     double masterFpb = kMasterFpb;
     engine::TakeBank bank;
@@ -161,6 +165,17 @@ struct Bench
         }
         bank.setControls(s, k);
     }
+    // The take's stems: a quarter of it each, in a buffer of its own
+    void split(int s)
+    {
+        const auto length = static_cast<std::size_t>(bank.length(s));
+        const auto& take = takes[static_cast<std::size_t>(s)];
+        auto& out = stems.emplace_back(engine::kStemChannels * length);
+        for (std::size_t i = 0; i < out.size(); ++i)
+            out[i] = 0.25f * take[2 * (i / engine::kStemChannels) + i % 2];
+        const auto id = bank.info(s).id;
+        bank.rebind(s, id, takes[static_cast<std::size_t>(s)].data(), out.data());
+    }
     // Sixteen takes cut from the deck's last bars, each set as the case says and launched on the master's next bar
     bool setUp(const Case& c)
     {
@@ -180,6 +195,11 @@ struct Bench
                 k.cents = (s % 2 == 0 ? 1 : -1) * (300 + 100 * s); // up and down, none the same
             if (heard)
                 k.filter = c.filter;
+            if (s < c.split)
+            {
+                k.stems = engine::kAllStems & ~engine::stemBit(engine::Stem::Vocals);
+                split(s);
+            }
             knobs[s] = k;
             bank.setControls(s, k);
             bank.togglePhones(s); // a retro take starts in the headphones: out of them

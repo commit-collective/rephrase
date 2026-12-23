@@ -13,6 +13,7 @@
 
 #include "engine/Effects.h"
 #include "engine/Groove.h"
+#include "engine/Stems.h"
 
 #include <algorithm>
 #include <cmath>
@@ -60,8 +61,9 @@ struct TakeControls
     int lengthQuarters = 0; // its loop in quarter beats, 1 up to its beats x 4. 0: all of it
     int position = 0;       // POSITION: its audio moved inside its loop, in frames, later when positive
     TakeWarp warp;
-    Groove groove{}; // its slices rearranged, on SLICE and on REPITCH
-    FxSlots fx{};    // its effects, one after the other
+    Groove groove{};            // its slices rearranged, on SLICE and on REPITCH
+    FxSlots fx{};               // its effects, one after the other
+    StemMask stems = kAllStems; // the stems it plays, once it is split
     bool operator==(const TakeControls&) const = default;
 };
 // A new take's controls: every knob at rest, its warp as the settings say
@@ -151,11 +153,14 @@ inline float pitchRatio(float semitones) noexcept
     return std::exp2(semitones / 12.0f);
 }
 
-// The take's frames, stereo interleaved, one round of `frames` that loops on itself.
+// The take's frames, stereo interleaved, one round of `frames` that loops on itself. With `stems` (engine/Stems.h) it
+// plays them and its own audio as `mix` says.
 struct TakeAudio
 {
     const float* buffer = nullptr;
     std::uint32_t frames = 0;
+    const float* stems = nullptr;
+    const StemMix* mix = nullptr;
 
     // Linear between frames, `pos` already in [0, frames).
     void read(float pos, float& l, float& r) const noexcept
@@ -163,6 +168,16 @@ struct TakeAudio
         const auto i0 = static_cast<std::uint32_t>(pos);
         const float frac = pos - static_cast<float>(i0);
         const std::uint32_t i1 = i0 + 1 >= frames ? 0 : i0 + 1;
+        if (stems != nullptr)
+        {
+            mix->mix(stems + kStemChannels * i0, stems + kStemChannels * i1, frac, l, r);
+            const float whole = mix->whole();
+            if (whole == 0)
+                return;
+            l += whole * (buffer[2 * i0] + (buffer[2 * i1] - buffer[2 * i0]) * frac);
+            r += whole * (buffer[2 * i0 + 1] + (buffer[2 * i1 + 1] - buffer[2 * i0 + 1]) * frac);
+            return;
+        }
         l = buffer[2 * i0] + (buffer[2 * i1] - buffer[2 * i0]) * frac;
         r = buffer[2 * i0 + 1] + (buffer[2 * i1 + 1] - buffer[2 * i0 + 1]) * frac;
     }

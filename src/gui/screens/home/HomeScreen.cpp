@@ -4,6 +4,7 @@
 #include "gui/screens/home/GrooveView.h"
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/SliceViewer.h"
+#include "gui/screens/home/StemsView.h"
 #include "gui/screens/home/TakeShares.h"
 #include "gui/screens/status/StatusHeader.h"
 
@@ -1167,6 +1168,8 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
             sliceViewer(dl, view, ctx, {kSliceBox.x, kSliceBox.y, kSliceBox.w, kSliceBox.h});
             grooveStrip(dl, view, ctx);
         }
+        else if (view.takePage == TakePage::Stems)
+            stemGrid(dl, view, ctx);
         else
             timeline(dl, view, ctx, {kTimelineBox.x, kTimelineBox.y, kTimelineBox.w, kTimelineBox.h});
         selectedTake(dl, view, ctx, view.takePage == TakePage::None);

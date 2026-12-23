@@ -352,6 +352,7 @@ enum class TakePage
     None,
     Slice,
     Groove, // HOT SLICE
+    Stems,  // SCALE
     Fx,
 };
 
@@ -420,6 +421,24 @@ struct GrooveView
     }
 };
 
+// The stems of the takes on the selected take's row of pads, for SCALE
+inline constexpr int kStemRows = 4, kStemColumns = 4; // the rows as the engine has the stems, asserted by the app
+struct StemColumn
+{
+    enum class State : std::uint8_t
+    {
+        NoTake,
+        Whole,
+        Queued,
+        Splitting,
+        Split,
+    };
+    int slot = -1;
+    State state = State::NoTake;
+    int percent = -1; // of the split, -1 when not known
+    std::array<bool, kStemRows> on{};
+};
+
 struct HomeView
 {
     Layout layout = Layout::Timeline;
@@ -429,6 +448,7 @@ struct HomeView
     bool mainFxOn = false;
     std::array<float, kSliceWave> sliceWave{};
     GrooveView groove;
+    std::array<StemColumn, kStemColumns> stems{};
     std::string_view name, version;
     LinkView link;
     bool lineIn = false;              // the device opened LINE IN

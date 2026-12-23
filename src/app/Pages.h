@@ -19,6 +19,7 @@ enum class PageKind : std::uint8_t
     Phones,
     Slice,
     Groove, // HOT SLICE
+    Stems,  // SCALE
     Fx,
     Settings,
     Project,
@@ -33,6 +34,11 @@ struct Page
     bool operator==(const Page&) const noexcept = default;
 };
 
+// The pages with a screen of their own, over Home's. The others are Home's.
+inline constexpr bool overHome(PageKind k) noexcept
+{
+    return k == PageKind::Settings || k == PageKind::Project || k == PageKind::Scene;
+}
 // The pages that edit the selected take's slices
 inline constexpr bool slices(PageKind k) noexcept
 {

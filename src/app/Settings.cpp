@@ -123,6 +123,8 @@ std::string usage()
            "  link_broadcast=<ip>   with link_address, its broadcast (default 127.255.255.255 on loopback)\n"
            "  link_number=<7..15>   the first number it announces itself with (default 7)\n"
            "  link_setup=0          only read the interface's address, never set it up\n"
+           "  stems_host=<ip>[:port] the computer that splits takes into stems, running stemd (port 4790 by default)\n"
+           "  stems_token=<word>    the token stemd was given\n"
            "  take_length=<beats>   a take's length when the deck has no loop: 1, 2, 4 (default), 8, 16 or 32\n"
            "  take_grid=<beats>     where takes start: 1, 2, 4 (the bar, default), 8 or 16 beats\n"
            "  take_offset_ms=<ms>   where takes are cut, later when positive (default 0)\n"

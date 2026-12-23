@@ -58,6 +58,7 @@
 #include "app/Pages.h"
 #include "app/Params.h"
 #include "app/Sessions.h"
+#include "app/StemSplitter.h"
 #include "app/TakeName.h"
 #include "app/TakeNotice.h"
 #include "app/Timeline.h"
@@ -112,7 +113,8 @@ class Home
 {
 public:
     // `link` is null when the app is not on Pro DJ Link. `files` saves and loads the sessions.
-    Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defaults, FileWriter& files);
+    Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defaults, FileWriter& files,
+         std::unique_ptr<StemSplitter> splitter);
 
     void control(const hal::ControlEvent& e, double nowMs);
     void frame(double nowMs); // once per frame: reads the engine and the link into the view, sends the deck's beats
@@ -141,8 +143,7 @@ public:
     // Shows a layout, or the PHONES, SLICE, HOT SLICE or FX page of the mode the app is in
     void show(const Page& p)
     {
-        const bool ours = p.kind == PageKind::Phones || slices(p.kind) || p.kind == PageKind::Fx;
-        over_ = ours ? p.kind : PageKind::Layout;
+        over_ = overHome(p.kind) ? PageKind::Layout : p.kind;
         setLayout(p.layout);
     }
     // The settings page's changes that are taken at once
@@ -210,9 +211,10 @@ public:
 private:
     BrowseCursor::Takes takesHeld() const noexcept; // the pads with a take, for the cursor
     void resetKnob(int knob);
-    float* takeFrames(int slot);                           // a free buffer for a new take, nullptr if none
-    void logMade();                                        // logs the buffer takeFrames made, if any
-    void keepAudio(const engine::TakesSnapshot& s);        // a whole take's frames copied to their own asset
+    float* takeFrames(int slot);                    // a free buffer for a new take, nullptr if none
+    void logMade();                                 // logs the buffer takeFrames made, if any
+    void keepAudio(const engine::TakesSnapshot& s); // a whole take's frames copied to their own asset
+    bool sendAudio(int slot, std::uint32_t id, AudioPool::Handle asset);
     Session session(const engine::TakesSnapshot& s) const; // the pads' takes as the history keeps them
     bool keepSteps(double nowMs, bool fills = false); // a new step once an edit is done. False while it is not done yet
     void step(bool redo);                             // NUDGE - and NUDGE +
@@ -259,6 +261,12 @@ private:
     void groovePadUp(int pad, double nowMs);
     void setGroove(int slot, int pad, const engine::Groove& g);
     void fillGroove();
+    void stemPad(int pad);    // on SCALE: a stem of a take on or off, with SHIFT the take is split
+    void splitTake(int slot); // into its stems, by the computer of the settings
+    void readSplits();        // what the computer sent back
+    void fillStems();
+    int stemSlot(int column) const noexcept; // the take of a column of SCALE's
+    bool splitting(AudioPool::Handle asset) const noexcept;
     bool record(int slot, bool retro);
     void turn(int knob, int steps);
     void sendSettings();
@@ -273,7 +281,8 @@ private:
     bool slicePages() const noexcept { return slices(over_); }             // SLICE or HOT SLICE: one waveform
     bool groovePads() const noexcept { return groovePage() && ! shift_; }  // the pads are variations. SHIFT: takes
     bool fxPage() const noexcept { return over_ == PageKind::Fx; }
-    bool takePage() const noexcept { return slicePages() || fxPage(); } // the selected take's own
+    bool stemsPage() const noexcept { return over_ == PageKind::Stems; }               // SCALE
+    bool takePage() const noexcept { return slicePages() || fxPage() || stemsPage(); } // the selected take's own
     bool beginEdit(int slot, int what); // a playing take's knob moves: false when it cannot
     void editFx(int knob, ParamEdit::Kind kind, int value, bool fine); // the FX page's knobs
     FxNow fxNow(double nowMs) const;
@@ -362,7 +371,9 @@ private:
         bool once = false;
     };
     Sent sentInput_, sentMaster_;
-    AudioPool audio_; // the takes' frames
+    AudioPool audio_;                        // the takes' frames
+    std::unique_ptr<StemSplitter> splitter_; // reads audio_ while it splits, so it goes first
+    std::vector<AudioPool::Handle> splits_;  // handed to it, one reference each until it is done with them
     struct PadAudio
     {
         AudioPool::Handle asset; // the pad's take's own copy of its frames
@@ -387,12 +398,11 @@ private:
     int madeSlot_ = -1; // the pad whose buffer takeFrames made, logged once its command is sent
     double madeMs_ = 0;
     std::array<std::uint32_t, 16> seen_{}; // the playing take the pad's knobs are for, 0 for the next one
-    PageKind over_ =
-        PageKind::Layout; // PHONES (the pads put takes in and out of the headphones), SLICE, HOT SLICE, FX or none
-    std::uint32_t sliceTake_ = 0;         // the take the SLICE page's waveform is of, 0 for none
-    std::size_t sliceParts_ = 0;          // the parts of it drawn so far
-    BrowseCursor browse_;                 // the browse knob's cursor
-    int zoom_ = 0;                        // SHIFT + browse: the timeline's span, zoomedBars()
+    PageKind over_ = PageKind::Layout;     // one of Home's own, over the layout: PHONES, SLICE, HOT SLICE, SCALE, FX
+    std::uint32_t sliceTake_ = 0;          // the take the SLICE page's waveform is of, 0 for none
+    std::size_t sliceParts_ = 0;           // the parts of it drawn so far
+    BrowseCursor browse_;                  // the browse knob's cursor
+    int zoom_ = 0;                         // SHIFT + browse: the timeline's span, zoomedBars()
     int phonesMix_ = 64;                  // the strip's PHONES blend, 0 MAIN to 127 the cue, in the middle on every run
     std::array<bool, 16> hitsToLog_{};    // a take just finished: log where its hits fall
     std::array<bool, 16> overviewDone_{}; // its overview is drawn from its frames

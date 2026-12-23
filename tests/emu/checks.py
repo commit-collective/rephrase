@@ -33,7 +33,8 @@ LIVE_SAMPLING, SHIFT, MUTE, PLAY, STOP, REC = (5, 6), (2, 0), (1, 4), (2, 3), (2
 NUDGE_DOWN, NUDGE_UP = (6, 2), (6, 1)
 SYNC, TEMPO_RESET = (6, 5), (6, 3)
 TEMPO_FADER_WORD, TEMPO_FADER_MIDDLE, TEMPO_FADER_END = 0x58, 512, 1023
-STEP1, SCENE, SLICE, HOT_SLICE = (3, 0), (2, 6), (1, 6), (1, 5)
+STEP1, SCENE, SLICE, HOT_SLICE, SCALE = (3, 0), (2, 6), (1, 6), (1, 5), (1, 7)
+STEM_PADS = (12, 8, 4, 0)  # on SCALE: DRUMS, BASS, VOCALS and OTHER of the take on pad 1
 FX_SELECT, FX_ON, FX_LEVEL_WORD = (5, 7), (6, 7), 0x5a  # FX_SELECT: the FX page
 PROJECT, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
@@ -734,6 +735,59 @@ def check_slice(r, c):
              "at 114 BPM MAIN does not play the take's beats %s: %s" % (take, heard))
 
 
+def check_stems(r, c):
+    """SHIFT + a pad on SCALE has a computer split the take. Then a pad drops its stem from MAIN and brings it back,
+    and the rest stays on the beat."""
+    with r.stems_service() as setting:
+        r.sh_data("mkdir -p rephrase && printf '%s' > rephrase/rephrase.conf" % setting)
+        r.reset(keep_data=True)
+        p, s = Panel(r), r.session
+        log, take = take_on_main(r, c)
+        p.press(SCALE)
+        s.pump(0.3)
+        s.shot(os.path.join(OUT, "stems_whole.png"))
+        p.hold(SHIFT, True)
+        p.pad(STEM_PADS[0])
+        p.hold(SHIFT, False)
+        c.expect(log.wait("SPLIT take 1", 2, s.pump), "SHIFT + a pad does not split the take: %s" % log.recent())
+        s.pump(1.0)
+        s.shot(os.path.join(OUT, "stems_splitting.png"))
+        c.expect(log.wait("SPLIT done", 15, s.pump), "the stems do not come: %s" % log.recent())
+
+        def heard(what):
+            s.pump(0.5)
+            found = decode(s.record(4.5))
+            c.measure(what, [k.left for k in found])
+            at = found[0].frame if found else 0
+            worst = max((abs((k.frame - at + BEAT / 2) % BEAT - BEAT / 2) for k in found), default=0)
+            c.expect(worst < BEAT_LIMIT, "%s: beats are off by %.1f ms" % (what, ms(worst)))
+            return sorted({k.left for k in found})
+
+        c.expect(heard("all_on") == take, "split, MAIN plays %s, not %s" % (c.measures["all_on"], take))
+        off = []
+        for stem in (0, 2):
+            p.pad(STEM_PADS[stem])
+            off.append(take_beat(take, stem))
+            want = [k for k in take if k not in off]
+            what = "off_%d" % len(off)
+            c.expect(heard(what) == want, "with stems off MAIN plays %s, not %s" % (c.measures[what], want))
+        s.shot(os.path.join(OUT, "stems_off.png"))
+        for stem in (0, 2):
+            p.pad(STEM_PADS[stem])
+        c.expect(heard("back") == take, "all back on, MAIN plays %s, not %s" % (c.measures["back"], take))
+        p.pad(STEM_PADS[0])
+        p.pad(STEM_PADS[0] + 1)  # a column with no take
+        p.press(SCALE)
+        p.pad(0)
+        s.pump(2.5)
+        c.expect(not decode(s.record(2.0)), "with SCALE closed the pad does not stop its take")
+
+
+def take_beat(take, n):
+    """Beat `n` of a take of a bar, from 0: its index in the track, which counts around STEPS."""
+    return next(k for k in take if k % 4 == n)
+
+
 def check_groove(r, c):
     """On HOT SLICE a tapped pad changes the order of the take's beats and a held one stops with the pad. The take
     stays on the beat and comes back in phase. DISTURB changes one beat more, and turned back it gives the variation
@@ -1323,7 +1377,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("session", check_session), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("effects", check_effects),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("session", check_session), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("stems", check_stems), ("effects", check_effects),
           ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

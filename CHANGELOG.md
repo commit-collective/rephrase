@@ -2,6 +2,15 @@
 
 Newest first. A release is a tagged commit.
 
+## Not yet released
+
+### Stems
+
+- SCALE opens the stem page, where SHIFT + a pad splits a take into drums, bass, vocals and other while it plays.
+- A computer on the network running djs1000-stems does the splitting. Split takes play without it.
+- Tap a pad there to drop a stem or bring it back.
+- Sessions and snapshots keep the stems, and NUDGE − undoes a change to them.
+
 ## v0.7.0
 
 HOT SLICE turns the pads into variations of the selected take, and SLICE now edits its loop too.

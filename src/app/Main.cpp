@@ -345,7 +345,10 @@ int run(hal::PlatformSettings settings)
     homeSettings.timelineAheadBars = std::atoi(settingOf(settings, "timeline_ahead").c_str());
     homeSettings.sessionsFolder = paths.data.empty() ? std::string{} : paths.data + "/" + kSessionsFolder;
     FileWriter files(map, faults.writeDelayMs);
-    Home home(engine, link.get(), homeSettings, files);
+    auto stemService = StemService::parse(get(settings, "stems_host"), get(settings, "stems_token"));
+    if (! stemService && ! get(settings, "stems_host").empty())
+        APP_LOG_WARN("stems", "stems_host is not an address such as 192.168.1.20 or 192.168.1.20:4790");
+    Home home(engine, link.get(), homeSettings, files, std::make_unique<StemSplitter>(map, std::move(stemService)));
     const auto sendAction = [&](const Home::Action& a)
     {
         mapped.clear();

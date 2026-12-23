@@ -7,6 +7,7 @@ The emulator's repository is $REPHRASE_EMU, else ../djs1000-emulator. Deckbench'
 On Windows the emulator and the decks run in WSL and this script on Windows, as the emulator's own tools do.
 """
 
+import contextlib
 import hashlib
 import os
 import shlex
@@ -238,6 +239,21 @@ class Rig:
     def sh_data(self, script):
         """Runs `script` in Rephrase's data folder on the stick. Its output."""
         return sh("cd %s && %s" % (q(self.data), script))
+
+    @contextlib.contextmanager
+    def stems_service(self):
+        """The stand-in for the stems' computer, running where the emulator does. Gives the settings to reach it."""
+        port, token = 24790 + int(self.slot), "check"
+        run = ["python3", linux_path(os.path.join(HERE, "stems_stub.py")), str(port), token]
+        stub = subprocess.Popen((WSL + ["-e"] if WINDOWS else []) + run, stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, text=True)
+        try:
+            if stub.stdout.readline().strip() != "ready":
+                raise RuntimeError("the stand-in for the stems' computer did not start")
+            yield "stems_host=127.0.0.1:%d\\nstems_token=%s\\n" % (port, token)
+        finally:
+            stub.stdin.close()
+            stub.wait(10)
 
     def starts(self):
         return self.log_text().count(READY)

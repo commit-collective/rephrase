@@ -2,6 +2,7 @@
 
 #include "gui/screens/home/GrooveView.h"
 #include "gui/screens/home/HomeLayout.h"
+#include "gui/screens/home/StemsView.h"
 
 #include "base/Log.h"
 #include "base/os/Time.h"
@@ -28,6 +29,8 @@ constexpr double kMainFxRestMs = 2000;                    // MAIN's effects are 
 constexpr int kFxEdit = 1000;                             // Home::editWhat_ for the FX page's knobs, past every ParamId
 constexpr int kGrooveEdit = 2000;                         // the same for the groove's rows
 static_assert(gui::home::kGrooveRows == engine::kGrooveRows && gui::home::kGroovePicks == engine::kGroovePicks);
+constexpr int kStemEdit = 3000; // the same for the stems
+static_assert(gui::home::kStemRows == engine::kStems);
 constexpr double kEditRestMs = 600; // a knob resting that long ends its turn: one step of the undo history
 
 // A pad's take that another pad records from, refused to be deleted or taken again. It is named as INPUT names it.
@@ -150,8 +153,9 @@ float loudestParts(const float* buffer, std::size_t frames, std::span<float> par
 }
 } // namespace
 
-Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defaults, FileWriter& files)
-    : engine_(engine), link_(link),
+Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defaults, FileWriter& files,
+           std::unique_ptr<StemSplitter> splitter)
+    : engine_(engine), link_(link), splitter_(std::move(splitter)),
       sessions_(defaults.sessionsFolder, files, audio_,
                 static_cast<std::uint32_t>(std::lround(defaults.sampleRate > 0 ? defaults.sampleRate : 44100)))
 {
@@ -264,6 +268,8 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
             groovePad(c.value, nowMs);
         else if (groovePage()) // selected only: nothing is launched, recorded or deleted
             view_.takes.selected = page_.slotOf(c.value);
+        else if (stemsPage())
+            stemPad(c.value);
         else
             pad(page_.slotOf(c.value), nowMs);
         break;
@@ -382,6 +388,136 @@ void Home::setGroove(int slot, int pad, const engine::Groove& g)
     auto k = shownControls(slot);
     k.groove = g;
     setControls(slot, k);
+}
+
+int Home::stemSlot(int column) const noexcept
+{
+    using gui::home::kStemColumns;
+    return std::max(view_.takes.selected, 0) / kStemColumns * kStemColumns + column;
+}
+
+bool Home::splitting(AudioPool::Handle asset) const noexcept
+{
+    return std::find(splits_.begin(), splits_.end(), asset) != splits_.end();
+}
+
+void Home::stemPad(int pad)
+{
+    using State = gui::home::StemColumn::State;
+    const int column = pad % gui::home::kStemColumns, stem = gui::home::stemRow(pad), slot = stemSlot(column);
+    const State state = view_.stems[static_cast<std::size_t>(column)].state;
+    if (state != State::NoTake)
+        view_.takes.selected = slot; // its row stays the one shown
+    if (shift_)
+        splitTake(slot);
+    else if (state == State::Whole)
+        notify("SHIFT + PAD SPLITS THIS TAKE");
+    else if (state == State::Queued || state == State::Splitting)
+        notify("WAIT, THE TAKE IS BEING SPLIT");
+    else if (state == State::Split && ! switchWaits(slot) && beginEdit(slot, kStemEdit + stem))
+    {
+        auto k = shownControls(slot);
+        k.stems ^= engine::stemBit(static_cast<engine::Stem>(stem));
+        setControls(slot, k);
+    }
+}
+
+void Home::splitTake(int slot)
+{
+    const auto i = static_cast<std::size_t>(slot);
+    const auto& take = snap_.takes.at(i);
+    const auto asset = padAudio_[i].asset;
+    if (take.state != engine::TakeState::Playing || take.clearing)
+        return;
+    if (splitter_ == nullptr || ! splitter_->available())
+    {
+        notify("STEMS NEED A COMPUTER. SEE THE MANUAL");
+        return;
+    }
+    if (! asset.valid() || padAudio_[i].id != take.id || applying(slot, snap_))
+    {
+        notify("WAIT, THE TAKE IS NOT READY");
+        return;
+    }
+    if (audio_.stems(asset) != nullptr || splitting(asset))
+    {
+        notify(splitting(asset) ? "WAIT, THE TAKE IS BEING SPLIT" : "THE TAKE IS SPLIT ALREADY");
+        return;
+    }
+    const std::uint32_t length = audio_.length(asset);
+    if (length > StemSplitter::kMaxSeconds * sampleRate_)
+    {
+        notify("ONLY " + std::to_string(StemSplitter::kMaxSeconds) + " SECONDS CAN BE SPLIT");
+        return;
+    }
+    std::size_t bytes = AudioPool::stemBytes(length); // with what the takes before it will need
+    for (const auto a : splits_)
+        bytes += AudioPool::stemBytes(audio_.length(a));
+    while (! audio_.fits(bytes))
+        if (! freeHistory())
+        {
+            notify("NOT ENOUGH MEMORY TO SPLIT IT");
+            return;
+        }
+    audio_.retain(asset);
+    splits_.push_back(asset);
+    splitter_->split(
+        {asset, audio_.frames(asset), length, static_cast<std::uint32_t>(std::lround(sampleRate_)), names_[i]});
+    APP_LOG_INFO("stems", "SPLIT take %d, %.1f s", slot + 1, length / sampleRate_);
+}
+
+// The stems that came go to the take's audio, and keepAudio() has the engine play it from them
+void Home::readSplits()
+{
+    if (splits_.empty())
+        return;
+    for (StemSplitter::Result r; splitter_->popResult(r);)
+    {
+        if (r.stems != nullptr)
+        {
+            const std::size_t bytes = AudioPool::stemBytes(audio_.length(r.asset));
+            while (! audio_.fits(bytes) && freeHistory())
+            {
+            }
+            if (! audio_.attachStems(r.asset, std::move(r.stems)))
+                r.error = "NOT ENOUGH MEMORY FOR THE STEMS";
+        }
+        if (r.error.empty())
+            APP_LOG_INFO("stems", "SPLIT done, %.1f MiB of assets",
+                         static_cast<double>(audio_.assetBytes()) / (1024.0 * 1024.0));
+        else
+            APP_LOG_WARN("stems", "SPLIT failed: %s", r.error.c_str());
+        notify(r.error.empty() ? "THE TAKE IS SPLIT" : std::move(r.error));
+        std::erase(splits_, r.asset);
+        audio_.release(r.asset, engine_.sent());
+    }
+}
+
+void Home::fillStems()
+{
+    if (! stemsPage())
+        return;
+    using State = gui::home::StemColumn::State;
+    const auto now = splits_.empty() ? StemSplitter::Progress{} : splitter_->progress();
+    for (int column = 0; column < gui::home::kStemColumns; ++column)
+    {
+        auto& v = view_.stems[static_cast<std::size_t>(column)];
+        v = {};
+        v.slot = stemSlot(column);
+        const auto i = static_cast<std::size_t>(v.slot);
+        if (view_.takes.cells[i].state != gui::home::TakeCell::State::Playing)
+            continue;
+        const auto asset = padAudio_[i].asset;
+        v.state = audio_.stems(asset) != nullptr          ? State::Split
+                  : ! asset.valid() || ! splitting(asset) ? State::Whole
+                  : now.asset == asset                    ? State::Splitting
+                                                          : State::Queued;
+        if (v.state == State::Splitting)
+            v.percent = now.percent;
+        const auto mask = shownControls(v.slot).stems;
+        for (int stem = 0; stem < engine::kStems; ++stem)
+            v.on[static_cast<std::size_t>(stem)] = (mask & engine::stemBit(static_cast<engine::Stem>(stem))) != 0;
+    }
 }
 
 // What the selected take's slices play, worked out once a frame for the screen as the engine does for the sound
@@ -544,7 +680,10 @@ void Home::logMade()
 // What the knobs are on the page shown, and whose: the takes to come or the selected take
 const std::array<ParamId, 6>& Home::knobs() const noexcept
 {
-    return groovePage() ? kGrooveKnobs : slicePages() ? kSliceKnobs : view_.sampling ? kSamplingKnobs : kTakeKnobs;
+    return groovePage()                      ? kGrooveKnobs
+           : slicePages()                    ? kSliceKnobs
+           : view_.sampling && ! stemsPage() ? kSamplingKnobs
+                                             : kTakeKnobs;
 }
 int Home::knobTarget() const noexcept
 {
@@ -1230,6 +1369,8 @@ void Home::touch(int x, int y)
         groovePad(cell, lastFrameMs_); // a tap: only the panel's pads hold a fill
         groovePadUp(cell, lastFrameMs_);
     }
+    else if (const int part = stemsPage() ? gui::home::stemPadAt(x, y) : -1; part >= 0)
+        stemPad(part);
     else if (const int pad = takePage() ? gui::home::miniPadAt(x, y)
                                         : gui::home::takeAt(layout, view_.timeline, view_.sampling, x, y);
              page_.slotOf(pad) >= 0)
@@ -1326,12 +1467,14 @@ void Home::readTakes(double nowMs)
     view_.transport.startBeats = s.startBeats;
     t.phonesPage = phonesPage();
     view_.takePage = fxPage()       ? gui::home::TakePage::Fx
+                     : stemsPage()  ? gui::home::TakePage::Stems
                      : groovePage() ? gui::home::TakePage::Groove
                      : slicePages() ? gui::home::TakePage::Slice
                                     : gui::home::TakePage::None;
     view_.mainFxOn = mainFxOn_;
     t.hint = phonesPage()   ? "PHONES \xC2\xB7 PAD: IN OR OUT"
              : groovePage() ? (shift_ ? "REGROOVE \xC2\xB7 PAD SELECTS A TAKE" : "REGROOVE \xC2\xB7 HOLD A PAD: A FILL")
+             : stemsPage()  ? "STEMS \xC2\xB7 SHIFT + PAD SPLITS ITS TAKE"
              : slicePages() ? "SLICE \xC2\xB7 THE LAST PAD PRESSED"
              : fxPage()     ? "FX \xC2\xB7 THE LAST PAD PRESSED"
              : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
@@ -1415,6 +1558,8 @@ void Home::readTakes(double nowMs)
         readSliceWave(budget);
     fillGroove();
     keepAudio(s);
+    readSplits();
+    fillStems();
 }
 
 // A whole take is copied to an asset of its exact size, one take a turn, and the engine reads it from there: its
@@ -1436,7 +1581,15 @@ void Home::keepAudio(const engine::TakesSnapshot& s)
             pad = {};
             continue;
         }
-        if (copied || (in.id == pad.id && pad.asset.valid()) || in.buffer == nullptr || in.frames == 0)
+        const bool kept = in.id == pad.id && pad.asset.valid();
+        if (kept && audio_.stems(pad.asset) != in.stems)
+        {
+            // Split since the engine got it
+            if (sendAudio(static_cast<int>(i), in.id, pad.asset))
+                applyAt_[i] = engine_.sent();
+            continue;
+        }
+        if (copied || kept || in.buffer == nullptr || in.frames == 0)
             continue;
         const auto start = base::os::monotonicNs();
         const auto asset = audio_.add(in.buffer, in.frames);
@@ -1457,12 +1610,7 @@ void Home::keepAudio(const engine::TakesSnapshot& s)
         APP_LOG_INFO("takes", "TAKE %d copied in %.1f ms, %.1f MiB of assets", static_cast<int>(i) + 1,
                      static_cast<double>(base::os::monotonicNs() - start) / 1e6,
                      static_cast<double>(audio_.assetBytes()) / (1024.0 * 1024.0));
-        engine::TakeCommand c;
-        c.kind = engine::TakeCommand::Kind::Rebind;
-        c.slot = static_cast<int>(i);
-        c.take = in.id;
-        c.buffer = audio_.frames(asset);
-        const bool sent = engine_.send(c);
+        const bool sent = sendAudio(static_cast<int>(i), in.id, asset);
         if (sent && pad.asset.valid())
             audio_.release(pad.asset, engine_.sent());
         if (sent)
@@ -1471,6 +1619,18 @@ void Home::keepAudio(const engine::TakesSnapshot& s)
             audio_.release(asset, engine_.sent());
     }
     audio_.collect(s);
+}
+
+// Take `id` of `slot` is read from `asset` from now on
+bool Home::sendAudio(int slot, std::uint32_t id, AudioPool::Handle asset)
+{
+    engine::TakeCommand c;
+    c.kind = engine::TakeCommand::Kind::Rebind;
+    c.slot = slot;
+    c.take = id;
+    c.buffer = audio_.frames(asset);
+    c.stems = audio_.stems(asset);
+    return engine_.send(c);
 }
 
 Session Home::session(const engine::TakesSnapshot& s) const
@@ -1590,7 +1750,8 @@ void Home::apply(const Session& from, const Session& to, bool stopped)
                           want.cutFramesPerBeat,
                           want.controls,
                           countBeats,
-                          stopped};
+                          stopped,
+                          audio_.stems(want.asset)};
             if (c.restored.buffer == nullptr)
                 continue;
         }
@@ -1735,7 +1896,8 @@ void Home::arm(int index)
                               want.cutFramesPerBeat,
                               want.controls,
                               countBeats,
-                              true};
+                              true,
+                              audio_.stems(want.asset)};
             what = Took::Take;
         }
         if (! engine_.send(c))
@@ -1984,6 +2146,20 @@ void Home::lamps(surface::LampFrame& f) const
                                         gui::home::kGrooveLamp[static_cast<std::size_t>(pick - 1)]};
             continue;
         }
+        if (stemsPage())
+        {
+            using State = gui::home::StemColumn::State;
+            const auto& column = view_.stems[static_cast<std::size_t>(pad % gui::home::kStemColumns)];
+            const auto row = static_cast<std::size_t>(gui::home::stemRow(pad));
+            const auto rgb = gui::home::kStemLook[row].rgb;
+            auto& lamp = f[hal::pad(pad + 1)];
+            if (column.state == State::Split)
+                lamp = column.on[row] ? surface::LampState{M::On, rgb}
+                                      : surface::LampState{M::Level, rgb, 0, gui::home::kStemOffLamp};
+            else if (column.state != State::NoTake)
+                lamp = {column.state == State::Whole ? M::Dim : M::BlinkSlow, lc::white};
+            continue;
+        }
         const int slot = page_.slotOf(pad);
         if (slot < 0)
             continue;
@@ -2049,6 +2225,7 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::FxOn] = {mainFxOn_ ? M::BlinkSlow : M::Off, lc::white};
     f[hal::Control::PadModeSlice] = {over_ == PageKind::Slice ? M::On : M::Off, lc::white};
     f[hal::Control::PadModeHotSlice] = {groovePage() ? M::On : M::Off, lc::white};
+    f[hal::Control::PadModeScale] = {stemsPage() ? M::On : M::Off, lc::white};
     // The strip: the PHONES blend, only where the strip sets it, on the PHONES page and while SHIFT is held
     if (phonesPage() || shift_)
     {

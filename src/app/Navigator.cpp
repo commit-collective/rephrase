@@ -69,6 +69,11 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
         toggle(PageKind::Groove);
         return true;
     }
+    if (e.control == C::PadModeScale && press)
+    {
+        toggle(PageKind::Stems);
+        return true;
+    }
     if (e.control == C::FxSelect && press && ! shift_)
     {
         toggle(PageKind::Fx);
@@ -108,8 +113,8 @@ void Navigator::show(const Page& p)
     else
         scene_.close();
     Page under = p;
-    if (p.kind == PageKind::Settings || p.kind == PageKind::Project || p.kind == PageKind::Scene)
-        under.kind = home_.page().kind; // PHONES, SLICE, HOT SLICE or FX stays as it was under the page
+    if (overHome(p.kind))
+        under.kind = home_.page().kind; // Home's page stays as it was under this one
     home_.show(under);
 }
 } // namespace app

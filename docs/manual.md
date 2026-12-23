@@ -7,7 +7,7 @@ This manual covers the current DJS-1000 preview. **Takes live in memory. Quittin
 all 16 pads** unless you save them as a session first. Settings, screen layouts and sessions stay on the USB stick.
 
 [Setup](#setup) · [First take](#your-first-take) · [Sampling](#sampling) · [Headphones](#headphones) ·
-[Performing](#performing) · [Sessions](#sessions) · [Screen](#screen) · [Things to try](#three-things-to-try) ·
+[Performing](#performing) · [Stems](#stems) · [Sessions](#sessions) · [Screen](#screen) · [Things to try](#three-things-to-try) ·
 [Settings](#settings) · [MIDI](#midi) · [Troubleshooting](#troubleshooting)
 
 ## Setup
@@ -321,6 +321,44 @@ The selected take must be playing. With none selected the pads stay dim until yo
 variation belongs to its take and keeps playing after you close the page. Snapshots and sessions keep it, and NUDGE −
 undoes a change to it. You can also tap the variations on the screen.
 
+## Stems
+
+Stems are the parts of a take: **DRUMS**, **BASS**, **VOCALS** and **OTHER**. Once a take is split, you can drop each
+part or bring it back while the take plays.
+
+### Connect a computer
+
+A computer on the same network splits the takes. Install [djs1000-stems](https://github.com/commit-collective/djs1000-stems)
+on it and start it as its README says, with a token of your choice. Then add two lines to `rephrase.conf` on the USB
+stick, with the computer's address and the same token, and start Rephrase again:
+
+```
+stems_host=192.168.1.20
+stems_token=YOURWORD
+```
+
+Add the port, as in `192.168.1.20:4790`, only if you changed it on the computer. You need the computer only to split.
+Split takes play without it.
+
+### The stem page
+
+Press **SCALE** to open the page. Each column is a take and each row a stem, on the pads as on the screen. The columns
+are the row of four pads that holds the selected take, for example pads 5 to 8. To see another row, tap a take in the
+small pads at the right. SCALE or BACK closes the page.
+
+- **SHIFT + a pad** splits the take of its column. The take keeps playing, and the top of its column shows how far the
+  split is. You can ask for several takes. They are split one after the other.
+- **A pad** of a split take turns that stem off, or on again, at once. A stem that is on is lit in its row's colour,
+  and one that is off is dim. The pads of a take that isn't split are dim white, and blink while it is being split.
+- You can also tap the stems on the screen. Pads don't launch takes while the page is open.
+
+A take can be split once it is recorded, up to 64 seconds of it. With all four stems on you hear the recording itself.
+The knobs, the variations and the effects work on the stems that are on. Snapshots and sessions keep the stems, and
+NUDGE − brings back the ones you turned off.
+
+The stems of a take need four times its memory. If there isn't enough, Rephrase forgets the oldest undo steps first.
+A session with split takes is up to five times as large on the stick.
+
 ## Effects
 
 A take can have up to three effects in a row, and MAIN has one more for everything Rephrase plays there. Times follow
@@ -407,7 +445,7 @@ Press **BAR 1**, **2** or **3**, or tap **A**, **B** or **C** in Rephrase's own 
 remembers its own view. Sampling starts on A and performing on C.
 
 **BACK** returns to the page you were on before: the previous view, or the view under PROJECT, SCENE, the settings,
-the PHONES page, the SLICE and HOT SLICE pages or the FX page. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
+the PHONES page, the SLICE and HOT SLICE pages, the stem page or the FX page. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
 paused or about to start, the bar and the beat, the master's tempo or the own clock's, the deck the input follows and
@@ -558,6 +596,9 @@ control change, note and program change syntax and the available outputs.
 | A take loops privately but OUT stays dark | Launch the pad in performing mode and check that PLAY hasn't paused MAIN. |
 | The wrong track was recorded | Check the mixer send and INPUT together. LINK carries no audio. |
 | No blue waveform | Check whether the player's media has a readable rekordbox export with analysis. |
+| STEMS NEED A COMPUTER | Set `stems_host` as in [Connect a computer](#connect-a-computer) and start Rephrase again. |
+| NO STEMS COMPUTER AT... | Check that the computer is on, that its service runs, and that its firewall lets the unit in. |
+| THE STEMS COMPUTER SAYS WRONG TOKEN | Use the same token in `stems_token` and on the computer. |
 | A loop drifts against the mix | Check that SYNC is lit, and that the input deck and tempo master are synced. POSITION adjusts a fixed offset. |
 
 When you're finished, **SHIFT + BACK** returns to the boot menu. **POWER** requests standby.

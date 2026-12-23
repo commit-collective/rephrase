@@ -1,0 +1,93 @@
+// Takes split into their stems by stemd, the stems' service on a computer of the same network
+// (github.com/commit-collective/djs1000-stems). The unit sends the take as a WAV file and gets a WAV file back for
+// each stem, over TCP on a thread of its own (Role::Stems), as a split takes seconds to minutes. One take is split at
+// a time, the others wait their turn. The UI thread hands them over and reads how far it is and what became of them.
+//
+// The exchange, its numbers big-endian. The unit sends "DJST", a version (1), the number of stems, the token and the
+// take's name (each 2 bytes of length, then UTF-8), then the file (4 bytes of length). The answers are records of a
+// letter and what follows it: P and a text (how far it is, every few seconds), S with a name and a file (a stem), E
+// and a text (refused), D (done).
+#pragma once
+
+#include "app/AudioPool.h"
+#include "base/os/Thread.h"
+#include "base/os/Udp.h"
+#include "base/threads/ThreadMap.h"
+
+#include <atomic>
+#include <condition_variable>
+#include <cstdint>
+#include <deque>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace app
+{
+// Where the service is, from the settings stems_host ("192.168.1.20" or "192.168.1.20:4790") and stems_token
+struct StemService
+{
+    static constexpr std::uint16_t kPort = 4790;
+    base::os::Ipv4 address;
+    std::uint16_t port = kPort;
+    std::string token;
+    static std::optional<StemService> parse(std::string_view host, std::string token);
+};
+
+// How far a split is, from a text of the service such as "separating, 42%, 12 s": the number just before the "%", or
+// -1 when it has none
+int splitPercent(std::string_view text) noexcept;
+
+class StemSplitter
+{
+public:
+    static constexpr int kMaxSeconds = 64; // the longest take the service splits
+
+    struct Job
+    {
+        AudioPool::Handle asset;
+        // The asset's audio, stereo. Whoever hands it over holds the asset until the result is read.
+        const float* frames = nullptr;
+        std::uint32_t length = 0, rate = 0;
+        std::string name;
+    };
+    struct Result
+    {
+        AudioPool::Handle asset;
+        std::unique_ptr<float[]> stems; // engine::kStemChannels a frame, nullptr when it failed
+        std::string error;              // why, to show
+    };
+    struct Progress
+    {
+        AudioPool::Handle asset; // none when nothing is being split
+        int percent = -1;        // -1: not said yet
+    };
+
+    StemSplitter(const base::threads::ThreadMap& map, std::optional<StemService> service);
+    // Gives up on what is being split
+    ~StemSplitter();
+    StemSplitter(const StemSplitter&) = delete;
+    StemSplitter& operator=(const StemSplitter&) = delete;
+
+    bool available() const noexcept { return service_.has_value() && threaded_; }
+    void split(Job job);
+    Progress progress();
+    bool popResult(Result& out);
+
+private:
+    void run();
+    Result perform(const Job& job);
+
+    const std::optional<StemService> service_;
+    std::mutex mutex_;
+    std::condition_variable wake_;
+    std::deque<Job> jobs_;
+    std::deque<Result> results_;
+    Progress progress_;
+    std::atomic<bool> stop_{false};
+    base::os::Thread thread_;
+    bool threaded_ = false;
+};
+} // namespace app

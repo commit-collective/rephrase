@@ -26,6 +26,10 @@ ${CXX:-c++} $flags tests/midi_map_test.cpp src/midi/MidiMap.cpp -o "$out/midi_ma
 ${CXX:-c++} $flags tests/file_writer_test.cpp src/app/FileWriter.cpp src/app/SettingsList.cpp src/app/TakeName.cpp \
     src/base/threads/Spawn.cpp src/base/threads/ThreadMap.cpp src/base/os/linux/Thread.cpp \
     src/base/os/posix/Memory.cpp src/base/os/linux/File.cpp -o "$out/file_writer_test"
+${CXX:-c++} $flags tests/stem_splitter_test.cpp src/app/StemSplitter.cpp src/app/SessionFile.cpp src/engine/Effects.cpp \
+    src/app/SettingsList.cpp src/app/TakeName.cpp src/base/threads/Spawn.cpp src/base/threads/ThreadMap.cpp \
+    src/base/os/linux/Thread.cpp src/base/os/linux/Tcp.cpp src/base/os/linux/Udp.cpp src/base/os/posix/Memory.cpp \
+    -o "$out/stem_splitter_test"
 ${CXX:-c++} $flags tests/home_commands_test.cpp -o "$out/home_commands_test"
 ${CXX:-c++} $flags tests/delete_holds_test.cpp -o "$out/delete_holds_test"
 ${CXX:-c++} $flags tests/history_test.cpp -o "$out/history_test"
@@ -73,6 +77,7 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/pages_test"
 "$out/session_file_test"
 "$out/sessions_test"
+"$out/stem_splitter_test"
 "$out/monitor_test"
 "$out/input_pick_test"
 "$out/own_clock_test"

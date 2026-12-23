@@ -21,6 +21,7 @@ add_executable(${APP_NAME}
     ScenePage.cpp
     SessionFile.cpp
     Sessions.cpp
+    StemSplitter.cpp
     Settings.cpp
     SettingsList.cpp
     SettingsPage.cpp

@@ -160,6 +160,7 @@ ThreadMap unitThreadMap()
     m[Role::Strip] = fifo(65, c2);
     m[Role::Link] = normal(0, c3); // core 3: the app's own work
     m[Role::Files] = normal(5, c3);
+    m[Role::Stems] = normal(10, c3); // minutes of work nobody waits a frame for
     return m;
 }
 } // namespace base::threads

@@ -64,7 +64,7 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
         toggle(PageKind::Slice);
         return true;
     }
-    if (e.control == C::PadModeHotSlice && press)
+    if (e.control == C::PadModeHotSlice && press && ! shift_)
     {
         toggle(PageKind::Groove);
         return true;

@@ -33,11 +33,16 @@ struct HomeCommand
         Play,
         Stop,
         PhonesMix,  // the strip on the PHONES page or with SHIFT: value 0 (MAIN) to 127 (the cue)
+        Build,      // the strip otherwise: value 0 to 127, how far the build goes
+        StripUp,    // the finger off the strip
+        StripHold,  // STRIP HOLD
         PhonesPage, // PAD MODE MUTE
         Pad,        // value: the pad, 0 to 15
         PadUp,      // value: the pad, 0 to 15
         Knob,       // knob 1 to 6 turned by value clicks
         Rec,        // REC
+        RecRetro,   // SHIFT + REC
+        Vary,       // SHIFT + HOT SLICE
         Step,       // a step key: value, the snapshot, 0 to 15
         StepHold,   // SHIFT + a step key: value, the snapshot
         StepUp,     // a step key let go: value, the snapshot
@@ -55,11 +60,19 @@ struct HomeCommand
     int knob = 0;
 };
 
+// What a touch of the strip is for, from its start until the finger lifts
+enum class StripUse : std::uint8_t
+{
+    None, // no finger on it
+    Phones,
+    Build,
+};
 // What decides an event's meaning beyond the event itself
 struct HomeCommandState
 {
     bool shift = false;
     bool phonesPage = false;
+    StripUse strip = StripUse::None;
 };
 
 inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandState& s) noexcept
@@ -108,8 +121,17 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandStat
         return {H::Play};
     if (e.control == C::Stop && press)
         return {H::Stop};
-    if (e.control == C::Strip && (e.kind == K::Touch || e.kind == K::Value) && (s.phonesPage || s.shift))
-        return {H::PhonesMix, std::clamp(static_cast<int>(e.value), 0, 127)};
+    if (e.control == C::Strip && (e.kind == K::Touch || e.kind == K::Value))
+    {
+        const bool phones = s.strip == StripUse::None ? s.phonesPage || s.shift : s.strip == StripUse::Phones;
+        return {phones ? H::PhonesMix : H::Build, std::clamp(static_cast<int>(e.value), 0, 127)};
+    }
+    if (e.control == C::Strip && e.kind == K::Release)
+        return {H::StripUp};
+    if (e.control == C::StripHold && press)
+        return {H::StripHold};
+    if (e.control == C::PadModeHotSlice && press && s.shift)
+        return {H::Vary};
     if (e.control == C::PadModeMute && press)
         return {H::PhonesPage};
     if (hal::isPad(e.control) && press)
@@ -117,7 +139,7 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandStat
     if (hal::isPad(e.control) && e.kind == K::Release)
         return {H::PadUp, hal::indexOf(e.control) - 1};
     if (e.control == C::Rec && press)
-        return {H::Rec};
+        return {s.shift ? H::RecRetro : H::Rec};
     if (hal::isStep(e.control) && press)
         return {s.shift ? H::StepHold : H::Step, hal::indexOf(e.control) - 1};
     if (hal::isStep(e.control) && e.kind == K::Release)
@@ -163,7 +185,8 @@ inline PadAct padAct(const engine::TakeInfo& take, bool sampling, bool shift, bo
     return take.state == S::Playing ? PadAct::Main : PadAct::Cancel;
 }
 
-// REC: the take it armed is cancelled while it is armed or recording. Else the first empty pad of the page is armed.
+// REC: the take it armed is cancelled while it is armed or recording, over another one too. Else the first empty pad of
+// the page is armed.
 struct RecAct
 {
     bool cancel = false;
@@ -175,8 +198,10 @@ inline RecAct recAct(std::span<const engine::TakeInfo> takes, int armed, const P
     using S = engine::TakeState;
     const auto at = [&](int slot) { return takes[static_cast<std::size_t>(slot)].state; };
     const int count = static_cast<int>(takes.size());
-    if (armed >= 0 && armed < count && (at(armed) == S::Armed || at(armed) == S::Recording))
-        return {true, armed};
+    if (armed >= 0 && armed < count)
+        if (const S next = takes[static_cast<std::size_t>(armed)].next;
+            at(armed) == S::Armed || at(armed) == S::Recording || next == S::Armed || next == S::Recording)
+            return {true, armed};
     for (int pad = 0; pad < kPadsPerPage; ++pad)
         if (const int slot = page.slotOf(pad); slot >= 0 && slot < count && at(slot) == S::Empty)
             return {false, slot};

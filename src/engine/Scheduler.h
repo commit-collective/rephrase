@@ -76,6 +76,11 @@ public:
     {
         return std::llround(due(switch_[index(slot)], base));
     }
+    // The end of a build (engine/Tension.h), on the launch boundary the pads that go with it fall on
+    void requestDrop(double from) noexcept { drop_ = {true, from, clock_.packetNs, 0}; }
+    void cancelDrop() noexcept { drop_.pending = false; }
+    bool dropping() const noexcept { return drop_.pending; }
+    std::int64_t dropAt(std::uint64_t base) noexcept { return std::llround(due(drop_, base)); }
     // A launch on the bar the switch falls on, asked as the switch was
     void launchOnSwitch(int slot) noexcept { launch_[index(slot)] = switch_[index(slot)]; }
     // The bar a launch falls on, to the fraction of a frame: launchAt rounded it to the frame it starts at
@@ -103,5 +108,6 @@ private:
     double rate_ = 44100.0;
     int launchBeats_ = 4; // the bar
     std::array<Request, kTakes> launch_{}, stop_{}, switch_{};
+    Request drop_{};
 };
 } // namespace engine

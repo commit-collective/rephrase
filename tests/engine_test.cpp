@@ -204,6 +204,56 @@ void send(Rig& rig, engine::TakeCommand::Kind kind, int slot, std::vector<float>
     CHECK(rig.engine.send(c));
 }
 
+// A build, then its drop: two pads swap on MAIN and the build ends, all on the bar's own frame
+void buildAndDrop()
+{
+    Rig rig;
+    using Kind = engine::TakeCommand::Kind;
+    const auto capacity = static_cast<std::uint32_t>(8 * kFpb);
+    std::array<std::vector<float>, 2> buffers{std::vector<float>(2 * std::size_t{capacity}),
+                                              std::vector<float>(2 * std::size_t{capacity})};
+    rig.runUntil(kFpb / 2);
+    send(rig, Kind::Arm, 0, &buffers[0], capacity);
+    send(rig, Kind::Arm, 1, &buffers[1], capacity);
+    rig.runUntil(9 * kFpb);
+    rig.inputEnd = static_cast<std::int64_t>(rig.at);
+    send(rig, Kind::Main, 0);
+    rig.runUntil(17 * kFpb);
+    engine::TakeCommand c;
+    c.kind = Kind::Build;
+    c.build = 1;
+    CHECK(rig.engine.send(c));
+    rig.runUntil(18 * kFpb);
+    c = {};
+    c.kind = Kind::Drop;
+    c.pads = 3;
+    CHECK(rig.engine.send(c));
+    rig.runUntil(19.5 * kFpb);
+    CHECK(rig.engine.takes().dropping);
+    CHECK(rig.engine.takes().takes[0].stopWait && rig.engine.takes().takes[1].startWait);
+    rig.runUntil(24 * kFpb);
+    CHECK(! rig.engine.takes().dropping);
+    CHECK(! rig.engine.takes().takes[0].onMain && rig.engine.takes().takes[1].onMain);
+    const float plain = loudest(rig.mainL, 13 * kFpb, 16 * kFpb);
+    CHECK(loudest(rig.mainL, 18 * kFpb, 19.9 * kFpb) < plain * 0.7f); // a low tone, held back by the build
+    CHECK(loudest(rig.mainL, 20 * kFpb + 200, 21 * kFpb) > plain * 0.9f);
+    // Built again before the drop lands: it is off, and the build goes on
+    c = {};
+    c.kind = Kind::Drop;
+    CHECK(rig.engine.send(c));
+    rig.runUntil(24.5 * kFpb);
+    c.kind = Kind::Build;
+    c.build = 1;
+    CHECK(rig.engine.send(c));
+    rig.runUntil(30 * kFpb);
+    CHECK(! rig.engine.takes().dropping);
+    CHECK(loudest(rig.mainL, 29 * kFpb, 30 * kFpb) < plain * 0.7f);
+    c.build = -1; // STOP: at once
+    CHECK(rig.engine.send(c));
+    rig.runUntil(31 * kFpb);
+    CHECK(loudest(rig.mainL, 30.1 * kFpb, 31 * kFpb) > plain * 0.9f);
+}
+
 // Every pad at once with the DJS's latency: 12 takes recorded together, 4 retro copies, 8 replacements fading over
 // the takes they replace, and PITCH and FILTER on all, on MAIN and in PHONES
 void everyTakeAtOnce()
@@ -551,6 +601,7 @@ int main()
     monitorInPhones();
     editsApplied();
     takeOnMain();
+    buildAndDrop();
     everyTakeAtOnce();
     cancelledAgain();
     clicksLandOnTheBeat();

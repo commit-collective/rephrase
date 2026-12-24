@@ -2,6 +2,27 @@
 
 Newest first. A release is a tagged commit.
 
+## Not yet released
+
+Build tension on the touch strip and drop new takes on the beat. Split takes into stems and mix them, turn takes into
+variations, and record an arrangement as you play.
+
+### Takes
+
+- REC on a full set records over a take you can spare. NUDGE − brings the old one back.
+- SHIFT + REC takes the phrase that just ended, without looking for a pad.
+- SHIFT + HOT SLICE gives another variation to the take MAIN has played the longest.
+
+### Build and drop
+
+- Slide up the touch strip to build tension, and let go to drop on the launch quantize.
+- Pads and snapshots you press while building come in or leave together at the drop.
+- STRIP HOLD keeps the build going without a finger.
+
+### Screen
+
+- Pads show how many bars MAIN has played a take the same way, in amber from 32 bars.
+
 ## v0.11.0
 
 Record your launches, snapshots and knob turns as you play, and play the arrangement back.

@@ -352,6 +352,8 @@ PadColours padColours(PadLook look, const UiContext& ctx, float fillAlpha)
         return playing;
     case PadLook::Stopping:
         return fast ? stopped : playing;
+    case PadLook::Stacked:
+        return slow ? playing : stopped;
     }
     return stopped;
 }
@@ -420,6 +422,11 @@ void cell(DrawList& dl, const TakeCell& c, int pad, const Box& b, const UiContex
     const float nameY = r.y + r.h - 16;
     if (c.tempoOff)
         dl.text(r.x + pad2, nameY, Align::Left, TextStyleId::Caption, p.warn, "TEMPO");
+    else if (c.onMain && c.stale) // MAIN has heard it for long
+    {
+        std::snprintf(text, sizeof text, "%d BARS", c.heardBars);
+        dl.text(r.x + pad2, nameY, Align::Left, TextStyleId::Caption, p.warn, text);
+    }
     else if (! c.name.empty())
         dl.text(r.x + pad2, nameY, Align::Left, TextStyleId::Caption, k.text,
                 fittedName(ctx.measure, TextStyleId::Caption, c.name, r.w - 2 * pad2));
@@ -982,14 +989,25 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         case PadLook::Stopping:
             state = "STOPS";
             break;
+        case PadLook::Stacked:
+            stateColour = p.warn;
+            state = c.onMain ? "DROPS OUT" : "DROPS IN";
+            break;
         default:
             break;
         }
         // What it waits for or does now, between the number and the length. A state for the moment comes first,
-        // TEMPO when it has cleared.
-        const std::string_view shown = ! state.empty() ? state : c.tempoOff ? std::string_view("TEMPO") : "";
+        // TEMPO when it has cleared, else how long MAIN has heard it.
+        std::uint32_t restColour = p.warn;
+        std::string_view shown = ! state.empty() ? state : c.tempoOff ? std::string_view("TEMPO") : "";
+        if (shown.empty() && c.onMain && c.heardBars > 0)
+        {
+            std::snprintf(text, sizeof text, "%d BAR%s", c.heardBars, c.heardBars == 1 ? "" : "S");
+            shown = text;
+            restColour = c.stale ? p.warn : p.muted;
+        }
         if (! shown.empty() && stateRight > stateLeft)
-            dl.text(stateRight, top, Align::Right, TextStyleId::Label, ! state.empty() ? stateColour : p.warn,
+            dl.text(stateRight, top, Align::Right, TextStyleId::Label, ! state.empty() ? stateColour : restColour,
                     fitted(ctx.measure, TextStyleId::Label, std::string(shown), stateRight - stateLeft));
         // The name across the pad, in one size on every pad
         padName(dl, ctx, c.name, cell.x + kPad, row, cell.w - 2 * kPad, i == view.takes.selected, p.text, false);
@@ -1047,22 +1065,31 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
             insideStroke(dl, box, fill, static_cast<float>(tk::borderFocus));
         dl.text(kLeft + pad, kValueY, Align::Left, TextStyleId::Heading, colour, word);
     };
-    switch (view.transport.state)
+    const bool flash = ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs);
+    if (view.build.dropping)
+        boxed("DROP", flash ? p.bg : p.text, flash ? p.text : p.lineStrong, flash);
+    else if (view.build.active)
     {
-    case State::Playing:
-        dl.text(kLeft + pad, kValueY, Align::Left, TextStyleId::Heading, p.on, "PLAYING");
-        break;
-    case State::Stopped:
-        boxed("STOPPED", p.text, p.lineStrong, false);
-        break;
-    case State::Paused:
-        boxed("PAUSED", p.bg, p.warn, true);
-        break;
-    case State::Starting:
-        std::snprintf(text, sizeof text, "IN %.1f", static_cast<double>(std::max(view.transport.startBeats, 0.0f)));
-        boxed(text, p.text, ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs) ? p.text : p.lineStrong, false);
-        break;
+        std::snprintf(text, sizeof text, "BUILD %d", static_cast<int>(std::lround(view.build.amount * 100)));
+        boxed(text, p.bg, p.warn, true);
     }
+    else
+        switch (view.transport.state)
+        {
+        case State::Playing:
+            dl.text(kLeft + pad, kValueY, Align::Left, TextStyleId::Heading, p.on, "PLAYING");
+            break;
+        case State::Stopped:
+            boxed("STOPPED", p.text, p.lineStrong, false);
+            break;
+        case State::Paused:
+            boxed("PAUSED", p.bg, p.warn, true);
+            break;
+        case State::Starting:
+            std::snprintf(text, sizeof text, "IN %.1f", static_cast<double>(std::max(view.transport.startBeats, 0.0f)));
+            boxed(text, p.text, flash ? p.text : p.lineStrong, false);
+            break;
+        }
 
     const auto& t = view.timeline;
     constexpr float kBarX = 150, kMasterX = 270, kInputX = 405, kPhonesX = 500;

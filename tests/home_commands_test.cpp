@@ -70,9 +70,20 @@ void panel()
     CHECK(app::homeCommand(ev(Control::TempoReset, K::Press), s).kind == H::TempoReset);
     CHECK(app::homeCommand(ev(Control::Sync, K::Press), s).kind == H::Sync);
     CHECK(app::homeCommand(ev(Control::Sync, K::Release), s).kind == H::None);
-    // The strip is the PHONES blend on the PHONES page or with SHIFT only
-    CHECK(app::homeCommand(ev(Control::Strip, K::Value, 90), s).kind == H::None);
+    // The strip is the build, and the PHONES blend on the PHONES page or with SHIFT, for as long as the finger stays
+    const auto build = app::homeCommand(ev(Control::Strip, K::Value, 90), s);
+    CHECK(build.kind == H::Build && build.value == 90);
+    CHECK(app::homeCommand(ev(Control::Strip, K::Release), s).kind == H::StripUp);
+    CHECK(app::homeCommand(ev(Control::StripHold, K::Press), s).kind == H::StripHold);
+    CHECK(app::homeCommand(ev(Control::PadModeHotSlice, K::Press), s).kind == H::None);
+    s.strip = app::StripUse::Phones; // SHIFT went up first
+    CHECK(app::homeCommand(ev(Control::Strip, K::Value, 90), s).kind == H::PhonesMix);
     s.shift = true;
+    s.strip = app::StripUse::Build;
+    CHECK(app::homeCommand(ev(Control::Strip, K::Value, 90), s).kind == H::Build);
+    s.strip = app::StripUse::None;
+    CHECK(app::homeCommand(ev(Control::PadModeHotSlice, K::Press), s).kind == H::Vary);
+    CHECK(app::homeCommand(ev(Control::Rec, K::Press), s).kind == H::RecRetro);
     CHECK(app::homeCommand(ev(Control::Back, K::Press), s).kind == H::Quit);
     CHECK(app::homeCommand(ev(Control::FxSelect, K::Press), s).kind == H::FxPick);
     const auto hold = app::homeCommand(ev(hal::step(16), K::Press), s); // SHIFT: stores over it or deletes it
@@ -83,7 +94,7 @@ void panel()
     CHECK(app::homeCommand(ev(Control::Selector, K::Turn, 1), s).kind == H::Zoom);
     const auto mix = app::homeCommand(ev(Control::Strip, K::Value, 200), s);
     CHECK(mix.kind == H::PhonesMix && mix.value == 127);
-    CHECK(app::homeCommand(ev(Control::Strip, K::Release), s).kind == H::None);
+    CHECK(app::homeCommand(ev(Control::Strip, K::Release), s).kind == H::StripUp);
 }
 
 // A pad press against the take the snapshot shows on it

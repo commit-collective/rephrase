@@ -1,0 +1,200 @@
+// Home's part of keeping a set moving: the build and its drop, catching a phrase with every pad full, and the takes
+// MAIN has heard for long. What decides is in app/BuildStrip.h, app/Wear.h and app/Vary.h.
+#include "app/Home.h"
+#include "app/TakeNotice.h"
+#include "app/Vary.h"
+
+#include "base/Log.h"
+#include "engine/Engine.h"
+#include "gui/screens/home/GrooveView.h"
+#include "gui/screens/home/HomeLayout.h"
+
+#include <algorithm>
+#include <cstdio>
+
+namespace app
+{
+namespace
+{
+constexpr double kGiveWayMs = 1000; // a pad that is not empty by then keeps its take
+} // namespace
+
+void Home::buildStrip(int value)
+{
+    const bool was = build_.active();
+    build_.touch(value);
+    if (! build_.active()) // the finger stayed on after the drop
+        return;
+    if (! was)
+        APP_LOG_INFO("takes", "BUILD starts");
+    sendBuild();
+}
+
+void Home::sendBuild()
+{
+    engine::TakeCommand c;
+    c.kind = engine::TakeCommand::Kind::Build;
+    c.build = build_.active() ? build_.amount() : -1.0f;
+    buildSent_ = engine_.send(c); // frame() sends it again when the queue is full
+}
+
+void Home::endBuild()
+{
+    build_.end();
+    sendBuild();
+}
+
+// The pads and the build's end are one command, so they land on the same frame
+void Home::drop()
+{
+    const DropStack stack = build_.end();
+    if (stack.snapshot >= 0 && arm(stack.snapshot, true))
+    {
+        APP_LOG_INFO("takes", "DROP with snapshot %d", stack.snapshot + 1);
+        return;
+    }
+    engine::TakeCommand c;
+    c.kind = engine::TakeCommand::Kind::Drop;
+    for (std::size_t i = 0; i < snap_.takes.size(); ++i)
+    {
+        const std::uint32_t bit = 1u << i;
+        const auto& t = snap_.takes[i];
+        // One that went where it was going meanwhile, or whose take is gone, stays as it is
+        if ((stack.pads & bit) != 0 && t.state == engine::TakeState::Playing && ! t.clearing && ! t.switching &&
+            t.onMain != ((stack.main & bit) != 0))
+            c.pads |= bit;
+    }
+    if (! engine_.send(c))
+    {
+        notify("TOO MANY PRESSES AT ONCE");
+        buildSent_ = false;
+    }
+    APP_LOG_INFO("takes", "DROP with pads %04x", static_cast<unsigned>(c.pads));
+}
+
+void Home::fillBuild()
+{
+    auto& v = view_.build;
+    v.active = build_.active();
+    v.held = build_.latched();
+    v.amount = build_.amount();
+    v.dropping = snap_.dropping;
+    v.snapshot = build_.stack().snapshot;
+    for (std::size_t i = 0; i < view_.takes.cells.size(); ++i)
+        view_.takes.cells[i].stacked = (build_.stack().pads & (1u << i)) != 0;
+}
+
+int Home::reusable() const
+{
+    std::uint32_t stored = 0, kept = build_.stack().pads;
+    for (std::size_t i = 0; i < snap_.takes.size(); ++i)
+    {
+        const std::uint32_t bit = 1u << i;
+        for (const auto& s : steps_.snapshots())
+            if (s != nullptr && ! s->pads[i].empty() && s->pads[i].id == snap_.takes[i].id)
+                stored |= bit;
+        if (recordedFrom(static_cast<int>(i)) || applying(static_cast<int>(i), snap_))
+            kept |= bit;
+    }
+    return padToReuse(snap_.takes, page_, wear_, stored, kept);
+}
+
+void Home::recRetro()
+{
+    if (retroSlot_ >= 0)
+        return;
+    if (gui::home::internalInput(picked_))
+    {
+        notify("RETRO TAKES ARE FROM LINE IN");
+        return;
+    }
+    if (const RecAct a = recAct(snap_.takes, -1, page_); a.slot >= 0)
+    {
+        if (record(a.slot, true))
+            view_.takes.selected = a.slot;
+        return;
+    }
+    const int slot = reusable();
+    if (slot < 0)
+    {
+        notify("NO PAD CAN GIVE WAY");
+        return;
+    }
+    if (snap_.retroWhy >= 0) // it would be refused: no take is lost for that
+    {
+        engine::TakeEvent refused;
+        refused.kind = engine::TakeEvent::Kind::Refused;
+        refused.value = static_cast<float>(snap_.retroWhy);
+        notify(std::string("NO RETRO TAKE: ") + std::string(takeNotice(refused)));
+        return;
+    }
+    engine::TakeCommand c;
+    c.kind = engine::TakeCommand::Kind::Clear;
+    c.slot = slot;
+    if (! engine_.send(c))
+    {
+        notify("TOO MANY PRESSES AT ONCE");
+        return;
+    }
+    retroSlot_ = view_.takes.selected = slot;
+    retroMs_ = lastFrameMs_;
+    notify("RETRO OVER TAKE " + std::to_string(slot + 1));
+    APP_LOG_INFO("takes", "TAKE %d gives way to a retro take", slot + 1);
+}
+
+void Home::runRetro(double nowMs)
+{
+    if (retroSlot_ < 0)
+        return;
+    const bool empty = snap_.takes[static_cast<std::size_t>(retroSlot_)].state == engine::TakeState::Empty;
+    if (empty)
+        record(retroSlot_, true);
+    if (empty || nowMs - retroMs_ > kGiveWayMs)
+        retroSlot_ = -1;
+}
+
+void Home::wear(double nowMs)
+{
+    const double ms = lastFrameMs_ < 0 ? 0 : std::clamp(nowMs - lastFrameMs_, 0.0, 1000.0);
+    const bool plays = view_.transport.state == gui::home::TransportView::State::Playing;
+    const auto beats = static_cast<float>(plays && masterBeats_.valid ? ms / 60000.0 * masterBeats_.bpm : 0);
+    for (int i = 0; i < engine::kTakes; ++i)
+    {
+        const auto k = static_cast<std::size_t>(i);
+        const auto& t = snap_.takes[k];
+        if (applying(i, snap_)) // its controls are ahead of what plays
+            continue;
+        const bool there = t.state == engine::TakeState::Playing && ! t.clearing;
+        const Wear::Heard heard = there ? Wear::Heard{t.id, controls_[k].groove, controls_[k].stems} : Wear::Heard{};
+        wear_.update(i, heard, t.onMain && ! t.startWait, beats);
+        view_.takes.cells[k].heardBars = static_cast<int>(wear_.beats(i) / 4);
+        view_.takes.cells[k].stale = wear_.stale(i);
+    }
+}
+
+void Home::vary(double nowMs)
+{
+    std::uint32_t among = 0;
+    for (std::size_t i = 0; i < snap_.takes.size(); ++i)
+        if (const auto& t = snap_.takes[i]; t.state == engine::TakeState::Playing && ! t.clearing && ! t.switching &&
+                                            t.onMain && ! t.stopWait && view_.takes.cells[i].markerBeats > 0)
+            among |= 1u << i;
+    const int slot = wear_.most(among);
+    if (slot < 0)
+    {
+        notify("NO TAKE ON MAIN TO VARY");
+        return;
+    }
+    if (switchWaits(slot))
+        return;
+    varyRoll_ = varyRoll_ * 1664525u + 1013904223u + static_cast<std::uint32_t>(nowMs);
+    const engine::Groove was = shownControls(slot).groove, to = varied(was, varyRoll_ >> 8);
+    setGroove(slot, kVaryEdit, to);
+    view_.takes.selected = slot;
+    for (std::size_t row = 0; row < to.pick.size(); ++row)
+        if (to.pick[row] != 0 && to.pick[row] != was.pick[row])
+            notify("TAKE " + std::to_string(slot + 1) + ": " + gui::home::kGrooveLook[row].name + " " +
+                   std::to_string(to.pick[row]));
+    APP_LOG_INFO("takes", "TAKE %d varied", slot + 1);
+}
+} // namespace app

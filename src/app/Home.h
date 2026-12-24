@@ -8,7 +8,12 @@
 //                    plays on in the headphones straight from its end. Armed or recording: cancel it.
 //                    Cued: send it to MAIN at its next line, in its phase (at once while stopped). On air: take it
 //                    off, cued again from its top on the master's next bar. Again before then: undone
-//   REC              arm the first empty pad, in both modes. Again while it is armed or recording: cancel it
+//   REC              arm the first empty pad, in both modes, or with none the pad app/Wear.h picks. Again while it is
+//                    armed or recording: cancel it. SHIFT: a retro take there instead
+//   the strip        the build, dropped when the finger lifts (app/BuildStrip.h). A pad or a step key pressed
+//                    meanwhile goes with the drop. STRIP HOLD: build with no finger, again: the drop.
+//                    With SHIFT, or on the PHONES page, the strip is the PHONES blend
+//   SHIFT + HOT SLICE  another variation for the take MAIN heard longest (app/Vary.h)
 //   SHIFT + a pad    empty, in both modes: a retro take of the beats that just played. Holding a take, held for a
 //   second: delete
 //                    it. The DJS has no delete button of its own
@@ -47,6 +52,7 @@
 #include "app/Arranger.h"
 #include "app/AudioPool.h"
 #include "app/Browse.h"
+#include "app/BuildStrip.h"
 #include "app/DeleteHolds.h"
 #include "app/FxKnobs.h"
 #include "app/FxPictures.h"
@@ -65,6 +71,7 @@
 #include "app/TakeName.h"
 #include "app/TakeNotice.h"
 #include "app/Timeline.h"
+#include "app/Wear.h"
 #include "engine/Engine.h"
 #include "engine/Takes.h"
 #include "gui/screens/home/HomeView.h"
@@ -204,6 +211,9 @@ public:
         for (int pad = 0; pad < GroovePads::kPads; ++pad) // a fill ends, as if its pad was let go
             groovePadUp(pad, lastFrameMs_);
         ownClock_.nudge(0, lastFrameMs_);
+        stripUse_ = StripUse::None;
+        if (build_.lost())
+            buildSent_ = false;
     }
     // Panel events were lost: a release may be among them, so no hold goes on and SHIFT counts as up
     void inputLost()
@@ -235,10 +245,12 @@ private:
     };
     void took(int slot, const PadTake& want, Took what);
     void store(int index); // the pads as they are, in snapshot `index`
-    void arm(int index);   // the pads switch to snapshot `index` on the launch quantize
+    // The pads switch to snapshot `index` on the launch quantize, with `drop` as the build ends. False when refused
+    bool arm(int index, bool drop = false);
     // The pads of `which` go from one session to another on the launch quantize, all on the same beat, those of `main`
     // on MAIN from there. One bit a pad in both masks. `beats`: a quantize of its own, 0 for the launch quantize
-    void switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which, int beats = 0);
+    void switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which, int beats = 0,
+                    bool drop = false);
     // The arrangement (HomeArranger.cpp)
     double arrangerNow() const noexcept // in beats of the master, a bar at each multiple of 4
     {
@@ -287,9 +299,20 @@ private:
     void leadClock(double nowMs); // the beats the takes play on: the master's, or Rephrase's own
     void pad(int slot, double nowMs);
     void rec();
+    void recRetro();             // SHIFT + REC: what just played, on the first empty pad
+    void runRetro(double nowMs); // the same on a pad that gives way, once it is empty
+    int reusable() const;        // the pad that gives way to a new take when none is empty, -1 for none
+    bool again(int slot);        // a new take over a playing one, which plays on until it is whole
+    void buildStrip(int value);  // the build before a drop (app/BuildStrip.h)
+    void drop();                 // it ends on the launch quantize, with what was stacked
+    void endBuild();             // at once, and nothing drops
+    void sendBuild();
+    void fillBuild();
+    void wear(double nowMs);               // how long MAIN has heard each take
+    void vary(double nowMs);               // SHIFT + HOT SLICE: the one heard longest gets another Regroove
     void groovePad(int pad, double nowMs); // on HOT SLICE: a variation of the selected take
     void groovePadUp(int pad, double nowMs);
-    void setGroove(int slot, int pad, const engine::Groove& g);
+    void setGroove(int slot, int what, const engine::Groove& g); // `what`: the edit, for the undo step
     void fillGroove();
     void stemPad(int pad);    // on SCALE: a stem of a take on or off, with SHIFT the take is split
     void splitTake(int slot); // into its stems, by the computer of the settings
@@ -360,11 +383,18 @@ private:
     DeleteHolds<> holds_;
     GroovePads groovePads_;
     DeleteHolds<kSnapshots>
-        stepHolds_;                // SHIFT + a step key: a tap stores the pads over its snapshot, a hold deletes it
-    bool settingsSent_ = false;    // whether the engine has the last take settings
-    bool sourceSent_ = true;       // whether the engine has INPUT's source
-    std::uint32_t armSent_ = 0;    // Engine::sent() after the last new take: INPUT holds until the engine has it
-    int recSlot_ = -1;             // the take REC armed last
+        stepHolds_;             // SHIFT + a step key: a tap stores the pads over its snapshot, a hold deletes it
+    bool settingsSent_ = false; // whether the engine has the last take settings
+    bool sourceSent_ = true;    // whether the engine has INPUT's source
+    std::uint32_t armSent_ = 0; // Engine::sent() after the last new take: INPUT holds until the engine has it
+    int recSlot_ = -1;          // the take REC armed last
+    int retroSlot_ = -1;        // the pad SHIFT + REC waits to be empty
+    double retroMs_ = 0;        // since when
+    BuildStrip build_;
+    StripUse stripUse_ = StripUse::None;
+    bool buildSent_ = true; // whether the engine has the build as it is
+    Wear wear_;
+    std::uint32_t varyRoll_ = 0;
     int scene_ = -1;               // the snapshot armed or stored last
     std::uint32_t armedAt_ = 0;    // the engine's command count once the last switch of the pads was sent
     std::uint32_t switchMain_ = 0; // the pads that switch leaves on MAIN, one bit each
@@ -434,7 +464,10 @@ private:
     // The knobs' last change: a turn is one step once it rests, or once another setting or pad turns
     double editMs_ = -1;
     int editSlot_ = -1;
-    int editWhat_ = 0; // the knob last turned on it: a ParamId, or kFxEdit and on for the FX page's
+    // The knob last turned on it: a ParamId, or past them all the FX page's knobs, the groove's rows, the stems and
+    // VARY
+    int editWhat_ = 0;
+    static constexpr int kFxEdit = 1000, kGrooveEdit = 2000, kStemEdit = 3000, kVaryEdit = 4000;
     MainFx mainFx_;
     bool mainFxOn_ = false, mainFxSent_ = false;
     double mainFxMs_ = -1; // its last change not kept yet

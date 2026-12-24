@@ -28,10 +28,7 @@ float toDb(float linear) noexcept
 constexpr std::uint32_t kCue = 0x00C8E0;                  // the pads' cyan: in the headphones
 constexpr std::uint32_t kOverviewFramesPerTurn = 1 << 16; // about 1.5 s of a take, a few ms on the unit
 constexpr double kMainFxRestMs = 2000;                    // MAIN's effects are kept once their knobs rest that long
-constexpr int kFxEdit = 1000;                             // Home::editWhat_ for the FX page's knobs, past every ParamId
-constexpr int kGrooveEdit = 2000;                         // the same for the groove's rows
 static_assert(gui::home::kGrooveRows == engine::kGrooveRows && gui::home::kGroovePicks == engine::kGroovePicks);
-constexpr int kStemEdit = 3000; // the same for the stems
 static_assert(gui::home::kStemRows == engine::kStems);
 constexpr double kEditRestMs = 600; // a knob resting that long ends its turn: one step of the undo history
 
@@ -195,7 +192,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
 void Home::control(const hal::ControlEvent& e, double nowMs)
 {
     using H = HomeCommand::Kind;
-    const HomeCommand c = homeCommand(e, {shift_, phonesPage()});
+    const HomeCommand c = homeCommand(e, {shift_, phonesPage(), stripUse_});
     switch (c.kind)
     {
     case H::None:
@@ -252,6 +249,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         transport(engine::TakeCommand::Kind::Play);
         break;
     case H::Stop:
+        endBuild();
         if (transport(engine::TakeCommand::Kind::Stop))
         {
             cancelLaunches();
@@ -265,9 +263,23 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         recordArrangement();
         break;
     case H::PhonesMix: // PHONES between the cue (up) and MAIN (down). It stays where it is left
+        stripUse_ = StripUse::Phones;
         phonesMix_ = c.value;
         view_.phonesMix = static_cast<float>(phonesMix_) / 127.0f;
         engine_.setPhonesMix(view_.phonesMix);
+        break;
+    case H::Build:
+        stripUse_ = StripUse::Build;
+        buildStrip(c.value);
+        break;
+    case H::StripUp:
+        stripUse_ = StripUse::None;
+        if (build_.lift())
+            drop();
+        break;
+    case H::StripHold:
+        if (build_.hold())
+            drop();
         break;
     case H::PhonesPage:
         over_ = phonesPage() ? PageKind::Layout : PageKind::Phones;
@@ -291,6 +303,12 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         break;
     case H::Rec:
         rec();
+        break;
+    case H::RecRetro:
+        recRetro();
+        break;
+    case H::Vary:
+        vary(nowMs);
         break;
     case H::Step:
     case H::StepHold:
@@ -352,7 +370,13 @@ void Home::rec()
     const RecAct a = recAct(takes, recSlot_, page_);
     if (a.slot < 0)
     {
-        notify("NO EMPTY PAD");
+        if (const int slot = reusable(); slot < 0)
+            notify("NO PAD CAN GIVE WAY");
+        else if (again(slot))
+        {
+            view_.takes.selected = recSlot_ = slot;
+            notify("REC OVER TAKE " + std::to_string(slot + 1));
+        }
         return;
     }
     view_.takes.selected = a.slot;
@@ -379,7 +403,7 @@ void Home::groovePad(int pad, double nowMs)
     }
     if (switchWaits(slot))
         return;
-    setGroove(slot, pad,
+    setGroove(slot, kGrooveEdit + grooveRow(pad),
               groovePads_.press(pad, {slot, seen_[static_cast<std::size_t>(slot)]}, nowMs, shownControls(slot).groove));
 }
 
@@ -387,12 +411,12 @@ void Home::groovePadUp(int pad, double nowMs)
 {
     const auto take = groovePads_.release(pad, nowMs);
     if (take && take->id == seen_[static_cast<std::size_t>(take->slot)])
-        setGroove(take->slot, pad, groovePads_.back(pad, shownControls(take->slot).groove));
+        setGroove(take->slot, kGrooveEdit + grooveRow(pad), groovePads_.back(pad, shownControls(take->slot).groove));
 }
 
-void Home::setGroove(int slot, int pad, const engine::Groove& g)
+void Home::setGroove(int slot, int what, const engine::Groove& g)
 {
-    if (! beginEdit(slot, kGrooveEdit + grooveRow(pad)))
+    if (! beginEdit(slot, what))
         return;
     auto k = shownControls(slot);
     k.groove = g;
@@ -674,23 +698,19 @@ void Home::pad(int slot, double nowMs)
     case PadAct::CancelAgain:
         c.kind = C::Cancel;
         break;
-    case PadAct::Again:    // the take plays on until the new one is whole
-        if (! inputSent()) // the engine would cut it from the old source or on the old deck's beats
-        {
-            notify("TOO MANY PRESSES AT ONCE");
-            return;
-        }
-        c.buffer = takeFrames(slot);
-        if (c.buffer == nullptr)
-            return;
-        c.kind = C::Arm;
-        c.capacity = engine_.takeCapacity();
-        break;
+    case PadAct::Again:
+        again(slot);
+        return;
     case PadAct::Record:
     case PadAct::Retro:
         record(slot, act == PadAct::Retro);
         return;
     case PadAct::Main:
+        if (build_.active()) // it goes with the drop
+        {
+            build_.stackPad(slot, take.onMain);
+            return;
+        }
         c.kind = C::Main;
         break;
     case PadAct::Cancel:
@@ -699,9 +719,29 @@ void Home::pad(int slot, double nowMs)
     }
     if (! engine_.send(c))
         notify("TOO MANY PRESSES AT ONCE");
-    else if (act == PadAct::Again)
+}
+
+bool Home::again(int slot)
+{
+    if (! inputSent()) // the engine would cut it from the old source or on the old deck's beats
+    {
+        notify("TOO MANY PRESSES AT ONCE");
+        return false;
+    }
+    engine::TakeCommand c;
+    c.kind = engine::TakeCommand::Kind::Arm;
+    c.slot = slot;
+    c.buffer = takeFrames(slot);
+    if (c.buffer == nullptr)
+        return false;
+    c.capacity = engine_.takeCapacity();
+    const bool sent = engine_.send(c);
+    if (sent)
         armSent_ = engine_.sent();
+    else
+        notify("TOO MANY PRESSES AT ONCE");
     logMade();
+    return sent;
 }
 
 // A new take on an empty slot: armed, or retro, cut from what LINE IN already played. False when it is refused
@@ -1561,14 +1601,16 @@ void Home::readTakes(double nowMs)
                      : slicePages() ? gui::home::TakePage::Slice
                                     : gui::home::TakePage::None;
     view_.mainFxOn = mainFxOn_;
-    t.hint = phonesPage()   ? "PHONES \xC2\xB7 PAD: IN OR OUT"
-             : groovePage() ? (shift_ ? "REGROOVE \xC2\xB7 PAD SELECTS A TAKE" : "REGROOVE \xC2\xB7 HOLD A PAD: A FILL")
-             : stemsPage()
-                 ? (shift_ ? "STEMS \xC2\xB7 SPLIT, OR THIS TAKE ONLY" : "STEMS \xC2\xB7 PAD: ITS STEM ON MAIN")
-             : slicePages()   ? "SLICE \xC2\xB7 THE LAST PAD PRESSED"
-             : fxPage()       ? "FX \xC2\xB7 THE LAST PAD PRESSED"
-             : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
-                              : "PAD STARTS OR STOPS ON THE BAR";
+    t.hint =
+        build_.active()
+            ? (build_.latched() ? "PADS WAIT \xC2\xB7 STRIP HOLD: THE DROP" : "PADS WAIT \xC2\xB7 LET GO: THE DROP")
+        : phonesPage()   ? "PHONES \xC2\xB7 PAD: IN OR OUT"
+        : groovePage()   ? (shift_ ? "REGROOVE \xC2\xB7 PAD SELECTS A TAKE" : "REGROOVE \xC2\xB7 HOLD A PAD: A FILL")
+        : stemsPage()    ? (shift_ ? "STEMS \xC2\xB7 SPLIT, OR THIS TAKE ONLY" : "STEMS \xC2\xB7 PAD: ITS STEM ON MAIN")
+        : slicePages()   ? "SLICE \xC2\xB7 THE LAST PAD PRESSED"
+        : fxPage()       ? "FX \xC2\xB7 THE LAST PAD PRESSED"
+        : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
+                         : "PAD STARTS OR STOPS ON THE BAR";
     t.focus = -1;
     t.deckTempo = static_cast<float>(view_.link.tempo);
     t.loopBeats = engine::takeBeats(beats_.loopBeats, 0);
@@ -1650,6 +1692,8 @@ void Home::readTakes(double nowMs)
     keepAudio(s);
     readSplits();
     fillStems();
+    wear(nowMs);
+    fillBuild();
 }
 
 // A whole take is copied to an asset of its exact size, one take a turn, and the engine reads it from there: its
@@ -1953,6 +1997,8 @@ void Home::stepDown(int index, bool shift, double nowMs)
 {
     if (steps_.snapshots().at(static_cast<std::size_t>(index)) == nullptr)
         store(index);
+    else if (! shift && build_.active()) // it goes with the drop
+        build_.stackSnapshot(index);
     else if (! shift)
         arm(index);
     else // a tap stores over it, a hold deletes it (frame)
@@ -1982,25 +2028,25 @@ void Home::removeSnapshot(int index)
 
 // Each pad gets its part of the snapshot on the next bar, as one step: its take kept with the snapshot's knobs, put
 // back, or deleted, and on MAIN or not. What plays on MAIN is never a step.
-void Home::arm(int index)
+bool Home::arm(int index, bool drop)
 {
     const auto& snap = steps_.snapshots().at(static_cast<std::size_t>(index));
     if (snap == nullptr)
     {
         notify("SNAPSHOT " + std::to_string(index + 1) + " IS EMPTY");
-        return;
+        return false;
     }
     if (! canStep("SNAPSHOT"))
-        return;
+        return false;
     const Snapshot to = *snap; // the history may let go of it below
     for (const auto& p : to.pads)
         if (! p.empty() && audio_.frames(p.asset) == nullptr)
         {
             notify("SNAPSHOT " + std::to_string(index + 1) + " HAS LOST A TAKE");
-            return;
+            return false;
         }
     groovePads_.cancel(); // the snapshot says what each take plays, not a fill let go later
-    switchPads(steps_.current(), to.pads, to.main, (1u << engine::kTakes) - 1);
+    switchPads(steps_.current(), to.pads, to.main, (1u << engine::kTakes) - 1, 0, drop);
     switchFor_ = SwitchFor::Snapshot;
     stemStep_ = false;
     scene_ = index;
@@ -2009,9 +2055,11 @@ void Home::arm(int index)
     else
         APP_LOG_INFO("takes", "SNAPSHOT %d armed", index + 1);
     notify("SNAPSHOT " + std::to_string(index + 1));
+    return true;
 }
 
-void Home::switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which, int beats)
+void Home::switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which, int beats,
+                      bool drop)
 {
     using K = engine::TakeCommand::Kind;
     using S = engine::TakeBank::Switch::Take;
@@ -2060,8 +2108,13 @@ void Home::switchPads(const Session& from, const Session& to, std::uint32_t main
     engine::TakeCommand go;
     go.kind = K::SwitchGo;
     go.goBeats = beats;
+    go.drop = drop;
     if (! engine_.send(go))
+    {
         notify("TOO MANY PRESSES AT ONCE");
+        if (drop) // the build ends all the same
+            buildSent_ = false;
+    }
     armedAt_ = engine_.sent();
     switchMain_ = (switchMain_ & ~which) | (main & which);
 }
@@ -2362,6 +2415,9 @@ void Home::lamps(surface::LampFrame& f) const
         case L::Playing:
             lamp = {M::On, lc::green};
             break;
+        case L::Stacked:
+            lamp = {M::BlinkSlow, lc::green};
+            break;
         }
     }
     // The step keys: a snapshot stored, the one armed or stored last, one waiting for its bar, and the last one
@@ -2377,6 +2433,8 @@ void Home::lamps(surface::LampFrame& f) const
     // A snapshot no longer as the pads are blinks between green and the white of the others
     if (scene_ >= 0 && f[hal::step(scene_ + 1)].mode == M::BlinkSlow)
         f[hal::step(scene_ + 1)].offRgb = lc::white;
+    if (const int stacked = build_.stack().snapshot; stacked >= 0)
+        f[hal::step(stacked + 1)] = {M::BlinkFast, lc::green};
     using T = gui::home::TransportView::State;
     const auto t = view_.transport.state;
     f[hal::Control::Play] = {t == T::Playing    ? M::On
@@ -2399,10 +2457,12 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::PadModeSlice] = {over_ == PageKind::Slice ? M::On : M::Off, lc::white};
     f[hal::Control::PadModeHotSlice] = {groovePage() ? M::On : M::Off, lc::white};
     f[hal::Control::PadModeScale] = {stemsPage() ? M::On : M::Off, lc::white};
-    // The strip: the PHONES blend, only where the strip sets it, on the PHONES page and while SHIFT is held
-    if (phonesPage() || shift_)
+    f[hal::Control::StripHold] = {build_.latched() ? M::On : M::Off, lc::white};
+    // The strip: what it sets now, the PHONES blend on the PHONES page and while SHIFT is held, or how far a build goes
+    const bool phones = stripUse_ == StripUse::None ? phonesPage() || shift_ : stripUse_ == StripUse::Phones;
+    if (phones || build_.active())
     {
-        const auto strip = phonesStripLamps(phonesMix_);
+        const auto strip = phones ? phonesStripLamps(phonesMix_) : buildStripLamps(build_.amount());
         for (int i = 0; i < 8; ++i)
             f[static_cast<hal::Control>(static_cast<int>(hal::Control::StripLed1) + i)] = {
                 strip[static_cast<std::size_t>(i)] ? M::On : M::Off, lc::white};
@@ -2441,6 +2501,9 @@ void Home::frame(double nowMs)
         sendSource();
     if (! mainFxSent_)
         sendMainFx();
+    if (! buildSent_)
+        sendBuild();
+    runRetro(nowMs);
     if (mainFxMs_ >= 0 && nowMs - mainFxMs_ >= kMainFxRestMs)
     {
         mainFxMs_ = -1;

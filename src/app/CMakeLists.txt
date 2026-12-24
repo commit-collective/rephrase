@@ -17,6 +17,7 @@ add_executable(${APP_NAME}
     Gui.cpp
     Home.cpp
     HomeArranger.cpp
+    HomeFlow.cpp
     Main.cpp
     Navigator.cpp
     ProjectPage.cpp

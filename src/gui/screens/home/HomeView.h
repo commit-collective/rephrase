@@ -159,6 +159,9 @@ struct TakeCell
     float progress = 0;     // recording: the share cut. Playing: where it plays in its round
     float waitBeats = 0;    // armed: beats until it starts
     float launchBeats = -1; // playing: beats until it launches from its top, -1 when it does not wait to
+    bool stacked = false;   // playing: goes on or off MAIN with the drop (app/BuildStrip.h)
+    int heardBars = 0;      // playing: how long MAIN has heard it the same way (app/Wear.h)
+    bool stale = false;     // and that is long
     std::string name;       // playing: its name (app/TakeName.h)
     // Playing: the loudest sample of each of kOverview parts of one round, for its clips on the timeline
     static constexpr int kOverview = 96;
@@ -176,6 +179,7 @@ enum class PadLook : std::uint8_t
     Starting,  // waits for the bar to play: fast flash
     Playing,   // on MAIN: green
     Stopping,  // waits for the bar to stop: fast flash
+    Stacked,   // waits for the drop, on or off MAIN: slow flash
 };
 inline PadLook padLook(const TakeCell& c) noexcept
 {
@@ -191,6 +195,8 @@ inline PadLook padLook(const TakeCell& c) noexcept
     case S::Playing:
         break;
     }
+    if (c.stacked)
+        return PadLook::Stacked;
     if (c.startWait)
         return PadLook::Starting;
     if (c.stopWait)
@@ -216,6 +222,16 @@ struct TakesView
     int loopBeats = 0;                // the deck's loop when a take takes its length, else 0
     int gridBeats = 4;                // KNOB 3: the boundaries
     int offsetMs = 0;                 // KNOB 4: where takes are cut
+};
+
+// The build before a drop, on the strip (app/BuildStrip.h)
+struct BuildView
+{
+    bool active = false;
+    bool held = false;     // STRIP HOLD keeps it with no finger on the strip
+    float amount = 0;      // 0 to 1
+    bool dropping = false; // let go: the drop waits for its beat
+    int snapshot = -1;     // the one stacked, -1 for none
 };
 
 // Rephrase's own transport, a CDJ's: PLAY starts on the master's next bar, pauses, and unmutes after a pause.
@@ -488,6 +504,7 @@ struct HomeView
     Wave wave;                        // LINE IN's last 4 seconds
     TakesView takes;
     TransportView transport;
+    BuildView build;
     TimelineView timeline;
     ArrangerView arranger;
     std::array<EncoderView, 6> encoders; // knob 1 first

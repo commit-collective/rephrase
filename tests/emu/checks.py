@@ -43,6 +43,7 @@ KNOB_WARP, KNOB_MARKER, KNOB_DISTURB = 1, 2, 3  # on the SLICE and HOT SLICE pag
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
 MAIN_FX_TILE = (300, 377)  # there too
 BAR4, PATTERN = (5, 3), (2, 7)
+STRIP_HOLD = (2, 4)
 ARRANGER_LOOP, ARRANGER_CLEAR = (311, 135), (417, 135)  # its buttons on layout D
 DIALOG_CANCEL, DIALOG_SAVE_OVER = (268, 287), (532, 287)  # the two choices of SAVE OVER's question
 LIST_RENAME = (292, 406)  # the second button under a list
@@ -750,6 +751,54 @@ def check_arranger(r, c):
     kept = [line.split("RECORDED ")[1] for line in (first, over) if line]
     c.measure("recorded", kept)
     c.expect(len(kept) == 2 and kept[0] == kept[1], "recording over it changes it: %s" % kept)
+
+
+def check_drop(r, c):
+    """The strip builds and stacks a pad, and the finger's lift drops it: the take leaves MAIN on the bar. With STRIP
+    HOLD the build needs no finger, and its second press drops the take in again."""
+    p, s = Panel(r), r.session
+    log, take = take_on_main(r, c)
+    level = clicks.peak(s.record(2.2))
+    s.send("strip 120")
+    c.expect(log.wait("BUILD starts", 2, s.pump), "the strip starts no build: %s" % log.recent())
+    p.pad(0)
+    s.pump(0.5)
+    s.shot(os.path.join(OUT, "drop_build.png"))
+    c.expect(clicks.peak(s.record(1.2)) > level / 20, "the take leaves before the drop")
+    s.send("strip -1")
+    c.expect(log.wait("DROP with pads 0001", 2, s.pump), "letting go does not drop: %s" % log.recent())
+    s.shot(os.path.join(OUT, "drop_wait.png"))
+    s.pump(3.0)
+    c.expect(not decode(s.record(1.2)), "the take is still on MAIN after the drop")
+    p.press(STRIP_HOLD)
+    p.pad(0)
+    s.pump(2.5)
+    c.expect(not decode(s.record(1.2)), "the take comes in before the drop")
+    p.press(STRIP_HOLD)
+    c.expect(log.wait("on air (1)", 3.5, s.pump), "STRIP HOLD does not drop the take in: %s" % log.recent())
+    found = decode(s.record(2.5))
+    c.measure("indices", [k.left for k in found])
+    c.expect(len(found) >= 4 and is_bar_loop([k.left for k in found]), "the take is not whole after the drop")
+    c.expect(*whole(found, "MAIN"))
+
+
+def check_catch(r, c):
+    """SHIFT + REC takes the last bar into the next empty pad without a look. SHIFT + HOT SLICE varies the take on
+    MAIN. With every pad full SHIFT + REC takes the place of one that MAIN does not play."""
+    p, s = Panel(r), r.session
+    log, _ = take_on_main(r, c)
+    for n in range(1, 16):
+        p.shift(REC)
+        c.expect(log.wait("finished:", 4, s.pump), "SHIFT + REC takes nothing, take %d: %s" % (n + 1, log.recent()))
+    p.shift(REC)
+    c.expect(log.wait("TAKE 2 gives way", 2, s.pump), "no pad gives way, or not the oldest: %s" % log.recent())
+    c.expect(log.wait("finished:", 4, s.pump), "nothing is taken over it: %s" % log.recent())
+    s.shot(os.path.join(OUT, "catch.png"))
+    p.shift(HOT_SLICE)
+    c.expect(log.wait("TAKE 1 varied", 2, s.pump), "SHIFT + HOT SLICE varies nothing: %s" % log.recent())
+    s.pump(2.5)
+    s.shot(os.path.join(OUT, "vary.png"))
+    c.expect(len(decode(s.record(2.5))) >= 2, "MAIN is silent after the variation")
 
 
 def check_tempo(r, c):
@@ -1508,7 +1557,7 @@ def check_standby(r, c):
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
           ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("stems", check_stems), ("stem_swap", check_stem_swap), ("effects", check_effects),
           ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
-          ("cue", check_cue), ("half_double", check_half_double),
+          ("drop", check_drop), ("catch", check_catch), ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),
           ("slow_write", check_slow_write), ("ui_stall", check_ui_stall),
           ("first_beat_loop", check_first_beat_loop), ("standby", check_standby)]  # standby last: the app does not come back after it

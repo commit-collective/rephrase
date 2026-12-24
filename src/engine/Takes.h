@@ -188,6 +188,12 @@ public:
     // A stopped take starts from its top on the master's next bar, on MAIN. A take on MAIN leaves it on that bar.
     // Again before that: undone.
     void toggleMain(int slot) noexcept;
+    // A build's end: it and the pads of `pads`, one bit each, on or off MAIN on the same launch boundary
+    void drop(std::uint32_t pads) noexcept;
+    void cancelDrop() noexcept { scheduler_.cancelDrop(); }
+    bool dropping() const noexcept { return scheduler_.dropping(); }
+    // The frames of the period from `first` before the drop, all of them when it does not fall in it. It is over then
+    int framesToDrop(std::uint64_t first, int frames) noexcept;
     void togglePhones(int slot) noexcept; // in or out of the headphones, at once, in its phase
     void clear(int slot) noexcept;        // any take: gone, a playing one after a fade
     // A whole take put back on a pad, as undo or a loaded session brings it. On an empty pad it comes back stopped. On

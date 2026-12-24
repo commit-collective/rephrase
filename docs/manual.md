@@ -7,7 +7,7 @@ This manual covers the current DJS-1000 preview. **Takes live in memory. Quittin
 all 16 pads** unless you save them as a session first. Settings, screen layouts and sessions stay on the USB stick.
 
 [Setup](#setup) · [First take](#your-first-take) · [Sampling](#sampling) · [Headphones](#headphones) ·
-[Performing](#performing) · [Stems](#stems) · [Sessions](#sessions) · [Screen](#screen) · [Things to try](#three-things-to-try) ·
+[Performing](#performing) · [Stems](#stems) · [Sessions](#sessions) · [Screen](#screen) · [Things to try](#things-to-try) ·
 [Settings](#settings) · [MIDI](#midi) · [Troubleshooting](#troubleshooting)
 
 ## Setup
@@ -81,7 +81,12 @@ the boundary. A press up to about 60 ms late can still catch it. Press the pad a
 or recording to cancel.
 
 **REC** arms the first empty pad without looking for one, in either mode. Press REC again while that take
-is waiting or recording to cancel it. With no empty pad left, the screen says so.
+is waiting or recording to cancel it.
+
+With no empty pad left, REC records over a take you can spare, and the screen names it. It never picks a take that
+plays on MAIN or is about to. Takes that no snapshot uses go first, then those out of the headphones, then the ones
+MAIN played the longest. **NUDGE −** brings the old take back. If every pad is
+busy, the screen says NO PAD CAN GIVE WAY.
 
 Press a pad that already holds a take to record a replacement. The old take keeps playing until the
 new recording is complete. The replacement inherits the old take's MAIN and PHONES routing. **If the
@@ -89,7 +94,11 @@ old take is live, the replacement goes live too.** Use an empty pad to audition 
 
 ### Catch something that just played
 
-Hold **SHIFT** and press an **empty** pad with the PHONES page closed. This works in either mode.
+**SHIFT + REC** takes the phrase that just ended, in either mode, without looking for a pad. It goes to the first
+empty pad, or over a take you can spare when every pad is full, as REC does.
+
+To choose the pad yourself, hold **SHIFT** and press an **empty** pad with the PHONES page closed. This
+works in either mode.
 A retro take ends at the last available grid boundary. With LENGTH 8 and GRID 4, you get the two bars
 ending on the last downbeat, even if you're halfway through the next bar.
 
@@ -126,8 +135,8 @@ A new take loops in PHONES before you launch it on MAIN. A dim pad can still be 
   without restarting it or changing MAIN. Press MUTE again to return to normal pad controls.
 - **SHIFT + LIVE SAMPLING** toggles LINE IN in the cue without changing modes. Tapping the IN meter
   does the same. The meter lights up when monitoring is on.
-- **Touch strip** blends cue and MAIN on the PHONES page. On the regular performance or sampling
-  screen, hold SHIFT to use the strip. The top is cue only, the bottom is MAIN only, and the middle
+- **Touch strip** blends cue and MAIN on the PHONES page. Everywhere else, hold SHIFT to blend. Without SHIFT the
+  strip [builds a drop](#build-and-drop). The top is cue only, the bottom is MAIN only, and the middle
   lets you hear both. The blend starts in the middle every time you start Rephrase.
 
 The header shows the blend between CUE and MAIN. The strip lamps show its direction from the middle.
@@ -174,6 +183,26 @@ Tap a knob's name or value to reset that parameter. **START** picks a part of th
 | PLAY after a stop | Restart the takes that STOP stopped, from the top on the next bar. |
 
 STOP leaves your cue selection alone. Rephrase follows the tempo master and never takes over as master.
+
+### Build and drop
+
+Slide a finger up the **touch strip** to build tension on Rephrase's MAIN. The higher it goes, the more low end
+leaves and the more an echo on the half beat fills in. The header shows BUILD and how far it is, from 0 to 100. Only
+Rephrase's own takes build. The decks play on as they are.
+
+While you hold the strip, pads wait for the drop:
+
+- **Press a pad** to bring it in at the drop, or to take it out if it plays on MAIN. It blinks slowly, and layout C
+  says DROPS IN or DROPS OUT. Press it again to leave it as it is.
+- **Press a stored step key** to switch to that snapshot at the drop. Its key blinks. A drop takes pads or a
+  snapshot, whichever you pressed last.
+- **Let go of the strip** for the drop. The build ends and everything you stacked comes in together, on the launch
+  quantize. The header flashes DROP until then.
+
+Keep the finger at the bottom to stack pads without changing the sound.
+
+**STRIP HOLD** keeps the build going without a finger, so both hands are free. Press it again for the drop.
+You can also press it first and stack pads before touching the strip. STOP ends the build at once and drops nothing.
 
 ### Snapshots
 
@@ -281,6 +310,14 @@ These controls work the own clock. They leave the takes alone while a master lea
 
 The header reads **OWN CLOCK** above the tempo while it leads. The takes, their launches and recordings from
 MAIN or a take use it. Recording LINE IN still needs a playing deck. The own clock isn't sent to the decks.
+
+### Keep takes fresh
+
+On layout C, a take on MAIN shows how many bars the audience has heard it the same way. It turns amber at 32 bars, on
+the small pads too. A new variation or a stem you drop or bring back starts the count again.
+
+**SHIFT + HOT SLICE** changes the take MAIN has played the longest to another [variation](#variations), without opening
+a page. The screen names the take and the change. Press it again for the next one, and NUDGE − to go back.
 
 ### The SLICE page
 
@@ -564,7 +601,13 @@ a quarter to four times the span set in Settings.
 On the PHONES page, cyan means in the cue and dim means out. A strip along the bottom of a screen pad
 shows progress through its loop.
 
-## Three things to try
+## Things to try
+
+### Tease the incoming track, then drop it
+
+Catch the incoming track's drums and vocal with SHIFT + REC and leave both in PHONES. As the outgoing track winds
+down, slide up the strip under a take that already plays on MAIN. Press the two new pads, and press the old one to
+take it out. Let go just before the downbeat.
 
 ### Keep the outgoing track's percussion
 

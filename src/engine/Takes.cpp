@@ -326,6 +326,26 @@ void TakeBank::toggleMain(int slot) noexcept
     updateTransport();
 }
 
+void TakeBank::drop(std::uint32_t pads) noexcept
+{
+    for (int i = 0; i < kTakes; ++i)
+        if ((pads & (1u << i)) != 0)
+            toggleMain(i);
+    scheduler_.requestDrop(static_cast<double>(now_) + settings_.roundTripFrames);
+}
+
+int TakeBank::framesToDrop(std::uint64_t first, int frames) noexcept
+{
+    if (! scheduler_.dropping())
+        return frames;
+    const auto played = static_cast<std::int64_t>(first) + settings_.roundTripFrames;
+    const std::int64_t at = scheduler_.dropAt(static_cast<std::uint64_t>(played)) - played;
+    if (at >= frames)
+        return frames;
+    scheduler_.cancelDrop();
+    return static_cast<int>(std::max<std::int64_t>(at, 0));
+}
+
 void TakeBank::togglePhones(int slot) noexcept
 {
     auto& t = takes_[index(slot)];

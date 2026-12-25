@@ -450,10 +450,7 @@ void Home::splitTake(int slot)
         notify("ONLY " + std::to_string(StemSplitter::kMaxSeconds) + " SECONDS CAN BE SPLIT");
         return;
     }
-    std::size_t bytes = AudioPool::stemBytes(length); // with what the takes before it will need
-    for (const auto a : splits_)
-        bytes += AudioPool::stemBytes(audio_.length(a));
-    while (! audio_.fits(bytes))
+    while (! audio_.reserveStems(asset))
         if (! freeHistory())
         {
             notify("NOT ENOUGH MEMORY TO SPLIT IT");
@@ -473,6 +470,7 @@ void Home::readSplits()
         return;
     for (StemSplitter::Result r; splitter_->popResult(r);)
     {
+        audio_.unreserveStems(r.asset);
         if (r.stems != nullptr)
         {
             const std::size_t bytes = AudioPool::stemBytes(audio_.length(r.asset));

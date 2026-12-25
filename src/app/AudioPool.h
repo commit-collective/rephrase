@@ -117,8 +117,10 @@ public:
 
     // The asset's stems, engine::kStemChannels floats a frame (engine/Stems.h), once it is split. They stay with it,
     // so whatever holds the take holds them too. False when there is no room for them or the asset has gone.
+    // Room kept for them is let go first.
     bool attachStems(Handle h, std::unique_ptr<float[]> stems) noexcept
     {
+        unreserveStems(h);
         Asset* a = find(h);
         if (a == nullptr || a->stems != nullptr || stems == nullptr || ! fits(stemBytes(a->length)))
             return false;
@@ -131,12 +133,34 @@ public:
         const Asset* a = find(h);
         return a != nullptr ? a->stems.get() : nullptr;
     }
+    // Keeps room for the stems of an asset that is being split, until they come or unreserveStems(). Only a live
+    // recording may take it. Whoever asks holds the asset meanwhile. False when there is none.
+    bool reserveStems(Handle h) noexcept
+    {
+        Asset* a = find(h);
+        if (a == nullptr || a->stems != nullptr || a->reserved || ! fits(stemBytes(a->length)))
+            return false;
+        a->reserved = true;
+        reserved_ += stemBytes(a->length);
+        return true;
+    }
+    void unreserveStems(Handle h) noexcept
+    {
+        Asset* a = find(h);
+        if (a == nullptr || ! a->reserved)
+            return;
+        a->reserved = false;
+        reserved_ -= stemBytes(a->length);
+    }
     // The memory the stems of `length` frames take, and whether there is room for as much
     static std::size_t stemBytes(std::uint32_t length) noexcept
     {
         return static_cast<std::size_t>(engine::kStemChannels) * length * sizeof(float);
     }
-    bool fits(std::size_t bytes) const noexcept { return recordingBytes() + bytes_ + bytes <= kAudioBudgetBytes; }
+    bool fits(std::size_t bytes) const noexcept
+    {
+        return recordingBytes() + bytes_ + reserved_ + bytes <= kAudioBudgetBytes;
+    }
 
     void retain(Handle h) noexcept
     {
@@ -199,6 +223,7 @@ private:
         std::uint32_t refs = 0;
         std::uint32_t generation = 0;
         std::uint32_t releasedAt = 0;
+        bool reserved = false; // room is kept for its stems
     };
 
     // A take plays, fades out from or records into `frames`
@@ -224,6 +249,7 @@ private:
     std::vector<Recording> recording_;
     std::vector<Asset> assets_;
     std::size_t bytes_ = 0;
+    std::size_t reserved_ = 0; // kept for the stems to come
     std::uint32_t nextGeneration_ = 1;
     int made_ = 0;
 };

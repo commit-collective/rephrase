@@ -1464,11 +1464,33 @@ void assets()
     CHECK(b.valid() && b.index == a.index && pool.frames(a) == nullptr && pool.frames(b) != nullptr);
     CHECK(! pool.add(take.data(), static_cast<std::uint32_t>(app::kAudioBudgetBytes / 8)).valid());
 
-    // Its stems count with it, and go with it
+    // The room kept for stems to come is refused to everything but a live recording
+    const std::size_t room = app::kAudioBudgetBytes - 2000 * sizeof(float);
+    CHECK(pool.fits(room) && pool.reserveStems(b) && ! pool.reserveStems(b) && ! pool.fits(room));
+    CHECK(pool.fits(room - app::AudioPool::stemBytes(1000)));
+    CHECK(pool.recording(s, room / sizeof(float), 7) != nullptr && ! pool.fits(0));
+    pool.unreserveStems(b);
+    pool.unreserveStems(b);
+    CHECK(pool.fits(0) && ! pool.reserveStems(b)); // the recording took it
+}
+
+// An asset's stems count with it, and go with it
+void assetStems()
+{
+    app::AudioPool pool;
+    engine::TakesSnapshot s{};
+    s.applied = 7;
+    const std::vector<float> take(2000, 0.5f);
+    const auto a = pool.add(take.data(), 1000);
+    pool.release(a, 7);
+    pool.collect(s);
+    const auto b = pool.add(take.data(), 1000);
     const auto stems = [] { return std::make_unique<float[]>(engine::kStemChannels * 1000); };
     CHECK(pool.stems(b) == nullptr && ! pool.attachStems(a, stems()) && ! pool.attachStems(b, nullptr));
+    CHECK(pool.reserveStems(b));
     CHECK(pool.attachStems(b, stems()) && pool.stems(b) != nullptr && ! pool.attachStems(b, stems()));
     CHECK(pool.assetBytes() == (2 + engine::kStemChannels) * 1000 * sizeof(float));
+    CHECK(pool.fits(app::kAudioBudgetBytes - pool.assetBytes()) && ! pool.reserveStems(b));
     pool.release(b, 7);
     pool.collect(s);
     CHECK(pool.stems(b) == nullptr && pool.assetBytes() == 0);
@@ -1897,6 +1919,7 @@ int main()
     switchStopped();
     restoreForgetsStop();
     assets();
+    assetStems();
     transportCorners();
     copyBudget();
     sharedBudget();

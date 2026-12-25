@@ -32,7 +32,8 @@ public:
     void touch(int x, int y, bool shift, double nowMs);
     // BACK: closes the question or the keyboard and stays. False when there is none
     bool dismiss(double nowMs);
-    void cancelHold() noexcept { holds_.cancel(); } // SHIFT let go, or panel events lost
+    void endHold(double nowMs);                     // SHIFT or the push let go: a tap renames
+    void cancelHold() noexcept { holds_.cancel(); } // panel events lost
     // Once per frame while open: the list and what is going on. The keyboard's letters are capitals while `shift`.
     void frame(double nowMs, bool shift);
     const gui::list::ListView& view() const noexcept { return view_; }

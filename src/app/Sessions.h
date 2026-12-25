@@ -19,6 +19,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -48,14 +49,21 @@ public:
     const std::vector<int>& numbers() const noexcept { return numbers_; }
     bool listed() const noexcept { return listed_; }
     bool listFailed() const noexcept { return listFailed_; }
-    bool saving() const noexcept { return state_ == State::Saving; }
+    // Something is being written to the stick or deleted from it: no quit and no standby until it is done
+    bool writing() const noexcept
+    {
+        return state_ == State::Saving || state_ == State::Removing || state_ == State::Renaming;
+    }
     bool busy() const noexcept { return state_ != State::Idle || loaded_.has_value(); }
     // What is going on, for the page: "SAVING 3/8", "LOADING 2/5", empty when idle
     std::string progress() const;
 
     // What session `number` holds, null until it is read: one session.txt at a time, the newest first, when nothing
-    // else goes on
+    // else goes on. One that could not be read stays null, and is tried again when the list is read again.
     const SessionInfo* info(int number) const;
+    bool infoFailed(int number) const { return unread_.count(number) != 0; }
+    // Reads what session `number` holds before the others'
+    void infoFirst(int number) noexcept { infoFirst_ = number; }
     // Gives session `number` a name, empty to take its name away. False with a reason in note() when it cannot start.
     bool rename(int number, std::string name);
 
@@ -132,7 +140,10 @@ private:
     std::uint32_t rate_;
     std::vector<int> numbers_;
     std::map<int, SessionInfo> infos_; // by number, those read, saved or loaded
+    std::set<int> unread_;             // those whose session.txt could not be read, until the list is read again
     int describing_ = 0;               // the session whose session.txt is being read for it, 0 for none
+    int infoFirst_ = 0;                // the one to read before the others, 0 for none
+    bool allDescribed_ = false;        // nothing left to read since the list was
     std::string name_;                 // the name of the session being saved, loaded or renamed
     bool listed_ = false;
     int tried_ = 0;           // the last number a save took: a failed one may have left its folder

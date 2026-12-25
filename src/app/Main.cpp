@@ -527,8 +527,8 @@ int run(hal::PlatformSettings settings)
         {
             const auto persist = [&]() -> base::Result<void>
             {
-                if (home.sessions().saving())
-                    return base::Result<void>::failure("Wait, the session is saving", "a session save runs");
+                if (home.sessions().writing())
+                    return base::Result<void>::failure("Wait, a session is being written", "a session is written");
                 if (home.takeLastKeptChange())
                     keep();
                 if (const auto failed = settingsPage.flush(); ! failed.empty())

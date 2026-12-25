@@ -127,6 +127,7 @@ public:
     // The saved sessions, for PROJECT. A save keeps the pads as they are, a load is one undo step.
     const Sessions& sessions() const noexcept { return sessions_; }
     void refreshSessions() { sessions_.refresh(); }
+    void sessionInfoFirst(int number) noexcept { sessions_.infoFirst(number); }
     void saveSession(int over = 0); // as a new one, or over session `over`
     void loadSession(int number);
     void removeSession(int number); // deleted from the stick, not undone

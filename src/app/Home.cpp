@@ -211,8 +211,8 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         }
         break;
     case H::Quit:
-        if (sessions_.saving())
-            notify("WAIT, THE SESSION IS SAVING");
+        if (sessions_.writing())
+            notify("WAIT, A SESSION IS BEING WRITTEN");
         else
             quit_ = true;
         break;

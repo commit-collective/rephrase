@@ -27,10 +27,11 @@ void KeyboardScreen::build(DrawList& dl, const KeyboardView& view, const home::H
     dl.fill(field, p.unlit);
     dl.stroke(field, p.line, kHairline);
     const bool empty = view.text.empty();
-    const float w = empty ? 0 : ctx.measure(TextStyleId::Heading, view.text);
+    const auto text = fittedEnd(ctx.measure, TextStyleId::Heading, view.text, field.w - 2 * kPad - 4);
+    const float w = empty ? 0 : ctx.measure(TextStyleId::Heading, text);
     dl.fill({field.x + kPad + w + 2, field.y + 14, 2, field.h - 28}, p.accent);
     dl.text(field.x + kPad + (empty ? 10 : 0), y, Align::Left, TextStyleId::Heading, empty ? p.muted : p.text,
-            empty ? fitted(ctx.measure, TextStyleId::Heading, view.placeholder, field.w - 2 * kPad - 10) : view.text);
+            empty ? fitted(ctx.measure, TextStyleId::Heading, view.placeholder, field.w - 2 * kPad - 10) : text);
 
     for (int i = 0; i < kKeys; ++i)
     {

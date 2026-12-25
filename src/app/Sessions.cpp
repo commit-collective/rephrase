@@ -75,24 +75,30 @@ const SessionInfo* Sessions::info(int number) const
 
 void Sessions::describeNext()
 {
-    for (const int n : numbers_)
-        if (info(n) == nullptr)
-        {
-            describing_ = n;
-            files_.read(folderOf(n) + "/" + kSessionText, kInfoTag, kSessionTextBytes);
-            return;
-        }
+    const auto unknown = [this](int n) { return info(n) == nullptr && ! infoFailed(n); };
+    const auto next = hasNumber(infoFirst_) && unknown(infoFirst_)
+                          ? std::find(numbers_.begin(), numbers_.end(), infoFirst_)
+                          : std::find_if(numbers_.begin(), numbers_.end(), unknown);
+    allDescribed_ = next == numbers_.end();
+    if (allDescribed_)
+        return;
+    describing_ = *next;
+    files_.read(folderOf(*next) + "/" + kSessionText, kInfoTag, kSessionTextBytes);
 }
 
-// What a save or a load told meanwhile is newer. A file that does not read tells nothing, and is not read again.
+// What a save or a load told meanwhile is newer
 void Sessions::described(const FileWriter::Result& r)
 {
     const int n = std::exchange(describing_, 0);
     if (! hasNumber(n))
         return;
-    if (! r.ok)
+    if (r.ok)
+        infos_.try_emplace(n, describeSession(r.data));
+    else
+    {
         APP_LOG_WARN("sessions", "INFO %s not read: %s", r.path.c_str(), r.error.c_str());
-    infos_.try_emplace(n, r.ok ? describeSession(r.data) : SessionInfo{});
+        unread_.insert(n);
+    }
 }
 
 bool Sessions::rename(int number, std::string name)
@@ -116,7 +122,8 @@ bool Sessions::rename(int number, std::string name)
 
 void Sessions::renamed(const FileWriter::Result& r, std::uint32_t sent)
 {
-    if (! r.ok || (next_ == 0 && parseSession(r.data).format < 1))
+    const int format = r.ok && next_ == 0 ? parseSession(r.data).format : kSessionFormat;
+    if (! r.ok || format < 1 || format > kSessionFormat) // a newer Rephrase's is left as it is
     {
         APP_LOG_WARN("sessions", "RENAME %s failed: %s", r.path.c_str(), r.error.c_str());
         stop(numbered("", number_, " NOT RENAMED"), sent);
@@ -259,7 +266,7 @@ void Sessions::frame(std::uint32_t sent, const std::function<bool()>& freeMemory
         result(r, sent, freeMemory);
     if (state_ == State::Saving && ! waiting_)
         saveNext(sent);
-    if (! busy() && describing_ == 0)
+    if (! busy() && describing_ == 0 && ! allDescribed_)
         describeNext();
 }
 
@@ -366,6 +373,8 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
     if (r.path == folder_) // the list
     {
         numbers_.clear();
+        unread_.clear();
+        allDescribed_ = false;
         for (std::size_t at = 0; at < r.data.size();)
         {
             const auto end = std::min(r.data.find('\n', at), r.data.size());

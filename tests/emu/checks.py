@@ -679,8 +679,12 @@ def check_session(r, c):
     s.pump(0.2)
     p.press(BROWSE_PUSH)
     c.expect(log.wait("LOADED session", 10, s.pump), "the session saved over is not loaded: %s" % log.recent())
+    p.hold(SHIFT, True)  # SHIFT + holding the push deletes, but not once RENAME is touched
+    p.hold(BROWSE_PUSH, True)
     p.tap(LIST_RENAME)
-    s.pump(0.3)
+    c.expect(not log.wait("DELETE session", 1.5, s.pump), "the session is deleted under the keyboard")
+    p.hold(BROWSE_PUSH, False)
+    p.hold(SHIFT, False)
     for key in KEYBOARD_OK:
         p.tap(key)
     s.pump(0.2)

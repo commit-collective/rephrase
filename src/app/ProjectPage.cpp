@@ -45,6 +45,7 @@ void ProjectPage::close()
     if (! open_)
         return;
     open_ = false;
+    holds_.cancel();
     typing_.reset();
     APP_LOG_INFO("app", "PROJECT closed");
 }
@@ -77,14 +78,17 @@ bool ProjectPage::control(const hal::ControlEvent& e, bool shift, double nowMs)
             push();
     }
     else if (e.control == C::SelectorPush && e.kind == K::Release)
-    {
-        if (holds_.release(0, nowMs))
-            rename();
-    }
+        endHold(nowMs);
     else
         return false;
     frame(nowMs, shift);
     return true;
+}
+
+void ProjectPage::endHold(double nowMs)
+{
+    if (holds_.release(0, nowMs))
+        rename();
 }
 
 int ProjectPage::focusedSession() const
@@ -115,7 +119,10 @@ void ProjectPage::rename()
 {
     const int session = focusedSession();
     const auto& s = home_.sessions();
-    if (const auto* info = s.info(session); s.busy() || info == nullptr)
+    const auto* info = s.info(session);
+    if (s.infoFailed(session))
+        home_.notify("SESSION " + sessionFolderName(session) + " COULD NOT BE READ");
+    else if (s.busy() || info == nullptr)
         home_.notify("WAIT FOR THE LAST ONE");
     else
         typing_ = Typing{session, TextEntry(info->name)};
@@ -134,6 +141,7 @@ void ProjectPage::touch(int x, int y, bool shift, double nowMs)
 {
     if (! open_)
         return;
+    holds_.cancel(); // whatever is touched, the session is not deleted under it
     if (typing_)
     {
         if (const int key = gui::keyboard::keyAt(x, y); key >= 0)
@@ -146,10 +154,7 @@ void ProjectPage::touch(int x, int y, bool shift, double nowMs)
             answer({question_->session, question_->deletes, choice == 1});
     }
     else if (const int row = gui::list::rowAt(view_, x, y); row >= 0)
-    {
-        holds_.cancel();
         focus(row);
-    }
     else if (const int action = gui::list::actionAt(view_, x, y); action == kPush)
         push();
     else if (action == kRename)
@@ -258,6 +263,7 @@ void ProjectPage::frame(double nowMs, bool shift)
     if (rowOf(focused_) < 0)
         focused_ = kSaveNew; // gone from the list
     view_.focus = rowOf(focused_);
+    home_.sessionInfoFirst(focusedSession());
     if (focused_ == kSaveNew)
         view_.actions = {"SAVE NEW"};
     else if (focused_ == kSaveOver)

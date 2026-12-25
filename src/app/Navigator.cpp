@@ -34,7 +34,7 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
     {
         shift_ = press || (shift_ && e.kind != K::Release);
         if (! shift_)
-            project_.cancelHold();
+            project_.endHold(nowMs);
         return false;
     }
     if (e.control == C::Home && press)

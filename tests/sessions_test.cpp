@@ -417,10 +417,11 @@ void names()
         (void)s.takeNote();
         const auto* info = s.info(1);
         CHECK(info != nullptr && info->name.empty() && info->takes == 2 && info->titles.size() == 2);
-        CHECK(s.rename(1, "Friday warmup") && s.busy());
+        CHECK(! s.writing());
+        CHECK(s.rename(1, "Friday warmup") && s.busy() && s.writing());
         CHECK(! s.save(pads) && s.takeNote() == "WAIT FOR THE LAST ONE");
         settle(s, w);
-        CHECK(s.takeNote() == "RENAMED SESSION 0001");
+        CHECK(s.takeNote() == "RENAMED SESSION 0001" && ! s.writing());
         CHECK(info != nullptr && s.info(1)->name == "Friday warmup" && s.info(1)->takes == 2);
         pads[9] = pads[2];
         CHECK(s.save(pads, {}, 1));
@@ -464,6 +465,49 @@ void names()
     settle(s, w);
     CHECK(s.takeNote() == "SESSION 0002 NOT RENAMED" && s.info(2)->name.empty());
 }
+
+void writeText(const std::string& number, const std::string& text)
+{
+    std::filesystem::create_directories(kFolder + "/" + number);
+    std::ofstream(kFolder + "/" + number + "/session.txt", std::ios::binary) << text;
+}
+
+// What the sessions hold is read newest first, the one asked for before the others. One that does not read is tried
+// again with the list, and a newer format is not renamed.
+void infos()
+{
+    std::filesystem::remove_all(kFolder);
+    base::threads::ThreadMap map;
+    app::FileWriter w(map);
+    app::AudioPool pool;
+    for (const auto* n : {"0001", "0002", "0003"})
+        writeText(n, "format=1\nname=Set\n");
+    std::filesystem::create_directories(kFolder + "/0004"); // without its text
+    app::Sessions s(kFolder, w, pool, kRate);
+    s.infoFirst(1);
+    s.refresh();
+    for (int i = 0; i < 100 && s.info(1) == nullptr; ++i)
+    {
+        (void)w.flush();
+        s.frame(0, [] { return false; });
+    }
+    CHECK(s.info(1) != nullptr && s.info(2) == nullptr && s.info(3) == nullptr);
+    settle(s, w);
+    CHECK(s.info(2) != nullptr && s.info(3) != nullptr && s.info(4) == nullptr && s.infoFailed(4));
+    writeText("0004", "format=99\nname=Later\n");
+    settle(s, w);
+    CHECK(s.info(4) == nullptr);
+    s.refresh();
+    settle(s, w);
+    CHECK(s.info(4) != nullptr && ! s.infoFailed(4));
+    (void)s.takeNote();
+    CHECK(s.rename(4, "Mine"));
+    settle(s, w);
+    CHECK(s.takeNote() == "SESSION 0004 NOT RENAMED");
+    CHECK(s.rename(3, "Mine"));
+    settle(s, w);
+    CHECK(s.takeNote() == "RENAMED SESSION 0003" && s.info(3)->name == "Mine");
+}
 } // namespace
 
 int main()
@@ -476,6 +520,7 @@ int main()
     neverLosesTakes();
     refused();
     names();
+    infos();
     if (failures == 0)
         std::printf("sessions_test: ok\n");
     return failures == 0 ? 0 : 1;

@@ -28,6 +28,8 @@ inline TextStyleId fitStyle(const TextMeasure& m, std::initializer_list<TextStyl
 // `text` cut to fit `width`, with `more` after it, on a code point's boundary: the longest start that fits
 std::string fitted(const TextMeasure& measure, TextStyleId style, const std::string& text, float width,
                    std::string_view more = "...");
+// The end of `text` that fits `width`, on a code point's boundary: what is being typed
+std::string fittedEnd(const TextMeasure& measure, TextStyleId style, const std::string& text, float width);
 // A take's name cut to fit `width`. The numbers it ends with, its tempo and its count, stay after the cut title while
 // they take less than half of the width: two takes of one track are told apart by them.
 std::string fittedName(const TextMeasure& measure, TextStyleId style, const std::string& name, float width);

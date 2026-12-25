@@ -38,6 +38,16 @@ std::string fitted(const TextMeasure& measure, TextStyleId style, const std::str
     return fits == 0 ? std::string(more) : text.substr(0, cuts[fits]).append(more);
 }
 
+std::string fittedEnd(const TextMeasure& measure, TextStyleId style, const std::string& text, float width)
+{
+    std::size_t start = 0;
+    while (start < text.size() && measure(style, std::string_view(text).substr(start)) > width)
+        do
+            ++start;
+        while (start < text.size() && (static_cast<unsigned char>(text[start]) & 0xC0) == 0x80);
+    return text.substr(start);
+}
+
 std::string fittedName(const TextMeasure& measure, TextStyleId style, const std::string& name, float width)
 {
     if (measure(style, name) <= width)

@@ -463,7 +463,8 @@ capitals on and off, and the keys are capitals while you hold SHIFT. DONE keeps 
 name has up to 40 characters. Clear it to see the tracks again. SAVE OVER keeps the name, and SAVE NEW never asks for
 one.
 
-Saving waits while a take records, and Rephrase does not quit or go to standby until a save is done. The pads, the
+Saving waits while a take records, and Rephrase does not quit or go to standby until a save, a rename or a delete is
+done. The pads, the
 knobs and NUDGE still work with the page open. BACK or PROJECT closes it. Up to 9999 sessions fit, in the `sessions` folder of Rephrase's data folder on the stick, one folder each.
 
 ## Screen

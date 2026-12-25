@@ -31,6 +31,10 @@ void cut()
     CHECK(gui::fitted(measure, kStyle, "Faded Again", 80) == "Faded...");
     CHECK(gui::fitted(measure, kStyle, "\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9", 40) == "\xC3\xA9...");
     CHECK(gui::fitted(measure, kStyle, "Faded", 10) == "...");
+    CHECK(gui::fittedEnd(measure, kStyle, "Faded", 50) == "Faded");
+    CHECK(gui::fittedEnd(measure, kStyle, "Faded Again", 50) == "Again");
+    CHECK(gui::fittedEnd(measure, kStyle, "a\xC3\xA9\xC3\xA9", 10) == "\xC3\xA9");
+    CHECK(gui::fittedEnd(measure, kStyle, "Faded", 5).empty());
 }
 
 // Two takes of one long title still differ

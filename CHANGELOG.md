@@ -2,7 +2,9 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.10.0
+
+Name your sessions, and see which tracks each one holds before you load it.
 
 ### Sessions
 

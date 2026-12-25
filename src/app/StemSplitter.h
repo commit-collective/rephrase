@@ -18,6 +18,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include <list>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -44,6 +45,7 @@ class StemSplitter
 {
 public:
     static constexpr int kMaxSeconds = 64; // the longest take the service splits
+    static constexpr char kNoMemory[] = "NOT ENOUGH MEMORY FOR THE STEMS";
 
     struct Job
     {
@@ -58,6 +60,7 @@ public:
         AudioPool::Handle asset;
         std::unique_ptr<float[]> stems; // engine::kStemChannels a frame, nullptr when it failed
         std::string error;              // why, to show
+        bool noMemory = false;          // the worker's word for kNoMemory: it has no memory for the text either
     };
     struct Progress
     {
@@ -84,7 +87,8 @@ private:
     std::mutex mutex_;
     std::condition_variable wake_;
     std::deque<Job> jobs_;
-    std::deque<Result> results_;
+    // Each job's place for its result is made with the job, so that the worker can always hand one over
+    std::list<Result> places_, results_;
     Progress progress_;
     std::atomic<bool> stop_{false};
     base::os::Thread thread_;

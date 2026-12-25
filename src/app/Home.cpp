@@ -478,7 +478,7 @@ void Home::readSplits()
             {
             }
             if (! audio_.attachStems(r.asset, std::move(r.stems)))
-                r.error = "NOT ENOUGH MEMORY FOR THE STEMS";
+                r.error = StemSplitter::kNoMemory;
         }
         if (r.error.empty())
             APP_LOG_INFO("stems", "SPLIT done, %.1f MiB of assets",

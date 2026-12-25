@@ -139,8 +139,6 @@ private:
     TcpSocket socket_;
     std::string error_;
 };
-
-constexpr char kNoMemory[] = "NOT ENOUGH MEMORY FOR THE STEMS";
 } // namespace
 
 std::optional<StemService> StemService::parse(std::string_view host, std::string token)
@@ -203,6 +201,7 @@ void StemSplitter::split(Job job)
 {
     {
         const std::lock_guard lock(mutex_);
+        places_.emplace_back();
         jobs_.push_back(std::move(job));
     }
     wake_.notify_all();
@@ -221,6 +220,8 @@ bool StemSplitter::popResult(Result& out)
         return false;
     out = std::move(results_.front());
     results_.pop_front();
+    if (out.noMemory)
+        out.error = kNoMemory;
     return true;
 }
 
@@ -241,13 +242,14 @@ void StemSplitter::run(const StemService& service)
         {
             r = perform(service, job);
         }
-        catch (const std::bad_alloc&) // the take plays on whole
+        catch (const std::bad_alloc&) // the take plays on whole. Nothing from here on allocates
         {
-            r.error = kNoMemory;
+            r.noMemory = true;
         }
         lock.lock();
         progress_ = {};
-        results_.push_back(std::move(r));
+        places_.front() = std::move(r);
+        results_.splice(results_.end(), places_, places_.begin());
     }
 }
 
@@ -276,7 +278,7 @@ StemSplitter::Result StemSplitter::perform(const StemService& service, const Job
     auto stems = makeStems(job.length);
     if (stems == nullptr)
     {
-        r.error = kNoMemory;
+        r.noMemory = true;
         return r;
     }
     const std::size_t largest = std::size_t{2} * sizeof(float) * job.length + kWavHeader;

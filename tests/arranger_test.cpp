@@ -99,6 +99,38 @@ void recorded()
     CHECK(e[4].beat == 8 && e[4].pad == 0 && ! e[4].on && e[4].launch);
 }
 
+// A take that starts again while it is on MAIN is a change of its own, and is asked for as one
+void restarted()
+{
+    Rig r;
+    r.live.pads[0] = take(r.pool, 1);
+    r.live.main = 1;
+    r.live.launches[0] = 5;
+    r.now = 8.3;
+    r.arranger.record(nullptr, r.now);
+    r.until(12.05);
+    r.live.launches[0] = 6; // again on 12
+    r.until(12.3);
+    r.live.pads[0].controls.level10 = -50; // and a knob after it
+    r.until(16.1);
+    const auto a = r.arranger.recorded(nullptr, r.now);
+    CHECK(a != nullptr);
+    if (a == nullptr)
+        return;
+    CHECK(a->events.size() == 3 && ! a->events[0].restart);
+    CHECK(a->events[1].beat == 4 && a->events[1].on && a->events[1].launch && a->events[1].restart);
+    CHECK(! a->events[2].launch && ! a->events[2].restart);
+    gui::home::ArrangerView v;
+    app::fillLanes(v, *a);
+    CHECK(v.lanes.size() == 1 && v.lanes[0].blocks.size() == 2);
+    r.arranger.endRecording(0);
+    r.arranger.play(r.now); // from 20
+    std::uint32_t restarts = 0;
+    for (const auto& d : r.play(*a, 30))
+        restarts += d.restarts;
+    CHECK(restarts == 1);
+}
+
 // Nothing on MAIN yet: the bar of the first take is the first one
 void waited()
 {
@@ -307,6 +339,7 @@ int main()
 {
     waited();
     recorded();
+    restarted();
     playedBack();
     looped();
     overdubbed();

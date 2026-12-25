@@ -145,6 +145,9 @@ void arrangement()
     e.controls.stems = 5;
     e.controls.warp.mode = engine::Warp::Slice;
     a.events.push_back(e);
+    e.beat = 8;
+    e.on = e.restart = true;
+    a.events.push_back(e);
     const auto text = app::sessionText({pad(0)}, {}, "x", a);
     const auto back = app::parseSession(text);
     CHECK(back.whole && back.arrangement == a);

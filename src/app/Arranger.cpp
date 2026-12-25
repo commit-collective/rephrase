@@ -55,7 +55,7 @@ void Arrangement::tidy()
             first[i] = &e;
             Event off = e;
             off.beat = 0;
-            off.on = false;
+            off.on = off.restart = false;
             if (e.beat > 0)
                 out.push_back(off);
         }
@@ -83,7 +83,7 @@ void Arrangement::tidy()
         e.take = placeOf(used, takes.at(static_cast<std::size_t>(e.take)));
         auto& place = was[static_cast<std::size_t>(e.pad)];
         const Event* before = place > 0 ? &events[static_cast<std::size_t>(place - 1)] : nullptr;
-        e.launch = before == nullptr || before->take != e.take || before->on != e.on;
+        e.launch = before == nullptr || before->take != e.take || before->on != e.on || e.restart;
         if (! e.launch && before->controls == e.controls && before->countBeats == e.countBeats) // it changes nothing
             continue;
         events.push_back(e);
@@ -131,7 +131,7 @@ void Arranger::bring(const Arrangement& a, const Arrangement::Event& e, double s
     auto& w = waiting_[i];
     if (beat <= sentFor_[i] || (w.there && beat < w.beat)) // a launch asked early has the knobs of its beat already
         return;
-    w = {a.padOf(e), beat, e.on, e.launch || (w.there && w.launch), true, fresh};
+    w = {a.padOf(e), beat, e.on, e.launch || (w.there && w.launch), e.restart || (w.there && w.restart), true, fresh};
 }
 
 // The next round's first beat as the round recorded over leaves it, a pad the DJ added off again until its own beat
@@ -184,6 +184,8 @@ Arranger::Due Arranger::due(const Arrangement& a, double now, std::uint32_t read
             d.main |= bit;
         if (w.launch && w.fresh)
             d.fresh |= bit;
+        if (w.restart && w.on)
+            d.restarts |= bit;
         d.to[i] = std::move(w.take);
         sentFor_[i] = w.beat;
         w = {};
@@ -217,7 +219,7 @@ void Arranger::record(const Arrangement* base, double now)
     if (overdub_ && at(now) >= 0) // the pads as the arrangement has them here: only what differs is new
         for (const auto& e : base->events)
             if (e.beat <= from_)
-                pads_[static_cast<std::size_t>(e.pad)] = {base->padOf(e), e.on};
+                pads_[static_cast<std::size_t>(e.pad)] = {base->padOf(e), e.on, -1};
 }
 
 void Arranger::capture(double now, const Live& live)
@@ -239,20 +241,26 @@ void Arranger::capture(double now, const Live& live)
         if ((live.settled & bit) == 0)
             continue;
         auto& was = pads_[i];
-        Seen is{live.pads[i], (live.main & bit) != 0};
+        Seen is{live.pads[i], (live.main & bit) != 0, live.launches[i]};
         if (is.take.empty()) // deleted: its take is off from here
-            is = {was.take, false};
-        if (is.take.empty() || (is.on == was.on && is.take == was.take))
+            is = {was.take, false, is.launches};
+        const bool other = is.on != was.on || ! sameTake(is.take, was.take);
+        const bool restart = ! other && is.on && was.launches >= 0 && is.launches != was.launches;
+        was.launches = is.launches;
+        if (is.take.empty() || (is.on == was.on && is.take == was.take && ! restart))
             continue;
-        const bool launch = is.on != was.on || ! sameTake(is.take, was.take);
+        const bool launch = other || restart;
         const bool there = first_ && ! (waited_ && is.on);
-        add(i, is, there ? 0 : launch ? std::floor(seen_ + kSeenLate) : std::floor(seen_ / kKnobGrid) * kKnobGrid);
+        add(i, is, restart,
+            there    ? 0
+            : launch ? std::floor(seen_ + kSeenLate)
+                     : std::floor(seen_ / kKnobGrid) * kKnobGrid);
         was = std::move(is);
     }
     first_ = false;
 }
 
-void Arranger::add(std::size_t pad, const Seen& now, double beat)
+void Arranger::add(std::size_t pad, const Seen& now, bool restart, double beat)
 {
     const auto had = takes_.size();
     const int take = placeOf(takes_, now.take);
@@ -261,10 +269,11 @@ void Arranger::add(std::size_t pad, const Seen& now, double beat)
     const int p = static_cast<int>(pad);
     const auto last =
         std::find_if(events_.rbegin(), events_.rend(), [p](const Arrangement::Event& e) { return e.pad == p; });
-    Arrangement::Event e{beat, p, take, now.on, now.take.controls, now.take.countBeats, false};
+    Arrangement::Event e{beat, p, take, now.on, now.take.controls, now.take.countBeats, false, restart};
     if (last != events_.rend() && last->beat >= beat) // a knob turned right after its launch is the launch's
     {
         e.beat = last->beat;
+        e.restart = now.on && (restart || last->restart);
         *last = e;
     }
     else
@@ -310,7 +319,7 @@ void Arranger::nextRound(const Arrangement& a, double now, std::uint32_t sent)
         pad.on = false;
     for (const auto& e : a.events)
         if (e.beat <= 0)
-            pads_[static_cast<std::size_t>(e.pad)] = {a.padOf(e), e.on};
+            pads_[static_cast<std::size_t>(e.pad)] = {a.padOf(e), e.on, -1};
 }
 
 void Arranger::letGo(std::uint32_t sent)
@@ -353,7 +362,7 @@ void fillLanes(gui::home::ArrangerView& v, const Arrangement& a)
             if (was == nullptr || ! was->on)
                 return;
             auto& blocks = lane.blocks;
-            if (! blocks.empty() && blocks.back().to == was->beat && blocks.back().take == was->take)
+            if (! blocks.empty() && blocks.back().to == was->beat && blocks.back().take == was->take && ! was->restart)
                 blocks.back().to = beat;
             else
                 blocks.push_back({was->beat, beat, was->take});

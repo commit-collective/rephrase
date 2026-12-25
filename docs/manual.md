@@ -202,7 +202,7 @@ While HOLD is on:
 
 An effect that ends at the drop stops there. No echo or reverb rings over the first beat.
 
-For a full build, pick WASHOUT with SHIFT + FX, press STRIP HOLD, press the pads for the drop, and slide up the strip.
+For a full build, pick WASH with SHIFT + FX, press STRIP HOLD, press the pads for the drop, and slide up the strip.
 Press STRIP HOLD again just before the downbeat. Only Rephrase's own takes build. The decks play on as they are.
 
 STOP turns HOLD off and drops nothing.
@@ -218,9 +218,9 @@ them on the step keys and switch between them to build a progression, like scene
 - **SHIFT + a stored step key** stores the pads over that snapshot when you let go of the key.
 - **SHIFT + holding a stored step key** for a second deletes that snapshot. The delete can be undone.
 
-When a snapshot switches in, each pad takes the snapshot's take and knobs. A pad that keeps its take and plays on
-keeps its phase, and its knobs move to the snapshot's. A pad the snapshot plays that was stopped, or that gets another
-take, starts from the top. The pads the snapshot does not play stop, and an empty pad in the snapshot is emptied. Your
+When a snapshot switches in, each pad takes the snapshot's take and knobs. Every take the snapshot plays starts from its
+top on that bar, even one that was playing already, so its takes always line up the same way. Arm the snapshot that is
+playing to start it over. The pads the snapshot does not play stop, and an empty pad in the snapshot is emptied. Your
 PHONES cue, the selected pad and the view stay as they are. While the switch waits for its bar, the pads it
 changes refuse presses, knob turns and recording, and saving waits too, with WAIT FOR THE SNAPSHOT. STOP still
 switches the snapshot in on its bar, with its pads off MAIN.
@@ -379,8 +379,8 @@ than a bar, they play in a simpler form.
   and MUTE the first click shuffles a slice and the second drops one. The slices between the beats change first.
   It goes up to 15, which changes every slice but the first of a bar with 16. A bar with fewer slices stops changing
   sooner. DISTURB stays where it is when you press another pad.
-- To save a variation you like, store a [snapshot](#snapshots). A snapshot that keeps the take playing changes its
-  variation without restarting it.
+- To save a variation you like, store a [snapshot](#snapshots). The take starts from its top when you
+  arm it.
 
 A change starts with the next slice, and the take stays in phase. The variations work on both REPITCH and SLICE. The
 first slice always plays at its place, unless it is the only one. The waveform shows the result, with each changed
@@ -464,7 +464,7 @@ sound that comes in, and the colored part is what the effect makes of it:
 
 - ECHO, REVERB and REPEAT show a hit and what follows it. An echo's left side is above the middle and its right side
   below.
-- WASHOUT shows a hit, the space it leaves and the three echoes over it.
+- WASH shows a hit, the space it leaves and the hit coming back in it a beat later.
 - DUCKER shows the volume over one round, with a line that moves with the beat.
 - CHORUS, FLANGER and PHASER show their sweep. The line moves at its speed, not at its exact place.
 - DRIVE and LO-FI show a wave and how they bend it.
@@ -484,7 +484,7 @@ Knob 1 picks the effect, and knob 6 sets how much of it you hear, except for MAI
 | LO-FI | BITS | REDUCE, for fewer samples | TONE | |
 | EQ | LOW | MID | HIGH | MID FREQ |
 | COMP | THRESHOLD | RATIO | ATTACK | RELEASE |
-| WASHOUT | | | | |
+| WASH | | | | |
 | REPEAT, on MAIN only | SIZE, ⅛ to 1 beat | | | |
 
 Hold SHIFT while turning for the smallest step. Tap a knob's name or value to put it back to its start. On EFFECT, that
@@ -498,18 +498,19 @@ A take recorded on an empty pad starts without effects.
 
 The header always shows which effect it is and how much of it you hear. The name lights up while it is on.
 
-- **SHIFT + FX** goes to the next of ECHO, REVERB, REPEAT, DUCKER and WASHOUT. Knob 1 on the FX page picks one too.
+- **SHIFT + FX** goes to the next of ECHO, REVERB, REPEAT, DUCKER and WASH. Knob 1 on the FX page picks one too.
 - **The touch strip** plays it. Touch the strip to turn it on, and slide for more or less. It starts at the height you
   touch, wherever FX LEVEL is. When you let go, the effect goes back to how FX ON and FX LEVEL have it.
-- **FX ON** turns it on, and flashes while it is on. Press it again to turn it off. Echoes, reverb and WASHOUT ring out.
+- **FX ON** turns it on, and flashes while it is on. Press it again to turn it off. Echoes, reverb and WASH ring out.
 - **FX LEVEL** sets how much of it you hear. All five share it. Knob 6 shows the level but does not change it.
 
 REPEAT plays the last part of a beat over and over while it is on. When you turn it off, the takes are where they
 would have been without it. Turn FX LEVEL all the way up to hear the repeat alone. DUCKER dips the sound in time with the
 beat, at the RATE you set.
 
-WASHOUT washes a sound away as you turn it up: the low end leaves first, then grains, a long reverb and three echoes
-take over. It has a single control, its amount, and works on a take too.
+WASH washes a sound away into a long reverb as you turn it up. The low end thins out, the sound steps back, and each beat
+comes back softly in the reverb a beat later. It stays about as loud all the way up. It has a single control, its amount,
+and works on a take too.
 
 The effect works on what Rephrase plays on MAIN, not on the decks. PHONES has it on its MAIN side, and a recording from
 MAIN includes it. Its knobs are on the FX page. Rephrase remembers them for next time, whichever session you load, but it

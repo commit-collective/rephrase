@@ -7,6 +7,10 @@ Newest first. A release is a tagged commit.
 Play MAIN's effect on the touch strip and drop new takes together on the beat. Split takes into stems and mix them, turn takes into
 variations, and record an arrangement as you play.
 
+### Compatibility changes
+
+- A snapshot starts all its takes from the top, even those already playing. Arm it again to start it over.
+
 ### Takes
 
 - REC on a full set records over a take you can spare. NUDGE − brings the old one back.
@@ -18,7 +22,7 @@ variations, and record an arrangement as you play.
 - With STRIP HOLD on, pads and snapshots wait. Press it again and they land together on the launch quantize.
 - MAIN's effect can go off at the drop too, and leaves no tail over it.
 - The touch strip plays MAIN's effect. Touch it to turn the effect on, and slide for more.
-- WASHOUT is a new effect for MAIN and for takes. It thins the sound out and washes it away in reverb and echoes.
+- WASH is a new effect for MAIN and for takes. It thins the sound out and washes it away in a long reverb.
 - The header always shows MAIN's effect and its level.
 
 ### Screen

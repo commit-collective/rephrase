@@ -73,7 +73,7 @@ void wholeTake(DrawList& dl, const HomeView& view, const UiContext& ctx, const T
         mark(start);
         mark(end > 1.001f ? end - 1 : end);
     }
-    if (c.launchBeats < 0)
+    if (showsPlace(c))
         mark(wrapShare(start + std::clamp(c.progress, 0.0f, 1.0f) * share));
 }
 } // namespace
@@ -173,7 +173,7 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
 
     for (int i = 0; i < slices; ++i)
         markerLine(dl, ctx, edge(i), box.y, box.h, static_cast<float>(i) * c->markerBeats, cut ? 1 : 0.4f);
-    if (c->launchBeats < 0)
+    if (showsPlace(*c))
         dl.fill({box.x + progress * box.w - 1, box.y, 2, box.h}, p.text);
 }
 } // namespace gui::home

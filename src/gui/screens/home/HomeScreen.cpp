@@ -916,7 +916,7 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
             const RectF band{cell.x + 4, cell.y + kLineY, cell.w - 8, cell.h - kLineY - kWaveBottom};
             dl.fill({band.x, band.y, band.w, 1}, withAlpha(p.text, 0.2f));
             wholeWave(dl, c, band, withAlpha(p.text, 0.25f), withAlpha(p.text, 0.1f));
-            if (c.launchBeats < 0)
+            if (showsPlace(c))
                 dl.fill({playheadX(c, band), band.y, 1, band.h}, withAlpha(p.text, 0.4f));
         }
         if (look == PadLook::Recording)
@@ -1047,23 +1047,26 @@ void selectedTake(DrawList& dl, const HomeView& view, const UiContext& ctx, bool
             c.name.empty() ? p.muted : p.text, true);
 }
 
-// The header, each value under its label: Rephrase's transport, the master's bar and tempo, the input deck, PHONES
-// between the cue and MAIN, and the mode. SAMPLING is outlined in red, and filled while a take records.
+// The header, each value centred under its label: Rephrase's transport, the master's bar and tempo, the input deck,
+// PHONES between the cue and MAIN, and the mode. SAMPLING is outlined in red, and filled while a take records.
 void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     using State = TransportView::State;
     const auto& p = ctx.palette;
     char text[48];
     const float pad = tk::space[2];
-    dl.text(kLeft, kLabelY, Align::Left, TextStyleId::Label, p.muted, "REPHRASE");
+    // The middle of each column
+    constexpr float kStateX = 64, kBarX = 169, kMasterX = 282, kInputX = 389, kPhonesX = 490, kFxX = 591;
+    dl.text(kStateX, kLabelY, Align::Centre, TextStyleId::Label, p.muted, "REPHRASE");
     const auto boxed = [&](const char* word, std::uint32_t colour, std::uint32_t fill, bool filled)
     {
-        const RectF box{kLeft, kValueY - 13, ctx.measure(TextStyleId::Heading, word) + 2 * pad, 26};
+        const float w = std::round(ctx.measure(TextStyleId::Heading, word)) + 2 * pad;
+        const RectF box{std::round(kStateX - w / 2), kValueY - 13, w, 26};
         if (filled)
             dl.fill(box, fill);
         else
             insideStroke(dl, box, fill, static_cast<float>(tk::borderFocus));
-        dl.text(kLeft + pad, kValueY, Align::Left, TextStyleId::Heading, colour, word);
+        dl.text(kStateX, kValueY, Align::Centre, TextStyleId::Heading, colour, word);
     };
     const bool flash = ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs);
     if (view.gate.dropping)
@@ -1074,7 +1077,7 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
         switch (view.transport.state)
         {
         case State::Playing:
-            dl.text(kLeft + pad, kValueY, Align::Left, TextStyleId::Heading, p.on, "PLAYING");
+            dl.text(kStateX, kValueY, Align::Centre, TextStyleId::Heading, p.on, "PLAYING");
             break;
         case State::Stopped:
             boxed("STOPPED", p.text, p.lineStrong, false);
@@ -1089,14 +1092,13 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
         }
 
     const auto& t = view.timeline;
-    constexpr float kBarX = 132, kMasterX = 226, kInputX = 344, kPhonesX = 428, kFxX = 532;
-    dl.text(kBarX, kLabelY, Align::Left, TextStyleId::Label, p.muted, "BAR");
+    dl.text(kBarX, kLabelY, Align::Centre, TextStyleId::Label, p.muted, "BAR");
     if (t.beats)
         std::snprintf(text, sizeof text, "%lld.%d", static_cast<long long>(std::max<std::int64_t>(t.bar + 1, 1)),
                       std::clamp(static_cast<int>(t.phase) + 1, 1, 4));
     else
         std::snprintf(text, sizeof text, "-.-");
-    dl.text(kBarX, kValueY, Align::Left, TextStyleId::ValueL, t.beats ? p.text : p.muted, text);
+    dl.text(kBarX, kValueY, Align::Centre, TextStyleId::ValueL, t.beats ? p.text : p.muted, text);
 
     const int master = view.link.masterNumber;
     const double tempo = view.link.masterTempo;
@@ -1107,7 +1109,7 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
         std::snprintf(text, sizeof text, "MASTER %d", master);
     else
         std::snprintf(text, sizeof text, "NO MASTER");
-    dl.text(kMasterX, kLabelY, Align::Left, TextStyleId::Label,
+    dl.text(kMasterX, kLabelY, Align::Centre, TextStyleId::Label,
             ownClock      ? p.text
             : master != 0 ? p.master
                           : p.muted,
@@ -1116,26 +1118,29 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
         std::snprintf(text, sizeof text, "%.1f", tempo);
     else
         std::snprintf(text, sizeof text, "--.-");
-    dl.text(kMasterX, kValueY, Align::Left, TextStyleId::ValueL, tempo > 0 ? p.text : p.muted, text);
-    dl.text(kMasterX + ctx.measure(TextStyleId::ValueL, text) + tk::space[1], kValueY + 4, Align::Left,
-            TextStyleId::Caption, p.muted, "BPM");
+    const float tempoW = ctx.measure(TextStyleId::ValueL, text), unitW = ctx.measure(TextStyleId::Caption, "BPM");
+    const float tempoX = std::round(kMasterX - (tempoW + tk::space[1] + unitW) / 2);
+    dl.text(tempoX, kValueY, Align::Left, TextStyleId::ValueL, tempo > 0 ? p.text : p.muted, text);
+    dl.text(tempoX + tempoW + tk::space[1], kValueY + 4, Align::Left, TextStyleId::Caption, p.muted, "BPM");
 
-    dl.text(kInputX, kLabelY, Align::Left, TextStyleId::Label, p.muted, "INPUT");
+    dl.text(kInputX, kLabelY, Align::Centre, TextStyleId::Label, p.muted, "INPUT");
     if (view.link.internal != 0)
-        dl.text(kInputX, kValueY, Align::Left, TextStyleId::Heading, p.accent, inputText(view.link.internal));
+        dl.text(kInputX, kValueY, Align::Centre, TextStyleId::Heading, p.accent, inputText(view.link.internal));
     else if (view.link.followed != 0)
     {
         std::snprintf(text, sizeof text, "DECK %d", view.link.followed);
-        dl.text(kInputX, kValueY, Align::Left, TextStyleId::Heading, p.danger, text);
+        dl.text(kInputX, kValueY, Align::Centre, TextStyleId::Heading, p.danger, text);
     }
     else
-        dl.text(kInputX, kValueY, Align::Left, TextStyleId::Heading, p.muted, "NONE");
+        dl.text(kInputX, kValueY, Align::Centre, TextStyleId::Heading, p.muted, "NONE");
 
     // PHONES between the cue and MAIN, as the strip left it: a marker on a short track, CUE left, MAIN right
-    dl.text(kPhonesX, kLabelY, Align::Left, TextStyleId::Label, p.muted, "PHONES");
+    dl.text(kPhonesX, kLabelY, Align::Centre, TextStyleId::Label, p.muted, "PHONES");
     constexpr float kTrack = 28;
-    const float trackX = kPhonesX + ctx.measure(TextStyleId::Label, "CUE") + tk::space[2];
-    dl.text(kPhonesX, kValueY, Align::Left, TextStyleId::Label, p.cue, "CUE");
+    const float cueW = ctx.measure(TextStyleId::Label, "CUE"), mainW = ctx.measure(TextStyleId::Label, "MAIN");
+    const float cueX = std::round(kPhonesX - (cueW + mainW + kTrack) / 2 - tk::space[2]);
+    const float trackX = cueX + cueW + tk::space[2];
+    dl.text(cueX, kValueY, Align::Left, TextStyleId::Label, p.cue, "CUE");
     dl.fill({trackX, kValueY - 1, kTrack, 2}, p.line);
     const float at = trackX + kTrack * (1.0f - std::clamp(view.phonesMix, 0.0f, 1.0f));
     dl.fill({at - 1, kValueY - 6, 3, 12}, p.cue);
@@ -1145,8 +1150,8 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
     const auto& fx = view.mainFx;
     const auto lit = fx.leaving && flash ? p.warn : fx.on ? p.on : p.muted;
     std::snprintf(text, sizeof text, "FX %d%%", fx.percent);
-    dl.text(kFxX, kLabelY, Align::Left, TextStyleId::Label, lit, text);
-    dl.text(kFxX, kValueY, Align::Left, TextStyleId::Heading, fx.on ? lit : p.text, fx.name);
+    dl.text(kFxX, kLabelY, Align::Centre, TextStyleId::Label, lit, text);
+    dl.text(kFxX, kValueY, Align::Centre, TextStyleId::Heading, fx.on ? lit : p.text, fx.name);
 
     // The mode, over Rephrase's own tile
     bool recording = false;

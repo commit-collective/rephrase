@@ -1578,6 +1578,38 @@ void switches(int periodFrames, int roundTripFrames)
     CHECK(! b.bank.info(0).onMain);
 }
 
+// A take a switch keeps on MAIN: it plays on in its phase, or starts again from its top on the bar when asked to
+void switchRestarts()
+{
+    Bench b;
+    using S = engine::TakeBank::Switch;
+    b.runUntil(10000 + 3 * 22050);
+    engine::TakeSettings settings;
+    settings.lengthBeats = 8;
+    b.bank.setSettings(settings);
+    CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+    b.runUntil(10000 + 13 * 22050);
+    b.bank.toggleMain(0); // on MAIN from 16, 8 beats long
+    b.runUntil(10000 + 17.5 * 22050);
+    CHECK(b.bank.info(0).onMain && b.bank.info(0).beats == 8 && b.bank.info(0).launches == 1);
+    S keep;
+    keep.main = true;
+    b.bank.switchTo(0, keep);
+    b.bank.switchGo();
+    b.runUntil(10000 + 21 * 22050); // past 20: 5 beats in
+    CHECK(std::fabs(b.bank.info(0).progress - 5.0f / 8) < 0.02f && b.bank.info(0).launches == 1);
+    keep.restart = true;
+    b.bank.switchTo(0, keep);
+    b.bank.switchGo();
+    CHECK(b.bank.info(0).onMain && b.bank.info(0).startWait);
+    b.runUntil(10000 + 27.5 * 22050); // from 24 anyway, so once more from 28, half way through it
+    b.bank.switchTo(0, keep);
+    b.bank.switchGo();
+    b.runUntil(10000 + 29 * 22050);
+    CHECK(std::fabs(b.bank.info(0).progress - 1.0f / 8) < 0.02f && b.bank.info(0).launches == 3);
+    CHECK(b.bank.info(0).onMain && ! b.bank.info(0).startWait);
+}
+
 // STOP while a snapshot waits: it still switches in on its bar, with nothing launched on MAIN
 void switchStopped()
 {
@@ -1982,6 +2014,7 @@ int main()
     switches(256, 0);
     switches(64, 192);
     switchStopped();
+    switchRestarts();
     restoreForgetsStop();
     assets();
     assetStems();

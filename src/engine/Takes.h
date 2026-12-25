@@ -75,12 +75,13 @@ struct TakeSettings
 struct TakeInfo
 {
     TakeState state = TakeState::Empty;
-    std::uint32_t id = 0;   // the recorded take's, from 1: a new one for each cut, 0 when empty
-    bool onMain = false;    // plays on MAIN
-    bool startWait = false; // starts from its top on the master's next bar
-    bool stopWait = false;  // leaves MAIN on the master's next bar
-    bool switching = false; // a snapshot's switch waits for the master's next bar
-    bool inPhones = false;  // in the headphones
+    std::uint32_t id = 0;       // the recorded take's, from 1: a new one for each cut, 0 when empty
+    bool onMain = false;        // plays on MAIN
+    bool startWait = false;     // starts from its top on the master's next bar
+    bool stopWait = false;      // leaves MAIN on the master's next bar
+    std::uint32_t launches = 0; // how often the pad started from its top on MAIN: one more is a launch that landed
+    bool switching = false;     // a snapshot's switch waits for the master's next bar
+    bool inPhones = false;      // in the headphones
     // A new take of a playing pad, armed or recording: it replaces this one once whole
     TakeState next = TakeState::Empty;
     bool nextWaiting = false;
@@ -121,7 +122,7 @@ struct TakeEvent
         Refused,   // a retro take: value 0 when the deck gives no beats, 1 when the ring does not reach back far
                    // enough, 2 when the deck has not played that long
         Realigned, // value: how far it moved, in frames
-        OnAir,     // value: 1 on MAIN, 0 off
+        OnAir,     // value: 1 on MAIN from its top, 0 off
         Transport, // value: the transport's state (Transport)
         Bar,       // a master's bar, to trace the drift: value, the first playing take's offset from it in output
                    // frames, ahead when positive. aux, the bar's distance from four beats after the last, in frames.
@@ -213,9 +214,9 @@ public:
     bool restore(int slot, const Restored& r) noexcept;
     // A pad's part of a snapshot, on the master's next bar, with the launches and stops it needs on that bar. A new
     // take comes in stopped and launches from its top, in the headphones if the pad was. A take kept plays on in its
-    // phase, its knobs gliding. switchTo stages a pad's part, and switchGo asks every part staged for the same bar, so
-    // a snapshot never falls on two. Asked again before the bar, the last one wins. At once without bars. STOP takes
-    // a waiting switch off MAIN.
+    // phase, its knobs gliding, or starts again from its top with `restart`. switchTo stages a pad's part, and switchGo
+    // asks every part staged for the same bar, so a snapshot never falls on two. Asked again before the bar, the last
+    // one wins. At once without bars. STOP takes a waiting switch off MAIN.
     struct Switch
     {
         enum class Take : std::uint8_t
@@ -229,6 +230,7 @@ public:
         TakeControls controls; // Keep
         int countBeats = 0;    // Keep: the beats the knobs were set in, 0 for as it is counted now
         bool main = false;     // on MAIN from the bar
+        bool restart = false;  // Keep: from its top there, when it is on MAIN already
     };
     void switchTo(int slot, const Switch& s) noexcept;
     void switchGo(int beats = 0) noexcept; // on the next `beats`, 0 for LAUNCH QUANTIZE
@@ -404,10 +406,11 @@ private:
     Grid inputGrid_; // the input deck's grid as it came: grid_ is it without the loop when the length is not learnt
     Transport transport_ = Transport::Stopped;
     bool paused_ = false;
-    bool stopping_ = false;               // STOP waits for its bar: a second STOP is at once, PLAY undoes it
-    std::array<Switch, kTakes> switch_{}; // what each pad's switch does on its bar
-    std::uint32_t staged_ = 0;            // the pads whose switch waits for switchGo
-    std::uint32_t resume_ = 0;            // the takes STOP stopped, one bit each: PLAY starts them again
+    bool stopping_ = false;                        // STOP waits for its bar: a second STOP is at once, PLAY undoes it
+    std::array<Switch, kTakes> switch_{};          // what each pad's switch does on its bar
+    std::array<std::uint32_t, kTakes> launches_{}; // as TakeInfo says
+    std::uint32_t staged_ = 0;                     // the pads whose switch waits for switchGo
+    std::uint32_t resume_ = 0;                     // the takes STOP stopped, one bit each: PLAY starts them again
     void setTransport(Transport t) noexcept;
     double playingSince_ = 0;         // the first beat of the deck's current run of beats
     std::int64_t audioSince_ = 0;     // the first input frame of the deck and track that play now, 0 when not known

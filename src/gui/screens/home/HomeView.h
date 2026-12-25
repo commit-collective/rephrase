@@ -208,6 +208,13 @@ inline PadLook padLook(const TakeCell& c) noexcept
 // pitch is plain to hear.
 inline constexpr float kTempoOffPercent = 8.0f;
 
+// Whether a playing take's place in its round is worth showing: one that waits to launch starts from its top instead,
+// unless MAIN plays it already
+inline bool showsPlace(const TakeCell& c) noexcept
+{
+    return c.launchBeats < 0 || c.onMain;
+}
+
 struct TakesView
 {
     std::array<TakeCell, 16> cells{}; // pad 1 first
@@ -318,7 +325,7 @@ struct TimelineView
         bool onMain = false;
         bool silent = false; // on air while the transport is stopped
     };
-    static constexpr int kMaxClips = 2 * kTimelineRows; // a row holds a cut and what plays, or what records and comes
+    static constexpr int kMaxClips = 3 * kTimelineRows; // a row holds a cut, what plays and what it launches at most
     int rowCount = 0;                                   // the takes shown, kShownRows at most
     int hiddenTakes = 0;                                // the takes with a row that did not fit
     std::array<Clip, kMaxClips> clips{};

@@ -33,8 +33,9 @@ public:
     struct Live
     {
         Session pads{};
-        std::uint32_t main = 0;    // heard on MAIN, one bit each
-        std::uint32_t settled = 0; // one bit each
+        std::uint32_t main = 0;                               // heard on MAIN, one bit each
+        std::uint32_t settled = 0;                            // one bit each
+        std::array<std::uint32_t, engine::kTakes> launches{}; // as the engine's TakeInfo counts them
     };
     // What the arrangement asks of the pads, one bit each
     struct Due
@@ -44,6 +45,7 @@ public:
         Session to{};               // those pads
         std::uint32_t main = 0;     // the launches on MAIN
         std::uint32_t fresh = 0;    // the launches of a round just recorded over: the DJ's own changes are in them
+        std::uint32_t restarts = 0; // those of them from the top, even when the take is on MAIN already
         bool round = false;         // it started again from its first beat
         bool ended = false;         // it is over, and plays no more
     };
@@ -87,9 +89,10 @@ private:
     {
         PadTake take;
         bool on = false;
+        std::int64_t launches = -1; // -1: not looked at yet
     };
     std::shared_ptr<const Arrangement> merged(const Arrangement* base, double from, double to, double beats) const;
-    void add(std::size_t pad, const Seen& now, double beat);
+    void add(std::size_t pad, const Seen& now, bool restart, double beat);
 
     AudioPool& pool_;
     bool playing_ = false, recording_ = false, overdub_ = false;
@@ -103,7 +106,7 @@ private:
     {
         PadTake take;
         double beat = 0;
-        bool on = false, launch = false, there = false, fresh = false;
+        bool on = false, launch = false, restart = false, there = false, fresh = false;
     };
     std::array<Waiting, engine::kTakes> waiting_{};
     std::array<double, engine::kTakes> sentFor_{};

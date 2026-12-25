@@ -286,6 +286,8 @@ void putEvent(std::string& out, const Arrangement::Event& e)
             part(fields[i].name + "=" + fields[i].value);
     if (e.controls.stems != engine::TakeControls{}.stems)
         part("stems=" + std::to_string(e.controls.stems));
+    if (e.restart)
+        part("restart=1");
     out += '\n';
 }
 
@@ -311,7 +313,9 @@ bool eventOfLine(std::string_view line, Arrangement::Event& e)
     while (! line.empty())
     {
         const auto p = part();
-        if (const auto eq = p.find('='); eq != std::string_view::npos)
+        if (p == "restart=1")
+            e.restart = true;
+        else if (const auto eq = p.find('='); eq != std::string_view::npos)
             setField(knobs, p.substr(0, eq), p.substr(eq + 1));
     }
     repair(knobs);

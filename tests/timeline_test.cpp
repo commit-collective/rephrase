@@ -104,6 +104,26 @@ void barsAndPast()
     CHECK(! v.beats && v.nowPx == gui::home::kTimelinePx / 4 && near(v.phase, 0));
 }
 
+// A take on MAIN that starts again in 2 beats plays on until then
+void restarting()
+{
+    gui::home::TakesView takes;
+    auto& air = takes.cells[0];
+    air.state = TakeCell::State::Playing;
+    air.onMain = air.startWait = true;
+    air.beats = 8;
+    air.progress = 0.5f;
+    air.launchBeats = 2;
+    gui::home::TimelineView v;
+    app::TimelineInput in;
+    in.master = {true, 0, 1, 120};
+    in.takes = &takes;
+    in.transport.state = gui::home::TransportView::State::Playing;
+    app::fillTimeline(v, in);
+    CHECK(v.clipCount == 2 && near(v.clips[0].from, 0) && near(v.clips[0].to, 2) && near(v.clips[0].roundStart, -4));
+    CHECK(near(v.clips[1].from, 2) && near(v.clips[1].roundStart, 2) && ! v.clips[0].silent && ! v.clips[1].silent);
+}
+
 void clips()
 {
     gui::home::TakesView takes;
@@ -376,6 +396,7 @@ int main()
     history();
     barsAndPast();
     clips();
+    restarting();
     layoutBoxes();
     barCount();
     deckTouch();

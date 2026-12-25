@@ -617,12 +617,16 @@ def check_snapshot(r, c):
     heard = [k.left for k in decode(s.record(2.5))]
     c.measure("snapshot", heard)
     c.expect(len(heard) >= 4 and set(heard) <= set(want), "MAIN should play the take again %s: %s" % (want, heard))
+    p.press(STEP1)  # the one that plays: it starts over
+    c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "step 1 does not arm the snapshot that plays: %s" % log.recent())
+    c.expect(log.wait("on air", 3, s.pump), "the snapshot does not start over: %s" % log.recent())
     p.press(SCENE)
     c.expect(log.wait("SCENE open", 2, s.pump), "SCENE does not open its page")
     p.press(BROWSE_PUSH)  # snapshot 1, the one armed, in focus
     c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "a push on SCENE does not arm: %s" % log.recent())
     p.press(BACK)
     c.expect(log.wait("SCENE closed", 2, s.pump), "BACK does not leave the page")
+    s.pump(2.5)  # until the bar the pads refuse presses
     p.pad(0)  # a change to store: the take off MAIN on the next bar
     s.pump(2.5)
     p.shift(STEP1)
@@ -759,7 +763,7 @@ def check_drop(r, c):
     p, s = Panel(r), r.session
     log, take = take_on_main(r, c)
     level = clicks.peak(s.record(2.2))
-    for _ in range(4):  # ECHO to WASHOUT
+    for _ in range(4):  # ECHO to WASH
         p.shift(FX_SELECT)
         s.pump(0.3)
     s.send("strip 60")

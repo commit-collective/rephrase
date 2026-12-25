@@ -625,7 +625,8 @@ void TakeBank::switchGo(int beats) noexcept
         const bool want = s.main && has;
         scheduler_.cancelLaunch(slot);
         scheduler_.cancelStop(slot);
-        if (want && ! on && s.take == Switch::Take::Keep) // a new take asks for its own launch once it is there
+        if (want && (! on || s.restart) &&
+            s.take == Switch::Take::Keep) // a new take asks for its own launch once it is there
             scheduler_.requestLaunch(slot, here, beats);
         else if (! want && on && s.take == Switch::Take::Keep)
             scheduler_.requestStop(slot, here, beats);
@@ -1025,11 +1026,9 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             launch = false;
             scheduler_.cancelLaunch(slot);
             t.launched = launched = true;
-            if (! t.toMain)
-            {
-                t.toMain = true;
-                push(TakeEvent::Kind::OnAir, slot, 1);
-            }
+            ++launches_[index(slot)];
+            t.toMain = true;
+            push(TakeEvent::Kind::OnAir, slot, 1);
         }
         if (stopWait && f >= stopAt)
         {
@@ -1462,6 +1461,7 @@ TakeInfo TakeBank::info(int slot) const noexcept
     case TakeState::Playing:
         i.onMain = t.toMain;
         i.startWait = scheduler_.launching(slot);
+        i.launches = launches_[index(slot)];
         i.stopWait = scheduler_.stopping(slot);
         i.inPhones = t.inPhones;
         if (const auto& n = next_[index(slot)]; n.state == TakeState::Armed || n.state == TakeState::Recording)

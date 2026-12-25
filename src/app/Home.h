@@ -250,9 +250,10 @@ private:
     // The pads switch to snapshot `index` on the launch quantize, with `drop` as HOLD ends. False when refused
     bool arm(int index, bool drop = false);
     // The pads of `which` go from one session to another on the launch quantize, all on the same beat, those of `main`
-    // on MAIN from there. One bit a pad in both masks. `beats`: a quantize of its own, 0 for the launch quantize
-    void switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which, int beats = 0,
-                    bool drop = false);
+    // on MAIN from there. Those of `restart` that keep their take on MAIN start it again from its top, the others play
+    // on. One bit a pad in the masks. `beats`: a quantize of its own, 0 for the launch quantize
+    void switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which,
+                    std::uint32_t restart = 0, int beats = 0, bool drop = false);
     // The arrangement (HomeArranger.cpp)
     double arrangerNow() const noexcept // in beats of the master, a bar at each multiple of 4
     {

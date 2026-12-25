@@ -23,6 +23,8 @@ struct Arrangement
         engine::TakeControls controls{};
         int countBeats = 0;  // as PadTake's
         bool launch = false; // it changes the take or whether it is on MAIN, so it falls on a beat. Set by tidy().
+        bool restart =
+            false; // its take on MAIN starts again from its top, as a snapshot has it. Then `launch` is set too
         bool operator==(const Event&) const = default;
     };
     std::vector<PadTake> takes; // each once, its knobs in the events

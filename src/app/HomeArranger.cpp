@@ -41,8 +41,9 @@ Arranger::Live Home::livePads() const
     {
         const auto& t = snap_.takes[i];
         const bool plays = t.state == engine::TakeState::Playing && ! t.clearing;
-        if (plays && t.onMain && ! t.startWait)
+        if (plays && t.onMain)
             live.main |= bitOf(i);
+        live.launches[i] = t.launches;
         const auto& pad = padAudio_[i];
         const bool kept = plays ? pad.asset.valid() && pad.id == t.id : ! pad.asset.valid();
         if (! sent && kept && ! applying(static_cast<int>(i), snap_))
@@ -132,7 +133,8 @@ void Home::followArrangement(const Arranger::Due& due, const Arranger::Live& liv
         }
         else if (audio_.frames(want.asset) == nullptr)
             continue;
-        else if (! sameTake(from[i], want) || ! sameKnobs(from[i], want) || ((live.main ^ due.main) & bit) != 0)
+        else if (! sameTake(from[i], want) || ! sameKnobs(from[i], want) ||
+                 (((live.main ^ due.main) | due.restarts) & bit) != 0)
         {
             change(i);
             launches |= bit;
@@ -147,7 +149,7 @@ void Home::followArrangement(const Arranger::Due& due, const Arranger::Live& liv
     apply(from, knobs);
     if (launches == 0)
         return;
-    switchPads(from, to, due.main, launches, 1);
+    switchPads(from, to, due.main, launches, due.restarts, 1);
     switchFor_ = SwitchFor::Arrangement;
     stemStep_ = false;
 }

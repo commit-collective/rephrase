@@ -2051,7 +2051,9 @@ bool Home::arm(int index, bool drop)
             return false;
         }
     groovePads_.cancel(); // the snapshot says what each take plays, not a fill let go later
-    switchPads(steps_.current(), to.pads, to.main, (1u << engine::kTakes) - 1, 0, drop);
+    // All it plays starts from the top on the same bar, so its takes always meet the same way
+    constexpr std::uint32_t kAll = (1u << engine::kTakes) - 1;
+    switchPads(steps_.current(), to.pads, to.main, kAll, kAll, 0, drop);
     switchFor_ = SwitchFor::Snapshot;
     stemStep_ = false;
     scene_ = index;
@@ -2063,8 +2065,8 @@ bool Home::arm(int index, bool drop)
     return true;
 }
 
-void Home::switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which, int beats,
-                      bool drop)
+void Home::switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which,
+                      std::uint32_t restart, int beats, bool drop)
 {
     using K = engine::TakeCommand::Kind;
     using S = engine::TakeBank::Switch::Take;
@@ -2077,6 +2079,7 @@ void Home::switchPads(const Session& from, const Session& to, std::uint32_t main
         c.kind = K::Switch;
         c.slot = static_cast<int>(i);
         c.pad.main = (main & (1u << i)) != 0;
+        c.pad.restart = (restart & (1u << i)) != 0;
         const int countBeats = want.countBeats > 0 ? want.countBeats : want.cutBeats;
         Took what = Took::Knobs;
         if (want.empty())

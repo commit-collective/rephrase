@@ -216,14 +216,22 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
             // Its rounds, one clip for them all: from its launch when it waits for one, else from now
             Clip p = base;
             p.kind = K::Plays;
+            const bool paused = in.transport.state == gui::home::TransportView::State::Paused;
             const float round = c.roundBeats > 0 ? c.roundBeats : length; // LENGTH may have shortened it
-            p.roundStart = c.launchBeats >= 0 ? c.launchBeats : -c.progress * round;
             p.roundBeats = round;
+            if (c.onMain && c.launchBeats > 0) // it plays on until it starts again
+            {
+                Clip until = p;
+                until.roundStart = -c.progress * round;
+                until.to = std::min(c.launchBeats, v.aheadBeats);
+                until.silent = paused;
+                add(until);
+            }
+            p.roundStart = c.launchBeats >= 0 ? c.launchBeats : -c.progress * round;
             p.from = std::max(p.roundStart, 0.0f);
             p.to = v.aheadBeats;
             // Heard nowhere: stopped and out of the headphones, or on MAIN while paused
-            p.silent = c.onMain ? in.transport.state == gui::home::TransportView::State::Paused
-                                : ! c.inPhones && ! c.startWait;
+            p.silent = c.onMain ? paused : ! c.inPhones && ! c.startWait;
             add(p);
             break;
         }

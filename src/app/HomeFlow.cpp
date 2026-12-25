@@ -213,7 +213,7 @@ void Home::wear(double nowMs)
             continue;
         const bool there = t.state == engine::TakeState::Playing && ! t.clearing;
         const Wear::Heard heard = there ? Wear::Heard{t.id, controls_[k].groove, controls_[k].stems} : Wear::Heard{};
-        wear_.update(i, heard, t.onMain && ! t.startWait, beats);
+        wear_.update(i, heard, t.onMain, beats);
         view_.takes.cells[k].heardBars = static_cast<int>(wear_.beats(i) / 4);
         view_.takes.cells[k].stale = wear_.stale(i);
     }

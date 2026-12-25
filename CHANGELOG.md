@@ -2,7 +2,9 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.8.0
+
+Split a take into drums, bass, vocals and other, and play its stems on the pads.
 
 ### Stems
 

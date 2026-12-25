@@ -368,8 +368,9 @@ them.
 A take on MAIN that isn't split can't drop a stem, so it plays on whole. A message tells you which one. The swap reaches
 takes on other rows of pads too. Launching a take from the normal page doesn't take stems from the others.
 
-NUDGE − undoes a swap. If the swap launched a take, NUDGE − also takes it off MAIN, on the LAUNCH QUANTIZE. You can't
-launch a take from this page while another one records.
+NUDGE − undoes a swap, with everything that came in on the same beat. If the swap launched a take, NUDGE − also takes it
+off MAIN, on the LAUNCH QUANTIZE. You can't launch a take from this page while another one records. STOP calls off the
+launches that wait. The stems still change.
 
 A take can be split once it is recorded, up to 64 seconds of it. With all four stems on you hear the recording itself.
 The knobs, the variations and the effects work on the stems that are on. Snapshots and sessions keep the stems, and

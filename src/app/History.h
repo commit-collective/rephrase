@@ -73,10 +73,10 @@ public:
 
     // `now` becomes the current session, a new step, when it differs from it. What could be redone is gone. `sent`
     // is the engine's command count, for the pool to know when the audio let go is no longer read. `launched`: the
-    // pads the step brought to MAIN, one bit each.
+    // pads the step brought to MAIN, one bit each. A launch is a step even when no pad differs.
     bool commit(const Session& now, std::uint32_t sent, std::uint32_t launched = 0)
     {
-        if (now == current_.pads)
+        if (now == current_.pads && launched == 0)
             return false;
         retain(now);
         undo_.push_back(current_);
@@ -84,6 +84,21 @@ public:
         current_.launched = launched;
         forget(sent);
         return true;
+    }
+    // The last step becomes `now` and `launched`, while the pads still wait for it. False when nothing is left of it,
+    // the step gone.
+    bool amend(const Session& now, std::uint32_t sent, std::uint32_t launched)
+    {
+        retain(now);
+        release(current_.pads, sent);
+        current_.pads = now;
+        current_.launched = launched;
+        if (launched != 0 || undo_.empty() || undo_.back().pads != now)
+            return true;
+        release(current_, sent);
+        current_ = undo_.back();
+        undo_.pop_back();
+        return false;
     }
     // A loaded session's pads and snapshots, the current ones, a step of their own. The snapshots are new, held by
     // nothing else the history keeps.

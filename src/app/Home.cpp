@@ -14,6 +14,7 @@
 #include <bit>
 #include <cmath>
 #include <span>
+#include <utility>
 
 namespace app
 {
@@ -254,6 +255,8 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         t.kind = c.kind == H::Play ? engine::TakeCommand::Kind::Play : engine::TakeCommand::Kind::Stop;
         if (! engine_.send(t))
             notify("TOO MANY PRESSES AT ONCE");
+        else if (c.kind == H::Stop)
+            cancelLaunches();
         break;
     }
     case H::PhonesMix: // PHONES between the cue (up) and MAIN (down). It stays where it is left
@@ -468,23 +471,30 @@ void Home::swapStem(int slot, engine::Stem stem, bool alone)
     }
     else
     {
-        if (! waits && ! canStep("STEM LAUNCH"))
+        constexpr auto kWhat = "STEM LAUNCH";
+        if (waits ? recordingHolds(kWhat) : ! canStep(kWhat))
             return;
-        const Session from = steps_.current();
+        // The pads as they are now: one that joins what waits may have had a knob turned since
+        const Session from = steps_.current(), now = session(snap_);
         Session pads = from;
         for (std::size_t i = 0; i < pads.size(); ++i)
             if ((which & (1u << i)) != 0)
             {
-                if (pads[i].empty() || pads[i].id != snap_.takes[i].id) // recorded since
+                if (now[i].empty() || now[i].id != from[i].id) // recorded since
                 {
                     notify("WAIT, THE TAKE IS NOT READY");
                     return;
                 }
+                pads[i] = now[i];
                 pads[i].controls.stems = to.on[i];
             }
         switchPads(from, pads, to.main, which);
         stemSwitch_ = true;
-        steps_.commit(pads, engine_.sent(), to.main & ~was.main);
+        // One step for all that comes in on the same beat
+        const bool amends = waits && stemStep_;
+        stemLaunched_ = ((amends ? stemLaunched_ : 0) | (to.main & ~was.main)) & to.main;
+        stemStep_ = amends ? steps_.amend(pads, engine_.sent(), stemLaunched_)
+                           : steps_.commit(pads, engine_.sent(), stemLaunched_);
         APP_LOG_INFO("stems", "STEMS wait for the launch of take %d", slot + 1);
     }
     const bool on = (to.on[static_cast<std::size_t>(slot)] & engine::stemBit(stem)) != 0;
@@ -1752,15 +1762,29 @@ const char* Home::switchText() const noexcept
     return stemSwitch_ ? "WAIT FOR THE STEMS" : "WAIT FOR THE SNAPSHOT";
 }
 
+bool Home::recordingHolds(const char* what)
+{
+    if (! recording())
+        return false;
+    notify(std::string("NO ") + what + " WHILE A TAKE RECORDS");
+    return true;
+}
+
+void Home::cancelLaunches()
+{
+    if (! switching())
+        return;
+    switchMain_ = 0;
+    if (stemStep_ && std::exchange(stemLaunched_, 0) != 0)
+        stemStep_ = steps_.amend(Session(steps_.current()), engine_.sent(), 0);
+}
+
 // Before a step of the history: the pads as they are kept first, a knob still turning a step of its own. The
 // decks' beats still on their way to the engine do not hold it up.
 bool Home::canStep(const char* what)
 {
-    if (recording())
-    {
-        notify(std::string("NO ") + what + " WHILE A TAKE RECORDS");
+    if (recordingHolds(what))
         return false;
-    }
     if (switching())
     {
         notify(switchText());
@@ -1800,6 +1824,7 @@ void Home::step(bool redo)
                 which |= 1u << i;
         switchPads(from, *to, redo ? main | launched : main & ~launched, which);
         stemSwitch_ = true;
+        stemStep_ = false; // a step of its own, whatever is added to it
     }
     else
         apply(from, *to);
@@ -1954,7 +1979,7 @@ void Home::arm(int index)
         }
     groovePads_.cancel(); // the snapshot says what each take plays, not a fill let go later
     switchPads(steps_.current(), to.pads, to.main, (1u << engine::kTakes) - 1);
-    stemSwitch_ = false;
+    stemSwitch_ = stemStep_ = false;
     scene_ = index;
     if (steps_.commit(to.pads, engine_.sent()))
         APP_LOG_INFO("takes", "SNAPSHOT %d armed, undo step %zu", index + 1, steps_.undoSteps());

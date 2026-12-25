@@ -824,10 +824,28 @@ def check_stem_swap(r, c):
         heard("drums_vocals", (0, 2))
         s.shot(os.path.join(OUT, "stem_swap.png"))
         for what, key, swapped in (("undo_vocals", NUDGE_DOWN, (0,)), ("undo_launch", NUDGE_DOWN, ()),
-                                   ("redo_launch", NUDGE_UP, (0,))):
+                                   ("redo_launch", NUDGE_UP, (0,)), ("undo_again", NUDGE_DOWN, ())):
             p.press(key)
             s.pump(2.8)
             heard(what, swapped)
+        # Two stems for the same beat are one step. The beat can fall between the presses: then once more
+        for _ in range(3):
+            waits = "STEMS wait for the launch of take 2"
+            p.pad(STEM_PADS[0] + 1)
+            c.expect(log.wait(waits, 2, s.pump), "the stem launches nothing: %s" % log.recent())
+            p.pad(STEM_PADS[2] + 1)
+            joined = log.wait(waits, 1, s.pump)
+            s.pump(2.8)
+            if joined:
+                break
+            for _ in range(2):
+                p.press(NUDGE_DOWN)
+                s.pump(2.8)
+        c.expect(joined, "the second stem never joins the first")
+        heard("both", (0, 2))
+        p.press(NUDGE_DOWN)
+        s.pump(2.8)
+        heard("undo_both", ())
 
 
 def take_beat(take, n):

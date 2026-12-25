@@ -238,6 +238,8 @@ private:
     void removeSnapshot(int index);          // a step of its own
     bool switching() const noexcept;         // a snapshot armed waits for its bar
     bool switchWaits(int slot);              // the pad's part of a snapshot waits for its bar: a note says so
+    void cancelLaunches();                   // STOP: what waits still switches, off MAIN
+    bool recordingHolds(const char* what);   // a take records, so `what` has to wait: a note says so
     bool canStep(const char* what);          // no take records, no edit or snapshot waits: else a note says so
     std::uint32_t onMain() const noexcept;   // the pads on MAIN, or going on, one bit each
     bool freeHistory();                      // the oldest step let go for memory, false when none
@@ -335,15 +337,17 @@ private:
     DeleteHolds<> holds_;
     GroovePads groovePads_;
     DeleteHolds<kSnapshots>
-        stepHolds_;                // SHIFT + a step key: a tap stores the pads over its snapshot, a hold deletes it
-    bool settingsSent_ = false;    // whether the engine has the last take settings
-    bool sourceSent_ = true;       // whether the engine has INPUT's source
-    std::uint32_t armSent_ = 0;    // Engine::sent() after the last new take: INPUT holds until the engine has it
-    int recSlot_ = -1;             // the take REC armed last
-    int scene_ = -1;               // the snapshot armed or stored last
-    std::uint32_t armedAt_ = 0;    // the engine's command count once the last switch of the pads was sent
-    std::uint32_t switchMain_ = 0; // the pads that switch leaves on MAIN, one bit each
-    bool stemSwitch_ = false;      // the stem page asked for it, so its pads can still add to it
+        stepHolds_;                  // SHIFT + a step key: a tap stores the pads over its snapshot, a hold deletes it
+    bool settingsSent_ = false;      // whether the engine has the last take settings
+    bool sourceSent_ = true;         // whether the engine has INPUT's source
+    std::uint32_t armSent_ = 0;      // Engine::sent() after the last new take: INPUT holds until the engine has it
+    int recSlot_ = -1;               // the take REC armed last
+    int scene_ = -1;                 // the snapshot armed or stored last
+    std::uint32_t armedAt_ = 0;      // the engine's command count once the last switch of the pads was sent
+    std::uint32_t switchMain_ = 0;   // the pads that switch leaves on MAIN, one bit each
+    bool stemSwitch_ = false;        // the stem page asked for it, so its pads can still add to it
+    bool stemStep_ = false;          // the history's last step is that switch, and what is added to it amends it
+    std::uint32_t stemLaunched_ = 0; // the pads it brings to MAIN, one bit each
     std::string takeName_;
     std::array<std::string, 16> names_{};  // each take's, given when it is whole
     std::array<TakeSource, 16> sources_{}; // each take's track and deck when its cut began

@@ -150,6 +150,33 @@ void launches()
     CHECK(h.undo() != nullptr && h.launched() == 0b10);
     CHECK(h.undo() != nullptr && h.launched() == 0);
     CHECK(h.redo() != nullptr && h.launched() == 0b10);
+    CHECK(h.commit(s, 3, 0b100) && h.undoSteps() == 2 && h.launched() == 0b100); // no pad differs
+    CHECK(h.undo() != nullptr && h.launched() == 0b10);
+}
+
+// What is added while the pads wait goes into the same step, and nothing is left of a step called off
+void amends()
+{
+    app::AudioPool pool;
+    app::History h(pool);
+    app::Session one{};
+    one[0] = take(pool, 1);
+    CHECK(h.commit(one, 1));
+    app::Session two = one;
+    two[0].controls.stems = 1;
+    CHECK(h.commit(two, 2, 0b1));
+    two[0].controls.stems = 3;
+    CHECK(h.amend(two, 3, 0b1) && h.undoSteps() == 2 && h.current() == two && h.launched() == 0b1);
+    CHECK(h.undo() != nullptr && h.current() == one);
+    CHECK(h.redo() != nullptr && h.current() == two && h.launched() == 0b1);
+    CHECK(h.amend(two, 4, 0) && h.undoSteps() == 2 && h.launched() == 0);
+    CHECK(! h.amend(one, 5, 0) && h.undoSteps() == 1 && h.current() == one);
+    // Each step let go gives back what it held, no more and no less
+    CHECK(! gone(pool, one[0].asset));
+    h.clear(6);
+    CHECK(! gone(pool, one[0].asset));
+    pool.release(one[0].asset, 6);
+    CHECK(gone(pool, one[0].asset));
 }
 } // namespace
 
@@ -157,6 +184,7 @@ int main()
 {
     steps();
     launches();
+    amends();
     oldestFirst();
     snapshots();
     if (failures != 0)

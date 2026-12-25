@@ -91,9 +91,7 @@ void Home::runArranger(double nowMs)
             {
                 if (auto next = arranger_.recordedRound(*a); next != nullptr)
                     arrange(std::move(next));
-                arranger_.endRound(engine_.sent());
-                arranger_.seek(*steps_.arrangement(), now);
-                arrangedPads_ = 0; // what the DJ put on the pads is in it now
+                arranger_.nextRound(*steps_.arrangement(), now, engine_.sent());
             }
             if (due.ended && ! arranger_.recording())
                 notify("THE ARRANGEMENT IS OVER");
@@ -111,6 +109,11 @@ void Home::followArrangement(const Arranger::Due& due, const Arranger::Live& liv
     const Session& from = live.pads;
     Session to = from;
     std::uint32_t launches = 0;
+    const auto change = [&](std::size_t i)
+    {
+        arrangedFirst_ = arrangedFirst_ || ! sameTake(from[i], due.to[i]) || ! sameKnobs(from[i], due.to[i]);
+        to[i] = due.to[i];
+    };
     for (std::size_t i = 0; i < to.size(); ++i)
     {
         const std::uint32_t bit = bitOf(i);
@@ -119,19 +122,19 @@ void Home::followArrangement(const Arranger::Due& due, const Arranger::Live& liv
         const auto& want = due.to[i];
         auto& last = arrangedTo_[i];
         const bool known = (arrangedPads_ & bit) != 0;
-        if (known && ! sameTake(from[i], last) && ! sameTake(from[i], want))
+        if (known && (due.fresh & bit) == 0 && ! sameTake(from[i], last) && ! sameTake(from[i], want))
             continue;
         if ((due.launches & bit) == 0)
         {
             if (! known || ! sameKnobs(from[i], last) || ! sameTake(from[i], want))
                 continue;
-            to[i] = want;
+            change(i);
         }
         else if (audio_.frames(want.asset) == nullptr)
             continue;
         else if (! sameTake(from[i], want) || ! sameKnobs(from[i], want) || ((live.main ^ due.main) & bit) != 0)
         {
-            to[i] = want;
+            change(i);
             launches |= bit;
         }
         last = want;
@@ -147,7 +150,6 @@ void Home::followArrangement(const Arranger::Due& due, const Arranger::Live& liv
     switchPads(from, to, due.main, launches, 1);
     switchFor_ = SwitchFor::Arrangement;
     stemStep_ = false;
-    arrangedFirst_ = true;
 }
 
 // What the arrangement moved is no step of its own: the DJ's own edits are what an undo takes back. The pads as it
@@ -220,8 +222,15 @@ void Home::endArrangement()
         const auto bars = std::lround(a->beats / 4);
         APP_LOG_INFO("arranger", "RECORDED %ld bars, %zu changes, %zu takes", bars, a->events.size(), a->takes.size());
         notify("ARRANGEMENT RECORDED, " + std::to_string(bars) + (bars == 1 ? " BAR" : " BARS"));
+        // What the DJ put on the pads is in it now. One that still switches goes where it was asked to.
+        const auto live = livePads();
+        for (const auto& e : a->events)
+            if (const auto i = static_cast<std::size_t>(e.pad); (live.settled & bitOf(i)) != 0)
+            {
+                arrangedTo_[i] = live.pads[i];
+                arrangedPads_ |= bitOf(i);
+            }
         arrange(std::move(a));
-        arrangedPads_ = 0;
     }
     else
         notify("NOTHING PLAYED ON MAIN TO RECORD");

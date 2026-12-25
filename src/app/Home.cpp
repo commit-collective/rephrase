@@ -253,8 +253,10 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         break;
     case H::Stop:
         if (transport(engine::TakeCommand::Kind::Stop))
+        {
             cancelLaunches();
-        stopArranger();
+            stopArranger();
+        }
         break;
     case H::Arrange:
         playArrangement();
@@ -2111,7 +2113,9 @@ void Home::renameSession(int number, std::string name)
 
 void Home::loadSession(int number)
 {
-    if (! sessions_.load(number))
+    if (arranger_.recording())
+        notify("NO LOAD WHILE THE ARRANGEMENT RECORDS");
+    else if (! sessions_.load(number))
         notify(sessions_.takeNote());
 }
 
@@ -2120,7 +2124,7 @@ void Home::loadSession(int number)
 bool Home::takeLoaded(const LoadedSession& loaded)
 {
     const auto& s = snap_;
-    if (recording() || ! engine_.editsApplied(s.applied))
+    if (recording() || arranger_.recording() || ! engine_.editsApplied(s.applied))
         return false;
     editMs_ = -1;
     if (! keepSteps(lastFrameMs_)) // the pads as they are, kept first for the load to be undone

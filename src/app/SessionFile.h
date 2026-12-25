@@ -36,7 +36,11 @@ inline constexpr int kSessionsMax = 9999;
 // The most of a session.txt read: 16 pads, 16 full snapshots and a full arrangement, with long titles, take less than
 // half of it
 inline constexpr std::size_t kSessionTextBytes = 4 * 1024 * 1024;
-inline constexpr int kSessionFormat = 1; // session.txt's `format`, raised when a reader of an older one would err
+// session.txt's `format`: the newest read, raised when a reader of an older one would err. One without an arrangement
+// is written as the first, which every Rephrase reads.
+inline constexpr int kSessionFormat = 2;
+inline constexpr int kPlainSessionFormat = 1;
+inline constexpr double kArrangementBeats = 1e6; // the longest arrangement read, days of it
 
 // A pad as session.txt keeps it
 struct SavedPad

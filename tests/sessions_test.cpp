@@ -185,6 +185,7 @@ void arrangement()
     a.takes = {pads[2], take(pool, 0.75f, 600)};
     a.beats = 8;
     a.events = {{0, 2, 0, true, {}, 0, true}, {4, 5, 1, true, {}, 0, true}};
+    a.events[1].controls.stems = 0b0101; // of a take without stems
     CHECK(s.save(pads, {}, 0, &a));
     settle(s, w);
     CHECK(std::filesystem::exists(kFolder + "/0001/arr002.wav") &&
@@ -201,6 +202,7 @@ void arrangement()
     CHECK(b.beats == 8 && b.events.size() == 2 && b.takes.size() == 2 && b.takes[0].asset == l->pads[2].asset);
     const auto own = b.takes[1].asset;
     CHECK(pool.length(own) == 600 && b.events[1].take == 1 && b.events[1].beat == 4);
+    CHECK(b.events[1].controls.stems == engine::kAllStems);
     s.dropLoaded(0);
     pool.collect({});
     CHECK(pool.frames(own) == nullptr);

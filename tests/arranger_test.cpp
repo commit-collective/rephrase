@@ -4,6 +4,7 @@
 #include "app/History.h"
 #include "gui/screens/home/HomeView.h"
 
+#include <cmath>
 #include <cstdio>
 #include <vector>
 
@@ -199,6 +200,68 @@ void overdubbed()
                       [](const auto& e) { return e.pad == 2 && e.on && e.beat == 6; }));
 }
 
+// Recorded over round after round: what a round added plays from its own beat in the next, and stays there untouched
+void overdubbedRounds()
+{
+    Rig r;
+    const auto one = recordedOne(r);
+    if (one == nullptr)
+        return;
+    r.arranger.endRecording(0);
+    auto looping = *one;
+    looping.loop = true;
+    auto a = std::make_shared<const app::Arrangement>(looping);
+    app::Arranger::Due asked;
+    int rounds = 0;
+    const auto go = [&](double to) // a launch falls on its beat, as the engine has it
+    {
+        for (; r.now < to; r.now += 0.01)
+        {
+            if (asked.launches != 0 && std::floor(r.now) > std::floor(r.now - 0.01))
+            {
+                for (std::size_t i = 0; i < 16; ++i)
+                    if ((asked.launches & (1u << i)) != 0)
+                        r.live.pads[i] = asked.to[i];
+                r.live.main = (r.live.main & ~asked.launches) | asked.main;
+                asked = {};
+                r.live.settled = kAll;
+            }
+            r.arranger.capture(r.now, r.live);
+            const auto d = r.arranger.due(*a, r.now, kAll);
+            for (std::size_t i = 0; i < 16; ++i)
+                if ((d.knobs & (1u << i)) != 0)
+                    r.live.pads[i] = d.to[i];
+            if (d.launches != 0)
+            {
+                asked = d;
+                r.live.settled = kAll & ~d.launches;
+            }
+            if (d.round && r.arranger.recording())
+            {
+                ++rounds;
+                if (auto next = r.arranger.recordedRound(*a); next != nullptr)
+                    a = std::move(next);
+                r.arranger.nextRound(*a, r.now, 0);
+            }
+        }
+    };
+    r.live.main = 0;
+    r.now = 21;
+    r.arranger.play(r.now); // from 24
+    go(26);
+    r.arranger.record(a.get(), r.now);
+    go(30.05);
+    r.live.main |= 4; // pad 3 on beat 6, to the end
+    go(36.3);
+    CHECK(rounds == 1 && a->events.size() == one->events.size() + 2);
+    CHECK((r.live.main & 4) == 0); // off again until its beat
+    const auto first = a->events;
+    go(48.3);
+    CHECK(rounds == 2 && a->events == first);
+    go(54.5);
+    CHECK((r.live.main & 4) != 0 && r.live.pads[0].controls.level10 == -60);
+}
+
 void shown()
 {
     Rig r;
@@ -247,6 +310,7 @@ int main()
     playedBack();
     looped();
     overdubbed();
+    overdubbedRounds();
     shown();
     held();
     if (failures == 0)

@@ -215,7 +215,8 @@ change.
 1. Press **SHIFT + PATTERN** to record. PATTERN blinks. The first bar is the one where a take first plays on MAIN.
 2. Play the pads and the snapshots as usual.
 3. Press **PATTERN** to stop. The recording ends on a whole bar.
-4. Press **PATTERN** again to play it from the next bar. PATTERN stays lit. Press it once more to stop it.
+4. Press **PATTERN** again to play it from the next bar, or the one after when the bar is less than half a beat away.
+   PATTERN stays lit. Press it once more to stop it. A launch less than half a beat away still comes.
 
 Press **BAR 4** or tap **D** to see it. Each pad has a lane, with a block where its take plays on MAIN and a small mark
 where a knob is turned. RECORD, PLAY, LOOP and CLEAR are at the top. Tap a lane to select its pad.
@@ -227,9 +228,12 @@ where a knob is turned. RECORD, PLAY, LOOP and CLEAR are at the top. Tap a lane 
   take is yours until you press PATTERN again.
 - **STOP** stops the arrangement, a recording of it and the takes.
 - Pads that are not in the arrangement are left alone.
+- **A loop shorter than a bar on the master deck** holds the arrangement where it is. It goes on when the deck leaves
+  the loop.
 
 NUDGE − brings back an arrangement you cleared or recorded over, and once it played, the pads as they were before it.
-Sessions keep the arrangement. A recording is refused without beats, and stops by itself after 4000 changes.
+Sessions keep the arrangement. A session with one does not open in an older Rephrase. No session is saved or
+loaded while an arrangement records. A recording is refused without beats, and stops by itself after 4000 changes.
 
 ### Undo an edit
 

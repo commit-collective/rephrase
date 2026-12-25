@@ -43,6 +43,7 @@ public:
         std::uint32_t knobs = 0;    // now
         Session to{};               // those pads
         std::uint32_t main = 0;     // the launches on MAIN
+        std::uint32_t fresh = 0;    // the launches of a round just recorded over: the DJ's own changes are in them
         bool round = false;         // it started again from its first beat
         bool ended = false;         // it is over, and plays no more
     };
@@ -70,11 +71,12 @@ public:
     void capture(double now, const Live& live);
     bool full() const noexcept { return events_.size() >= kArrangementEvents; }
     // What was recorded up to now, over `base` when it is an overdub: null when no pad was heard. The takes recorded
-    // are held here until drop() or endRound(), for the caller to hold its own first.
+    // are held here until drop() or nextRound(), for the caller to hold its own first.
     std::shared_ptr<const Arrangement> recorded(const Arrangement* base, double now) const;
     // The same for an overdub that just went round, which goes on from the first beat
     std::shared_ptr<const Arrangement> recordedRound(const Arrangement& base) const;
-    void endRound(std::uint32_t sent);
+    // The overdub goes on over `a`, which holds the round that just ended
+    void nextRound(const Arrangement& a, double now, std::uint32_t sent);
     // Stops all and lets go of what was recorded
     void drop(std::uint32_t sent);
     // Stops recording alone, and lets go of the same
@@ -101,12 +103,15 @@ private:
     {
         PadTake take;
         double beat = 0;
-        bool on = false, launch = false, there = false;
+        bool on = false, launch = false, there = false, fresh = false;
     };
     std::array<Waiting, engine::kTakes> waiting_{};
     std::array<double, engine::kTakes> sentFor_{};
     void restart(double start);
-    void bring(const Arrangement& a, const Arrangement::Event& e, double start);
+    void bring(const Arrangement& a, const Arrangement::Event& e, double start, bool fresh = false);
+    void aim(const Arrangement& a, double now) noexcept; // the events still to come
+    void bringFirstBeat(const Arrangement& a);
+    void letGo(std::uint32_t sent);
     double from_ = 0; // an overdub: where it started
     double seen_ = 0; // recording: the furthest beat, as the clock may step back a little
     std::array<Seen, engine::kTakes> pads_{};

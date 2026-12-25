@@ -426,7 +426,7 @@ private:
     const Arrangement* arranged_ = nullptr;            // the arrangement as the last frame saw it, only compared
     std::array<PadTake, engine::kTakes> arrangedTo_{}; // what it last asked of each pad of arrangedPads_
     std::uint32_t arrangedPads_ = 0;
-    bool arrangedFirst_ = false;   // it moved the pads since PATTERN started it
+    bool arrangedFirst_ = false;   // it changed a take or a knob since PATTERN started it
     bool arrangedFollows_ = false; // and that is kept as a step
     double lanesMs_ = 0;
     std::array<std::uint32_t, engine::kTakes> applyAt_{}; // Engine::sent() after an undo's command to the pad

@@ -43,7 +43,7 @@ KNOB_WARP, KNOB_MARKER, KNOB_DISTURB = 1, 2, 3  # on the SLICE and HOT SLICE pag
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
 MAIN_FX_TILE = (300, 377)  # there too
 BAR4, PATTERN = (5, 3), (2, 7)
-ARRANGER_CLEAR = (417, 135)  # its button on layout D
+ARRANGER_LOOP, ARRANGER_CLEAR = (311, 135), (417, 135)  # its buttons on layout D
 DIALOG_CANCEL, DIALOG_SAVE_OVER = (268, 287), (532, 287)  # the two choices of SAVE OVER's question
 LIST_RENAME = (292, 406)  # the second button under a list
 KEYBOARD_OK = ((652, 224), (580, 284))  # O and K
@@ -709,17 +709,21 @@ def check_session(r, c):
 
 def check_arranger(r, c):
     """SHIFT + PATTERN records what the pads do, PATTERN ends it and plays it back: the take is on MAIN, then off, as
-    recorded. CLEAR drops the arrangement and NUDGE - brings it back."""
+    recorded. CLEAR drops the arrangement and NUDGE - brings it back. A round recorded over with nothing done keeps
+    every change, a knob's too."""
     p, s = Panel(r), r.session
     log, _ = take_on_main(r, c)
     p.press(BAR4)
     p.shift(PATTERN)
     c.expect(log.wait("RECORD", 2, s.pump), "SHIFT + PATTERN does not record: %s" % log.recent())
-    s.pump(2.0)
+    s.pump(1.0)
+    s.send("enc 1 -5")  # LEVEL
+    s.pump(1.0)
     p.pad(0)
     s.pump(4.5)  # off MAIN for a bar at least
     p.press(PATTERN)
-    c.expect(log.wait("RECORDED", 2, s.pump), "PATTERN does not end the recording: %s" % log.recent())
+    first = log.wait("RECORDED", 2, s.pump)
+    c.expect(first, "PATTERN does not end the recording: %s" % log.recent())
     p.press(PATTERN)
     c.expect(log.wait("PLAY,", 2, s.pump), "PATTERN does not play: %s" % log.recent())
     c.expect(log.wait("on air", 4, s.pump), "the arrangement does not bring the take on MAIN: %s" % log.recent())
@@ -734,8 +738,18 @@ def check_arranger(r, c):
     c.expect(log.wait("CLEARED", 2, s.pump), "CLEAR does not clear: %s" % log.recent())
     p.press(NUDGE_DOWN)
     c.expect(log.wait("UNDO,", 2, s.pump), "NUDGE - does not bring it back: %s" % log.recent())
+    p.tap(ARRANGER_LOOP)
     p.press(PATTERN)
     c.expect(log.wait("PLAY,", 2, s.pump), "the arrangement is not back: %s" % log.recent())
+    p.shift(PATTERN)
+    c.expect(log.wait("RECORD over it", 2, s.pump), "SHIFT + PATTERN does not record over it: %s" % log.recent())
+    bars = int(first.split("RECORDED ")[1].split()[0]) if first else 1
+    s.pump((2 * bars + 1.5) * 4 * 60.0 / clicks.BPM)  # two rounds, and some of the third
+    p.press(PATTERN)
+    over = log.wait("RECORDED", 2, s.pump)
+    kept = [line.split("RECORDED ")[1] for line in (first, over) if line]
+    c.measure("recorded", kept)
+    c.expect(len(kept) == 2 and kept[0] == kept[1], "recording over it changes it: %s" % kept)
 
 
 def check_tempo(r, c):

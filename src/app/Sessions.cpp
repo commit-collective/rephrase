@@ -617,6 +617,8 @@ void Sessions::loadedWhole(std::uint32_t sent)
         const auto& from = savedArrangement_.takes;
         e.take = static_cast<int>(
             std::find_if(from.begin(), from.end(), [&e](const SavedPad& t) { return t.pad == e.take; }) - from.begin());
+        if (pool_.stems(arranged.takes.at(static_cast<std::size_t>(e.take)).asset) == nullptr)
+            e.controls.stems = engine::kAllStems; // as its take's
         arranged.events.push_back(e);
     }
     for (const auto h : takesRead_)

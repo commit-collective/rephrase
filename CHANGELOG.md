@@ -4,6 +4,10 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
+### Compatibility changes
+
+- A session saved with an arrangement does not open in older versions. Without one it still does.
+
 ### Arranger
 
 - SHIFT + PATTERN records your launches, stops, snapshots and knob turns, and PATTERN plays them back on the beat.

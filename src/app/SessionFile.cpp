@@ -397,10 +397,12 @@ struct ArrangementRead
         const auto lost = std::erase_if(out.events,
                                         [this](const Arrangement::Event& e)
                                         {
-                                            return std::none_of(out.takes.begin(), out.takes.end(),
+                                            return e.beat >= out.beats ||
+                                                   std::none_of(out.takes.begin(), out.takes.end(),
                                                                 [&e](const SavedPad& t) { return t.pad == e.take; });
                                         });
-        const bool usable = std::isfinite(out.beats) && out.beats > 0 && ! out.events.empty();
+        const bool usable = out.beats >= 4 && out.beats <= kArrangementBeats && std::fmod(out.beats, 4) == 0 &&
+                            ! out.events.empty(); // whole bars, as it is recorded
         all = all && whole && lost == 0 && (usable || ! named);
         return usable ? out : SavedArrangement{};
     }
@@ -507,8 +509,8 @@ int sessionNumber(std::string_view folder)
 std::string sessionText(const std::vector<SavedPad>& pads, const std::vector<SavedSnapshot>& snapshots,
                         std::string_view name, const SavedArrangement& arrangement)
 {
-    std::string out =
-        "# A Rephrase session: each pad's take and its settings\nformat=" + std::to_string(kSessionFormat) + "\n";
+    const int format = arrangement.beats > 0 ? kSessionFormat : kPlainSessionFormat;
+    std::string out = "# A Rephrase session: each pad's take and its settings\nformat=" + std::to_string(format) + "\n";
     out.append(kNameKey).append("=").append(encode(name)).append("\n");
     for (const auto& p : pads)
         putPad(out, "", p);

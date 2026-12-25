@@ -108,25 +108,42 @@ void Arranger::play(double now)
 
 void Arranger::seek(const Arrangement& a, double now)
 {
+    restart(start_);
+    aim(a, now);
+}
+
+void Arranger::aim(const Arrangement& a, double now) noexcept
+{
     const auto after = [&a](double beat)
     {
         return static_cast<std::size_t>(
             std::find_if(a.events.begin(), a.events.end(), [beat](const auto& e) { return e.beat > beat; }) -
             a.events.begin());
     };
-    restart(start_);
     nextLaunch_ = after(at(now) + kLaunchLeadBeats);
     nextKnob_ = after(at(now));
 }
 
-void Arranger::bring(const Arrangement& a, const Arrangement::Event& e, double start)
+void Arranger::bring(const Arrangement& a, const Arrangement::Event& e, double start, bool fresh)
 {
     const auto i = static_cast<std::size_t>(e.pad);
     const double beat = start + e.beat;
     auto& w = waiting_[i];
     if (beat <= sentFor_[i] || (w.there && beat < w.beat)) // a launch asked early has the knobs of its beat already
         return;
-    w = {a.padOf(e), beat, e.on, e.launch || (w.there && w.launch), true};
+    w = {a.padOf(e), beat, e.on, e.launch || (w.there && w.launch), true, fresh};
+}
+
+// The next round's first beat as the round recorded over leaves it, a pad the DJ added off again until its own beat
+void Arranger::bringFirstBeat(const Arrangement& a)
+{
+    const auto made = recordedRound(a);
+    const Arrangement& next = made != nullptr ? *made : a;
+    for (const auto& e : next.events)
+        if (e.beat <= 0)
+            bring(next, e, launchStart_, true);
+    while (nextLaunch_ < a.events.size() && a.events[nextLaunch_].beat <= 0)
+        ++nextLaunch_;
 }
 
 Arranger::Due Arranger::due(const Arrangement& a, double now, std::uint32_t ready)
@@ -134,7 +151,7 @@ Arranger::Due Arranger::due(const Arrangement& a, double now, std::uint32_t read
     Due d;
     if (! playing_ || a.beats <= 0)
         return d;
-    for (;; ++nextLaunch_)
+    for (;;)
     {
         if (nextLaunch_ >= a.events.size())
         {
@@ -142,12 +159,16 @@ Arranger::Due Arranger::due(const Arrangement& a, double now, std::uint32_t read
                 break;
             launchStart_ += a.beats;
             nextLaunch_ = 0;
+            if (recording_ && overdub_)
+                bringFirstBeat(a);
+            continue;
         }
         const auto& e = a.events[nextLaunch_];
         if (now < launchStart_ + e.beat - kLaunchLeadBeats)
             break;
         if (e.launch)
             bring(a, e, launchStart_);
+        ++nextLaunch_;
     }
     for (; nextKnob_ < a.events.size() && now >= start_ + a.events[nextKnob_].beat; ++nextKnob_)
         if (const auto& e = a.events[nextKnob_]; ! e.launch)
@@ -161,6 +182,8 @@ Arranger::Due Arranger::due(const Arrangement& a, double now, std::uint32_t read
         (w.launch ? d.launches : d.knobs) |= bit;
         if (w.launch && w.on)
             d.main |= bit;
+        if (w.launch && w.fresh)
+            d.fresh |= bit;
         d.to[i] = std::move(w.take);
         sentFor_[i] = w.beat;
         w = {};
@@ -287,7 +310,18 @@ std::shared_ptr<const Arrangement> Arranger::recordedRound(const Arrangement& ba
     return merged(&base, from_, base.beats, base.beats);
 }
 
-void Arranger::endRound(std::uint32_t sent)
+void Arranger::nextRound(const Arrangement& a, double now, std::uint32_t sent)
+{
+    letGo(sent);
+    aim(a, now);
+    for (auto& pad : pads_) // as `a` has them on its first beat: only what differs is new
+        pad.on = false;
+    for (const auto& e : a.events)
+        if (e.beat <= 0)
+            pads_[static_cast<std::size_t>(e.pad)] = {a.padOf(e), e.on};
+}
+
+void Arranger::letGo(std::uint32_t sent)
 {
     for (const auto& t : takes_)
         pool_.release(t.asset, sent);
@@ -298,7 +332,7 @@ void Arranger::endRound(std::uint32_t sent)
 
 void Arranger::endRecording(std::uint32_t sent)
 {
-    endRound(sent);
+    letGo(sent);
     pads_ = {};
     recording_ = overdub_ = false;
 }

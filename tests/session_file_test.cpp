@@ -63,7 +63,7 @@ void text()
 {
     const std::vector<app::SavedPad> pads{pad(0), pad(4), pad(15)};
     const auto back = app::parseSession(app::sessionText(pads));
-    CHECK(back.format == app::kSessionFormat);
+    CHECK(back.format == app::kPlainSessionFormat);
     CHECK(back.pads == pads);
 
     // A pad without its file, beats or tempo is left out, an unknown line is skipped
@@ -152,6 +152,17 @@ void arrangement()
     CHECK(app::takeFileVersion("v2-arr012-drums.wav") == 2 && app::takeFileVersion("arr12.wav") == 0);
     const auto lost = app::parseSession(text + "arrangement.event=2|1|9|1\n");
     CHECK(! lost.whole && lost.arrangement == a);
+
+    // An older Rephrase must refuse it, as saving it there would lose the arrangement
+    CHECK(back.format == app::kSessionFormat && app::kSessionFormat > app::kPlainSessionFormat);
+    CHECK(app::parseSession(app::sessionText({pad(0)}, {})).format == app::kPlainSessionFormat);
+    const auto past = app::parseSession(text + "arrangement.event=16|1|1|1\n");
+    CHECK(! past.whole && past.arrangement == a);
+    for (const char* beats : {"0.0001", "6", "-4", "nan", "1e300"}) // damaged: no arrangement, the pads still there
+    {
+        const auto bad = app::parseSession(text + "arrangement.beats=" + beats + "\n");
+        CHECK(! bad.whole && bad.arrangement.events.empty() && bad.pads.size() == 1);
+    }
 }
 
 // A name is kept whatever its characters, changed in place, and an older file without one takes one

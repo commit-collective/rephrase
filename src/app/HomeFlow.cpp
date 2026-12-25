@@ -1,5 +1,5 @@
-// Home's part of keeping a set moving: the build and its drop, catching a phrase with every pad full, and the takes
-// MAIN has heard for long. What decides is in app/BuildStrip.h, app/Wear.h and app/Vary.h.
+// Home's part of keeping a set moving: STRIP HOLD and its drop, catching a phrase with every pad full, and the takes
+// MAIN has heard for long. What decides is in app/DropGate.h, app/Wear.h and app/Vary.h.
 #include "app/Home.h"
 #include "app/TakeNotice.h"
 #include "app/Vary.h"
@@ -19,74 +19,121 @@ namespace
 constexpr double kGiveWayMs = 1000; // a pad that is not empty by then keeps its take
 } // namespace
 
-void Home::buildStrip(int value)
+void Home::stripHold()
 {
-    const bool was = build_.active();
-    build_.touch(value);
-    if (! build_.active()) // the finger stayed on after the drop
-        return;
-    if (! was)
-        APP_LOG_INFO("takes", "BUILD starts");
-    sendBuild();
+    if (gate_.on())
+        drop();
+    else
+    {
+        gate_.open();
+        APP_LOG_INFO("takes", "HOLD on");
+    }
 }
 
-void Home::sendBuild()
+void Home::endHold()
 {
-    engine::TakeCommand c;
-    c.kind = engine::TakeCommand::Kind::Build;
-    c.build = build_.active() ? build_.amount() : -1.0f;
-    buildSent_ = engine_.send(c); // frame() sends it again when the queue is full
+    if (gate_.on())
+    {
+        APP_LOG_INFO("takes", "HOLD off");
+        stripFx_.end();
+    }
+    if (gate_.close().fxOff)
+        mainFxOn_ = false;
+    sendMainFx();
 }
 
-void Home::endBuild()
+// Where a pad is headed: a drop that has not landed yet counts
+bool Home::headedToMain(const engine::TakeInfo& t) noexcept
 {
-    build_.end();
-    sendBuild();
+    return t.onMain ? ! t.stopWait : t.startWait;
 }
 
-// The pads and the build's end are one command, so they land on the same frame
+// The pads and MAIN's effect are one command, so they land on the same frame
 void Home::drop()
 {
-    const DropStack stack = build_.end();
+    const engine::FxSlot was = mainFxNow();
+    const bool played = mainFxPlays();
+    const DropStack stack = gate_.close();
+    const bool fxChanges = stack.fxOff || stripFx_.playing();
+    stripFx_.end();
+    mainFxOn_ = mainFxOn_ && ! stack.fxOff;
+    if (stack.pads == 0 && stack.snapshot < 0 && ! fxChanges)
+    {
+        APP_LOG_INFO("takes", "HOLD off");
+        return;
+    }
+    if (played && fxChanges)
+        leavingFx_ = was;
     if (stack.snapshot >= 0 && arm(stack.snapshot, true))
     {
         APP_LOG_INFO("takes", "DROP with snapshot %d", stack.snapshot + 1);
         return;
     }
-    engine::TakeCommand c;
-    c.kind = engine::TakeCommand::Kind::Drop;
+    engine::TakeCommand c = mainFxCommand(engine::TakeCommand::Kind::Drop);
     for (std::size_t i = 0; i < snap_.takes.size(); ++i)
     {
         const std::uint32_t bit = 1u << i;
         const auto& t = snap_.takes[i];
         // One that went where it was going meanwhile, or whose take is gone, stays as it is
         if ((stack.pads & bit) != 0 && t.state == engine::TakeState::Playing && ! t.clearing && ! t.switching &&
-            t.onMain != ((stack.main & bit) != 0))
+            headedToMain(t) != ((stack.main & bit) != 0))
             c.pads |= bit;
     }
     if (! engine_.send(c))
     {
         notify("TOO MANY PRESSES AT ONCE");
-        buildSent_ = false;
+        mainFxSent_ = false; // the effect ends all the same
     }
     APP_LOG_INFO("takes", "DROP with pads %04x", static_cast<unsigned>(c.pads));
 }
 
-void Home::fillBuild()
+// What MAIN's effect is now: the strip's height takes the place of FX LEVEL while it plays, and until a drop lands
+// the effect is as it was
+bool Home::mainFxPlays() const noexcept
 {
-    auto& v = view_.build;
-    v.active = build_.active();
-    v.held = build_.latched();
-    v.amount = build_.amount();
+    return mainFxOn_ || stripFx_.playing() || leavingFx_.type != engine::FxType::None;
+}
+
+engine::FxSlot Home::mainFxNow() const noexcept
+{
+    if (leavingFx_.type != engine::FxType::None && ! stripFx_.playing())
+        return leavingFx_;
+    engine::FxSlot fx = mainFx_.chosen();
+    if (stripFx_.playing())
+        fx.value[engine::kFxAmount] = static_cast<std::int16_t>(stripFx_.percent());
+    return fx;
+}
+
+engine::TakeCommand Home::mainFxCommand(engine::TakeCommand::Kind kind) const noexcept
+{
+    engine::TakeCommand c;
+    c.kind = kind;
+    c.fx = mainFx_.chosen();
+    if (stripFx_.playing())
+        c.fx.value[engine::kFxAmount] = static_cast<std::int16_t>(stripFx_.percent());
+    c.fxOn = mainFxOn_ || stripFx_.playing();
+    return c;
+}
+
+void Home::fillGate()
+{
+    auto& v = view_.gate;
+    v.on = gate_.on();
     v.dropping = snap_.dropping;
-    v.snapshot = build_.stack().snapshot;
+    v.snapshot = gate_.stack().snapshot;
+    const auto fx = mainFxNow();
+    auto& m = view_.mainFx;
+    m.name = engine::fxDef(fx.type).name;
+    m.percent = fx.value[engine::kFxAmount];
+    m.on = mainFxPlays();
+    m.leaving = mainFxLeaves();
     for (std::size_t i = 0; i < view_.takes.cells.size(); ++i)
-        view_.takes.cells[i].stacked = (build_.stack().pads & (1u << i)) != 0;
+        view_.takes.cells[i].stacked = (gate_.stack().pads & (1u << i)) != 0;
 }
 
 int Home::reusable() const
 {
-    std::uint32_t stored = 0, kept = build_.stack().pads;
+    std::uint32_t stored = 0, kept = gate_.stack().pads;
     for (std::size_t i = 0; i < snap_.takes.size(); ++i)
     {
         const std::uint32_t bit = 1u << i;

@@ -18,7 +18,6 @@
 #include "engine/Monitor.h"
 #include "engine/Takes.h"
 #include "engine/TakesSnapshot.h"
-#include "engine/Tension.h"
 #include "hal/Audio.h"
 
 #include <array>
@@ -64,9 +63,8 @@ struct TakeCommand
         Rebind,     // slot, take, buffer, stems: a whole take's audio, moved or just split
         Switch,     // slot, pad: its part of a snapshot, staged
         SwitchGo,   // the parts staged: on the next bar, all on the same one
-        MainFx,     // fx, fxOn: the effect on MAIN
-        Build,      // build: the build on MAIN. A drop that waits is off
-        Drop,       // pads: the build ends and these go on or off MAIN, all on the next launch boundary
+        MainFx,     // fx, fxOn: the effect on MAIN. Off waits for a drop that is on its way
+        Drop, // pads, fx, fxOn: these go on or off MAIN and its effect is as given, all on the next launch boundary
     };
     Kind kind = Kind::Grid;
     int slot = 0;
@@ -96,11 +94,10 @@ struct TakeCommand
     int source = kSourceLineIn;  // Source
     TakeBank::Restored restored; // Restore
     TakeBank::Switch pad;        // Switch
-    FxSlot fx;                   // MainFx
-    bool fxOn = false;           // MainFx
-    float build = 0;             // Build: 0 to 1, less than 0 ends it at once
+    FxSlot fx;                   // MainFx, Drop, SwitchGo with `drop`
+    bool fxOn = false;           // the same
     std::uint32_t pads = 0;      // Drop: one bit each
-    bool drop = false;           // SwitchGo: the build ends as the pads switch
+    bool drop = false;           // SwitchGo: MAIN's effect changes as the pads switch
 };
 
 class Engine final : public hal::AudioCallback
@@ -211,7 +208,13 @@ private:
     TakeSettings settings_;
     std::vector<float> effectStorage_; // the takes' effects' and MAIN's
     FxUnit mainFx_;
-    Tension tension_; // after it
+    struct
+    {
+        bool waits = false;
+        FxSlot fx;
+        bool on = false;
+    } dropFx_; // what mainFx_ is set to with the drop
+    void settleMainFx() noexcept;
     static constexpr std::uint32_t kCommands = 64;
     base::rt::SpscQueue<TakeCommand, kCommands> commands_;
     std::uint32_t sent_ = 0;     // [UI]

@@ -136,7 +136,7 @@ A new take loops in PHONES before you launch it on MAIN. A dim pad can still be 
 - **SHIFT + LIVE SAMPLING** toggles LINE IN in the cue without changing modes. Tapping the IN meter
   does the same. The meter lights up when monitoring is on.
 - **Touch strip** blends cue and MAIN on the PHONES page. Everywhere else, hold SHIFT to blend. Without SHIFT the
-  strip [builds a drop](#build-and-drop). The top is cue only, the bottom is MAIN only, and the middle
+  strip [plays MAIN's effect](#mains-effect). The top is cue only, the bottom is MAIN only, and the middle
   lets you hear both. The blend starts in the middle every time you start Rephrase.
 
 The header shows the blend between CUE and MAIN. The strip lamps show its direction from the middle.
@@ -186,23 +186,26 @@ STOP leaves your cue selection alone. Rephrase follows the tempo master and neve
 
 ### Build and drop
 
-Slide a finger up the **touch strip** to build tension on Rephrase's MAIN. The higher it goes, the more low end
-leaves and the more an echo on the half beat fills in. The header shows BUILD and how far it is, from 0 to 100. Only
-Rephrase's own takes build. The decks play on as they are.
+**STRIP HOLD** makes everything you press wait, then lands it all together. Press it, set up the drop, and press it
+again. What waited comes in on the launch quantize. The header shows HOLD, then flashes DROP until it lands.
 
-While you hold the strip, pads wait for the drop:
+While HOLD is on:
 
 - **Press a pad** to bring it in at the drop, or to take it out if it plays on MAIN. It blinks slowly, and layout C
   says DROPS IN or DROPS OUT. Press it again to leave it as it is.
 - **Press a stored step key** to switch to that snapshot at the drop. Its key blinks. A drop takes pads or a
   snapshot, whichever you pressed last.
-- **Let go of the strip** for the drop. The build ends and everything you stacked comes in together, on the launch
-  quantize. The header flashes DROP until then.
+- **Press FX ON** to turn MAIN's effect off at the drop, if it is on. FX ON flashes fast until then. Press it again to
+  keep the effect on. Turning an effect on doesn't wait.
+- **Slide a finger up the touch strip** to play MAIN's effect. It stays at that height when you let go, and ends at
+  the drop.
 
-Keep the finger at the bottom to stack pads without changing the sound.
+An effect that ends at the drop stops there. No echo or reverb rings over the first beat.
 
-**STRIP HOLD** keeps the build going without a finger, so both hands are free. Press it again for the drop.
-You can also press it first and stack pads before touching the strip. STOP ends the build at once and drops nothing.
+For a full build, pick WASHOUT with SHIFT + FX, press STRIP HOLD, press the pads for the drop, and slide up the strip.
+Press STRIP HOLD again just before the downbeat. Only Rephrase's own takes build. The decks play on as they are.
+
+STOP turns HOLD off and drops nothing.
 
 ### Snapshots
 
@@ -461,6 +464,7 @@ sound that comes in, and the colored part is what the effect makes of it:
 
 - ECHO, REVERB and REPEAT show a hit and what follows it. An echo's left side is above the middle and its right side
   below.
+- WASHOUT shows a hit, the space it leaves and the three echoes over it.
 - DUCKER shows the volume over one round, with a line that moves with the beat.
 - CHORUS, FLANGER and PHASER show their sweep. The line moves at its speed, not at its exact place.
 - DRIVE and LO-FI show a wave and how they bend it.
@@ -480,6 +484,7 @@ Knob 1 picks the effect, and knob 6 sets how much of it you hear, except for MAI
 | LO-FI | BITS | REDUCE, for fewer samples | TONE | |
 | EQ | LOW | MID | HIGH | MID FREQ |
 | COMP | THRESHOLD | RATIO | ATTACK | RELEASE |
+| WASHOUT | | | | |
 | REPEAT, on MAIN only | SIZE, ⅛ to 1 beat | | | |
 
 Hold SHIFT while turning for the smallest step. Tap a knob's name or value to put it back to its start. On EFFECT, that
@@ -491,13 +496,20 @@ A take recorded on an empty pad starts without effects.
 
 ### MAIN's effect
 
-- **SHIFT + FX** goes to the next of ECHO, REVERB, REPEAT and DUCKER. Knob 1 on the FX page picks one too.
-- **FX ON** turns it on, and flashes while it is on. Press it again to turn it off. Echoes and reverb ring out.
-- **FX LEVEL** sets how much of it you hear. All four share it. Knob 6 shows the level but does not change it.
+The header always shows which effect it is and how much of it you hear. The name lights up while it is on.
+
+- **SHIFT + FX** goes to the next of ECHO, REVERB, REPEAT, DUCKER and WASHOUT. Knob 1 on the FX page picks one too.
+- **The touch strip** plays it. Touch the strip to turn it on, and slide for more or less. It starts at the height you
+  touch, wherever FX LEVEL is. When you let go, the effect goes back to how FX ON and FX LEVEL have it.
+- **FX ON** turns it on, and flashes while it is on. Press it again to turn it off. Echoes, reverb and WASHOUT ring out.
+- **FX LEVEL** sets how much of it you hear. All five share it. Knob 6 shows the level but does not change it.
 
 REPEAT plays the last part of a beat over and over while it is on. When you turn it off, the takes are where they
 would have been without it. Turn FX LEVEL all the way up to hear the repeat alone. DUCKER dips the sound in time with the
 beat, at the RATE you set.
+
+WASHOUT washes a sound away as you turn it up: the low end leaves first, then grains, a long reverb and three echoes
+take over. It has a single control, its amount, and works on a take too.
 
 The effect works on what Rephrase plays on MAIN, not on the decks. PHONES has it on its MAIN side, and a recording from
 MAIN includes it. Its knobs are on the FX page. Rephrase remembers them for next time, whichever session you load, but it
@@ -606,8 +618,8 @@ shows progress through its loop.
 ### Tease the incoming track, then drop it
 
 Catch the incoming track's drums and vocal with SHIFT + REC and leave both in PHONES. As the outgoing track winds
-down, slide up the strip under a take that already plays on MAIN. Press the two new pads, and press the old one to
-take it out. Let go just before the downbeat.
+down, press STRIP HOLD. Press the two new pads, and press the old one to take it out. Slide up the strip to wash the
+old take away, and press STRIP HOLD again just before the downbeat.
 
 ### Keep the outgoing track's percussion
 

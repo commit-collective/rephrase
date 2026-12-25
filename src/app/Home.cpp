@@ -249,7 +249,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         transport(engine::TakeCommand::Kind::Play);
         break;
     case H::Stop:
-        endBuild();
+        endHold();
         if (transport(engine::TakeCommand::Kind::Stop))
         {
             cancelLaunches();
@@ -268,18 +268,18 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         view_.phonesMix = static_cast<float>(phonesMix_) / 127.0f;
         engine_.setPhonesMix(view_.phonesMix);
         break;
-    case H::Build:
-        stripUse_ = StripUse::Build;
-        buildStrip(c.value);
+    case H::StripFx:
+        stripUse_ = StripUse::Fx;
+        if (stripFx_.touch(c.value)) // not when the finger stayed on after the drop
+            sendMainFx();
         break;
     case H::StripUp:
         stripUse_ = StripUse::None;
-        if (build_.lift())
-            drop();
+        if (stripFx_.lift(gate_.on()))
+            sendMainFx();
         break;
     case H::StripHold:
-        if (build_.hold())
-            drop();
+        stripHold();
         break;
     case H::PhonesPage:
         over_ = phonesPage() ? PageKind::Layout : PageKind::Phones;
@@ -340,6 +340,13 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         ownClock_.nudge(c.value, nowMs);
         break;
     case H::FxOn:
+        if (mainFxOn_ && gate_.on()) // off with the drop
+        {
+            gate_.stackFxOff();
+            notify(std::string(engine::fxDef(mainFx_.chosen().type).name) +
+                   (gate_.stack().fxOff ? " OFF WITH THE DROP" : " STAYS ON MAIN"));
+            break;
+        }
         mainFxOn_ = ! mainFxOn_;
         sendMainFx();
         notify(std::string(engine::fxDef(mainFx_.chosen().type).name) + (mainFxOn_ ? " ON MAIN" : " OFF"));
@@ -357,6 +364,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     {
         MainFx to = mainFx_;
         to.setAmount((c.value * 100 + 511) / 1023);
+        stripFx_.level(to.chosen().value[engine::kFxAmount]);
         changeMainFx(to);
         break;
     }
@@ -706,9 +714,9 @@ void Home::pad(int slot, double nowMs)
         record(slot, act == PadAct::Retro);
         return;
     case PadAct::Main:
-        if (build_.active()) // it goes with the drop
+        if (gate_.on()) // it goes with the drop
         {
-            build_.stackPad(slot, take.onMain);
+            gate_.stackPad(slot, headedToMain(take));
             return;
         }
         c.kind = C::Main;
@@ -885,11 +893,10 @@ void Home::changeMainFx(const MainFx& to)
 
 void Home::sendMainFx()
 {
-    engine::TakeCommand c;
-    c.kind = engine::TakeCommand::Kind::MainFx;
-    c.fx = mainFx_.chosen();
-    c.fxOn = mainFxOn_;
-    mainFxSent_ = engine_.send(c); // the queue holds 64: full only if the audio stopped. frame() sends it again
+    if (mainFxOn_ || stripFx_.playing()) // one on its way out with a drop stays
+        leavingFx_ = {};
+    // The queue holds 64: full only if the audio stopped. frame() sends it again
+    mainFxSent_ = engine_.send(mainFxCommand(engine::TakeCommand::Kind::MainFx));
 }
 
 // Where the beat the effects follow is now
@@ -915,7 +922,7 @@ void Home::fillFx(double nowMs)
     const FxNow now = fxNow(nowMs);
     for (std::size_t i = 0; i < fx.size(); ++i)
         fxPictures_.show(view_.fx[i], i, fx[i], now);
-    fxPictures_.show(view_.fx[gui::home::kFxMainTile], gui::home::kFxMainTile, mainFx_.chosen(), now);
+    fxPictures_.show(view_.fx[gui::home::kFxMainTile], gui::home::kFxMainTile, mainFxNow(), now);
     view_.fxTile = fxTile_;
     const bool main = fxTile_ == gui::home::kFxMainTile;
     if (! main && ! take)
@@ -1600,17 +1607,15 @@ void Home::readTakes(double nowMs)
                      : groovePage() ? gui::home::TakePage::Groove
                      : slicePages() ? gui::home::TakePage::Slice
                                     : gui::home::TakePage::None;
-    view_.mainFxOn = mainFxOn_;
-    t.hint =
-        build_.active()
-            ? (build_.latched() ? "PADS WAIT \xC2\xB7 STRIP HOLD: THE DROP" : "PADS WAIT \xC2\xB7 LET GO: THE DROP")
-        : phonesPage()   ? "PHONES \xC2\xB7 PAD: IN OR OUT"
-        : groovePage()   ? (shift_ ? "REGROOVE \xC2\xB7 PAD SELECTS A TAKE" : "REGROOVE \xC2\xB7 HOLD A PAD: A FILL")
-        : stemsPage()    ? (shift_ ? "STEMS \xC2\xB7 SPLIT, OR THIS TAKE ONLY" : "STEMS \xC2\xB7 PAD: ITS STEM ON MAIN")
-        : slicePages()   ? "SLICE \xC2\xB7 THE LAST PAD PRESSED"
-        : fxPage()       ? "FX \xC2\xB7 THE LAST PAD PRESSED"
-        : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
-                         : "PAD STARTS OR STOPS ON THE BAR";
+    t.hint = gate_.on()     ? "PADS WAIT \xC2\xB7 STRIP HOLD: THE DROP"
+             : phonesPage() ? "PHONES \xC2\xB7 PAD: IN OR OUT"
+             : groovePage() ? (shift_ ? "REGROOVE \xC2\xB7 PAD SELECTS A TAKE" : "REGROOVE \xC2\xB7 HOLD A PAD: A FILL")
+             : stemsPage()
+                 ? (shift_ ? "STEMS \xC2\xB7 SPLIT, OR THIS TAKE ONLY" : "STEMS \xC2\xB7 PAD: ITS STEM ON MAIN")
+             : slicePages()   ? "SLICE \xC2\xB7 THE LAST PAD PRESSED"
+             : fxPage()       ? "FX \xC2\xB7 THE LAST PAD PRESSED"
+             : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
+                              : "PAD STARTS OR STOPS ON THE BAR";
     t.focus = -1;
     t.deckTempo = static_cast<float>(view_.link.tempo);
     t.loopBeats = engine::takeBeats(beats_.loopBeats, 0);
@@ -1693,7 +1698,7 @@ void Home::readTakes(double nowMs)
     readSplits();
     fillStems();
     wear(nowMs);
-    fillBuild();
+    fillGate();
 }
 
 // A whole take is copied to an asset of its exact size, one take a turn, and the engine reads it from there: its
@@ -1997,8 +2002,8 @@ void Home::stepDown(int index, bool shift, double nowMs)
 {
     if (steps_.snapshots().at(static_cast<std::size_t>(index)) == nullptr)
         store(index);
-    else if (! shift && build_.active()) // it goes with the drop
-        build_.stackSnapshot(index);
+    else if (! shift && gate_.on()) // it goes with the drop
+        gate_.stackSnapshot(index);
     else if (! shift)
         arm(index);
     else // a tap stores over it, a hold deletes it (frame)
@@ -2105,15 +2110,14 @@ void Home::switchPads(const Session& from, const Session& to, std::uint32_t main
         }
         took(c.slot, want, what);
     }
-    engine::TakeCommand go;
-    go.kind = K::SwitchGo;
+    engine::TakeCommand go = mainFxCommand(K::SwitchGo);
     go.goBeats = beats;
     go.drop = drop;
     if (! engine_.send(go))
     {
         notify("TOO MANY PRESSES AT ONCE");
-        if (drop) // the build ends all the same
-            buildSent_ = false;
+        if (drop) // MAIN's effect ends all the same
+            mainFxSent_ = false;
     }
     armedAt_ = engine_.sent();
     switchMain_ = (switchMain_ & ~which) | (main & which);
@@ -2433,7 +2437,7 @@ void Home::lamps(surface::LampFrame& f) const
     // A snapshot no longer as the pads are blinks between green and the white of the others
     if (scene_ >= 0 && f[hal::step(scene_ + 1)].mode == M::BlinkSlow)
         f[hal::step(scene_ + 1)].offRgb = lc::white;
-    if (const int stacked = build_.stack().snapshot; stacked >= 0)
+    if (const int stacked = gate_.stack().snapshot; stacked >= 0)
         f[hal::step(stacked + 1)] = {M::BlinkFast, lc::green};
     using T = gui::home::TransportView::State;
     const auto t = view_.transport.state;
@@ -2453,16 +2457,17 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::LiveSampling] = {view_.sampling ? M::On : M::Off, lc::white};
     f[hal::Control::PadModeMute] = {phonesPage() ? M::On : M::Off, lc::white};
     f[hal::Control::FxSelect] = {fxPage() ? M::On : M::Off, lc::white};
-    f[hal::Control::FxOn] = {mainFxOn_ ? M::BlinkSlow : M::Off, lc::white};
+    f[hal::Control::FxOn] = {mainFxLeaves() ? M::BlinkFast : mainFxPlays() ? M::BlinkSlow : M::Off, lc::white};
     f[hal::Control::PadModeSlice] = {over_ == PageKind::Slice ? M::On : M::Off, lc::white};
     f[hal::Control::PadModeHotSlice] = {groovePage() ? M::On : M::Off, lc::white};
     f[hal::Control::PadModeScale] = {stemsPage() ? M::On : M::Off, lc::white};
-    f[hal::Control::StripHold] = {build_.latched() ? M::On : M::Off, lc::white};
-    // The strip: what it sets now, the PHONES blend on the PHONES page and while SHIFT is held, or how far a build goes
+    f[hal::Control::StripHold] = {gate_.on() ? M::On : M::Off, lc::white};
+    // The strip: what it sets now, the PHONES blend on the PHONES page and while SHIFT is held, or how much of the
+    // effect it plays
     const bool phones = stripUse_ == StripUse::None ? phonesPage() || shift_ : stripUse_ == StripUse::Phones;
-    if (phones || build_.active())
+    if (phones || stripFx_.playing())
     {
-        const auto strip = phones ? phonesStripLamps(phonesMix_) : buildStripLamps(build_.amount());
+        const auto strip = phones ? phonesStripLamps(phonesMix_) : stripFxLamps(stripFx_.percent());
         for (int i = 0; i < 8; ++i)
             f[static_cast<hal::Control>(static_cast<int>(hal::Control::StripLed1) + i)] = {
                 strip[static_cast<std::size_t>(i)] ? M::On : M::Off, lc::white};
@@ -2501,8 +2506,8 @@ void Home::frame(double nowMs)
         sendSource();
     if (! mainFxSent_)
         sendMainFx();
-    if (! buildSent_)
-        sendBuild();
+    if (! snap_.dropping && snap_.applied == engine_.sent()) // the drop landed
+        leavingFx_ = {};
     runRetro(nowMs);
     if (mainFxMs_ >= 0 && nowMs - mainFxMs_ >= kMainFxRestMs)
     {

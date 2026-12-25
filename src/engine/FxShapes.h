@@ -4,6 +4,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <numbers>
@@ -30,6 +31,17 @@ inline float sendWet(float amount) noexcept
 {
     return std::min(1.0f, 2.0f * amount);
 }
+// A washout by its amount: where the lows leave from, and how loud its echoes are. They come in last.
+inline float washCutHz(float amount) noexcept
+{
+    return 26.0f * std::pow(975.0f / 26.0f, amount);
+}
+inline float washEcho(float amount) noexcept
+{
+    return dbGain(-70.0f * (1.0f - amount));
+}
+inline constexpr std::array<float, 3> kWashBeats{0.75f, 1.0f, 1.25f}; // where they fall: left, middle, right
+inline constexpr float kWashSeconds = 2.76f;                          // its space, down by 60 dB
 // What stays of an echo in the next one
 inline float echoBack(float feedback) noexcept
 {

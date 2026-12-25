@@ -10,9 +10,10 @@
 //                    off, cued again from its top on the master's next bar. Again before then: undone
 //   REC              arm the first empty pad, in both modes, or with none the pad app/Wear.h picks. Again while it is
 //                    armed or recording: cancel it. SHIFT: a retro take there instead
-//   the strip        the build, dropped when the finger lifts (app/BuildStrip.h). A pad or a step key pressed
-//                    meanwhile goes with the drop. STRIP HOLD: build with no finger, again: the drop.
-//                    With SHIFT, or on the PHONES page, the strip is the PHONES blend
+//   the strip        plays MAIN's effect: the finger's height is its amount (app/StripFx.h). With SHIFT, or on the
+//                    PHONES page, it is the PHONES blend
+//   STRIP HOLD       the pads, a step key and the end of MAIN's effect wait. Again: they all drop together
+//                    (app/DropGate.h). The strip's effect stays with no finger until then
 //   SHIFT + HOT SLICE  another variation for the take MAIN heard longest (app/Vary.h)
 //   SHIFT + a pad    empty, in both modes: a retro take of the beats that just played. Holding a take, held for a
 //   second: delete
@@ -52,8 +53,8 @@
 #include "app/Arranger.h"
 #include "app/AudioPool.h"
 #include "app/Browse.h"
-#include "app/BuildStrip.h"
 #include "app/DeleteHolds.h"
+#include "app/DropGate.h"
 #include "app/FxKnobs.h"
 #include "app/FxPictures.h"
 #include "app/GroovePads.h"
@@ -68,6 +69,7 @@
 #include "app/Sessions.h"
 #include "app/StemSplitter.h"
 #include "app/StemSwap.h"
+#include "app/StripFx.h"
 #include "app/TakeName.h"
 #include "app/TakeNotice.h"
 #include "app/Timeline.h"
@@ -212,8 +214,8 @@ public:
             groovePadUp(pad, lastFrameMs_);
         ownClock_.nudge(0, lastFrameMs_);
         stripUse_ = StripUse::None;
-        if (build_.lost())
-            buildSent_ = false;
+        if (stripFx_.lift(gate_.on()))
+            mainFxSent_ = false;
     }
     // Panel events were lost: a release may be among them, so no hold goes on and SHIFT counts as up
     void inputLost()
@@ -245,7 +247,7 @@ private:
     };
     void took(int slot, const PadTake& want, Took what);
     void store(int index); // the pads as they are, in snapshot `index`
-    // The pads switch to snapshot `index` on the launch quantize, with `drop` as the build ends. False when refused
+    // The pads switch to snapshot `index` on the launch quantize, with `drop` as HOLD ends. False when refused
     bool arm(int index, bool drop = false);
     // The pads of `which` go from one session to another on the launch quantize, all on the same beat, those of `main`
     // on MAIN from there. One bit a pad in both masks. `beats`: a quantize of its own, 0 for the launch quantize
@@ -303,11 +305,11 @@ private:
     void runRetro(double nowMs); // the same on a pad that gives way, once it is empty
     int reusable() const;        // the pad that gives way to a new take when none is empty, -1 for none
     bool again(int slot);        // a new take over a playing one, which plays on until it is whole
-    void buildStrip(int value);  // the build before a drop (app/BuildStrip.h)
-    void drop();                 // it ends on the launch quantize, with what was stacked
-    void endBuild();             // at once, and nothing drops
-    void sendBuild();
-    void fillBuild();
+    void stripHold();            // the gate before a drop (app/DropGate.h)
+    void drop();                 // it is off: what waited lands on the launch quantize
+    void endHold();              // at once, and nothing drops
+    void fillGate();
+    static bool headedToMain(const engine::TakeInfo& t) noexcept;
     void wear(double nowMs);               // how long MAIN has heard each take
     void vary(double nowMs);               // SHIFT + HOT SLICE: the one heard longest gets another Regroove
     void groovePad(int pad, double nowMs); // on HOT SLICE: a variation of the selected take
@@ -344,6 +346,13 @@ private:
     void fillFx(double nowMs);
     void changeMainFx(const MainFx& to);
     void sendMainFx();
+    bool mainFxPlays() const noexcept;
+    bool mainFxLeaves() const noexcept // with the drop, asked for or on its way
+    {
+        return (gate_.on() && (gate_.stack().fxOff || stripFx_.playing())) || leavingFx_.type != engine::FxType::None;
+    }
+    engine::FxSlot mainFxNow() const noexcept;
+    engine::TakeCommand mainFxCommand(engine::TakeCommand::Kind kind) const noexcept;
     const std::array<ParamId, 6>& knobs() const noexcept;
     int knobTarget() const noexcept;
     void readSliceWave(std::uint32_t& budget);
@@ -390,9 +399,10 @@ private:
     int recSlot_ = -1;          // the take REC armed last
     int retroSlot_ = -1;        // the pad SHIFT + REC waits to be empty
     double retroMs_ = 0;        // since when
-    BuildStrip build_;
+    DropGate gate_;
+    StripFx stripFx_;
+    engine::FxSlot leavingFx_; // MAIN's effect as it plays until the drop lands, NONE otherwise
     StripUse stripUse_ = StripUse::None;
-    bool buildSent_ = true; // whether the engine has the build as it is
     Wear wear_;
     std::uint32_t varyRoll_ = 0;
     int scene_ = -1;               // the snapshot armed or stored last

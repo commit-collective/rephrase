@@ -76,7 +76,7 @@ public:
     {
         return std::llround(due(switch_[index(slot)], base));
     }
-    // The end of a build (engine/Tension.h), on the launch boundary the pads that go with it fall on
+    // A drop (app/DropGate.h), on the launch boundary the pads that go with it fall on
     void requestDrop(double from) noexcept { drop_ = {true, from, clock_.packetNs, 0}; }
     void cancelDrop() noexcept { drop_.pending = false; }
     bool dropping() const noexcept { return drop_.pending; }

@@ -70,17 +70,18 @@ void panel()
     CHECK(app::homeCommand(ev(Control::TempoReset, K::Press), s).kind == H::TempoReset);
     CHECK(app::homeCommand(ev(Control::Sync, K::Press), s).kind == H::Sync);
     CHECK(app::homeCommand(ev(Control::Sync, K::Release), s).kind == H::None);
-    // The strip is the build, and the PHONES blend on the PHONES page or with SHIFT, for as long as the finger stays
-    const auto build = app::homeCommand(ev(Control::Strip, K::Value, 90), s);
-    CHECK(build.kind == H::Build && build.value == 90);
+    // The strip is MAIN's effect, and the PHONES blend on the PHONES page or with SHIFT, for as long as the finger
+    // stays
+    const auto strip = app::homeCommand(ev(Control::Strip, K::Value, 90), s);
+    CHECK(strip.kind == H::StripFx && strip.value == 90);
     CHECK(app::homeCommand(ev(Control::Strip, K::Release), s).kind == H::StripUp);
     CHECK(app::homeCommand(ev(Control::StripHold, K::Press), s).kind == H::StripHold);
     CHECK(app::homeCommand(ev(Control::PadModeHotSlice, K::Press), s).kind == H::None);
     s.strip = app::StripUse::Phones; // SHIFT went up first
     CHECK(app::homeCommand(ev(Control::Strip, K::Value, 90), s).kind == H::PhonesMix);
     s.shift = true;
-    s.strip = app::StripUse::Build;
-    CHECK(app::homeCommand(ev(Control::Strip, K::Value, 90), s).kind == H::Build);
+    s.strip = app::StripUse::Fx;
+    CHECK(app::homeCommand(ev(Control::Strip, K::Value, 90), s).kind == H::StripFx);
     s.strip = app::StripUse::None;
     CHECK(app::homeCommand(ev(Control::PadModeHotSlice, K::Press), s).kind == H::Vary);
     CHECK(app::homeCommand(ev(Control::Rec, K::Press), s).kind == H::RecRetro);

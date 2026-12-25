@@ -159,7 +159,7 @@ struct TakeCell
     float progress = 0;     // recording: the share cut. Playing: where it plays in its round
     float waitBeats = 0;    // armed: beats until it starts
     float launchBeats = -1; // playing: beats until it launches from its top, -1 when it does not wait to
-    bool stacked = false;   // playing: goes on or off MAIN with the drop (app/BuildStrip.h)
+    bool stacked = false;   // playing: goes on or off MAIN with the drop (app/DropGate.h)
     int heardBars = 0;      // playing: how long MAIN has heard it the same way (app/Wear.h)
     bool stale = false;     // and that is long
     std::string name;       // playing: its name (app/TakeName.h)
@@ -224,14 +224,20 @@ struct TakesView
     int offsetMs = 0;                 // KNOB 4: where takes are cut
 };
 
-// The build before a drop, on the strip (app/BuildStrip.h)
-struct BuildView
+// STRIP HOLD (app/DropGate.h)
+struct GateView
 {
-    bool active = false;
-    bool held = false;     // STRIP HOLD keeps it with no finger on the strip
-    float amount = 0;      // 0 to 1
-    bool dropping = false; // let go: the drop waits for its beat
+    bool on = false;
+    bool dropping = false; // off: the drop waits for its beat
     int snapshot = -1;     // the one stacked, -1 for none
+};
+// MAIN's effect, always in the header
+struct MainFxView
+{
+    std::string name;
+    int percent = 0;
+    bool on = false;
+    bool leaving = false; // it goes off with the drop
 };
 
 // Rephrase's own transport, a CDJ's: PLAY starts on the master's next bar, pauses, and unmutes after a pause.
@@ -488,7 +494,6 @@ struct HomeView
     TakePage takePage = TakePage::None; // over the layout
     std::array<FxTile, kFxTiles> fx{};  // for the FX page
     int fxTile = 0;                     // the one its knobs set
-    bool mainFxOn = false;
     std::array<float, kSliceWave> sliceWave{};
     GrooveView groove;
     std::array<StemColumn, kStemColumns> stems{};
@@ -504,7 +509,8 @@ struct HomeView
     Wave wave;                        // LINE IN's last 4 seconds
     TakesView takes;
     TransportView transport;
-    BuildView build;
+    GateView gate;
+    MainFxView mainFx;
     TimelineView timeline;
     ArrangerView arranger;
     std::array<EncoderView, 6> encoders; // knob 1 first

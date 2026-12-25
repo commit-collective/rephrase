@@ -33,7 +33,7 @@ struct HomeCommand
         Play,
         Stop,
         PhonesMix,  // the strip on the PHONES page or with SHIFT: value 0 (MAIN) to 127 (the cue)
-        Build,      // the strip otherwise: value 0 to 127, how far the build goes
+        StripFx,    // the strip otherwise: value 0 to 127, how much of MAIN's effect
         StripUp,    // the finger off the strip
         StripHold,  // STRIP HOLD
         PhonesPage, // PAD MODE MUTE
@@ -65,7 +65,7 @@ enum class StripUse : std::uint8_t
 {
     None, // no finger on it
     Phones,
-    Build,
+    Fx,
 };
 // What decides an event's meaning beyond the event itself
 struct HomeCommandState
@@ -124,7 +124,7 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandStat
     if (e.control == C::Strip && (e.kind == K::Touch || e.kind == K::Value))
     {
         const bool phones = s.strip == StripUse::None ? s.phonesPage || s.shift : s.strip == StripUse::Phones;
-        return {phones ? H::PhonesMix : H::Build, std::clamp(static_cast<int>(e.value), 0, 127)};
+        return {phones ? H::PhonesMix : H::StripFx, std::clamp(static_cast<int>(e.value), 0, 127)};
     }
     if (e.control == C::Strip && e.kind == K::Release)
         return {H::StripUp};

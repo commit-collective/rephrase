@@ -1066,13 +1066,10 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
         dl.text(kLeft + pad, kValueY, Align::Left, TextStyleId::Heading, colour, word);
     };
     const bool flash = ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs);
-    if (view.build.dropping)
+    if (view.gate.dropping)
         boxed("DROP", flash ? p.bg : p.text, flash ? p.text : p.lineStrong, flash);
-    else if (view.build.active)
-    {
-        std::snprintf(text, sizeof text, "BUILD %d", static_cast<int>(std::lround(view.build.amount * 100)));
-        boxed(text, p.bg, p.warn, true);
-    }
+    else if (view.gate.on)
+        boxed("HOLD", p.bg, p.warn, true);
     else
         switch (view.transport.state)
         {
@@ -1092,7 +1089,7 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
         }
 
     const auto& t = view.timeline;
-    constexpr float kBarX = 150, kMasterX = 270, kInputX = 405, kPhonesX = 500;
+    constexpr float kBarX = 132, kMasterX = 226, kInputX = 344, kPhonesX = 428, kFxX = 532;
     dl.text(kBarX, kLabelY, Align::Left, TextStyleId::Label, p.muted, "BAR");
     if (t.beats)
         std::snprintf(text, sizeof text, "%lld.%d", static_cast<long long>(std::max<std::int64_t>(t.bar + 1, 1)),
@@ -1136,13 +1133,20 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
 
     // PHONES between the cue and MAIN, as the strip left it: a marker on a short track, CUE left, MAIN right
     dl.text(kPhonesX, kLabelY, Align::Left, TextStyleId::Label, p.muted, "PHONES");
-    constexpr float kTrack = 36;
+    constexpr float kTrack = 28;
     const float trackX = kPhonesX + ctx.measure(TextStyleId::Label, "CUE") + tk::space[2];
     dl.text(kPhonesX, kValueY, Align::Left, TextStyleId::Label, p.cue, "CUE");
     dl.fill({trackX, kValueY - 1, kTrack, 2}, p.line);
     const float at = trackX + kTrack * (1.0f - std::clamp(view.phonesMix, 0.0f, 1.0f));
     dl.fill({at - 1, kValueY - 6, 3, 12}, p.cue);
     dl.text(trackX + kTrack + tk::space[2], kValueY, Align::Left, TextStyleId::Label, p.text, "MAIN");
+
+    // MAIN's effect, which the strip and FX ON play
+    const auto& fx = view.mainFx;
+    const auto lit = fx.leaving && flash ? p.warn : fx.on ? p.on : p.muted;
+    std::snprintf(text, sizeof text, "FX %d%%", fx.percent);
+    dl.text(kFxX, kLabelY, Align::Left, TextStyleId::Label, lit, text);
+    dl.text(kFxX, kValueY, Align::Left, TextStyleId::Heading, fx.on ? lit : p.text, fx.name);
 
     // The mode, over Rephrase's own tile
     bool recording = false;

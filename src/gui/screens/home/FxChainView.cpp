@@ -102,7 +102,7 @@ void fxChainView(DrawList& dl, const HomeView& view, const UiContext& ctx)
     if (take)
         std::snprintf(text, sizeof text, "TAKE %d", sel + 1);
     caption(0, text, take ? p.text : p.muted);
-    caption(kFxMainTile, view.mainFxOn ? "MAIN \xC2\xB7 ON" : "MAIN \xC2\xB7 OFF", view.mainFxOn ? p.on : p.muted);
+    caption(kFxMainTile, view.mainFx.on ? "MAIN \xC2\xB7 ON" : "MAIN \xC2\xB7 OFF", view.mainFx.on ? p.on : p.muted);
 
     for (int i = 0; i < kFxTiles; ++i)
     {
@@ -110,7 +110,7 @@ void fxChainView(DrawList& dl, const HomeView& view, const UiContext& ctx)
         const RectF box{b.x, b.y, b.w, b.h};
         const auto& t = view.fx[static_cast<std::size_t>(i)];
         const bool main = i == kFxMainTile, chosen = i == view.fxTile;
-        const bool lit = main ? view.mainFxOn : take && ! t.empty;
+        const bool lit = main ? view.mainFx.on : take && ! t.empty;
         dl.stroke(box, chosen ? p.accent : p.line,
                   static_cast<float>(chosen ? ::gui::tokens::borderFocus : ::gui::tokens::borderHairline));
         const float top = b.y + b.h * 0.32f, low = b.y + b.h * 0.72f;

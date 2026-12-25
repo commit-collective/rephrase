@@ -17,7 +17,7 @@ struct TakesSnapshot
     // What SHIFT + an empty pad would take now: from and to, in ms before now, or why it would be refused (-1: not)
     int retroWhy = 0;
     float retroFromAgoMs = 0, retroToAgoMs = 0;
-    bool dropping = false;     // a build waits for the launch boundary to end
+    bool dropping = false;     // what STRIP HOLD let go waits for its launch boundary
     std::uint32_t applied = 0; // the commands the engine has taken so far, to compare with Engine::sent()
     std::uint32_t lastId = 0;  // the last id a take was given: a restored take of a loaded session takes the next
 };

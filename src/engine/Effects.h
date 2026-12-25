@@ -32,6 +32,7 @@ enum class FxType : std::uint8_t
     LoFi,
     Eq,
     Compressor,
+    Washout,
     Count
 };
 
@@ -203,17 +204,34 @@ private:
     float ago_ = 0, oldAgo_ = 0; // the delay in frames, and the one it fades from
     int fade_ = 0;               // frames left of that
 };
+// The space of a reverb: four diffusers, then eight delays that feed each other. Its memory is the caller's.
+class Tank
+{
+    static constexpr std::size_t kLines = 8;
+    static constexpr std::uint32_t kDiffuse = 1024, kLong = 4096;
+    static constexpr std::array<std::uint32_t, 4> kDiffusers{142, 107, 379, 277};
+    static constexpr std::array<std::uint32_t, kLines> kLongs{1123, 1361, 1597, 1867, 2137, 2467, 2797, 3181};
+
+public:
+    static constexpr std::size_t kFloats = kDiffusers.size() * kDiffuse + kLines * kLong;
+    // How long it rings, and how much of its highs stays each time round
+    void set(float seconds, float dampHz, float rate) noexcept;
+    void run(float* memory, float x, float& l, float& r) noexcept;
+
+private:
+    std::array<float, kLines> held_{}, back_{}; // back_: what each delay gives back for `seconds_`
+    float seconds_ = 0, damp_ = 1;
+    std::uint32_t pos_ = 0, written_ = 0;
+};
 class Reverb
 {
 public:
     void run(const FxBlock& b) noexcept;
 
 private:
-    static constexpr std::size_t kLines = 8;
     FxGlide send_, dry_, wet_, pre_, width_;
     FxTone tone_;
-    std::array<float, kLines> damp_{}, back_{}; // back_: what each delay gives back for `seconds_`
-    float seconds_ = 0;
+    Tank tank_;
     std::uint32_t pos_ = 0, written_ = 0;
 };
 class Repeat
@@ -304,14 +322,80 @@ private:
     std::array<Band, 3> bands_{};
     FxGlide hz_;
 };
+// A compressor's gain, which follows the louder side
+class Squash
+{
+public:
+    void run(float* l, float* r, int frames, float rate, float threshold, float ratio, float attackMs, float releaseMs,
+             float outDb) noexcept;
+
+private:
+    float level_ = 0, gain_ = 1; // the detector, and the gain now
+    bool begun_ = false;
+};
 class Compressor
 {
 public:
     void run(const FxBlock& b) noexcept;
 
 private:
-    float level_ = 0, gain_ = 1; // the detector, and the gain now
-    bool begun_ = false;
+    Squash squash_;
+};
+// Everything washes away under one amount: scattered grains, the lows leaving, a long space, then three echoes apart
+// in time, tone and place, all held level. Off, or at 0, what comes in passes whole and the wash rings out.
+class Washout
+{
+public:
+    void run(const FxBlock& b) noexcept;
+
+private:
+    // One delay in a part of the line's memory. What was there before counts as silence.
+    class Ring
+    {
+    public:
+        void push(float* memory, std::uint32_t size, float x) noexcept
+        {
+            memory[pos_] = x;
+            pos_ = pos_ + 1 < size ? pos_ + 1 : 0;
+            written_ += written_ < size ? 1 : 0;
+        }
+        float at(const float* memory, std::uint32_t size, std::uint32_t ago) const noexcept
+        {
+            return ago > written_ ? 0.0f : memory[pos_ >= ago ? pos_ - ago : pos_ + size - ago];
+        }
+
+    private:
+        std::uint32_t pos_ = 0, written_ = 0;
+    };
+    // A filter of two poles that may move while it plays
+    struct Sweep
+    {
+        float g = 0, k = 1, a = 1; // its place and its resonance
+        void set(float hz, float q, float rate) noexcept;
+        // What is above, and what is around at 1 in its middle
+        void run(float x, std::array<float, 2>& s, float& high, float& band) const noexcept;
+    };
+    struct Grain
+    {
+        std::uint32_t ago = 1, played = 0;
+    };
+    void grain(Grain& g, float apart, float scatter) noexcept; // starts at a new place
+
+    FxGlide send_, amount_, echo_;
+    std::array<Grain, 2> grains_{};
+    std::uint32_t random_ = 0x9e3779b9u;
+    Ring scatter_, echoes_;
+    std::array<Sweep, 2> cut_{};
+    std::array<std::array<std::array<float, 2>, 2>, 2> cutHeld_{}; // by stage and side
+    Tank tank_;
+    shape::Biquad shelf_;
+    std::array<std::array<float, 2>, 2> shelfHeld_{};
+    std::array<Sweep, 3> bands_{};
+    std::array<std::array<float, 2>, 3> bandHeld_{};
+    std::array<float, 3> ago_{}, last_{}, now_{}; // the echoes' delays, and their last two frames at half the rate
+    float half_ = 0;                              // the frame that waits for its pair
+    bool odd_ = false, begun_ = false;
+    Squash squash_;
 };
 } // namespace fx
 
@@ -320,18 +404,24 @@ class FxUnit
 {
 public:
     void attach(float* lineFloats) noexcept { line_.attach(lineFloats); }
-    // Off, an echo or a reverb rings out and the others fade away. A repeat keeps listening.
+    // Off, an echo, a reverb or a washout rings out and the others fade away. A repeat keeps listening.
     void set(const FxSlot& slot, bool on = true) noexcept
     {
         if (wanted_ != slot)
             wanted_ = fittedFx(slot);
         on_ = on;
     }
+    // Off with nothing left ringing, over about 4 ms: what comes next is heard whole
+    void cut() noexcept
+    {
+        on_ = false;
+        cut_ = true;
+    }
     void process(float* l, float* r, int frames, const FxClock& clock, double rate) noexcept;
     // Nothing to do until it is set to another effect or something is played into it
-    bool idle() const noexcept { return wanted_.type == type() && (type() == FxType::None || asleep_); }
-    // An echo or a reverb that may still sound once nothing comes in
-    bool rings() const noexcept { return ! asleep_ && (type() == FxType::Echo || type() == FxType::Reverb); }
+    bool idle() const noexcept { return ! cut_ && wanted_.type == type() && (type() == FxType::None || asleep_); }
+    // One with a tail that may still sound once nothing comes in
+    bool rings() const noexcept { return ! asleep_ && hasTail(type()); }
     // Setting `slot` cuts short what still rings
     bool cuts(const FxSlot& slot) const noexcept { return rings() && slot.type != type(); }
     // `to`, which is idle, goes on as this one, with all it holds. This one starts afresh with the memory of `to`, and
@@ -342,14 +432,20 @@ public:
 
 private:
     using Effect = std::variant<fx::None, fx::Echo, fx::Reverb, fx::Repeat, fx::Ducker, fx::Chorus, fx::Flanger,
-                                fx::Phaser, fx::Drive, fx::LoFi, fx::Eq, fx::Compressor>;
+                                fx::Phaser, fx::Drive, fx::LoFi, fx::Eq, fx::Compressor, fx::Washout>;
     static_assert(std::variant_size_v<Effect> == static_cast<std::size_t>(FxType::Count)); // in the enum's order
     FxType type() const noexcept { return static_cast<FxType>(effect_.index()); }
+    // These mix themselves with what comes in, on or off
+    static constexpr bool hasTail(FxType t) noexcept
+    {
+        return t == FxType::Echo || t == FxType::Reverb || t == FxType::Washout;
+    }
     void start(FxType type) noexcept;
 
     Effect effect_;
     FxSlot wanted_, slot_; // what is asked for, and what runs: its last values while it fades out
     bool on_ = true, asleep_ = false;
+    bool cut_ = false;        // it goes over to what comes in, then starts afresh
     bool sounding_ = true;    // the last frames in were not silent
     float blend_ = 0;         // how much of the effect replaces what came in
     std::uint32_t quiet_ = 0; // frames of silence so far

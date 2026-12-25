@@ -4,7 +4,7 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
-Build tension on the touch strip and drop new takes on the beat. Split takes into stems and mix them, turn takes into
+Play MAIN's effect on the touch strip and drop new takes together on the beat. Split takes into stems and mix them, turn takes into
 variations, and record an arrangement as you play.
 
 ### Takes
@@ -15,9 +15,11 @@ variations, and record an arrangement as you play.
 
 ### Build and drop
 
-- Slide up the touch strip to build tension, and let go to drop on the launch quantize.
-- Pads and snapshots you press while building come in or leave together at the drop.
-- STRIP HOLD keeps the build going without a finger.
+- With STRIP HOLD on, pads and snapshots wait. Press it again and they land together on the launch quantize.
+- MAIN's effect can go off at the drop too, and leaves no tail over it.
+- The touch strip plays MAIN's effect. Touch it to turn the effect on, and slide for more.
+- WASHOUT is a new effect for MAIN and for takes. It thins the sound out and washes it away in reverb and echoes.
+- The header always shows MAIN's effect and its level.
 
 ### Screen
 

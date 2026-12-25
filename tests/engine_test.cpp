@@ -204,7 +204,7 @@ void send(Rig& rig, engine::TakeCommand::Kind kind, int slot, std::vector<float>
     CHECK(rig.engine.send(c));
 }
 
-// A build, then its drop: two pads swap on MAIN and the build ends, all on the bar's own frame
+// HOLD, then its drop: two pads swap on MAIN and its effect ends, all on the bar's own frame
 void buildAndDrop()
 {
     Rig rig;
@@ -220,12 +220,16 @@ void buildAndDrop()
     send(rig, Kind::Main, 0);
     rig.runUntil(17 * kFpb);
     engine::TakeCommand c;
-    c.kind = Kind::Build;
-    c.build = 1;
+    c.kind = Kind::MainFx;
+    c.fx = engine::freshFx(engine::FxType::Washout);
+    c.fx.value[engine::kFxAmount] = 100;
+    c.fxOn = true;
     CHECK(rig.engine.send(c));
+    const engine::FxSlot wash = c.fx;
     rig.runUntil(18 * kFpb);
     c = {};
     c.kind = Kind::Drop;
+    c.fx = wash;
     c.pads = 3;
     CHECK(rig.engine.send(c));
     rig.runUntil(19.5 * kFpb);
@@ -235,23 +239,32 @@ void buildAndDrop()
     CHECK(! rig.engine.takes().dropping);
     CHECK(! rig.engine.takes().takes[0].onMain && rig.engine.takes().takes[1].onMain);
     const float plain = loudest(rig.mainL, 13 * kFpb, 16 * kFpb);
-    CHECK(loudest(rig.mainL, 18 * kFpb, 19.9 * kFpb) < plain * 0.7f); // a low tone, held back by the build
+    CHECK(loudest(rig.mainL, 18 * kFpb, 19.9 * kFpb) < plain * 0.7f); // a low tone, held back by the effect
     CHECK(loudest(rig.mainL, 20 * kFpb + 200, 21 * kFpb) > plain * 0.9f);
-    // Built again before the drop lands: it is off, and the build goes on
+    // Off before the drop lands: it waits for it. On again: it goes on over the drop
     c = {};
+    c.kind = Kind::MainFx;
+    c.fx = wash;
+    c.fxOn = true;
+    CHECK(rig.engine.send(c));
+    rig.runUntil(25 * kFpb);
+    c.kind = Kind::Drop;
+    c.fxOn = false;
+    CHECK(rig.engine.send(c));
+    c.kind = Kind::MainFx;
+    CHECK(rig.engine.send(c));
+    rig.runUntil(28 * kFpb);
+    CHECK(loudest(rig.mainL, 26 * kFpb, 27.9 * kFpb) < plain * 0.7f);
+    rig.runUntil(29 * kFpb);
+    CHECK(loudest(rig.mainL, 28 * kFpb + 200, 29 * kFpb) > plain * 0.9f);
     c.kind = Kind::Drop;
     CHECK(rig.engine.send(c));
-    rig.runUntil(24.5 * kFpb);
-    c.kind = Kind::Build;
-    c.build = 1;
+    c.kind = Kind::MainFx;
+    c.fxOn = true;
     CHECK(rig.engine.send(c));
-    rig.runUntil(30 * kFpb);
+    rig.runUntil(35 * kFpb);
     CHECK(! rig.engine.takes().dropping);
-    CHECK(loudest(rig.mainL, 29 * kFpb, 30 * kFpb) < plain * 0.7f);
-    c.build = -1; // STOP: at once
-    CHECK(rig.engine.send(c));
-    rig.runUntil(31 * kFpb);
-    CHECK(loudest(rig.mainL, 30.1 * kFpb, 31 * kFpb) > plain * 0.9f);
+    CHECK(loudest(rig.mainL, 34 * kFpb, 35 * kFpb) < plain * 0.7f);
 }
 
 // Every pad at once with the DJS's latency: 12 takes recorded together, 4 retro copies, 8 replacements fading over

@@ -38,6 +38,17 @@ void Engine::setLatency(int inputFrames, int roundTripFrames) noexcept
     roundTrip_ = std::max(0, roundTripFrames);
 }
 
+// The effect is as the drop wants it. One that ends leaves nothing over the first hit.
+void Engine::settleMainFx() noexcept
+{
+    if (! dropFx_.waits)
+        return;
+    dropFx_.waits = false;
+    mainFx_.set(dropFx_.fx, dropFx_.on);
+    if (! dropFx_.on)
+        mainFx_.cut();
+}
+
 std::uint32_t Engine::takeCapacity() const noexcept
 {
     return static_cast<std::uint32_t>(std::ceil(kLongestTake * framesPerBeat(kSlowestBpm, sampleRate_))) + kSeamFrames;
@@ -61,11 +72,10 @@ void Engine::prepare(const hal::AudioFormat& format)
     internal_.attach(internalStorage_.data(), frames, static_cast<std::uint64_t>(roundTrip_));
     bank_.attachInternal(&internal_);
     source_ = kSourceLineIn;
-    effectStorage_.assign(TakeBank::kEffectFloats + 2 * kFxLineFloats, 0.0f);
+    effectStorage_.assign(TakeBank::kEffectFloats + kFxLineFloats, 0.0f);
     base::os::prefault(effectStorage_.data(), effectStorage_.size() * sizeof(float));
     bank_.attachEffects(effectStorage_.data());
     mainFx_.attach(effectStorage_.data() + TakeBank::kEffectFloats);
-    tension_.attach(effectStorage_.data() + TakeBank::kEffectFloats + kFxLineFloats);
     settings_.rate = sampleRate_;
     settings_.roundTripFrames = roundTrip_;
     settings_.graceFrames = static_cast<int>(kGraceMs * sampleRate_ / 1000.0);
@@ -123,25 +133,29 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
     case K::SwitchGo:
         bank_.switchGo(c.goBeats);
         if (c.drop)
+        {
             bank_.drop(0);
+            dropFx_ = {true, c.fx, c.fxOn};
+        }
         break;
     case K::MainFx:
-        mainFx_.set(c.fx, c.fxOn);
-        break;
-    case K::Build:
-        bank_.cancelDrop();
-        if (c.build < 0)
-            tension_.end();
+        if (dropFx_.waits && ! c.fxOn)
+            dropFx_.fx = c.fx, dropFx_.on = false;
         else
-            tension_.set(c.build);
+        {
+            dropFx_.waits = false;
+            mainFx_.set(c.fx, c.fxOn);
+        }
         break;
     case K::Drop:
         bank_.drop(c.pads);
+        dropFx_ = {true, c.fx, c.fxOn};
         break;
     case K::Play:
         bank_.play();
         break;
     case K::Stop:
+        settleMainFx();
         bank_.stop();
         break;
     case K::Controls:
@@ -276,15 +290,14 @@ void Engine::process(const hal::AudioIO& io) noexcept
                       tap ? tapR_.data() : nullptr);
         // MAIN's effect, on everything there: the speakers, PHONES' MAIN side and what is recorded from it
         const FxClock clock = bank_.fxClock(static_cast<std::int64_t>(first) + done + roundTrip_);
-        mainFx_.process(mainL_.data(), mainR_.data(), n, clock, sampleRate_);
-        // The build on top of it, up to the frame of the drop
+        // Up to the drop, MAIN's effect as it was, and from its frame on as the drop leaves it
         const int held = bank_.framesToDrop(first + static_cast<std::uint64_t>(done), n);
-        tension_.process(mainL_.data(), mainR_.data(), held, clock, sampleRate_);
+        mainFx_.process(mainL_.data(), mainR_.data(), held, clock, sampleRate_);
+        if (! bank_.dropping())
+            settleMainFx();
         if (held < n)
-        {
-            tension_.end();
-            tension_.process(mainL_.data() + held, mainR_.data() + held, n - held, clock, sampleRate_);
-        }
+            mainFx_.process(mainL_.data() + held, mainR_.data() + held, n - held,
+                            {clock.beat + held * clock.perFrame, clock.perFrame}, sampleRate_);
         // The internal source, kept for the takes cut from it. Silence while the source is LINE IN.
         if (tap)
             internal_.write(tapL_.data(), tapR_.data(), static_cast<std::size_t>(n));

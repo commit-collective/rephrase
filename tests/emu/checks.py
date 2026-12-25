@@ -754,22 +754,34 @@ def check_arranger(r, c):
 
 
 def check_drop(r, c):
-    """The strip builds and stacks a pad, and the finger's lift drops it: the take leaves MAIN on the bar. With STRIP
-    HOLD the build needs no finger, and its second press drops the take in again."""
+    """The strip plays MAIN's effect while a finger is on it. With STRIP HOLD the effect stays and a pad waits, and
+    both go at the drop: the take leaves MAIN on the bar. A second drop brings it in again, whole."""
     p, s = Panel(r), r.session
     log, take = take_on_main(r, c)
     level = clicks.peak(s.record(2.2))
-    s.send("strip 120")
-    c.expect(log.wait("BUILD starts", 2, s.pump), "the strip starts no build: %s" % log.recent())
+    for _ in range(4):  # ECHO to WASHOUT
+        p.shift(FX_SELECT)
+        s.pump(0.3)
+    s.send("strip 60")
+    s.pump(1.0)
+    s.shot(os.path.join(OUT, "drop_strip.png"))
+    s.send("strip -1")
+    s.pump(1.0)
+    p.press(STRIP_HOLD)
+    c.expect(log.wait("HOLD on", 2, s.pump), "STRIP HOLD does nothing: %s" % log.recent())
+    s.send("strip 60")
+    s.pump(0.2)
+    s.send("strip -1")
     p.pad(0)
     s.pump(0.5)
-    s.shot(os.path.join(OUT, "drop_build.png"))
-    c.expect(clicks.peak(s.record(1.2)) > level / 20, "the take leaves before the drop")
-    s.send("strip -1")
-    c.expect(log.wait("DROP with pads 0001", 2, s.pump), "letting go does not drop: %s" % log.recent())
+    s.shot(os.path.join(OUT, "drop_hold.png"))
+    c.expect(clicks.peak(s.record(2.2)) > level / 20, "the take leaves before the drop")
+    p.press(STRIP_HOLD)
+    c.expect(log.wait("DROP with pads 0001", 2, s.pump), "STRIP HOLD does not drop: %s" % log.recent())
     s.shot(os.path.join(OUT, "drop_wait.png"))
     s.pump(3.0)
-    c.expect(not decode(s.record(1.2)), "the take is still on MAIN after the drop")
+    left = c.measure("left_after_drop", clicks.peak(s.record(1.2)))
+    c.expect(left < level / 100, "MAIN still plays after the drop")
     p.press(STRIP_HOLD)
     p.pad(0)
     s.pump(2.5)
@@ -780,6 +792,10 @@ def check_drop(r, c):
     c.measure("indices", [k.left for k in found])
     c.expect(len(found) >= 4 and is_bar_loop([k.left for k in found]), "the take is not whole after the drop")
     c.expect(*whole(found, "MAIN"))
+    p.press(STRIP_HOLD)
+    s.pump(0.5)
+    p.press(STOP)
+    c.expect(log.wait("HOLD off", 2, s.pump), "STOP leaves HOLD on: %s" % log.recent())
 
 
 def check_catch(r, c):

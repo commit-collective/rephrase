@@ -50,11 +50,11 @@ public:
             stack_.main |= bit;
         takes_[static_cast<std::size_t>(slot)] = take;
     }
-    void stackSnapshot(int index, std::shared_ptr<const void> what) noexcept
+    void stackSnapshot(int index, const std::shared_ptr<const void>& what) noexcept
     {
         stack_.snapshot = stack_.snapshot == index ? -1 : index;
         stack_.pads = stack_.main = 0;
-        snapshot_ = std::move(what);
+        snapshot_ = what;
     }
     void stackFxOff() noexcept { stack_.fxOff = ! stack_.fxOff; }
     // A pad whose take is another one now, or a snapshot stored over or deleted, is not what was pressed: out of the
@@ -67,7 +67,7 @@ public:
                 left.pads |= bit;
         stack_.pads &= ~left.pads;
         stack_.main &= ~left.pads;
-        if (stack_.snapshot >= 0 && snapshot != snapshot_)
+        if (stack_.snapshot >= 0 && (snapshot == nullptr || snapshot != snapshot_.lock()))
             left.snapshot = std::exchange(stack_.snapshot, -1);
         return left;
     }
@@ -82,6 +82,6 @@ private:
     bool on_ = false;
     DropStack stack_;
     std::array<std::uint32_t, kPads> takes_{}; // the takes the pads had when pressed
-    std::shared_ptr<const void> snapshot_;     // what the step held
+    std::weak_ptr<const void> snapshot_;       // what the step held. The history counts its owners, never one here
 };
 } // namespace app

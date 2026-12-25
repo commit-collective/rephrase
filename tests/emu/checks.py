@@ -838,6 +838,13 @@ def check_catch(r, c):
     c.expect(log.wait("UNDO", 2, s.pump), "NUDGE - undoes nothing after the catch: %s" % log.recent())
     s.pump(0.5)
     s.shot(os.path.join(OUT, "catch_undone.png"))
+    p.press(REC)  # over a take, which is launched before the new one is whole
+    s.pump(0.3)
+    p.pad(1)
+    c.expect(log.wait("TAKE 2 does not give way", 8, s.pump), "a launched take is replaced: %s" % log.recent())
+    s.shot(os.path.join(OUT, "catch_stays.png"))
+    p.pad(1)
+    s.pump(2.5)
     p.shift(HOT_SLICE)
     c.expect(log.wait("TAKE 1 varied", 2, s.pump), "SHIFT + HOT SLICE varies nothing: %s" % log.recent())
     s.pump(2.5)

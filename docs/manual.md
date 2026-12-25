@@ -85,7 +85,8 @@ is waiting or recording to cancel it.
 
 With no empty pad left, REC records over a take you can spare, and the screen names it. It never picks a take that
 plays on MAIN or is about to. Takes that no snapshot uses go first, then those out of the headphones, then the ones
-MAIN played the longest. The new take starts in the headphones. **NUDGE −** brings the old take back. If every pad is
+MAIN played the longest. The new take starts in the headphones. If you launch the old take while the new one still records,
+the old one stays and the new one is dropped. **NUDGE −** brings the old take back. If every pad is
 busy, the screen says NO PAD CAN GIVE WAY.
 
 Press a pad that already holds a take to record a replacement. The old take keeps playing until the

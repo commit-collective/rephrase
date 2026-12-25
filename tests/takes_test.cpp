@@ -6,6 +6,7 @@
 #include "engine/Takes.h"
 #include "engine/TakesSnapshot.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <tuple>
@@ -680,6 +681,31 @@ void overASpareTake()
     const auto now = b.bank.info(0);
     CHECK(now.state == S::Playing && now.id != old.id && now.buffer == second.data());
     CHECK(now.inPhones && ! now.onMain); // heard first in the headphones, where the old one was not
+
+    // Launched while its replacement records: it stays, and nothing unheard goes to MAIN
+    b.events();
+    CHECK(b.bank.retro(0, b.take.data(), kRoom, b.ring, true));
+    b.bank.toggleMain(0);
+    for (int i = 0; i < 16; ++i)
+        b.period();
+    ev = b.events();
+    const auto is = [](engine::TakeEvent::Kind k) { return [k](const engine::TakeEvent& e) { return e.kind == k; }; };
+    CHECK(std::ranges::count_if(ev, is(engine::TakeEvent::Kind::Refused)) == 1);
+    CHECK(std::ranges::count_if(ev, is(engine::TakeEvent::Kind::Finished)) == 0);
+    CHECK(b.bank.info(0).id == now.id && b.bank.info(0).next == S::Empty && b.bank.info(0).startWait);
+
+    // Stopped with STOP, then replaced: PLAY does not start the new one
+    b.runUntil(10000 + 25 * 22050);
+    CHECK(b.bank.info(0).onMain);
+    b.bank.stop();
+    b.runUntil(10000 + 29 * 22050);
+    CHECK(! b.bank.info(0).onMain);
+    CHECK(b.bank.retro(0, b.take.data(), kRoom, b.ring, true));
+    for (int i = 0; i < 16; ++i)
+        b.period();
+    CHECK(b.bank.info(0).id != now.id);
+    b.bank.play();
+    CHECK(! b.bank.info(0).startWait);
 }
 
 // The first round after a cut sits on the deck's grid at once, armed or retro, with the unit's latencies (in 256

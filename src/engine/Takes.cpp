@@ -521,6 +521,12 @@ void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept
     t.copied += static_cast<std::uint32_t>(n);
     if (t.copied < total)
         return;
+    if (t.spare && &t == &next_[index(slot)] && ! canSpare(slot)) // launched meanwhile: the old take stays
+    {
+        t = {};
+        push(TakeEvent::Kind::Refused, slot, kRefusedOnMain);
+        return;
+    }
     // Whole: what followed the end fades into the start, so the round joins up as the deck played it.
     for (int i = 0; i < kSeamFrames; ++i)
     {
@@ -1450,6 +1456,8 @@ void TakeBank::process(const CaptureRing& ring, std::uint64_t first, int frames,
         {
             std::swap(t, fresh);
             t.toMain = fresh.toMain;
+            if (t.spare) // PLAY brings back what STOP stopped, not what took its place unasked
+                resume_ &= ~(1u << i);
             t.inPhones = t.spare || fresh.inPhones; // its launch or stop waits on in the scheduler, the slot's
             fresh.clearing = true;
             effects_[i].replaced = true;

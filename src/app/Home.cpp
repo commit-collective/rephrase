@@ -1433,7 +1433,7 @@ void Home::event(const engine::TakeEvent& e)
                                                "THE DECK HAS NOT PLAYED THAT LONG"};
         if (static_cast<int>(e.value) == engine::kRefusedOnMain)
         {
-            notify("TAKE " + std::to_string(pad) + " IS ON ITS WAY TO MAIN: PRESS AGAIN");
+            notify("TAKE " + std::to_string(pad) + " STAYS: IT IS ON MAIN OR ABOUT TO BE");
             APP_LOG_INFO("takes", "TAKE %d does not give way, MAIN has it", pad);
             break;
         }

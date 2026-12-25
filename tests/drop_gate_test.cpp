@@ -61,6 +61,9 @@ void changed()
     CHECK(g.leaveChanged(takes, stored) == app::DropStack{});
     CHECK((g.leaveChanged(takes, over) == app::DropStack{0, 0, 3, false}));
     g.stackSnapshot(3, stored);
+    CHECK(stored.use_count() == 1); // the history lets go of its audio by that count
+    CHECK((g.leaveChanged(takes, nullptr) == app::DropStack{0, 0, 3, false})); // deleted
+    g.stackSnapshot(3, stored);
     g.leaveTakes();
     CHECK((g.close() == app::DropStack{0, 0, -1, true}));
 }

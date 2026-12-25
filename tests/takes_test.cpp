@@ -1278,8 +1278,8 @@ void finishesOnTheMastersBeats()
     CHECK(clicks >= 10 && worst < 3);
 }
 
-// A take heard nowhere for a while only keeps its clock: back in the headphones, its clicks fall on the master's
-// beats again, with nothing left over from before.
+// A take heard nowhere for a while only keeps its clock: back in the headphones on a bar, its clicks fall on the
+// master's beats again, with nothing left over from before.
 void comesBackInPlace()
 {
     Bench b;
@@ -1608,6 +1608,54 @@ void switchRestarts()
     b.runUntil(10000 + 29 * 22050);
     CHECK(std::fabs(b.bank.info(0).progress - 1.0f / 8) < 0.02f && b.bank.info(0).launches == 3);
     CHECK(b.bank.info(0).onMain && ! b.bank.info(0).startWait);
+}
+
+// PHONES: a take heard nowhere waits for the master's next bar and starts from its top there, on that bar alone. Asked
+// again before it, it stays out. One on MAIN joins at once, where it is, and MAIN goes on as it was.
+void cuesFromTheTop()
+{
+    Bench b;
+    engine::TakeSettings settings;
+    settings.lengthBeats = 8;
+    b.bank.setSettings(settings);
+    const auto at = [](double beat) { return 10000 + beat * 22050; };
+    b.runUntil(at(3));
+    b.bank.arm(0, b.take.data(), 44100 * 20, b.at); // cut from 4 to 12
+    b.runUntil(at(14));
+    CHECK(b.bank.info(0).inPhones && ! b.bank.info(0).cueWait);
+    b.bank.togglePhones(0); // out at once
+    CHECK(! b.bank.info(0).inPhones);
+    b.runUntil(at(14.5));
+    b.bank.togglePhones(0); // half way through it at 16
+    CHECK(b.bank.info(0).cueWait && ! b.bank.info(0).inPhones && std::fabs(b.bank.info(0).cueBeats - 1.5f) < 0.02f);
+    b.runUntil(at(17));
+    CHECK(! b.bank.info(0).cueWait && b.bank.info(0).inPhones && b.bank.info(0).cueBeats < 0);
+    CHECK(std::fabs(b.bank.info(0).progress - 1.0f / 8) < 0.02f);
+    CHECK(! b.bank.info(0).onMain && b.bank.info(0).launches == 0 && b.bank.transport() == engine::Transport::Stopped);
+    CHECK(loudest(b.phonesL, at(14.1), at(16) - 4) == 0.0f && loudest(b.phonesL, at(16), at(17)) > 0.0f);
+    CHECK(loudest(b.mainL, at(12), at(17)) == 0.0f);
+
+    b.bank.togglePhones(0); // out, asked back in, then not
+    b.bank.togglePhones(0);
+    b.bank.togglePhones(0);
+    b.runUntil(at(21));
+    CHECK(! b.bank.info(0).cueWait && ! b.bank.info(0).inPhones && loudest(b.phonesL, at(17.2), at(21)) == 0.0f);
+
+    b.bank.toggleMain(0); // on MAIN from its top at 24
+    b.runUntil(at(30));
+    b.bank.togglePhones(0);
+    CHECK(b.bank.info(0).inPhones && ! b.bank.info(0).cueWait);
+    b.runUntil(at(33));
+    CHECK(b.bank.info(0).launches == 1 && std::fabs(b.bank.info(0).progress - 1.0f / 8) < 0.02f);
+    CHECK(near(loudest(b.phonesL, at(30.5), at(33)), loudest(b.mainL, at(30.5), at(33)), 1e-3));
+
+    b.bank.togglePhones(0); // deleted before its bar: it never comes
+    b.bank.toggleMain(0);
+    b.runUntil(at(37));
+    b.bank.togglePhones(0);
+    b.bank.clear(0);
+    b.runUntil(at(41));
+    CHECK(b.bank.info(0).state == engine::TakeState::Empty && loudest(b.phonesL, at(37), at(41)) == 0.0f);
 }
 
 // STOP while a snapshot waits: it still switches in on its bar, with nothing launched on MAIN
@@ -2015,6 +2063,7 @@ int main()
     switches(64, 192);
     switchStopped();
     switchRestarts();
+    cuesFromTheTop();
     restoreForgetsStop();
     assets();
     assetStems();

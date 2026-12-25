@@ -359,9 +359,13 @@ PadColours padColours(PadLook look, const UiContext& ctx, float fillAlpha)
 }
 
 // In the headphones: a corner of the PHONES colour
-void phonesMark(DrawList& dl, const RectF& r, float size, const tk::Palette& p)
+void phonesMark(DrawList& dl, const TakeCell& c, const RectF& r, float size, const tk::Palette& p)
 {
-    dl.fill({r.x + r.w - size, r.y, size, size}, p.cue);
+    const RectF at{r.x + r.w - size, r.y, size, size};
+    if (c.state == TakeCell::State::Playing && c.inPhones)
+        dl.fill(at, p.cue);
+    else if (c.state == TakeCell::State::Playing && c.cueWait) // hollow until its bar
+        dl.stroke(at, p.cue, 2);
 }
 
 // A pad's progress, inside the selection frame so that the frame never covers it.
@@ -398,10 +402,9 @@ void cell(DrawList& dl, const TakeCell& c, int pad, const Box& b, const UiContex
     const bool again = c.state == S::Playing && c.next != S::Empty;
     if (look == PadLook::Recording)
         progressStrip(dl, r, again ? c.nextProgress : c.progress, 4, p.text);
-    else if (c.state == S::Playing)
+    else if (c.state == S::Playing && showsPlace(c))
         progressStrip(dl, r, c.progress, 3, p.text);
-    if (c.state == S::Playing && c.inPhones)
-        phonesMark(dl, r, 8, p);
+    phonesMark(dl, c, r, 8, p);
     const float pad2 = tk::space[2], top = r.y + 12;
     char text[16];
     std::snprintf(text, sizeof text, "%d", pad);
@@ -417,7 +420,8 @@ void cell(DrawList& dl, const TakeCell& c, int pad, const Box& b, const UiContex
     if (c.beats > 0)
     {
         std::snprintf(text, sizeof text, "%d", c.beats);
-        dl.text(r.x + r.w - pad2 - (c.inPhones ? 8 : 0), top, Align::Right, TextStyleId::Label, k.text, text);
+        dl.text(r.x + r.w - pad2 - (c.inPhones || c.cueWait ? 8 : 0), top, Align::Right, TextStyleId::Label, k.text,
+                text);
     }
     const float nameY = r.y + r.h - 16;
     if (c.tempoOff)
@@ -921,10 +925,9 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         }
         if (look == PadLook::Recording)
             progressStrip(dl, cell, again ? c.nextProgress : c.progress, 4, p.text);
-        else if (c.state == S::Playing)
+        else if (c.state == S::Playing && showsPlace(c))
             progressStrip(dl, cell, c.progress, 3, p.text);
-        if (c.state == S::Playing && c.inPhones)
-            phonesMark(dl, cell, kCorner, p);
+        phonesMark(dl, c, cell, kCorner, p);
         if (i == view.takes.selected && c.state != S::Empty)
             insideStroke(dl, cell, p.text, 3);
         if (i == view.takes.browseTake)
@@ -994,6 +997,12 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
             state = c.onMain ? "DROPS OUT" : "DROPS IN";
             break;
         default:
+            if (c.cueWait)
+            {
+                std::snprintf(text, sizeof text, "CUE %.1f", static_cast<double>(std::max(c.cueBeats, 0.0f)));
+                state = text;
+                stateColour = p.cue;
+            }
             break;
         }
         // What it waits for or does now, between the number and the length. A state for the moment comes first,

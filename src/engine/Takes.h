@@ -17,7 +17,8 @@
 // on. The decks are taken to be synced. Once whole, a take plays on in the headphones straight from its end, a loop
 // that starts where it ended, in the deck's phase, and is stopped on MAIN. Started, it launches from its top on the
 // master's next bar, like a clip launched with a bar's quantize, and plays on MAIN. Stopped, it leaves MAIN on the
-// master's next bar. PHONES is apart: a take goes in or out at once, in its phase, whether it plays on MAIN or not.
+// master's next bar. PHONES is apart: a take goes in from its top on the master's next bar, or at once and in its phase
+// when it plays on MAIN, and out at once.
 // A take moves back in line with a short crossfade when two of the master's
 // bars in a row find it off by the same amount, more than kDriftFrames. One bar alone moves nothing: a beat packet
 // that comes late, or a beat count that is briefly wrong, would throw it off. A smaller offset is eased back a little
@@ -82,6 +83,7 @@ struct TakeInfo
     std::uint32_t launches = 0; // how often the pad started from its top on MAIN: one more is a launch that landed
     bool switching = false;     // a snapshot's switch waits for the master's next bar
     bool inPhones = false;      // in the headphones
+    bool cueWait = false;       // starts in them from its top on the master's next bar
     // A new take of a playing pad, armed or recording: it replaces this one once whole
     TakeState next = TakeState::Empty;
     bool nextWaiting = false;
@@ -89,6 +91,7 @@ struct TakeInfo
     float nextProgress = 0, nextWaitBeats = 0;
     bool waiting = false;   // armed, but the deck gives no beats: it does not play, or is not followed
     float launchBeats = -1; // playing: beats until it launches from its top, -1 when it does not wait to
+    float cueBeats = -1;    // playing: beats until it starts in the headphones, -1 when it does not wait to
     float cutAgoMs = -1;    // recording or playing: how long ago its cut started
     int beats = 0;
     int cutBeats = 0;         // playing: its beats as cut, before TEMPO MATCH HALF/DOUBLE
@@ -194,8 +197,10 @@ public:
     bool dropping() const noexcept { return scheduler_.dropping(); }
     // The frames of the period from `first` before the drop, all of them when it does not fall in it. It is over then
     int framesToDrop(std::uint64_t first, int frames) noexcept;
-    void togglePhones(int slot) noexcept; // in or out of the headphones, at once, in its phase
-    void clear(int slot) noexcept;        // any take: gone, a playing one after a fade
+    // Into the headphones from its top on the master's next bar, again before that: undone. One MAIN plays or that is
+    // recorded from joins them at once, where it is. Out of them at once.
+    void togglePhones(int slot) noexcept;
+    void clear(int slot) noexcept; // any take: gone, a playing one after a fade
     // A whole take put back on a pad, as undo or a loaded session brings it. On an empty pad it comes back stopped. On
     // a playing one it takes the playing take's place at once, in its phase, while that one fades out. Refused while
     // the pad records.

@@ -56,9 +56,8 @@ double Scheduler::due(Request& r, std::uint64_t base) const noexcept
     return at;
 }
 
-double Scheduler::beatsToLaunch(int slot, double at) const noexcept
+double Scheduler::beatsTo(const Request& r, double at) const noexcept
 {
-    const auto& r = launch_[index(slot)];
     if (clock_.framesPerBeat <= 0)
         return -1;
     return std::max(0.0, (nextBar(r.from, r.packet, r.beats) - at) / clock_.framesPerBeat);

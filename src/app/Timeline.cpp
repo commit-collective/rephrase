@@ -227,11 +227,15 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
                 until.silent = paused;
                 add(until);
             }
-            p.roundStart = c.launchBeats >= 0 ? c.launchBeats : -c.progress * round;
+            // Heard nowhere: stopped and out of the headphones, or on MAIN while paused
+            p.silent = c.onMain ? paused : ! c.inPhones && ! c.startWait && ! c.cueWait;
+            // One nobody hears stands still at its top
+            p.roundStart = c.launchBeats >= 0       ? c.launchBeats
+                           : c.cueWait              ? std::max(c.cueBeats, 0.0f)
+                           : c.onMain || ! p.silent ? -c.progress * round
+                                                    : 0;
             p.from = std::max(p.roundStart, 0.0f);
             p.to = v.aheadBeats;
-            // Heard nowhere: stopped and out of the headphones, or on MAIN while paused
-            p.silent = c.onMain ? paused : ! c.inPhones && ! c.startWait;
             add(p);
             break;
         }

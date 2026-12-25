@@ -1638,6 +1638,8 @@ void Home::readTakes(double nowMs)
         c.startWait = in.startWait;
         c.stopWait = in.stopWait;
         c.inPhones = in.inPhones;
+        c.cueWait = in.cueWait;
+        c.cueBeats = in.cueBeats;
         c.next = static_cast<gui::home::TakeCell::State>(in.next);
         c.nextWaiting = in.nextWaiting;
         c.nextBeats = in.nextBeats;
@@ -2399,7 +2401,10 @@ void Home::lamps(surface::LampFrame& f) const
         if (phonesPage()) // in the headphones or not
         {
             if (c.state == S::Playing)
-                lamp = {c.inPhones ? M::On : M::Dim, c.inPhones ? kCue : lc::white};
+                lamp = {c.cueWait    ? M::BlinkFast
+                        : c.inPhones ? M::On
+                                     : M::Dim,
+                        c.inPhones || c.cueWait ? kCue : lc::white};
             continue;
         }
         switch (gui::home::padLook(c))

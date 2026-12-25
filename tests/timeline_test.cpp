@@ -124,6 +124,34 @@ void restarting()
     CHECK(near(v.clips[1].from, 2) && near(v.clips[1].roundStart, 2) && ! v.clips[0].silent && ! v.clips[1].silent);
 }
 
+// A take nobody hears stands still at its top. One that waits to start in the headphones begins on its bar.
+void unheard()
+{
+    gui::home::TakesView takes;
+    auto& c = takes.cells[0];
+    c.state = TakeCell::State::Playing;
+    c.beats = 8;
+    c.progress = 0.5f;
+    gui::home::TimelineView v;
+    app::TimelineInput in;
+    in.master = {true, 0, 1, 120};
+    in.takes = &takes;
+    app::fillTimeline(v, in);
+    CHECK(! gui::home::showsPlace(c));
+    CHECK(v.clipCount == 1 && v.clips[0].silent && near(v.clips[0].roundStart, 0));
+    c.cueWait = true;
+    c.cueBeats = 3;
+    app::fillTimeline(v, in);
+    CHECK(! gui::home::showsPlace(c));
+    CHECK(v.clipCount == 1 && ! v.clips[0].silent && near(v.clips[0].from, 3) && near(v.clips[0].roundStart, 3));
+    c.cueWait = false;
+    c.cueBeats = -1;
+    c.inPhones = true;
+    app::fillTimeline(v, in);
+    CHECK(gui::home::showsPlace(c));
+    CHECK(v.clipCount == 1 && ! v.clips[0].silent && near(v.clips[0].roundStart, -4));
+}
+
 void clips()
 {
     gui::home::TakesView takes;
@@ -397,6 +425,7 @@ int main()
     barsAndPast();
     clips();
     restarting();
+    unheard();
     layoutBoxes();
     barCount();
     deckTouch();

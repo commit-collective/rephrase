@@ -132,6 +132,7 @@ struct TakeCell
     bool onMain = false;                      // plays on MAIN
     bool startWait = false, stopWait = false; // starts or stops on the master's next bar
     bool inPhones = false;                    // in the headphones
+    bool cueWait = false;                     // starts in them on the master's next bar
     // A new take of a playing pad, armed or recording: it replaces this one once whole
     State next = State::Empty;
     bool nextWaiting = false;
@@ -159,6 +160,7 @@ struct TakeCell
     float progress = 0;     // recording: the share cut. Playing: where it plays in its round
     float waitBeats = 0;    // armed: beats until it starts
     float launchBeats = -1; // playing: beats until it launches from its top, -1 when it does not wait to
+    float cueBeats = -1;    // playing: beats until it starts in the headphones, -1 when it does not wait to
     bool stacked = false;   // playing: goes on or off MAIN with the drop (app/DropGate.h)
     int heardBars = 0;      // playing: how long MAIN has heard it the same way (app/Wear.h)
     bool stale = false;     // and that is long
@@ -208,11 +210,11 @@ inline PadLook padLook(const TakeCell& c) noexcept
 // pitch is plain to hear.
 inline constexpr float kTempoOffPercent = 8.0f;
 
-// Whether a playing take's place in its round is worth showing: one that waits to launch starts from its top instead,
-// unless MAIN plays it already
+// Whether a playing take's place in its round is worth showing: only when it is heard. One in the headphones that waits
+// to launch starts from its top instead.
 inline bool showsPlace(const TakeCell& c) noexcept
 {
-    return c.launchBeats < 0 || c.onMain;
+    return c.onMain || (c.inPhones && c.launchBeats < 0);
 }
 
 struct TakesView

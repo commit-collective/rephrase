@@ -10,6 +10,7 @@ variations, and record an arrangement as you play.
 ### Compatibility changes
 
 - A snapshot starts all its takes from the top, even those already playing. Arm it again to start it over.
+- A take added to PHONES starts from its top on the next bar. One that plays on MAIN still joins at once.
 
 ### Takes
 
@@ -27,6 +28,7 @@ variations, and record an arrangement as you play.
 
 ### Screen
 
+- Only takes you can hear move on the screen. The others stand still at their top.
 - Pads show how many bars MAIN has played a take the same way, in amber from 32 bars.
 
 ## v0.11.0

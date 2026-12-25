@@ -65,7 +65,7 @@ inline int padToReuse(std::span<const engine::TakeInfo> takes, const PadPage& pa
     const auto rank = [&](int slot)
     {
         const auto& t = takes[static_cast<std::size_t>(slot)];
-        return std::tuple((stored & (1u << slot)) != 0, t.inPhones, -wear.beats(slot), t.id);
+        return std::tuple((stored & (1u << slot)) != 0, t.inPhones || t.cueWait, -wear.beats(slot), t.id);
     };
     for (int pad = 0; pad < kPadsPerPage; ++pad)
     {

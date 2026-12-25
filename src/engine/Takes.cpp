@@ -290,6 +290,7 @@ bool TakeBank::arm(int slot, float* buffer, std::uint32_t capacityFrames, std::u
     {
         scheduler_.cancelLaunch(slot);
         scheduler_.cancelStop(slot);
+        scheduler_.cancelCue(slot);
     }
     t->state = TakeState::Armed;
     t->buffer = buffer;
@@ -349,8 +350,14 @@ int TakeBank::framesToDrop(std::uint64_t first, int frames) noexcept
 void TakeBank::togglePhones(int slot) noexcept
 {
     auto& t = takes_[index(slot)];
-    if (t.state == TakeState::Playing && ! t.clearing)
+    if (t.state != TakeState::Playing || t.clearing)
+        return;
+    if (scheduler_.cueing(slot)) // undone
+        scheduler_.cancelCue(slot);
+    else if (t.inPhones || t.toMain || slot == tapSlot_)
         t.inPhones = ! t.inPhones;
+    else
+        scheduler_.requestCue(slot, static_cast<double>(now_) + settings_.roundTripFrames, kBarBeats);
 }
 
 void TakeBank::clear(int slot) noexcept
@@ -363,6 +370,7 @@ void TakeBank::clear(int slot) noexcept
     }
     auto& t = takes_[index(slot)];
     resume_ &= ~(1u << index(slot));
+    scheduler_.cancelCue(slot);
     if (t.state == TakeState::Playing)
         t.clearing = true;
     else
@@ -458,6 +466,7 @@ bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, cons
     t = {};
     scheduler_.cancelLaunch(slot);
     scheduler_.cancelStop(slot);
+    scheduler_.cancelCue(slot);
     t.buffer = buffer;
     t.capacity = capacityFrames;
     begin(t, slot, r.start, r.startFrame, r.beats); // copied in the period, with the other jobs
@@ -520,7 +529,10 @@ void TakeBank::startPlaying(Take& t, int slot) noexcept
     // phase ended between two of the master's beats: the take moves there now, at its seam, and not a bar later by up
     // to half a bar.
     if (current(t, slot))
+    {
         scheduler_.cancelLaunch(slot);
+        scheduler_.cancelCue(slot);
+    }
     t.launched = true;
     t.shiftBeats = 0;
     chooseTempo(t);
@@ -648,11 +660,13 @@ void TakeBank::applySwitch(int slot) noexcept
     case Switch::Take::Put:
     {
         const auto& was = takes_[index(slot)];
-        const bool cued = was.state == TakeState::Playing && ! was.clearing && was.inPhones;
+        const bool cued =
+            was.state == TakeState::Playing && ! was.clearing && (was.inPhones || scheduler_.cueing(slot));
         s.restored.stopped = true; // from its top on the bar
         if (! restore(slot, s.restored))
             break;
-        takes_[index(slot)].inPhones = cued;
+        if (cued)
+            scheduler_.cueOnSwitch(slot);
         if (s.main)
             scheduler_.launchOnSwitch(slot);
         break;
@@ -898,6 +912,9 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     const double launchBar = launch ? scheduler_.launchBar(slot, static_cast<std::uint64_t>(base)) : 0;
     const std::int64_t launchAt = std::llround(launchBar);
     const std::int64_t stopAt = stopWait ? scheduler_.stopAt(slot, static_cast<std::uint64_t>(base)) : 0;
+    bool cue = mine && scheduler_.cueing(slot);
+    const double cueBar = cue ? scheduler_.cueBar(slot, static_cast<std::uint64_t>(base)) : 0;
+    const std::int64_t cueAt = std::llround(cueBar);
     // Heard nowhere for the whole period, and no launch or stop due in it: only its clocks move on. Its grains start
     // again where it plays once it is heard, as they do on a launch from silence.
     const std::int64_t end = base + frames;
@@ -907,7 +924,8 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     float* tapL = tapped ? tapL_ : nullptr;
     float* tapR = tapped ? tapR_ : nullptr;
     if (tapL == nullptr && t.phones == 0 && t.main == 0 && (silentOff || ! t.inPhones) &&
-        (silentOff || ! t.toMain || paused_) && ! (launch && launchAt < end) && ! (stopWait && stopAt < end))
+        (silentOff || ! t.toMain || paused_) && ! (launch && launchAt < end) && ! (stopWait && stopAt < end) &&
+        ! (cue && cueAt < end))
     {
         t.clock = c + step * frames;
         t.oldClock = co;
@@ -927,9 +945,9 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     // below would play it, without the work of the changes. With no pitch and the filter centred, it is read straight.
     const float phonesTo = silentOff || ! t.inPhones ? 0.0f : 1.0f;
     const float mainTo = silentOff || ! t.toMain || paused_ ? 0.0f : 1.0f;
-    if (! (launch && launchAt < end) && ! (stopWait && stopAt - kRampFrames < end) && t.jumpLeft == 0 &&
-        t.level == gain && t.stemMix.settled() && stemsFrom == frames && t.phones == phonesTo && t.main == mainTo &&
-        t.fadePhones == 0 && t.fadeMain == 0)
+    if (! (launch && launchAt < end) && ! (stopWait && stopAt - kRampFrames < end) && ! (cue && cueAt < end) &&
+        t.jumpLeft == 0 && t.level == gain && t.stemMix.settled() && stemsFrom == frames && t.phones == phonesTo &&
+        t.main == mainTo && t.fadePhones == 0 && t.fadeMain == 0)
     {
         const bool plain = now.plain(t.pitch, ratio), centred = t.filter.centred(t.controls.filter);
         if (t.rebase)
@@ -991,7 +1009,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
         if (i == stemsFrom)
             t.stemMix.aim(t.stems != nullptr, stems);
         bool launched = false;
-        if (launch && f >= launchAt)
+        const auto fromTop = [&](double bar) // it starts again from its top on the bar
         {
             if (t.phones > 0 || t.main > 0 || tapped) // heard or recorded from: a short crossfade into the top
             {
@@ -1014,7 +1032,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             chooseTempo(t);
             if (t.tempoScale != scale) // counted anew: at its new tempo at once
                 t.rate = targetRate(t);
-            c = (static_cast<double>(f) - (launchBar + settings_.offsetFrames)) * t.rate; // its top on the bar
+            c = (static_cast<double>(f) - (bar + settings_.offsetFrames)) * t.rate;
             t.shiftBeats = 0;
             t.pull = 0; // and no correction from before: the rest of the period at its rate
             step = t.rate;
@@ -1023,9 +1041,13 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
                 now.own = step;
             t.sliced.waits = false; // a groove plays from the launch's top
             p = wrapAround(c, t.loop);
+            t.launched = launched = true;
+        };
+        if (launch && f >= launchAt)
+        {
+            fromTop(launchBar);
             launch = false;
             scheduler_.cancelLaunch(slot);
-            t.launched = launched = true;
             ++launches_[index(slot)];
             t.toMain = true;
             push(TakeEvent::Kind::OnAir, slot, 1);
@@ -1035,6 +1057,14 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             t.toMain = stopWait = false;
             scheduler_.cancelStop(slot);
             push(TakeEvent::Kind::OnAir, slot, 0);
+        }
+        if (cue && f >= cueAt)
+        {
+            if (! t.toMain && ! tapped) // else it joins where it is
+                fromTop(cueBar);
+            t.inPhones = true;
+            cue = false;
+            scheduler_.cancelCue(slot);
         }
         // Its place in the round, read through the pitch's grains. A jump fades out the old place as it sounded
         if (t.rebase)
@@ -1464,6 +1494,7 @@ TakeInfo TakeBank::info(int slot) const noexcept
         i.launches = launches_[index(slot)];
         i.stopWait = scheduler_.stopping(slot);
         i.inPhones = t.inPhones;
+        i.cueWait = scheduler_.cueing(slot);
         if (const auto& n = next_[index(slot)]; n.state == TakeState::Armed || n.state == TakeState::Recording)
         {
             i.next = n.state;
@@ -1483,6 +1514,9 @@ TakeInfo TakeBank::info(int slot) const noexcept
         if (scheduler_.launching(slot))
             i.launchBeats = static_cast<float>(
                 std::max(0.0, scheduler_.beatsToLaunch(slot, static_cast<double>(now_) + settings_.roundTripFrames)));
+        if (i.cueWait)
+            i.cueBeats = static_cast<float>(
+                std::max(0.0, scheduler_.beatsToCue(slot, static_cast<double>(now_) + settings_.roundTripFrames)));
         if (t.loop > 0)
             i.progress = static_cast<float>(
                 wrapAround(clockAt(t, static_cast<double>(now_) + settings_.roundTripFrames), t.loop) / t.loop);

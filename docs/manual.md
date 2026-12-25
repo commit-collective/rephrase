@@ -131,8 +131,9 @@ selects the take.
 
 A new take loops in PHONES before you launch it on MAIN. A dim pad can still be audible in your headphones.
 
-- **MUTE** opens the PHONES page. Press a pad to add or remove its take from the cue immediately,
-  without restarting it or changing MAIN. Press MUTE again to return to normal pad controls.
+- **MUTE** opens the PHONES page. Press a pad to add its take to the cue. It starts from its top on the
+  next bar, and the pad flashes until then. A take that plays on MAIN joins at once, in time with MAIN. Press the pad
+  again to take it out at once. MAIN never changes. Press MUTE again to return to normal pad controls.
 - **SHIFT + LIVE SAMPLING** toggles LINE IN in the cue without changing modes. Tapping the IN meter
   does the same. The meter lights up when monitoring is on.
 - **Touch strip** blends cue and MAIN on the PHONES page. Everywhere else, hold SHIFT to blend. Without SHIFT the
@@ -610,8 +611,9 @@ a quarter to four times the span set in Settings.
 | Fast flash | Waiting to start or stop |
 | Cyan corner on screen | Included in the headphone cue |
 
-On the PHONES page, cyan means in the cue and dim means out. A strip along the bottom of a screen pad
-shows progress through its loop.
+On the PHONES page, cyan means in the cue, dim means out, and a fast flash means the take joins on the next bar. The
+cyan corner is hollow until it does. A strip along the bottom of a screen pad shows progress through its loop. Only
+takes that play on MAIN or in PHONES move on the screen. The others stand still at their top.
 
 ## Things to try
 

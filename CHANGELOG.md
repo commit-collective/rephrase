@@ -2,7 +2,9 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.9.0
+
+Swap stems between takes. Bring in the drums of one, and the other drops its own on the same beat.
 
 ### Takes
 

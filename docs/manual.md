@@ -484,7 +484,7 @@ Knob 1 picks the effect, and knob 6 sets how much of it you hear, except for MAI
 | LO-FI | BITS | REDUCE, for fewer samples | TONE | |
 | EQ | LOW | MID | HIGH | MID FREQ |
 | COMP | THRESHOLD | RATIO | ATTACK | RELEASE |
-| WASH | | | | |
+| WASH | CUT, 200 Hz to 2 kHz | RESONANCE | DECAY, 2 to 60 s | |
 | REPEAT, on MAIN only | SIZE, ⅛ to 1 beat | | | |
 
 REVERB takes no lows in, so kicks and basses stay dry. A longer DECAY does not make it louder.
@@ -511,8 +511,11 @@ would have been without it. Turn FX LEVEL all the way up to hear the repeat alon
 beat, at the RATE you set.
 
 WASH builds tension as you turn it up. A high-pass takes the low end out, and what is left goes into a large reverb that
-rings longer and longer, up to a minute. When you turn WASH off, the tail fades within two seconds. It has a single
-control, its amount, and works on a take too.
+rings longer and longer. When you turn WASH off, the tail fades within two seconds. It works on a take too.
+
+The amount does the whole move, and the knobs set where it ends up at 100%. CUT is how high the high-pass goes, 700 Hz
+unless you change it. RESONANCE is how much the sound stands out there, from none at 0% to a clear sweep. DECAY is how
+long the reverb rings, a minute unless you change it.
 
 The effect works on what Rephrase plays on MAIN, not on the decks. PHONES has it on its MAIN side, and a recording from
 MAIN includes it. Its knobs are on the FX page. Rephrase remembers them for next time, whichever session you load, but it

@@ -119,7 +119,15 @@ constexpr std::array<FxDef, static_cast<std::size_t>(FxType::Count)> kDefs{{
        {"ATTACK", "MS", 1, 100, 10, nullptr},
        {"RELEASE", "MS", 20, 500, 120, nullptr},
        percent("AMOUNT", 100)}}},
-    {"WASH", "wash", true, true, {{{}, {}, {}, {}, percent("AMOUNT", 50)}}},
+    {"WASH",
+     "wash",
+     true,
+     true,
+     {{{"CUT", "HZ", 200, 2000, 700, nullptr},
+       percent("RESONANCE", 50),
+       {"DECAY", "S", 2, 60, 60, nullptr},
+       {},
+       percent("AMOUNT", 50)}}},
 }};
 
 constexpr int kBlock = 32;             // the knobs and the sweeps move in steps of this, straight in between
@@ -652,10 +660,10 @@ void Wash::run(const FxBlock& b) noexcept
     send_.to(b.on ? std::min(1.0f, 20.0f * amount) : 0.0f, b.frames);
     wet_.to(washWet(amount), b.frames);
     // Off, a minute of tail would never leave
-    const float seconds = b.on ? washSeconds(amount) : std::min(washSeconds(amount), 2.0f);
+    const float rings = washSeconds(amount, b.knob(2)), seconds = b.on ? rings : std::min(rings, 2.0f);
     tank_.set(seconds, 4500, 0.7f, b.rate);
     in_.to(washIn(seconds), b.frames);
-    cut_.set(washCutHz(amount), washPeak(amount), b.rate);
+    cut_.set(washCutHz(amount, b.knob(0)), washPeak(amount, b.share(1)), b.rate);
     const float top = poleOf(6300, b.rate);
     for (int i = 0; i < b.frames; ++i)
     {

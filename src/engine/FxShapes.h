@@ -32,18 +32,18 @@ inline float sendWet(float amount) noexcept
     return std::min(1.0f, 2.0f * amount);
 }
 // A wash by its amount: where the lows leave from and how much that place stands out, how long its hall rings, and how
-// much of what is heard is the hall
-inline float washCutHz(float amount) noexcept
+// much of what is heard is the hall. Its knobs say where the first three end up.
+inline float washCutHz(float amount, float full) noexcept
 {
-    return 10.0f * std::pow(70.0f, amount);
+    return 10.0f * std::pow(full / 10.0f, amount);
 }
-inline float washPeak(float amount) noexcept
+inline float washPeak(float amount, float resonance) noexcept
 {
-    return 1.0f + amount;
+    return 1.0f + 2.0f * resonance * amount;
 }
-inline float washSeconds(float amount) noexcept
+inline float washSeconds(float amount, float full) noexcept
 {
-    return 0.2f * std::pow(300.0f, amount);
+    return 0.2f * std::pow(full / 0.2f, amount);
 }
 inline float washWet(float amount) noexcept
 {

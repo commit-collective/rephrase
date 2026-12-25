@@ -249,12 +249,12 @@ void wash()
 {
     // At 0 nothing changes, and it rests
     Bench none;
-    none.unit.set(with(FxType::Wash, {0, 0, 0, 0, 0}));
+    none.unit.set(with(FxType::Wash, {700, 50, 60, 0, 0}));
     const auto x = tone(kBeat);
     CHECK(none.play(x) == x);
     // Full, the lows are a fifth of what they were at most. This tone is at 50 Hz
     Bench b;
-    b.unit.set(with(FxType::Wash, {0, 0, 0, 0, 100}));
+    b.unit.set(with(FxType::Wash, {700, 50, 60, 0, 100}));
     std::vector<float> low(4 * kBeat);
     for (std::size_t i = 0; i < low.size(); ++i)
         low[i] = 0.5f * std::sin(static_cast<float>(i % 882) * 6.2831853f / 882.0f);
@@ -263,7 +263,7 @@ void wash()
     for (const int amount : {25, 50, 100})
     {
         Bench full;
-        full.unit.set(with(FxType::Wash, {0, 0, 0, 0, amount}));
+        full.unit.set(with(FxType::Wash, {700, 50, 60, 0, amount}));
         auto in = noise(8 * kBeat, 9);
         for (std::size_t i = 0; i < in.size(); ++i)
             in[i] *= std::exp(-static_cast<float>(i % (kBeat / 2)) / 2000.0f);
@@ -281,15 +281,34 @@ void wash()
     for (const int amount : {25, 60, 100})
     {
         Bench ring;
-        ring.unit.set(with(FxType::Wash, {0, 0, 0, 0, amount}));
+        ring.unit.set(with(FxType::Wash, {700, 50, 60, 0, amount}));
         ring.play(noise(kBeat, 9));
         const float now = peak(ring.play(std::vector<float>(5 * kBeat)), 4 * kBeat);
         CHECK(amount == 25 ? now < 0.001f : now > 2.0f * left);
         left = std::max(now, 0.001f);
     }
+    // The knobs say where it ends up: CUT how far the lows go, RESONANCE how much that place stands out, DECAY how long
+    // the hall rings
+    const auto heard = [](FxSlot s, int hz)
+    {
+        Bench at;
+        at.unit.set(s);
+        std::vector<float> in(4 * kBeat);
+        for (std::size_t i = 0; i < in.size(); ++i)
+            in[i] = 0.5f * std::sin(static_cast<float>(i % 44100) * 6.2831853f * static_cast<float>(hz) / 44100.0f);
+        return peak(at.play(in), kBeat);
+    };
+    CHECK(heard(with(FxType::Wash, {200, 50, 2, 0, 100}), 400) >
+          3 * heard(with(FxType::Wash, {2000, 50, 2, 0, 100}), 400));
+    CHECK(heard(with(FxType::Wash, {700, 100, 2, 0, 100}), 750) >
+          1.5f * heard(with(FxType::Wash, {700, 0, 2, 0, 100}), 750));
+    Bench brief;
+    brief.unit.set(with(FxType::Wash, {700, 50, 2, 0, 100}));
+    brief.play(noise(kBeat, 9));
+    CHECK(peak(brief.play(std::vector<float>(5 * kBeat)), 4 * kBeat) < 0.25f * left);
     // What is above them washes on once it is off, what comes in is whole, and in the end it rests
     b.play(noise(4 * kBeat, 9));
-    b.unit.set(with(FxType::Wash, {0, 0, 0, 0, 100}), false);
+    b.unit.set(with(FxType::Wash, {700, 50, 60, 0, 100}), false);
     const std::vector<float> silence(kBeat);
     CHECK(peak(b.play(silence)) > 0.03f);
     for (int i = 0; i < 60; ++i)

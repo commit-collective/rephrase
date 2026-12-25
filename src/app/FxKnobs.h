@@ -50,7 +50,7 @@ inline int fxStep(const engine::FxParam& p, bool fine) noexcept
     const int range = p.max - p.min;
     if (fine || p.list != nullptr || range < 60)
         return 1;
-    return range >= 2000 ? 100 : range >= 300 ? 10 : 5;
+    return range >= 1000 ? 100 : range >= 300 ? 10 : 5;
 }
 
 // An effect's own knob or its amount (2 to 6) turned by clicks or put back

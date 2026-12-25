@@ -108,7 +108,7 @@ void reverb(FxPicture& p, const FxSlot& s)
 void wash(FxPicture& p, const FxSlot& s)
 {
     const float amount = share(s, engine::kFxAmount), wet = shape::washWet(amount);
-    tail(p, 1.0f - wet, wet, 0, shape::washSeconds(amount));
+    tail(p, 1.0f - wet, wet, 0, shape::washSeconds(amount, knob(s, 2)));
 }
 
 // Two beats: the piece held, and its rounds after it

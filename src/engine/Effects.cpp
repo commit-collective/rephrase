@@ -273,19 +273,21 @@ void Echo::run(const FxBlock& b) noexcept
     }
 }
 
-void Tank::set(float seconds, float dampHz, float rate) noexcept
+template <std::uint32_t kSize> void Tank<kSize>::set(float seconds, float dampHz, float keep, float rate) noexcept
 {
     damp_ = poleOf(dampHz, rate);
+    keep_ = keep;
+    turn_ = 2.0f * std::numbers::pi_v<float> * 0.3f / rate;
     if (std::fabs(seconds - seconds_) <= 1e-6f)
         return;
     seconds_ = seconds;
     for (std::size_t k = 0; k < kLines; ++k)
-        back_[k] = std::pow(10.0f, -3.0f * static_cast<float>(kLongs[k]) / (seconds * rate)) * 0.35355339f;
+        back_[k] = std::pow(10.0f, -3.0f * static_cast<float>(longOf(k)) / (seconds * rate)) * 0.35355339f;
 }
 
 // The delays feed each other through a Hadamard matrix. All mono, one after the other in the memory, each a power of
 // two long.
-void Tank::run(float* memory, float x, float& l, float& r) noexcept
+template <std::uint32_t kSize> void Tank<kSize>::run(float* memory, float x, float& l, float& r) noexcept
 {
     float* const longs = memory + kDiffusers.size() * kDiffuse;
     const auto read = [&](const float* from, std::uint32_t size, std::uint32_t ago)
@@ -301,11 +303,29 @@ void Tank::run(float* memory, float x, float& l, float& r) noexcept
     std::array<float, kLines> s;
     for (std::size_t k = 0; k < kLines; ++k)
     {
-        held_[k] += damp_ * (read(longs + k * kLong, kLong, kLongs[k]) - held_[k]);
-        s[k] = held_[k];
+        const float* const at = longs + k * kLong;
+        float back;
+        if (kSize > 1 && k < 4)
+        {
+            const float ago = 9.0f + (k < 2 ? 8.0f : -8.0f) * drift_[k & 1];
+            const auto whole = static_cast<std::uint32_t>(ago);
+            const float a0 = read(at, kLong, longOf(k) + whole), a1 = read(at, kLong, longOf(k) + whole + 1);
+            back = a0 + (ago - static_cast<float>(whole)) * (a1 - a0);
+        }
+        else
+            back = read(at, kLong, longOf(k));
+        held_[k] += damp_ * (back - held_[k]);
+        s[k] = held_[k] + keep_ * (back - held_[k]);
     }
     l = 0.6f * (s[0] - s[2] + s[4] - s[6]);
     r = 0.6f * (s[1] - s[3] + s[5] - s[7]);
+    if constexpr (kSize > 1)
+    {
+        l += 0.6f * (read(longs, kLong, 331) - read(longs + 2 * kLong, kLong, 1013));
+        r += 0.6f * (read(longs + kLong, kLong, 467) - read(longs + 3 * kLong, kLong, 1249));
+        drift_[0] += turn_ * drift_[1];
+        drift_[1] -= turn_ * drift_[0];
+    }
     for (std::size_t half = kLines / 2; half > 0; half /= 2)
         for (std::size_t k = 0; k < kLines; k += 2 * half)
             for (std::size_t j = k; j < k + half; ++j)
@@ -323,14 +343,14 @@ void Tank::run(float* memory, float x, float& l, float& r) noexcept
 void Reverb::run(const FxBlock& b) noexcept
 {
     constexpr std::uint32_t kPre = 8192;
-    static_assert(kPre + Tank::kFloats <= kFxLineFloats);
+    static_assert(kPre + Tank<1>::kFloats <= kFxLineFloats);
 
     send_.to(b.on ? 1.0f : 0.0f, b.frames);
     sendMix(dry_, wet_, b);
     tone_.set(b.knob(1), b.rate, b.frames);
     pre_.to(1.0f + b.knob(2) * b.rate / 1000.0f, b.frames);
     width_.to(b.share(3), b.frames);
-    tank_.set(reverbSeconds(b.share(0)), 7000.0f * std::pow(2.0f, b.knob(1) / 25.0f), b.rate);
+    tank_.set(reverbSeconds(b.share(0)), 7000.0f * std::pow(2.0f, b.knob(1) / 25.0f), 0, b.rate);
 
     float* const pre = b.line.data();
     const auto read = [&](std::uint32_t ago) { return ago <= written_ ? pre[(pos_ - ago) & (kPre - 1)] : 0.0f; };
@@ -583,173 +603,58 @@ void Eq::run(const FxBlock& b) noexcept
     }
 }
 
-void Squash::run(float* l, float* r, int count, float rate, float threshold, float ratio, float attackMs,
-                 float releaseMs, float outDb) noexcept
+void Compressor::run(const FxBlock& b) noexcept
 {
-    const auto frames = static_cast<float>(count);
-    const float peak = peakOf(l, r, count);
-    const float ms = peak > level_ ? attackMs : releaseMs;
-    level_ += (peak - level_) * (1.0f - std::exp(-frames * 1000.0f / (ms * rate)));
-    const float target = dbGain(outDb + compressorDb(20.0f * std::log10(std::max(level_, 1e-6f)), threshold, ratio));
+    const auto frames = static_cast<float>(b.frames);
+    const float peak = peakOf(b.l, b.r, b.frames);
+    const float ms = b.knob(peak > level_ ? 2 : 3);
+    level_ += (peak - level_) * (1.0f - std::exp(-frames * 1000.0f / (ms * b.rate)));
+    const float target = dbGain(compressorDb(20.0f * std::log10(std::max(level_, 1e-6f)), b.knob(0), fxRatio(b.slot)));
     if (! begun_)
         gain_ = target;
     begun_ = true;
     const float step = (target - gain_) / frames;
-    for (int i = 0; i < count; ++i)
+    for (int i = 0; i < b.frames; ++i)
     {
         gain_ += step;
-        l[i] *= gain_;
-        r[i] *= gain_;
+        b.l[i] *= gain_;
+        b.r[i] *= gain_;
     }
     gain_ = target;
 }
 
-void Compressor::run(const FxBlock& b) noexcept
-{
-    squash_.run(b.l, b.r, b.frames, b.rate, b.knob(0), fxRatio(b.slot), b.knob(2), b.knob(3), 0);
-}
-
-void Wash::Sweep::set(float hz, float q, float rate) noexcept
-{
-    g = std::tan(std::numbers::pi_v<float> * std::min(hz / rate, 0.45f));
-    k = 1.0f / q;
-    a = 1.0f / (1.0f + g * (g + k));
-}
-
-void Wash::Sweep::run(float x, std::array<float, 2>& s, float& high, float& band) const noexcept
-{
-    high = a * (x - (g + k) * s[0] - s[1]);
-    const float mid = g * high + s[0];
-    const float low = g * mid + s[1];
-    s = {g * high + mid, g * mid + low};
-    band = k * mid;
-}
-
-void Wash::grain(Grain& g, float apart, float scatter) noexcept
-{
-    random_ = random_ * 1664525u + 1013904223u;
-    g.ago = static_cast<std::uint32_t>(apart + scatter * static_cast<float>(random_ >> 16) / 65536.0f);
-    g.played = 0;
-}
-
 void Wash::run(const FxBlock& b) noexcept
 {
-    // The memory: the space, an echo each at half the rate, as they are dark, and what is left for the grains
-    constexpr std::array<std::uint32_t, 3> kEchoes{12288, 16384, 20480}; // as far apart as kWashBeats
-    constexpr std::uint32_t kScatter = kFxLineFloats - Tank::kFloats - kEchoes[0] - kEchoes[1] - kEchoes[2];
-    float* const space = b.line.data();
-    float* const echoes = space + Tank::kFloats;
-    const std::array<float*, 3> echo{echoes, echoes + kEchoes[0], echoes + kEchoes[0] + kEchoes[1]};
-    float* const scatter = echo[2] + kEchoes[2];
-    constexpr std::array<float, 3> kHz{704, 449, 918}, kBack{0.21f, 0.5f, 0.24f};
-
-    amount_.to(b.share(kFxAmount), b.frames);
-    const float a = amount_.now();
+    static_assert(Tank<2>::kFloats <= kFxLineFloats);
+    const float amount = b.share(kFxAmount);
     // In over its first few percent, so at 0 nothing changes
-    send_.to(b.on ? std::min(1.0f, 20.0f * b.share(kFxAmount)) : 0.0f, b.frames);
-    echo_.to(washEcho(a), b.frames);
-
-    const float spray = 0.5f * b.rate * a; // up to half a second
-    const float apart = framesOf(0.5, b.clock, kScatter - static_cast<std::uint32_t>(0.5f * b.rate) - 2);
-    const auto length = static_cast<std::uint32_t>(2.0f * b.rate / 4.09f); // two at a time, a new one each half
-    // A hit pushes the lows' cut further up, and it falls back after
-    const float peak = b.on ? peakOf(b.l, b.r, b.frames) : 0.0f;
-    hit_ = std::max(peak, hit_ * std::exp(-static_cast<float>(b.frames) / (0.0858f * b.rate)));
-    const float hz = washCutHz(a, std::min(hit_, 1.0f));
-    cut_[0].set(hz, 0.54f, b.rate);
-    cut_[1].set(hz, 1.31f + 0.44f * a, b.rate);
-    tank_.set(kWashSeconds, 5500, b.rate);
-    spaceLow_.set(149, 0.7071f, b.rate); // only what is between these goes into the space
-    const float spaceHigh = poleOf(7970, b.rate);
-    shelf_ = eqBand(-1, kEqLowHz, -15.0f * a, b.rate);
-    // All three are halved together, so they stay apart
-    const float beat = framesOf(kWashBeats[2], b.clock, 2 * (kEchoes[2] - 2)) / kWashBeats[2];
-    for (std::size_t k = 0; k < bands_.size(); ++k)
+    send_.to(b.on ? std::min(1.0f, 20.0f * amount) : 0.0f, b.frames);
+    wet_.to(washWet(amount), b.frames);
+    // Off, a minute of tail would never leave
+    const float seconds = b.on ? washSeconds(amount) : std::min(washSeconds(amount), 2.0f);
+    tank_.set(seconds, 4500, 0.7f, b.rate);
+    in_.to(washIn(seconds), b.frames);
+    const float hz = washCutHz(amount), top = poleOf(6300, b.rate), low = poleOf(hz, b.rate);
+    const float g = std::tan(std::numbers::pi_v<float> * hz / b.rate), k = 1.0f / washPeak(amount);
+    const float a = 1.0f / (1.0f + g * (g + k));
+    const auto highPass = [&](Held& h, float x)
     {
-        bands_[k].set(kHz[k], 0.8f, b.rate / 2);
-        const float to = 0.5f * beat * kWashBeats[k];
-        ago_[k] = begun_ ? ago_[k] + 0.05f * (to - ago_[k]) : to;
-    }
-    if (! begun_)
-    {
-        grain(grains_[0], apart, spray);
-        grain(grains_[1], apart, spray);
-        grains_[1].played = length / 2;
-        begun_ = true;
-    }
-
-    std::array<float, kBlock> washL, washR, keep;
+        h.low += low * (x - h.low);
+        const float high = a * (x - h.low - (g + k) * h.s1 - h.s2);
+        const float mid = g * high + h.s1;
+        h.s1 = g * high + mid;
+        h.s2 += 2.0f * g * mid;
+        return high;
+    };
     for (int i = 0; i < b.frames; ++i)
     {
-        const auto n = static_cast<std::size_t>(i);
-        const float send = send_.next(), wet = 0.5f * amount_.next();
-        keep[n] = 1.0f - send;
-        std::array<float, 2> x{send * b.l[i], send * b.r[i]};
-
-        float grains = 0;
-        for (auto& g : grains_)
-        {
-            const float part = static_cast<float>(g.played) / static_cast<float>(length);
-            const float t = 1.0f - std::fabs(2.0f * part - 1.0f); // up and down, and two half a grain apart make 1
-            grains += t * t * (3.0f - 2.0f * t) * scatter_.at(scatter, kScatter, g.ago);
-            if (++g.played >= length)
-                grain(g, apart, spray);
-        }
-        scatter_.push(scatter, kScatter, soft(0.5f * (x[0] + x[1]) + 0.675f * grains));
-        for (std::size_t side = 0; side < 2; ++side)
-        {
-            float v = x[side] + wet * (grains - x[side]), band;
-            for (std::size_t stage = 0; stage < cut_.size(); ++stage)
-                cut_[stage].run(v, cutHeld_[stage][side], v, band);
-            x[side] = v;
-        }
-
+        const float send = send_.next(), wet = wet_.next();
+        const float x = highPass(held_[0], send * b.l[i]), y = highPass(held_[1], send * b.r[i]);
+        top_ += top * (0.5f * (x + y) - top_);
         float l, r;
-        float in, around;
-        spaceLow_.run(0.5f * (x[0] + x[1]), spaceHeld_, in, around);
-        spaceTop_ += spaceHigh * (in - spaceTop_);
-        tank_.run(space, spaceTop_, l, r);
-        x = {x[0] + wet * (kWashSpace * l - x[0]), x[1] + wet * (kWashSpace * r - x[1])};
-        for (std::size_t side = 0; side < 2; ++side)
-        {
-            auto& z = shelfHeld_[side];
-            const float v = x[side], out = shelf_.b0 * v + z[0];
-            z = {shelf_.b1 * v - shelf_.a1 * out + z[1], shelf_.b2 * v - shelf_.a2 * out};
-            x[side] = out;
-        }
-
-        // The echoes: one on the left, one in the middle, one on the right. Each comes back into itself only.
-        const float middle = 0.5f * (x[0] + x[1]);
-        if (odd_)
-        {
-            const float sent = 0.5f * (half_ + middle);
-            float high;
-            for (std::size_t k = 0; k < bands_.size(); ++k)
-            {
-                last_[k] = now_[k];
-                const auto whole = static_cast<std::uint32_t>(ago_[k]);
-                const float v = echoes_[k].at(echo[k], kEchoes[k], whole);
-                const float next = echoes_[k].at(echo[k], kEchoes[k], whole + 1);
-                bands_[k].run(v + (ago_[k] - static_cast<float>(whole)) * (next - v), bandHeld_[k], high, now_[k]);
-                echoes_[k].push(echo[k], kEchoes[k], soft(sent + kBack[k] * now_[k]));
-            }
-        }
-        half_ = middle;
-        std::array<float, 3> e;
-        for (std::size_t k = 0; k < e.size(); ++k)
-            e[k] = odd_ ? 0.5f * (last_[k] + now_[k]) : now_[k];
-        odd_ = ! odd_;
-        const float heard = echo_.next();
-        washL[n] = x[0] + heard * (e[0] + e[1]);
-        washR[n] = x[1] + heard * (e[2] + e[1]);
-    }
-    // Held level: half of what the compressor takes at most comes back, less 3 dB
-    squash_.run(washL.data(), washR.data(), b.frames, b.rate, -30.0f * a, 3, 1, 20, 10.0f * a - 3.0f * a);
-    for (int i = 0; i < b.frames; ++i)
-    {
-        const auto n = static_cast<std::size_t>(i);
-        b.l[i] = keep[n] * b.l[i] + washL[n];
-        b.r[i] = keep[n] * b.r[i] + washR[n];
+        tank_.run(b.line.data(), in_.next() * top_, l, r);
+        b.l[i] = (1.0f - send) * b.l[i] + x + wet * (l - x);
+        b.r[i] = (1.0f - send) * b.r[i] + y + wet * (r - y);
     }
 }
 } // namespace fx

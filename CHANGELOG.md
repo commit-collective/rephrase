@@ -23,7 +23,7 @@ variations, and record an arrangement as you play.
 - With STRIP HOLD on, pads and snapshots wait. Press it again and they land together on the launch quantize.
 - MAIN's effect can go off at the drop too, and leaves no tail over it.
 - The touch strip plays MAIN's effect. Touch it to turn the effect on, and slide for more.
-- WASH is a new effect for MAIN and for takes. It takes the lows out and builds up grains, reverb and echoes.
+- WASH is a new effect for MAIN and for takes. It takes the lows out and builds up a long reverb.
 - The header always shows MAIN's effect and its level.
 
 ### Screen

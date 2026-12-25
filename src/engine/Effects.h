@@ -204,23 +204,29 @@ private:
     float ago_ = 0, oldAgo_ = 0; // the delay in frames, and the one it fades from
     int fade_ = 0;               // frames left of that
 };
-// The space of a reverb: four diffusers, then eight delays that feed each other. Its memory is the caller's.
-class Tank
+// The space of a reverb: four diffusers, then eight delays that feed each other. Its memory is the caller's. One of
+// size 2 is a hall: its delays are twice as long and four of them drift, so a very long tail does not ring, and its
+// first reflections fill the wait before them.
+template <std::uint32_t kSize> class Tank
 {
     static constexpr std::size_t kLines = 8;
-    static constexpr std::uint32_t kDiffuse = 1024, kLong = 4096;
+    static constexpr std::uint32_t kDiffuse = 1024, kLong = 4096 * kSize;
     static constexpr std::array<std::uint32_t, 4> kDiffusers{142, 107, 379, 277};
     static constexpr std::array<std::uint32_t, kLines> kLongs{1123, 1361, 1597, 1867, 2137, 2467, 2797, 3181};
 
 public:
     static constexpr std::size_t kFloats = kDiffusers.size() * kDiffuse + kLines * kLong;
-    // How long it rings, and how much of its highs stays each time round
-    void set(float seconds, float dampHz, float rate) noexcept;
+    // How long it rings, and what stays each time round of what is above `dampHz`
+    void set(float seconds, float dampHz, float keep, float rate) noexcept;
     void run(float* memory, float x, float& l, float& r) noexcept;
 
 private:
+    // Odd at any size, so no two share a beat
+    static constexpr std::uint32_t longOf(std::size_t k) noexcept { return kLongs[k] * kSize + kSize - 1; }
+
     std::array<float, kLines> held_{}, back_{}; // back_: what each delay gives back for `seconds_`
-    float seconds_ = 0, damp_ = 1;
+    std::array<float, 2> drift_{1, 0};          // turns slowly
+    float seconds_ = 0, damp_ = 1, keep_ = 0, turn_ = 0;
     std::uint32_t pos_ = 0, written_ = 0;
 };
 class Reverb
@@ -231,7 +237,7 @@ public:
 private:
     FxGlide send_, dry_, wet_, pre_, width_;
     FxTone tone_;
-    Tank tank_;
+    Tank<1> tank_;
     std::uint32_t pos_ = 0, written_ = 0;
 };
 class Repeat
@@ -322,85 +328,32 @@ private:
     std::array<Band, 3> bands_{};
     FxGlide hz_;
 };
-// A compressor's gain, which follows the louder side
-class Squash
-{
-public:
-    void run(float* l, float* r, int frames, float rate, float threshold, float ratio, float attackMs, float releaseMs,
-             float outDb) noexcept;
-
-private:
-    float level_ = 0, gain_ = 1; // the detector, and the gain now
-    bool begun_ = false;
-};
 class Compressor
 {
 public:
     void run(const FxBlock& b) noexcept;
 
 private:
-    Squash squash_;
+    float level_ = 0, gain_ = 1; // the detector, and the gain now
+    bool begun_ = false;
 };
-// Everything washes away under one amount: scattered grains, the lows leaving, a long space, then three echoes apart
-// in time, tone and place, all held level. Off, or at 0, what comes in passes whole and the wash rings out.
+// Everything washes away under one amount: a high-pass that climbs, then a hall that rings longer and longer. Off, or
+// at 0, what comes in passes whole and the hall rings out.
 class Wash
 {
 public:
     void run(const FxBlock& b) noexcept;
 
 private:
-    // One delay in a part of the line's memory. What was there before counts as silence.
-    class Ring
+    // What the high-pass holds of a side: its first pole, then the other two
+    struct Held
     {
-    public:
-        void push(float* memory, std::uint32_t size, float x) noexcept
-        {
-            memory[pos_] = x;
-            pos_ = pos_ + 1 < size ? pos_ + 1 : 0;
-            written_ += written_ < size ? 1 : 0;
-        }
-        float at(const float* memory, std::uint32_t size, std::uint32_t ago) const noexcept
-        {
-            return ago > written_ ? 0.0f : memory[pos_ >= ago ? pos_ - ago : pos_ + size - ago];
-        }
-
-    private:
-        std::uint32_t pos_ = 0, written_ = 0;
+        float low = 0, s1 = 0, s2 = 0;
     };
-    // A filter of two poles that may move while it plays
-    struct Sweep
-    {
-        float g = 0, k = 1, a = 1; // its place and its resonance
-        void set(float hz, float q, float rate) noexcept;
-        // What is above, and what is around at 1 in its middle
-        void run(float x, std::array<float, 2>& s, float& high, float& band) const noexcept;
-    };
-    struct Grain
-    {
-        std::uint32_t ago = 1, played = 0;
-    };
-    void grain(Grain& g, float apart, float scatter) noexcept; // starts at a new place
-
-    FxGlide send_, amount_, echo_;
-    std::array<Grain, 2> grains_{};
-    std::uint32_t random_ = 0x9e3779b9u;
-    Ring scatter_;
-    std::array<Ring, 3> echoes_;
-    float hit_ = 0; // how hard it plays now
-    std::array<Sweep, 2> cut_{};
-    std::array<std::array<std::array<float, 2>, 2>, 2> cutHeld_{}; // by stage and side
-    Tank tank_;
-    Sweep spaceLow_;
-    std::array<float, 2> spaceHeld_{};
-    float spaceTop_ = 0;
-    shape::Biquad shelf_;
-    std::array<std::array<float, 2>, 2> shelfHeld_{};
-    std::array<Sweep, 3> bands_{};
-    std::array<std::array<float, 2>, 3> bandHeld_{};
-    std::array<float, 3> ago_{}, last_{}, now_{}; // the echoes' delays, and their last two frames at half the rate
-    float half_ = 0;                              // the frame that waits for its pair
-    bool odd_ = false, begun_ = false;
-    Squash squash_;
+    FxGlide send_, wet_, in_;
+    std::array<Held, 2> held_{};
+    float top_ = 0;
+    Tank<2> tank_;
 };
 } // namespace fx
 

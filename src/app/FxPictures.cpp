@@ -87,12 +87,10 @@ void echo(FxPicture& p, const FxSlot& s)
 }
 
 // Three seconds: the hit, the wait before the reverb, and its tail
-void reverb(FxPicture& p, const FxSlot& s)
+void tail(FxPicture& p, float dry, float wet, float wait, float fall)
 {
     p.base = 0.5f;
-    const float amount = share(s, engine::kFxAmount), wet = shape::sendWet(amount), dry = shape::sendDry(amount);
     p.front.as = FxDraw::Area;
-    const float wait = knob(s, 2) / 1000.0f, fall = shape::reverbSeconds(share(s, 0));
     for (int i = 0; i < kFxPicturePx; ++i)
     {
         const float at = static_cast<float>(i) / kFxPicturePx * kReverbSeconds - wait;
@@ -102,27 +100,15 @@ void reverb(FxPicture& p, const FxSlot& s)
     }
     hit(p.back, 0, dry, dry);
 }
-
-// Two beats: the hit, the space it leaves and the three echoes over it
-void wash(FxPicture& p, const FxSlot& s, double beatsPerSecond)
+void reverb(FxPicture& p, const FxSlot& s)
 {
-    constexpr float kBeats = 2;
-    p.parts = static_cast<int>(kBeats);
-    p.base = 0.5f;
-    p.front.as = FxDraw::Area;
     const float amount = share(s, engine::kFxAmount);
-    const float seconds = kBeats / static_cast<float>(beatsPerSecond > 0 ? beatsPerSecond : 2.0);
-    for (int i = 0; i < kFxPicturePx; ++i)
-    {
-        const float at = seconds * static_cast<float>(i) / kFxPicturePx;
-        const float high = 0.7f * amount * std::pow(10.0f, -3.0f * at / shape::kWashSeconds);
-        if (high > 0.02f)
-            p.front[static_cast<std::size_t>(i)] = span(0.5f - kHalf * high, 0.5f + kHalf * high);
-    }
-    const float echo = shape::washEcho(amount);
-    for (std::size_t k = 0; echo > 0.02f && k < shape::kWashBeats.size(); ++k)
-        hit(p.front, shape::kWashBeats[k] / kBeats, k < 2 ? echo : 0.2f * echo, k > 0 ? echo : 0.2f * echo);
-    hit(p.back, 0, 1, 1);
+    tail(p, shape::sendDry(amount), shape::sendWet(amount), knob(s, 2) / 1000.0f, shape::reverbSeconds(share(s, 0)));
+}
+void wash(FxPicture& p, const FxSlot& s)
+{
+    const float amount = share(s, engine::kFxAmount), wet = shape::washWet(amount);
+    tail(p, 1.0f - wet, wet, 0, shape::washSeconds(amount));
 }
 
 // Two beats: the piece held, and its rounds after it
@@ -270,7 +256,7 @@ FxPicture fxPicture(const FxSlot& slot, double beatsPerSecond)
         compressor(p, s);
         break;
     case FxType::Wash:
-        wash(p, s, beatsPerSecond);
+        wash(p, s);
         break;
     case FxType::None:
     case FxType::Count:

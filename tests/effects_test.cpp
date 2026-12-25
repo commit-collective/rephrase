@@ -235,6 +235,17 @@ void wash()
         }
         CHECK(is > 0.45 * was && is < 2.5 * was);
     }
+    // The more of it, the longer it rings: what is left two seconds after a burst
+    float left = 0;
+    for (const int amount : {25, 60, 100})
+    {
+        Bench ring;
+        ring.unit.set(with(FxType::Wash, {0, 0, 0, 0, amount}));
+        ring.play(noise(kBeat, 9));
+        const float now = peak(ring.play(std::vector<float>(5 * kBeat)), 4 * kBeat);
+        CHECK(amount == 25 ? now < 0.001f : now > 2.0f * left);
+        left = std::max(now, 0.001f);
+    }
     // What is above them washes on once it is off, what comes in is whole, and in the end it rests
     b.play(noise(4 * kBeat, 9));
     b.unit.set(with(FxType::Wash, {0, 0, 0, 0, 100}), false);

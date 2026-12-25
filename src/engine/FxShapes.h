@@ -31,18 +31,29 @@ inline float sendWet(float amount) noexcept
 {
     return std::min(1.0f, 2.0f * amount);
 }
-// A wash by its amount: where the lows leave from, higher as it is hit, and how loud its echoes are. They come in last.
-inline float washCutHz(float amount, float hit = 0) noexcept
+// A wash by its amount: where the lows leave from and how much that place stands out, how long its hall rings, and how
+// much of what is heard is the hall
+inline float washCutHz(float amount) noexcept
 {
-    return 26.0f * std::pow(975.0f / 26.0f, amount) * std::exp2(25.8f / 12.0f * amount * hit);
+    return 10.0f * std::pow(70.0f, amount);
 }
-inline float washEcho(float amount) noexcept
+inline float washPeak(float amount) noexcept
 {
-    return dbGain(-70.0f * (1.0f - amount));
+    return 1.0f + amount;
 }
-inline constexpr std::array<float, 3> kWashBeats{0.75f, 1.0f, 1.25f}; // where they fall: left, middle, right
-inline constexpr float kWashSeconds = 2.76f;                          // its space, down by 60 dB
-inline constexpr float kWashSpace = 2.0f;                             // and how loud it is
+inline float washSeconds(float amount) noexcept
+{
+    return 0.2f * std::pow(300.0f, amount);
+}
+inline float washWet(float amount) noexcept
+{
+    return 0.5f * amount;
+}
+// What goes into the hall for the seconds it rings: a little less for a long tail, which piles up
+inline float washIn(float seconds) noexcept
+{
+    return std::pow(1.0f - std::pow(10.0f, -0.56f / seconds), 0.125f);
+}
 // What stays of an echo in the next one
 inline float echoBack(float feedback) noexcept
 {

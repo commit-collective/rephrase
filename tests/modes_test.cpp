@@ -145,6 +145,7 @@ void notices()
     CHECK(of(K::Refused, 0) == "NO BEATS");
     CHECK(of(K::Refused, 1) == "TOO SHORT");
     CHECK(of(K::Refused, 2) == "TOO SOON");
+    CHECK(of(K::Refused, engine::kRefusedOnMain) == "ON MAIN");
     CHECK(of(K::Lost, 0) == "LOST");
     CHECK(of(K::Started, 1).empty());
 }

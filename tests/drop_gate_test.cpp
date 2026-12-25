@@ -23,21 +23,46 @@ void stack()
     CHECK(! g.on());
     g.open();
     CHECK(g.on() && g.stack() == app::DropStack{});
-    g.stackPad(2, false);
-    g.stackPad(5, true);
+    g.stackPad(2, false, 12);
+    g.stackPad(5, true, 15);
     g.stackFxOff();
     CHECK((g.stack() == app::DropStack{(1u << 2) | (1u << 5), 1u << 2, -1, true}));
-    g.stackPad(2, false);
+    g.stackPad(2, false, 12);
     CHECK((g.stack() == app::DropStack{1u << 5, 0, -1, true}));
-    g.stackSnapshot(3); // the last kind stays, and the effect with either
+    g.stackSnapshot(3, nullptr); // the last kind stays, and the effect with either
     CHECK((g.stack() == app::DropStack{0, 0, 3, true}));
-    g.stackSnapshot(3);
+    g.stackSnapshot(3, nullptr);
     g.stackFxOff();
     CHECK(g.stack() == app::DropStack{});
-    g.stackSnapshot(4);
-    g.stackPad(0, false);
+    g.stackSnapshot(4, nullptr);
+    g.stackPad(0, false, 10);
     CHECK((g.close() == app::DropStack{1, 1, -1, false}));
     CHECK(! g.on() && g.stack() == app::DropStack{});
+}
+
+// What is not there any more as it was pressed leaves the stack, and the effect stays in it
+void changed()
+{
+    app::DropGate g;
+    std::array<std::uint32_t, app::DropGate::kPads> takes{};
+    takes[2] = 12;
+    takes[5] = 15;
+    g.open();
+    g.stackPad(2, false, 12);
+    g.stackPad(5, true, 15);
+    g.stackFxOff();
+    CHECK(g.leaveChanged(takes, nullptr) == app::DropStack{});
+    takes[2] = 40; // cut again
+    takes[7] = 41; // not pressed
+    CHECK((g.leaveChanged(takes, nullptr) == app::DropStack{1u << 2, 0, -1, false}));
+    CHECK((g.stack() == app::DropStack{1u << 5, 0, -1, true}));
+    const auto stored = std::make_shared<const int>(1), over = std::make_shared<const int>(1);
+    g.stackSnapshot(3, stored);
+    CHECK(g.leaveChanged(takes, stored) == app::DropStack{});
+    CHECK((g.leaveChanged(takes, over) == app::DropStack{0, 0, 3, false}));
+    g.stackSnapshot(3, stored);
+    g.leaveTakes();
+    CHECK((g.close() == app::DropStack{0, 0, -1, true}));
 }
 
 void strip()
@@ -75,6 +100,7 @@ void lamps()
 int main()
 {
     stack();
+    changed();
     strip();
     stripStays();
     lamps();

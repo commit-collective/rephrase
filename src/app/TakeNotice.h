@@ -26,6 +26,8 @@ inline std::string_view takeNotice(const engine::TakeEvent& e) noexcept
         return "TOO SHORT"; // not that much of its audio is held yet
     case 2:
         return "TOO SOON"; // the deck has not played that long since it started
+    case engine::kRefusedOnMain:
+        return "ON MAIN"; // the pad was to give way, and it is on its way to MAIN
     default:
         return "REFUSED";
     }

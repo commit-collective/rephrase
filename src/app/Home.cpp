@@ -380,7 +380,7 @@ void Home::rec()
     {
         if (const int slot = reusable(); slot < 0)
             notify("NO PAD CAN GIVE WAY");
-        else if (again(slot))
+        else if (again(slot, engine::TakeCommand::Kind::Arm, true))
         {
             view_.takes.selected = recSlot_ = slot;
             notify("REC OVER TAKE " + std::to_string(slot + 1));
@@ -716,7 +716,7 @@ void Home::pad(int slot, double nowMs)
     case PadAct::Main:
         if (gate_.on()) // it goes with the drop
         {
-            gate_.stackPad(slot, headedToMain(take));
+            gate_.stackPad(slot, headedToMain(take), take.id);
             return;
         }
         c.kind = C::Main;
@@ -729,7 +729,7 @@ void Home::pad(int slot, double nowMs)
         notify("TOO MANY PRESSES AT ONCE");
 }
 
-bool Home::again(int slot)
+bool Home::again(int slot, engine::TakeCommand::Kind kind, bool spare)
 {
     if (! inputSent()) // the engine would cut it from the old source or on the old deck's beats
     {
@@ -737,8 +737,9 @@ bool Home::again(int slot)
         return false;
     }
     engine::TakeCommand c;
-    c.kind = engine::TakeCommand::Kind::Arm;
+    c.kind = kind;
     c.slot = slot;
+    c.spare = spare;
     c.buffer = takeFrames(slot);
     if (c.buffer == nullptr)
         return false;
@@ -1430,6 +1431,12 @@ void Home::event(const engine::TakeEvent& e)
     {
         static constexpr const char* kWhy[] = {"THE DECK GIVES NO BEATS", "NOT ENOUGH AUDIO YET",
                                                "THE DECK HAS NOT PLAYED THAT LONG"};
+        if (static_cast<int>(e.value) == engine::kRefusedOnMain)
+        {
+            notify("TAKE " + std::to_string(pad) + " IS ON ITS WAY TO MAIN: PRESS AGAIN");
+            APP_LOG_INFO("takes", "TAKE %d does not give way, MAIN has it", pad);
+            break;
+        }
         const auto why = static_cast<std::size_t>(std::clamp(static_cast<int>(e.value), 0, 2));
         notify(std::string("NO RETRO TAKE: ") + kWhy[why]);
         APP_LOG_INFO("takes", "TAKE %d refused: %s", pad, kWhy[why]);
@@ -2005,7 +2012,7 @@ void Home::stepDown(int index, bool shift, double nowMs)
     if (steps_.snapshots().at(static_cast<std::size_t>(index)) == nullptr)
         store(index);
     else if (! shift && gate_.on()) // it goes with the drop
-        gate_.stackSnapshot(index);
+        gate_.stackSnapshot(index, steps_.snapshots().at(static_cast<std::size_t>(index)));
     else if (! shift)
         arm(index);
     else // a tap stores over it, a hold deletes it (frame)
@@ -2033,9 +2040,7 @@ void Home::removeSnapshot(int index)
     APP_LOG_INFO("takes", "SNAPSHOT %d deleted, undo step %zu", index + 1, steps_.undoSteps());
 }
 
-// Each pad gets its part of the snapshot on the next bar, as one step: its take kept with the snapshot's knobs, put
-// back, or deleted, and on MAIN or not. What plays on MAIN is never a step.
-bool Home::arm(int index, bool drop)
+bool Home::snapshotReady(int index)
 {
     const auto& snap = steps_.snapshots().at(static_cast<std::size_t>(index));
     if (snap == nullptr)
@@ -2045,13 +2050,22 @@ bool Home::arm(int index, bool drop)
     }
     if (! canStep("SNAPSHOT"))
         return false;
-    const Snapshot to = *snap; // the history may let go of it below
-    for (const auto& p : to.pads)
+    for (const auto& p : snap->pads)
         if (! p.empty() && audio_.frames(p.asset) == nullptr)
         {
             notify("SNAPSHOT " + std::to_string(index + 1) + " HAS LOST A TAKE");
             return false;
         }
+    return true;
+}
+
+// Each pad gets its part of the snapshot on the next bar, as one step: its take kept with the snapshot's knobs, put
+// back, or deleted, and on MAIN or not. What plays on MAIN is never a step.
+bool Home::arm(int index, bool drop)
+{
+    if (! snapshotReady(index))
+        return false;
+    const Snapshot to = *steps_.snapshots().at(static_cast<std::size_t>(index)); // the history may let go of it below
     groovePads_.cancel(); // the snapshot says what each take plays, not a fill let go later
     // All it plays starts from the top on the same bar, so its takes always meet the same way
     constexpr std::uint32_t kAll = (1u << engine::kTakes) - 1;
@@ -2236,6 +2250,7 @@ bool Home::takeLoaded(const LoadedSession& loaded)
     apply(steps_.current(), to, true);
     steps_.load(to, snapshots, engine_.sent(), std::move(arrangement));
     stepHolds_.cancel(); // a held step meant a snapshot of the session before
+    gate_.leaveTakes();
     scene_ = -1;
     for (const auto& p : to) // with no master yet, at the tempo the session's takes were cut at
         if (! p.empty() && p.cutFramesPerBeat > 0)
@@ -2516,7 +2531,7 @@ void Home::frame(double nowMs)
         sendMainFx();
     if (! snap_.dropping && snap_.applied == engine_.sent()) // the drop landed
         leavingFx_ = {};
-    runRetro(nowMs);
+    checkHold();
     if (mainFxMs_ >= 0 && nowMs - mainFxMs_ >= kMainFxRestMs)
     {
         mainFxMs_ = -1;

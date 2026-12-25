@@ -638,6 +638,50 @@ void retro()
     CHECK(b.bank.retro(1, b.take.data(), 44100 * 20, b.ring));
 }
 
+// A new take over one MAIN can spare: the old one stays until the new one is whole, and for good when it is refused.
+// Never over one just sent to MAIN.
+void overASpareTake()
+{
+    constexpr std::uint32_t kRoom = 44100 * 20;
+    using S = engine::TakeState;
+    Bench b;
+    std::vector<float> second(2 * kRoom);
+    b.runUntil(10000 + 9 * 22050 + 500);
+    CHECK(b.bank.retro(0, b.take.data(), kRoom, b.ring));
+    for (int i = 0; i < 8; ++i)
+        b.period();
+    const auto old = b.bank.info(0);
+    CHECK(old.state == S::Playing && old.inPhones);
+    b.bank.togglePhones(0);
+    b.events();
+
+    b.bank.toggleMain(0); // launched, and asked to give way before anything plays
+    b.events();
+    CHECK(! b.bank.retro(0, second.data(), kRoom, b.ring, true));
+    CHECK(! b.bank.arm(0, second.data(), kRoom, b.at, false, true));
+    auto ev = b.events();
+    CHECK(ev.size() == 2 && ev[0].kind == engine::TakeEvent::Kind::Refused && ev[0].value == engine::kRefusedOnMain &&
+          ev[1].value == engine::kRefusedOnMain);
+    CHECK(b.bank.info(0).startWait && b.bank.info(0).id == old.id);
+    b.bank.toggleMain(0); // undone
+    b.events();
+
+    b.playing = false; // the deck stops: refused, and the take is still there
+    b.runUntil(10000 + 12 * 22050);
+    CHECK(! b.bank.retro(0, second.data(), kRoom, b.ring, true));
+    CHECK(b.bank.info(0).id == old.id && b.bank.info(0).next == S::Empty);
+
+    b.playing = true;
+    b.runUntil(10000 + 21 * 22050);
+    CHECK(b.bank.retro(0, second.data(), kRoom, b.ring, true));
+    CHECK(b.bank.info(0).id == old.id && b.bank.info(0).next == S::Recording);
+    for (int i = 0; i < 16; ++i)
+        b.period();
+    const auto now = b.bank.info(0);
+    CHECK(now.state == S::Playing && now.id != old.id && now.buffer == second.data());
+    CHECK(now.inPhones && ! now.onMain); // heard first in the headphones, where the old one was not
+}
+
 // The first round after a cut sits on the deck's grid at once, armed or retro, with the unit's latencies (in 256
 // frames, out 768) and an offset: the deck's downbeat leaves the outputs a round trip before it reaches LINE IN again,
 // and the next bar finds nothing to move.
@@ -2084,6 +2128,7 @@ int main()
     waitsForTheDeck();
     offsetAndGrace();
     retro();
+    overASpareTake();
     loopFromTheDeck();
     followsTheBar();
     finishesOnTheMastersBeats();

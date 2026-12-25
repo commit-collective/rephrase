@@ -272,7 +272,15 @@ bool TakeBank::inUse(int slot, const float* buffer) const noexcept
     return (t.state != TakeState::Empty && t.buffer == buffer) || (n.state != TakeState::Empty && n.buffer == buffer);
 }
 
-bool TakeBank::arm(int slot, float* buffer, std::uint32_t capacityFrames, std::uint64_t now, bool internal) noexcept
+bool TakeBank::canSpare(int slot) const noexcept
+{
+    const auto& t = takes_[index(slot)];
+    return ! t.toMain && ! t.clearing && ! scheduler_.launching(slot) && ! scheduler_.stopping(slot) &&
+           ! scheduler_.switching(slot) && (staged_ & (1u << index(slot))) == 0;
+}
+
+bool TakeBank::arm(int slot, float* buffer, std::uint32_t capacityFrames, std::uint64_t now, bool internal,
+                   bool spare) noexcept
 {
     auto& old = takes_[index(slot)];
     auto& fresh = next_[index(slot)];
@@ -285,7 +293,13 @@ bool TakeBank::arm(int slot, float* buffer, std::uint32_t capacityFrames, std::u
         t = &fresh;
     else
         return false;
+    if (spare && t == &fresh && ! canSpare(slot))
+    {
+        push(TakeEvent::Kind::Refused, slot, kRefusedOnMain);
+        return false;
+    }
     *t = {};
+    t->spare = spare;
     if (current(*t, slot))
     {
         scheduler_.cancelLaunch(slot);
@@ -452,9 +466,11 @@ TakeBank::RetroRange TakeBank::retroRange(std::uint32_t capacityFrames, const Ca
     return r;
 }
 
-bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring) noexcept
+bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring,
+                     bool spare) noexcept
 {
-    auto& t = takes_[index(slot)];
+    const bool over = spare && takes_[index(slot)].state == TakeState::Playing;
+    auto& t = over ? next_[index(slot)] : takes_[index(slot)];
     if (t.state != TakeState::Empty || buffer == nullptr || capacityFrames == 0 || inUse(slot, buffer))
         return false;
     const auto r = retroRange(capacityFrames, ring);
@@ -463,10 +479,19 @@ bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, cons
         push(TakeEvent::Kind::Refused, slot, r.why);
         return false;
     }
+    if (over && ! canSpare(slot))
+    {
+        push(TakeEvent::Kind::Refused, slot, kRefusedOnMain);
+        return false;
+    }
     t = {};
-    scheduler_.cancelLaunch(slot);
-    scheduler_.cancelStop(slot);
-    scheduler_.cancelCue(slot);
+    t.spare = spare;
+    if (! over)
+    {
+        scheduler_.cancelLaunch(slot);
+        scheduler_.cancelStop(slot);
+        scheduler_.cancelCue(slot);
+    }
     t.buffer = buffer;
     t.capacity = capacityFrames;
     begin(t, slot, r.start, r.startFrame, r.beats); // copied in the period, with the other jobs
@@ -1425,7 +1450,7 @@ void TakeBank::process(const CaptureRing& ring, std::uint64_t first, int frames,
         {
             std::swap(t, fresh);
             t.toMain = fresh.toMain;
-            t.inPhones = fresh.inPhones; // its launch or stop waits on in the scheduler, the slot's
+            t.inPhones = t.spare || fresh.inPhones; // its launch or stop waits on in the scheduler, the slot's
             fresh.clearing = true;
             effects_[i].replaced = true;
         }

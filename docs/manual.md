@@ -85,7 +85,7 @@ is waiting or recording to cancel it.
 
 With no empty pad left, REC records over a take you can spare, and the screen names it. It never picks a take that
 plays on MAIN or is about to. Takes that no snapshot uses go first, then those out of the headphones, then the ones
-MAIN played the longest. **NUDGE −** brings the old take back. If every pad is
+MAIN played the longest. The new take starts in the headphones. **NUDGE −** brings the old take back. If every pad is
 busy, the screen says NO PAD CAN GIVE WAY.
 
 Press a pad that already holds a take to record a replacement. The old take keeps playing until the
@@ -95,7 +95,8 @@ old take is live, the replacement goes live too.** Use an empty pad to audition 
 ### Catch something that just played
 
 **SHIFT + REC** takes the phrase that just ended, in either mode, without looking for a pad. It goes to the first
-empty pad, or over a take you can spare when every pad is full, as REC does.
+empty pad, or over a take you can spare when every pad is full, as REC does. The old take goes only once the new one
+is there.
 
 To choose the pad yourself, hold **SHIFT** and press an **empty** pad with the PHONES page closed. This
 works in either mode.
@@ -206,7 +207,11 @@ An effect that ends at the drop stops there. No echo or reverb rings over the fi
 For a full build, pick WASH with SHIFT + FX, press STRIP HOLD, press the pads for the drop, and slide up the strip.
 Press STRIP HOLD again just before the downbeat. Only Rephrase's own takes build. The decks play on as they are.
 
-STOP turns HOLD off and drops nothing.
+A pad that gets another take while HOLD is on leaves the drop, and so does a snapshot you store over or delete. The
+screen says so. Press it again to put the new one in. If a snapshot can't switch in when you press STRIP HOLD, because
+a take is recording, HOLD stays on and the screen says why. Press it again once the take is done.
+
+STOP turns HOLD off and drops nothing. An effect you had set to go off stays on.
 
 ### Snapshots
 

@@ -10,15 +10,12 @@
 #include "gui/screens/home/HomeLayout.h"
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cstdio>
 
 namespace app
 {
-namespace
-{
-constexpr double kGiveWayMs = 1000; // a pad that is not empty by then keeps its take
-} // namespace
-
 void Home::stripHold()
 {
     if (gate_.on())
@@ -30,6 +27,26 @@ void Home::stripHold()
     }
 }
 
+// Only what is still there as it was pressed goes with the drop
+void Home::checkHold()
+{
+    if (! gate_.on())
+        return;
+    std::array<std::uint32_t, DropGate::kPads> ids{};
+    for (std::size_t i = 0; i < ids.size(); ++i)
+        ids[i] = snap_.takes[i].id;
+    const int stacked = gate_.stack().snapshot;
+    const DropStack left =
+        gate_.leaveChanged(ids, stacked < 0 ? nullptr : steps_.snapshots().at(static_cast<std::size_t>(stacked)));
+    if (left.snapshot >= 0)
+        notify("SNAPSHOT " + std::to_string(left.snapshot + 1) + " CHANGED: OUT OF THE DROP");
+    if (left.pads != 0)
+        notify("TAKE " + std::to_string(std::countr_zero(left.pads) + 1) + " CHANGED: OUT OF THE DROP");
+    if (left != DropStack{})
+        APP_LOG_INFO("takes", "HOLD lets go of pads %04x, snapshot %d", static_cast<unsigned>(left.pads),
+                     left.snapshot + 1);
+}
+
 void Home::endHold()
 {
     if (gate_.on())
@@ -37,8 +54,7 @@ void Home::endHold()
         APP_LOG_INFO("takes", "HOLD off");
         stripFx_.end();
     }
-    if (gate_.close().fxOff)
-        mainFxOn_ = false;
+    (void)gate_.close();
     sendMainFx();
 }
 
@@ -51,6 +67,13 @@ bool Home::headedToMain(const engine::TakeInfo& t) noexcept
 // The pads and MAIN's effect are one command, so they land on the same frame
 void Home::drop()
 {
+    checkHold();
+    // A snapshot that cannot switch in now, while a take records for one, waits on with the rest
+    if (const int stacked = gate_.stack().snapshot; stacked >= 0 && ! snapshotReady(stacked))
+    {
+        APP_LOG_INFO("takes", "HOLD stays on, snapshot %d cannot switch in", stacked + 1);
+        return;
+    }
     const engine::FxSlot was = mainFxNow();
     const bool played = mainFxPlays();
     const DropStack stack = gate_.close();
@@ -148,8 +171,6 @@ int Home::reusable() const
 
 void Home::recRetro()
 {
-    if (retroSlot_ >= 0)
-        return;
     if (gui::home::internalInput(picked_))
     {
         notify("RETRO TAKES ARE FROM LINE IN");
@@ -167,37 +188,12 @@ void Home::recRetro()
         notify("NO PAD CAN GIVE WAY");
         return;
     }
-    if (snap_.retroWhy >= 0) // it would be refused: no take is lost for that
+    if (again(slot, engine::TakeCommand::Kind::Retro, true))
     {
-        engine::TakeEvent refused;
-        refused.kind = engine::TakeEvent::Kind::Refused;
-        refused.value = static_cast<float>(snap_.retroWhy);
-        notify(std::string("NO RETRO TAKE: ") + std::string(takeNotice(refused)));
-        return;
+        view_.takes.selected = slot;
+        notify("RETRO OVER TAKE " + std::to_string(slot + 1));
+        APP_LOG_INFO("takes", "TAKE %d gives way to a retro take", slot + 1);
     }
-    engine::TakeCommand c;
-    c.kind = engine::TakeCommand::Kind::Clear;
-    c.slot = slot;
-    if (! engine_.send(c))
-    {
-        notify("TOO MANY PRESSES AT ONCE");
-        return;
-    }
-    retroSlot_ = view_.takes.selected = slot;
-    retroMs_ = lastFrameMs_;
-    notify("RETRO OVER TAKE " + std::to_string(slot + 1));
-    APP_LOG_INFO("takes", "TAKE %d gives way to a retro take", slot + 1);
-}
-
-void Home::runRetro(double nowMs)
-{
-    if (retroSlot_ < 0)
-        return;
-    const bool empty = snap_.takes[static_cast<std::size_t>(retroSlot_)].state == engine::TakeState::Empty;
-    if (empty)
-        record(retroSlot_, true);
-    if (empty || nowMs - retroMs_ > kGiveWayMs)
-        retroSlot_ = -1;
 }
 
 void Home::wear(double nowMs)

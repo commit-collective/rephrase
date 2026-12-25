@@ -94,7 +94,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
     switch (c.kind)
     {
     case K::Arm:
-        (void)bank_.arm(c.slot, c.buffer, c.capacity, now, source_ != kSourceLineIn);
+        (void)bank_.arm(c.slot, c.buffer, c.capacity, now, source_ != kSourceLineIn, c.spare);
         break;
     case K::Source:
     {
@@ -107,7 +107,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         break;
     }
     case K::Retro:
-        (void)bank_.retro(c.slot, c.buffer, c.capacity, ring_);
+        (void)bank_.retro(c.slot, c.buffer, c.capacity, ring_, c.spare);
         break;
     case K::Cancel:
         bank_.cancel(c.slot);

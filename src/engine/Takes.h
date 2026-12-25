@@ -114,6 +114,8 @@ struct TakeInfo
     const float* stems = nullptr; // what it reads of its stems, null when it is not split
 };
 
+inline constexpr int kRefusedOnMain = 3; // TakeEvent::Kind::Refused: the take was to give way, and MAIN has it
+
 struct TakeEvent
 {
     enum class Kind : std::uint8_t
@@ -123,7 +125,7 @@ struct TakeEvent
         Cancelled,
         Lost,      // the ring no longer held its frames
         Refused,   // a retro take: value 0 when the deck gives no beats, 1 when the ring does not reach back far
-                   // enough, 2 when the deck has not played that long
+                   // enough, 2 when the deck has not played that long. kRefusedOnMain for either kind of take
         Realigned, // value: how far it moved, in frames
         OnAir,     // value: 1 on MAIN from its top, 0 off
         Transport, // value: the transport's state (Transport)
@@ -169,15 +171,18 @@ public:
 
     // Arms an empty slot, or a new take of a playing one in another buffer: the old one plays until the new one is
     // whole. `buffer` holds 2 * capacity floats. `now` is the frame the pad was hit at. `internal`: it is cut from
-    // the internal ring (attachInternal) rather than from LINE IN's.
-    bool arm(int slot, float* buffer, std::uint32_t capacityFrames, std::uint64_t now, bool internal = false) noexcept;
+    // the internal ring (attachInternal) rather than from LINE IN's. `spare`: over a take MAIN can spare, or refused
+    // (an event), and the new one starts in the headphones.
+    bool arm(int slot, float* buffer, std::uint32_t capacityFrames, std::uint64_t now, bool internal = false,
+             bool spare = false) noexcept;
     // Where a take armed as internal is cut from: a ring of what Rephrase plays itself, numbered as LINE IN's ring is,
     // so the same grid cuts it. Set before the audio starts.
     void attachInternal(const CaptureRing* ring) noexcept { internal_ = ring; }
     // Cuts an empty slot's take from what already played: the take's length of beats that ended on the deck's last
     // boundary. Refused (an event) without the deck's beats, when the ring does not hold them all, or when the deck
-    // has not played them all since it last started.
-    bool retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring) noexcept;
+    // has not played them all since it last started. `spare`: over a playing take, as arm does.
+    bool retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring,
+               bool spare = false) noexcept;
     // What a retro take would take now, in a buffer of `capacityFrames`: its first beat, its beats and its frames in
     // the capture, or why it would be refused (TakeEvent::Kind::Refused's value), -1 when it would not be.
     struct RetroRange
@@ -306,6 +311,7 @@ private:
         std::uint64_t armedAt = 0;
         std::uint32_t copied = 0;
         bool internal = false; // cut from the internal ring
+        bool spare = false;    // took the place of a take MAIN could spare
     };
     // How it plays once whole. Its launches and stops wait in the scheduler.
     struct PlaybackVoice
@@ -357,6 +363,8 @@ private:
     static std::size_t index(int slot) noexcept { return static_cast<std::size_t>(slot) % kTakes; }
     // One of the pad's takes plays, fades out from or records into `buffer`: no new take is cut into it
     bool inUse(int slot, const float* buffer) const noexcept;
+    // MAIN does not play the slot's take, and nothing is on its way to change that
+    bool canSpare(int slot) const noexcept;
     void push(TakeEvent::Kind kind, int slot, double value = 0, double aux = 0) noexcept;
     int fittingBeats(const Take& t) const noexcept;
     void begin(Take& t, int slot, const Beat& start, std::int64_t startFrame, int beats) noexcept;

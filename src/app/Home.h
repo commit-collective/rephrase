@@ -246,7 +246,8 @@ private:
         Empty,
     };
     void took(int slot, const PadTake& want, Took what);
-    void store(int index); // the pads as they are, in snapshot `index`
+    void store(int index);         // the pads as they are, in snapshot `index`
+    bool snapshotReady(int index); // whether it can switch in now. It says why not
     // The pads switch to snapshot `index` on the launch quantize, with `drop` as HOLD ends. False when refused
     bool arm(int index, bool drop = false);
     // The pads of `which` go from one session to another on the launch quantize, all on the same beat, those of `main`
@@ -302,13 +303,14 @@ private:
     void leadClock(double nowMs); // the beats the takes play on: the master's, or Rephrase's own
     void pad(int slot, double nowMs);
     void rec();
-    void recRetro();             // SHIFT + REC: what just played, on the first empty pad
-    void runRetro(double nowMs); // the same on a pad that gives way, once it is empty
-    int reusable() const;        // the pad that gives way to a new take when none is empty, -1 for none
-    bool again(int slot);        // a new take over a playing one, which plays on until it is whole
-    void stripHold();            // the gate before a drop (app/DropGate.h)
-    void drop();                 // it is off: what waited lands on the launch quantize
-    void endHold();              // at once, and nothing drops
+    void recRetro();      // SHIFT + REC: what just played, on the first empty pad or over one that gives way
+    int reusable() const; // the pad that gives way to a new take when none is empty, -1 for none
+    // A new take over a playing one, which plays on until it is whole. `spare`: only if MAIN can spare it by then
+    bool again(int slot, engine::TakeCommand::Kind kind = engine::TakeCommand::Kind::Arm, bool spare = false);
+    void stripHold(); // the gate before a drop (app/DropGate.h)
+    void drop();      // it is off: what waited lands on the launch quantize
+    void checkHold(); // what changed since it was pressed leaves the drop
+    void endHold();   // at once, and nothing drops
     void fillGate();
     static bool headedToMain(const engine::TakeInfo& t) noexcept;
     void wear(double nowMs);               // how long MAIN has heard each take
@@ -398,8 +400,6 @@ private:
     bool sourceSent_ = true;    // whether the engine has INPUT's source
     std::uint32_t armSent_ = 0; // Engine::sent() after the last new take: INPUT holds until the engine has it
     int recSlot_ = -1;          // the take REC armed last
-    int retroSlot_ = -1;        // the pad SHIFT + REC waits to be empty
-    double retroMs_ = 0;        // since when
     DropGate gate_;
     StripFx stripFx_;
     engine::FxSlot leavingFx_; // MAIN's effect as it plays until the drop lands, NONE otherwise

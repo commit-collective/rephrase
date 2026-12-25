@@ -796,10 +796,29 @@ def check_drop(r, c):
     c.measure("indices", [k.left for k in found])
     c.expect(len(found) >= 4 and is_bar_loop([k.left for k in found]), "the take is not whole after the drop")
     c.expect(*whole(found, "MAIN"))
-    p.press(STRIP_HOLD)
+    p.press(STEP1)  # stored, and asked for at the drop while a take records
     s.pump(0.5)
+    p.press(STRIP_HOLD)
+    p.press(STEP1)
+    p.press(REC)
+    s.pump(0.3)
+    p.press(STRIP_HOLD)
+    c.expect(log.wait("HOLD stays on", 2, s.pump), "a drop that cannot land is lost: %s" % log.recent())
+    c.expect(log.wait("finished:", 8, s.pump), "the take does not finish under HOLD: %s" % log.recent())
+    s.pump(1.0)
+    p.press(STRIP_HOLD)
+    c.expect(log.wait("DROP with snapshot 1", 2, s.pump), "the snapshot is out of the drop: %s" % log.recent())
+    s.pump(3.0)
+    p.press(FX_ON)
+    c.expect(log.wait("MAIN FX on", 2, s.pump), "FX ON does nothing: %s" % log.recent())
+    p.press(STRIP_HOLD)
+    s.pump(0.3)
+    p.press(FX_ON)  # off with the drop, which STOP drops
+    s.pump(0.3)
     p.press(STOP)
     c.expect(log.wait("HOLD off", 2, s.pump), "STOP leaves HOLD on: %s" % log.recent())
+    p.press(FX_ON)
+    c.expect(log.wait("MAIN FX off", 2, s.pump), "STOP turned the effect off: %s" % log.recent())
 
 
 def check_catch(r, c):
@@ -814,6 +833,11 @@ def check_catch(r, c):
     c.expect(log.wait("TAKE 2 gives way", 2, s.pump), "no pad gives way, or not the oldest: %s" % log.recent())
     c.expect(log.wait("finished:", 4, s.pump), "nothing is taken over it: %s" % log.recent())
     s.shot(os.path.join(OUT, "catch.png"))
+    s.pump(1.0)
+    p.press(NUDGE_DOWN)  # one press brings the old take back
+    c.expect(log.wait("UNDO", 2, s.pump), "NUDGE - undoes nothing after the catch: %s" % log.recent())
+    s.pump(0.5)
+    s.shot(os.path.join(OUT, "catch_undone.png"))
     p.shift(HOT_SLICE)
     c.expect(log.wait("TAKE 1 varied", 2, s.pump), "SHIFT + HOT SLICE varies nothing: %s" % log.recent())
     s.pump(2.5)

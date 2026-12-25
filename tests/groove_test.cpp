@@ -148,6 +148,10 @@ void rowsAddUp()
     // The last beat backward is its slices from the last to the first
     const auto back = from({{0, 0, 2, 0}, 0}, 16, 4);
     CHECK((back == std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15, 14, 13, 12}));
+    // The last two of four slices backward: the roll on the last one is now on the third
+    const Groove rolled{{0, 2, 2, 0}, 0};
+    CHECK(engine::sliceStep(rolled, 2, 4, 1) == (SliceStep{3, 4, false, true, true}));
+    CHECK(engine::sliceStep(rolled, 3, 4, 1) == (SliceStep{2, 1, false, true, false}));
 }
 
 // Each click changes one more slice of each bar and leaves the others, whatever is on
@@ -191,7 +195,7 @@ void savedGroovesHold()
                         sum = sum * 31 + static_cast<std::uint32_t>(s.from * 64 + s.parts * 4 + (s.silent ? 2 : 0) +
                                                                     (s.back ? 1 : 0));
                     }
-    CHECK(sum == 0x6e134a0du);
+    CHECK(sum == 0xb971ceadu);
 }
 } // namespace
 

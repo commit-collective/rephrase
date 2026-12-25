@@ -510,11 +510,13 @@ struct SlicePlace
     int dir = 1;                  // the way it plays, -1 backward
     bool changed = false;         // the groove changes it
     bool waits = false;           // the groove was just put on: it starts with the next slice
-    double into = 0;              // how far the clock is in it, from the start of its crossfade
-    double last = 0;              // the clock's place then
-    double at = 0;                // where it reads, in the round before POSITION
-    int way = 1;                  // the way it reads now: against `dir` in a PING-PONG gap
-    bool silent = false;          // in a SILENCE gap, or left out by the groove
+    int number = -1;              // the slice of the round, and what the groove made of it as it started
+    SliceStep step{};
+    double into = 0;     // how far the clock is in it, from the start of its crossfade
+    double last = 0;     // the clock's place then
+    double at = 0;       // where it reads, in the round before POSITION
+    int way = 1;         // the way it reads now: against `dir` in a PING-PONG gap
+    bool silent = false; // in a SILENCE gap, or left out by the groove
     double oldAt = 0;
     int oldWay = 1, fadeLeft = 0;
     bool oldSilent = false;
@@ -615,8 +617,8 @@ private:
     // Places in the round, the short way around it
     double shortWay(double x) const noexcept { return x > loop / 2 ? x - loop : x < -loop / 2 ? x + loop : x; }
     // The slice whose crossfade has started at the place `p`, read at its own speed so its top is on its marker, and
-    // where it is by then, its gap's turns included
-    void enter(double p) const noexcept
+    // where it is by then, its gap's turns included. `on`: the clock went on to it, it did not jump there
+    void enter(double p, bool on = false) const noexcept
     {
         SlicePlace& s = *sliced;
         const double each = std::min(slice, loop), lead = kSliceFade * rate;
@@ -630,18 +632,26 @@ private:
             ahead -= loop;
         }
         const int number = static_cast<int>(std::lround(top / each));
+        const double lasts = std::min(each, loop - top);
+        const auto part = [&](const SliceStep& of)
+        { return std::clamp(std::floor((ahead - top + 0.5) * of.parts / lasts), 0.0, of.parts - 1.0); };
         SliceStep step{number};
-        if (groove.on() && ! s.waits)
+        if (on && number == s.number && part(s.step) > 0) // in its roll: another groove starts with the next slice
+            step = s.step;
+        else if (groove.on() && ! s.waits)
             step = sliceStep(groove, number, std::max(static_cast<int>(std::ceil((loop - 1) / each)), 1), perBeat);
+        s.number = number;
+        s.step = step;
         s.changed = step != SliceStep{number};
-        s.length = std::min(each, loop - top) / step.parts;
-        s.start = top + std::clamp(std::floor((ahead - top + 0.5) / s.length), 0.0, step.parts - 1.0) * s.length;
+        s.length = lasts / step.parts;
+        s.start = top + part(step) * s.length;
         s.into = ahead - s.start;
         s.last = p;
         s.top = step.from * each;
         s.dir = s.way = step.back ? -1 : 1;
-        // Backward it ends on its hit, so on a faster master it starts nearer to it
-        s.hit = step.back ? s.top + std::min(s.length, s.length / rate * own) : s.top;
+        // Backward it ends on its hit, so on a faster master it starts nearer to it. Its crossfade starts at its end,
+        // so the hit of the slice after it stays out
+        s.hit = step.back ? s.top + std::min(s.length - kSliceFade * own, s.length / rate * own) : s.top;
         toHit(s);
         s.silent = step.silent;
         if (s.silent)
@@ -716,7 +726,7 @@ private:
         {
             leave(s, pitch);
             s.waits = false;
-            enter(p);
+            enter(p, true);
             restart(s, pitch);
             return;
         }

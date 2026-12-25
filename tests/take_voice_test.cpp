@@ -737,7 +737,9 @@ void grooves()
                     {
                         const double top = s.from * static_cast<double>(kEach);
                         const double at =
-                            s.back ? top + std::min(part, part / rate * speed) - into * speed : top + into * speed;
+                            s.back
+                                ? top + std::min(part - engine::kSliceFade * speed, part / rate * speed) - into * speed
+                                : top + into * speed;
                         const double want = s.silent ? 0 : at / kFrames;
                         wrong += std::fabs(static_cast<double>(l) - want) > 3.0 / kFrames ? 1 : 0;
                     }
@@ -747,6 +749,66 @@ void grooves()
                     std::printf("groove row %d, rate %.2f, own %d: %d frames wrong\n", row, rate, own ? 1 : 0, wrong);
                 CHECK(wrong == 0);
             }
+}
+
+// A slice played backward starts at its end: the hit of the slice after it, or of the round's top, stays out
+void backwardKeepsTheNextHitOut()
+{
+    constexpr int kEach = 5000, kFrames = kEach * 4;
+    for (const auto& [pick, back, hit] : {std::array{1, 3, 0}, std::array{3, 1, 2}})
+        for (const double rate : {1.0, 0.8, 1.25})
+            for (const bool own : {false, true})
+            {
+                std::vector<float> audio(kFrames * 2);
+                for (int i = 0; i < 200 * 2; ++i)
+                    audio[static_cast<std::size_t>(hit * kEach * 2 + i)] = 1;
+                const engine::TakeLoop round{{audio.data(), kFrames}, 0, static_cast<float>(kFrames)};
+                engine::SlicePlace place;
+                engine::GrainPitch pitch;
+                const engine::Groove g = engine::toggled({}, static_cast<int>(engine::GrooveRow::Reverse), pick);
+                const engine::TakeReader reader{round,  kFrames,          0, rate, kEach, engine::SliceGap::Silence,
+                                                &place, own ? 1.0 : rate, 1, g};
+                double p = (back - 0.5) * kEach;
+                reader.rebase(pitch, p);
+                float most = 0;
+                while (p < (back + 0.5) * kEach)
+                {
+                    float l = 0, r = 0;
+                    reader.readPlain(pitch, p, l, r);
+                    most = std::max(most, std::fabs(l));
+                    reader.step(pitch, p);
+                }
+                CHECK(most < 1.0f / engine::kSliceFade); // a part of a frame, as its fade in starts
+            }
+}
+
+// A groove changed in a roll starts with the next slice
+void rollsPlayToTheirEnd()
+{
+    constexpr int kEach = 4800, kFrames = kEach * 4;
+    std::vector<float> audio(kFrames * 2);
+    const engine::TakeLoop round{{audio.data(), kFrames}, 0, static_cast<float>(kFrames)};
+    engine::SlicePlace place;
+    engine::GrainPitch pitch;
+    engine::TakeReader reader{round, kFrames, 0, 1, kEach, engine::SliceGap::Silence, &place, 1, 1, {{0, 2, 0, 0}, 0}};
+    double p = 2.5 * kEach;
+    reader.rebase(pitch, p);
+    const auto to = [&](double slice)
+    {
+        while (std::fabs(p - slice * kEach) > 0.5)
+            reader.step(pitch, p);
+    };
+    to(3.3);
+    CHECK(place.length == kEach / 4.0 && place.start == 3.25 * kEach);
+    reader.groove = {};
+    to(3.6);
+    CHECK(place.length == kEach / 4.0 && place.start == 3.5 * kEach);
+    to(0.5);
+    CHECK(place.length == kEach && place.start == 0);
+    to(3.5); // off, then on in the middle of a slice
+    reader.groove = {{0, 2, 0, 0}, 0};
+    to(3.9);
+    CHECK(place.length == kEach);
 }
 
 void sliceHitWithPitch()
@@ -813,6 +875,8 @@ int main()
     sliceResumes();
     sliceHitWithPitch();
     grooves();
+    backwardKeepsTheNextHitOut();
+    rollsPlayToTheirEnd();
     bandLimitBackward();
     rescale();
     pitch();

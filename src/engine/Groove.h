@@ -199,7 +199,7 @@ inline SliceStep sliceStep(const Groove& g, int slice, int slices, int perBeat) 
     if (const auto* p = pattern(GrooveRow::Stutter))
     {
         const int held = groove::digit(p->order[s.from]);
-        s.parts = groove::digit(p->how[at]);
+        s.parts = groove::digit(p->how[s.from]); // a roll turned around goes where its slice goes
         s.roll = held != s.from || s.parts > 1;
         s.from = held;
     }

@@ -2,7 +2,9 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.11.0
+
+Record your launches, snapshots and knob turns as you play, and play the arrangement back.
 
 ### Compatibility changes
 

@@ -32,6 +32,10 @@ variations, and record an arrangement as you play.
 - Only takes you can hear move on the screen. The others stand still at their top.
 - Pads show how many bars MAIN has played a take the same way, in amber from 32 bars.
 
+### Fixes
+
+- With SLICE GAP on SILENCE, a slice fades out into the gap instead of stopping with a click.
+
 ## v0.11.0
 
 Record your launches, snapshots and knob turns as you play, and play the arrangement back.

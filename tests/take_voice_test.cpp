@@ -648,12 +648,41 @@ void slices()
                 const auto s = gui::home::sliceSound(p - top, 10000, static_cast<float>(rate), shown);
                 const float off = std::fabs(heard[i] - (s.silent ? 0 : top + s.at));
                 const float into = std::fmod((p - top) / static_cast<float>(rate), 10000.0f);
-                const bool fading = into > 9800 || into < 200 || p - top > 10000 - 200 * static_cast<float>(rate);
+                const bool fading = into > 10000.0f - 1.1f * engine::kSliceOut || into < 200 ||
+                                    p - top > 10000 - 200 * static_cast<float>(rate);
                 ok = ok && (fading || off < 6 * engine::kSliceFade);
             }
             CHECK(ok);
         }
     CHECK(play(0.5, G::Silence, 20000)[15000] == 0.0f);
+    // Into a SILENCE gap a held sound goes smoothly, and its last frame is still its slice's own
+    {
+        auto held = ramp;
+        std::fill(held.begin(), held.end(), 1.0f);
+        const engine::TakeLoop flat{{held.data(), n}, 0, static_cast<float>(n)};
+        for (const double rate : {0.5, 0.9, 0.97})
+        {
+            engine::SlicePlace place;
+            engine::GrainPitch pitch;
+            const engine::TakeReader reader{flat, n, 0, rate, 10000, G::Silence, &place};
+            double p = 0;
+            reader.rebase(pitch, p);
+            float last = 1, most = 0, end = 1;
+            for (int i = 0; i < 10200; ++i)
+            {
+                float l, r;
+                reader.readPlain(pitch, p, l, r);
+                if (i > 200 && i < 10000 / rate - 100)
+                    most = std::max(most, last - l);
+                if (i == 10001)
+                    end = l;
+                last = l;
+                reader.step(pitch, p);
+            }
+            const double gone = 10000 / rate - 10000;
+            CHECK(most > 0 && static_cast<double>(most) < 1.6 / std::min<double>(gone, engine::kSliceOut) && end == 0);
+        }
+    }
     CHECK(std::fabs(play(0.5, G::Loop, 20000)[15000] - 5000) < 4);
     CHECK(std::fabs(play(0.5, G::Loop, 20000)[10000]) < 4); // the repeat's top is whole too
     for (const double each : {1.0 * n, 2.0 * n})            // a slice as long as the round starts again with it
@@ -733,7 +762,8 @@ void grooves()
                     const double into = std::fmod(p - slice * static_cast<double>(kEach), part) / rate; // in frames
                     const double lasts = std::min(part / rate, part / speed);
                     // Away from the crossfades: the frame of the take that plays, or silence
-                    if (into > 4 && into < lasts - engine::kSliceFade - 4)
+                    const bool quiet = engine::sliceStep(g, (slice + 1) % kSlices, kSlices, 4).silent || own;
+                    if (into > 4 && (into < lasts - (quiet ? engine::kSliceOut : 0) - engine::kSliceFade - 4))
                     {
                         const double top = s.from * static_cast<double>(kEach);
                         const double at =

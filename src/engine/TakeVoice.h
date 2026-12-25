@@ -517,7 +517,8 @@ private:
 
 // SLICE's place in a take: where it reads now, and the read before it. Each new start is a crossfade of kSliceFade
 // frames that ends on the slice's top, so its hit is whole.
-inline constexpr int kSliceFade = 64; // about 1.5 ms
+inline constexpr int kSliceFade = 64; // from one slice to the next, about 1.5 ms
+inline constexpr int kSliceOut = 512; // from a slice to silence, about 12 ms: a held note cut faster clicks
 struct SlicePlace
 {
     double start = 0, length = 0; // the slice in the round, or a part of it in a stutter, as the clock counts it
@@ -533,7 +534,8 @@ struct SlicePlace
     int way = 1;         // the way it reads now: against `dir` in a PING-PONG gap
     bool silent = false; // in a SILENCE gap, or left out by the groove
     double oldAt = 0;
-    int oldWay = 1, fadeLeft = 0;
+    int oldWay = 1, fadeLeft = 0, fadeFrames = kSliceFade;
+    bool mutedNext = false; // the groove leaves the next slice out
     bool oldSilent = false;
     GrainPitch oldPitch;
 };
@@ -624,7 +626,9 @@ private:
     double place(double p) const noexcept { return wrapAround(p - moved, loop); }
     static void fade(const SlicePlace& s, float lo, float ro, float& l, float& r) noexcept
     {
-        const float old = static_cast<float>(s.fadeLeft) / kSliceFade;
+        float old = static_cast<float>(s.fadeLeft) / static_cast<float>(s.fadeFrames);
+        if (s.silent) // a rounder curve, with nothing coming in to cover it
+            old *= old * (3 - 2 * old);
         const float a = s.silent ? 0.0f : 1 - old, b = s.oldSilent ? 0.0f : old;
         l = l * a + lo * b;
         r = r * a + ro * b;
@@ -650,11 +654,12 @@ private:
         const double lasts = std::min(each, loop - top);
         const auto part = [&](const SliceStep& of)
         { return std::clamp(std::floor((ahead - top + 0.5) * of.parts / lasts), 0.0, of.parts - 1.0); };
+        const int count = std::max(static_cast<int>(std::ceil((loop - 1) / each)), 1);
         SliceStep step{number};
         if (on && number == s.number && part(s.step) > 0) // in its roll: another groove starts with the next slice
             step = s.step;
         else if (groove.on() && ! s.waits)
-            step = sliceStep(groove, number, std::max(static_cast<int>(std::ceil((loop - 1) / each)), 1), perBeat);
+            step = sliceStep(groove, number, count, perBeat);
         s.number = number;
         s.step = step;
         s.changed = step != SliceStep{number};
@@ -662,6 +667,8 @@ private:
         s.start = top + part(step) * s.length;
         s.into = ahead - s.start;
         s.last = p;
+        s.mutedNext = groove.on() && s.start + 1.5 * s.length > top + lasts &&
+                      sliceStep(groove, (number + 1) % count, count, perBeat).silent;
         s.top = step.from * each;
         s.dir = s.way = step.back ? -1 : 1;
         // Backward it ends on its hit, so on a faster master it starts nearer to it. Its crossfade starts at its end,
@@ -688,11 +695,19 @@ private:
         s.at += s.way * own * played;
         s.into = into;
     }
+    // How long a slice fades into a SILENCE gap: no longer than the gap, so a small change of tempo is not heard as a
+    // dip
+    double fadeOut(const SlicePlace& s) const noexcept
+    {
+        const double plays = s.length / own, gone = s.length / rate - plays;
+        return std::max<double>(std::floor(std::min({gone, plays / 4, static_cast<double>(kSliceOut)})), kSliceFade);
+    }
     // The frames until it reaches its slice's end, a fade early so the next slice's hit stays out, or going back, its
     // top
     double toTurn(const SlicePlace& s) const noexcept
     {
-        return (s.way < 0 ? s.at - s.top : s.top + s.length - s.at) / own - (s.way < 0 ? 0 : kSliceFade);
+        const double early = gap == SliceGap::Silence ? fadeOut(s) : s.way < 0 ? 0 : kSliceFade;
+        return (s.way < 0 ? s.at - s.top : s.top + s.length - s.at) / own - early;
     }
     // Whether it turns there. A gap no longer than the fade is played through, so at its own tempo a take sounds as it
     // is.
@@ -718,13 +733,14 @@ private:
         const double lead = s.dir < 0 ? std::min(s.hit - s.at, 0.0) : std::max(s.hit - s.at, 0.0);
         pitch.restart(place(s.at + lead), lead, round.loop);
     }
-    static void leave(SlicePlace& s, const GrainPitch& pitch) noexcept // what plays goes on, fading out
+    // What plays goes on, fading out
+    static void leave(SlicePlace& s, const GrainPitch& pitch, int frames = kSliceFade) noexcept
     {
         s.oldAt = s.at;
         s.oldWay = s.way;
         s.oldSilent = s.silent;
         s.oldPitch = pitch;
-        s.fadeLeft = kSliceFade;
+        s.fadeLeft = s.fadeFrames = frames;
     }
     void stepSlice(GrainPitch& pitch, double p) const noexcept
     {
@@ -745,10 +761,19 @@ private:
             restart(s, pitch);
             return;
         }
-        if (s.silent || toTurn(s) > 0 || ! turns(s))
+        if (s.silent)
+            return;
+        const double left = (s.length - s.into) / rate;
+        if (s.mutedNext && s.fadeLeft == 0 && left <= std::min<double>(kSliceOut, s.length / rate / 4))
+        {
+            leave(s, pitch, std::max(static_cast<int>(left), 1));
+            s.silent = true;
+            return;
+        }
+        if (toTurn(s) > 0 || ! turns(s))
             return;
         if (gap != SliceGap::PingPong) // a cut, not a turn on the spot
-            leave(s, pitch);
+            leave(s, pitch, gap == SliceGap::Silence ? static_cast<int>(fadeOut(s)) : kSliceFade);
         turn(s);
         if (gap == SliceGap::Loop)
             restart(s, pitch);

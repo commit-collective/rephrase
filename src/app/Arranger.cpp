@@ -273,17 +273,9 @@ void Arranger::add(std::size_t pad, const Seen& now, double beat)
 
 std::shared_ptr<const Arrangement> Arranger::merged(const Arrangement* base, double from, double to, double beats) const
 {
-    auto made = std::make_shared<Arrangement>();
-    auto& out = *made;
+    Arrangement out = base != nullptr ? *base : Arrangement{};
     out.beats = beats;
-    if (base != nullptr)
-    {
-        out.takes = base->takes;
-        out.loop = base->loop;
-        for (const auto& e : base->events)
-            if (e.beat <= from || e.beat >= to)
-                out.events.push_back(e);
-    }
+    std::erase_if(out.events, [from, to](const Arrangement::Event& e) { return e.beat > from && e.beat < to; });
     for (auto e : events_)
     {
         e.take = placeOf(out.takes, takes_[static_cast<std::size_t>(e.take)]);
@@ -291,8 +283,8 @@ std::shared_ptr<const Arrangement> Arranger::merged(const Arrangement* base, dou
     }
     out.tidy();
     if (out.events.empty())
-        made.reset();
-    return made;
+        return nullptr;
+    return std::make_shared<const Arrangement>(std::move(out));
 }
 
 std::shared_ptr<const Arrangement> Arranger::recorded(const Arrangement* base, double now) const

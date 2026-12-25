@@ -64,6 +64,12 @@ inline float reverbSeconds(float decay) noexcept
 {
     return 0.3f * std::pow(40.0f, decay);
 }
+// What goes into it for those seconds, so a long tail is about as loud as a short one, and the lows it leaves out
+inline float reverbIn(float seconds) noexcept
+{
+    return 0.5f * std::pow(seconds, -0.4f);
+}
+inline constexpr float kReverbLowHz = 150;
 
 // How far down a ducker pushes, 0 to 1, at `part` (0 to 1) of a cycle `length` long. `attack` is in the unit of
 // `length` and `release` a share of it. The curve is -50 to 50.

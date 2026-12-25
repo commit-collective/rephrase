@@ -11,6 +11,7 @@ variations, and record an arrangement as you play.
 
 - A snapshot starts all its takes from the top, even those already playing. Arm it again to start it over.
 - A take added to PHONES starts from its top on the next bar. One that plays on MAIN still joins at once.
+- REVERB is quieter and leaves the lows of the sound dry. Its level stays about the same at any DECAY.
 
 ### Takes
 

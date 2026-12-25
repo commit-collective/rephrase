@@ -340,23 +340,44 @@ template <std::uint32_t kSize> void Tank<kSize>::run(float* memory, float x, flo
     written_ += written_ < kLong ? 1 : 0;
 }
 
+void HighPass::set(float hz, float peak, float rate) noexcept
+{
+    low_ = poleOf(hz, rate);
+    g_ = std::tan(std::numbers::pi_v<float> * hz / rate);
+    k_ = 1.0f / peak;
+    a_ = 1.0f / (1.0f + g_ * (g_ + k_));
+}
+
+float HighPass::run(float x, std::size_t side) noexcept
+{
+    auto& h = held_[side];
+    h.low += low_ * (x - h.low);
+    const float high = a_ * (x - h.low - (g_ + k_) * h.s1 - h.s2);
+    const float mid = g_ * high + h.s1;
+    h.s1 = g_ * high + mid;
+    h.s2 += 2.0f * g_ * mid;
+    return high;
+}
+
 void Reverb::run(const FxBlock& b) noexcept
 {
     constexpr std::uint32_t kPre = 8192;
     static_assert(kPre + Tank<1>::kFloats <= kFxLineFloats);
 
-    send_.to(b.on ? 1.0f : 0.0f, b.frames);
+    const float seconds = reverbSeconds(b.share(0));
+    send_.to(b.on ? reverbIn(seconds) : 0.0f, b.frames);
     sendMix(dry_, wet_, b);
     tone_.set(b.knob(1), b.rate, b.frames);
+    cut_.set(kReverbLowHz, 1, b.rate); // flat, with no resonance
     pre_.to(1.0f + b.knob(2) * b.rate / 1000.0f, b.frames);
     width_.to(b.share(3), b.frames);
-    tank_.set(reverbSeconds(b.share(0)), 7000.0f * std::pow(2.0f, b.knob(1) / 25.0f), 0, b.rate);
+    tank_.set(seconds, 7000.0f * std::pow(2.0f, b.knob(1) / 25.0f), 0, b.rate);
 
     float* const pre = b.line.data();
     const auto read = [&](std::uint32_t ago) { return ago <= written_ ? pre[(pos_ - ago) & (kPre - 1)] : 0.0f; };
     for (int i = 0; i < b.frames; ++i)
     {
-        float in = send_.next() * 0.5f * (b.l[i] + b.r[i]), same = in;
+        float in = cut_.run(send_.next() * 0.5f * (b.l[i] + b.r[i])), same = in;
         tone_.run(in, same);
         pre[pos_ & (kPre - 1)] = in;
         const float ago = pre_.next();
@@ -634,22 +655,12 @@ void Wash::run(const FxBlock& b) noexcept
     const float seconds = b.on ? washSeconds(amount) : std::min(washSeconds(amount), 2.0f);
     tank_.set(seconds, 4500, 0.7f, b.rate);
     in_.to(washIn(seconds), b.frames);
-    const float hz = washCutHz(amount), top = poleOf(6300, b.rate), low = poleOf(hz, b.rate);
-    const float g = std::tan(std::numbers::pi_v<float> * hz / b.rate), k = 1.0f / washPeak(amount);
-    const float a = 1.0f / (1.0f + g * (g + k));
-    const auto highPass = [&](Held& h, float x)
-    {
-        h.low += low * (x - h.low);
-        const float high = a * (x - h.low - (g + k) * h.s1 - h.s2);
-        const float mid = g * high + h.s1;
-        h.s1 = g * high + mid;
-        h.s2 += 2.0f * g * mid;
-        return high;
-    };
+    cut_.set(washCutHz(amount), washPeak(amount), b.rate);
+    const float top = poleOf(6300, b.rate);
     for (int i = 0; i < b.frames; ++i)
     {
         const float send = send_.next(), wet = wet_.next();
-        const float x = highPass(held_[0], send * b.l[i]), y = highPass(held_[1], send * b.r[i]);
+        const float x = cut_.run(send * b.l[i], 0), y = cut_.run(send * b.r[i], 1);
         top_ += top * (0.5f * (x + y) - top_);
         float l, r;
         tank_.run(b.line.data(), in_.next() * top_, l, r);

@@ -487,6 +487,8 @@ Knob 1 picks the effect, and knob 6 sets how much of it you hear, except for MAI
 | WASH | | | | |
 | REPEAT, on MAIN only | SIZE, ⅛ to 1 beat | | | |
 
+REVERB takes no lows in, so kicks and basses stay dry. A longer DECAY does not make it louder.
+
 Hold SHIFT while turning for the smallest step. Tap a knob's name or value to put it back to its start. On EFFECT, that
 takes the effect off. A take needs to be recorded before its effects can be set.
 

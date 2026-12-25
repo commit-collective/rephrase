@@ -229,6 +229,22 @@ private:
     float seconds_ = 0, damp_ = 1, keep_ = 0, turn_ = 0;
     std::uint32_t pos_ = 0, written_ = 0;
 };
+// Takes the lows out, 18 dB for each octave. `peak` is how much the place it starts from stands out: 1 is flat.
+class HighPass
+{
+public:
+    void set(float hz, float peak, float rate) noexcept;
+    float run(float x, std::size_t side = 0) noexcept;
+
+private:
+    // What it holds of a side: its first pole, then the other two
+    struct Held
+    {
+        float low = 0, s1 = 0, s2 = 0;
+    };
+    std::array<Held, 2> held_{};
+    float low_ = 0, g_ = 0, k_ = 1, a_ = 1;
+};
 class Reverb
 {
 public:
@@ -237,6 +253,7 @@ public:
 private:
     FxGlide send_, dry_, wet_, pre_, width_;
     FxTone tone_;
+    HighPass cut_;
     Tank<1> tank_;
     std::uint32_t pos_ = 0, written_ = 0;
 };
@@ -345,13 +362,8 @@ public:
     void run(const FxBlock& b) noexcept;
 
 private:
-    // What the high-pass holds of a side: its first pole, then the other two
-    struct Held
-    {
-        float low = 0, s1 = 0, s2 = 0;
-    };
     FxGlide send_, wet_, in_;
-    std::array<Held, 2> held_{};
+    HighPass cut_;
     float top_ = 0;
     Tank<2> tank_;
 };

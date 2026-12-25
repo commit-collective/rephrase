@@ -118,6 +118,47 @@ void reverb()
     for (int i = 0; i < 8; ++i)
         (void)b.play(std::vector<float>(2 * kBeat));
     CHECK(b.unit.idle());
+    // Alone, on a steady noise, it is quieter than what came in at any DECAY, and all of them are within 6 dB
+    const auto level = [](const std::vector<float>& x)
+    {
+        double sum = 0;
+        for (std::size_t i = x.size() / 2; i < x.size(); ++i)
+            sum += static_cast<double>(x[i]) * static_cast<double>(x[i]);
+        return std::sqrt(sum / static_cast<double>(x.size() - x.size() / 2));
+    };
+    const auto steady = noise(32 * kBeat, 3);
+    double least = 1e9, most = 0;
+    for (const int decay : {10, 50, 100})
+    {
+        Bench full;
+        full.unit.set(with(FxType::Reverb, {decay, 0, 10, 100, 100}));
+        const double now = level(full.play(steady)) / level(steady);
+        least = std::min(least, now);
+        most = std::max(most, now);
+    }
+    CHECK(least > 0.2 && most < 1.0 && most < 2.0 * least);
+    // And it leaves the lows out. This tone is at 50 Hz
+    Bench low;
+    low.unit.set(with(FxType::Reverb, {50, 0, 10, 100, 100}));
+    std::vector<float> hum(16 * kBeat);
+    for (std::size_t i = 0; i < hum.size(); ++i)
+        hum[i] = 0.5f * std::sin(static_cast<float>(i % 882) * 6.2831853f / 882.0f);
+    CHECK(level(low.play(hum)) < 0.1 * level(hum));
+    // Its high-pass has no resonance: no tone comes out louder than it went in, and from an octave up they come out
+    // whole
+    for (const int length : {882, 441, 294, 220, 147, 88, 44})
+    {
+        fx::HighPass cut;
+        cut.set(shape::kReverbLowHz, 1, 44100);
+        std::vector<float> wave(44100), passed;
+        for (std::size_t i = 0; i < wave.size(); ++i)
+            wave[i] = std::sin(static_cast<float>(i % static_cast<std::size_t>(length)) * 6.2831853f /
+                               static_cast<float>(length));
+        for (const float x : wave)
+            passed.push_back(cut.run(x));
+        const double kept = level(passed) / level(wave);
+        CHECK(kept < 1.001 && (length > 147 || kept > 0.97));
+    }
 }
 
 void repeat()

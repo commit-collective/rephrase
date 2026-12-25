@@ -2,10 +2,9 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.12.0
 
-Play MAIN's effect on the touch strip and drop new takes together on the beat. Split takes into stems and mix them, turn takes into
-variations, and record an arrangement as you play.
+Play MAIN's effect on the touch strip, and gather pads and snapshots to drop them together on the beat.
 
 ### Compatibility changes
 

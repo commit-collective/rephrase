@@ -428,9 +428,21 @@ void Sessions::loadedStem(FileWriter::Result& r, std::uint32_t sent, const std::
     const auto at = stemFiles_[next_ - takeFiles_.size()];
     const auto take = takesRead_[at.take];
     const std::uint32_t length = pool_.length(take);
+    if (at.stem == 0)
+    {
+        bool room = pool_.fits(AudioPool::stemBytes(length));
+        while (! room && freeMemory())
+            room = pool_.fits(AudioPool::stemBytes(length));
+        stemsRead_ = room ? makeStems(length) : nullptr;
+        if (stemsRead_ == nullptr)
+        {
+            stop(numbered("NOT ENOUGH MEMORY FOR ", number_, ""), sent);
+            return;
+        }
+    }
     std::uint32_t rate = 0;
-    if (! r.ok || ! readWav(std::as_bytes(std::span(r.data)), frames_, rate) || rate != rate_ ||
-        frames_.size() != 2 * static_cast<std::size_t>(length))
+    const auto samples = wavSamples(std::as_bytes(std::span(r.data)), rate);
+    if (! r.ok || rate != rate_ || ! putStem(stemsRead_.get(), at.stem, samples, length))
     {
         APP_LOG_WARN("sessions", "LOAD %s: not a stem of its take, which is left whole", r.path.c_str());
         whole_ = false;
@@ -440,17 +452,7 @@ void Sessions::loadedStem(FileWriter::Result& r, std::uint32_t sent, const std::
         return;
     }
     r.data = {};
-    if (at.stem == 0)
-    {
-        bool room = pool_.fits(AudioPool::stemBytes(length));
-        while (! room && freeMemory())
-            room = pool_.fits(AudioPool::stemBytes(length));
-        if (room)
-            stemsRead_ = makeStems(length);
-    }
-    if (stemsRead_ != nullptr)
-        putStem(stemsRead_.get(), at.stem, frames_.data(), length);
-    if (stemsRead_ == nullptr || (at.stem == engine::kStems - 1 && ! pool_.attachStems(take, std::move(stemsRead_))))
+    if (at.stem == engine::kStems - 1 && ! pool_.attachStems(take, std::move(stemsRead_)))
     {
         stop(numbered("NOT ENOUGH MEMORY FOR ", number_, ""), sent);
         return;
@@ -477,8 +479,11 @@ void Sessions::loadedWhole(std::uint32_t sent)
                 APP_LOG_WARN("sessions", "LOAD pad %d: its tempo is not its audio's, now %.1f frames a beat",
                              pad.pad + 1, framesPerBeat);
             }
+            auto controls = pad.controls;
+            if (pool_.stems(h) == nullptr)
+                controls.stems = engine::kAllStems; // its stems did not come, and a later split starts whole
             to.at(static_cast<std::size_t>(pad.pad)) = {
-                h, 0, pad.cutBeats, framesPerBeat, pad.controls, pad.countBeats, pad.name, pad.source};
+                h, 0, pad.cutBeats, framesPerBeat, controls, pad.countBeats, pad.name, pad.source};
         }
     };
     loaded_.emplace();

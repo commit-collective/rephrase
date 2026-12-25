@@ -10,6 +10,7 @@
 #include <array>
 #include <charconv>
 #include <cstddef>
+#include <new>
 #include <span>
 #include <utility>
 #include <vector>
@@ -138,6 +139,8 @@ private:
     TcpSocket socket_;
     std::string error_;
 };
+
+constexpr char kNoMemory[] = "NOT ENOUGH MEMORY FOR THE STEMS";
 } // namespace
 
 std::optional<StemService> StemService::parse(std::string_view host, std::string token)
@@ -177,7 +180,7 @@ StemSplitter::StemSplitter(const base::threads::ThreadMap& map, std::optional<St
 {
     if (! service_)
         return;
-    auto t = base::threads::spawn(map, base::threads::Role::Stems, [this] { run(); });
+    auto t = base::threads::spawn(map, base::threads::Role::Stems, [this, &service = *service_] { run(service); });
     if (t)
     {
         thread_ = std::move(t.value());
@@ -221,7 +224,7 @@ bool StemSplitter::popResult(Result& out)
     return true;
 }
 
-void StemSplitter::run()
+void StemSplitter::run(const StemService& service)
 {
     std::unique_lock lock(mutex_);
     for (;;)
@@ -233,14 +236,22 @@ void StemSplitter::run()
         jobs_.pop_front();
         progress_ = {job.asset, -1};
         lock.unlock();
-        Result r = perform(job);
+        Result r{job.asset, nullptr, {}};
+        try
+        {
+            r = perform(service, job);
+        }
+        catch (const std::bad_alloc&) // the take plays on whole
+        {
+            r.error = kNoMemory;
+        }
         lock.lock();
         progress_ = {};
         results_.push_back(std::move(r));
     }
 }
 
-StemSplitter::Result StemSplitter::perform(const Job& job)
+StemSplitter::Result StemSplitter::perform(const StemService& service, const Job& job)
 {
     Result r{job.asset, nullptr, {}};
     Exchange x(stop_);
@@ -249,14 +260,14 @@ StemSplitter::Result StemSplitter::perform(const Job& job)
         r.error = x.error();
         return std::move(r);
     };
-    if (! x.connect(*service_))
+    if (! x.connect(service))
         return refused();
     {
         const std::string file = wavBytes(job.frames, job.length, job.rate);
         std::string head = "DJST";
         head += static_cast<char>(kVersion);
         head += static_cast<char>(engine::kStems);
-        putText(head, service_->token);
+        putText(head, service.token);
         putText(head, job.name);
         put32(head, static_cast<std::uint32_t>(file.size()));
         if (! x.send(head) || ! x.send(file))
@@ -265,7 +276,7 @@ StemSplitter::Result StemSplitter::perform(const Job& job)
     auto stems = makeStems(job.length);
     if (stems == nullptr)
     {
-        r.error = "NOT ENOUGH MEMORY FOR THE STEMS";
+        r.error = kNoMemory;
         return r;
     }
     const std::size_t largest = std::size_t{2} * sizeof(float) * job.length + kWavHeader;
@@ -302,19 +313,20 @@ StemSplitter::Result StemSplitter::perform(const Job& job)
             return refused();
         const auto stem = std::find(kStemNames.begin(), kStemNames.end(), text) - kStemNames.begin();
         std::vector<std::byte> file;
-        std::vector<float> audio;
         if (stem == engine::kStems || size > largest)
             (void)x.fail(Exchange::kGarbled);
         else
         {
             file.resize(size);
-            if (x.receive(file) && (! readWav(file, audio, rate) || rate != job.rate ||
-                                    audio.size() != std::size_t{2} * job.length))
-                (void)x.fail(Exchange::kGarbled);
+            if (x.receive(file))
+            {
+                const auto samples = wavSamples(file, rate);
+                if (rate != job.rate || ! putStem(stems.get(), static_cast<int>(stem), samples, job.length))
+                    (void)x.fail(Exchange::kGarbled);
+            }
         }
         if (! x.error().empty())
             return refused();
-        putStem(stems.get(), static_cast<int>(stem), audio.data(), job.length);
         got |= 1u << stem;
     }
     if (got == engine::kAllStems)

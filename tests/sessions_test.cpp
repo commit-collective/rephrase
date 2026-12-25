@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -184,7 +185,10 @@ void stems()
     pads[1] = take(pool, 0.25f, 400);
     auto split = app::makeStems(1000);
     for (int stem = 0; stem < engine::kStems; ++stem)
-        app::putStem(split.get(), stem, std::vector<float>(2000, 0.1f * static_cast<float>(stem + 1)).data(), 1000);
+    {
+        const std::vector<float> samples(2000, 0.1f * static_cast<float>(stem + 1));
+        CHECK(app::putStem(split.get(), stem, std::as_bytes(std::span(samples)), 1000));
+    }
     CHECK(pool.attachStems(pads[0].asset, std::move(split)));
     pads[0].controls.stems = 0b0101;
     pads[2] = pads[0]; // the same take on another pad, written once
@@ -213,6 +217,15 @@ void stems()
     settle(s, w);
     CHECK(s.loaded() != nullptr && ! s.loadedAll() && ! s.loaded()->pads[0].empty() &&
           pool.stems(s.loaded()->pads[0].asset) == nullptr);
+    CHECK(s.loaded() != nullptr && s.loaded()->pads[0].controls.stems == engine::kAllStems); // for a later split
+    s.dropLoaded(0);
+
+    std::vector<float> broken(2000, 0.1f); // a stem that is not audio is as good as none
+    broken[1500] = std::numeric_limits<float>::quiet_NaN();
+    std::ofstream(kFolder + "/0001/v2-take01-bass.wav", std::ios::binary) << app::wavBytes(broken.data(), 1000, kRate);
+    CHECK(s.load(1));
+    settle(s, w);
+    CHECK(s.loaded() != nullptr && ! s.loadedAll() && pool.stems(s.loaded()->pads[0].asset) == nullptr);
     s.dropLoaded(0);
     fs::remove_all(kFolder);
 }

@@ -467,36 +467,44 @@ std::string wavBytes(const float* interleaved, std::uint32_t frames, std::uint32
     return out;
 }
 
-bool readWav(std::span<const std::byte> bytes, std::vector<float>& interleaved, std::uint32_t& rate)
+std::span<const std::byte> wavSamples(std::span<const std::byte> bytes, std::uint32_t& rate)
 {
     const auto* p = bytes.data();
     if (bytes.size() < 12 || ! tag(p, "RIFF") || ! tag(p + 8, "WAVE"))
-        return false;
+        return {};
     bool format = false;
     for (std::size_t at = 12; at + 8 <= bytes.size();)
     {
         const std::uint32_t size = get32(p + at + 4);
         const std::size_t body = at + 8;
         if (size > bytes.size() - body)
-            return false;
+            return {};
         if (tag(p + at, "fmt "))
         {
             if (size < 16 || get16(p + body) != kIeeeFloat || get16(p + body + 2) != kChannels ||
                 get16(p + body + 14) != 32)
-                return false;
+                return {};
             rate = get32(p + body + 4);
             format = rate > 0;
         }
         else if (tag(p + at, "data"))
         {
             if (! format || size % (kChannels * 4) != 0)
-                return false;
-            interleaved.resize(size / 4);
-            std::memcpy(interleaved.data(), p + body, size);
-            return ! interleaved.empty();
+                return {};
+            return bytes.subspan(body, size);
         }
         at = body + size + (size & 1);
     }
-    return false;
+    return {};
+}
+
+bool readWav(std::span<const std::byte> bytes, std::vector<float>& interleaved, std::uint32_t& rate)
+{
+    const auto samples = wavSamples(bytes, rate);
+    if (samples.empty())
+        return false;
+    interleaved.resize(samples.size() / sizeof(float));
+    std::memcpy(interleaved.data(), samples.data(), samples.size());
+    return true;
 }
 } // namespace app

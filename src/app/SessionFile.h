@@ -89,6 +89,8 @@ SavedSession parseSession(std::string_view text);
 
 // A WAV file of `frames` stereo frames, interleaved
 std::string wavBytes(const float* interleaved, std::uint32_t frames, std::uint32_t rate);
-// The stereo frames of a WAV file as wavBytes makes it, interleaved, or false when it is not one
+// Where the samples of a WAV file as wavBytes makes it are in `bytes`, empty when it is not one
+std::span<const std::byte> wavSamples(std::span<const std::byte> bytes, std::uint32_t& rate);
+// Its stereo frames, interleaved, or false when it is not one
 bool readWav(std::span<const std::byte> bytes, std::vector<float>& interleaved, std::uint32_t& rate);
 } // namespace app

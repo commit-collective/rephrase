@@ -77,8 +77,8 @@ public:
     bool popResult(Result& out);
 
 private:
-    void run();
-    Result perform(const Job& job);
+    void run(const StemService& service);
+    Result perform(const StemService& service, const Job& job);
 
     const std::optional<StemService> service_;
     std::mutex mutex_;

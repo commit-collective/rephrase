@@ -6,10 +6,15 @@
 #include "base/os/Fpu.h"
 
 #include <arpa/inet.h>
+#include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
+#include <limits>
 #include <netinet/in.h>
+#include <new>
 #include <string>
 #include <sys/socket.h>
 #include <thread>
@@ -18,6 +23,26 @@
 
 // Its real one needs CMSIS, for the unit's processor: a floating-point mode this test does not need
 void base::os::setDenormalsFlushToZero(bool) noexcept {}
+
+namespace
+{
+std::atomic<std::size_t> largestBlock{SIZE_MAX}; // a bigger one finds no memory
+}
+void* operator new(std::size_t n)
+{
+    void* p = n > largestBlock ? nullptr : std::malloc(n);
+    if (p == nullptr)
+        throw std::bad_alloc();
+    return p;
+}
+void operator delete(void* p) noexcept
+{
+    std::free(p);
+}
+void operator delete(void* p, std::size_t) noexcept
+{
+    std::free(p);
+}
 
 namespace
 {
@@ -108,7 +133,10 @@ private:
     {
         for (int fd = 0; (fd = ::accept(listening_, nullptr, nullptr)) >= 0; ::close(fd))
         {
-            CHECK(take(fd, 6) == std::string("DJST\x01\x04", 6));
+            const std::string head = take(fd, 6);
+            if (head.empty())
+                continue; // it gave up before it asked
+            CHECK(head == std::string("DJST\x01\x04", 6));
             const std::string token = take(fd, number(fd, 2));
             CHECK(take(fd, number(fd, 2)) == "VERSE");
             const std::string file = take(fd, number(fd, 4));
@@ -217,12 +245,38 @@ void refusals()
     CHECK(says(stemRecord("guitar", "x")) == garbled);
     CHECK(says(stemRecord("drums", app::wavBytes(audio().data(), 100, kRate))) == garbled); // not the take's length
     CHECK(says(text('S', "drums") + be(0xFFFFFFFF, 4)) == garbled);                         // no room is made for it
+    auto broken = audio();
+    broken[2 * kFrames - 1] = std::numeric_limits<float>::quiet_NaN();
+    CHECK(says(stemRecord("drums", app::wavBytes(broken.data(), kFrames, kRate))) == garbled);
     std::string nobody;
     {
         const Service service([](Fd, const std::string&, const std::string&) {});
         nobody = service.host();
     }
     CHECK(split(nobody).error == "NO STEMS COMPUTER AT 127.0.0.1");
+}
+
+// Memory that runs out in the middle of a split fails the split, and the next one works
+void noMemory()
+{
+    const Service service([](int fd, const std::string&, const std::string&)
+                          { Service::put(fd, text('E', "wrong token")); });
+    base::threads::ThreadMap map;
+    app::StemSplitter s(map, app::StemService::parse(service.host(), "word"));
+    const auto next = [&]
+    {
+        s.split({{3, 5}, audio().data(), kFrames, kRate, "VERSE"});
+        app::StemSplitter::Result r;
+        for (int i = 0; i < 3000 && ! s.popResult(r); ++i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        return r;
+    };
+    largestBlock = 100000; // the take's file is more
+    const auto r = next();
+    largestBlock = SIZE_MAX;
+    CHECK(r.stems == nullptr && r.error == "NOT ENOUGH MEMORY FOR THE STEMS");
+    CHECK(r.asset == (app::AudioPool::Handle{3, 5}));
+    CHECK(next().error == "THE STEMS COMPUTER SAYS WRONG TOKEN");
 }
 
 // Quitting does not wait for the service
@@ -269,6 +323,7 @@ int main()
     settings();
     thereAndBack();
     refusals();
+    noMemory();
     quits();
     if (failures == 0)
         std::printf("stem_splitter_test: ok\n");

@@ -49,6 +49,12 @@ void fillsGoBack()
     g = pads.press(6, kTake, 1500, g);
     CHECK(g.pick[2] == 3 && ! pads.release(4, 2500));
     CHECK(pads.release(6, 2600) == kTake && pads.back(6, g).pick[2] == 4);
+    // On two takes at once, each ends on its own
+    const app::GroovePads::Take other{4, 42};
+    const engine::Groove a = pads.press(0, kTake, 3000, {{0, 0, 0, 2}, {}});
+    const engine::Groove b = pads.press(1, other, 3100, {{0, 0, 0, 3}, {}});
+    CHECK(pads.release(0, 4000) == kTake && pads.back(0, a).pick[3] == 2 && pads.held());
+    CHECK(pads.release(1, 4100) == other && pads.back(1, b).pick[3] == 3 && ! pads.held());
     // Forgotten: what is on stays
     g = pads.press(0, kTake, 3000, {});
     pads.cancel();

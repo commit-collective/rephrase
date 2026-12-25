@@ -37,46 +37,52 @@ public:
     engine::Groove press(int pad, const Take& take, double nowMs, const engine::Groove& now) noexcept
     {
         const int row = grooveRow(pad);
-        auto& h = held_[static_cast<std::size_t>(row)];
+        std::uint8_t before = now.pick[static_cast<std::size_t>(row)];
         // A second pad of the row while one is held: what was on before the first is still what comes back
-        const bool again = h.pad >= 0 && h.take == take;
-        h = {pad, take, nowMs, again ? h.before : now.pick[static_cast<std::size_t>(row)]};
+        for (int i = 0; i < kPads; ++i)
+            if (auto& h = held_[static_cast<std::size_t>(i)]; h.down && grooveRow(i) == row && h.take == take)
+            {
+                before = h.before;
+                h.down = false;
+            }
+        held_[static_cast<std::size_t>(pad)] = {true, take, nowMs, before};
         return engine::toggled(now, row, groovePick(pad));
     }
 
     // The take whose row goes back as a fill ends. None after a tap, or for a pad another of its row took over from.
     std::optional<Take> release(int pad, double nowMs) noexcept
     {
-        auto& h = held_[static_cast<std::size_t>(grooveRow(pad))];
-        if (h.pad != pad)
+        auto& h = held_[static_cast<std::size_t>(pad)];
+        if (! h.down)
             return {};
-        h.pad = -1;
+        h.down = false;
         return nowMs - h.sinceMs >= kFillMs ? std::optional(h.take) : std::nullopt;
     }
     engine::Groove back(int pad, engine::Groove now) const noexcept
     {
-        const auto row = static_cast<std::size_t>(grooveRow(pad));
-        now.pick[row] = held_[row].before;
+        now.pick[static_cast<std::size_t>(grooveRow(pad))] = held_[static_cast<std::size_t>(pad)].before;
         return now;
     }
 
     bool held() const noexcept
     {
         for (const auto& h : held_)
-            if (h.pad >= 0)
+            if (h.down)
                 return true;
         return false;
     }
     void cancel() noexcept { held_ = {}; } // what is on stays
 
+    static constexpr int kPads = engine::kGrooveRows * engine::kGroovePicks;
+
 private:
-    struct Held
+    struct Held // a pad's own, so fills on two takes end each on its own
     {
-        int pad = -1;
+        bool down = false;
         Take take;
         double sinceMs = 0;
         std::uint8_t before = 0;
     };
-    std::array<Held, engine::kGrooveRows> held_{};
+    std::array<Held, kPads> held_{};
 };
 } // namespace app

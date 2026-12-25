@@ -194,7 +194,8 @@ public:
     {
         holds_.cancel();
         stepHolds_.cancel();
-        groovePads_.cancel();
+        for (int pad = 0; pad < GroovePads::kPads; ++pad) // a fill ends, as if its pad was let go
+            groovePadUp(pad, lastFrameMs_);
         ownClock_.nudge(0, lastFrameMs_);
     }
     // Panel events were lost: a release may be among them, so no hold goes on and SHIFT counts as up
@@ -213,8 +214,8 @@ private:
     void logMade();                                        // logs the buffer takeFrames made, if any
     void keepAudio(const engine::TakesSnapshot& s);        // a whole take's frames copied to their own asset
     Session session(const engine::TakesSnapshot& s) const; // the pads' takes as the history keeps them
-    bool keepSteps(double nowMs); // a new step once an edit is done. False while it is not done yet
-    void step(bool redo);         // NUDGE - and NUDGE +
+    bool keepSteps(double nowMs, bool fills = false); // a new step once an edit is done. False while it is not done yet
+    void step(bool redo);                             // NUDGE - and NUDGE +
     // The pads brought from one session to another. Stopped: the new takes come in stopped, the playing ones fade out
     void apply(const Session& from, const Session& to, bool stopped = false);
     // The app's side of a command that brings a pad to `want`: its knobs set, its take put back, or emptied

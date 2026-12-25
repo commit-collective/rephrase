@@ -1488,10 +1488,10 @@ Session Home::session(const engine::TakesSnapshot& s) const
 }
 
 // An edit is a step once it is done: a take once its audio is copied, a knob once it rests.
-bool Home::keepSteps(double nowMs)
+bool Home::keepSteps(double nowMs, bool fills)
 {
     const auto& s = snap_;
-    if (groovePads_.held() || static_cast<std::int32_t>(s.applied - appliedAt_) < 0 ||
+    if ((groovePads_.held() && ! fills) || static_cast<std::int32_t>(s.applied - appliedAt_) < 0 ||
         (editMs_ >= 0 && nowMs - editMs_ < kEditRestMs) || ! copied(s) || switching())
         return false;
     if (steps_.commit(session(s), engine_.sent()))
@@ -1530,8 +1530,7 @@ bool Home::canStep(const char* what)
         return false;
     }
     editMs_ = -1;
-    groovePads_.cancel(); // a fill still held is part of what is kept
-    if (! engine_.editsApplied(snap_.applied) || ! keepSteps(lastFrameMs_))
+    if (! engine_.editsApplied(snap_.applied) || ! keepSteps(lastFrameMs_, true))
     {
         notify("WAIT FOR THE LAST EDIT");
         APP_LOG_INFO("takes", "%s refused: %u of %u commands taken", what, snap_.applied, engine_.sent());
@@ -1551,6 +1550,7 @@ void Home::step(bool redo)
         notify(redo ? "NOTHING TO REDO" : "NOTHING TO UNDO");
         return;
     }
+    groovePads_.cancel(); // the step says what each take plays, not a fill let go later
     apply(from, *to);
     stepHolds_.cancel(); // a held step meant a snapshot of the step before
     notify(redo ? "REDONE" : "UNDONE");
@@ -1702,6 +1702,7 @@ void Home::arm(int index)
             notify("SNAPSHOT " + std::to_string(index + 1) + " HAS LOST A TAKE");
             return;
         }
+    groovePads_.cancel(); // the snapshot says what each take plays, not a fill let go later
     const Session from = steps_.current();
     for (std::size_t i = 0; i < to.pads.size(); ++i)
     {

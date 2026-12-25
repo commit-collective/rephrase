@@ -1910,9 +1910,68 @@ void stems()
     CHECK(near(last(split), 0.0625f, 1e-5));
 }
 
+// A stem that changes takes on a bar: the old one is out by the bar, and the take that launches is heard with its own
+// stem alone from there, in PHONES before or not
+void stemHandover(bool cued, int periodFrames)
+{
+    Bench b;
+    b.periodFrames = periodFrames;
+    b.runUntil(10000 + 3 * 22050);
+    CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+    b.runUntil(10000 + 9 * 22050);
+    const std::uint32_t length = b.bank.length(0);
+    std::vector<float> asset(b.take.begin(), b.take.begin() + 2 * static_cast<std::ptrdiff_t>(length));
+    const auto split = [&](float drums, float others)
+    {
+        std::vector<float> out(static_cast<std::size_t>(engine::kStemChannels) * length);
+        for (std::size_t i = 0; i < out.size(); ++i)
+            out[i] = i % engine::kStemChannels < 2 ? drums : others;
+        return out;
+    };
+    const std::vector<float> first = split(0.125f, 0.0f), second = split(0.25f, 0.5f);
+    const auto put = [&](int slot, const std::vector<float>& stems, engine::StemMask on)
+    {
+        engine::TakeBank::Restored r;
+        r.id = static_cast<std::uint32_t>(90 + slot);
+        r.buffer = asset.data();
+        r.stems = stems.data();
+        r.length = length;
+        r.cutBeats = 4;
+        r.cutFramesPerBeat = Bench::kFpb;
+        r.controls.stems = on;
+        r.stopped = true;
+        CHECK(b.bank.restore(slot, r));
+    };
+    const auto drums = engine::stemBit(engine::Stem::Drums), bass = engine::stemBit(engine::Stem::Bass);
+    put(0, first, drums | bass);
+    put(1, second, engine::kAllStems);
+    b.bank.toggleMain(0); // on MAIN from 12
+    if (cued)
+        b.bank.togglePhones(1);
+    b.runUntil(10000 + 13.5 * 22050);
+    engine::TakeBank::Switch leaves, comes;
+    leaves.main = comes.main = true;
+    leaves.controls.stems = bass;
+    comes.controls.stems = drums;
+    b.bank.switchTo(0, leaves);
+    b.bank.switchTo(1, comes);
+    b.bank.switchGo();
+    b.runUntil(10000 + 16.5 * 22050);
+    const auto bar = static_cast<std::size_t>(10000 + 16 * 22050);
+    CHECK(near(b.mainL[bar - 300], 0.125f, 1e-5));
+    CHECK(std::fabs(b.mainL[bar - 1]) < 0.002f && std::fabs(b.mainL[bar]) < 0.02f);
+    float most = 0;
+    for (std::size_t i = bar; i < bar + 1000; ++i)
+        most = std::max(most, std::fabs(b.mainL[i]));
+    CHECK(near(most, 0.25f, 1e-4) && near(b.mainL[bar + engine::kLaunchFadeFrames], 0.25f, 1e-4));
+}
+
 int main()
 {
     stems();
+    for (const bool cued : {false, true})
+        for (const int frames : {64, 256, 441})
+            stemHandover(cued, frames);
     restores();
     switches(256, 0);
     switches(64, 192);

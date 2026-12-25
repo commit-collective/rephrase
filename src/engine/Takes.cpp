@@ -854,14 +854,25 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     const auto base = static_cast<std::int64_t>(first) + settings_.roundTripFrames;
     double step = stepClock(t, base, frames);
     followControls(t);
-    t.stemMix.aim(t.stems != nullptr, t.controls.stems);
+    // The bar a launch, a stop or a switch waits for, the slot's own take's: an old one fading out waits for none
+    const bool mine = current(t, slot);
+    // The stems of a switch are there on its bar: a stem that leaves is out by then, and the hit of the one that takes
+    // its place plays alone
+    int stemsFrom = frames; // the frame of the period their glide starts at
+    StemMask stems = t.controls.stems;
+    if (const auto& s = switch_[index(slot)]; mine && scheduler_.switching(slot) && s.take == Switch::Take::Keep)
+    {
+        const auto from = scheduler_.switchAt(slot, static_cast<std::uint64_t>(base)) - StemMix::kGlideFrames - base;
+        stemsFrom = static_cast<int>(std::clamp<std::int64_t>(from, 0, frames));
+        if (stemsFrom < frames)
+            stems = s.controls.stems;
+    }
+    t.stemMix.aim(t.stems != nullptr, stemsFrom == 0 ? stems : t.controls.stems);
     const float ratio = pitchRatio(static_cast<float>(t.controls.cents) / 100), gain = levelGain(t.controls.level10);
     TakeReader now = readerOf(t, step), old = oldReaderOf(t);
     double c = t.clock, co = t.oldClock;
     double p = wrapAround(c, t.loop), q = wrapAround(co, t.oldLoop);
     const auto rate = static_cast<float>(settings_.rate);
-    // The bar a launch or a stop waits for, the slot's own take's: an old one fading out waits for none
-    const bool mine = current(t, slot);
     bool launch = mine && scheduler_.launching(slot), stopWait = mine && scheduler_.stopping(slot);
     const double launchBar = launch ? scheduler_.launchBar(slot, static_cast<std::uint64_t>(base)) : 0;
     const std::int64_t launchAt = std::llround(launchBar);
@@ -896,8 +907,8 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     const float phonesTo = silentOff || ! t.inPhones ? 0.0f : 1.0f;
     const float mainTo = silentOff || ! t.toMain || paused_ ? 0.0f : 1.0f;
     if (! (launch && launchAt < end) && ! (stopWait && stopAt - kRampFrames < end) && t.jumpLeft == 0 &&
-        t.level == gain && t.stemMix.settled() && t.phones == phonesTo && t.main == mainTo && t.fadePhones == 0 &&
-        t.fadeMain == 0)
+        t.level == gain && t.stemMix.settled() && stemsFrom == frames && t.phones == phonesTo && t.main == mainTo &&
+        t.fadePhones == 0 && t.fadeMain == 0)
     {
         const bool plain = now.plain(t.pitch, ratio), centred = t.filter.centred(t.controls.filter);
         if (t.rebase)
@@ -956,6 +967,8 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     for (int i = 0; i < frames; ++i)
     {
         const std::int64_t f = base + i;
+        if (i == stemsFrom)
+            t.stemMix.aim(t.stems != nullptr, stems);
         bool launched = false;
         if (launch && f >= launchAt)
         {
@@ -971,8 +984,11 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
                 co = t.oldClock;
                 q = wrapAround(co, t.oldLoop);
             }
-            else // from silence: the grains start at its top
+            else // from silence: the grains start at its top, and its stems are there
+            {
                 t.rebase = true;
+                t.stemMix.settle();
+            }
             const double scale = t.tempoScale;
             chooseTempo(t);
             if (t.tempoScale != scale) // counted anew: at its new tempo at once

@@ -204,23 +204,38 @@ void firstHit()
     CHECK(peak(b.play(in), kBeat / 2 - 2, kBeat / 2 + 2) > 0.4f);
 }
 
-void washout()
+void wash()
 {
     // At 0 nothing changes, and it rests
     Bench none;
-    none.unit.set(with(FxType::Washout, {0, 0, 0, 0, 0}));
+    none.unit.set(with(FxType::Wash, {0, 0, 0, 0, 0}));
     const auto x = tone(kBeat);
     CHECK(none.play(x) == x);
-    // Full, the lows are gone. The tone is at 300 Hz, and this one at 50
+    // Full, the lows are a fifth of what they were at most. This tone is at 50 Hz
     Bench b;
-    b.unit.set(with(FxType::Washout, {0, 0, 0, 0, 100}));
+    b.unit.set(with(FxType::Wash, {0, 0, 0, 0, 100}));
     std::vector<float> low(4 * kBeat);
     for (std::size_t i = 0; i < low.size(); ++i)
         low[i] = 0.5f * std::sin(static_cast<float>(i % 882) * 6.2831853f / 882.0f);
-    CHECK(peak(b.play(low), kBeat) < 0.05f);
+    CHECK(peak(b.play(low), kBeat) < 0.1f);
+    // Sound in the middle stays about as loud, all the way up
+    for (const int amount : {25, 50, 100})
+    {
+        Bench full;
+        full.unit.set(with(FxType::Wash, {0, 0, 0, 0, amount}));
+        const auto in = noise(8 * kBeat, 9);
+        const auto out = full.play(in);
+        double was = 0, is = 0;
+        for (std::size_t i = 4 * kBeat; i < in.size(); ++i)
+        {
+            was += static_cast<double>(in[i]) * static_cast<double>(in[i]);
+            is += static_cast<double>(out[i]) * static_cast<double>(out[i]);
+        }
+        CHECK(is > 0.45 * was && is < 2.5 * was);
+    }
     // What is above them washes on once it is off, what comes in is whole, and in the end it rests
     b.play(noise(4 * kBeat, 9));
-    b.unit.set(with(FxType::Washout, {0, 0, 0, 0, 100}), false);
+    b.unit.set(with(FxType::Wash, {0, 0, 0, 0, 100}), false);
     const std::vector<float> silence(kBeat);
     CHECK(peak(b.play(silence)) > 0.03f);
     for (int i = 0; i < 60; ++i)
@@ -231,7 +246,7 @@ void washout()
 void cut()
 {
     // An effect that is cut leaves nothing after a few milliseconds, with no click, and can start again
-    for (const auto type : {FxType::Echo, FxType::Reverb, FxType::Repeat, FxType::Ducker, FxType::Washout})
+    for (const auto type : {FxType::Echo, FxType::Reverb, FxType::Repeat, FxType::Ducker, FxType::Wash})
     {
         Bench b;
         auto s = freshFx(type);
@@ -286,7 +301,7 @@ void flatAndClickless()
     std::size_t at = 0;
     for (int round = 0; round < 2; ++round)
         for (const auto type : {FxType::Echo, FxType::None, FxType::Reverb, FxType::Ducker, FxType::Eq, FxType::Chorus,
-                                FxType::Flanger, FxType::Phaser, FxType::Compressor, FxType::Washout})
+                                FxType::Flanger, FxType::Phaser, FxType::Compressor, FxType::Wash})
         {
             b.unit.set(freshFx(type));
             for (const float s : b.play(tone(frames)))
@@ -372,7 +387,7 @@ int main()
     repeat();
     repeatFollows();
     firstHit();
-    washout();
+    wash();
     cut();
     ducker();
     flatAndClickless();

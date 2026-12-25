@@ -25,13 +25,13 @@ void picking()
     // A take's list stops at its ends and passes over what is for MAIN only
     CHECK(app::stepFx(FxType::None, -1, false, false) == FxType::None);
     CHECK(app::stepFx(FxType::Reverb, 1, false, false) == FxType::Ducker);
-    CHECK(app::stepFx(FxType::None, 100, false, false) == FxType::Washout);
+    CHECK(app::stepFx(FxType::None, 100, false, false) == FxType::Wash);
     // MAIN's goes round with the FX button, and is never NONE
     CHECK(app::stepFx(FxType::Reverb, 1, true, true) == FxType::Repeat);
-    CHECK(app::stepFx(FxType::Ducker, 1, true, true) == FxType::Washout);
-    CHECK(app::stepFx(FxType::Washout, 1, true, true) == FxType::Echo);
-    CHECK(app::stepFx(FxType::Echo, -1, true, true) == FxType::Washout);
-    CHECK(app::stepFx(FxType::Washout, 1, true, false) == FxType::Washout);
+    CHECK(app::stepFx(FxType::Ducker, 1, true, true) == FxType::Wash);
+    CHECK(app::stepFx(FxType::Wash, 1, true, true) == FxType::Echo);
+    CHECK(app::stepFx(FxType::Echo, -1, true, true) == FxType::Wash);
+    CHECK(app::stepFx(FxType::Wash, 1, true, false) == FxType::Wash);
     CHECK(app::stepFx(FxType::Echo, -1, true, false) == FxType::Echo);
 }
 

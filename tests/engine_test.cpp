@@ -221,7 +221,7 @@ void buildAndDrop()
     rig.runUntil(17 * kFpb);
     engine::TakeCommand c;
     c.kind = Kind::MainFx;
-    c.fx = engine::freshFx(engine::FxType::Washout);
+    c.fx = engine::freshFx(engine::FxType::Wash);
     c.fx.value[engine::kFxAmount] = 100;
     c.fxOn = true;
     CHECK(rig.engine.send(c));
@@ -238,8 +238,17 @@ void buildAndDrop()
     rig.runUntil(24 * kFpb);
     CHECK(! rig.engine.takes().dropping);
     CHECK(! rig.engine.takes().takes[0].onMain && rig.engine.takes().takes[1].onMain);
+    // The takes are the same on both sides, and only the effect's space is not
+    const auto space = [&rig](double from, double to)
+    {
+        float most = 0;
+        for (auto i = static_cast<std::size_t>(from); i < static_cast<std::size_t>(to); ++i)
+            most = std::max(most, std::fabs(rig.mainL[i] - rig.mainR[i]));
+        return most;
+    };
     const float plain = loudest(rig.mainL, 13 * kFpb, 16 * kFpb);
-    CHECK(loudest(rig.mainL, 18 * kFpb, 19.9 * kFpb) < plain * 0.7f); // a low tone, held back by the effect
+    CHECK(space(18 * kFpb, 19.9 * kFpb) > 0.1f);
+    CHECK(space(20 * kFpb + 300, 21 * kFpb) < 0.001f); // no tail over the drop
     CHECK(loudest(rig.mainL, 20 * kFpb + 200, 21 * kFpb) > plain * 0.9f);
     // Off before the drop lands: it waits for it. On again: it goes on over the drop
     c = {};
@@ -254,7 +263,7 @@ void buildAndDrop()
     c.kind = Kind::MainFx;
     CHECK(rig.engine.send(c));
     rig.runUntil(28 * kFpb);
-    CHECK(loudest(rig.mainL, 26 * kFpb, 27.9 * kFpb) < plain * 0.7f);
+    CHECK(space(26 * kFpb, 27.9 * kFpb) > 0.1f);
     rig.runUntil(29 * kFpb);
     CHECK(loudest(rig.mainL, 28 * kFpb + 200, 29 * kFpb) > plain * 0.9f);
     c.kind = Kind::Drop;
@@ -264,7 +273,7 @@ void buildAndDrop()
     CHECK(rig.engine.send(c));
     rig.runUntil(35 * kFpb);
     CHECK(! rig.engine.takes().dropping);
-    CHECK(loudest(rig.mainL, 34 * kFpb, 35 * kFpb) < plain * 0.7f);
+    CHECK(space(34 * kFpb, 35 * kFpb) > 0.1f);
 }
 
 // Every pad at once with the DJS's latency: 12 takes recorded together, 4 retro copies, 8 replacements fading over

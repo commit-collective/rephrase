@@ -119,7 +119,7 @@ constexpr std::array<FxDef, static_cast<std::size_t>(FxType::Count)> kDefs{{
        {"ATTACK", "MS", 1, 100, 10, nullptr},
        {"RELEASE", "MS", 20, 500, 120, nullptr},
        percent("AMOUNT", 100)}}},
-    {"WASHOUT", "washout", true, true, {{{}, {}, {}, {}, percent("AMOUNT", 50)}}},
+    {"WASH", "wash", true, true, {{{}, {}, {}, {}, percent("AMOUNT", 50)}}},
 }};
 
 constexpr int kBlock = 32;             // the knobs and the sweeps move in steps of this, straight in between
@@ -609,136 +609,52 @@ void Compressor::run(const FxBlock& b) noexcept
     squash_.run(b.l, b.r, b.frames, b.rate, b.knob(0), fxRatio(b.slot), b.knob(2), b.knob(3), 0);
 }
 
-void Washout::Sweep::set(float hz, float q, float rate) noexcept
+void Wash::run(const FxBlock& b) noexcept
 {
-    g = std::tan(std::numbers::pi_v<float> * std::min(hz / rate, 0.45f));
-    k = 1.0f / q;
-    a = 1.0f / (1.0f + g * (g + k));
-}
-
-void Washout::Sweep::run(float x, std::array<float, 2>& s, float& high, float& band) const noexcept
-{
-    high = a * (x - (g + k) * s[0] - s[1]);
-    const float mid = g * high + s[0];
-    const float low = g * mid + s[1];
-    s = {g * high + mid, g * mid + low};
-    band = k * mid;
-}
-
-void Washout::grain(Grain& g, float apart, float scatter) noexcept
-{
-    random_ = random_ * 1664525u + 1013904223u;
-    g.ago = static_cast<std::uint32_t>(apart + scatter * static_cast<float>(random_ >> 16) / 65536.0f);
-    g.played = 0;
-}
-
-void Washout::run(const FxBlock& b) noexcept
-{
-    // The memory: the space, the echoes at half the rate, as they are dark, and what is left for the grains
-    constexpr std::uint32_t kEchoes = 32768, kScatter = kFxLineFloats - Tank::kFloats - kEchoes;
+    // The memory: the space, then the echo
+    constexpr std::uint32_t kEcho = kFxLineFloats - Tank::kFloats;
+    constexpr float kBack = 0.4f; // what stays of an echo in the next one
     float* const space = b.line.data();
-    float* const echoes = space + Tank::kFloats;
-    float* const scatter = echoes + kEchoes;
-    constexpr std::array<float, 3> kHz{704, 449, 918}, kBack{0.21f, 0.5f, 0.24f};
+    float* const echo = space + Tank::kFloats;
 
-    amount_.to(b.share(kFxAmount), b.frames);
-    const float a = amount_.now();
+    const float a = b.share(kFxAmount);
     // In over its first few percent, so at 0 nothing changes
-    send_.to(b.on ? std::min(1.0f, 20.0f * b.share(kFxAmount)) : 0.0f, b.frames);
+    send_.to(b.on ? std::min(1.0f, 20.0f * a) : 0.0f, b.frames);
+    dry_.to(washDry(a), b.frames);
+    wet_.to(washWet(a), b.frames);
     echo_.to(washEcho(a), b.frames);
+    cutHz_.to(washCutHz(a), b.frames);
+    cut_ = highPass(cutHz_.now(), b.rate);
+    tank_.set(kWashSeconds, 6000, b.rate);
+    ago_.to(framesOf(1, b.clock, kEcho - 2), b.frames);
+    const auto read = [&](std::uint32_t ago)
+    { return ago <= written_ ? echo[pos_ >= ago ? pos_ - ago : pos_ + kEcho - ago] : 0.0f; };
 
-    const float spray = 0.5f * b.rate * a; // up to half a second
-    const float apart = framesOf(0.5, b.clock, kScatter - static_cast<std::uint32_t>(0.5f * b.rate) - 2);
-    const auto length = static_cast<std::uint32_t>(2.0f * b.rate / 4.09f); // two at a time, a new one each half
-    const float hz = washCutHz(a);
-    cut_[0].set(hz, 0.54f, b.rate);
-    cut_[1].set(hz, 1.31f + 0.44f * a, b.rate);
-    tank_.set(kWashSeconds, 5500, b.rate);
-    shelf_ = eqBand(-1, kEqLowHz, -15.0f * a, b.rate);
-    // All three are halved together, so they stay apart
-    const float beat = framesOf(kWashBeats[2], b.clock, 2 * (kEchoes - 2)) / kWashBeats[2];
-    for (std::size_t k = 0; k < bands_.size(); ++k)
-    {
-        bands_[k].set(kHz[k], 0.8f, b.rate / 2);
-        const float to = 0.5f * beat * kWashBeats[k];
-        ago_[k] = begun_ ? ago_[k] + 0.05f * (to - ago_[k]) : to;
-    }
-    if (! begun_)
-    {
-        grain(grains_[0], apart, spray);
-        grain(grains_[1], apart, spray);
-        grains_[1].played = length / 2;
-        begun_ = true;
-    }
-
-    std::array<float, kBlock> washL, washR, keep;
     for (int i = 0; i < b.frames; ++i)
     {
-        const auto n = static_cast<std::size_t>(i);
-        const float send = send_.next(), wet = 0.5f * amount_.next();
-        keep[n] = 1.0f - send;
+        const float send = send_.next(), keep = 1.0f - send;
         std::array<float, 2> x{send * b.l[i], send * b.r[i]};
-
-        float grains = 0;
-        for (auto& g : grains_)
-        {
-            const float part = static_cast<float>(g.played) / static_cast<float>(length);
-            const float t = 1.0f - std::fabs(2.0f * part - 1.0f); // up and down, and two half a grain apart make 1
-            grains += t * t * (3.0f - 2.0f * t) * scatter_.at(scatter, kScatter, g.ago);
-            if (++g.played >= length)
-                grain(g, apart, spray);
-        }
-        scatter_.push(scatter, kScatter, soft(0.5f * (x[0] + x[1]) + 0.675f * grains));
         for (std::size_t side = 0; side < 2; ++side)
         {
-            float v = x[side] + wet * (grains - x[side]), band;
-            for (std::size_t stage = 0; stage < cut_.size(); ++stage)
-                cut_[stage].run(v, cutHeld_[stage][side], v, band);
-            x[side] = v;
-        }
-
-        float l, r;
-        tank_.run(space, 0.5f * (x[0] + x[1]), l, r);
-        x = {x[0] + wet * (l - x[0]), x[1] + wet * (r - x[1])};
-        for (std::size_t side = 0; side < 2; ++side)
-        {
-            auto& z = shelfHeld_[side];
-            const float in = x[side], out = shelf_.b0 * in + z[0];
-            z = {shelf_.b1 * in - shelf_.a1 * out + z[1], shelf_.b2 * in - shelf_.a2 * out};
+            auto& z = held_[side];
+            const float in = x[side], out = cut_.b0 * in + z[0];
+            z = {cut_.b1 * in - cut_.a1 * out + z[1], cut_.b2 * in - cut_.a2 * out};
             x[side] = out;
         }
+        // Each beat comes back in the space only, right on the next one
+        const float in = 0.5f * (x[0] + x[1]);
+        const float ago = ago_.next();
+        const auto whole = static_cast<std::uint32_t>(ago);
+        const float late = read(whole), back = late + (ago - static_cast<float>(whole)) * (read(whole + 1) - late);
+        echo[pos_] = soft(in + kBack * back);
+        pos_ = pos_ + 1 < kEcho ? pos_ + 1 : 0;
+        written_ += written_ < kEcho ? 1 : 0;
 
-        // The echoes: one on the left, one in the middle, one on the right
-        const float middle = 0.5f * (x[0] + x[1]);
-        if (odd_)
-        {
-            float in = 0.5f * (half_ + middle), high;
-            for (std::size_t k = 0; k < bands_.size(); ++k)
-            {
-                last_[k] = now_[k];
-                const auto whole = static_cast<std::uint32_t>(ago_[k]);
-                const float v = echoes_.at(echoes, kEchoes, whole);
-                const float next = echoes_.at(echoes, kEchoes, whole + 1);
-                bands_[k].run(v + (ago_[k] - static_cast<float>(whole)) * (next - v), bandHeld_[k], high, now_[k]);
-                in += kBack[k] * now_[k];
-            }
-            echoes_.push(echoes, kEchoes, soft(in));
-        }
-        half_ = middle;
-        std::array<float, 3> e;
-        for (std::size_t k = 0; k < e.size(); ++k)
-            e[k] = odd_ ? 0.5f * (last_[k] + now_[k]) : now_[k];
-        odd_ = ! odd_;
-        const float echo = echo_.next();
-        washL[n] = x[0] + echo * (e[0] + e[1]);
-        washR[n] = x[1] + echo * (e[2] + e[1]);
-    }
-    squash_.run(washL.data(), washR.data(), b.frames, b.rate, -30.0f * a, 3, 1, 20, -3.0f * a);
-    for (int i = 0; i < b.frames; ++i)
-    {
-        const auto n = static_cast<std::size_t>(i);
-        b.l[i] = keep[n] * b.l[i] + washL[n];
-        b.r[i] = keep[n] * b.r[i] + washR[n];
+        float l, r;
+        tank_.run(space, in + echo_.next() * back, l, r);
+        const float dry = dry_.next(), wet = wet_.next();
+        b.l[i] = keep * b.l[i] + dry * x[0] + wet * l;
+        b.r[i] = keep * b.r[i] + dry * x[1] + wet * r;
     }
 }
 } // namespace fx
@@ -782,8 +698,8 @@ void FxUnit::start(FxType type) noexcept
     case FxType::Compressor:
         effect_.emplace<fx::Compressor>();
         break;
-    case FxType::Washout:
-        effect_.emplace<fx::Washout>();
+    case FxType::Wash:
+        effect_.emplace<fx::Wash>();
         break;
     case FxType::None:
     case FxType::Count:

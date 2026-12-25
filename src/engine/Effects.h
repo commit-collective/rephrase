@@ -32,7 +32,7 @@ enum class FxType : std::uint8_t
     LoFi,
     Eq,
     Compressor,
-    Washout,
+    Wash,
     Count
 };
 
@@ -341,61 +341,20 @@ public:
 private:
     Squash squash_;
 };
-// Everything washes away under one amount: scattered grains, the lows leaving, a long space, then three echoes apart
-// in time, tone and place, all held level. Off, or at 0, what comes in passes whole and the wash rings out.
-class Washout
+// Everything washes away into a long space under one amount: the lows thin out, the sound itself steps back and the
+// space takes over, with the last beat coming back in it. Off, or at 0, what comes in passes whole and the wash rings
+// out.
+class Wash
 {
 public:
     void run(const FxBlock& b) noexcept;
 
 private:
-    // One delay in a part of the line's memory. What was there before counts as silence.
-    class Ring
-    {
-    public:
-        void push(float* memory, std::uint32_t size, float x) noexcept
-        {
-            memory[pos_] = x;
-            pos_ = pos_ + 1 < size ? pos_ + 1 : 0;
-            written_ += written_ < size ? 1 : 0;
-        }
-        float at(const float* memory, std::uint32_t size, std::uint32_t ago) const noexcept
-        {
-            return ago > written_ ? 0.0f : memory[pos_ >= ago ? pos_ - ago : pos_ + size - ago];
-        }
-
-    private:
-        std::uint32_t pos_ = 0, written_ = 0;
-    };
-    // A filter of two poles that may move while it plays
-    struct Sweep
-    {
-        float g = 0, k = 1, a = 1; // its place and its resonance
-        void set(float hz, float q, float rate) noexcept;
-        // What is above, and what is around at 1 in its middle
-        void run(float x, std::array<float, 2>& s, float& high, float& band) const noexcept;
-    };
-    struct Grain
-    {
-        std::uint32_t ago = 1, played = 0;
-    };
-    void grain(Grain& g, float apart, float scatter) noexcept; // starts at a new place
-
-    FxGlide send_, amount_, echo_;
-    std::array<Grain, 2> grains_{};
-    std::uint32_t random_ = 0x9e3779b9u;
-    Ring scatter_, echoes_;
-    std::array<Sweep, 2> cut_{};
-    std::array<std::array<std::array<float, 2>, 2>, 2> cutHeld_{}; // by stage and side
+    FxGlide send_, dry_, wet_, echo_, cutHz_, ago_;
+    shape::Biquad cut_;
+    std::array<std::array<float, 2>, 2> held_{}; // the cut's, by side
     Tank tank_;
-    shape::Biquad shelf_;
-    std::array<std::array<float, 2>, 2> shelfHeld_{};
-    std::array<Sweep, 3> bands_{};
-    std::array<std::array<float, 2>, 3> bandHeld_{};
-    std::array<float, 3> ago_{}, last_{}, now_{}; // the echoes' delays, and their last two frames at half the rate
-    float half_ = 0;                              // the frame that waits for its pair
-    bool odd_ = false, begun_ = false;
-    Squash squash_;
+    std::uint32_t pos_ = 0, written_ = 0; // the echo's
 };
 } // namespace fx
 
@@ -404,7 +363,7 @@ class FxUnit
 {
 public:
     void attach(float* lineFloats) noexcept { line_.attach(lineFloats); }
-    // Off, an echo, a reverb or a washout rings out and the others fade away. A repeat keeps listening.
+    // Off, an echo, a reverb or a wash rings out and the others fade away. A repeat keeps listening.
     void set(const FxSlot& slot, bool on = true) noexcept
     {
         if (wanted_ != slot)
@@ -432,13 +391,13 @@ public:
 
 private:
     using Effect = std::variant<fx::None, fx::Echo, fx::Reverb, fx::Repeat, fx::Ducker, fx::Chorus, fx::Flanger,
-                                fx::Phaser, fx::Drive, fx::LoFi, fx::Eq, fx::Compressor, fx::Washout>;
+                                fx::Phaser, fx::Drive, fx::LoFi, fx::Eq, fx::Compressor, fx::Wash>;
     static_assert(std::variant_size_v<Effect> == static_cast<std::size_t>(FxType::Count)); // in the enum's order
     FxType type() const noexcept { return static_cast<FxType>(effect_.index()); }
     // These mix themselves with what comes in, on or off
     static constexpr bool hasTail(FxType t) noexcept
     {
-        return t == FxType::Echo || t == FxType::Reverb || t == FxType::Washout;
+        return t == FxType::Echo || t == FxType::Reverb || t == FxType::Wash;
     }
     void start(FxType type) noexcept;
 

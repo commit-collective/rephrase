@@ -103,26 +103,26 @@ void reverb(FxPicture& p, const FxSlot& s)
     hit(p.back, 0, dry, dry);
 }
 
-// Two beats: the hit, the space it leaves and the three echoes over it
-void washout(FxPicture& p, const FxSlot& s, double beatsPerSecond)
+// Two beats: the hit, the space it leaves, and the hit again in it a beat later
+void wash(FxPicture& p, const FxSlot& s, double beatsPerSecond)
 {
     constexpr float kBeats = 2;
     p.parts = static_cast<int>(kBeats);
     p.base = 0.5f;
     p.front.as = FxDraw::Area;
-    const float amount = share(s, engine::kFxAmount);
-    const float seconds = kBeats / static_cast<float>(beatsPerSecond > 0 ? beatsPerSecond : 2.0);
+    const float amount = share(s, engine::kFxAmount), wet = shape::washWet(amount) / shape::washWet(1);
+    const float beat = 1.0f / static_cast<float>(beatsPerSecond > 0 ? beatsPerSecond : 2.0);
+    const auto space = [](float seconds)
+    { return seconds < 0 ? 0.0f : std::pow(10.0f, -3.0f * seconds / shape::kWashSeconds); };
     for (int i = 0; i < kFxPicturePx; ++i)
     {
-        const float at = seconds * static_cast<float>(i) / kFxPicturePx;
-        const float high = 0.7f * amount * std::pow(10.0f, -3.0f * at / shape::kWashSeconds);
+        const float at = kBeats * beat * static_cast<float>(i) / kFxPicturePx;
+        const float high = 0.7f * wet * (space(at) + shape::washEcho(amount) * space(at - beat));
         if (high > 0.02f)
             p.front[static_cast<std::size_t>(i)] = span(0.5f - kHalf * high, 0.5f + kHalf * high);
     }
-    const float echo = shape::washEcho(amount);
-    for (std::size_t k = 0; echo > 0.02f && k < shape::kWashBeats.size(); ++k)
-        hit(p.front, shape::kWashBeats[k] / kBeats, k < 2 ? echo : 0.2f * echo, k > 0 ? echo : 0.2f * echo);
-    hit(p.back, 0, 1, 1);
+    const float dry = shape::washDry(amount);
+    hit(p.back, 0, dry, dry);
 }
 
 // Two beats: the piece held, and its rounds after it
@@ -269,8 +269,8 @@ FxPicture fxPicture(const FxSlot& slot, double beatsPerSecond)
     case FxType::Compressor:
         compressor(p, s);
         break;
-    case FxType::Washout:
-        washout(p, s, beatsPerSecond);
+    case FxType::Wash:
+        wash(p, s, beatsPerSecond);
         break;
     case FxType::None:
     case FxType::Count:

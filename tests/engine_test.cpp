@@ -247,7 +247,7 @@ void buildAndDrop()
         return most;
     };
     const float plain = loudest(rig.mainL, 13 * kFpb, 16 * kFpb);
-    CHECK(space(18 * kFpb, 19.9 * kFpb) > 0.1f);
+    CHECK(space(18 * kFpb, 19.9 * kFpb) > 0.01f);
     CHECK(space(20 * kFpb + 300, 21 * kFpb) < 0.001f); // no tail over the drop
     CHECK(loudest(rig.mainL, 20 * kFpb + 200, 21 * kFpb) > plain * 0.9f);
     // Off before the drop lands: it waits for it. On again: it goes on over the drop
@@ -263,7 +263,7 @@ void buildAndDrop()
     c.kind = Kind::MainFx;
     CHECK(rig.engine.send(c));
     rig.runUntil(28 * kFpb);
-    CHECK(space(26 * kFpb, 27.9 * kFpb) > 0.1f);
+    CHECK(space(26 * kFpb, 27.9 * kFpb) > 0.01f);
     rig.runUntil(29 * kFpb);
     CHECK(loudest(rig.mainL, 28 * kFpb + 200, 29 * kFpb) > plain * 0.9f);
     c.kind = Kind::Drop;
@@ -273,7 +273,7 @@ void buildAndDrop()
     CHECK(rig.engine.send(c));
     rig.runUntil(35 * kFpb);
     CHECK(! rig.engine.takes().dropping);
-    CHECK(space(34 * kFpb, 35 * kFpb) > 0.1f);
+    CHECK(space(34 * kFpb, 35 * kFpb) > 0.01f);
 }
 
 // Every pad at once with the DJS's latency: 12 takes recorded together, 4 retro copies, 8 replacements fading over

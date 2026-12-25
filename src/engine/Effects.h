@@ -341,20 +341,66 @@ public:
 private:
     Squash squash_;
 };
-// Everything washes away into a long space under one amount: the lows thin out, the sound itself steps back and the
-// space takes over, with the last beat coming back in it. Off, or at 0, what comes in passes whole and the wash rings
-// out.
+// Everything washes away under one amount: scattered grains, the lows leaving, a long space, then three echoes apart
+// in time, tone and place, all held level. Off, or at 0, what comes in passes whole and the wash rings out.
 class Wash
 {
 public:
     void run(const FxBlock& b) noexcept;
 
 private:
-    FxGlide send_, dry_, wet_, echo_, cutHz_, ago_;
-    shape::Biquad cut_;
-    std::array<std::array<float, 2>, 2> held_{}; // the cut's, by side
+    // One delay in a part of the line's memory. What was there before counts as silence.
+    class Ring
+    {
+    public:
+        void push(float* memory, std::uint32_t size, float x) noexcept
+        {
+            memory[pos_] = x;
+            pos_ = pos_ + 1 < size ? pos_ + 1 : 0;
+            written_ += written_ < size ? 1 : 0;
+        }
+        float at(const float* memory, std::uint32_t size, std::uint32_t ago) const noexcept
+        {
+            return ago > written_ ? 0.0f : memory[pos_ >= ago ? pos_ - ago : pos_ + size - ago];
+        }
+
+    private:
+        std::uint32_t pos_ = 0, written_ = 0;
+    };
+    // A filter of two poles that may move while it plays
+    struct Sweep
+    {
+        float g = 0, k = 1, a = 1; // its place and its resonance
+        void set(float hz, float q, float rate) noexcept;
+        // What is above, and what is around at 1 in its middle
+        void run(float x, std::array<float, 2>& s, float& high, float& band) const noexcept;
+    };
+    struct Grain
+    {
+        std::uint32_t ago = 1, played = 0;
+    };
+    void grain(Grain& g, float apart, float scatter) noexcept; // starts at a new place
+
+    FxGlide send_, amount_, echo_;
+    std::array<Grain, 2> grains_{};
+    std::uint32_t random_ = 0x9e3779b9u;
+    Ring scatter_;
+    std::array<Ring, 3> echoes_;
+    float hit_ = 0; // how hard it plays now
+    std::array<Sweep, 2> cut_{};
+    std::array<std::array<std::array<float, 2>, 2>, 2> cutHeld_{}; // by stage and side
     Tank tank_;
-    std::uint32_t pos_ = 0, written_ = 0; // the echo's
+    Sweep spaceLow_;
+    std::array<float, 2> spaceHeld_{};
+    float spaceTop_ = 0;
+    shape::Biquad shelf_;
+    std::array<std::array<float, 2>, 2> shelfHeld_{};
+    std::array<Sweep, 3> bands_{};
+    std::array<std::array<float, 2>, 3> bandHeld_{};
+    std::array<float, 3> ago_{}, last_{}, now_{}; // the echoes' delays, and their last two frames at half the rate
+    float half_ = 0;                              // the frame that waits for its pair
+    bool odd_ = false, begun_ = false;
+    Squash squash_;
 };
 } // namespace fx
 

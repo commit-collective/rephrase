@@ -31,25 +31,18 @@ inline float sendWet(float amount) noexcept
 {
     return std::min(1.0f, 2.0f * amount);
 }
-// A wash by its amount: where the lows leave from, what stays of the sound itself, how loud its space is, and how much
-// of the last beat comes back in it. What the space gains, the sound gives up, so it stays about as loud.
-inline float washCutHz(float amount) noexcept
+// A wash by its amount: where the lows leave from, higher as it is hit, and how loud its echoes are. They come in last.
+inline float washCutHz(float amount, float hit = 0) noexcept
 {
-    return 20.0f * std::pow(180.0f / 20.0f, amount);
-}
-inline float washDry(float amount) noexcept
-{
-    return 1.0f - 0.4f * amount * amount;
-}
-inline float washWet(float amount) noexcept
-{
-    return 0.45f * amount;
+    return 26.0f * std::pow(975.0f / 26.0f, amount) * std::exp2(25.8f / 12.0f * amount * hit);
 }
 inline float washEcho(float amount) noexcept
 {
-    return 0.5f * amount;
+    return dbGain(-70.0f * (1.0f - amount));
 }
-inline constexpr float kWashSeconds = 3.6f; // its space, down by 60 dB
+inline constexpr std::array<float, 3> kWashBeats{0.75f, 1.0f, 1.25f}; // where they fall: left, middle, right
+inline constexpr float kWashSeconds = 2.76f;                          // its space, down by 60 dB
+inline constexpr float kWashSpace = 2.0f;                             // and how loud it is
 // What stays of an echo in the next one
 inline float echoBack(float feedback) noexcept
 {
@@ -150,13 +143,5 @@ inline Biquad eqBand(int kind, float hz, float db, float rate) noexcept
         a2 = (a + 1) - s * (a - 1) * c - k;
     }
     return {b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0};
-}
-// What is above `hz`, 12 dB less for each octave below it, from the same cookbook
-inline Biquad highPass(float hz, float rate) noexcept
-{
-    const float w = 2.0f * std::numbers::pi_v<float> * hz / rate;
-    const float c = std::cos(w), alpha = std::sin(w) / (2.0f * 0.7071f), a0 = 1 + alpha;
-    const float b = 0.5f * (1 + c) / a0;
-    return {b, -2 * b, b, -2 * c / a0, (1 - alpha) / a0};
 }
 } // namespace engine::shape

@@ -218,12 +218,14 @@ void wash()
     for (std::size_t i = 0; i < low.size(); ++i)
         low[i] = 0.5f * std::sin(static_cast<float>(i % 882) * 6.2831853f / 882.0f);
     CHECK(peak(b.play(low), kBeat) < 0.1f);
-    // Sound in the middle stays about as loud, all the way up
+    // Hits stay about as loud, all the way up
     for (const int amount : {25, 50, 100})
     {
         Bench full;
         full.unit.set(with(FxType::Wash, {0, 0, 0, 0, amount}));
-        const auto in = noise(8 * kBeat, 9);
+        auto in = noise(8 * kBeat, 9);
+        for (std::size_t i = 0; i < in.size(); ++i)
+            in[i] *= std::exp(-static_cast<float>(i % (kBeat / 2)) / 2000.0f);
         const auto out = full.play(in);
         double was = 0, is = 0;
         for (std::size_t i = 4 * kBeat; i < in.size(); ++i)

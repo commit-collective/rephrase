@@ -464,7 +464,7 @@ sound that comes in, and the colored part is what the effect makes of it:
 
 - ECHO, REVERB and REPEAT show a hit and what follows it. An echo's left side is above the middle and its right side
   below.
-- WASH shows a hit, the space it leaves and the hit coming back in it a beat later.
+- WASH shows a hit, the space it leaves and the three echoes over it.
 - DUCKER shows the volume over one round, with a line that moves with the beat.
 - CHORUS, FLANGER and PHASER show their sweep. The line moves at its speed, not at its exact place.
 - DRIVE and LO-FI show a wave and how they bend it.
@@ -508,9 +508,8 @@ REPEAT plays the last part of a beat over and over while it is on. When you turn
 would have been without it. Turn FX LEVEL all the way up to hear the repeat alone. DUCKER dips the sound in time with the
 beat, at the RATE you set.
 
-WASH washes a sound away into a long reverb as you turn it up. The low end thins out, the sound steps back, and each beat
-comes back softly in the reverb a beat later. It stays about as loud all the way up. It has a single control, its amount,
-and works on a take too.
+WASH builds tension as you turn it up. The low end leaves first, then scattered grains, a reverb and three echoes take
+over, until only the thin top of the sound washes around. It has a single control, its amount, and works on a take too.
 
 The effect works on what Rephrase plays on MAIN, not on the decks. PHONES has it on its MAIN side, and a recording from
 MAIN includes it. Its knobs are on the FX page. Rephrase remembers them for next time, whichever session you load, but it

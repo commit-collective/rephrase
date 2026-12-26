@@ -201,6 +201,7 @@ void Home::wear(double nowMs)
     const double ms = lastFrameMs_ < 0 ? 0 : std::clamp(nowMs - lastFrameMs_, 0.0, 1000.0);
     const bool plays = view_.transport.state == gui::home::TransportView::State::Playing;
     const auto beats = static_cast<float>(plays && masterBeats_.valid ? ms / 60000.0 * masterBeats_.bpm : 0);
+    const auto inBar = static_cast<float>(fxNow(nowMs).beat);
     for (int i = 0; i < engine::kTakes; ++i)
     {
         const auto k = static_cast<std::size_t>(i);
@@ -209,7 +210,7 @@ void Home::wear(double nowMs)
             continue;
         const bool there = t.state == engine::TakeState::Playing && ! t.clearing;
         const Wear::Heard heard = there ? Wear::Heard{t.id, controls_[k].groove, controls_[k].stems} : Wear::Heard{};
-        wear_.update(i, heard, t.onMain, beats);
+        wear_.update(i, heard, t.onMain && plays && masterBeats_.valid, beats, inBar);
         view_.takes.cells[k].heardBars = static_cast<int>(wear_.beats(i) / 4);
         view_.takes.cells[k].stale = wear_.stale(i);
     }

@@ -19,6 +19,10 @@ Keep four times as many snapshots, and copy a take to build on it.
 
 - Keep 64 snapshots, in four pages of 16 on the step keys.
 
+### Fixes
+
+- The bars a pad has been heard for go up on the bar line, also after a change within a bar.
+
 ## v0.12.0
 
 Play MAIN's effect on the touch strip, and gather pads and snapshots to drop them together on the beat.

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <span>
 #include <tuple>
 
@@ -25,13 +26,18 @@ public:
         engine::StemMask stems = engine::kAllStems;
         bool operator==(const Heard&) const = default;
     };
-    void update(int slot, const Heard& heard, bool onMain, float beats) noexcept
+    // `beats` went by since the last call, and the master is `inBar` beats into its bar. A count goes up on the bar
+    // lines, so every pad's does at once: one that starts within a bar starts at the nearest line.
+    void update(int slot, const Heard& heard, bool onMain, float beats, float inBar) noexcept
     {
         auto& s = slots_[static_cast<std::size_t>(slot)];
         if (s.heard != heard)
             s = {heard, 0};
         if (onMain && heard.id != 0)
-            s.beats += std::max(beats, 0.0f);
+        {
+            const float now = s.beats + std::max(beats, 0.0f);
+            s.beats = std::max(s.beats, now + std::remainder(inBar - now, 4.0f)); // never back
+        }
     }
     float beats(int slot) const noexcept { return slots_[static_cast<std::size_t>(slot)].beats; }
     bool stale(int slot) const noexcept { return beats(slot) >= kStaleBeats; }

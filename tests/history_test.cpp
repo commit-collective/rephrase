@@ -97,6 +97,13 @@ void oldestFirst()
         CHECK(h.commit(s, 20 + i));
     }
     CHECK(h.undoSteps() == app::kHistorySteps);
+    // A step proposed and called off costs none of them, one that landed the oldest
+    const app::Session was = s;
+    s[0].controls.cents = -1;
+    CHECK(h.propose(s, 200) && ! h.amend(was, 201, 0) && h.undoSteps() == app::kHistorySteps);
+    CHECK(h.propose(s, 202) && h.undoSteps() == app::kHistorySteps + 1);
+    h.landed(203);
+    CHECK(h.undoSteps() == app::kHistorySteps && h.current() == s);
 }
 
 // A snapshot stored is a step. Its takes stay while it holds them, after the steps and the pads let them go, and go

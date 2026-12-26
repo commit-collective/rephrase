@@ -270,10 +270,13 @@ private:
     // The pads of `which` go from one session to another on the launch quantize, all on the same beat, those of `main`
     // on MAIN from there. Those of `restart` that keep their take on MAIN start it again from its top, the others play
     // on. One bit a pad in the masks. `beats`: a quantize of its own, 0 for the launch quantize
-    void switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which,
+    // False when the engine has no room for all of it: nothing is sent then.
+    bool switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which,
                     std::uint32_t restart = 0, int beats = 0, bool drop = false,
                     const engine::LoopSpec* loop = nullptr, // what MAIN's loop becomes, null to leave it
-                    const Session* either = nullptr);       // what the engine may have instead of `from`
+                    // For a snapshot that takes the place of the one that waits, `from`: the pads before that one. Its
+                    // cancel goes along, and the engine may have either on its pads by then
+                    const Session* replaced = nullptr);
     // The arrangement (HomeArranger.cpp)
     double arrangerNow() const noexcept // in beats of the master, a bar at each multiple of 4
     {

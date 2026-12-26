@@ -149,7 +149,8 @@ void Home::followArrangement(const Arranger::Due& due, const Arranger::Live& liv
     apply(from, knobs);
     if (launches == 0)
         return;
-    switchPads(from, to, due.main, launches, due.restarts, 1);
+    if (! switchPads(from, to, due.main, launches, due.restarts, 1))
+        return;
     switchFor_ = SwitchFor::Arrangement;
     stemStep_ = false;
 }

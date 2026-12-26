@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <span>
 #include <type_traits>
 
 namespace base::rt
@@ -39,6 +40,26 @@ public:
         }
         slots_[head & (Capacity - 1)] = value;
         head_.store(head + 1, std::memory_order_release);
+        return true;
+    }
+
+    // Producer thread only. All of `values` or none: the consumer never sees a part of them. False when they do not
+    // fit.
+    bool pushAll(std::span<const T> values) noexcept
+    {
+#if APP_RT_CHECKS
+        checkOwner(producer_, "push");
+#endif
+        const auto head = head_.load(std::memory_order_relaxed);
+        if (values.size() > Capacity - (head - tailCache_))
+        {
+            tailCache_ = tail_.load(std::memory_order_acquire);
+            if (values.size() > Capacity - (head - tailCache_))
+                return false;
+        }
+        for (std::size_t i = 0; i < values.size(); ++i)
+            slots_[(head + i) & (Capacity - 1)] = values[i];
+        head_.store(head + values.size(), std::memory_order_release);
         return true;
     }
 

@@ -67,27 +67,28 @@ public:
     {
         if (now == current_.pads && launched == 0)
             return false;
-        retain(now);
-        undo_.push_back(current_);
-        current_.pads = now;
-        current_.launched = launched;
+        push(now, launched);
         forget(sent);
         return true;
     }
     // As commit(), for pads that wait for their bar and may be called off. What could be redone is kept aside until
-    // landed(), and comes back when amend() leaves nothing of the step.
+    // landed(), and comes back when amend() leaves nothing of the step. The oldest step past the limit stays until
+    // then.
     bool propose(const Session& now, std::uint32_t sent)
     {
         if (now == current_.pads)
             return false;
-        std::deque<Step> redo;
-        redo.swap(redo_);
-        (void)commit(now, sent);
-        aside_.swap(redo);
+        push(now, 0);
+        drop(aside_, sent);
+        aside_.swap(redo_);
         return true;
     }
     // The pads are as the step proposed
-    void landed(std::uint32_t sent) { drop(aside_, sent); }
+    void landed(std::uint32_t sent)
+    {
+        drop(aside_, sent);
+        limit(sent);
+    }
 
     // The last step becomes `now` and `launched`, while the pads still wait for it. False when nothing is left of it,
     // the step gone.
@@ -234,11 +235,22 @@ private:
         from.pop_back();
         return &current_.pads;
     }
+    void push(const Session& now, std::uint32_t launched)
+    {
+        retain(now);
+        undo_.push_back(current_);
+        current_.pads = now;
+        current_.launched = launched;
+    }
     // A new step: what could be redone is gone, and the oldest steps past the limit
     void forget(std::uint32_t sent)
     {
         drop(redo_, sent);
         drop(aside_, sent);
+        limit(sent);
+    }
+    void limit(std::uint32_t sent)
+    {
         while (undo_.size() > kHistorySteps)
             dropOldest(sent);
     }

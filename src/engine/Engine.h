@@ -25,6 +25,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace engine
@@ -152,6 +153,15 @@ public:
         ++sent_;
         if (c.kind != TakeCommand::Kind::Grid && c.kind != TakeCommand::Kind::MasterGrid)
             editSent_ = sent_;
+        return true;
+    }
+    // Edits that belong together: all of them reach the audio thread in the same period, or none is sent
+    bool sendAll(std::span<const TakeCommand> commands) noexcept
+    {
+        if (! commands_.pushAll(commands))
+            return false;
+        sent_ += static_cast<std::uint32_t>(commands.size());
+        editSent_ = sent_;
         return true;
     }
     // Whether a snapshot that has `applied` commands has every one sent but the decks' beats, which come all the time

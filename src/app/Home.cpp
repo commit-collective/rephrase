@@ -523,7 +523,8 @@ void Home::swapStem(int slot, engine::Stem stem, bool alone)
                 pads[i] = now[i];
                 pads[i].controls.stems = to.on[i];
             }
-        switchPads(from, pads, to.main, which);
+        if (! switchPads(from, pads, to.main, which))
+            return;
         switchFor_ = SwitchFor::Stems;
         // One step for all that comes in on the same beat
         const bool amends = waits && stemStep_;
@@ -1986,7 +1987,11 @@ void Home::step(bool redo)
         for (std::size_t i = 0; i < to->size(); ++i)
             if ((*to)[i] != from[i])
                 which |= 1u << i;
-        switchPads(from, *to, redo ? main | launched : main & ~launched, which);
+        if (! switchPads(from, *to, redo ? main | launched : main & ~launched, which))
+        {
+            (void)(redo ? steps_.undo() : steps_.redo());
+            return;
+        }
         switchFor_ = SwitchFor::Stems;
         stemStep_ = false; // a step of its own, whatever is added to it
     }
@@ -2167,7 +2172,14 @@ bool Home::hasTakes(int index)
 namespace
 {
 constexpr std::uint32_t kAllPads = (1u << engine::kTakes) - 1;
+
+engine::TakeCommand switchCancel() noexcept
+{
+    engine::TakeCommand c;
+    c.kind = engine::TakeCommand::Kind::SwitchCancel;
+    return c;
 }
+} // namespace
 
 // Each pad gets its part of the snapshot on the next bar, as one step: its take kept with the snapshot's knobs, put
 // back, or deleted, and on MAIN or not. What plays on MAIN is never a step.
@@ -2178,6 +2190,9 @@ bool Home::arm(int index, bool drop)
     const Snapshot to = *steps_.snapshots().at(static_cast<std::size_t>(index)); // the history may let go of it below
     groovePads_.cancel(); // the snapshot says what each take plays, not a fill let go later
     loopPads_.cancel();
+    // All it plays starts from the top on the same bar, so its takes always meet the same way
+    if (! switchPads(steps_.current(), to.pads, to.main, kAllPads, kAllPads, 0, drop, &to.loop))
+        return false;
     waiting_ = {};
     if (! drop)
     {
@@ -2185,8 +2200,6 @@ bool Home::arm(int index, bool drop)
         waiting_.scene = scene_;
         waiting_.before = steps_.current();
     }
-    // All it plays starts from the top on the same bar, so its takes always meet the same way
-    switchPads(steps_.current(), to.pads, to.main, kAllPads, kAllPads, 0, drop, &to.loop);
     switchFor_ = SwitchFor::Snapshot;
     stemStep_ = false;
     scene_ = index;
@@ -2205,27 +2218,23 @@ bool Home::rearm(int index)
         return false;
     if (waiting_.cancels) // the engine has not answered the last press yet
     {
-        waiting_.next = index;
+        waiting_.next = waiting_.next == index ? -1 : index; // a second press takes the first back
         return true;
     }
     const bool other = index != waiting_.index;
     if (other && (recordingHolds("SNAPSHOT") || ! hasTakes(index)))
         return true;
-    engine::TakeCommand c;
-    c.kind = engine::TakeCommand::Kind::SwitchCancel;
-    if (! engine_.send(c))
+    if (! other || tookSince()) // a take recorded meanwhile is a step of its own before the other snapshot
     {
-        notify("TOO MANY PRESSES AT ONCE");
-        return true;
-    }
-    armedAt_ = engine_.sent();
-    waiting_.cancels = true;
-    waiting_.counted = snap_.switchCancels;
-    if (! other)
-        return true;
-    if (tookSince()) // it is a step of its own first
-    {
-        waiting_.next = index;
+        if (! engine_.send(switchCancel()))
+        {
+            notify("TOO MANY PRESSES AT ONCE");
+            return true;
+        }
+        armedAt_ = engine_.sent();
+        waiting_.cancels = true;
+        waiting_.counted = snap_.switchCancels;
+        waiting_.next = other ? index : -1;
         return true;
     }
     // Sent along with the cancel, for the same bar. The one that waited may be in by then, so the engine sees for
@@ -2233,7 +2242,10 @@ bool Home::rearm(int index)
     groovePads_.cancel();
     loopPads_.cancel();
     const Snapshot& to = *steps_.snapshots().at(static_cast<std::size_t>(index));
-    switchPads(steps_.current(), to.pads, to.main, kAllPads, kAllPads, 0, false, &to.loop, &waiting_.before);
+    if (! switchPads(steps_.current(), to.pads, to.main, kAllPads, kAllPads, 0, false, &to.loop, &waiting_.before))
+        return true;
+    waiting_.cancels = true;
+    waiting_.counted = snap_.switchCancels;
     waiting_.then = index;
     waiting_.to = to.pads;
     scene_ = index;
@@ -2282,7 +2294,11 @@ void Home::settleWaiting()
         waiting_ = {};
         notify(name + (undone ? " CANCELLED" : " IS IN ALREADY"));
     }
-    if (next >= 0 && ! rearm(next))
+    if (next < 0 || rearm(next))
+        return;
+    if (next == waiting_.index) // pressed to cancel it, and it is in
+        notify("SNAPSHOT " + std::to_string(next + 1) + " IS IN ALREADY");
+    else
         arm(next);
 }
 
@@ -2321,30 +2337,38 @@ void Home::unswitch()
     scene_ = waiting_.scene;
 }
 
-void Home::switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which,
-                      std::uint32_t restart, int beats, bool drop, const engine::LoopSpec* loop, const Session* either)
+bool Home::switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which,
+                      std::uint32_t restart, int beats, bool drop, const engine::LoopSpec* loop,
+                      const Session* replaced)
 {
     using K = engine::TakeCommand::Kind;
     using S = engine::TakeBank::Switch::Take;
+    std::array<engine::TakeCommand, engine::kTakes + 2> commands; // a cancel, the pads and the go
+    std::size_t count = 0;
+    if (replaced != nullptr)
+        commands[count++] = switchCancel();
+    const std::size_t firstPad = count;
+    std::array<Took, engine::kTakes> changes{};
     for (std::size_t i = 0; i < to.size(); ++i)
     {
         const auto& want = to[i];
         if ((which & (1u << i)) == 0 ||
-            (want.empty() && from[i].empty() && (either == nullptr || (*either)[i].empty())))
+            (want.empty() && from[i].empty() && (replaced == nullptr || (*replaced)[i].empty())))
             continue;
-        engine::TakeCommand c;
+        engine::TakeCommand& c = commands[count++];
         c.kind = K::Switch;
         c.slot = static_cast<int>(i);
         c.pad.main = (main & (1u << i)) != 0;
         c.pad.restart = (restart & (1u << i)) != 0;
         const int countBeats = want.countBeats > 0 ? want.countBeats : want.cutBeats;
-        Took what = Took::Knobs;
+        Took& what = changes[i];
+        what = Took::Knobs;
         if (want.empty())
         {
             c.pad.take = S::Clear;
             what = Took::Empty;
         }
-        else if (either == nullptr && want.asset == from[i].asset && want.id == from[i].id)
+        else if (replaced == nullptr && want.asset == from[i].asset && want.id == from[i].id)
         {
             c.pad.controls = want.controls;
             c.pad.countBeats = countBeats;
@@ -2364,14 +2388,10 @@ void Home::switchPads(const Session& from, const Session& to, std::uint32_t main
             if (want.asset != from[i].asset || want.id != from[i].id)
                 what = Took::Take;
         }
-        if (! engine_.send(c))
-        {
-            notify("TOO MANY PRESSES AT ONCE");
-            continue;
-        }
-        took(c.slot, want, what);
     }
-    engine::TakeCommand go = mainFxCommand(K::SwitchGo);
+    const std::size_t lastPad = count;
+    engine::TakeCommand& go = commands[count++];
+    go = mainFxCommand(K::SwitchGo);
     go.goBeats = beats;
     go.drop = drop;
     if (loop != nullptr)
@@ -2379,14 +2399,21 @@ void Home::switchPads(const Session& from, const Session& to, std::uint32_t main
         go.setLoop = true;
         go.loop = *loop;
     }
-    if (! engine_.send(go))
+    if (! engine_.sendAll(std::span(commands).first(count)))
     {
         notify("TOO MANY PRESSES AT ONCE");
         if (drop) // MAIN's effect ends all the same
             mainFxSent_ = false;
+        return false;
+    }
+    for (std::size_t n = firstPad; n < lastPad; ++n)
+    {
+        const auto i = static_cast<std::size_t>(commands[n].slot);
+        took(commands[n].slot, to[i], changes[i]);
     }
     armedAt_ = engine_.sent();
     switchMain_ = (switchMain_ & ~which) | (main & which);
+    return true;
 }
 
 bool Home::uncopied() const

@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <span>
 #include <vector>
 
 namespace
@@ -161,10 +162,21 @@ void editsApplied()
     CHECK(applied());
     engine::TakeCommand beat;
     beat.kind = engine::TakeCommand::Kind::MasterGrid;
+    std::uint32_t room = 0;
     while (rig.engine.send(beat))
-    {
-    }
+        ++room;
     CHECK(! applied());
+    // Edits that belong together go whole or not at all, even with room for some of them
+    const std::array<engine::TakeCommand, 3> three{edit, edit, edit};
+    Rig other;
+    CHECK(other.engine.sendAll(three) && other.engine.sent() == 3);
+    other.period();
+    CHECK(other.engine.takes().applied == 3);
+    for (std::uint32_t i = 0; i + 2 < room; ++i)
+        CHECK(other.engine.send(beat));
+    const auto sent = other.engine.sent();
+    CHECK(! other.engine.sendAll(three) && other.engine.sent() == sent);
+    CHECK(other.engine.sendAll(std::span(three).first(2)) && ! other.engine.send(beat));
 }
 
 void takeOnMain()

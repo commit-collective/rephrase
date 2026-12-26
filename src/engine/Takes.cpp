@@ -716,6 +716,23 @@ void TakeBank::switchGo(int beats) noexcept
     updateTransport();
 }
 
+bool TakeBank::switchCancel() noexcept
+{
+    bool any = false;
+    for (int slot = 0; slot < kTakes; ++slot)
+    {
+        if (! scheduler_.switching(slot))
+            continue;
+        any = true;
+        scheduler_.cancelSwitch(slot);
+        scheduler_.cancelLaunch(slot);
+        if (! stopping_) // a STOP pressed since still stops them
+            scheduler_.cancelStop(slot);
+    }
+    updateTransport();
+    return any;
+}
+
 void TakeBank::applySwitch(int slot) noexcept
 {
     auto s = switch_[index(slot)];

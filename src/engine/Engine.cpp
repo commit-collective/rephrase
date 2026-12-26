@@ -180,6 +180,14 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
             bank_.landLoop(c.goBeats);
         }
         break;
+    case K::SwitchCancel:
+        if (! bank_.switchCancel())
+            break;
+        ++switchCancels_;
+        nextLoop_ = {}; // a STOP or a drop on its way still ends the loop
+        if (! bank_.stopping() && ! bank_.dropping())
+            bank_.keepLoop();
+        break;
     case K::Loop:
         if (c.loopLast)
             looper_.last(c.loop.length);
@@ -380,6 +388,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
                      const double end = static_cast<double>(first) + io.frames;
                      s.retroWhy = r.why;
                      s.applied = applied_;
+                     s.switchCancels = switchCancels_;
                      s.dropping = bank_.dropping();
                      s.loop = looper_.state();
                      s.retroFromAgoMs =

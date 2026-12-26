@@ -228,7 +228,8 @@ them on the step keys, in four pages of 16, and switch between them to build a p
 
 - **An empty step key** stores the pads in that snapshot. A pad waiting to start or stop on the next bar is stored
   as it will be then.
-- **A stored step key** arms that snapshot. The pads switch to it on the next bar.
+- **A stored step key** arms that snapshot. The pads switch to it on the next bar. Press it again before the bar to
+  cancel, or press another stored step key to switch to that one instead.
 - **SHIFT + a stored step key** stores the pads over that snapshot when you let go of the key.
 - **SHIFT + holding a stored step key** for a second deletes that snapshot. The delete can be undone.
 - **SHIFT + BAR 1 to 4** picks the page of snapshots on the step keys: 1 to 16, 17 to 32, 33 to 48 or 49 to 64. While
@@ -241,6 +242,10 @@ playing to start it over. The pads the snapshot does not play stop, and an empty
 PHONES cue, the selected pad and the view stay as they are. While the switch waits for its bar, the pads it
 changes refuse presses, knob turns and recording, and saving waits too, with WAIT FOR THE SNAPSHOT. STOP still
 switches the snapshot in on its bar, with its pads off MAIN.
+
+Cancelling puts the pads, their knobs and MAIN's loop back as they were, with no edit to undo. A pad that was waiting to
+start or stop when you armed the snapshot no longer waits, so press it again. A snapshot brought in by a drop cannot be
+cancelled.
 
 The step keys light white for a stored snapshot and green for the one armed or stored last. That one blinks fast
 while it waits for its bar, and slowly between green and white once the pads no longer match it, after a knob turn, a new take or a pad

@@ -260,6 +260,11 @@ private:
     bool snapshotReady(int index); // whether it can switch in now. It says why not
     // The pads switch to snapshot `index` on the launch quantize, with `drop` as HOLD ends. False when refused
     bool arm(int index, bool drop = false);
+    // While one waits for its bar: its own key cancels it, another's takes its place. False when none does
+    bool rearm(int index);
+    void settleWaiting();     // once the engine answered the cancel
+    void unswitch();          // the pads as they were before the snapshot that waited
+    bool hasTakes(int index); // whether snapshot `index` has all its audio. It says when not
     // The pads of `which` go from one session to another on the launch quantize, all on the same beat, those of `main`
     // on MAIN from there. Those of `restart` that keep their take on MAIN start it again from its top, the others play
     // on. One bit a pad in the masks. `beats`: a quantize of its own, 0 for the launch quantize
@@ -451,6 +456,17 @@ private:
         Arrangement,
     };
     SwitchFor switchFor_ = SwitchFor::Snapshot; // what asked for it
+    struct Waiting
+    {
+        int index = -1;       // the snapshot armed, -1 for none. One a drop brings is never here: it cannot be undone
+        int scene = -1;       // scene_ before it
+        Session before{};     // the pads before it
+        bool step = false;    // it is a step of the history
+        bool cancels = false; // a cancel is on its way to the engine, at armedAt_
+        std::uint32_t counted = 0; // TakesSnapshot::switchCancels before it
+        int then = -1;             // the snapshot to arm after it, -1 for none
+    };
+    Waiting waiting_;
     bool stemStep_ = false;          // the history's last step is a stem switch, and what is added to it amends it
     std::uint32_t stemLaunched_ = 0; // the pads it brings to MAIN, one bit each
     std::string takeName_;

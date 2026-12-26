@@ -18,10 +18,11 @@ struct TakesSnapshot
     // What SHIFT + an empty pad would take now: from and to, in ms before now, or why it would be refused (-1: not)
     int retroWhy = 0;
     float retroFromAgoMs = 0, retroToAgoMs = 0;
-    bool dropping = false;     // what STRIP HOLD let go waits for its launch boundary
-    LoopState loop;            // MAIN's
-    std::uint32_t applied = 0; // the commands the engine has taken so far, to compare with Engine::sent()
-    std::uint32_t lastId = 0;  // the last id a take was given: a restored take of a loaded session takes the next
+    bool dropping = false;           // what STRIP HOLD let go waits for its launch boundary
+    LoopState loop;                  // MAIN's
+    std::uint32_t applied = 0;       // the commands the engine has taken so far, to compare with Engine::sent()
+    std::uint32_t switchCancels = 0; // the switches cancelled before their bar: one more is a cancel that was in time
+    std::uint32_t lastId = 0;        // the last id a take was given: a restored take of a loaded session takes the next
 };
 
 using TakeEvents = base::rt::SpscQueue<TakeEvent, 64>;

@@ -13,6 +13,10 @@ Waveforms show what is in the sound, in the colours you know from the players, a
 - The stems stay on the computer until you ask for them with SHIFT + a pad on the stem page.
 - The computer frees the stems of takes that are gone. This needs the version of djs1000-stems that splits ahead.
 
+### Snapshots
+
+- Press an armed snapshot's step key again to cancel it, or press another to switch to that one instead.
+
 ### Waveforms
 
 - LINE IN, MAIN, the players' tracks and the take on the SLICE and HOT SLICE pages are coloured as in rekordbox: red for lows, green for mids and blue for highs.

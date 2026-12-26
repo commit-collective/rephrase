@@ -2112,7 +2112,10 @@ void Home::stepDown(int index, bool shift, double nowMs)
     else if (! shift && gate_.on()) // it goes with the drop
         gate_.stackSnapshot(index, steps_.snapshots().at(static_cast<std::size_t>(index)));
     else if (! shift)
-        arm(index);
+    {
+        if (! rearm(index))
+            arm(index);
+    }
     else // a tap stores over it, a hold deletes it (frame)
     {
         stepHolds_.press(index, nowMs);
@@ -2146,8 +2149,12 @@ bool Home::snapshotReady(int index)
         notify("SNAPSHOT " + std::to_string(index + 1) + " IS EMPTY");
         return false;
     }
-    if (! canStep("SNAPSHOT"))
-        return false;
+    return canStep("SNAPSHOT") && hasTakes(index);
+}
+
+bool Home::hasTakes(int index)
+{
+    const auto& snap = steps_.snapshots().at(static_cast<std::size_t>(index));
     for (const auto& p : snap->pads)
         if (! p.empty() && audio_.frames(p.asset) == nullptr)
         {
@@ -2166,18 +2173,96 @@ bool Home::arm(int index, bool drop)
     const Snapshot to = *steps_.snapshots().at(static_cast<std::size_t>(index)); // the history may let go of it below
     groovePads_.cancel(); // the snapshot says what each take plays, not a fill let go later
     loopPads_.cancel();
+    waiting_ = {};
+    if (! drop)
+    {
+        waiting_.index = index;
+        waiting_.scene = scene_;
+        waiting_.before = steps_.current();
+    }
     // All it plays starts from the top on the same bar, so its takes always meet the same way
     constexpr std::uint32_t kAll = (1u << engine::kTakes) - 1;
     switchPads(steps_.current(), to.pads, to.main, kAll, kAll, 0, drop, &to.loop);
     switchFor_ = SwitchFor::Snapshot;
     stemStep_ = false;
     scene_ = index;
-    if (steps_.commit(to.pads, engine_.sent()))
+    waiting_.step = steps_.commit(to.pads, engine_.sent());
+    if (waiting_.step)
         APP_LOG_INFO("takes", "SNAPSHOT %d armed, undo step %zu", index + 1, steps_.undoSteps());
     else
         APP_LOG_INFO("takes", "SNAPSHOT %d armed", index + 1);
     notify("SNAPSHOT " + std::to_string(index + 1));
     return true;
+}
+
+bool Home::rearm(int index)
+{
+    if (waiting_.index < 0 || switchFor_ != SwitchFor::Snapshot || ! switching())
+        return false;
+    if (waiting_.cancels) // pressed again before the engine answered
+    {
+        waiting_.then = waiting_.then == index ? -1 : index;
+        return true;
+    }
+    const bool other = index != waiting_.index;
+    if (other && (recordingHolds("SNAPSHOT") || ! hasTakes(index)))
+        return true;
+    engine::TakeCommand c;
+    c.kind = engine::TakeCommand::Kind::SwitchCancel;
+    if (! engine_.send(c))
+    {
+        notify("TOO MANY PRESSES AT ONCE");
+        return true;
+    }
+    armedAt_ = engine_.sent();
+    waiting_.cancels = true;
+    waiting_.counted = snap_.switchCancels;
+    waiting_.then = other ? index : -1;
+    return true;
+}
+
+// The bar may have come before the cancel: the pads are put back only when the engine says they did not switch
+void Home::settleWaiting()
+{
+    if (waiting_.index < 0)
+        return;
+    if (! waiting_.cancels)
+    {
+        if (! switching())
+            waiting_ = {};
+        return;
+    }
+    if (static_cast<std::int32_t>(snap_.applied - armedAt_) < 0)
+        return;
+    const bool undone = snap_.switchCancels != waiting_.counted;
+    const std::string name = "SNAPSHOT " + std::to_string(waiting_.index + 1);
+    const int then = waiting_.then;
+    if (undone)
+        unswitch();
+    waiting_ = {};
+    APP_LOG_INFO("takes", "%s %s", name.c_str(), undone ? "cancelled" : "switched in before its cancel");
+    if (then >= 0)
+        arm(then);
+    else
+        notify(name + (undone ? " CANCELLED" : " IS IN ALREADY"));
+}
+
+void Home::unswitch()
+{
+    const Session armed = steps_.current();
+    for (std::size_t i = 0; i < armed.size(); ++i)
+    {
+        const auto& was = waiting_.before[i];
+        if (was.empty() && armed[i].empty()) // not switched, and a take may have been recorded there since
+            continue;
+        const bool same = was.asset == armed[i].asset && was.id == armed[i].id;
+        took(static_cast<int>(i), was, was.empty() ? Took::Empty : same ? Took::Knobs : Took::Take);
+        applyAt_[i] = armedAt_; // the engine has it already
+    }
+    appliedAt_ = armedAt_;
+    if (waiting_.step)
+        (void)steps_.amend(waiting_.before, engine_.sent(), 0);
+    scene_ = waiting_.scene;
 }
 
 void Home::switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which,
@@ -2642,6 +2727,7 @@ void Home::lamps(surface::LampFrame& f) const
 void Home::frame(double nowMs)
 {
     snap_ = engine_.takes();
+    settleWaiting();
     followLink(nowMs);
     for (engine::TakeEvent e; engine_.popTakeEvent(e);)
         event(e);

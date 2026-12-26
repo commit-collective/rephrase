@@ -610,7 +610,7 @@ def check_gesture(r, c):
 
 def check_snapshot(r, c):
     """Step 1, empty, stores the pads, the take on MAIN. With the take off MAIN, step 1 brings it back on the next
-    bar, from its top. SCENE lists the snapshots: a push arms the one in focus, and BACK leaves. With the pads
+    bar, from its top. Pressed again before the bar it is cancelled, and another key takes its place. SCENE lists the snapshots: a push arms the one in focus, and BACK leaves. With the pads
     changed, SHIFT + a tap on step 1 stores over it, and SHIFT + holding it deletes it."""
     p, s = Panel(r), r.session
     log, want = take_on_main(r, c)
@@ -626,6 +626,24 @@ def check_snapshot(r, c):
     heard = [k.left for k in decode(s.record(2.5))]
     c.measure("snapshot", heard)
     c.expect(len(heard) >= 4 and set(heard) <= set(want), "MAIN should play the take again %s: %s" % (want, heard))
+    p.pad(0)
+    c.expect(log.wait("on air", 3, s.pump), "the pad does not leave MAIN: %s" % log.recent())  # the bar just came
+    p.press(STEP2)
+    c.expect(log.wait("SNAPSHOT 2 stored", 3, s.pump), "step 2 does not store: %s" % log.recent())
+    p.press(STEP1)
+    s.pump(0.15)  # the key seen up between the presses
+    p.press(STEP1)  # before its bar: cancelled
+    c.expect(log.wait("SNAPSHOT 1 cancelled", 3, s.pump), "the key again does not cancel: %s" % log.recent())
+    s.pump(2.5)
+    c.expect(clicks.peak(s.record(1.0)) < 0.01, "a cancelled snapshot plays")
+    p.pad(0)
+    c.expect(log.wait("on air", 3, s.pump), "the pad refuses its press after a cancel: %s" % log.recent())
+    p.press(STEP2)
+    p.press(STEP1)  # before its bar: in its place
+    c.expect(log.wait("SNAPSHOT 2 cancelled", 3, s.pump), "another key does not cancel: %s" % log.recent())
+    c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "another key does not take its place: %s" % log.recent())
+    c.expect(log.wait("on air", 3, s.pump), "the snapshot in its place does not play: %s" % log.recent())
+    s.pump(0.5)
     p.press(STEP1)  # the one that plays: it starts over
     c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "step 1 does not arm the snapshot that plays: %s" % log.recent())
     c.expect(log.wait("on air", 3, s.pump), "the snapshot does not start over: %s" % log.recent())
@@ -646,6 +664,51 @@ def check_snapshot(r, c):
     p.hold(STEP1, False)
     p.hold(SHIFT, False)
     c.expect(log.wait("SNAPSHOT 1 deleted", 2, s.pump), "SHIFT + holding step 1 does not delete: %s" % log.recent())
+
+
+def check_rearm(r, c):
+    """A snapshot that would bring a take back is cancelled: the pad stays empty, and an undo goes to the step before
+    it. One that would empty the pad is cancelled: the take plays on without a gap."""
+    p, s = Panel(r), r.session
+    log, want = take_on_main(r, c)
+
+    def cancelled(key, number):
+        r.at_beat(0.5, s.pump, lead=rig.RECORD_LEAD)
+        p.press(key)
+        s.pump(0.15)  # the key seen up between the presses
+        p.press(key)
+        c.expect(log.wait("SNAPSHOT %d cancelled" % number, 3, s.pump), "no cancel: %s" % log.recent())
+
+    p.press(STEP1)
+    c.expect(log.wait("SNAPSHOT 1 stored, undo step 2", 3, s.pump), "step 1 does not store: %s" % log.recent())
+    p.hold(SHIFT, True)
+    s.send("pad 0 800 800")
+    s.pump(1.4)
+    s.send("pad 0 0 0")
+    p.hold(SHIFT, False)
+    c.expect(log.wait("UNDO step 3 kept", 3, s.pump), "the take is not deleted: %s" % log.recent())
+    p.press(STEP2)
+    c.expect(log.wait("SNAPSHOT 2 stored, undo step 4", 3, s.pump), "step 2 does not store: %s" % log.recent())
+    cancelled(STEP1, 1)
+    s.pump(2.5)
+    c.expect(clicks.peak(s.record(1.0)) < 0.01, "the cancelled snapshot plays")
+    c.expect(not any(rgb_lamp(s.lamps, 0)), "the pad of the cancelled snapshot is lit")
+    p.press(NUDGE_DOWN)
+    c.expect(log.wait("UNDO, 3 steps back", 2, s.pump), "the cancelled snapshot left a step: %s" % log.recent())
+    s.pump(0.5)
+    p.press(NUDGE_UP)
+    c.expect(log.wait("REDO, 4 steps back", 2, s.pump), "NUDGE + does not redo the store: %s" % log.recent())
+    s.pump(0.5)
+    p.press(STEP1)
+    c.expect(log.wait("on air", 4, s.pump), "snapshot 1 does not bring the take back: %s" % log.recent())
+    s.pump(1.0)
+    cancelled(STEP2, 2)
+    found = decode(s.record(3.0))
+    heard = [k.left for k in found]
+    c.measure("rearm", heard)
+    c.expect(len(heard) >= 5 and set(heard) <= set(want) and in_bar_order(heard),
+             "the take should play on after the cancel %s: %s" % (want, heard))
+    c.expect(*whole(found, "MAIN after the cancel"))
 
 
 def check_copy(r, c):
@@ -1878,7 +1941,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("vary", check_vary), ("waves", check_waves), ("stems", check_stems), ("stems_ahead", check_stems_ahead), ("stem_swap", check_stem_swap), ("effects", check_effects),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("rearm", check_rearm), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("vary", check_vary), ("waves", check_waves), ("stems", check_stems), ("stems_ahead", check_stems_ahead), ("stem_swap", check_stem_swap), ("effects", check_effects),
           ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("drop", check_drop), ("catch", check_catch), ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

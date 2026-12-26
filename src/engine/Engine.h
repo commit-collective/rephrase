@@ -41,24 +41,25 @@ struct TakeCommand
 {
     enum class Kind : std::uint8_t
     {
-        Arm,        // slot, buffer, capacity, spare: an empty pad, or a new take of a playing one
-        Retro,      // slot, buffer, capacity, spare: the beats that just played
-        Cancel,     // slot
-        Main,       // slot: starts from its top or stops, on the master's next bar
-        Phones,     // slot: in or out of the headphones
-        Clear,      // slot
-        Grid,       // the input deck: where takes are cut
-        MasterGrid, // the master: where takes play
-        Settings,   // length, grid, offset
-        Play,       // the transport: pauses, goes on, or starts again what STOP stopped
-        Stop,       // the transport: the takes on MAIN stop on the next bar, at once the second time
-        Controls,   // slot, controls: performing mode's knobs
-        Source,     // source: what the takes armed from now on are cut from
-        Restore,    // slot, restored: a whole take put back
-        Rebind,     // slot, take, buffer, stems: a whole take's audio, moved or just split
-        Switch,     // slot, pad: its part of a snapshot, staged
-        SwitchGo,   // the parts staged: on the next bar, all on the same one
-        MainFx,     // fx, fxOn: the effect on MAIN. Off waits for a drop that is on its way
+        Arm,          // slot, buffer, capacity, spare: an empty pad, or a new take of a playing one
+        Retro,        // slot, buffer, capacity, spare: the beats that just played
+        Cancel,       // slot
+        Main,         // slot: starts from its top or stops, on the master's next bar
+        Phones,       // slot: in or out of the headphones
+        Clear,        // slot
+        Grid,         // the input deck: where takes are cut
+        MasterGrid,   // the master: where takes play
+        Settings,     // length, grid, offset
+        Play,         // the transport: pauses, goes on, or starts again what STOP stopped
+        Stop,         // the transport: the takes on MAIN stop on the next bar, at once the second time
+        Controls,     // slot, controls: performing mode's knobs
+        Source,       // source: what the takes armed from now on are cut from
+        Restore,      // slot, restored: a whole take put back
+        Rebind,       // slot, take, buffer, stems: a whole take's audio, moved or just split
+        Switch,       // slot, pad: its part of a snapshot, staged
+        SwitchGo,     // the parts staged: on the next bar, all on the same one
+        SwitchCancel, // what SwitchGo asked for, as long as its bar has not come
+        MainFx,       // fx, fxOn: the effect on MAIN. Off waits for a drop that is on its way
         Drop, // pads, fx, fxOn: these go on or off MAIN and its effect is as given, all on the next launch boundary
         Loop, // loop, loopLast: MAIN's loop
     };
@@ -233,9 +234,10 @@ private:
     bool mainStopped_ = true;
     static constexpr std::uint32_t kCommands = 64;
     base::rt::SpscQueue<TakeCommand, kCommands> commands_;
-    std::uint32_t sent_ = 0;     // [UI]
-    std::uint32_t editSent_ = 0; // [UI] sent_ after the last one that is not a deck's beat
-    std::uint32_t applied_ = 0;  // [audio]
+    std::uint32_t sent_ = 0;          // [UI]
+    std::uint32_t switchCancels_ = 0; // [audio] SwitchCancel's that came in time
+    std::uint32_t editSent_ = 0;      // [UI] sent_ after the last one that is not a deck's beat
+    std::uint32_t applied_ = 0;       // [audio]
     TakeEvents events_;
     base::rt::TripleBuffer<TakesSnapshot> snapshot_;
     bool clockSet_ = false;

@@ -1855,6 +1855,54 @@ void cuesFromTheTop()
     CHECK(b.bank.info(0).state == engine::TakeState::Empty && loudest(b.phonesL, at(37), at(41)) == 0.0f);
 }
 
+// A switch cancelled before its bar: the pads play on as they were, and nothing of it comes later. After its bar there
+// is nothing to cancel.
+void switchCancelled()
+{
+    Bench b;
+    using S = engine::TakeBank::Switch;
+    const auto at = [](double beat) { return 10000 + beat * 22050; };
+    b.runUntil(at(3));
+    CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+    b.runUntil(at(9));
+    const std::uint32_t length = b.bank.length(0);
+    std::vector<float> asset(b.take.begin(), b.take.begin() + 2 * static_cast<std::ptrdiff_t>(length));
+    b.bank.toggleMain(0); // on MAIN from 12
+    b.runUntil(at(13.5));
+    const auto was = b.bank.info(0);
+    S off;
+    off.controls.level10 = -60;
+    S put;
+    put.take = S::Take::Put;
+    put.restored = {99, asset.data(), length, 4, Bench::kFpb, {}, 0, false};
+    put.main = true;
+    b.bank.switchTo(0, off);
+    b.bank.switchTo(1, put);
+    b.bank.switchGo();
+    CHECK(b.bank.info(0).stopWait);
+    CHECK(b.bank.switchCancel());
+    CHECK(! b.bank.switching(0) && ! b.bank.switching(1) && ! b.bank.info(0).stopWait);
+    b.runUntil(at(17));
+    CHECK(b.bank.info(0).onMain && b.bank.info(0).id == was.id && b.bank.info(0).launches == was.launches);
+    CHECK(b.bank.info(1).state == engine::TakeState::Empty);
+    // Starting it over is cancelled too, and a STOP pressed meanwhile still stops it
+    S again;
+    again.main = again.restart = true;
+    b.bank.switchTo(0, again);
+    b.bank.switchGo();
+    CHECK(b.bank.switchCancel() && ! b.bank.info(0).startWait);
+    b.bank.switchTo(0, again);
+    b.bank.switchGo();
+    b.bank.stop();
+    CHECK(b.bank.switchCancel());
+    b.runUntil(at(20.5));
+    CHECK(! b.bank.info(0).onMain && b.bank.info(0).launches == was.launches);
+    b.bank.switchTo(1, put);
+    b.bank.switchGo();
+    b.runUntil(at(24.5));
+    CHECK(! b.bank.switchCancel() && b.bank.info(1).id == 99 && b.bank.info(1).onMain);
+}
+
 // STOP while a snapshot waits: it still switches in on its bar, with nothing launched on MAIN
 void switchStopped()
 {
@@ -2259,6 +2307,7 @@ int main()
     switches(256, 0);
     switches(64, 192);
     switchStopped();
+    switchCancelled();
     switchRestarts();
     cuesFromTheTop();
     restoreForgetsStop();

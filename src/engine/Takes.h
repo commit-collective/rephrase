@@ -261,6 +261,9 @@ public:
     };
     void switchTo(int slot, const Switch& s) noexcept;
     void switchGo(int beats = 0) noexcept; // on the next `beats`, 0 for LAUNCH QUANTIZE
+    // Before their bar, what waits stays as it was before switchGo, but for the launches and stops that waited then.
+    // False when nothing waits
+    bool switchCancel() noexcept;
     bool switching(int slot) const noexcept { return scheduler_.switching(slot); }
     // The take `id` reads its audio from `buffer` and its stems from `stems` from now on: the same frames, moved or
     // just split. Refused for any other take.

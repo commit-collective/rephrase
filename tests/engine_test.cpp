@@ -653,11 +653,19 @@ void loopOnMain()
     CHECK(rig.engine.send(go));
     rig.runUntil(31.5 * kFpb);
     CHECK(loops(23, 1) && loops(24, 0) && loops(25, 1) && loops(26, 2) && loops(27, 3) && loops(28, 2) && loops(29, 3));
+    // Cancelled before its bar, it leaves the loop too. With no pad in it there would be nothing to cancel
+    engine::TakeCommand pad;
+    pad.kind = K::Switch;
+    pad.pad.main = true;
+    CHECK(rig.engine.send(pad));
+    go.loop = {};
+    CHECK(rig.engine.send(go));
+    send(rig, K::SwitchCancel, 0);
     // One that says nothing of the loop leaves it
     go.setLoop = false;
     CHECK(rig.engine.send(go));
     rig.runUntil(34.5 * kFpb);
-    CHECK(loops(32, 2) && loops(33, 3));
+    CHECK(loops(32, 2) && loops(33, 3) && rig.engine.takes().switchCancels == 1);
     send(rig, K::Drop, 0);
     rig.runUntil(38.5 * kFpb);
     CHECK(loops(35, 3) && loops(36, 0) && loops(37, 1) && ! rig.engine.takes().loop.spec.on());

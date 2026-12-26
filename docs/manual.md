@@ -129,6 +129,11 @@ from it. Recording a take over itself still works, since the old take plays on u
 Check the pad first. SHIFT + holding an occupied pad means delete, even on the PHONES page. A short SHIFT + tap only
 selects the take.
 
+**To copy a take**, hold SHIFT and its pad, then press an empty pad within that second. The copy has the same sound, knobs,
+effects and name, and is selected so you can change it right away. It waits off MAIN until you launch it. The first take
+is not deleted, and you can press more empty pads while you still hold it. A copy takes almost no memory. If you wait
+too long the take is deleted and nothing is copied. NUDGE − brings it back.
+
 ## Headphones
 
 A new take loops in PHONES before you launch it on MAIN. A dim pad can still be audible in your headphones.
@@ -216,14 +221,17 @@ STOP turns HOLD off and drops nothing. An effect you had set to go off stays on.
 
 ### Snapshots
 
-A snapshot holds the 16 pads as they are: each pad's take, its knobs, and which pads play on MAIN. Keep up to 16 of
-them on the step keys and switch between them to build a progression, like scenes.
+A snapshot holds the 16 pads as they are: each pad's take, its knobs, and which pads play on MAIN. Keep up to 64 of
+them on the step keys, in four pages of 16, and switch between them to build a progression, like scenes.
 
 - **An empty step key** stores the pads in that snapshot. A pad waiting to start or stop on the next bar is stored
   as it will be then.
 - **A stored step key** arms that snapshot. The pads switch to it on the next bar.
 - **SHIFT + a stored step key** stores the pads over that snapshot when you let go of the key.
 - **SHIFT + holding a stored step key** for a second deletes that snapshot. The delete can be undone.
+- **SHIFT + BAR 1 to 4** picks the page of snapshots on the step keys: 1 to 16, 17 to 32, 33 to 48 or 49 to 64. While
+  you hold SHIFT, the lit BAR key shows the page. The screen names the snapshots too when it is not the first page. What
+  plays does not change.
 
 When a snapshot switches in, each pad takes the snapshot's take and knobs. Every take the snapshot plays starts from its
 top on that bar, even one that was playing already, so its takes always line up the same way. Arm the snapshot that is
@@ -236,8 +244,8 @@ The step keys light white for a stored snapshot and green for the one armed or s
 while it waits for its bar, and slowly between green and white once the pads no longer match it, after a knob turn, a new take or a pad
 started or stopped. A snapshot whose take was lost is refused whole.
 
-Press **SCENE** to open the SCENE page, a table of the 16 snapshots with how many takes each holds and how many play
-on MAIN. Turn SELECT to choose one. The push works like the step key: it stores into an empty snapshot and arms a
+Press **SCENE** to open the SCENE page, a table of the 64 snapshots with how many takes each holds and how many play
+on MAIN. Turn SELECT to choose one, and the step keys follow to its page. The push works like the step key: it stores into an empty snapshot and arms a
 stored one. SHIFT + push stores over it, and SHIFT + holding the push deletes it. BACK or SCENE closes the page. The
 pads and the knobs still work with it open.
 
@@ -558,7 +566,7 @@ knobs and NUDGE still work with the page open. BACK or PROJECT closes it. Up to 
 
 ## Screen
 
-Press **BAR 1**, **2**, **3** or **4**, or tap **A**, **B**, **C** or **D** in Rephrase's own tile, top right. Each mode
+Without SHIFT, press **BAR 1**, **2**, **3** or **4**, or tap **A**, **B**, **C** or **D** in Rephrase's own tile, top right. Each mode
 remembers its own view. Sampling starts on A and performing on C.
 
 **BACK** returns to the page you were on before: the previous view, or the view under PROJECT, SCENE, the settings,

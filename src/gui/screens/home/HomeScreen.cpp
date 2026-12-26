@@ -298,7 +298,10 @@ void takeLine(DrawList& dl, const TakesView& t, const tk::Palette& p)
     char text[64];
     if (t.focus < 0)
     {
-        dl.text(kRight, kCaptionY, Align::Right, TextStyleId::Caption, t.phonesPage ? p.cue : p.muted, t.hint);
+        std::string line(t.hint);
+        if (t.firstStep > 1) // not the first page of them
+            line = "STEPS " + std::to_string(t.firstStep) + " TO " + std::to_string(t.lastStep) + " \xC2\xB7 " + line;
+        dl.text(kRight, kCaptionY, Align::Right, TextStyleId::Caption, t.phonesPage ? p.cue : p.muted, line);
         return;
     }
     const auto& f = t.cells[static_cast<std::size_t>(t.focus)];

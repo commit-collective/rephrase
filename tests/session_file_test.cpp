@@ -1,6 +1,7 @@
 // Host tests of a saved session's files (scripts/host-tests.sh): session.txt and a take's WAV give back what was
 // saved, a title with a comment mark or spaces at its ends keeps them, and a pad out of range or a file that is not
 // Rephrase's own is left out.
+#include "app/History.h"
 #include "app/SessionFile.h"
 
 #include <cstdio>
@@ -111,11 +112,11 @@ void snapshots()
     CHECK(back.snapshots == snaps);
 
     // A snapshot without its main line is not one, nor one out of range
-    const auto some =
-        app::parseSession(app::sessionText({pad(0)}) + "snapshot.2.pad.1.file=take01.wav\nsnapshot.17.main=1\n");
+    const auto some = app::parseSession(app::sessionText({pad(0)}) + "snapshot.2.pad.1.file=take01.wav\nsnapshot." +
+                                        std::to_string(app::kSnapshots + 1) + ".main=1\n");
     CHECK(some.snapshots.empty() && some.pads.size() == 1);
 
-    // 16 pads and 16 full snapshots, every title as long as a deck's and all escaped, fit what a load reads
+    // 16 pads and every snapshot full, every title as long as a deck's and all escaped, fit what a load reads
     auto full = pad(0);
     full.source.title = std::string(300, '#');
     full.name = std::string(app::kLongestTakeName, 'n');
@@ -126,7 +127,7 @@ void snapshots()
         pads.push_back(full);
     }
     std::vector<app::SavedSnapshot> all;
-    for (int s = 0; s < 16; ++s)
+    for (int s = 0; s < app::kSnapshots; ++s)
         all.push_back({s, 0xffff, pads});
     const auto text = app::sessionText(pads, all);
     CHECK(text.size() < app::kSessionTextBytes / 2);

@@ -19,13 +19,17 @@ public:
     DeleteHolds() { cancel(); }
     void press(int slot, double nowMs) noexcept
     {
-        if (valid(slot))
-            since_[static_cast<std::size_t>(slot)] = nowMs;
+        if (! valid(slot))
+            return;
+        since_[static_cast<std::size_t>(slot)] = nowMs;
+        down_ = slot;
     }
     // True when the slot was held for less than kHoldMs: a tap. A longer hold is left for due(), even when its release
     // comes before the frame that would have seen it.
     bool release(int slot, double nowMs) noexcept
     {
+        if (slot == down_)
+            down_ = -1;
         if (! valid(slot) || since_[static_cast<std::size_t>(slot)] < 0)
             return false;
         if (nowMs - since_[static_cast<std::size_t>(slot)] >= kHoldMs)
@@ -33,7 +37,19 @@ public:
         since_[static_cast<std::size_t>(slot)] = -1;
         return true;
     }
-    void cancel() noexcept { since_.fill(-1); }
+    void cancel() noexcept
+    {
+        since_.fill(-1);
+        down_ = -1;
+    }
+    // The slot pressed last while it is still down, its hold ended or not, or -1. What a copy is made from.
+    int down() const noexcept { return down_; }
+    // The slot's hold is for something else: its release is no tap, and it is never due
+    void spend(int slot) noexcept
+    {
+        if (valid(slot))
+            since_[static_cast<std::size_t>(slot)] = -1;
+    }
     bool held(int slot) const noexcept { return valid(slot) && since_[static_cast<std::size_t>(slot)] >= 0; }
     // A slot held for kHoldMs, its hold then ended, or -1 when none is
     int due(double nowMs) noexcept
@@ -50,5 +66,6 @@ public:
 private:
     static bool valid(int slot) noexcept { return slot >= 0 && slot < N; }
     std::array<double, N> since_{}; // when each hold began, -1 for none
+    int down_ = -1;
 };
 } // namespace app

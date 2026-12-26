@@ -87,6 +87,8 @@ void panel()
     CHECK(app::homeCommand(ev(Control::Rec, K::Press), s).kind == H::RecRetro);
     CHECK(app::homeCommand(ev(Control::Back, K::Press), s).kind == H::Quit);
     CHECK(app::homeCommand(ev(Control::FxSelect, K::Press), s).kind == H::FxPick);
+    const auto page = app::homeCommand(ev(Control::Bar4, K::Press), s);
+    CHECK(page.kind == H::SnapshotPage && page.value == 3);
     const auto hold = app::homeCommand(ev(hal::step(16), K::Press), s); // SHIFT: stores over it or deletes it
     CHECK(hold.kind == H::StepHold && hold.value == 15);
     const auto nudge = app::homeCommand(ev(Control::ExtNudgeDown, K::Press), s); // SHIFT: the own clock's

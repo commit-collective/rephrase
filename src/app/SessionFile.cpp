@@ -543,9 +543,13 @@ SavedSession parseSession(std::string_view text)
     SavedSession out;
     PadsRead pads;
     ArrangementRead arrangement;
-    std::array<PadsRead, kSnapshots> snaps{};
-    std::array<bool, kSnapshots> stored{}, named{};
-    std::array<std::uint32_t, kSnapshots> main{};
+    struct SnapshotRead
+    {
+        PadsRead pads{};
+        bool stored = false, named = false;
+        std::uint32_t main = 0;
+    };
+    std::vector<SnapshotRead> snaps(kSnapshots);
     std::size_t at = 0;
     while (at < text.size())
     {
@@ -568,13 +572,13 @@ SavedSession parseSession(std::string_view text)
             int n = 0;
             if (dot == std::string_view::npos || ! parse(key.substr(0, dot), n) || n < 1 || n > kSnapshots)
                 continue;
-            const auto i = static_cast<std::size_t>(n - 1);
+            auto& snap = snaps[static_cast<std::size_t>(n - 1)];
             key.remove_prefix(dot + 1);
-            named[i] = true;
+            snap.named = true;
             if (key == "main")
-                stored[i] = parse(line.value, main[i]);
+                snap.stored = parse(line.value, snap.main);
             else
-                snaps[i].line(key, line.value);
+                snap.pads.line(key, line.value);
         }
         else
             pads.line(key, line.value);
@@ -583,9 +587,9 @@ SavedSession parseSession(std::string_view text)
         return {};
     out.pads = pads.usablePads(out.whole);
     for (std::size_t i = 0; i < snaps.size(); ++i)
-        if (stored[i])
-            out.snapshots.push_back({static_cast<int>(i), main[i], snaps[i].usablePads(out.whole)});
-        else if (named[i])
+        if (snaps[i].stored)
+            out.snapshots.push_back({static_cast<int>(i), snaps[i].main, snaps[i].pads.usablePads(out.whole)});
+        else if (snaps[i].named)
             out.whole = false;
     out.arrangement = arrangement.read(out.whole);
     return out;

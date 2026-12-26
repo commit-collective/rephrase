@@ -39,14 +39,18 @@ std::string heldText(int slot)
 }
 
 // No memory for a new take once the history is let go: the snapshots that hold takes the pads do not are named
-std::string memoryNote(std::uint32_t holding)
+std::string memoryNote(std::uint64_t holding)
 {
     if (holding == 0)
         return "NO MEMORY LEFT FOR A TAKE";
+    constexpr int kNamed = 6; // as many as the notice has room for
     std::string note = "NO MEMORY: TAKES IN SNAPSHOT";
-    for (int i = 0; i < 32; ++i)
-        if ((holding & (1u << i)) != 0)
+    int count = 0;
+    for (int i = 0; i < kSnapshots; ++i)
+        if ((holding >> i & 1) != 0 && ++count <= kNamed)
             note += " " + std::to_string(i + 1);
+    if (count > kNamed)
+        note += " AND " + std::to_string(count - kNamed) + " MORE";
     return note;
 }
 
@@ -237,6 +241,9 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::Layout:
         pickLayout(c.value);
         break;
+    case H::SnapshotPage:
+        pickSnapshotPage(c.value);
+        break;
     case H::Sampling:
     {
         const ModeState s = samplingPress({view_.sampling, view_.inputMonitor}, shift_);
@@ -312,10 +319,11 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         break;
     case H::Step:
     case H::StepHold:
-        stepDown(c.value, c.kind == H::StepHold, nowMs);
+        stepDown(snapshotPage_ * kSnapshotsPerPage + c.value, c.kind == H::StepHold, nowMs);
         break;
     case H::StepUp:
-        stepUp(c.value, nowMs);
+        for (int page = 0; page < kSnapshotPages; ++page) // the page may have changed since the press
+            stepUp(page * kSnapshotsPerPage + c.value, nowMs);
         break;
     case H::TempoFader:
         if (! ownClock_.fader(c.value, nowMs))
@@ -673,6 +681,12 @@ void Home::pad(int slot, double nowMs)
 {
     if (slot < 0 || slot >= engine::kTakes)
         return;
+    if (const int from = holds_.down();
+        shift_ && from >= 0 && snap_.takes[static_cast<std::size_t>(slot)].state == engine::TakeState::Empty)
+    {
+        copyPad(from, slot);
+        return;
+    }
     view_.takes.selected = slot;
     if (slot == recSlot_)
         recSlot_ = -1; // the pad acts on its take now: REC arms the next empty pad
@@ -695,8 +709,8 @@ void Home::pad(int slot, double nowMs)
     case PadAct::HoldToDelete: // deleted once held for a second (frame)
     {
         holds_.press(slot, nowMs);
-        char text[40];
-        std::snprintf(text, sizeof text, "TAKE %d SELECTED, HOLD TO DELETE", page_.padOf(slot) + 1);
+        char text[48];
+        std::snprintf(text, sizeof text, "TAKE %d: HOLD DELETES, AN EMPTY PAD COPIES", page_.padOf(slot) + 1);
         notify(text);
         return;
     }
@@ -1707,6 +1721,8 @@ void Home::readTakes(double nowMs)
     readSplits();
     fillStems();
     wear(nowMs);
+    t.firstStep = snapshotPage_ * kSnapshotsPerPage + 1;
+    t.lastStep = t.firstStep + kSnapshotsPerPage - 1;
     fillGate();
 }
 
@@ -2009,7 +2025,8 @@ void Home::store(int index)
 
 void Home::stepDown(int index, bool shift, double nowMs)
 {
-    if (steps_.snapshots().at(static_cast<std::size_t>(index)) == nullptr)
+    const bool empty = steps_.snapshots().at(static_cast<std::size_t>(index)) == nullptr;
+    if (empty)
         store(index);
     else if (! shift && gate_.on()) // it goes with the drop
         gate_.stackSnapshot(index, steps_.snapshots().at(static_cast<std::size_t>(index)));
@@ -2240,8 +2257,15 @@ bool Home::takeLoaded(const LoadedSession& loaded)
         for (auto& t :
              arrangement->takes) // a pad's own id for its take, so that it plays on when the arrangement starts
         {
-            const auto it =
-                std::find_if(given.begin(), given.end(), [&](const Given& g) { return g.asset == t.asset; });
+            const auto take = static_cast<int>(&t - arrangement->takes.data());
+            const auto on = [&](const Given& g) // a copied take's audio is on several pads
+            {
+                return g.asset == t.asset &&
+                       std::any_of(arrangement->events.begin(), arrangement->events.end(),
+                                   [&](const Arrangement::Event& e)
+                                   { return e.take == take && e.pad == static_cast<int>(g.pad); });
+            };
+            const auto it = std::find_if(given.begin(), given.end(), on);
             t.id = it != given.end() ? it->id : (++id == 0 ? ++id : id);
         }
         arrangement->tidy();
@@ -2450,18 +2474,23 @@ void Home::lamps(surface::LampFrame& f) const
     // The step keys: a snapshot stored, the one armed or stored last, one waiting for its bar, and the last one
     // flashing slowly once the pads are no longer as it has them
     const bool waiting = switching();
-    for (int i = 0; i < kSnapshots; ++i)
+    const auto stepOf = [this](int i) { return hal::step(i - snapshotPage_ * kSnapshotsPerPage + 1); };
+    const auto onPage = [this](int i) { return i >= 0 && i / kSnapshotsPerPage == snapshotPage_; };
+    for (int key = 0; key < kSnapshotsPerPage; ++key)
+    {
+        const int i = snapshotPage_ * kSnapshotsPerPage + key;
         if (const auto& s = steps_.snapshots()[static_cast<std::size_t>(i)]; s != nullptr)
-            f[hal::step(i + 1)] = {i != scene_                                      ? M::Dim
-                                   : waiting                                        ? M::BlinkFast
-                                   : ! (*s == Snapshot{steps_.current(), onMain()}) ? M::BlinkSlow
-                                                                                    : M::On,
-                                   i == scene_ ? lc::green : lc::white};
+            f[stepOf(i)] = {i != scene_                                      ? M::Dim
+                            : waiting                                        ? M::BlinkFast
+                            : ! (*s == Snapshot{steps_.current(), onMain()}) ? M::BlinkSlow
+                                                                             : M::On,
+                            i == scene_ ? lc::green : lc::white};
+    }
     // A snapshot no longer as the pads are blinks between green and the white of the others
-    if (scene_ >= 0 && f[hal::step(scene_ + 1)].mode == M::BlinkSlow)
-        f[hal::step(scene_ + 1)].offRgb = lc::white;
-    if (const int stacked = gate_.stack().snapshot; stacked >= 0)
-        f[hal::step(stacked + 1)] = {M::BlinkFast, lc::green};
+    if (onPage(scene_) && f[stepOf(scene_)].mode == M::BlinkSlow)
+        f[stepOf(scene_)].offRgb = lc::white;
+    if (const int stacked = gate_.stack().snapshot; onPage(stacked))
+        f[stepOf(stacked)] = {M::BlinkFast, lc::green};
     using T = gui::home::TransportView::State;
     const auto t = view_.transport.state;
     f[hal::Control::Play] = {t == T::Playing    ? M::On
@@ -2469,7 +2498,8 @@ void Home::lamps(surface::LampFrame& f) const
                              : t == T::Paused   ? M::BlinkSlow
                                                 : M::Off,
                              lc::white};
-    const int layout = takePage() ? -1 : static_cast<int>(view_.layout); // SLICE and FX have their own
+    // The layout, but SLICE and FX have their own. With SHIFT, the step keys' page.
+    const int layout = shift_ ? snapshotPage_ : takePage() ? -1 : static_cast<int>(view_.layout);
     f[hal::Control::Bar1] = {layout == 0 ? M::On : M::Off, lc::white};
     f[hal::Control::Bar2] = {layout == 1 ? M::On : M::Off, lc::white};
     f[hal::Control::Bar3] = {layout == 2 ? M::On : M::Off, lc::white};

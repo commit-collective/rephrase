@@ -43,6 +43,7 @@ KNOB_WARP, KNOB_MARKER, KNOB_DISTURB = 1, 2, 3  # on the SLICE and HOT SLICE pag
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
 MAIN_FX_TILE = (300, 377)  # there too
 BAR4, PATTERN = (5, 3), (2, 7)
+BAR2, STEP2 = (5, 1), (3, 1)
 STRIP_HOLD = (2, 4)
 ARRANGER_LOOP, ARRANGER_CLEAR = (311, 135), (417, 135)  # its buttons on layout D
 DIALOG_CANCEL, DIALOG_SAVE_OVER = (268, 287), (532, 287)  # the two choices of SAVE OVER's question
@@ -637,6 +638,46 @@ def check_snapshot(r, c):
     p.hold(STEP1, False)
     p.hold(SHIFT, False)
     c.expect(log.wait("SNAPSHOT 1 deleted", 2, s.pump), "SHIFT + holding step 1 does not delete: %s" % log.recent())
+
+
+def check_copy(r, c):
+    """SHIFT held, pad 1 and an empty pad 2: its take is on both, and pad 1 keeps its own. The copy launches like any
+    take. Held too long, the take is deleted and nothing is copied. On page 2 of the snapshots, step 2 is number 18."""
+    p, s = Panel(r), r.session
+    log, want = take_on_main(r, c)
+
+    def copy(source, then, held=0.1):
+        p.hold(SHIFT, True)
+        source(True)
+        s.pump(held)
+        then()
+        s.pump(1.3)  # past the hold that deletes
+        source(False)
+        p.hold(SHIFT, False)
+
+    def pad1(down):
+        s.send("pad 0 800 800" if down else "pad 0 0 0")
+
+    copy(pad1, lambda: p.pad(1))
+    c.expect(log.wait("TAKE 1 copied to 2", 2, s.pump), "the pad is not copied: %s" % log.recent())
+    c.expect(log.wait("UNDO step 2 kept", 3, s.pump), "the copy is not a step: %s" % log.recent())
+    c.expect(any(rgb_lamp(s.lamps, 0)) and any(rgb_lamp(s.lamps, 1)), "a pad of the two is dark")
+    p.pad(0)  # off MAIN
+    launch(r, c, log, 1)
+    s.pump(2.2)
+    heard = [k.left for k in decode(s.record(2.5))]
+    c.measure("copy", heard)
+    c.expect(len(heard) >= 4 and set(heard) <= set(want), "MAIN should play the copy %s: %s" % (want, heard))
+    p.shift(BAR2)
+    p.press(STEP2)
+    c.expect(log.wait("SNAPSHOT 18 stored", 3, s.pump), "step 2 of page 2 does not store: %s" % log.recent())
+    p.press(STEP2)
+    c.expect(log.wait("SNAPSHOT 18 armed", 3, s.pump), "step 2 of page 2 does not arm it: %s" % log.recent())
+    s.pump(2.5)
+    copy(pad1, lambda: p.pad(2), held=1.4)
+    s.pump(0.5)
+    c.expect(not any(rgb_lamp(s.lamps, 0)) and not any(rgb_lamp(s.lamps, 2)),
+             "held too long, pad 1 should be empty and pad 3 too")
 
 
 def check_session(r, c):
@@ -1606,7 +1647,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("stems", check_stems), ("stem_swap", check_stem_swap), ("effects", check_effects),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("copy", check_copy), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("stems", check_stems), ("stem_swap", check_stem_swap), ("effects", check_effects),
           ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("drop", check_drop), ("catch", check_catch), ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

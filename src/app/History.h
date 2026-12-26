@@ -29,8 +29,10 @@ namespace app
 inline constexpr std::size_t kHistorySteps = 100;
 
 // A snapshot: the pads as they were when it was stored, their takes and knobs, and which of them played on MAIN.
-// Stored in the step keys' 16 slots.
-inline constexpr int kSnapshots = 16;
+// The step keys hold one page of them at a time.
+inline constexpr int kSnapshotsPerPage = 16;
+inline constexpr int kSnapshotPages = 4;
+inline constexpr int kSnapshots = kSnapshotsPerPage * kSnapshotPages;
 struct Snapshot
 {
     Session pads{};
@@ -120,7 +122,7 @@ public:
         current_ = {pads, snapshots, std::move(arrangement), 0};
         forget(sent);
     }
-    // A snapshot stored in its slot, `index` 0 to 15, a step of its own when it differs from the one there
+    // A snapshot stored in its slot, `index` from 0, a step of its own when it differs from the one there
     bool store(int index, const Snapshot& s, std::uint32_t sent)
     {
         auto& slot = current_.snapshots.at(static_cast<std::size_t>(index));
@@ -165,14 +167,15 @@ public:
         return true;
     }
     // The snapshots, one bit each, that hold a take the pads do not: their audio stays once the steps are gone
-    std::uint32_t holding() const noexcept
+    std::uint64_t holding() const noexcept
     {
-        std::uint32_t mask = 0;
+        static_assert(kSnapshots <= 64);
+        std::uint64_t mask = 0;
         for (std::size_t i = 0; i < current_.snapshots.size(); ++i)
             if (const auto& s = current_.snapshots[i]; s != nullptr)
                 for (const auto& p : s->pads)
                     if (! p.empty() && ! onPads(p.asset))
-                        mask |= 1u << i;
+                        mask |= std::uint64_t{1} << i;
         return mask;
     }
 

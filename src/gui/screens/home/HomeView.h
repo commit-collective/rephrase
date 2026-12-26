@@ -223,6 +223,7 @@ struct TakesView
     int focus = -1;                   // the armed or recording take, or a new take of a playing pad, else -1
     bool phonesPage = false;          // the pads put takes in and out of the headphones
     std::string_view hint;            // what a pad does now
+    int firstStep = 1, lastStep = 16; // the snapshots on the step keys
     int browseTake = -1;              // the browse knob's cursor on a take, else -1
     int selected = -1;                // the last pad pressed, its name shown in the strip
     float deckTempo = 0;              // the followed deck's

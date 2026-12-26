@@ -15,7 +15,10 @@ void ScenePage::open()
     if (open_)
         return;
     open_ = true;
-    view_.focus = std::max(home_.scene(), 0);
+    page_ = home_.snapshotPage();
+    view_.focus = page_ * kSnapshotsPerPage;
+    if (home_.scene() / kSnapshotsPerPage == page_)
+        view_.focus = std::max(home_.scene(), view_.focus);
     frame();
     APP_LOG_INFO("app", "SCENE open");
 }
@@ -38,7 +41,11 @@ bool ScenePage::control(const hal::ControlEvent& e, bool shift, double nowMs)
     if (! open_)
         return false;
     if (e.control == C::Selector && e.kind == K::Turn)
+    {
         view_.focus = std::clamp(view_.focus + e.value, 0, kSnapshots - 1);
+        page_ = view_.focus / kSnapshotsPerPage; // the step keys follow
+        home_.setSnapshotPage(page_);
+    }
     else if (e.control == C::SelectorPush && e.kind == K::Press)
     {
         pushed_ = view_.focus;
@@ -58,6 +65,11 @@ bool ScenePage::control(const hal::ControlEvent& e, bool shift, double nowMs)
 
 void ScenePage::frame()
 {
+    if (page_ != home_.snapshotPage()) // SHIFT + BAR
+    {
+        page_ = home_.snapshotPage();
+        view_.focus = page_ * kSnapshotsPerPage;
+    }
     const auto& snapshots = home_.snapshots();
     using gui::Align;
     view_.title = "SCENE";

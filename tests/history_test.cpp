@@ -117,6 +117,10 @@ void snapshots()
     CHECK(h.holding() == 0); // its take is on the pads
     app::Session empty{};
     CHECK(h.commit(empty, 3) && h.holding() == 1u << 3);
+    // The same takes in the last slot too, a step of its own
+    CHECK(h.store(app::kSnapshots - 1, app::Snapshot(*h.snapshots()[3]), 3));
+    CHECK(h.holding() == (std::uint64_t{1} << 3 | std::uint64_t{1} << (app::kSnapshots - 1)));
+    CHECK(h.undo() != nullptr && h.snapshots()[app::kSnapshots - 1] == nullptr);
     while (h.dropOldest(10))
         ;
     CHECK(! gone(pool, first) && h.snapshots()[3] != nullptr); // only the snapshot holds it

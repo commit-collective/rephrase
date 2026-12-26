@@ -147,9 +147,12 @@ public:
     // The snapshots, for SCENE and the step keys: the one armed last, -1 for none, and whether it waits for its bar
     const Snapshots& snapshots() const noexcept { return steps_.snapshots(); }
     int scene() const noexcept { return scene_; }
+    // The page of snapshots on the step keys, from 0
+    int snapshotPage() const noexcept { return snapshotPage_; }
+    void setSnapshotPage(int page) noexcept { snapshotPage_ = page; }
     bool sceneWaits() const noexcept { return switching(); }
-    // A step key, or the SCENE page's push, on snapshot `index`. Where there is none, the pads are stored in it.
-    // Pressed, it arms the one there. With SHIFT, a tap stores the pads over it and a hold of a second deletes it.
+    // A step key, or the SCENE page's push, on snapshot `index`. Where there is none, the pads are stored in
+    // it. Pressed, it arms the one there. With SHIFT, a tap stores the pads over it and a hold of a second deletes it.
     void stepDown(int index, bool shift, double nowMs);
     void stepUp(int index, double nowMs);
     void cancelStepHolds() noexcept { stepHolds_.cancel(); }
@@ -313,7 +316,10 @@ private:
     void endHold();   // at once, and nothing drops
     void fillGate();
     static bool headedToMain(const engine::TakeInfo& t) noexcept;
-    void wear(double nowMs);               // how long MAIN has heard each take
+    void wear(double nowMs); // how long MAIN has heard each take
+    // The take of pad `from`, held with SHIFT, on empty pad `to` too, a take of its own there that waits off MAIN
+    void copyPad(int from, int to);
+    void pickSnapshotPage(int page);       // SHIFT + BAR: a step key held does nothing more
     void vary(double nowMs);               // SHIFT + HOT SLICE: the one heard longest gets another Regroove
     void groovePad(int pad, double nowMs); // on HOT SLICE: a variation of the selected take
     void groovePadUp(int pad, double nowMs);
@@ -394,6 +400,7 @@ private:
     OwnClock ownClock_;
     DeleteHolds<> holds_;
     GroovePads groovePads_;
+    int snapshotPage_ = 0; // the step keys'
     DeleteHolds<kSnapshots>
         stepHolds_;             // SHIFT + a step key: a tap stores the pads over its snapshot, a hold deletes it
     bool settingsSent_ = false; // whether the engine has the last take settings

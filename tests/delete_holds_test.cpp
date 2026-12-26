@@ -37,6 +37,19 @@ void holds()
     CHECK(! h.release(3, 1110));
     CHECK(h.due(1110) == 3);
 
+    h.press(3, 100); // what a copy is made from: the one still down, its hold over or not
+    CHECK(h.down() == 3);
+    CHECK(h.due(1200) == 3 && h.down() == 3);
+    CHECK(! h.release(3, 1300) && h.down() == -1);
+    h.press(3, 100); // spent on a copy: neither deleted nor a tap
+    h.press(5, 150);
+    h.release(5, 200);
+    CHECK(h.down() == -1);
+    h.press(3, 300);
+    h.spend(h.down());
+    CHECK(h.down() == 3 && h.due(5000) == -1 && ! h.release(3, 5000) && h.down() == -1);
+    h.spend(-1);
+
     h.press(-1, 0); // not a pad
     h.press(16, 0);
     CHECK(h.due(5000) == -1);

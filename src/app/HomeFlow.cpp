@@ -215,6 +215,41 @@ void Home::wear(double nowMs)
     }
 }
 
+void Home::pickSnapshotPage(int page)
+{
+    setSnapshotPage(page);
+    stepHolds_.spend(stepHolds_.down());
+    const int first = page * kSnapshotsPerPage + 1;
+    notify("STEPS: SNAPSHOTS " + std::to_string(first) + " TO " + std::to_string(first + kSnapshotsPerPage - 1));
+    APP_LOG_INFO("app", "SNAPSHOT PAGE %d", page + 1);
+}
+
+void Home::copyPad(int from, int to)
+{
+    holds_.spend(from);
+    if (! canStep("COPY"))
+        return;
+    const Session was = steps_.current();
+    const auto& take = was.at(static_cast<std::size_t>(from));
+    if (take.empty())
+    {
+        notify("TAKE " + std::to_string(from + 1) + " IS GONE, NOTHING COPIED");
+        return;
+    }
+    Session with = was;
+    auto& copy = with.at(static_cast<std::size_t>(to));
+    copy = take;
+    copy.id = snap_.lastId + 1 == 0 ? 1 : snap_.lastId + 1; // no take records, so none is given it meanwhile
+    apply(was, with, true);
+    if (! applying(to, snap_)) // it did not go, and says so
+        return;
+    view_.takes.selected = to;
+    if (recSlot_ == to)
+        recSlot_ = -1;
+    notify("TAKE " + std::to_string(from + 1) + " COPIED TO " + std::to_string(to + 1));
+    APP_LOG_INFO("takes", "TAKE %d copied to %d", from + 1, to + 1);
+}
+
 void Home::vary(double nowMs)
 {
     std::uint32_t among = 0;

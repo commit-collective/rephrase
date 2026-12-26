@@ -1,4 +1,4 @@
-// The SCENE page: the 16 snapshots, what each holds and the one armed last. The browse knob picks one and its push
+// The SCENE page: the snapshots, what each holds and the one armed last. The browse knob picks one and its push
 // does what the snapshot's step key does (Home::stepDown). The pads and the other controls still play while it is
 // open. UI thread.
 #pragma once
@@ -27,6 +27,7 @@ private:
     Home& home_;
     gui::list::ListView view_;
     bool open_ = false;
+    int page_ = 0;    // the step keys' page as the list last had it
     int pushed_ = -1; // the snapshot the push went down on, for its release
 };
 } // namespace app

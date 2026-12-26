@@ -19,17 +19,18 @@ struct HomeCommand
     enum class Kind : std::uint8_t
     {
         None,
-        Shift,      // value: 1 down, 0 up
-        Quit,       // SHIFT + BACK
-        Undo,       // NUDGE -
-        Redo,       // NUDGE +
-        Zoom,       // SHIFT + the browse knob: value, the clicks, in when negative
-        Browse,     // the browse knob: value, the clicks
-        BrowsePush, // the browse knob pushed
-        Layout,     // BAR 1 to 4: value 0 to 3
-        Arrange,    // PATTERN
-        ArrangeRec, // SHIFT + PATTERN
-        Sampling,   // LIVE SAMPLING
+        Shift,        // value: 1 down, 0 up
+        Quit,         // SHIFT + BACK
+        Undo,         // NUDGE -
+        Redo,         // NUDGE +
+        Zoom,         // SHIFT + the browse knob: value, the clicks, in when negative
+        Browse,       // the browse knob: value, the clicks
+        BrowsePush,   // the browse knob pushed
+        Layout,       // BAR 1 to 4: value 0 to 3
+        SnapshotPage, // SHIFT + BAR 1 to 4: value 0 to 3
+        Arrange,      // PATTERN
+        ArrangeRec,   // SHIFT + PATTERN
+        Sampling,     // LIVE SAMPLING
         Play,
         Stop,
         PhonesMix,  // the strip on the PHONES page or with SHIFT: value 0 (MAIN) to 127 (the cue)
@@ -43,9 +44,9 @@ struct HomeCommand
         Rec,        // REC
         RecRetro,   // SHIFT + REC
         Vary,       // SHIFT + HOT SLICE
-        Step,       // a step key: value, the snapshot, 0 to 15
-        StepHold,   // SHIFT + a step key: value, the snapshot
-        StepUp,     // a step key let go: value, the snapshot
+        Step,       // a step key: value, its place on the page, 0 to 15
+        StepHold,   // SHIFT + a step key: value, the same
+        StepUp,     // a step key let go: value, the same
         TempoFader, // the tempo fader: value, 0 to 1023
         TempoRange, // RANGE
         TempoReset, // RESET
@@ -114,7 +115,7 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandStat
     if (e.control == C::Pattern && press)
         return {s.shift ? H::ArrangeRec : H::Arrange};
     if ((e.control == C::Bar1 || e.control == C::Bar2 || e.control == C::Bar3 || e.control == C::Bar4) && press)
-        return {H::Layout, static_cast<int>(e.control) - static_cast<int>(C::Bar1)};
+        return {s.shift ? H::SnapshotPage : H::Layout, static_cast<int>(e.control) - static_cast<int>(C::Bar1)};
     if (e.control == C::LiveSampling && press)
         return {H::Sampling};
     if (e.control == C::Play && press)

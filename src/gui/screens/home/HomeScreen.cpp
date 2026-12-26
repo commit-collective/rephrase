@@ -126,8 +126,8 @@ void meters(DrawList& dl, const HomeView& view, const tk::Palette& p)
 // An outline drawn wholly inside `r`: a stroke grows out by half its width, so it goes in by as much
 void insideStroke(DrawList& dl, const RectF& r, std::uint32_t argb, float width)
 {
-    const float half = width * 0.5f;
-    dl.stroke({r.x + half, r.y + half, r.w - width, r.h - width}, argb, width);
+    const float side = width * 0.5f;
+    dl.stroke({r.x + side, r.y + side, r.w - width, r.h - width}, argb, width);
 }
 
 void tileFrame(DrawList& dl, const tk::Palette& p, float x, bool input)
@@ -553,29 +553,27 @@ void beatGrid(DrawList& dl, const tk::Palette& p, const TimelineView& t, const A
 
 // The input in the past
 void pastWave(DrawList& dl, const HomeView& view, const tk::Palette& p, const Axis& a, const RectF& r,
-              Half half = Half::Both)
+              WaveSide side = WaveSide::Both)
 {
     const auto& t = view.timeline;
     const int shown = std::min(static_cast<int>(a.nowX - r.x), t.nowPx);
+    waveIn(dl, r, side);
     for (int px = 0; px < shown; ++px)
-        waveColumn(dl, r.x + static_cast<float>(px), spanOf(r), t.past[static_cast<std::size_t>(px)], half,
-                   {view.waveStyle, p.text}, 0.85f);
+        waveColumn(dl, t.past[static_cast<std::size_t>(px)], {view.waveStyle, p.text}, 0.85f);
 }
 
 // A deck's track, past and ahead, from its analysis: blue without rekordbox's colours, brighter ahead of now where it
 // is still to come.
 void trackWave(DrawList& dl, const HomeView& view, const tk::Palette& p, const TimelineView::Lane& l, const Axis& a,
-               const RectF& r, Half half = Half::Both)
+               const RectF& r, WaveSide side = WaveSide::Both)
 {
     const auto& t = view.timeline;
     if (! l.hasWave)
         return;
+    waveIn(dl, r, side);
     for (int px = 0; px < std::min(static_cast<int>(r.w), t.widthPx); ++px)
-    {
-        const float x = r.x + static_cast<float>(px);
-        waveColumn(dl, x, spanOf(r), l.wave[static_cast<std::size_t>(px)], half, {view.waveStyle, p.sync},
-                   x < a.nowX ? 0.5f : 1.0f);
-    }
+        waveColumn(dl, l.wave[static_cast<std::size_t>(px)], {view.waveStyle, p.sync},
+                   r.x + static_cast<float>(px) < a.nowX ? 0.5f : 1.0f);
 }
 
 // The input deck's lane, when it is on the link.
@@ -588,36 +586,36 @@ const TimelineView::Lane* inputLane(const TimelineView& t)
 }
 
 // The take's rounds as it plays them, one after the other from `roundFrom`: each the part of the take its round reads.
-// A round starts on a whole pixel, so its columns stay the same as it scrolls.
+// A round starts on a whole pixel, so its columns stay the same as it scrolls. In one colour, as it is small.
 void takeWave(DrawList& dl, const TakeCell& cell, const RectF& r, float roundFrom, float pixelsPerRound,
-              const WaveLook& look, float alpha)
+              std::uint32_t ink, float alpha)
 {
     const float round = std::max(pixelsPerRound, 1.0f), column = roundShare(cell) / round;
-    const auto end = static_cast<int>(std::lround(r.x + r.w));
-    for (auto px = static_cast<int>(std::lround(r.x)); px < end; ++px)
+    const auto first = static_cast<int>(std::lround(r.x)), end = static_cast<int>(std::lround(r.x + r.w));
+    dl.wave(static_cast<float>(first), r.y + r.h * 0.5f, r.h * 0.5f - 1, WaveSide::Both);
+    for (int px = first; px < end; ++px)
     {
         const auto x = static_cast<float>(px);
         const float start = std::round(roundFrom + std::floor((x + 0.5f - roundFrom) / round) * round);
         const float from = playedShare(cell, std::clamp((x - start) / round, 0.0f, 0.9999f));
-        const auto c = takePart(cell.overview, from, from + column);
-        waveColumn(dl, x, {r.y + r.h * 0.5f, r.h * 0.5f - 1}, c, Half::Both, look, alpha);
+        waveColumn(dl, takePart(cell.overview, from, from + column), {WaveStyle::Solid, ink}, alpha);
     }
 }
 
 // The whole take across `r`, the part its round plays brighter than the rest: half a waveform, hanging from r's top
-// edge
-void wholeWave(DrawList& dl, const TakeCell& cell, const RectF& r, const WaveLook& look, float bright, float dim)
+// edge, in one colour
+void wholeWave(DrawList& dl, const TakeCell& cell, const RectF& r, std::uint32_t ink, float bright, float dim)
 {
     const float share = roundShare(cell);
+    dl.wave(r.x, r.y, r.h, WaveSide::Down);
     for (int i = 0; static_cast<float>(i) < r.w; ++i)
     {
-        const float x = r.x + static_cast<float>(i);
-        const float at = (x - r.x) / std::max(r.w, 1.0f);
+        const float at = static_cast<float>(i) / std::max(r.w, 1.0f);
         const float into = wrapShare(at - cell.roundStart);
         const bool plays = into < share;
         const float from = plays ? playedShare(cell, into / share) : at;
         const auto c = takePart(cell.overview, from, from + 1 / std::max(r.w, 1.0f));
-        waveColumn(dl, x, {r.y, r.h, 1}, c, Half::Down, look, plays ? bright : dim);
+        waveColumn(dl, c, {WaveStyle::Solid, ink}, plays ? bright : dim);
     }
 }
 // Where the take plays now across the whole take of `r`: it runs through its round and goes back to its start
@@ -667,7 +665,7 @@ void clipRows(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ax
             const float round = std::max(c.roundBeats, 0.25f);
             dl.fill({x0, y, x1 - x0, rowH}, withAlpha(colour, 0.22f * alpha));
             takeWave(dl, view.takes.cells[static_cast<std::size_t>(c.pad - 1)], {x0, y, x1 - x0, rowH},
-                     a.x(c.roundStart), round * a.perBeat, {view.waveStyle, colour}, alpha * 0.8f);
+                     a.x(c.roundStart), round * a.perBeat, colour, alpha * 0.8f);
             for (float b = c.roundStart; a.x(b) < x1; b += round) // where each round starts
                 if (a.x(b) >= x0)
                     dl.fill({a.x(b), y, 1, rowH}, withAlpha(colour, alpha));
@@ -728,8 +726,8 @@ void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
     const auto* input = inputLane(t);
     const bool track = input != nullptr && input->hasWave;
     if (track)
-        trackWave(dl, view, p, *input, a, wave, Half::Up);
-    pastWave(dl, view, p, a, wave, track ? Half::Down : Half::Both);
+        trackWave(dl, view, p, *input, a, wave, WaveSide::Up);
+    pastWave(dl, view, p, a, wave, track ? WaveSide::Down : WaveSide::Both);
     clipRows(dl, view, ctx, a, rows, wave);
     playhead(dl, a.nowX, r.y, r.y + r.h, p.text);
 }
@@ -760,10 +758,10 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         const RectF body{lane.x, lane.y + kLabelH, lane.w, lane.h - kLabelH};
         if (l.beats)
             beatGrid(dl, p, t, a, body, l.phase, l.bar, l.beatScale);
-        trackWave(dl, view, p, l, a, body, l.input ? Half::Up : Half::Both);
+        trackWave(dl, view, p, l, a, body, l.input ? WaveSide::Up : WaveSide::Both);
         if (l.input)
         {
-            pastWave(dl, view, p, a, body, l.hasWave ? Half::Down : Half::Both);
+            pastWave(dl, view, p, a, body, l.hasWave ? WaveSide::Down : WaveSide::Both);
             insideStroke(dl, lane, p.danger, static_cast<float>(tk::borderFocus)); // the input deck: red, as REC
         }
         if (d.tempo > 0)
@@ -801,9 +799,9 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
     if (t.beats)
         beatGrid(dl, p, t, a, body, t.phase, t.bar);
     const int shown = std::min(static_cast<int>(a.nowX - body.x), t.nowPx);
+    waveIn(dl, body);
     for (int px = 0; px < shown; ++px)
-        waveColumn(dl, body.x + static_cast<float>(px), spanOf(body), t.output[static_cast<std::size_t>(px)],
-                   Half::Both, {view.waveStyle, p.on}, 0.85f);
+        waveColumn(dl, t.output[static_cast<std::size_t>(px)], {view.waveStyle, p.on}, 0.85f);
     dl.text(out.x + 4, out.y + kLabelH * 0.5f + 1, Align::Left, TextStyleId::Caption, p.text, "REPHRASE ON MAIN");
     playhead(dl, a.nowX, r.y, r.y + r.h, p.text);
 }
@@ -820,8 +818,8 @@ void barStrip(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
     const auto* input = inputLane(t);
     const bool track = input != nullptr && input->hasWave;
     if (track)
-        trackWave(dl, view, p, *input, a, r, Half::Up);
-    pastWave(dl, view, p, a, r, track ? Half::Down : Half::Both);
+        trackWave(dl, view, p, *input, a, r, WaveSide::Up);
+    pastWave(dl, view, p, a, r, track ? WaveSide::Down : WaveSide::Both);
     playhead(dl, a.nowX, r.y, r.y + r.h, p.text);
 }
 
@@ -883,7 +881,7 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         {
             const RectF band{cell.x + 4, cell.y + kLineY, cell.w - 8, cell.h - kLineY - kWaveBottom};
             dl.fill({band.x, band.y, band.w, 1}, withAlpha(p.text, 0.2f));
-            wholeWave(dl, c, band, {view.waveStyle, p.text}, 0.45f, 0.18f);
+            wholeWave(dl, c, band, p.text, 0.45f, 0.18f);
             if (showsPlace(c))
                 dl.fill({playheadX(c, band), band.y, 1, band.h}, withAlpha(p.text, 0.4f));
         }

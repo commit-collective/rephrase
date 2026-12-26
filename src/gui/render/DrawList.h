@@ -12,6 +12,8 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
+#include <cassert>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -48,6 +50,23 @@ enum class TextStyleId : std::uint8_t
     Count
 };
 
+// Which side of its line a Wave takes: both, mirrored, or one of them
+enum class WaveSide : std::uint8_t
+{
+    Both,
+    Up,
+    Down
+};
+
+// A column of a Wave: three colours over each other, each no taller than the one before
+struct WaveBar
+{
+    std::array<std::uint8_t, 3> tall{};  // of 255, the wave's reach
+    std::uint8_t alpha = 255;            // the whole column's
+    std::array<std::uint32_t, 3> inks{}; // 0xRRGGBB
+    bool operator==(const WaveBar&) const = default;
+};
+
 struct DrawCmd
 {
     enum class Op : std::uint8_t
@@ -55,7 +74,8 @@ struct DrawCmd
         Fill,   // rounded rectangle, radius may be 0
         Stroke, // rounded rectangle outline of strokeWidth, centred on the rect edge
         Text,
-        Curve // a line of strokeWidth through points evenly spaced across the rect, its edges smooth
+        Curve, // a line of strokeWidth through points evenly spaced across the rect, its edges smooth
+        Wave   // a waveform of columns side by side, one lpx each, its edges smooth. radius: its reach
     };
     Op op = Op::Fill;
     Align align = Align::Left;
@@ -63,7 +83,8 @@ struct DrawCmd
     RectF rect{}; // Text: x = anchor x, y = centre line
     float radius = 0, strokeWidth = 0;
     std::uint32_t argb = 0;
-    std::uint32_t textOffset = 0, textLength = 0; // Curve: its points
+    std::uint32_t textOffset = 0, textLength = 0; // Curve: its points. Wave: its columns
+    WaveSide side = WaveSide::Both;               // Wave
 };
 
 class DrawList
@@ -74,6 +95,7 @@ public:
         cmds_.reserve(commands);
         text_.reserve(textBytes);
         curves_.reserve(textBytes);
+        bars_.reserve(commands * 4);
         damage_.reserve(32);
     }
     void clear() noexcept
@@ -81,6 +103,7 @@ public:
         cmds_.clear();
         text_.clear();
         curves_.clear();
+        bars_.clear();
         damage_.clear();
         damageAll_ = false;
     }
@@ -139,10 +162,38 @@ public:
                          static_cast<std::uint32_t>(ys.size())});
     }
 
+    // A waveform from x on, up to `reach` away from its line at `middle`. waveBar() adds its columns.
+    void wave(float x, float middle, float reach, WaveSide side)
+    {
+        const float top = side == WaveSide::Down ? middle : middle - reach;
+        cmds_.push_back({DrawCmd::Op::Wave,
+                         Align::Left,
+                         TextStyleId::Body,
+                         {x, top, 0, side == WaveSide::Both ? 2 * reach : reach},
+                         reach,
+                         0,
+                         0,
+                         static_cast<std::uint32_t>(bars_.size()),
+                         0,
+                         side});
+    }
+    // The next column of the wave just added
+    void waveBar(const WaveBar& bar)
+    {
+        assert(! cmds_.empty() && cmds_.back().op == DrawCmd::Op::Wave);
+        bars_.push_back(bar);
+        ++cmds_.back().textLength;
+        cmds_.back().rect.w += 1;
+    }
+
     std::span<const DrawCmd> commands() const noexcept { return cmds_; }
     std::span<const float> curveOf(const DrawCmd& c) const noexcept
     {
         return {curves_.data() + c.textOffset, c.textLength};
+    }
+    std::span<const WaveBar> barsOf(const DrawCmd& c) const noexcept
+    {
+        return {bars_.data() + c.textOffset, c.textLength};
     }
     std::string_view textOf(const DrawCmd& c) const noexcept { return {text_.data() + c.textOffset, c.textLength}; }
 
@@ -150,6 +201,7 @@ private:
     std::vector<DrawCmd> cmds_;
     std::vector<char> text_;
     std::vector<float> curves_;
+    std::vector<WaveBar> bars_;
     std::vector<RectF> damage_;
     bool damageAll_ = false;
 };

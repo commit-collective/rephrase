@@ -2,9 +2,11 @@
 #pragma once
 
 #include "base/WaveColumn.h"
+#include "gui/render/DrawList.h"
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <span>
 
@@ -40,38 +42,22 @@ inline std::uint32_t waveInk(const base::WaveColumn& c, std::uint32_t plain) noe
     return ink;
 }
 
-// A column as the colours to draw, the tallest first. Each is `height` tall, a share of the box, over the one before.
-struct WaveLayers
-{
-    struct Layer
-    {
-        float height = 0;
-        std::uint32_t ink = 0;
-    };
-    std::array<Layer, 3> layers{};
-    std::size_t count = 0;
-};
-
 // The column in `style`: as tall in each of them. `plain` is its colour on SOLID, or when its bands are not known.
-inline WaveLayers waveLayers(const base::WaveColumn& c, WaveStyle style, std::uint32_t plain) noexcept
+inline WaveBar waveBar(const base::WaveColumn& c, WaveStyle style, std::uint32_t plain) noexcept
 {
-    static constexpr std::uint32_t kLow = 0xFF2A6CFF, kMid = 0xFFFFA428, kLowMid = 0xFFA8621C, kHigh = 0xFFF4F4F4;
+    static constexpr std::uint32_t kLow = 0x2A6CFF, kMid = 0xFFA428, kLowMid = 0xA8621C, kHigh = 0xF4F4F4;
     // How tall a band is for how loud it is: the columns lift the mids and the highs, which would hide the lows here
     static constexpr float kMidTall = 0.7f, kHighTall = 0.4f;
     const float low = c.low, mid = c.mid * kMidTall, high = c.high * kHighTall, most = std::max({low, mid, high});
     if (style != WaveStyle::ThreeBand || most <= 0)
-        return {{{{c.loudness(), style == WaveStyle::Solid ? plain : waveInk(c, plain)}}}, 1};
-    WaveLayers w;
-    const auto add = [&](float band, std::uint32_t ink) { w.layers[w.count++] = {band / most * c.loudness(), ink}; };
+    {
+        const std::uint32_t ink = (style == WaveStyle::Solid ? plain : waveInk(c, plain)) & 0xFFFFFF;
+        return {{c.level, 0, 0}, 255, {ink, ink, ink}};
+    }
     // The highs hide what they cover. Above them, the lows and the mids are brown where both are
-    const float taller = std::max(low, mid), both = std::min(low, mid);
-    if (taller > high)
-        add(taller, low > mid ? kLow : kMid);
-    if (both > high)
-        add(both, kLowMid);
-    if (high > 0)
-        add(high, kHigh);
-    return w;
+    const auto tall = [&](float band)
+    { return static_cast<std::uint8_t>(std::lround(std::max(band, high) / most * static_cast<float>(c.level))); };
+    return {{c.level, tall(std::min(low, mid)), tall(high)}, 255, {low > mid ? kLow : kMid, kLowMid, kHigh}};
 }
 
 // A take's waveform from `from` to `to`, shares of it, as a pixel of it. Over the take's end: its last column

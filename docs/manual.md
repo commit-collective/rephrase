@@ -405,7 +405,7 @@ than a bar, they play in a simpler form.
 
 A change starts with the next slice, and the take stays in phase. The variations work on both REPITCH and SLICE. The
 first slice always plays at its place, unless it is the only one. The waveform shows the result, with each changed
-slice in its row's colour and dropped ones empty.
+slice under its row's colour and dropped ones empty.
 
 The selected take must be playing. With none selected the pads stay dim until you hold SHIFT and press a take. A
 variation belongs to its take and keeps playing after you close the page. Snapshots and sessions keep it, and NUDGE −
@@ -670,16 +670,16 @@ take's waveform. A long name is cut with "...", but its BPM and number stay at t
 pad it scrolls instead, as it does above the small pads. The selected take has a thick white frame.
 
 The waveforms are coloured by what you hear: red for the lows, green for the middle and blue for the highs. A kick is
-red, a hat is blue, and a kick with a clap turns nearly white. LINE IN, MAIN, the takes and the players' tracks all
-use these colours, except on HOT SLICE, where the colours show what a variation changed.
+red, a hat is blue, and a kick with a clap turns nearly white. LINE IN, MAIN, the players' tracks and the take on the
+SLICE and HOT SLICE pages use these colours. The small waveforms are in one colour: the takes are white on the pads, and
+green or cyan on the timeline.
 
 **WAVEFORM** in the Settings changes how they are coloured, as on the players:
 
 - **RGB** is the one above.
 - **3-BAND** draws the lows in blue, the mids in amber over them and the highs in white in front. Where the lows and
   the mids overlap, they are brown.
-- **SOLID** draws each waveform in one colour: LINE IN in white, MAIN in green, the players' tracks in blue. The
-  takes are white on the pads, and green or cyan on the timeline.
+- **SOLID** draws each waveform in one colour: LINE IN in white, MAIN in green, the players' tracks in blue.
 
 When the player's rekordbox export is readable, Rephrase can show title and artist. With track analysis
 available, the track's waveform extends ahead of the playhead. It is plain blue when rekordbox saved no colours for

@@ -3,10 +3,12 @@
 #include "base/os/Time.h"
 #include "gui/render/CurvePiece.h"
 #include "gui/render/GlyphAtlas.h"
+#include "gui/render/WaveShape.h"
 #include "hal/Display.h"
 #include "hal/Gles2.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -25,7 +27,8 @@ constexpr unsigned kAlpha = 0x1906, kDither = 0x0BD0;
 } // namespace gl
 
 // Vertex: position (surface px), atlas uv (u < 0: shape), local coords relative to the rect centre, rect half size,
-// corner radius, stroke width (0 = fill), colour. 48 bytes.
+// corner radius, stroke width (0 = fill), colour. 48 bytes. A Wave: the texel of its column, how far below its line,
+// its reach and its least height.
 struct Vertex
 {
     float x, y, u, v, lx, ly, hw, hh, radius, strokeW;
@@ -40,6 +43,31 @@ varying vec2 v_uv; varying vec4 v_shape; varying vec2 v_rs; varying vec4 v_col;
 void main() {
   gl_Position = vec4(a_pos * u_scale + vec2(-1.0, 1.0), 0.0, 1.0);
   v_uv = a_uv; v_shape = a_shape; v_rs = a_rs; v_col = a_col;
+})";
+// A Wave is one quad. Its columns are in a texture, a texel wide each, on kWaveRows rows: how tall its colours are and
+// its alpha, then the colours. As gui/render/WaveShape.h.
+constexpr int kWaveTexels = 1024, kWaveRows = 4;
+constexpr const char* kWaveShader = R"(
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D u_waves;
+uniform vec2 u_texel;
+varying vec2 v_uv; varying vec4 v_shape; varying vec2 v_rs; varying vec4 v_col;
+vec4 texel(float dx, float dy) { return texture2D(u_waves, (v_uv + vec2(dx, dy)) * u_texel); }
+void main() {
+  vec4 bar = texel(0.0, 0.0);
+  vec3 before = 0.5 * (bar.rgb + texel(-1.0, 0.0).rgb), after = 0.5 * (bar.rgb + texel(1.0, 0.0).rgb);
+  vec3 least = vec3(v_rs.y, 0.0, 0.0);
+  vec3 low = max(min(bar.rgb, min(before, after)) * v_rs.x, least);
+  vec3 high = max(max(bar.rgb, max(before, after)) * v_rs.x, least);
+  vec3 c = clamp(min((high + 0.5 - abs(v_shape.y)) / (high - low + 1.0), 2.0 * high), 0.0, 1.0);
+  c.y = min(c.y, c.x);
+  c.z = min(c.z, c.y);
+  vec3 rgb = texel(0.0, 1.0).rgb * (c.x - c.y) + texel(0.0, 2.0).rgb * (c.y - c.z) + texel(0.0, 3.0).rgb * c.z;
+  gl_FragColor = vec4(rgb / max(c.x, 0.001), c.x * bar.a);
 })";
 constexpr const char* kFragmentShader = R"(
 precision mediump float;
@@ -72,8 +100,11 @@ public:
         {
             if (atlasTex_ != 0)
                 api_->deleteTextures(1, &atlasTex_);
-            if (program_ != 0)
-                api_->deleteProgram(program_);
+            if (waveTex_ != 0)
+                api_->deleteTextures(1, &waveTex_);
+            for (const unsigned program : {program_, waveProgram_})
+                if (program != 0)
+                    api_->deleteProgram(program);
         }
     }
 
@@ -85,17 +116,21 @@ public:
         const auto& g = *api_;
         w_ = surface_.size().width;
         h_ = surface_.size().height;
-        if (! buildProgram(error))
+        program_ = buildProgram(kFragmentShader, "u_atlas", 0, error);
+        waveProgram_ = program_ != 0 ? buildProgram(kWaveShader, "u_waves", 1, error) : 0;
+        if (waveProgram_ == 0)
             return false;
-        g.genTextures(1, &atlasTex_);
-        g.bindTexture(gl::kTexture2D, atlasTex_);
-        g.texParameteri(gl::kTexture2D, gl::kTextureMinFilter, static_cast<int>(gl::kLinear));
-        g.texParameteri(gl::kTexture2D, gl::kTextureMagFilter, static_cast<int>(gl::kLinear));
-        g.texParameteri(gl::kTexture2D, gl::kTextureWrapS, static_cast<int>(gl::kClampToEdge));
-        g.texParameteri(gl::kTexture2D, gl::kTextureWrapT, static_cast<int>(gl::kClampToEdge));
+        waveTexel_ = g.getUniformLocation(waveProgram_, "u_texel");
+        for (unsigned i = 0; i < 5; ++i)
+            g.enableVertexAttribArray(i);
+        g.activeTexture(gl::kTexture0);
+        atlasTex_ = texture(gl::kLinear);
         g.pixelStorei(gl::kUnpackAlignment, 1);
         g.texImage2D(gl::kTexture2D, 0, static_cast<int>(gl::kAlpha), atlas_.width(), atlas_.height(), 0, gl::kAlpha,
                      gl::kUnsignedByte, atlas_.pixels());
+        // The waves' texture stays the active one, as each frame writes it
+        g.activeTexture(gl::kTexture0 + 1);
+        waveTex_ = texture(gl::kNearest);
         g.viewport(0, 0, w_, h_);
         g.disable(gl::kDither);
         g.disable(gl::kScissorTest);
@@ -135,6 +170,7 @@ public:
             return false;
         }
         build(list);
+        sendWaves();
         bg_ = background(list);
         draw();
         const double b = nowMs();
@@ -183,7 +219,45 @@ private:
         g.vertexAttribPointer(2, 4, gl::kFloat, 0, stride, base + offsetof(Vertex, lx));
         g.vertexAttribPointer(3, 2, gl::kFloat, 0, stride, base + offsetof(Vertex, radius));
         g.vertexAttribPointer(4, 4, gl::kUnsignedByte, 1, stride, base + offsetof(Vertex, rgba));
-        g.drawArrays(gl::kTriangles, 0, static_cast<int>(verts_.size()));
+        int first = 0;
+        for (const auto& run : runs_)
+        {
+            g.useProgram(run.wave ? waveProgram_ : program_);
+            g.drawArrays(gl::kTriangles, first, run.end - first);
+            first = run.end;
+        }
+    }
+
+    // A new texture, bound to the active unit
+    unsigned texture(unsigned filter)
+    {
+        const auto& g = *api_;
+        unsigned id = 0;
+        g.genTextures(1, &id);
+        g.bindTexture(gl::kTexture2D, id);
+        g.texParameteri(gl::kTexture2D, gl::kTextureMinFilter, static_cast<int>(filter));
+        g.texParameteri(gl::kTexture2D, gl::kTextureMagFilter, static_cast<int>(filter));
+        g.texParameteri(gl::kTexture2D, gl::kTextureWrapS, static_cast<int>(gl::kClampToEdge));
+        g.texParameteri(gl::kTexture2D, gl::kTextureWrapT, static_cast<int>(gl::kClampToEdge));
+        return id;
+    }
+
+    // The frame's waves, all in one upload
+    void sendWaves()
+    {
+        const auto rows = static_cast<int>(texels_.size()) / kWaveTexels;
+        if (rows == 0)
+            return;
+        const auto& g = *api_;
+        if (rows > waveTexRows_)
+        {
+            waveTexRows_ = std::max(rows, 2 * waveTexRows_);
+            g.texImage2D(gl::kTexture2D, 0, static_cast<int>(gl::kRgba), kWaveTexels, waveTexRows_, 0, gl::kRgba,
+                         gl::kUnsignedByte, nullptr);
+            g.useProgram(waveProgram_);
+            g.uniform2f(waveTexel_, 1.0f / static_cast<float>(kWaveTexels), 1.0f / static_cast<float>(waveTexRows_));
+        }
+        g.texSubImage2D(gl::kTexture2D, 0, 0, 0, kWaveTexels, rows, gl::kRgba, gl::kUnsignedByte, texels_.data());
     }
 
     bool fail(std::string& error, const std::string& what)
@@ -211,41 +285,42 @@ private:
         return s;
     }
 
-    bool buildProgram(std::string& error)
+    // A program of the one vertex shader and `fragment`, which reads its texture `sampler` from `unit`. 0 on failure.
+    unsigned buildProgram(const char* fragment, const char* sampler, int unit, std::string& error)
     {
         const auto& g = *api_;
         const unsigned vs = shader(gl::kVertexShader, kVertexShader, error);
-        const unsigned fs = vs != 0 ? shader(gl::kFragmentShader, kFragmentShader, error) : 0;
+        const unsigned fs = vs != 0 ? shader(gl::kFragmentShader, fragment, error) : 0;
         if (fs == 0)
         {
             if (vs != 0)
                 g.deleteShader(vs);
-            return false;
+            return 0;
         }
-        program_ = g.createProgram();
-        g.attachShader(program_, vs);
-        g.attachShader(program_, fs);
+        const unsigned program = g.createProgram();
+        g.attachShader(program, vs);
+        g.attachShader(program, fs);
         static const char* attribs[] = {"a_pos", "a_uv", "a_shape", "a_rs", "a_col"};
         for (unsigned i = 0; i < 5; ++i)
-            g.bindAttribLocation(program_, i, attribs[i]);
-        g.linkProgram(program_);
+            g.bindAttribLocation(program, i, attribs[i]);
+        g.linkProgram(program);
         g.deleteShader(vs); // flagged: freed with the program
         g.deleteShader(fs);
         int linked = 0;
-        g.getProgramiv(program_, gl::kLinkStatus, &linked);
+        g.getProgramiv(program, gl::kLinkStatus, &linked);
         if (linked == 0)
         {
             char log[512] = "";
-            g.getProgramInfoLog(program_, sizeof log, nullptr, log);
-            return fail(error, std::string("shader link: ") + log);
+            g.getProgramInfoLog(program, sizeof log, nullptr, log);
+            g.deleteProgram(program);
+            fail(error, std::string("shader link: ") + log);
+            return 0;
         }
-        g.useProgram(program_);
-        g.uniform2f(g.getUniformLocation(program_, "u_scale"), 2.0f / static_cast<float>(w_),
+        g.useProgram(program);
+        g.uniform2f(g.getUniformLocation(program, "u_scale"), 2.0f / static_cast<float>(w_),
                     -2.0f / static_cast<float>(h_));
-        g.uniform1i(g.getUniformLocation(program_, "u_atlas"), 0);
-        for (unsigned i = 0; i < 5; ++i)
-            g.enableVertexAttribArray(i);
-        return true;
+        g.uniform1i(g.getUniformLocation(program, sampler), unit);
+        return program;
     }
 
     // The canvas background: the first command when it is a fill of the whole canvas, else black.
@@ -305,9 +380,53 @@ private:
         }
     }
 
+    // A wave's columns into the texture, the first and the last twice as each looks at its neighbours, and its quad
+    void wave(const DrawCmd& c, std::span<const WaveBar> bars, const CanvasTransform& t)
+    {
+        if (bars.empty())
+            return;
+        endRun(false);
+        const auto count = std::min(static_cast<int>(bars.size()), kWaveTexels - 2);
+        if (texels_.empty() || waveColumn_ + count + 2 > kWaveTexels)
+        {
+            waveColumn_ = 0;
+            texels_.resize(texels_.size() + static_cast<std::size_t>(kWaveTexels) * kWaveRows);
+        }
+        const std::size_t top = texels_.size() - static_cast<std::size_t>(kWaveTexels) * kWaveRows;
+        for (int i = 0; i < count + 2; ++i)
+        {
+            const auto& bar = bars[static_cast<std::size_t>(std::clamp(i - 1, 0, count - 1))];
+            auto* to = &texels_[top + static_cast<std::size_t>(waveColumn_ + i)];
+            *to = {bar.tall[0], bar.tall[1], bar.tall[2], bar.alpha};
+            for (const std::uint32_t ink : bar.inks)
+                *(to += kWaveTexels) = {static_cast<std::uint8_t>(ink >> 16), static_cast<std::uint8_t>(ink >> 8),
+                                        static_cast<std::uint8_t>(ink), 0};
+        }
+        const WaveShape w(c, t);
+        const auto u = static_cast<float>(waveColumn_ + 1),
+                   v = static_cast<float>(top) / static_cast<float>(kWaveTexels) + 0.5f;
+        quad(w.x0, w.top, w.x1, w.bottom, u, v, u + static_cast<float>(count), v, 0, w.middle, 0, 0, w.reach, w.least,
+             0);
+        waveColumn_ += count + 2;
+        endRun(true);
+    }
+    // What was added since the last run is one, for the waves' program or the shapes'
+    void endRun(bool wave)
+    {
+        const auto end = static_cast<int>(verts_.size());
+        if (end == (runs_.empty() ? 0 : runs_.back().end))
+            return;
+        if (! runs_.empty() && runs_.back().wave == wave)
+            runs_.back().end = end;
+        else
+            runs_.push_back({end, wave});
+    }
+
     void build(const DrawList& list)
     {
         verts_.clear();
+        runs_.clear();
+        texels_.clear();
         // The canvas at the atlas's scale (glyph metrics are surface pixels at that scale), centred like the soft path.
         const float s = atlas_.scale();
         const float ox = std::round((static_cast<float>(w_) - 800.0f * s) * 0.5f); // lint-ok: the canvas size
@@ -347,6 +466,11 @@ private:
                 curve(c, list.curveOf(c), t);
                 continue;
             }
+            if (c.op == DrawCmd::Op::Wave)
+            {
+                wave(c, list.barsOf(c), t);
+                continue;
+            }
             // Edges on whole pixels. A stroke's centre line is half its whole-pixel width inside its outer edge.
             const float sw = c.op == DrawCmd::Op::Stroke ? t.strokePx(c.strokeWidth) : 0.0f;
             auto b = sw > 0 ? t.strokeOuter(c.rect, sw) : t.snap(c.rect);
@@ -359,6 +483,7 @@ private:
             quad(x0 - grow, y0 - grow, x0 + 2 * hw + grow, y0 + 2 * hh + grow, -1, -1, -1, -1, cx, cy, hw, hh, r, sw,
                  c.argb);
         }
+        endRun(false);
     }
 
     hal::RenderSurface& surface_;
@@ -366,7 +491,17 @@ private:
     const hal::Gles2Api* api_ = nullptr;
     int w_ = 0, h_ = 0;
     unsigned program_ = 0, atlasTex_ = 0;
+    unsigned waveProgram_ = 0, waveTex_ = 0;
+    int waveTexel_ = 0, waveTexRows_ = 0;
     std::vector<Vertex> verts_;
+    struct Run // vertices for one program, up to `end`
+    {
+        int end = 0;
+        bool wave = false;
+    };
+    std::vector<Run> runs_;
+    std::vector<std::array<std::uint8_t, 4>> texels_; // the waves' texture, in whole rows of it
+    int waveColumn_ = 0;                              // the next free texel of the last rows
     std::uint32_t bg_ = 0;
     std::string info_;
     FrameDamage damage_;

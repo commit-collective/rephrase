@@ -8,8 +8,10 @@
 #include "gui/render/CurvePiece.h"
 #include "gui/render/GlyphAtlas.h"
 #include "gui/render/Renderer.h"
+#include "gui/render/WaveShape.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -69,7 +71,7 @@ public:
             }
             else
             {
-                const float g = c.op == DrawCmd::Op::Fill ? 0.0f : c.strokeWidth + 1;
+                const float g = c.op == DrawCmd::Op::Fill ? 0.0f : c.op == DrawCmd::Op::Wave ? 1.0f : c.strokeWidth + 1;
                 if (c.rect.y - g > cy1 || c.rect.bottom() + g < cy0 || c.rect.x - g > cx1 || c.rect.right() + g < cx0)
                     continue;
             }
@@ -86,6 +88,9 @@ public:
                 break;
             case DrawCmd::Op::Curve:
                 curve(c, list.curveOf(c));
+                break;
+            case DrawCmd::Op::Wave:
+                wave(c, list.barsOf(c));
                 break;
             }
         }
@@ -210,6 +215,51 @@ private:
                 for (int row = ya; row < yb; ++row)
                     span(row, static_cast<float>(x), static_cast<float>(x + 1),
                          p.coverage(mid, static_cast<float>(row) + 0.5f), c.argb);
+            }
+        }
+    }
+
+    void wave(const DrawCmd& c, std::span<const WaveBar> bars) noexcept
+    {
+        if (bars.empty())
+            return;
+        const WaveShape w(c, t_);
+        const int xa = std::max(clip_.x0, static_cast<int>(w.x0)), xb = std::min(clip_.x1, static_cast<int>(w.x1));
+        for (int x = xa; x < xb; ++x)
+        {
+            const auto i = w.columnAt(static_cast<float>(x) + 0.5f, bars.size());
+            const auto& ink = bars[i].inks;
+            const std::array<WaveShape::Edge, 3> e{w.edge(bars, i, 0), w.edge(bars, i, 1), w.edge(bars, i, 2)};
+            const float most = e[0].high + 0.5f;
+            const int ya = std::max(clip_.y0, static_cast<int>(std::max(w.top, w.middle - most))),
+                      yb = std::min(clip_.y1, static_cast<int>(std::ceil(std::min(w.bottom, w.middle + most))));
+            const std::uint32_t alpha = bars[i].alpha + (bars[i].alpha >> 7); // of 256
+            for (int y = ya; y < yb; ++y)
+            {
+                const float away = std::fabs(static_cast<float>(y) + 0.5f - w.middle);
+                std::uint32_t rgb = 0, a = alpha;
+                // Most pixels are all of one colour
+                if (e[2].covers(away))
+                    rgb = ink[2];
+                else if (e[1].covers(away) && e[2].misses(away))
+                    rgb = ink[1];
+                else if (e[0].covers(away) && e[1].misses(away))
+                    rgb = ink[0];
+                else
+                {
+                    const float c0 = e[0].coverage(away), c1 = std::min(e[1].coverage(away), c0),
+                                c2 = std::min(e[2].coverage(away), c1);
+                    if (c0 <= 0)
+                        continue;
+                    const auto part = [](float v)
+                    { return static_cast<std::uint32_t>(v * 256 + 0.5f); }; // NOLINT(bugprone-incorrect-roundings)
+                    a = part(c0 * static_cast<float>(alpha) / 256.0f);
+                    // The second colour's share is of what the third leaves
+                    rgb = c0 > c2 ? blendPixel(ink[0], ink[1], part((c1 - c2) / (c0 - c2))) : ink[2];
+                    rgb = blendPixel(rgb, ink[2], part(c2 / c0));
+                }
+                auto& to = px_[static_cast<std::ptrdiff_t>(y) * stride_ + x];
+                to = a >= 256 ? rgb : blendPixel(to, rgb, a);
             }
         }
     }

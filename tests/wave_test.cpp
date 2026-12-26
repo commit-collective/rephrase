@@ -83,34 +83,33 @@ void bands()
 
 void styles()
 {
-    using gui::home::waveLayers, gui::home::WaveStyle;
+    using gui::home::waveBar, gui::home::WaveStyle;
     const base::WaveColumn kick{200, 200, 50, 100}, unknown{200, 0, 0, 0};
-    const auto solid = waveLayers(kick, WaveStyle::Solid, kPlain), rgb = waveLayers(kick, WaveStyle::Rgb, kPlain);
-    CHECK(solid.count == 1 && solid.layers[0].ink == kPlain && solid.layers[0].height == kick.loudness());
-    CHECK(rgb.count == 1 && rgb.layers[0].ink == gui::home::waveInk(kick, kPlain));
+    const auto solid = waveBar(kick, WaveStyle::Solid, kPlain), rgb = waveBar(kick, WaveStyle::Rgb, kPlain);
+    constexpr std::uint32_t kPlainInk = kPlain & 0xFFFFFF;
+    CHECK(solid.inks[0] == kPlainInk && solid.tall[0] == kick.level && solid.tall[1] == 0 && solid.tall[2] == 0);
+    CHECK(rgb.inks[0] == (gui::home::waveInk(kick, kPlain) & 0xFFFFFF) && rgb.tall == solid.tall);
     // The lows behind, the mids over them and brown where both are, the highs in front. As tall as in the other styles
-    const auto three = waveLayers(kick, WaveStyle::ThreeBand, kPlain);
-    const auto hat = waveLayers({80, 10, 20, 40}, WaveStyle::ThreeBand, kPlain);
-    CHECK(three.count == 2 && three.layers[0].height == kick.loudness()); // the highs hide the mids
-    CHECK(three.layers[1].height < kick.loudness() / 2);                  // and leave room for the lows
-    CHECK(blue(three.layers[0].ink) > red(three.layers[0].ink));
-    CHECK(hat.count == 1 && hat.layers[0].ink == three.layers[1].ink); // all of a hat is highs
-    const auto bass = waveLayers({200, 200, 100, 50}, WaveStyle::ThreeBand, kPlain);
-    const auto voice = waveLayers({200, 100, 200, 50}, WaveStyle::ThreeBand, kPlain);
-    CHECK(bass.count == 3 && voice.count == 3 && bass.layers[0].ink == three.layers[0].ink);
-    CHECK(red(voice.layers[0].ink) > blue(voice.layers[0].ink));
-    CHECK(bass.layers[1].ink == voice.layers[1].ink && bass.layers[1].ink != voice.layers[0].ink); // where both are
-    CHECK(bass.layers[2].ink == hat.layers[0].ink && voice.layers[2].ink == hat.layers[0].ink);
-    // Blue is never under another colour
+    const auto three = waveBar(kick, WaveStyle::ThreeBand, kPlain);
+    CHECK(three.tall[0] == kick.level && three.tall[1] == three.tall[2]); // the highs hide the mids
+    CHECK(three.tall[2] < kick.level / 2);                                // and leave room for the lows
+    CHECK(blue(three.inks[0]) > red(three.inks[0]));
+    const auto hat = waveBar({80, 10, 20, 100}, WaveStyle::ThreeBand, kPlain);
+    CHECK(hat.tall[2] == 80); // all of a hat is highs
+    const auto bass = waveBar({200, 200, 100, 50}, WaveStyle::ThreeBand, kPlain);
+    const auto voice = waveBar({200, 100, 200, 50}, WaveStyle::ThreeBand, kPlain);
+    CHECK(bass.inks[0] == three.inks[0] && red(voice.inks[0]) > blue(voice.inks[0]));
+    CHECK(bass.tall[1] > bass.tall[2] && voice.tall[1] > voice.tall[2]); // where both are
+    CHECK(bass.inks[1] == voice.inks[1] && bass.inks[1] != voice.inks[0] && bass.inks[2] == voice.inks[2]);
+    // A colour is never taller than the one behind it
     for (int i = 0; i < 6 * 6 * 6; ++i)
     {
         const auto level = [](int k) { return static_cast<std::uint8_t>(k * 50); };
-        const auto w = waveLayers({250, level(i % 6), level(i / 6 % 6), level(i / 36)}, WaveStyle::ThreeBand, kPlain);
-        for (std::size_t k = 1; k < w.count; ++k)
-            CHECK(w.layers[k].ink != bass.layers[0].ink && w.layers[k].height <= w.layers[k - 1].height);
+        const auto w = waveBar({250, level(i % 6), level(i / 6 % 6), level(i / 36)}, WaveStyle::ThreeBand, kPlain);
+        CHECK(w.tall[0] == 250 && w.tall[1] <= w.tall[0] && w.tall[2] <= w.tall[1]);
     }
-    CHECK(waveLayers(unknown, WaveStyle::ThreeBand, kPlain).layers[0].ink == kPlain);
-    CHECK(waveLayers(unknown, WaveStyle::ThreeBand, kPlain).count == 1);
+    const auto plain = waveBar(unknown, WaveStyle::ThreeBand, kPlain);
+    CHECK(plain.inks[0] == kPlainInk && plain.tall[0] == 200 && plain.tall[1] == 0 && plain.tall[2] == 0);
 }
 
 void takesInTurns()

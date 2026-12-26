@@ -2,10 +2,11 @@
 // driver (the Vivante -fb flavour, platform/imx6/display/EglSurface); this file
 // only draws, through the surface's hal::Gles2Api table — no GL header or library above the platform.
 //
-// Drawing: the whole DrawList becomes one vertex array and ONE glDrawArrays per frame. Rounded rectangles and their
-// outlines are quads whose fragment shader evaluates a rounded-box signed distance (anti-aliased, any radius); glyphs
-// are quads sampling the 8-bit atlas (an ALPHA texture). Client-side vertex arrays, no per-frame allocation after the
-// first frames.
+// Drawing: the whole DrawList becomes one vertex array, drawn by one glDrawArrays between waveforms. Rounded rectangles
+// and their outlines are quads whose fragment shader evaluates a rounded-box signed distance (anti-aliased, any
+// radius); glyphs are quads sampling the 8-bit atlas (an ALPHA texture). A waveform is one quad too, whatever its
+// width: its columns go up in one small texture a frame, and a second shader works out its colours and soft edges.
+// Client-side vertex arrays, no per-frame allocation after the first frames.
 //
 // Scale: the canvas (800 × 480 lpx) is drawn at the atlas's scale, centred in the surface. The letterbox takes the
 // canvas background (the first full-canvas fill). Glyphs are rasterised offline at that scale, so text stays exact.

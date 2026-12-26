@@ -17,16 +17,20 @@ using gui::home::TimelineView;
 int tallestAt(const gui::DrawList& dl, const Box& box)
 {
     int at = -1;
-    float tallest = box.h * 0.25f;
+    std::uint8_t tallest = 0;
     for (const auto& c : dl.commands())
     {
         const auto& r = c.rect;
-        const bool inside = r.x >= box.x && r.x < box.x + box.w && r.y >= box.y && r.y + r.h <= box.y + box.h;
-        // The grid's lines and the playhead are as tall as the box
-        if (c.op != gui::DrawCmd::Op::Fill || r.w != 1 || ! inside || r.h <= tallest || r.h >= box.h * 0.95f)
+        const bool inside = r.x >= box.x && r.right() <= box.x + box.w && r.y >= box.y && r.bottom() <= box.y + box.h;
+        if (c.op != gui::DrawCmd::Op::Wave || ! inside)
             continue;
-        tallest = r.h;
-        at = static_cast<int>(r.x - box.x);
+        const auto bars = dl.barsOf(c);
+        for (std::size_t i = 0; i < bars.size(); ++i)
+            if (bars[i].tall[0] > tallest)
+            {
+                tallest = bars[i].tall[0];
+                at = static_cast<int>(r.x - box.x) + static_cast<int>(i);
+            }
     }
     return at;
 }

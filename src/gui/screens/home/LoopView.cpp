@@ -70,14 +70,14 @@ void wave(DrawList& dl, const HomeView& view, const ::gui::tokens::Palette& p)
     const float from = beatX(loop.from), to = beatX(loop.to), now = beatX(loop.beat);
     if (loop.on)
         dl.fill({from, r.y, to - from, r.h}, opaque(kLoopRgb, 0.22f));
+    waveIn(dl, r);
     for (int i = 0; i < static_cast<int>(r.w); ++i)
     {
         const float x = r.x + static_cast<float>(i);
         const float at = static_cast<float>(i) / r.w;
         const bool in = loop.on && x >= from && x < to;
         const bool dim = loop.loopBeat >= 0 ? ! in : x >= now; // not heard now, or from the round before
-        waveColumn(dl, x, spanOf(r), takePart(loop.wave, at, at + 1 / r.w), Half::Both, {view.waveStyle, p.on},
-                   dim ? 0.35f : 0.85f);
+        waveColumn(dl, takePart(loop.wave, at, at + 1 / r.w), {view.waveStyle, p.on}, dim ? 0.35f : 0.85f);
     }
     if (loop.on)
         for (const float x : {from, to - 2})

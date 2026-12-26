@@ -32,17 +32,20 @@ void wholeTake(DrawList& dl, const HomeView& view, const UiContext& ctx, const T
     const auto& p = ctx.palette;
     const std::uint32_t colour = c.onMain ? p.on : p.cue;
     const float share = roundShare(c), start = wrapShare(c.roundStart), middle = r.y + r.h * 0.5f;
+    const auto shade = [&](float from, float to)
+    { dl.fill({r.x + from * r.w, r.y, (to - from) * r.w, r.h}, ::gui::theme::withOpacity(colour, 0.16f)); };
+    shade(share >= 1 ? 0 : start, std::min(share >= 1 ? 1 : start + share, 1.0f));
+    if (share < 1 && start + share > 1) // over the take's end
+        shade(0, start + share - 1);
+    dl.wave(r.x, middle, r.h * 0.5f - 2, WaveSide::Both);
     for (int i = 0; static_cast<float>(i) < r.w; ++i)
     {
-        const float at = (static_cast<float>(i) + 0.5f) / r.w, x = r.x + static_cast<float>(i);
+        const float at = (static_cast<float>(i) + 0.5f) / r.w;
         const float into = wrapShare(at - start);
         const bool in = share >= 1 || into < share;
-        if (in)
-            dl.fill({x, r.y, 1, r.h}, ::gui::theme::withOpacity(colour, 0.16f));
         const float from = in ? playedShare(c, into / share) : at;
         const auto part = takePart(view.sliceWave, from, from + 1 / r.w);
-        waveColumn(dl, x, {middle, r.h * 0.5f - 2}, part, Half::Both,
-                   in ? WaveLook{view.waveStyle, colour} : WaveLook{WaveStyle::Solid, p.muted}, 1);
+        waveColumn(dl, part, in ? WaveLook{view.waveStyle, colour} : WaveLook{WaveStyle::Solid, p.muted}, 1);
     }
     // The slices' markers, from the loop's start. A long take shows every second one, or fewer.
     const float beats = static_cast<float>(c.beats);
@@ -108,13 +111,6 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
     const std::uint32_t colour = c->onMain ? p.on : p.cue;
     if (cut)
         dl.fill({nowFrom, box.y, nowTo - nowFrom, box.h}, faded(colour, 0.22f));
-    const auto tint = [](int row) { return 0xFF000000u | kGrooveLook[static_cast<std::size_t>(row)].rgb; };
-    // What the groove changes is marked in its row's colour, a silent slice too
-    if (grooves)
-        for (int i = 0; i < std::min(slices, GrooveView::kMaxSlices); ++i)
-            if (const auto& s = g.slices[static_cast<std::size_t>(i)]; s.row >= 0)
-                dl.fill({edge(i), box.y, edge(i + 1) - edge(i), s.silent ? box.h : 4.0f},
-                        faded(tint(s.row), s.silent ? 0.16f : 1.0f));
 
     // A gap that LOOP or PING-PONG fills is shaded, as what fills it can be too quiet to see
     if (c->sliced && c->speed < 1 && c->sliceGap != TakeCell::SliceGap::Silence)
@@ -130,12 +126,12 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
     const float middle = box.y + box.h * 0.5f, reach = box.h * 0.5f - 4;
     // On SLICE, the round as it sounds: each slice at the take's own speed, its gap filled and fainter
     const float column = roundShare(*c) / box.w / (c->sliced && c->speed > 0 ? c->speed : 1.0f);
+    dl.wave(box.x, middle, reach, WaveSide::Both);
     for (int i = 0; static_cast<float>(i) < box.w; ++i)
     {
         const float x = box.x + static_cast<float>(i);
         float beat = static_cast<float>(i) / perBeat;
         SliceSound sound;
-        std::uint32_t ink = colour;
         if (cut)
         {
             const int slice = std::min(static_cast<int>(beat / c->markerBeats), slices - 1);
@@ -151,16 +147,23 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
                 sound.at = std::max(std::min(part, part / speed) - sound.at, 0.0f);
             sound.silent = sound.silent || step.silent;
             beat = std::min(step.from * c->markerBeats + sound.at, c->roundBeats);
-            if (step.row >= 0)
-                ink = tint(step.row);
         }
         const float from = playedShare(*c, beat / c->roundBeats);
         const auto part = sound.silent ? base::WaveColumn{} : takePart(view.sliceWave, from, from + column);
         const bool lit = cut && x >= nowFrom && x < nowTo;
-        // A variation's colours say which row changed a slice
-        waveColumn(dl, x, {middle, reach}, part, Half::Both, {grooves ? WaveStyle::Solid : view.waveStyle, ink},
-                   (lit ? 1.0f : 0.6f) * (sound.filled ? 0.5f : 1.0f));
+        waveColumn(dl, part, {view.waveStyle, colour}, (lit ? 1.0f : 0.6f) * (sound.filled ? 0.5f : 1.0f));
     }
+    // What the groove changes, in its row's colour: a band on top, and see-through over the slice
+    if (grooves)
+        for (int i = 0; i < std::min(slices, GrooveView::kMaxSlices); ++i)
+            if (const auto& s = g.slices[static_cast<std::size_t>(i)]; s.row >= 0)
+            {
+                constexpr float kBand = 4, kOver = 0.28f;
+                const std::uint32_t row = 0xFF000000u | kGrooveLook[static_cast<std::size_t>(int{s.row})].rgb;
+                const float x = edge(i), w = edge(i + 1) - x;
+                dl.fill({x, box.y, w, kBand}, row);
+                dl.fill({x, box.y + kBand, w, box.h - kBand}, faded(row, kOver));
+            }
 
     for (int i = 0; i < slices; ++i)
         markerLine(dl, ctx, edge(i), box.y, box.h, static_cast<float>(i) * c->markerBeats, cut ? 1 : 0.4f);

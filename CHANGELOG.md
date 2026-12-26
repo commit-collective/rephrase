@@ -8,9 +8,10 @@ Waveforms show what is in the sound, in the colours you know from the players, a
 
 ### Waveforms
 
-- LINE IN, MAIN, the takes and the players' tracks are coloured: red for lows, green for mids and blue for highs.
+- LINE IN, MAIN, the players' tracks and the take on the SLICE and HOT SLICE pages are coloured: red for lows, green for mids and blue for highs.
 - WAVEFORM in the Settings picks how: SOLID for one colour, RGB, or 3-BAND for lows, mids and highs apart.
-- Scrolling waveforms are smoother and keep their shape as they move.
+- Waveforms have smooth edges and keep their shape as they scroll.
+- HOT SLICE lays a row's colour over the slices it changed.
 - LINE IN, MAIN and the takes show finer detail.
 
 ## v0.13.0

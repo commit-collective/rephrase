@@ -303,7 +303,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         else if (stemsPage())
             stemPad(c.value);
         else if (loopPage())
-            loopPad(c.value);
+            loopPress(loopBeatOf(c.value));
         else
             pad(page_.slotOf(c.value), nowMs);
         break;
@@ -1537,7 +1537,7 @@ void Home::touch(int x, int y)
     else if (const int part = stemsPage() ? gui::home::stemPadAt(x, y) : -1; part >= 0)
         stemPad(part);
     else if (const int loop = loopPage() ? gui::home::loopPadAt(x, y) : -1; loop >= 0)
-        loopPad(loop);
+        loopPress(loop);
     else if (const int pad = takePage() ? gui::home::miniPadAt(x, y)
                                         : gui::home::takeAt(layout, view_.timeline, view_.sampling, x, y);
              page_.slotOf(pad) >= 0)
@@ -2462,13 +2462,14 @@ void Home::lamps(surface::LampFrame& f) const
         {
             using Cell = gui::home::LoopView::Cell;
             const auto& loop = view_.loop;
-            const Cell cell = loop.cells[static_cast<std::size_t>(pad)];
+            const int beat = loopBeatOf(pad);
+            const Cell cell = loop.cells[static_cast<std::size_t>(beat)];
             auto& lamp = f[hal::pad(pad + 1)];
-            if (pad == loop.head())
+            if (beat == loop.head())
                 lamp = {M::On, lc::white};
             else if (cell == Cell::Loop || cell == Cell::In)
                 lamp = {loop.waits || cell == Cell::In ? M::BlinkFast : M::On, gui::home::kLoopRgb};
-            else if (loop.loopBeat >= 0 && pad == loop.main())
+            else if (loop.loopBeat >= 0 && beat == loop.main())
                 lamp = {M::Level, lc::white, 0, gui::home::kLoopMainLamp};
             else
                 lamp = {M::Level, gui::home::kLoopBeatRgb, 0,

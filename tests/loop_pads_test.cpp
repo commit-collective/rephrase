@@ -24,6 +24,13 @@ constexpr Spec beats(int from, int to) // pads, both in it
     return {(to - from + 1) * kBeat, from * kBeat};
 }
 
+void order()
+{
+    constexpr int kBeats[16] = {12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3}; // from the bottom left pad
+    for (int pad = 0; pad < 16; ++pad)
+        CHECK(app::loopBeatOf(pad) == kBeats[pad] && app::loopBeatOf(kBeats[pad]) == pad);
+}
+
 void inAndOut()
 {
     app::LoopPads pads;
@@ -106,6 +113,7 @@ void waveform()
 
 int main()
 {
+    order();
     inAndOut();
     ends();
     knobs();

@@ -1,6 +1,6 @@
-// The pads on the LOOP page: the 16 beats MAIN goes round in, and its loop from one pad to another. With no loop, a pad
-// is its IN and the next one its OUT, both in it. With one on, a pad moves the end that is nearest. The knobs set its
-// length and move it. Plain code, tested on the host (tests/loop_pads_test.cpp).
+// The pads on the LOOP page: the 16 beats MAIN goes round in, and its loop from one beat to another. With no loop, a
+// press is its IN and the next one its OUT, both in it. With one on, a press moves the end that is nearest. The knobs
+// set its length and move it. Plain code, tested on the host (tests/loop_pads_test.cpp).
 #pragma once
 
 #include "engine/Looper.h"
@@ -13,7 +13,15 @@ namespace app
 {
 inline constexpr int kLoopLengthKnob = 1, kLoopMoveKnob = 2;
 
-// The first and the last beat a loop has a part of, as pads
+// The beat of a pad, 0 to 15 from the bottom left, and the pad of a beat. Beats run from the top row down, a bar a row,
+// like the steps on the panel.
+inline constexpr int loopBeatOf(int pad) noexcept
+{
+    constexpr int kAcross = 4;
+    return engine::kLoopRoundBeats - kAcross - pad / kAcross * kAcross + pad % kAcross;
+}
+
+// The first and the last beat a loop has a part of
 struct LoopEnds
 {
     int in = 0, out = 0;
@@ -55,7 +63,8 @@ inline engine::LoopSpec loopMoved(engine::LoopSpec s, int clicks, bool fine) noe
 class LoopPads
 {
 public:
-    // The loop a pad asks for, with `now` on MAIN. None for an IN, which waits for its OUT, and when nothing changes
+    // The loop a press on a beat asks for, with `now` on MAIN. None for an IN, which waits for its OUT, and when
+    // nothing changes
     std::optional<engine::LoopSpec> press(int pad, const engine::LoopSpec& now) noexcept
     {
         if (pad < 0 || pad >= engine::kLoopRoundBeats)

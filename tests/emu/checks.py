@@ -699,17 +699,19 @@ def check_loop(r, c):
 
     s.pump(2.2)
     p.press(MODE)
-    p.pad(0)
+    p.pad(12)  # the top left one, the first beat
     s.pump(0.3)
     s.shot(os.path.join(OUT, "loop_in.png"))
-    p.pad(0)
+    p.pad(12)
     c.expect(log.wait("LOOP 1 BEAT from 1", 2, s.pump), "IN and OUT do not loop MAIN: %s" % log.recent())
     loop = heard("one beat")
     c.expect(len(loop) >= 6 and len(set(loop)) == 1 and loop[0] in want, "MAIN should repeat one beat of %s: %s" % (want, loop))
     s.shot(os.path.join(OUT, "loop_on.png"))
-    p.pad(1)
+    p.pad(13)
     c.expect(log.wait("LOOP 2 BEATS from 1", 2, s.pump), "a pad does not move the OUT: %s" % log.recent())
     two = heard("two beats")
+    lit = [max(rgb_lamp(s.lamps, pad)) for pad in range(16)]
+    c.expect(min(lit[12:14]) > max(lit[:12] + lit[14:]), "the loop's two pads should be the brightest: %s" % lit)
     c.expect(len(two) >= 6 and len(set(two)) == 2 and set(two[::2]) != set(two[1::2]) and loop[0] in two,
              "MAIN should go round two beats: %s" % two)
     s.shot(os.path.join(OUT, "loop_two.png"))

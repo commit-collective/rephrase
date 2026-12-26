@@ -328,7 +328,7 @@ private:
     void groovePadUp(int pad, double nowMs);
     void setGroove(int slot, int what, const engine::Groove& g); // `what`: the edit, for the undo step
     void fillGroove();
-    void loopPad(int pad); // on the LOOP page (HomeLoop.cpp)
+    void loopPress(int beat); // on the LOOP page (HomeLoop.cpp)
     void toggleLoop();
     void sendLoop(const engine::LoopSpec& to, bool last = false); // `last`: the last beats played, as many as it has
     void editLoop(int knob, ParamEdit::Kind kind, int value, bool fine);

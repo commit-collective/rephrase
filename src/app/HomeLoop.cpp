@@ -69,7 +69,7 @@ void Home::sendLoop(const engine::LoopSpec& to, bool last)
         APP_LOG_INFO("takes", "LOOP %s from %s", lengthName(to.length).c_str(), beatName(to.start).c_str());
 }
 
-void Home::loopPad(int pad)
+void Home::loopPress(int beat)
 {
     if (! loopNow().on() && ! mainHeard())
     {
@@ -77,7 +77,7 @@ void Home::loopPad(int pad)
         notify("NOTHING ON MAIN TO LOOP");
         return;
     }
-    if (const auto to = loopPads_.press(pad, loopNow()))
+    if (const auto to = loopPads_.press(beat, loopNow()))
         sendLoop(*to);
 }
 

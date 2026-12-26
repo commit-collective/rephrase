@@ -542,9 +542,9 @@ always starts with the effect off.
 Hold a part of what Rephrase plays on MAIN and let it go round, to build tension or to stretch a moment. Press **MODE** to
 open the LOOP page, and MODE again to close it.
 
-The page shows MAIN's waveform over 16 beats, four bars, with a line where MAIN is. The 16 pads are those beats, in
-the order you count them, and the white pad moves along with the music. What is ahead of the line is dimmer: it is from the
-four bars before. The count starts on pad 1 when MAIN starts playing, and again with each snapshot or drop.
+The page shows MAIN's waveform over 16 beats, four bars, with a line where MAIN is. The 16 pads are those beats, a
+bar on each row from the top row down, and the white pad moves along with the music. What is ahead of the line is dimmer: it is from the
+four bars before. The count starts on the top left pad when MAIN starts playing, and again with each snapshot or drop.
 
 - **Tap a pad for IN, then one for OUT.** The loop goes from the first beat to the last, both included. Tap the same pad
   twice to loop one beat.

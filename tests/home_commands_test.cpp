@@ -77,13 +77,15 @@ void panel()
     CHECK(app::homeCommand(ev(Control::Strip, K::Release), s).kind == H::StripUp);
     CHECK(app::homeCommand(ev(Control::StripHold, K::Press), s).kind == H::StripHold);
     CHECK(app::homeCommand(ev(Control::PadModeHotSlice, K::Press), s).kind == H::None);
-    s.strip = app::StripUse::Phones; // SHIFT went up first
+    CHECK(app::homeCommand(ev(Control::StripMode, K::Press), s).kind == H::None); // the LOOP page's
+    s.strip = app::StripUse::Phones;                                              // SHIFT went up first
     CHECK(app::homeCommand(ev(Control::Strip, K::Value, 90), s).kind == H::PhonesMix);
     s.shift = true;
     s.strip = app::StripUse::Fx;
     CHECK(app::homeCommand(ev(Control::Strip, K::Value, 90), s).kind == H::StripFx);
     s.strip = app::StripUse::None;
     CHECK(app::homeCommand(ev(Control::PadModeHotSlice, K::Press), s).kind == H::Vary);
+    CHECK(app::homeCommand(ev(Control::StripMode, K::Press), s).kind == H::Loop);
     CHECK(app::homeCommand(ev(Control::Rec, K::Press), s).kind == H::RecRetro);
     CHECK(app::homeCommand(ev(Control::Back, K::Press), s).kind == H::Quit);
     CHECK(app::homeCommand(ev(Control::FxSelect, K::Press), s).kind == H::FxPick);

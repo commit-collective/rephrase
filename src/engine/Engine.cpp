@@ -49,6 +49,36 @@ void Engine::settleMainFx() noexcept
         mainFx_.cut();
 }
 
+// Takes cut from MAIN follow its own loop. `first` is MAIN's next frame, heard a round trip later on the grid.
+void Engine::followMainLoop(std::uint64_t first) noexcept
+{
+    const LoopSpec loop = looper_.state().spec;
+    if (source_ != kSourceMain || ! loop.on())
+        return bank_.setMainLoop({});
+    bank_.setMainLoop(TakeBank::MainLoop{Looper::wholeBeats(loop),
+                                         static_cast<double>(first) + roundTrip_ + looper_.framesToStart()});
+}
+
+// MAIN's loop over the n frames from `first`, before the effect. New takes come whole on the frame it changes with
+// them.
+void Engine::loopMain(std::uint64_t first, int n, const FxClock& clock) noexcept
+{
+    const Transport transport = bank_.transport();
+    const bool heard = transport != Transport::Paused, stopped = heard && transport != Transport::Playing;
+    if (mainStopped_ && ! stopped)
+        looper_.begin();
+    mainStopped_ = stopped;
+    const std::int64_t left = bank_.framesToLoop(first);
+    const int kept = static_cast<int>(std::min<std::int64_t>(left, n));
+    looper_.process(mainL_.data(), mainR_.data(), kept, clock, heard, left);
+    if (kept == n)
+        return;
+    bank_.keepLoop();
+    looper_.land(nextLoop_);
+    looper_.process(mainL_.data() + kept, mainR_.data() + kept, n - kept,
+                    {clock.beat + kept * clock.perFrame, clock.perFrame}, heard, TakeBank::kNever);
+}
+
 std::uint32_t Engine::takeCapacity() const noexcept
 {
     return static_cast<std::uint32_t>(std::ceil(kLongestTake * framesPerBeat(kSlowestBpm, sampleRate_))) + kSeamFrames;
@@ -76,6 +106,12 @@ void Engine::prepare(const hal::AudioFormat& format)
     base::os::prefault(effectStorage_.data(), effectStorage_.size() * sizeof(float));
     bank_.attachEffects(effectStorage_.data());
     mainFx_.attach(effectStorage_.data() + TakeBank::kEffectFloats);
+    const std::size_t looped = takeCapacity();
+    static_assert(Looper::kBeats == kLongestTake);
+    loopStorage_.assign(4 * looped, 0.0f);
+    base::os::prefault(loopStorage_.data(), loopStorage_.size() * sizeof(float));
+    looper_.attach(loopStorage_.data(), loopStorage_.data() + 2 * looped, looped);
+    nextLoop_ = {};
     settings_.rate = sampleRate_;
     settings_.roundTripFrames = roundTrip_;
     settings_.graceFrames = static_cast<int>(kGraceMs * sampleRate_ / 1000.0);
@@ -137,6 +173,17 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
             bank_.drop(0);
             dropFx_ = {true, c.fx, c.fxOn};
         }
+        if (c.setLoop)
+        {
+            nextLoop_ = c.loop;
+            bank_.landLoop(c.goBeats);
+        }
+        break;
+    case K::Loop:
+        if (c.loopLast)
+            looper_.last(c.loop.length);
+        else
+            looper_.set(c.loop);
         break;
     case K::MainFx:
         if (dropFx_.waits && ! c.fxOn)
@@ -150,13 +197,25 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
     case K::Drop:
         bank_.drop(c.pads);
         dropFx_ = {true, c.fx, c.fxOn};
+        nextLoop_ = {};
+        bank_.landLoop();
         break;
     case K::Play:
+        if (bank_.stopping()) // undone, and the loop's end with it
+            bank_.keepLoop();
         bank_.play();
         break;
     case K::Stop:
         settleMainFx();
         bank_.stop();
+        nextLoop_ = {}; // with the takes, on their bar or now
+        if (bank_.stopping())
+            bank_.landLoop();
+        else
+        {
+            bank_.keepLoop();
+            looper_.set({});
+        }
         break;
     case K::Controls:
         (void)bank_.setControls(c.slot, c.controls, c.countBeats, c.take);
@@ -264,6 +323,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
         command(c, first);
         ++applied_;
     }
+    followMainLoop(first);
     // The takes' PHONES go through the alignment with the monitor, in parts the scratch buffers hold. MAIN's copy for
     // the strip's blend goes through the same alignment, so both sides of the blend keep one timing.
     const bool monitor = monitor_.load(std::memory_order_relaxed);
@@ -290,6 +350,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
                       tap ? tapR_.data() : nullptr);
         // MAIN's effect, on everything there: the speakers, PHONES' MAIN side and what is recorded from it
         const FxClock clock = bank_.fxClock(static_cast<std::int64_t>(first) + done + roundTrip_);
+        loopMain(first + static_cast<std::uint64_t>(done), n, clock);
         // Up to the drop, MAIN's effect as it was, and from its frame on as the drop leaves it
         const int held = bank_.framesToDrop(first + static_cast<std::uint64_t>(done), n);
         mainFx_.process(mainL_.data(), mainR_.data(), held, clock, sampleRate_);
@@ -347,6 +408,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
                      s.retroWhy = r.why;
                      s.applied = applied_;
                      s.dropping = bank_.dropping();
+                     s.loop = looper_.state();
                      s.retroFromAgoMs =
                          static_cast<float>((end - static_cast<double>(r.startFrame)) * 1000.0 / sampleRate_);
                      s.retroToAgoMs =

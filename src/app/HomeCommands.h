@@ -44,6 +44,7 @@ struct HomeCommand
         Rec,        // REC
         RecRetro,   // SHIFT + REC
         Vary,       // SHIFT + HOT SLICE
+        Loop,       // SHIFT + MODE: MAIN's loop, on or off
         Step,       // a step key: value, its place on the page, 0 to 15
         StepHold,   // SHIFT + a step key: value, the same
         StepUp,     // a step key let go: value, the same
@@ -133,6 +134,8 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandStat
         return {H::StripHold};
     if (e.control == C::PadModeHotSlice && press && s.shift)
         return {H::Vary};
+    if (e.control == C::StripMode && press && s.shift)
+        return {H::Loop};
     if (e.control == C::PadModeMute && press)
         return {H::PhonesPage};
     if (hal::isPad(e.control) && press)

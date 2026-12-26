@@ -69,7 +69,8 @@ to fit.
 
 Rephrase starts in **LOOP** for length. When the player reports a 2, 4, 8, 16 or 32 beat loop, Rephrase
 uses its length and, when known, its start. Otherwise it uses the fallback length, initially 4 beats.
-Choose a fixed length to ignore the player's loop and use your own grid.
+Choose a fixed length to ignore the player's loop and use your own grid. With INPUT on MAIN, a
+[loop on MAIN](#loop-main) sets the length and the start in the same way.
 
 Tap a knob's name or value to reset it. INPUT returns to MASTER, LENGTH to LOOP, and GRID and OFFSET
 to their startup values. A value shows gray where a tap would put it, and white once you move it. Knobs 5 and 6 have no sampling assignments.
@@ -221,7 +222,8 @@ STOP turns HOLD off and drops nothing. An effect you had set to go off stays on.
 
 ### Snapshots
 
-A snapshot holds the 16 pads as they are: each pad's take, its knobs, and which pads play on MAIN. Keep up to 64 of
+A snapshot holds the 16 pads as they are: each pad's take, its knobs, and which pads play on MAIN. It keeps the length and
+place of [MAIN's loop](#loop-main) too. Keep up to 64 of
 them on the step keys, in four pages of 16, and switch between them to build a progression, like scenes.
 
 - **An empty step key** stores the pads in that snapshot. A pad waiting to start or stop on the next bar is stored
@@ -535,6 +537,47 @@ The effect works on what Rephrase plays on MAIN, not on the decks. PHONES has it
 MAIN includes it. Its knobs are on the FX page. Rephrase remembers them for next time, whichever session you load, but it
 always starts with the effect off.
 
+### Loop MAIN
+
+Hold a part of what Rephrase plays on MAIN and let it go round, to build tension or to stretch a moment. Press **MODE** to
+open the LOOP page, and MODE again to close it.
+
+The page shows MAIN's waveform over 16 beats, four bars, with a line where MAIN is. The 16 pads are those beats, in
+the order you count them, and the white pad moves along with the music. What is ahead of the line is dimmer: it is from the
+four bars before. The count starts on pad 1 when MAIN starts playing, and again with each snapshot or drop.
+
+- **Tap a pad for IN, then one for OUT.** The loop goes from the first beat to the last, both included. Tap the same pad
+  twice to loop one beat.
+- **It starts at once** when those beats have just gone by. If the OUT is still to come, MAIN plays on up to it and the
+  loop starts there. Its pads blink until then.
+- **Tap another pad** while it loops to move the end that is nearest, IN or OUT.
+- **SHIFT + MODE** lets go of the loop. With none on, it loops the last beats played, as many as your last loop had, or one
+  bar to begin with. It works on any page.
+
+You can touch the beats on the screen too. Two knobs shape the loop:
+
+| Knob | What it does |
+|---|---|
+| 1, LENGTH | Halves or doubles the loop, from 1/8 beat to 16 beats. With no loop on, it sets what SHIFT + MODE loops |
+| 2, MOVE | Moves the loop a beat a click, or by its own length when that is shorter. With SHIFT, by 1/8 beat |
+
+Touch a knob's value to put it back: LENGTH to one bar, MOVE onto its beat.
+
+While it loops, the loop's pads are orange and the waveform stays still. The white pad follows the loop, and a dimmer one
+shows where MAIN would be. The takes run on underneath without being heard, so when you let go they are where they would
+have been. A take you launch meanwhile is not heard until you let go either, which is a way to set up what comes next.
+Move the loop to beats that were not kept and MAIN comes back until they have played.
+
+A drop, a snapshot and STOP all end the loop. A snapshot remembers which beats were looped, never the sound. When you play
+that snapshot, its loop starts once those beats of its own takes have played. A snapshot stored without a loop plays without
+one. An arrangement does not record loops, and undo does not change the loop that plays.
+
+The loop holds what Rephrase plays, not the decks. MAIN's effect plays over it, and a recording from MAIN catches both.
+To keep a loop as a take, turn INPUT to MAIN and leave LENGTH on LOOP. A loop of 2, 4, 8 or 16 beats is recorded whole,
+from its IN. With any other length the take has LENGTH's fallback, 4 beats to begin with, and starts on your GRID.
+While a loop is on, the box at the top right shows its length on every page. The word REPEAT next to MODE blinks
+slowly, or fast while the loop waits.
+
 ## Sessions
 
 A session is the 16 pads saved to the USB stick: each take's audio and its knobs, and the snapshots and the arrangement with
@@ -570,7 +613,7 @@ Without SHIFT, press **BAR 1**, **2**, **3** or **4**, or tap **A**, **B**, **C*
 remembers its own view. Sampling starts on A and performing on C.
 
 **BACK** returns to the page you were on before: the previous view, or the view under PROJECT, SCENE, the settings,
-the PHONES page, the SLICE and HOT SLICE pages, the stem page or the FX page. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
+the PHONES page, the SLICE and HOT SLICE pages, the stem page, the FX page or the LOOP page. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
 paused or about to start, the bar and the beat, the master's tempo or the own clock's, the deck the input follows and

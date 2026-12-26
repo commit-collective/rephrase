@@ -18,6 +18,13 @@ bool loopOfTakeLength(std::uint32_t beats) noexcept
 {
     return beats == 2 || beats == 4 || beats == 8 || beats == 16 || beats == 32;
 }
+
+bool startsTake(const Grid& g, const Beat& b, int gridBeats) noexcept
+{
+    if (! g.loopAt || ! loopOfTakeLength(g.loopBeats))
+        return startsTake(b, gridBeats, g.loopBeats, g.loopFirst);
+    return mod(std::llround((b.frame - *g.loopAt) / g.framesPerBeat), g.loopBeats) == 0;
+}
 } // namespace
 
 Beat Grid::beatAt(std::int64_t k) const noexcept
@@ -68,7 +75,7 @@ std::optional<Beat> nextStart(const Grid& g, double frame, int gridBeats) noexce
         return std::nullopt;
     const auto k0 = static_cast<std::int64_t>(std::ceil((frame - g.anchor.frame) / g.framesPerBeat - 1e-6));
     for (std::int64_t k = k0; k < k0 + 64; ++k)
-        if (const Beat b = g.beatAt(k); startsTake(b, gridBeats, g.loopBeats, g.loopFirst))
+        if (const Beat b = g.beatAt(k); startsTake(g, b, gridBeats))
             return b;
     return std::nullopt;
 }
@@ -79,7 +86,7 @@ std::optional<Beat> lastStart(const Grid& g, double frame, int gridBeats) noexce
         return std::nullopt;
     const auto k0 = static_cast<std::int64_t>(std::floor((frame - g.anchor.frame) / g.framesPerBeat + 1e-6));
     for (std::int64_t k = k0; k > k0 - 64; --k)
-        if (const Beat b = g.beatAt(k); startsTake(b, gridBeats, g.loopBeats, g.loopFirst))
+        if (const Beat b = g.beatAt(k); startsTake(g, b, gridBeats))
             return b;
     return std::nullopt;
 }

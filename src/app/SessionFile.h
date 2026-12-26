@@ -1,7 +1,8 @@
 // A saved session on the stick: a folder per session under <data>/sessions, numbered 0001, 0002 and on, with
 //
 //   session.txt   the pads' settings, key=value lines as in rephrase.conf: pad.<n>.<field>=<value>, and the
-//                 snapshots': snapshot.<s>.main=<pads on MAIN, one bit each> and snapshot.<s>.pad.<n>.<field>=<value>
+//                 snapshots': snapshot.<s>.main=<pads on MAIN, one bit each> and snapshot.<s>.pad.<n>.<field>=<value>,
+//                 with snapshot.<s>.loop=<length> <start> for a loop on MAIN, in eighths of a beat
 //   takeNN.wav    each filled pad's take, 32-bit float stereo at the engine's rate, NN its pad from 01
 //                 The arrangement's: arrangement.beats, .loop, .pad.<n>.<field> for its take <n> and a line
 //                 arrangement.event=<beat>|<pad>|<take>|<on MAIN>|<field>=<value>... for each change of a pad
@@ -18,6 +19,7 @@
 
 #include "app/Arrangement.h"
 #include "app/TakeName.h"
+#include "engine/Looper.h"
 #include "engine/TakeVoice.h"
 
 #include <cstddef>
@@ -63,6 +65,7 @@ struct SavedSnapshot
     int index = 0;          // from 0, under kSnapshots
     std::uint32_t main = 0; // the pads on MAIN, one bit each
     std::vector<SavedPad> pads;
+    engine::LoopSpec loop{}; // MAIN's
     bool operator==(const SavedSnapshot&) const = default;
 };
 // The arrangement as session.txt keeps it, its takes' `pad` their place

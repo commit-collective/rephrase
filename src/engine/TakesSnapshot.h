@@ -4,6 +4,7 @@
 
 #include "base/rt/SpscQueue.h"
 #include "base/rt/TripleBuffer.h"
+#include "engine/Looper.h"
 #include "engine/Takes.h"
 
 #include <array>
@@ -18,6 +19,7 @@ struct TakesSnapshot
     int retroWhy = 0;
     float retroFromAgoMs = 0, retroToAgoMs = 0;
     bool dropping = false;     // what STRIP HOLD let go waits for its launch boundary
+    LoopState loop;            // MAIN's
     std::uint32_t applied = 0; // the commands the engine has taken so far, to compare with Engine::sent()
     std::uint32_t lastId = 0;  // the last id a take was given: a restored take of a loaded session takes the next
 };

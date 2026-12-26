@@ -2,6 +2,7 @@
 
 #include "gui/screens/home/GrooveView.h"
 #include "gui/screens/home/HomeLayout.h"
+#include "gui/screens/home/LoopView.h"
 #include "gui/screens/home/StemsView.h"
 
 #include "base/Log.h"
@@ -285,6 +286,9 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         if (stripFx_.lift(gate_.on()))
             sendMainFx();
         break;
+    case H::Loop:
+        toggleLoop();
+        break;
     case H::StripHold:
         stripHold();
         break;
@@ -298,6 +302,8 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
             view_.takes.selected = page_.slotOf(c.value);
         else if (stemsPage())
             stemPad(c.value);
+        else if (loopPage())
+            loopPad(c.value);
         else
             pad(page_.slotOf(c.value), nowMs);
         break;
@@ -844,6 +850,8 @@ void Home::turn(int knob, int steps)
 {
     if (fxPage())
         return editFx(knob, ParamEdit::Kind::Step, steps, shift_);
+    if (loopPage())
+        return editLoop(knob, ParamEdit::Kind::Step, steps, shift_);
     const ParamId id = knobParam(knobs(), knob);
     if (id == ParamId::None)
         return;
@@ -1016,6 +1024,8 @@ void Home::fillEncoders(double nowMs)
     e = {};
     if (fxPage())
         return fillFx(nowMs);
+    if (loopPage())
+        return fillLoopKnobs();
     const ParamContext ctx = context();
     if (! view_.sampling || slicePages())
     {
@@ -1526,6 +1536,8 @@ void Home::touch(int x, int y)
     }
     else if (const int part = stemsPage() ? gui::home::stemPadAt(x, y) : -1; part >= 0)
         stemPad(part);
+    else if (const int loop = loopPage() ? gui::home::loopPadAt(x, y) : -1; loop >= 0)
+        loopPad(loop);
     else if (const int pad = takePage() ? gui::home::miniPadAt(x, y)
                                         : gui::home::takeAt(layout, view_.timeline, view_.sampling, x, y);
              page_.slotOf(pad) >= 0)
@@ -1542,6 +1554,8 @@ void Home::resetKnob(int knob)
 {
     if (fxPage())
         return editFx(knob, ParamEdit::Kind::Reset, 0, false);
+    if (loopPage())
+        return editLoop(knob, ParamEdit::Kind::Reset, 0, false);
     const ParamId id = knobParam(knobs(), knob);
     if (id != ParamId::None)
         edit({id, knobTarget(), ParamEdit::Kind::Reset, 0, false});
@@ -1625,6 +1639,7 @@ void Home::readTakes(double nowMs)
     t.phonesPage = phonesPage();
     view_.takePage = fxPage()       ? gui::home::TakePage::Fx
                      : stemsPage()  ? gui::home::TakePage::Stems
+                     : loopPage()   ? gui::home::TakePage::Loop
                      : groovePage() ? gui::home::TakePage::Groove
                      : slicePages() ? gui::home::TakePage::Slice
                                     : gui::home::TakePage::None;
@@ -1633,13 +1648,17 @@ void Home::readTakes(double nowMs)
              : groovePage() ? (shift_ ? "REGROOVE \xC2\xB7 PAD SELECTS A TAKE" : "REGROOVE \xC2\xB7 HOLD A PAD: A FILL")
              : stemsPage()
                  ? (shift_ ? "STEMS \xC2\xB7 SPLIT, OR THIS TAKE ONLY" : "STEMS \xC2\xB7 PAD: ITS STEM ON MAIN")
+             : loopPage()     ? "LOOP \xC2\xB7 PADS: MAIN'S 16 BEATS"
              : slicePages()   ? "SLICE \xC2\xB7 THE LAST PAD PRESSED"
              : fxPage()       ? "FX \xC2\xB7 THE LAST PAD PRESSED"
              : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
                               : "PAD STARTS OR STOPS ON THE BAR";
     t.focus = -1;
     t.deckTempo = static_cast<float>(view_.link.tempo);
-    t.loopBeats = engine::takeBeats(beats_.loopBeats, 0);
+    // From MAIN, its own loop comes before the deck's, as in the engine
+    const bool mainLoops = picked_ == gui::home::kInputMain && s.loop.spec.on();
+    t.loopBeats = engine::takeBeats(
+        mainLoops ? static_cast<std::uint32_t>(engine::Looper::wholeBeats(s.loop.spec)) : beats_.loopBeats, 0);
     // Many takes can finish on one bar: their overviews are read a slice a turn and their hits one take a turn, so the
     // screen never waits for a whole set of takes.
     std::uint32_t budget = kOverviewFramesPerTurn;
@@ -1720,6 +1739,7 @@ void Home::readTakes(double nowMs)
     keepAudio(s);
     readSplits();
     fillStems();
+    fillLoop();
     wear(nowMs);
     t.firstStep = snapshotPage_ * kSnapshotsPerPage + 1;
     t.lastStep = t.firstStep + kSnapshotsPerPage - 1;
@@ -2014,7 +2034,7 @@ void Home::store(int index)
     if (! canStep("SNAPSHOT"))
         return;
     scene_ = index;
-    if (steps_.store(index, {steps_.current(), onMain()}, engine_.sent()))
+    if (steps_.store(index, {steps_.current(), onMain(), loopNow()}, engine_.sent()))
     {
         notify("SNAPSHOT " + std::to_string(index + 1) + " STORED");
         APP_LOG_INFO("takes", "SNAPSHOT %d stored, undo step %zu", index + 1, steps_.undoSteps());
@@ -2084,9 +2104,10 @@ bool Home::arm(int index, bool drop)
         return false;
     const Snapshot to = *steps_.snapshots().at(static_cast<std::size_t>(index)); // the history may let go of it below
     groovePads_.cancel(); // the snapshot says what each take plays, not a fill let go later
+    loopPads_.cancel();
     // All it plays starts from the top on the same bar, so its takes always meet the same way
     constexpr std::uint32_t kAll = (1u << engine::kTakes) - 1;
-    switchPads(steps_.current(), to.pads, to.main, kAll, kAll, 0, drop);
+    switchPads(steps_.current(), to.pads, to.main, kAll, kAll, 0, drop, &to.loop);
     switchFor_ = SwitchFor::Snapshot;
     stemStep_ = false;
     scene_ = index;
@@ -2099,7 +2120,7 @@ bool Home::arm(int index, bool drop)
 }
 
 void Home::switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which,
-                      std::uint32_t restart, int beats, bool drop)
+                      std::uint32_t restart, int beats, bool drop, const engine::LoopSpec* loop)
 {
     using K = engine::TakeCommand::Kind;
     using S = engine::TakeBank::Switch::Take;
@@ -2149,6 +2170,11 @@ void Home::switchPads(const Session& from, const Session& to, std::uint32_t main
     engine::TakeCommand go = mainFxCommand(K::SwitchGo);
     go.goBeats = beats;
     go.drop = drop;
+    if (loop != nullptr)
+    {
+        go.setLoop = true;
+        go.loop = *loop;
+    }
     if (! engine_.send(go))
     {
         notify("TOO MANY PRESSES AT ONCE");
@@ -2249,7 +2275,7 @@ bool Home::takeLoaded(const LoadedSession& loaded)
     Snapshots snapshots{};
     for (std::size_t n = 0; n < snapshots.size(); ++n)
         if (const auto& snap = loaded.snapshots[n]; snap != nullptr)
-            snapshots[n] = std::make_shared<const Snapshot>(Snapshot{withIds(snap->pads), snap->main});
+            snapshots[n] = std::make_shared<const Snapshot>(Snapshot{withIds(snap->pads), snap->main, snap->loop});
     std::shared_ptr<Arrangement> arrangement;
     if (! loaded.arrangement.events.empty())
     {
@@ -2432,6 +2458,23 @@ void Home::lamps(surface::LampFrame& f) const
                 lamp = {column.state == State::Whole ? M::Dim : M::BlinkSlow, lc::white};
             continue;
         }
+        if (loopPage())
+        {
+            using Cell = gui::home::LoopView::Cell;
+            const auto& loop = view_.loop;
+            const Cell cell = loop.cells[static_cast<std::size_t>(pad)];
+            auto& lamp = f[hal::pad(pad + 1)];
+            if (pad == loop.head())
+                lamp = {M::On, lc::white};
+            else if (cell == Cell::Loop || cell == Cell::In)
+                lamp = {loop.waits || cell == Cell::In ? M::BlinkFast : M::On, gui::home::kLoopRgb};
+            else if (loop.loopBeat >= 0 && pad == loop.main())
+                lamp = {M::Level, lc::white, 0, gui::home::kLoopMainLamp};
+            else
+                lamp = {M::Level, gui::home::kLoopBeatRgb, 0,
+                        cell == Cell::Ready ? gui::home::kLoopReadyLamp : gui::home::kLoopOffLamp};
+            continue;
+        }
         const int slot = page_.slotOf(pad);
         if (slot < 0)
             continue;
@@ -2480,10 +2523,10 @@ void Home::lamps(surface::LampFrame& f) const
     {
         const int i = snapshotPage_ * kSnapshotsPerPage + key;
         if (const auto& s = steps_.snapshots()[static_cast<std::size_t>(i)]; s != nullptr)
-            f[stepOf(i)] = {i != scene_                                      ? M::Dim
-                            : waiting                                        ? M::BlinkFast
-                            : ! (*s == Snapshot{steps_.current(), onMain()}) ? M::BlinkSlow
-                                                                             : M::On,
+            f[stepOf(i)] = {i != scene_                                                 ? M::Dim
+                            : waiting                                                   ? M::BlinkFast
+                            : ! (*s == Snapshot{steps_.current(), onMain(), loopNow()}) ? M::BlinkSlow
+                                                                                        : M::On,
                             i == scene_ ? lc::green : lc::white};
     }
     // A snapshot no longer as the pads are blinks between green and the white of the others
@@ -2514,6 +2557,11 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::PadModeSlice] = {over_ == PageKind::Slice ? M::On : M::Off, lc::white};
     f[hal::Control::PadModeHotSlice] = {groovePage() ? M::On : M::Off, lc::white};
     f[hal::Control::PadModeScale] = {stemsPage() ? M::On : M::Off, lc::white};
+    f[hal::Control::StripModeRepeat] = {view_.loop.waits ? M::BlinkFast
+                                        : view_.loop.on  ? M::BlinkSlow
+                                        : loopPage()     ? M::On
+                                                         : M::Off,
+                                        lc::white};
     f[hal::Control::StripHold] = {gate_.on() ? M::On : M::Off, lc::white};
     // The strip: what it sets now, the PHONES blend on the PHONES page and while SHIFT is held, or how much of the
     // effect it plays
@@ -2604,7 +2652,12 @@ void Home::frame(double nowMs)
         history_.push(std::min(peak, 1.0f));
     }
     for (float peak; engine_.popMainColumn(peak);)
+    {
         mainHistory_.push(std::min(peak, 1.0f));
+        loopWave_.push(std::min(peak, 1.0f));
+    }
+    loopWave_.place(snap_.loop.beat, view_.loop.loopBeat >= 0);
+    view_.loop.wave = loopWave_.bins();
     TimelineInput in;
     in.nowMs = nowMs;
     in.master = {masterBeats_.valid, masterBeats_.beatMs, masterBeats_.barBeat, masterBeats_.bpm};

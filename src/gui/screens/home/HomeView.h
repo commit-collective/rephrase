@@ -386,6 +386,7 @@ enum class TakePage
     Slice,
     Groove, // HOT SLICE
     Stems,  // SCALE
+    Loop,   // MODE
     Fx,
 };
 
@@ -475,6 +476,35 @@ struct StemColumn
     bool waiting = false; // its launch or its stop waits for the launch quantize
 };
 
+// The 16 beats MAIN goes round in, a pad each, and its loop on them. Places are in beats of the round.
+inline constexpr int kLoopCells = 16, kLoopWave = 28 * kLoopCells; // the waveform's columns
+struct LoopView
+{
+    enum class Cell : std::uint8_t
+    {
+        Off,   // a press would do nothing now
+        Ready, // one can be pressed
+        In,    // where a loop will start, once its OUT is pressed
+        Loop,
+    };
+    bool on = false;
+    bool waits = false;     // until all of it has played
+    bool heard = false;     // MAIN plays
+    float from = 0, to = 0; // the loop
+    float beat = 0;         // where MAIN is, under the loop too
+    float loopBeat = -1;    // where the loop is, -1 while none is heard
+    int in = -1;            // the pad that waits for its OUT, -1 for none
+    std::string name;       // the loop's length
+    std::array<Cell, kLoopCells> cells{};
+    std::array<float, kLoopWave> wave{}; // 0 to 1
+
+    int head() const noexcept // the pad of what is heard, -1 for none
+    {
+        return loopBeat >= 0 ? static_cast<int>(loopBeat) % kLoopCells : heard ? main() : -1;
+    }
+    int main() const noexcept { return static_cast<int>(beat) % kLoopCells; }
+};
+
 // The arrangement: a lane for each pad it has, where the pad is heard on MAIN and where a knob of it is turned. Places
 // are in beats from its start.
 struct ArrangerView
@@ -507,6 +537,7 @@ struct HomeView
     std::array<float, kSliceWave> sliceWave{};
     GrooveView groove;
     std::array<StemColumn, kStemColumns> stems{};
+    LoopView loop;
     std::string_view name, version;
     LinkView link;
     bool lineIn = false;              // the device opened LINE IN

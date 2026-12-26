@@ -615,6 +615,104 @@ void effectOnMain()
     rig.runUntil(44 * kFpb);
     CHECK(echoes(rig.mainL, 41) > 0.05f);
 }
+
+// MAIN's loop goes round the beat that just played, under its effect, and gives way whole to a snapshot, a drop and
+// STOP
+void loopOnMain()
+{
+    using K = engine::TakeCommand::Kind;
+    Rig rig;
+    rig.clicks = true;
+    rig.inputEnd = static_cast<std::int64_t>(9 * kFpb);
+    const auto capacity = rig.engine.takeCapacity();
+    std::vector<float> buffer(2 * static_cast<std::size_t>(capacity));
+    const auto click = [&rig](int beat) { return loudest(rig.mainL, (beat - 0.1) * kFpb, (beat + 0.1) * kFpb); };
+    const auto loops = [&](int beat, std::size_t level) { return std::fabs(click(beat) - kClicks[level]) < 0.01f; };
+    const auto last = [&rig](int length)
+    {
+        engine::TakeCommand c;
+        c.kind = K::Loop;
+        c.loop.length = length;
+        c.loopLast = true;
+        CHECK(rig.engine.send(c));
+    };
+    rig.runUntil(kFpb / 2);
+    send(rig, K::Arm, 0, &buffer, capacity);
+    rig.runUntil(10 * kFpb);
+    send(rig, K::Main, 0); // on MAIN from beat 12
+    rig.runUntil(18.5 * kFpb);
+    last(8); // the second beat of the bar
+    rig.runUntil(20.5 * kFpb);
+    CHECK(loops(17, 1) && loops(18, 2) && loops(19, 1) && loops(20, 1));
+    CHECK((rig.engine.takes().loop.spec == engine::LoopSpec{8, 40})); // MAIN started on beat 12
+    // A snapshot with a loop of its own: beats 3 and 4 of the bar that starts on beat 24
+    engine::TakeCommand go;
+    go.kind = K::SwitchGo;
+    go.setLoop = true;
+    go.loop = {16, 16};
+    CHECK(rig.engine.send(go));
+    rig.runUntil(31.5 * kFpb);
+    CHECK(loops(23, 1) && loops(24, 0) && loops(25, 1) && loops(26, 2) && loops(27, 3) && loops(28, 2) && loops(29, 3));
+    // One that says nothing of the loop leaves it
+    go.setLoop = false;
+    CHECK(rig.engine.send(go));
+    rig.runUntil(34.5 * kFpb);
+    CHECK(loops(32, 2) && loops(33, 3));
+    send(rig, K::Drop, 0);
+    rig.runUntil(38.5 * kFpb);
+    CHECK(loops(35, 3) && loops(36, 0) && loops(37, 1) && ! rig.engine.takes().loop.spec.on());
+    last(8); // beat 38 to 39 is not over: beat 37's
+    send(rig, K::Stop, 0);
+    rig.runUntil(42 * kFpb);
+    CHECK(loops(39, 1) && click(40) < 0.01f && ! rig.engine.takes().loop.spec.on());
+}
+// A take cut from MAIN while it loops: as long as the loop and from its first beat, with the unit's latencies. One of
+// less than a beat leaves the length and the grid to the knobs.
+void loopIntoTake()
+{
+    using K = engine::TakeCommand::Kind;
+    Rig rig(64, 192);
+    rig.clicks = true;
+    rig.inputEnd = static_cast<std::int64_t>(9 * kFpb);
+    const auto capacity = rig.engine.takeCapacity();
+    std::array<std::vector<float>, 5> buffers;
+    for (auto& b : buffers)
+        b.resize(2 * static_cast<std::size_t>(capacity));
+    const auto command = [&rig](K kind, auto&& set)
+    {
+        engine::TakeCommand c;
+        c.kind = kind;
+        set(c);
+        CHECK(rig.engine.send(c));
+    };
+    const auto arm = [&](int slot) { send(rig, K::Arm, slot, &buffers[static_cast<std::size_t>(slot)], capacity); };
+    const auto take = [&rig](std::size_t slot) { return rig.engine.takes().takes[slot]; };
+    rig.runUntil(kFpb / 2);
+    arm(0);
+    rig.runUntil(10 * kFpb);
+    send(rig, K::Main, 0); // on MAIN from beat 12
+    command(K::Source, [](auto& c) { c.source = engine::kSourceMain; });
+    rig.runUntil(16.5 * kFpb);
+    command(K::Loop, [](auto& c) { c.loop = {16, 8}; }); // beats 13 and 14
+    rig.runUntil(31.5 * kFpb);
+    CHECK(rig.engine.takes().loop.spec.on() && ! rig.engine.takes().loop.waits);
+    arm(1); // from beat 33, the second of a bar
+    rig.runUntil(35.5 * kFpb);
+    CHECK(take(1).state == engine::TakeState::Playing && take(1).beats == 2);
+    const auto level = [&](int beat)
+    {
+        const auto& b = buffers[1];
+        float m = 0;
+        for (auto i = static_cast<std::size_t>(beat * kFpb); i < static_cast<std::size_t>((beat + 0.1) * kFpb); ++i)
+            m = std::max({m, std::fabs(b[2 * i]), std::fabs(b[2 * i + 1])});
+        return m;
+    };
+    CHECK(std::fabs(level(0) - kClicks[1]) < 0.02f && std::fabs(level(1) - kClicks[2]) < 0.02f);
+    command(K::Loop, [](auto& c) { c.loop = {4, 8}; }); // half a beat
+    arm(2);
+    rig.runUntil(41.5 * kFpb);
+    CHECK(take(2).state == engine::TakeState::Playing && take(2).beats == 4);
+}
 } // namespace
 
 int main()
@@ -629,6 +727,8 @@ int main()
     clicksLandOnTheBeat();
     resampledOnTheBeat();
     effectOnMain();
+    loopOnMain();
+    loopIntoTake();
     if (failures != 0)
         return 1;
     std::printf("engine_test: ok\n");

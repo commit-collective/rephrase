@@ -12,11 +12,13 @@ ${CXX:-c++} $flags tests/link_test.cpp src/link/Packets.cpp src/link/LoopTracker
 ${CXX:-c++} $flags tests/takes_test.cpp src/engine/BeatGrid.cpp src/engine/Scheduler.cpp src/engine/Takes.cpp src/engine/Effects.cpp \
     -o "$out/takes_test"
 ${CXX:-c++} $flags -DAPP_RT_CHECKS=1 tests/engine_test.cpp src/engine/Engine.cpp src/engine/BeatGrid.cpp \
-    src/engine/Scheduler.cpp src/engine/Takes.cpp src/engine/Effects.cpp src/base/rt/RealtimeContract.cpp src/base/os/posix/Memory.cpp \
+    src/engine/Looper.cpp src/engine/Scheduler.cpp src/engine/Takes.cpp src/engine/Effects.cpp src/base/rt/RealtimeContract.cpp src/base/os/posix/Memory.cpp \
     src/base/os/posix/Time.cpp -o "$out/engine_test"
 ${CXX:-c++} $flags tests/memory_test.cpp src/engine/Engine.cpp src/engine/BeatGrid.cpp src/engine/Scheduler.cpp \
-    src/engine/Takes.cpp src/engine/Effects.cpp src/base/os/posix/Memory.cpp src/base/os/posix/Time.cpp -o "$out/memory_test"
+    src/engine/Looper.cpp src/engine/Takes.cpp src/engine/Effects.cpp src/base/os/posix/Memory.cpp src/base/os/posix/Time.cpp -o "$out/memory_test"
+${CXX:-c++} $flags tests/looper_test.cpp src/engine/Looper.cpp -o "$out/looper_test"
 ${CXX:-c++} $flags tests/groove_pads_test.cpp -o "$out/groove_pads_test"
+${CXX:-c++} $flags tests/loop_pads_test.cpp -o "$out/loop_pads_test"
 ${CXX:-c++} $flags tests/groove_test.cpp -o "$out/groove_test"
 ${CXX:-c++} $flags tests/scheduler_test.cpp src/engine/BeatGrid.cpp src/engine/Scheduler.cpp -o "$out/scheduler_test"
 ${CXX:-c++} $flags tests/system_meter_test.cpp src/app/SystemMeter.cpp src/base/os/linux/File.cpp \
@@ -68,7 +70,9 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/engine_test"
 "$out/memory_test"
 "$out/groove_test"
+"$out/looper_test"
 "$out/groove_pads_test"
+"$out/loop_pads_test"
 "$out/scheduler_test"
 "$out/system_meter_test"
 "$out/net_test"

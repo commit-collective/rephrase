@@ -41,10 +41,11 @@ POWER = (5, 4)
 KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
 KNOB_WARP, KNOB_MARKER, KNOB_DISTURB = 1, 2, 3  # on the SLICE and HOT SLICE pages, DISTURB on HOT SLICE
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
+KNOB_LENGTH = 1  # on the LOOP page
 MAIN_FX_TILE = (300, 377)  # there too
 BAR4, PATTERN = (5, 3), (2, 7)
 BAR2, STEP2 = (5, 1), (3, 1)
-STRIP_HOLD = (2, 4)
+STRIP_HOLD, MODE = (2, 4), (2, 5)
 ARRANGER_LOOP, ARRANGER_CLEAR = (311, 135), (417, 135)  # its buttons on layout D
 DIALOG_CANCEL, DIALOG_SAVE_OVER = (268, 287), (532, 287)  # the two choices of SAVE OVER's question
 LIST_RENAME = (292, 406)  # the second button under a list
@@ -678,6 +679,74 @@ def check_copy(r, c):
     s.pump(0.5)
     c.expect(not any(rgb_lamp(s.lamps, 0)) and not any(rgb_lamp(s.lamps, 2)),
              "held too long, pad 1 should be empty and pad 3 too")
+
+
+def check_loop(r, c):
+    """MODE, then a pad for IN and for OUT: MAIN goes round that beat, in time, and the header says so. Another pad moves
+    the OUT, and LENGTH halves it again. A snapshot keeps the loop, letting go brings the take back on its beat, and the
+    snapshot loops again. A take of MAIN is as long as its loop."""
+    p, s = Panel(r), r.session
+    log, want = take_on_main(r, c)
+
+    def heard(what):
+        s.pump(0.6)
+        found = decode(s.record(4.2))
+        c.measure(what, [k.left for k in found])
+        at = found[0].frame if found else 0
+        worst = max((abs((k.frame - at + BEAT / 2) % BEAT - BEAT / 2) for k in found), default=0)
+        c.expect(worst < BEAT_LIMIT, "%s: beats are off by %.1f ms" % (what, ms(worst)))
+        return [k.left for k in found]
+
+    s.pump(2.2)
+    p.press(MODE)
+    p.pad(0)
+    s.pump(0.3)
+    s.shot(os.path.join(OUT, "loop_in.png"))
+    p.pad(0)
+    c.expect(log.wait("LOOP 1 BEAT from 1", 2, s.pump), "IN and OUT do not loop MAIN: %s" % log.recent())
+    loop = heard("one beat")
+    c.expect(len(loop) >= 6 and len(set(loop)) == 1 and loop[0] in want, "MAIN should repeat one beat of %s: %s" % (want, loop))
+    s.shot(os.path.join(OUT, "loop_on.png"))
+    p.pad(1)
+    c.expect(log.wait("LOOP 2 BEATS from 1", 2, s.pump), "a pad does not move the OUT: %s" % log.recent())
+    two = heard("two beats")
+    c.expect(len(two) >= 6 and len(set(two)) == 2 and set(two[::2]) != set(two[1::2]) and loop[0] in two,
+             "MAIN should go round two beats: %s" % two)
+    s.shot(os.path.join(OUT, "loop_two.png"))
+    s.send("enc %d -1" % KNOB_LENGTH)
+    c.expect(log.wait("LOOP 1 BEAT from 1", 2, s.pump), "LENGTH does not halve it: %s" % log.recent())
+    same = heard("halved")
+    c.expect(len(same) >= 6 and set(same) == set(loop), "halved, it should repeat %s: %s" % (loop[:1], same))
+    p.press(STEP1)
+    c.expect(log.wait("SNAPSHOT 1 stored", 3, s.pump), "step 1 does not store: %s" % log.recent())
+    p.shift(MODE)
+    c.expect(log.wait("LOOP off", 2, s.pump), "SHIFT + MODE does not let go: %s" % log.recent())
+    free = heard("let go")
+    c.expect(len(free) >= 6 and set(free) == set(want), "let go, MAIN should play the take %s: %s" % (want, free))
+    p.press(MODE)
+    p.press(STEP1)
+    c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "step 1 does not arm: %s" % log.recent())
+    s.pump(4.5)  # its bar, then as much of it as the loop needs
+    again = heard("the snapshot")
+    c.expect(len(again) >= 6 and len(set(again)) == 1 and again[0] in want, "the snapshot should loop a beat: %s" % again)
+    s.shot(os.path.join(OUT, "loop_layout.png"))
+    p.shift(MODE)
+    c.expect(log.wait("LOOP off", 2, s.pump), "SHIFT + MODE does not let go of it: %s" % log.recent())
+    s.pump(1)
+    p.shift(MODE)
+    c.expect(log.wait("LOOP the last 1 BEAT", 2, s.pump), "SHIFT + MODE does not loop: %s" % log.recent())
+    last = heard("the last beat")
+    c.expect(len(last) >= 6 and len(set(last)) == 1, "SHIFT + MODE should loop the last beat: %s" % last)
+    p.press(MODE)
+    s.send("enc %d 1" % KNOB_LENGTH)
+    c.expect(log.wait("LOOP 2 BEATS", 2, s.pump), "LENGTH does not double it: %s" % log.recent())
+    p.press(MODE)
+    input_main(r, c, log)
+    s.pump(2.5)  # both its beats have played
+    s.shot(os.path.join(OUT, "loop_length.png"))
+    p.press(REC)
+    done = log.wait("finished:", 6, s.pump)
+    c.expect(done and "TAKE 2" in done and "2 beats" in done, "a take of MAIN is not as long as its loop: %s" % done)
 
 
 def check_session(r, c):
@@ -1647,7 +1716,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("copy", check_copy), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("stems", check_stems), ("stem_swap", check_stem_swap), ("effects", check_effects),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("stems", check_stems), ("stem_swap", check_stem_swap), ("effects", check_effects),
           ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("drop", check_drop), ("catch", check_catch), ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

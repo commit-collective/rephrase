@@ -4,20 +4,30 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
+Loop any part of MAIN's last four bars, and move its ends while it goes round.
 Keep four times as many snapshots, and copy a take to build on it.
 
 ### Compatibility changes
 
+- An older version opens a session without the loops in its snapshots.
 - SHIFT + BAR 1 to 4 picks a page of snapshots instead of a view. BAR without SHIFT still picks the view.
 - An older version opens a session without its snapshots past 16.
+
+### Loop
+
+- Press MODE to see MAIN's waveform over 16 beats, a pad each. Tap a pad for IN and one for OUT to loop between them.
+- Tap another pad to move the nearest end, or turn LENGTH and MOVE, down to 1/8 beat.
+- SHIFT + MODE turns the loop on and off from any page.
+- With INPUT on MAIN and LENGTH on LOOP, a recording takes the length and the start of MAIN's loop.
+
+### Snapshots
+
+- A snapshot remembers which beats MAIN loops, and plays that loop on its own takes.
+- Keep 64 snapshots, in four pages of 16 on the step keys.
 
 ### Takes
 
 - Hold SHIFT and a pad, then press an empty pad to copy the take with its knobs and effects.
-
-### Snapshots
-
-- Keep 64 snapshots, in four pages of 16 on the step keys.
 
 ### Fixes
 

@@ -1,0 +1,134 @@
+// The loop on MAIN: the beats MAIN just played, held and gone round while the takes run on unheard underneath, so
+// letting go comes back to them in time. Plain code for the audio thread, tested on the host (tests/looper_test.cpp).
+//
+// MAIN is always recorded, dry, before its effect. Taking a loop holds what was recorded and starts another recording
+// in the second storage, so a loop can play for as long as it likes and nothing is copied.
+//
+// MAIN's beats are counted in rounds of 16, from where it started or from the last snapshot or drop. A loop is a part
+// of a round, from its IN to its OUT. One that has played already goes round at once, else it waits for its OUT.
+// Lengths and places are whole eighths of a beat, counted on the master's beats. A loop plays the place that falls on
+// the master's beat now, so it is in time from its first frame, wherever in it that is.
+#pragma once
+
+#include "engine/CaptureRing.h"
+#include "engine/Effects.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace engine
+{
+inline constexpr int kLoopUnitsPerBeat = 8;
+inline constexpr int kLoopBarUnits = 4 * kLoopUnitsPerBeat;
+inline constexpr int kLoopRoundBeats = 16;
+inline constexpr int kLoopRoundUnits = kLoopRoundBeats * kLoopUnitsPerBeat; // the longest loop too
+
+// A loop as a snapshot keeps it, never its audio: how long, and where in the round it starts, in eighths of a beat
+struct LoopSpec
+{
+    int length = 0; // 0 for none
+    int start = 0;
+
+    bool on() const noexcept { return length > 0; }
+    // What it holds is a loop there can be: whole beats or a half, a quarter or an eighth of one, inside a round. Or
+    // none
+    bool valid() const noexcept
+    {
+        if (length == 0)
+            return start == 0;
+        const bool whole = length > 0 && length % kLoopUnitsPerBeat == 0;
+        return (whole || length == 1 || length == 2 || length == 4) && start >= 0 && length <= kLoopRoundUnits - start;
+    }
+    bool operator==(const LoopSpec&) const = default;
+};
+
+struct LoopState
+{
+    LoopSpec spec;      // the loop that plays or waits
+    bool waits = false; // for its OUT
+    float progress = 0; // the place it plays, 0 to 1 of it
+    float beat = 0;     // where MAIN is in the round, loop or not: 0 to kLoopRoundBeats
+};
+
+class Looper
+{
+public:
+    // The recording holds this many beats: a round, and the one before it
+    static constexpr int kBeats = 2 * kLoopRoundBeats;
+    static constexpr int kFade = 128; // frames from one sound to the other
+
+    // Two storages of 2 * frames floats each. [message] before the audio starts.
+    void attach(float* a, float* b, std::size_t frames) noexcept;
+
+    // MAIN starts playing here: the round does too, on its bar
+    void begin() noexcept;
+    // The loop becomes this one, or none. While one plays, it changes at once when the held recording has it.
+    void set(const LoopSpec& to) noexcept;
+    // Loops the last `length` that played, on the grid of its length
+    void last(int length) noexcept;
+    // At the frame new takes come on MAIN: the round starts there, the loop before is gone, and one asked for is taken
+    // once its part of them has played. The takes' first frame is whole, even when there was no time to end the loop
+    // before it.
+    void land(const LoopSpec& next) noexcept;
+
+    // MAIN's next n frames, replaced by the loop while there is one. `clock` is the first one's beat. Not `heard`
+    // (paused): the loop runs on in silence. land() comes `toLand` frames from the first one, and the loop is over by
+    // then, so its next time round is not heard with the takes that come.
+    void process(float* left, float* right, int n, const FxClock& clock, bool heard, std::int64_t toLand) noexcept;
+
+    LoopState state() const noexcept;
+    // The frames from the next one of MAIN to where the loop starts, or started
+    double framesToStart() const noexcept;
+    // A loop's length in beats, 0 for none or for one that is not whole beats
+    static int wholeBeats(const LoopSpec& s) noexcept
+    {
+        return s.length % kLoopUnitsPerBeat == 0 ? s.length / kLoopUnitsPerBeat : 0;
+    }
+
+private:
+    // What is heard: MAIN as it comes, or the held recording from a frame of it on
+    struct Voice
+    {
+        bool loop = false;
+        double at = 0;
+    };
+    static constexpr int kRun = 64;
+
+    void follow(const FxClock& clock) noexcept;
+    void take(int n) noexcept;
+    void record(const float* left, const float* right, int n) noexcept;
+    std::int64_t beatHere() const noexcept;
+    std::int64_t inRound(std::int64_t unit) const noexcept;
+    void wait(std::int64_t start, int length) noexcept;
+    bool recorded(std::int64_t start) const noexcept;
+    bool fits(std::int64_t start, int length) const noexcept;
+    double frameOf(double unit) const noexcept { return anchorFrame_ + (unit - anchorUnit_) * heldPerUnit_; }
+    double phase() const noexcept;
+    void switchTo(Voice next, bool whole) noexcept;
+    void read(Voice& v, int n, double rate, float* out) const noexcept;
+    void run(float* left, float* right, int n, double rate) noexcept;
+
+    std::array<float*, 2> storage_{};
+    std::size_t frames_ = 0;
+    int recording_ = 0; // which storage
+    CaptureRing ring_, held_;
+    bool filling_ = false; // a loop is taken just before its end, to go round on it: the recording runs on to there
+
+    double unit_ = 0;         // the master's place, in units since the start: a bar's first is a multiple of a bar
+    std::int64_t origin_ = 0; // where a round starts
+    double perFrame_ = 0;     // units in a frame
+    double heldPerUnit_ = 1, anchorFrame_ = 0, anchorUnit_ = 0; // the held recording's frames against the units
+    std::int64_t heldEnd_ = 0;                                  // the last whole unit it has
+    double begin_ = 0;                                          // the loop is first heard there
+
+    int length_ = 0; // units, 0 for no loop
+    std::int64_t start_ = 0;
+    bool waits_ = false; // it is asked for, and not taken yet
+
+    Voice now_, before_;
+    int fade_ = 0;       // frames left
+    float from_ = 1;     // before_'s gain at the fade's start
+    bool whole_ = false; // now_ comes in at once, and before_ alone fades
+};
+} // namespace engine

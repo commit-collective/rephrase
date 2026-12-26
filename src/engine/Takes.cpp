@@ -179,8 +179,29 @@ void TakeBank::setGrid(const Grid& g) noexcept
         lineInChanged();
     inputGrid_ = g;
     grid_ = g;
-    if (! settings_.learnLength) // set by hand: the deck's loop sets nothing
-        grid_.loopBeats = grid_.loopFirst = 0;
+    followLoop();
+}
+
+void TakeBank::setMainLoop(const std::optional<MainLoop>& loop) noexcept
+{
+    if (! loop && ! mainLoop_)
+        return;
+    mainLoop_ = loop;
+    followLoop();
+}
+
+// The loop the takes follow: MAIN's own, else the deck's, or none when the length is set by hand
+void TakeBank::followLoop() noexcept
+{
+    const bool deck = settings_.learnLength && ! mainLoop_;
+    grid_.loopBeats = deck ? inputGrid_.loopBeats : 0;
+    grid_.loopFirst = deck ? inputGrid_.loopFirst : 0;
+    grid_.loopAt.reset();
+    if (settings_.learnLength && mainLoop_)
+    {
+        grid_.loopBeats = static_cast<std::uint32_t>(mainLoop_->beats);
+        grid_.loopAt = mainLoop_->at;
+    }
 }
 
 void TakeBank::lineInChanged() noexcept
@@ -359,6 +380,19 @@ int TakeBank::framesToDrop(std::uint64_t first, int frames) noexcept
         return frames;
     scheduler_.cancelDrop();
     return static_cast<int>(std::max<std::int64_t>(at, 0));
+}
+
+void TakeBank::landLoop(int beats) noexcept
+{
+    scheduler_.requestLoop(static_cast<double>(now_) + settings_.roundTripFrames, beats);
+}
+
+std::int64_t TakeBank::framesToLoop(std::uint64_t first) noexcept
+{
+    if (! scheduler_.looping())
+        return kNever;
+    const auto played = static_cast<std::int64_t>(first) + settings_.roundTripFrames;
+    return std::max<std::int64_t>(scheduler_.loopAt(static_cast<std::uint64_t>(played)) - played, 0);
 }
 
 void TakeBank::togglePhones(int slot) noexcept

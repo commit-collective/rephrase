@@ -14,6 +14,7 @@
 #include "app/Arrangement.h"
 #include "app/AudioPool.h"
 #include "app/PadTake.h"
+#include "engine/Looper.h"
 
 #include <algorithm>
 #include <array>
@@ -28,7 +29,8 @@ namespace app
 // The steps kept back. Their audio is the real limit, and the oldest go first when it runs short.
 inline constexpr std::size_t kHistorySteps = 100;
 
-// A snapshot: the pads as they were when it was stored, their takes and knobs, and which of them played on MAIN.
+// A snapshot: the pads as they were when it was stored, their takes and knobs, which of them played on MAIN,
+// and how long MAIN's loop was and where in the bar, never what it held.
 // The step keys hold one page of them at a time.
 inline constexpr int kSnapshotsPerPage = 16;
 inline constexpr int kSnapshotPages = 4;
@@ -36,8 +38,9 @@ inline constexpr int kSnapshots = kSnapshotsPerPage * kSnapshotPages;
 struct Snapshot
 {
     Session pads{};
-    std::uint32_t main = 0; // one bit each pad
-    bool operator==(const Snapshot& o) const noexcept { return pads == o.pads && main == o.main; }
+    std::uint32_t main = 0;  // one bit each pad
+    engine::LoopSpec loop{}; // MAIN's
+    bool operator==(const Snapshot& o) const noexcept { return pads == o.pads && main == o.main && loop == o.loop; }
 };
 using Snapshots = std::array<std::shared_ptr<const Snapshot>, kSnapshots>; // none where a slot is empty
 

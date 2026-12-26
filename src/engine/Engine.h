@@ -15,6 +15,7 @@
 #include "base/rt/LoadHistogram.h"
 #include "base/rt/SpscQueue.h"
 #include "base/rt/TripleBuffer.h"
+#include "engine/Looper.h"
 #include "engine/Monitor.h"
 #include "engine/Takes.h"
 #include "engine/TakesSnapshot.h"
@@ -65,6 +66,7 @@ struct TakeCommand
         SwitchGo,   // the parts staged: on the next bar, all on the same one
         MainFx,     // fx, fxOn: the effect on MAIN. Off waits for a drop that is on its way
         Drop, // pads, fx, fxOn: these go on or off MAIN and its effect is as given, all on the next launch boundary
+        Loop, // loop, loopLast: MAIN's loop
     };
     Kind kind = Kind::Grid;
     int slot = 0;
@@ -99,6 +101,9 @@ struct TakeCommand
     bool fxOn = false;           // the same
     std::uint32_t pads = 0;      // Drop: one bit each
     bool drop = false;           // SwitchGo: MAIN's effect changes as the pads switch
+    LoopSpec loop;               // Loop, SwitchGo with `setLoop`
+    bool loopLast = false;       // Loop: the last beats played, as many as `loop` has
+    bool setLoop = false;        // SwitchGo: MAIN's loop becomes `loop` as the pads switch
 };
 
 class Engine final : public hal::AudioCallback
@@ -216,6 +221,12 @@ private:
         bool on = false;
     } dropFx_; // what mainFx_ is set to with the drop
     void settleMainFx() noexcept;
+    void followMainLoop(std::uint64_t first) noexcept;
+    void loopMain(std::uint64_t first, int n, const FxClock& clock) noexcept;
+    std::vector<float> loopStorage_; // two recordings of MAIN
+    Looper looper_;
+    LoopSpec nextLoop_; // what looper_ becomes on the boundary the bank waits for
+    bool mainStopped_ = true;
     static constexpr std::uint32_t kCommands = 64;
     base::rt::SpscQueue<TakeCommand, kCommands> commands_;
     std::uint32_t sent_ = 0;     // [UI]

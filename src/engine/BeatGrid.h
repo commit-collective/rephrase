@@ -27,6 +27,8 @@ struct Grid
     double framesPerBeat = 0;
     // The deck's loop: its length in beats and its first beat in the track, 0 when not known.
     std::uint32_t loopBeats = 0, loopFirst = 0;
+    // A frame the loop starts on, when it is MAIN's own (engine/Looper.h): the deck's beats run on under that one
+    std::optional<double> loopAt;
     // When the anchor's beat packet came, in ns, 0 when not known. A packet sent again keeps it, while its frame is
     // estimated again from the audio clock.
     std::int64_t packetNs = 0;

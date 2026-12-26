@@ -61,6 +61,8 @@
 #include "app/History.h"
 #include "app/HomeCommands.h"
 #include "app/InputPick.h"
+#include "app/LoopPads.h"
+#include "app/LoopWave.h"
 #include "app/Modes.h"
 #include "app/OwnClock.h"
 #include "app/PadPage.h"
@@ -257,7 +259,8 @@ private:
     // on MAIN from there. Those of `restart` that keep their take on MAIN start it again from its top, the others play
     // on. One bit a pad in the masks. `beats`: a quantize of its own, 0 for the launch quantize
     void switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which,
-                    std::uint32_t restart = 0, int beats = 0, bool drop = false);
+                    std::uint32_t restart = 0, int beats = 0, bool drop = false,
+                    const engine::LoopSpec* loop = nullptr); // what MAIN's loop becomes, null to leave it
     // The arrangement (HomeArranger.cpp)
     double arrangerNow() const noexcept // in beats of the master, a bar at each multiple of 4
     {
@@ -325,6 +328,14 @@ private:
     void groovePadUp(int pad, double nowMs);
     void setGroove(int slot, int what, const engine::Groove& g); // `what`: the edit, for the undo step
     void fillGroove();
+    void loopPad(int pad); // on the LOOP page (HomeLoop.cpp)
+    void toggleLoop();
+    void sendLoop(const engine::LoopSpec& to, bool last = false); // `last`: the last beats played, as many as it has
+    void editLoop(int knob, ParamEdit::Kind kind, int value, bool fine);
+    void fillLoopKnobs();
+    engine::LoopSpec loopNow() const noexcept; // as the last press leaves it
+    bool mainHeard() const noexcept;
+    void fillLoop();
     void stemPad(int pad);    // on SCALE: a stem of a take on or off, with SHIFT the take is split
     void splitTake(int slot); // into its stems, by the computer of the settings
     void readSplits();        // what the computer sent back
@@ -347,8 +358,10 @@ private:
     bool slicePages() const noexcept { return slices(over_); }             // SLICE or HOT SLICE: one waveform
     bool groovePads() const noexcept { return groovePage() && ! shift_; }  // the pads are variations. SHIFT: takes
     bool fxPage() const noexcept { return over_ == PageKind::Fx; }
-    bool stemsPage() const noexcept { return over_ == PageKind::Stems; }               // SCALE
-    bool takePage() const noexcept { return slicePages() || fxPage() || stemsPage(); } // the selected take's own
+    bool stemsPage() const noexcept { return over_ == PageKind::Stems; } // SCALE
+    bool loopPage() const noexcept { return over_ == PageKind::Loop; }   // MODE
+    // A page over layout A, with the selected take's knobs
+    bool takePage() const noexcept { return slicePages() || fxPage() || stemsPage() || loopPage(); }
     bool beginEdit(int slot, int what); // a playing take's knob moves: false when it cannot
     void editFx(int knob, ParamEdit::Kind kind, int value, bool fine); // the FX page's knobs
     FxNow fxNow(double nowMs) const;
@@ -400,6 +413,11 @@ private:
     OwnClock ownClock_;
     DeleteHolds<> holds_;
     GroovePads groovePads_;
+    LoopPads loopPads_;
+    LoopWave loopWave_;
+    int loopLength_ = engine::kLoopBarUnits; // what SHIFT + MODE loops: the last length set
+    engine::LoopSpec loopSent_;              // the last press's, until the engine has taken command loopAt_
+    std::uint32_t loopAt_ = 0;
     int snapshotPage_ = 0; // the step keys'
     DeleteHolds<kSnapshots>
         stepHolds_;             // SHIFT + a step key: a tap stores the pads over its snapshot, a hold deletes it

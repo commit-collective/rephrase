@@ -90,6 +90,11 @@ public:
     void cancelDrop() noexcept { drop_.pending = false; }
     bool dropping() const noexcept { return drop_.pending; }
     std::int64_t dropAt(std::uint64_t base) noexcept { return std::llround(due(drop_, base)); }
+    // MAIN's loop changes there (engine/Looper.h), with a snapshot, a drop or a STOP
+    void requestLoop(double from, int beats = 0) noexcept { loop_ = {true, from, clock_.packetNs, beats}; }
+    void cancelLoop() noexcept { loop_.pending = false; }
+    bool looping() const noexcept { return loop_.pending; }
+    std::int64_t loopAt(std::uint64_t base) noexcept { return std::llround(due(loop_, base)); }
     // A launch or a cue on the bar the switch falls on, asked as the switch was
     void launchOnSwitch(int slot) noexcept { launch_[index(slot)] = switch_[index(slot)]; }
     void cueOnSwitch(int slot) noexcept { cue_[index(slot)] = switch_[index(slot)]; }
@@ -121,6 +126,6 @@ private:
     double rate_ = 44100.0;
     int launchBeats_ = 4; // the bar
     std::array<Request, kTakes> launch_{}, stop_{}, cue_{}, switch_{};
-    Request drop_{};
+    Request drop_{}, loop_{};
 };
 } // namespace engine

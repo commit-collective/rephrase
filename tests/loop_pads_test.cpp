@@ -1,0 +1,116 @@
+// The LOOP page's pads and knobs (app/LoopPads.h) and its waveform (app/LoopWave.h).
+#include "app/LoopPads.h"
+
+#include "app/LoopWave.h"
+
+#include <cstdio>
+
+namespace
+{
+int failures = 0;
+#define CHECK(x)                                                                                                       \
+    do                                                                                                                 \
+        if (! (x))                                                                                                     \
+        {                                                                                                              \
+            std::printf("FAILED %s:%d: %s\n", __FILE__, __LINE__, #x);                                                 \
+            ++failures;                                                                                                \
+        }                                                                                                              \
+    while (false)
+
+using Spec = engine::LoopSpec;
+constexpr int kBeat = engine::kLoopUnitsPerBeat;
+constexpr Spec beats(int from, int to) // pads, both in it
+{
+    return {(to - from + 1) * kBeat, from * kBeat};
+}
+
+void inAndOut()
+{
+    app::LoopPads pads;
+    CHECK(! pads.press(4, {}) && pads.in() == 4);
+    CHECK(pads.press(7, {}) == beats(4, 7) && pads.in() == -1);
+    CHECK(! pads.press(9, {}));
+    CHECK(pads.press(2, {}) == beats(2, 9)); // the other way round
+    CHECK(! pads.press(15, {}));
+    CHECK(pads.press(15, {}) == beats(15, 15)); // twice the same: its beat
+    CHECK(! pads.press(3, {}));
+    pads.cancel();
+    CHECK(! pads.press(6, {}) && pads.in() == 6);
+    CHECK(pads.press(9, beats(2, 5)) == beats(2, 9) && pads.in() == -1); // a loop came on meanwhile
+    CHECK(! pads.press(-1, {}) && ! pads.press(16, {}) && pads.in() == -1);
+}
+
+void ends()
+{
+    app::LoopPads pads;
+    const Spec loop = beats(4, 11);
+    CHECK(pads.press(2, loop) == beats(2, 11));
+    CHECK(pads.press(6, loop) == beats(6, 11));
+    CHECK(pads.press(9, loop) == beats(4, 9));
+    CHECK(pads.press(14, loop) == beats(4, 14));
+    CHECK(! pads.press(4, loop) && ! pads.press(11, loop));  // where they are
+    CHECK(pads.press(6, beats(4, 8)) == beats(4, 6));        // as near to both: the OUT
+    CHECK(pads.press(3, {1, 3 * kBeat + 5}) == beats(3, 3)); // a roll becomes its beat
+    CHECK(pads.press(5, {1, 3 * kBeat + 5}) == beats(3, 5));
+}
+
+void knobs()
+{
+    CHECK(app::loopLonger(beats(4, 7), 1) == beats(4, 11));
+    CHECK(app::loopLonger(beats(4, 7), -2) == beats(4, 4));
+    CHECK(app::loopLonger(beats(4, 6), 1) == beats(4, 7)); // three beats: four, or two
+    CHECK(app::loopLonger(beats(4, 6), -1) == beats(4, 5));
+    CHECK(app::loopLonger(beats(14, 15), 1) == beats(12, 15));
+    CHECK(app::loopLonger(beats(4, 7), 99) == beats(0, 15));
+    CHECK(app::loopLonger(beats(4, 7), -99) == Spec(1, 32));
+    CHECK(app::loopMoved(beats(4, 7), 1, false) == beats(5, 8));
+    CHECK(app::loopMoved(beats(4, 7), -9, false) == beats(0, 3));
+    CHECK(app::loopMoved(beats(4, 7), 99, false) == beats(12, 15));
+    CHECK(app::loopMoved(beats(4, 7), 1, true) == Spec(32, 33));
+    CHECK(app::loopMoved({2, 32}, 1, false) == Spec(2, 34));
+    for (int length : {1, 2, 4, 8, 24, 32, 128})
+        for (int clicks = -9; clicks <= 9; ++clicks)
+        {
+            CHECK(app::loopLonger({length, 0}, clicks).valid());
+            CHECK(app::loopMoved({length, 0}, clicks, clicks % 2 == 0).valid());
+        }
+}
+
+void waveform()
+{
+    constexpr int kPerBeat = gui::home::kLoopWave / engine::kLoopRoundBeats;
+    app::LoopWave wave;
+    const auto at = [&](double beat) { return wave.bins()[static_cast<std::size_t>(beat * kPerBeat)]; };
+    const auto run = [&](double from, double to, float peak, bool hold = false)
+    {
+        for (int k = static_cast<int>(from * 48) + 1; k <= static_cast<int>(to * 48); ++k)
+        {
+            wave.push(peak);
+            wave.place(static_cast<float>(std::fmod(k / 48.0, 16.0)), hold);
+        }
+    };
+    run(0, 16, 0.5f);
+    for (const float bin : wave.bins()) // no gaps
+        CHECK(bin == 0.5f);
+    run(16, 20, 0.2f); // the next round, over the one before
+    CHECK(at(1) == 0.2f && at(3.5) == 0.2f && at(4.5) == 0.5f && at(15.5) == 0.5f);
+    run(20, 26, 0.9f, true); // a loop is heard: the picture stays
+    CHECK(at(3.5) == 0.2f && at(5) == 0.5f);
+    run(26, 27, 0.7f);
+    CHECK(at(9.5) == 0.5f && at(10.5) == 0.7f);
+    wave.push(1);
+    wave.place(2, false); // it jumped
+    CHECK(at(1.9) == 0.2f && at(11.5) == 0.5f);
+}
+} // namespace
+
+int main()
+{
+    inAndOut();
+    ends();
+    knobs();
+    waveform();
+    if (failures == 0)
+        std::puts("loop_pads_test ok");
+    return failures == 0 ? 0 : 1;
+}

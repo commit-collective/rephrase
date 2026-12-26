@@ -510,6 +510,17 @@ int sessionNumber(std::string_view folder)
     return folder.size() == kSessionDigits && parse(folder, n) && n > 0 ? n : 0;
 }
 
+// None for one that cannot be
+static engine::LoopSpec loopOf(std::string_view value)
+{
+    engine::LoopSpec loop;
+    const auto space = value.find(' ');
+    if (space == std::string_view::npos || ! parse(value.substr(0, space), loop.length) ||
+        ! parse(value.substr(space + 1), loop.start) || ! loop.valid())
+        return {};
+    return loop;
+}
+
 std::string sessionText(const std::vector<SavedPad>& pads, const std::vector<SavedSnapshot>& snapshots,
                         std::string_view name, const SavedArrangement& arrangement)
 {
@@ -522,6 +533,8 @@ std::string sessionText(const std::vector<SavedPad>& pads, const std::vector<Sav
     {
         const std::string prefix = std::string(kSnapshotKeys) + std::to_string(s.index + 1) + ".";
         out += prefix + "main=" + std::to_string(s.main) + "\n";
+        if (s.loop.on())
+            out += prefix + "loop=" + std::to_string(s.loop.length) + " " + std::to_string(s.loop.start) + "\n";
         for (const auto& p : s.pads)
             putPad(out, prefix, p);
     }
@@ -548,6 +561,7 @@ SavedSession parseSession(std::string_view text)
         PadsRead pads{};
         bool stored = false, named = false;
         std::uint32_t main = 0;
+        engine::LoopSpec loop{};
     };
     std::vector<SnapshotRead> snaps(kSnapshots);
     std::size_t at = 0;
@@ -577,6 +591,8 @@ SavedSession parseSession(std::string_view text)
             snap.named = true;
             if (key == "main")
                 snap.stored = parse(line.value, snap.main);
+            else if (key == "loop")
+                snap.loop = loopOf(line.value);
             else
                 snap.pads.line(key, line.value);
         }
@@ -588,7 +604,8 @@ SavedSession parseSession(std::string_view text)
     out.pads = pads.usablePads(out.whole);
     for (std::size_t i = 0; i < snaps.size(); ++i)
         if (snaps[i].stored)
-            out.snapshots.push_back({static_cast<int>(i), snaps[i].main, snaps[i].pads.usablePads(out.whole)});
+            out.snapshots.push_back(
+                {static_cast<int>(i), snaps[i].main, snaps[i].pads.usablePads(out.whole), snaps[i].loop});
         else if (snaps[i].named)
             out.whole = false;
     out.arrangement = arrangement.read(out.whole);

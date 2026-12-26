@@ -5,9 +5,11 @@
 #include "gui/screens/home/FxChainView.h"
 #include "gui/screens/home/GrooveView.h"
 #include "gui/screens/home/HomeLayout.h"
+#include "gui/screens/home/LoopView.h"
 #include "gui/screens/home/SliceViewer.h"
 #include "gui/screens/home/StemsView.h"
 #include "gui/screens/home/TakeShares.h"
+#include "gui/screens/home/WaveDraw.h"
 #include "gui/screens/status/StatusHeader.h"
 
 #include "gui/theme/Theme.h"
@@ -549,33 +551,6 @@ void beatGrid(DrawList& dl, const tk::Palette& p, const TimelineView& t, const A
 }
 
 // The input's loudness in the past, mirrored on the box's centre line.
-// Which side of a box's centre line a waveform takes: both, mirrored, or one of them. Where a deck's track and LINE IN
-// share a box, the track is above the line and LINE IN below: what the deck plays over what came in.
-enum class Half : std::uint8_t
-{
-    Both,
-    Up,
-    Down,
-};
-
-void waveColumn(DrawList& dl, float x, const RectF& r, float level, Half half, std::uint32_t ink)
-{
-    const float mid = r.y + r.h * 0.5f;
-    const float h = std::max(level * r.h * 0.45f, 0.5f);
-    switch (half)
-    {
-    case Half::Both:
-        dl.fill({x, mid - h, 1, 2 * h}, ink);
-        break;
-    case Half::Up:
-        dl.fill({x, mid - h, 1, h}, ink);
-        break;
-    case Half::Down:
-        dl.fill({x, mid, 1, h}, ink);
-        break;
-    }
-}
-
 void pastWave(DrawList& dl, const tk::Palette& p, const TimelineView& t, const Axis& a, const RectF& r,
               Half half = Half::Both)
 {
@@ -613,12 +588,6 @@ const TimelineView::Lane* inputLane(const TimelineView& t)
         if (t.lanes[static_cast<std::size_t>(i)].input)
             return &t.lanes[static_cast<std::size_t>(i)];
     return nullptr;
-}
-
-void playhead(DrawList& dl, const tk::Palette& p, const Axis& a, float top, float bottom)
-{
-    dl.fill({a.nowX - 1, top, 2, bottom - top}, p.text);
-    dl.fill({a.nowX - 4, top, 8, 3}, p.text);
 }
 
 // The take's rounds as it plays them, one after the other from `roundFrom`: each the part of the take its round reads
@@ -766,7 +735,7 @@ void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
         trackWave(dl, p, t, *input, a, wave, Half::Up);
     pastWave(dl, p, t, a, wave, track ? Half::Down : Half::Both);
     clipRows(dl, view, ctx, a, rows, wave);
-    playhead(dl, p, a, r.y, r.y + r.h);
+    playhead(dl, a.nowX, r.y, r.y + r.h, p.text);
 }
 
 // B: a lane for each deck on the link, its own bars on the master's time, then Rephrase's output in a lane of its own:
@@ -844,7 +813,7 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         waveColumn(dl, body.x + static_cast<float>(px), body, t.output[static_cast<std::size_t>(at)], Half::Both, ink);
     }
     dl.text(out.x + 4, out.y + kLabelH * 0.5f + 1, Align::Left, TextStyleId::Caption, p.text, "REPHRASE ON MAIN");
-    playhead(dl, p, a, r.y, r.y + r.h);
+    playhead(dl, a.nowX, r.y, r.y + r.h, p.text);
 }
 
 // C: a strip of the master's bars over the big pads, with the input deck's track and LINE IN as in A.
@@ -861,7 +830,7 @@ void barStrip(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
     if (track)
         trackWave(dl, p, t, *input, a, r, Half::Up);
     pastWave(dl, p, t, a, r, track ? Half::Down : Half::Both);
-    playhead(dl, p, a, r.y, r.y + r.h);
+    playhead(dl, a.nowX, r.y, r.y + r.h, p.text);
 }
 
 // A take's name: large when asked and it fits, else smaller, then cut with an ellipsis. On the selected pad a
@@ -1177,8 +1146,13 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
         dl.fill(mode, p.danger);
     else
         insideStroke(dl, mode, p.danger, static_cast<float>(tk::borderFocus));
-    dl.text(mode.x + mode.w * 0.5f, mode.y + mode.h * 0.5f, Align::Centre, TextStyleId::Heading, p.text,
-            view.sampling ? "SAMPLING" : "PERFORM");
+    // MAIN's loop shows on every page: with one on, the takes are not what is heard
+    const float modeX = mode.x + mode.w * 0.5f, modeY = mode.y + mode.h * 0.5f;
+    dl.text(modeX, view.loop.on ? modeY - 8 : modeY, Align::Centre,
+            view.loop.on ? TextStyleId::Label : TextStyleId::Heading, p.text, view.sampling ? "SAMPLING" : "PERFORM");
+    if (view.loop.on)
+        dl.text(modeX, modeY + 9, Align::Centre, TextStyleId::Label, view.loop.waits ? p.warn : p.on,
+                "LOOP " + view.loop.name);
 }
 } // namespace
 
@@ -1205,6 +1179,8 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         }
         else if (view.takePage == TakePage::Stems)
             stemGrid(dl, view, ctx);
+        else if (view.takePage == TakePage::Loop)
+            loopPage(dl, view, ctx);
         else
             timeline(dl, view, ctx, {kTimelineBox.x, kTimelineBox.y, kTimelineBox.w, kTimelineBox.h});
         selectedTake(dl, view, ctx, view.takePage == TakePage::None);

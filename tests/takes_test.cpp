@@ -118,6 +118,21 @@ void grid()
     s = engine::nextStart(g, 5001, 4);
     CHECK(s && s->trackBeat == 33 && near(s->frame, 11000));
 
+    // MAIN's own loop of 2 beats: from its first beat, whatever the bar, and the deck's beats run on
+    engine::Grid own;
+    own.valid = true;
+    own.anchor = {5000, 3, 35};
+    own.framesPerBeat = 1000;
+    own.loopBeats = 2;
+    own.loopAt = 2010;
+    s = engine::nextStart(own, 5001, 4);
+    CHECK(s && near(s->frame, 6000) && s->barBeat == 4 && s->trackBeat == 36);
+    s = engine::lastStart(own, 5001, 4);
+    CHECK(s && near(s->frame, 4000));
+    own.loopBeats = 0; // not whole beats: on the grid
+    s = engine::nextStart(own, 5001, 4);
+    CHECK(s && near(s->frame, 7000));
+
     g.valid = false;
     CHECK(! engine::nextStart(g, 0, 4));
 

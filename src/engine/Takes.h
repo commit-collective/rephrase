@@ -156,11 +156,20 @@ public:
 
     void stop() noexcept;
     Transport transport() const noexcept { return transport_; }
+    bool stopping() const noexcept { return stopping_; } // STOP waits for its bar
 
     void setSettings(const TakeSettings& s) noexcept;
     const TakeSettings& settings() const noexcept { return settings_; }
     // The input deck's beats: where takes are cut.
     void setGrid(const Grid& g) noexcept;
+    // MAIN's own loop, while takes are cut from MAIN: they follow it in place of the deck's. Its length in whole beats
+    // (0 for one that is not), and a frame of the grid it starts on.
+    struct MainLoop
+    {
+        int beats = 0;
+        double at = 0;
+    };
+    void setMainLoop(const std::optional<MainLoop>& loop) noexcept;
     // LINE IN may carry another deck from now: what it held before is no longer the deck's or track's that play.
     void lineInChanged() noexcept;
     // The master's beats: where takes play. A new anchor on the first beat of a bar brings them back in line.
@@ -202,6 +211,12 @@ public:
     bool dropping() const noexcept { return scheduler_.dropping(); }
     // The frames of the period from `first` before the drop, all of them when it does not fall in it. It is over then
     int framesToDrop(std::uint64_t first, int frames) noexcept;
+    // MAIN's loop changes on the launch boundary, as switchGo's parts do, until keepLoop
+    void landLoop(int beats = 0) noexcept;
+    void keepLoop() noexcept { scheduler_.cancelLoop(); }
+    // The frames from `first` to there, kNever when nothing is asked for
+    static constexpr std::int64_t kNever = INT64_MAX;
+    std::int64_t framesToLoop(std::uint64_t first) noexcept;
     // Into the headphones from its top on the master's next bar, again before that: undone. One MAIN plays or that is
     // recorded from joins them at once, where it is. Out of them at once.
     void togglePhones(int slot) noexcept;
@@ -379,6 +394,7 @@ private:
     // The pad's takes through its effects
     void renderThrough(int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
                        float* phonesR) noexcept;
+    void followLoop() noexcept;
     double searchFrom(const Take& t) const noexcept;
     std::optional<Beat> cutAt(const Take& t) const noexcept; // the boundary an armed take is cut on
     const Grid& master() const noexcept { return scheduler_.clock(); }
@@ -416,7 +432,8 @@ private:
     TakeSettings settings_;
     Grid grid_;
     Scheduler scheduler_; // the project clock, the master's beats: launches and stops wait on its bars
-    Grid inputGrid_; // the input deck's grid as it came: grid_ is it without the loop when the length is not learnt
+    Grid inputGrid_;      // the input deck's grid as it came: grid_ is it with the loop that takes follow, if any
+    std::optional<MainLoop> mainLoop_;
     Transport transport_ = Transport::Stopped;
     bool paused_ = false;
     bool stopping_ = false;                        // STOP waits for its bar: a second STOP is at once, PLAY undoes it

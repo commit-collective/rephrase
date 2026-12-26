@@ -203,7 +203,7 @@ bool Sessions::save(const Session& pads, const Snapshots& snapshots, int over, c
             if (snapshots[n] == nullptr)
                 continue;
             const int index = static_cast<int>(n);
-            SavedSnapshot snap{index, snapshots[n]->main, {}};
+            SavedSnapshot snap{index, snapshots[n]->main, {}, snapshots[n]->loop};
             for (std::size_t i = 0; i < snapshots[n]->pads.size(); ++i)
                 if (const auto& p = snapshots[n]->pads[i]; ! p.empty())
                 {
@@ -604,6 +604,7 @@ void Sessions::loadedWhole(std::uint32_t sent)
     {
         Snapshot s;
         s.main = snap.main;
+        s.loop = snap.loop;
         put(snap.pads, s.pads);
         loaded_->snapshots.at(static_cast<std::size_t>(snap.index)) = std::make_shared<const Snapshot>(std::move(s));
     }

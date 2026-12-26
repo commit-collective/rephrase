@@ -106,10 +106,16 @@ void snapshots()
 {
     auto held = pad(3);
     held.file = app::snapshotFileName(0, 3);
-    const std::vector<app::SavedSnapshot> snaps{{0, 0x9, {pad(0), held}}, {15, 0, {}}};
+    const std::vector<app::SavedSnapshot> snaps{{0, 0x9, {pad(0), held}, {32, 24}}, {15, 0, {}, {}}};
     const auto back = app::parseSession(app::sessionText({pad(0)}, snaps));
     CHECK(back.pads.size() == 1 && back.pads[0] == pad(0));
     CHECK(back.snapshots == snaps);
+    // A loop there cannot be is none, and the snapshot stays
+    for (const char* bad : {"", "32", "33 0", "3 0", "136 0", "32 97", "32 -1", "0 4", "a b", "32 0 0"})
+    {
+        const auto s = app::parseSession("format=1\nsnapshot.1.main=1\nsnapshot.1.loop=" + std::string(bad) + "\n");
+        CHECK(s.whole && s.snapshots.size() == 1 && ! s.snapshots[0].loop.on());
+    }
 
     // A snapshot without its main line is not one, nor one out of range
     const auto some = app::parseSession(app::sessionText({pad(0)}) + "snapshot.2.pad.1.file=take01.wav\nsnapshot." +

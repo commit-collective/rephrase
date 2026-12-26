@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <iterator>
 
 namespace engine
 {
@@ -22,6 +23,14 @@ enum class GrooveRow : std::uint8_t
 inline constexpr int kGrooveRows = 4;
 inline constexpr int kGroovePicks = 4;
 
+// What VARY can be, in bars. Turned on, it starts at kVaryFirst.
+inline constexpr int kVaryBars[] = {0, 8, 16, 32};
+inline constexpr int kVaryFirst = 16;
+inline constexpr bool isVary(int bars) noexcept
+{
+    return std::find(std::begin(kVaryBars), std::end(kVaryBars), bars) != std::end(kVaryBars);
+}
+
 // DISTURB changes every slice of a bar but its first at its most, with 16 of them
 inline constexpr int kDisturbMax = 15;
 
@@ -29,6 +38,7 @@ struct Groove
 {
     std::array<std::uint8_t, kGrooveRows> pick{}; // 0 off, 1 to kGroovePicks
     std::uint8_t disturb = 0;                     // slices of each bar that leave the patterns, 0 to kDisturbMax
+    std::uint8_t varyBars = 0; // VARY: it moves to a variation of itself and back every so many bars. 0: never
     bool operator==(const Groove&) const = default;
 
     bool on() const noexcept
@@ -221,4 +231,70 @@ inline SliceStep sliceStep(const Groove& g, int slice, int slices, int perBeat) 
     s.roll = s.roll && (s.from != slice || s.parts > 1); // the same as it was: nothing to show
     return s;
 }
+
+// Another groove one row away from `g`, so it stays the same loop. `roll` is any number, and picks which, among the
+// `picks` gentlest of its row. At most two rows are on, so it never falls apart.
+inline Groove varied(Groove g, std::uint32_t roll, int picks = kGroovePicks) noexcept
+{
+    using R = GrooveRow;
+    // Order and rolls change a loop the most and hurt it the least. Two in a row are never the same
+    constexpr std::array<R, 8> kRows{R::Shuffle, R::Stutter, R::Shuffle, R::Mute,
+                                     R::Stutter, R::Shuffle, R::Reverse, R::Stutter};
+    const auto row = static_cast<std::size_t>(kRows[roll % kRows.size()]);
+    const int was = g.pick[row];
+    const bool among = was != 0 && was <= picks; // the one it has is no variation
+    int pick = 1 + static_cast<int>(roll / kRows.size() % static_cast<std::uint32_t>(among ? picks - 1 : picks));
+    if (among && pick >= was)
+        ++pick;
+    g.pick[row] = static_cast<std::uint8_t>(pick);
+    int on = 0;
+    for (std::size_t i = 0; i < g.pick.size(); ++i) // this one and one more
+        if (i != row && g.pick[i] != 0 && ++on > 1)
+            g.pick[i] = 0;
+    return g;
+}
+
+// What VARY makes of a take's groove over the bars: the groove itself, a gentle variation, itself again, another one.
+// Counted from its launch or from the last change of the groove. `seed` is the take's own, so two takes differ.
+class GrooveTurns
+{
+public:
+    const Groove& now() const noexcept { return now_; }
+    // The player changed the groove: counted again from here
+    void restart(const Groove& own) noexcept
+    {
+        now_ = own;
+        bars_ = 0;
+    }
+    // From the take's top, its clock at 0 again
+    void launch(const Groove& own) noexcept
+    {
+        restart(own);
+        bar_ = 0;
+    }
+    // The take is `at` bars into its clock. Only a bar it goes into counts: a clock set back a little does not count
+    // the same one twice.
+    void follow(const Groove& own, std::int64_t at, std::uint32_t seed) noexcept
+    {
+        const bool next = at == bar_ + 1;
+        if (next || at > bar_ || at < bar_ - 1)
+            bar_ = at;
+        if (! next || own.varyBars == 0 || ++bars_ % own.varyBars != 0)
+            return;
+        const std::uint32_t turn = bars_ / own.varyBars;
+        now_ = own;
+        if (turn % 2 == 0)
+            return;
+        const std::uint32_t n = seed + turn / 2;
+        now_ = varied(own, n % 8 + (n + n / 8) % 2 * 8, kGentlePicks);
+        if (! own.on())
+            now_.disturb = 0; // not heard in the groove itself
+    }
+
+private:
+    static constexpr int kGentlePicks = 2;
+    Groove now_{};
+    std::uint32_t bars_ = 0;
+    std::int64_t bar_ = 0;
+};
 } // namespace engine

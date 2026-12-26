@@ -340,15 +340,16 @@ void knobs()
 }
 
 // Its downbeat, a click, on each of the master's bars from `from` to `to`, within a frame
-int clicksOnBars(const Bench& b, int from, int to)
+int clicksOnBars(const Bench& b, int from, int to, bool main = false)
 {
+    const auto& heard = main ? b.mainL : b.phonesL;
     int onBar = 0;
     for (int bar = from; bar < to; ++bar)
     {
         const double at = b.deckZero + bar * 4 * b.masterFpb;
         float best = 0;
         for (int d = -1; d <= 1; ++d)
-            best = std::max(best, std::fabs(b.phonesL[static_cast<std::size_t>(std::llround(at) + d)]));
+            best = std::max(best, std::fabs(heard[static_cast<std::size_t>(std::llround(at) + d)]));
         onBar += best > 0.45f; // a click between two frames is read half on each
     }
     return onBar;
@@ -440,6 +441,87 @@ void groovesKeepTheBars()
             b.runUntil(static_cast<std::uint64_t>(b.deckZero + (bar + 10) * 4 * b.masterFpb));
             CHECK(clicksOnBars(b, bar, bar + 9) == 9 && realigned(b) == 0);
         }
+    }
+}
+
+// VARY: every 8 bars from its launch the take goes to a gentle variation, back, and to another one, on the bar and in
+// phase. A change by the player counts again, and a launch starts from the groove itself.
+void varies()
+{
+    for (const auto mode : {engine::Warp::Repitch, engine::Warp::Slice})
+    {
+        Bench b;
+        b.runUntil(10000 + 5 * 22050 + 300);
+        CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+        b.runUntil(10000 + 13 * 22050);
+        b.masterFpb = Bench::kFpb * 120.0 / 100.0;
+        b.deckZero = 10000 + 16 * 22050;
+        engine::TakeControls k;
+        k.warp.mode = mode;
+        k.groove.varyBars = 8;
+        CHECK(b.bank.setControls(0, k));
+        const auto heard = [&] { return b.bank.info(0).groove; };
+        const auto barNow = [&] { return (static_cast<double>(b.at) - b.deckZero) / (4 * b.masterFpb); };
+        // The bar the groove heard changes at, and it is on the line, a few periods early at most
+        const auto next = [&]
+        {
+            const auto was = heard();
+            const double until = barNow() + 20;
+            while (heard() == was && barNow() < until)
+                b.period();
+            const double bar = std::round(barNow());
+            CHECK(std::fabs(barNow() - bar) * 4 * b.masterFpb < 4 * b.periodFrames);
+            return static_cast<int>(bar);
+        };
+        const auto launch = [&](int bar) // off MAIN when it is there, and on it from its top on the bar
+        {
+            b.runUntil(static_cast<std::uint64_t>(b.deckZero + (bar - 2) * 4 * b.masterFpb + 5000));
+            if (b.bank.info(0).onMain)
+                b.bank.toggleMain(0);
+            b.runUntil(static_cast<std::uint64_t>(b.deckZero + (bar - 1) * 4 * b.masterFpb + 5000));
+            CHECK(! b.bank.info(0).onMain);
+            b.bank.toggleMain(0);
+        };
+        launch(6);
+        b.runUntil(static_cast<std::uint64_t>(b.deckZero + 6 * 4 * b.masterFpb + 5000));
+        CHECK(b.bank.info(0).onMain && heard() == k.groove);
+        (void)b.events();
+        const int first = next();
+        CHECK(first == 14);
+        const auto one = heard();
+        CHECK(one.on() && one != k.groove && one.varyBars == 8);
+        CHECK(next() == first + 8 && heard() == k.groove);
+        CHECK(next() == first + 16 && heard().on() && heard() != one);
+        CHECK(clicksOnBars(b, first, first + 15, true) == 15 && realigned(b) == 0);
+
+        // The player puts one on halfway: 8 bars from there. What it moves to keeps it, or is one more of its row
+        b.runUntil(static_cast<std::uint64_t>(b.deckZero + (first + 20) * 4 * b.masterFpb + 5000));
+        k.groove.pick[0] = 1;
+        CHECK(b.bank.setControls(0, k));
+        b.period();
+        CHECK(heard() == k.groove);
+        CHECK(next() == first + 28 && heard() != k.groove && heard().on());
+        // A knob of something else does not
+        k.level10 = -30;
+        CHECK(b.bank.setControls(0, k));
+        CHECK(next() == first + 36 && heard() == k.groove);
+        // Launched again in the middle of a variation: its own at once, and 8 bars from there
+        CHECK(next() == first + 44);
+        launch(first + 48);
+        b.runUntil(static_cast<std::uint64_t>(b.deckZero + (first + 48) * 4 * b.masterFpb + 5000));
+        CHECK(heard() == k.groove);
+        // Off in the middle of a variation: its own groove at once, for good
+        CHECK(next() == first + 56);
+        k.groove.varyBars = 0;
+        CHECK(b.bank.setControls(0, k));
+        b.period();
+        CHECK(heard() == k.groove);
+        b.runUntil(b.at + static_cast<std::uint64_t>(20 * 4 * b.masterFpb));
+        CHECK(heard() == k.groove);
+        k.groove.varyBars = 7; // not one of them
+        CHECK(b.bank.setControls(0, k));
+        b.period();
+        CHECK(heard().varyBars == 0);
     }
 }
 
@@ -2169,6 +2251,7 @@ int main()
     followsTheTempo();
     slicesFollowTheTempo();
     groovesKeepTheBars();
+    varies();
     shortRoundsFollowTheTempo();
     halfDouble();
     cancel();

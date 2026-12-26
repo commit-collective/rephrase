@@ -39,7 +39,8 @@ FX_SELECT, FX_ON, FX_LEVEL_WORD = (5, 7), (6, 7), 0x5a  # FX_SELECT: the FX page
 PROJECT, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
 KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
-KNOB_WARP, KNOB_MARKER, KNOB_DISTURB = 1, 2, 3  # on the SLICE and HOT SLICE pages, DISTURB on HOT SLICE
+KNOB_WARP, KNOB_MARKER = 1, 2  # on the SLICE page, MARKER on HOT SLICE too
+KNOB_VARY, KNOB_DISTURB = 1, 3  # on the HOT SLICE page
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
 KNOB_LENGTH = 1  # on the LOOP page
 MAIN_FX_TILE = (300, 377)  # there too
@@ -1195,6 +1196,53 @@ def check_groove(r, c):
     c.expect(not left, "on SLICE the pad does not stop its take: %s" % [k.left for k in left])
 
 
+def check_vary(r, c):
+    """VARY at 8 bars moves a plain take to a variation and back by itself, on the beat both times. The snapshot stored
+    before blinks while the variation plays. One stored over it then keeps the variation."""
+    p, s = Panel(r), r.session
+    log, _ = take_on_main(r, c)
+    p.press(HOT_SLICE)
+    s.pump(0.3)
+    s.send("enc %d 1" % KNOB_VARY)  # OFF to 16
+    s.pump(0.3)
+    s.send("enc %d -1" % KNOB_VARY)  # 8
+    s.pump(1.0)
+    p.press(STEP1)
+    c.expect(log.wait("SNAPSHOT 1 stored", 3, s.pump), "step 1 does not store: %s" % log.recent())
+    s.pump(0.5)
+    step1 = 16  # its colour lamp, after the pads'
+    c.expect(len(p.pad_colours(step1, 1.5)) == 1, "the step key blinks right after it stored")
+    bar = 4 * BEAT / clicks.RATE
+    turns = 0
+    was = True
+    shot = False
+    found = []
+    for _ in range(9):  # 27 bars, a bar more than three turns
+        part = decode(s.record(3 * bar))
+        found.append([k.left for k in part])
+        plain = is_bar_loop(found[-1])
+        _, worst = spacing(part)
+        c.expect(plain is False or worst < BEAT_LIMIT, "beats are off by %.1f ms" % ms(worst))
+        turns += plain != was
+        was = plain
+        if not plain and not shot:
+            s.shot(os.path.join(OUT, "vary.png"))
+            shot = True
+            c.expect(len(p.pad_colours(step1, 1.5)) > 1, "the step key does not blink with a variation on MAIN")
+            p.shift(STEP1)
+            c.expect(log.wait("SNAPSHOT 1 stored", 3, s.pump), "the variation is not stored: %s" % log.recent())
+            s.pump(0.5)
+            c.expect(len(p.pad_colours(step1, 1.5)) == 1, "the step key blinks with its variation on MAIN")
+    c.measure("heard", found)
+    c.expect(shot, "the take never varies: %s" % found)
+    c.expect(turns >= 2, "the take does not come back: %s" % found)
+    p.press(STEP1)
+    c.expect(log.wait("on air", 4, s.pump), "the snapshot does not switch in: %s" % log.recent())
+    s.pump(0.5)
+    kept = [k.left for k in decode(s.record(2 * bar))]
+    c.expect(not is_bar_loop(kept), "the snapshot does not play the variation it stored: %s" % kept)
+
+
 def check_effects(r, c):
     """An echo on the take puts a click three quarters of a beat after each of its own. Beat repeat on MAIN plays one
     beat over and over, and off again the take is where it would have been."""
@@ -1719,7 +1767,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("stems", check_stems), ("stem_swap", check_stem_swap), ("effects", check_effects),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("vary", check_vary), ("stems", check_stems), ("stem_swap", check_stem_swap), ("effects", check_effects),
           ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("drop", check_drop), ("catch", check_catch), ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

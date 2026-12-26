@@ -96,6 +96,19 @@ void specials()
     CHECK(disturbed(app::ParamEdit::Kind::Step, 99).disturb == engine::kDisturbMax);
     CHECK(disturbed(app::ParamEdit::Kind::Reset, 0).disturb == 0);
     CHECK(app::takeValue(k, ParamId::Disturb) == 4 && app::showParam(ParamId::Disturb, 4, ctx) == "4");
+    // VARY turns on at 16 bars, off below 8, and leaves the variation alone
+    const auto vary = [&](std::uint8_t from, app::ParamEdit::Kind kind, int steps)
+    {
+        k.groove.varyBars = from;
+        const auto g = app::editControl(k, {ParamId::Vary, 0, kind, steps, false}, ctx).groove;
+        CHECK(g.pick == k.groove.pick && g.disturb == k.groove.disturb);
+        return static_cast<int>(g.varyBars);
+    };
+    using Kind = app::ParamEdit::Kind;
+    CHECK(vary(0, Kind::Step, 1) == engine::kVaryFirst && vary(0, Kind::Step, 2) == 32 && vary(0, Kind::Step, -1) == 0);
+    CHECK(vary(16, Kind::Step, -1) == 8 && vary(8, Kind::Step, -1) == 0 && vary(32, Kind::Step, 5) == 32);
+    CHECK(vary(16, Kind::Reset, 0) == 0);
+    CHECK(app::showParam(ParamId::Vary, 0, ctx) == "OFF" && app::showParam(ParamId::Vary, 16, ctx) == "16 BARS");
     // The knobs map to their pages
     CHECK(app::knobParam(app::kSamplingKnobs, 4) == ParamId::Offset &&
           app::knobParam(app::kTakeKnobs, 6) == ParamId::Position);

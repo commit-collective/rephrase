@@ -167,7 +167,17 @@ void setField(SavedPad& p, std::string_view field, std::string_view value)
     else if (field == "slice_gap")
         (void)parseChoice(value, engine::SliceGap::PingPong, c.warp.gap);
     else if (field == "groove")
+    {
+        const auto vary = c.groove.varyBars; // a field of its own, in any order
         c.groove = grooveOfLine(value);
+        c.groove.varyBars = vary;
+    }
+    else if (field == "vary")
+    {
+        int bars = 0;
+        if (parse(value, bars) && engine::isVary(bars))
+            c.groove.varyBars = static_cast<std::uint8_t>(bars);
+    }
     else if (field == "stems") // only a split take has it
     {
         p.split = true;
@@ -244,8 +254,10 @@ std::vector<Field> controlFields(const engine::TakeControls& c, int countBeats)
                          {"warp", std::to_string(static_cast<int>(c.warp.mode))},
                          {"marker", std::to_string(c.warp.markerQuarters)},
                          {"slice_gap", std::to_string(static_cast<int>(c.warp.gap))}};
-    if (c.groove != engine::Groove{})
+    if (c.groove.on() || c.groove.disturb != 0)
         f.push_back({"groove", grooveLine(c.groove)});
+    if (c.groove.varyBars != 0)
+        f.push_back({"vary", std::to_string(c.groove.varyBars)});
     for (std::size_t k = 0; k < c.fx.size(); ++k)
         if (c.fx[k].type != engine::FxType::None)
             f.push_back({"fx" + std::to_string(k + 1), fxLine(c.fx[k])});

@@ -106,6 +106,7 @@ struct TakeInfo
     float waitBeats = 0;      // armed: beats until it starts
     bool clearing = false;    // playing: deleted, it fades out
     TakeWarp warp;            // playing: how it follows the tempo
+    Groove groove{};          // playing: the one heard now, VARY's too
     double cutFramesPerBeat = 0; // playing: a beat in frames when it was cut, for it to be restored
     // The frames the pad's takes use: its own take's, and its new take's or its old one's as it fades out. nullptr
     // for none. The UI cuts a new take into neither, and reads a playing take's frames from `buffer`.
@@ -351,6 +352,7 @@ private:
         double move = 0;       // in output frames
         int shiftBeats = 0;    // its top this many beats after a bar of the master: 0 once launched
         TakeControls controls; // the knobs, in its beats as counted now
+        GrooveTurns groove;    // the groove it plays now, with VARY its own or a variation of it
         TakeControls given;    // the knobs as last set, in `givenBeats`: what a new count rescales
         int givenBeats = 0;
         double loop = 0;           // frames in a round as it plays: its beats, or fewer with LENGTH
@@ -418,6 +420,7 @@ private:
     double targetRate(const Take& t) const noexcept;
     // Its clock to the period at `base`, its rate eased toward the master's: the frames it moves a frame in it
     double stepClock(Take& t, std::int64_t base, int frames) const noexcept;
+    static void followVary(Take& t, int frames) noexcept; // VARY's turn, when a bar starts in the period or just after
     // START, LENGTH, POSITION and WARP as they are now: a change starts a jump to them
     static void followControls(Take& t) noexcept;
     // What it reads, at its place and rate now, or as it was before a jump

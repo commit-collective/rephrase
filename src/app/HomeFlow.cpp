@@ -1,8 +1,7 @@
 // Home's part of keeping a set moving: STRIP HOLD and its drop, catching a phrase with every pad full, and the takes
-// MAIN has heard for long. What decides is in app/DropGate.h, app/Wear.h and app/Vary.h.
+// MAIN has heard for long. What decides is in app/DropGate.h, app/Wear.h and engine/Groove.h.
 #include "app/Home.h"
 #include "app/TakeNotice.h"
-#include "app/Vary.h"
 
 #include "base/Log.h"
 #include "engine/Engine.h"
@@ -209,7 +208,7 @@ void Home::wear(double nowMs)
         if (applying(i, snap_)) // its controls are ahead of what plays
             continue;
         const bool there = t.state == engine::TakeState::Playing && ! t.clearing;
-        const Wear::Heard heard = there ? Wear::Heard{t.id, controls_[k].groove, controls_[k].stems} : Wear::Heard{};
+        const Wear::Heard heard = there ? Wear::Heard{t.id, t.groove, controls_[k].stems} : Wear::Heard{};
         wear_.update(i, heard, t.onMain && plays && masterBeats_.valid, beats, inBar);
         view_.takes.cells[k].heardBars = static_cast<int>(wear_.beats(i) / 4);
         view_.takes.cells[k].stale = wear_.stale(i);
@@ -267,7 +266,7 @@ void Home::vary(double nowMs)
     if (switchWaits(slot))
         return;
     varyRoll_ = varyRoll_ * 1664525u + 1013904223u + static_cast<std::uint32_t>(nowMs);
-    const engine::Groove was = shownControls(slot).groove, to = varied(was, varyRoll_ >> 8);
+    const engine::Groove was = shownControls(slot).groove, to = engine::varied(was, varyRoll_ >> 8);
     setGroove(slot, kVaryEdit, to);
     view_.takes.selected = slot;
     for (std::size_t row = 0; row < to.pick.size(); ++row)

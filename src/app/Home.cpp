@@ -664,15 +664,21 @@ void Home::fillGroove()
     const auto& c = view_.takes.cells[static_cast<std::size_t>(slot)];
     v.ready = c.state == gui::home::TakeCell::State::Playing;
     const engine::TakeControls k = shownControls(slot);
-    if (! v.ready || ! k.groove.on() || c.markerBeats <= 0)
+    if (! v.ready || c.markerBeats <= 0)
         return;
+    // With VARY, what it plays now can be a variation of its own. A change on its way shows at once
+    const engine::Groove heard =
+        k.groove.varyBars == 0 || applying(slot, snap_) ? k.groove : snap_.takes[static_cast<std::size_t>(slot)].groove;
     std::copy(k.groove.pick.begin(), k.groove.pick.end(), v.pick.begin());
+    std::copy(heard.pick.begin(), heard.pick.end(), v.heard.begin());
+    if (! heard.on())
+        return;
     const int slices = std::max(static_cast<int>(std::ceil(c.roundBeats / c.markerBeats - 0.001f)), 1);
     const int perBeat = static_cast<int>(1 / c.markerBeats);
     for (int i = 0; i < std::min(slices, gui::home::GrooveView::kMaxSlices); ++i)
     {
         using R = engine::GrooveRow;
-        const engine::SliceStep s = engine::sliceStep(k.groove, i, slices, perBeat);
+        const engine::SliceStep s = engine::sliceStep(heard, i, slices, perBeat);
         const int row = s.silent      ? static_cast<int>(R::Mute)
                         : s.back      ? static_cast<int>(R::Reverse)
                         : s.roll      ? static_cast<int>(R::Stutter)
@@ -2031,12 +2037,25 @@ std::uint32_t Home::onMain() const noexcept
     return mask;
 }
 
+Snapshot Home::heardNow() const
+{
+    Snapshot now{steps_.current(), onMain(), loopNow()};
+    for (int i = 0; i < engine::kTakes; ++i)
+    {
+        const auto k = static_cast<std::size_t>(i);
+        const auto& t = snap_.takes[k];
+        if ((now.main >> i & 1) != 0 && ! t.startWait && ! applying(i, snap_) && now.pads[k].id == t.id)
+            now.pads[k].controls.groove = t.groove;
+    }
+    return now;
+}
+
 void Home::store(int index)
 {
     if (! canStep("SNAPSHOT"))
         return;
     scene_ = index;
-    if (steps_.store(index, {steps_.current(), onMain(), loopNow()}, engine_.sent()))
+    if (steps_.store(index, heardNow(), engine_.sent()))
     {
         notify("SNAPSHOT " + std::to_string(index + 1) + " STORED");
         APP_LOG_INFO("takes", "SNAPSHOT %d stored, undo step %zu", index + 1, steps_.undoSteps());
@@ -2440,6 +2459,8 @@ void Home::lamps(surface::LampFrame& f) const
             const int pick = groovePick(pad);
             if (view_.groove.pick[row] == pick) // white, to stand out of its row
                 f[hal::pad(pad + 1)] = {M::On, lc::white};
+            else if (view_.groove.heard[row] == pick) // VARY's, in its row's colour
+                f[hal::pad(pad + 1)] = {M::On, gui::home::kGrooveLook[row].rgb};
             else if (view_.groove.ready)
                 f[hal::pad(pad + 1)] = {M::Level, gui::home::kGrooveLook[row].rgb, 0,
                                         gui::home::kGrooveLamp[static_cast<std::size_t>(pick - 1)]};
@@ -2526,10 +2547,10 @@ void Home::lamps(surface::LampFrame& f) const
     {
         const int i = snapshotPage_ * kSnapshotsPerPage + key;
         if (const auto& s = steps_.snapshots()[static_cast<std::size_t>(i)]; s != nullptr)
-            f[stepOf(i)] = {i != scene_                                                 ? M::Dim
-                            : waiting                                                   ? M::BlinkFast
-                            : ! (*s == Snapshot{steps_.current(), onMain(), loopNow()}) ? M::BlinkSlow
-                                                                                        : M::On,
+            f[stepOf(i)] = {i != scene_            ? M::Dim
+                            : waiting              ? M::BlinkFast
+                            : ! (*s == heardNow()) ? M::BlinkSlow
+                                                   : M::On,
                             i == scene_ ? lc::green : lc::white};
     }
     // A snapshot no longer as the pads are blinks between green and the white of the others

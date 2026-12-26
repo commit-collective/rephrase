@@ -14,7 +14,7 @@
 //                    PHONES page, it is the PHONES blend
 //   STRIP HOLD       the pads, a step key and the end of MAIN's effect wait. Again: they all drop together
 //                    (app/DropGate.h). The strip's effect stays with no finger until then
-//   SHIFT + HOT SLICE  another variation for the take MAIN heard longest (app/Vary.h)
+//   SHIFT + HOT SLICE  another variation for the take MAIN heard longest (engine/Groove.h)
 //   SHIFT + a pad    empty, in both modes: a retro take of the beats that just played. Holding a take, held for a
 //   second: delete
 //                    it. The DJS has no delete button of its own
@@ -287,6 +287,7 @@ private:
     bool recordingHolds(const char* what);          // a take records, so `what` has to wait: a note says so
     bool canStep(const char* what);                 // no take records, no edit or snapshot waits: else a note says so
     std::uint32_t onMain() const noexcept;          // the pads on MAIN, or going on, one bit each
+    Snapshot heardNow() const;                      // what a step key stores: a take on MAIN as VARY has it now
     bool freeHistory();                             // the oldest step let go for memory, false when none
     bool uncopied() const;                          // a playing take memory could not copy
     bool copied(const engine::TakesSnapshot& s) const; // every playing take's audio has its own asset

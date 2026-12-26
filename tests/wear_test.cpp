@@ -1,5 +1,4 @@
-// How long MAIN heard a take, the pad that gives way, and the variation of a take (app/Wear.h, app/Vary.h).
-#include "app/Vary.h"
+// How long MAIN heard a take and the pad that gives way (app/Wear.h).
 #include "app/Wear.h"
 
 #include <cmath>
@@ -83,23 +82,6 @@ void givesWay()
     CHECK(app::padToReuse(t, page, w, 0, 1u << 1) == -1);
 }
 
-void vary()
-{
-    engine::Groove g;
-    for (std::uint32_t roll = 0; roll < 5000; ++roll)
-    {
-        const auto to = app::varied(g, roll * 2654435761u >> 7);
-        int on = 0, changed = 0;
-        for (std::size_t i = 0; i < to.pick.size(); ++i)
-        {
-            CHECK(to.pick[i] <= engine::kGroovePicks);
-            on += to.pick[i] != 0 ? 1 : 0;
-            changed += to.pick[i] != g.pick[i] && to.pick[i] != 0 ? 1 : 0;
-        }
-        CHECK(on >= 1 && on <= 2 && changed == 1);
-        g = to;
-    }
-}
 } // namespace
 
 int main()
@@ -107,6 +89,5 @@ int main()
     heard();
     onTheBar();
     givesWay();
-    vary();
     return failures == 0 ? 0 : 1;
 }

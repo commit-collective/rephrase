@@ -448,6 +448,7 @@ void TakeBank::begin(Take& t, int slot, const Beat& start, std::int64_t startFra
     t.length = static_cast<std::uint32_t>(std::llround(beats * grid_.framesPerBeat));
     t.copied = 0;
     t.controls = t.given = freshControls(settings_.warp);
+    t.groove.launch(t.controls.groove);
     t.givenBeats = beats;
     t.slice = t.oldSlice = sliceOf(t);
     t.ownSpeed = t.oldOwnSpeed = t.controls.warp.mode == Warp::Slice;
@@ -768,7 +769,7 @@ double TakeBank::sliceOf(const Take& t) noexcept
 {
     // On REPITCH a groove needs the slices too, and its last one ends on its marker once it is taken off
     const auto& warp = t.controls.warp;
-    const bool grooves = t.controls.groove.on() || (t.slice > 0 && t.sliced.changed);
+    const bool grooves = t.groove.now().on() || (t.slice > 0 && t.sliced.changed);
     return warp.mode == Warp::Slice || grooves ? warp.markerQuarters * t.framesPerBeat / 4 : 0;
 }
 
@@ -809,6 +810,7 @@ bool TakeBank::setControls(int slot, const TakeControls& given, int countBeats, 
 
 void TakeBank::fitControls(Take& t, const TakeControls& c) noexcept
 {
+    const Groove was = t.controls.groove;
     t.controls = c;
     t.controls.level10 = std::clamp(c.level10, TakeControls::kLevelOff, kLevelMax10);
     t.controls.cents = std::clamp(c.cents, -kCentsMax, kCentsMax);
@@ -822,6 +824,10 @@ void TakeBank::fitControls(Take& t, const TakeControls& c) noexcept
     for (auto& pick : t.controls.groove.pick)
         if (pick > kGroovePicks)
             pick = 0;
+    if (! isVary(c.groove.varyBars))
+        t.controls.groove.varyBars = 0;
+    if (t.controls.groove != was)
+        t.groove.restart(t.controls.groove);
 }
 
 void TakeBank::chooseTempo(Take& t) const noexcept
@@ -893,6 +899,17 @@ double TakeBank::stepClock(Take& t, std::int64_t base, int frames) const noexcep
     return t.rate + extra;
 }
 
+void TakeBank::followVary(Take& t, int frames) noexcept
+{
+    if (t.framesPerBeat <= 0)
+        return;
+    // A slice takes its groove as it starts, a fade before its marker: the turn is there by then. The slice that plays
+    // ends as it began.
+    const double ahead = (frames + 2 * kSliceFade) * t.rate;
+    t.groove.follow(t.controls.groove, static_cast<std::int64_t>(std::floor((t.clock + ahead) / (4 * t.framesPerBeat))),
+                    t.id);
+}
+
 void TakeBank::followControls(Take& t) noexcept
 {
     // START and LENGTH: a change moves where the take reads with a crossfade, its phase on the bars kept
@@ -932,7 +949,7 @@ TakeReader TakeBank::readerOf(Take& t, double speed) noexcept
             &t.sliced,
             t.ownSpeed ? 1 : speed,
             4 / t.controls.warp.markerQuarters,
-            t.controls.groove};
+            t.groove.now()};
 }
 
 TakeReader TakeBank::oldReaderOf(Take& t) noexcept
@@ -947,7 +964,7 @@ TakeReader TakeBank::oldReaderOf(Take& t) noexcept
             &t.oldSliced,
             t.oldOwnSpeed ? 1 : t.oldRate,
             4 / t.controls.warp.markerQuarters,
-            t.controls.groove};
+            t.groove.now()};
 }
 
 void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
@@ -955,6 +972,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
 {
     const auto base = static_cast<std::int64_t>(first) + settings_.roundTripFrames;
     double step = stepClock(t, base, frames);
+    followVary(t, frames);
     followControls(t);
     // The bar a launch, a stop or a switch waits for, the slot's own take's: an old one fading out waits for none
     const bool mine = current(t, slot);
@@ -1106,6 +1124,8 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
             now.rate = step;
             if (! t.ownSpeed)
                 now.own = step;
+            t.groove.launch(t.controls.groove);
+            now.groove = t.groove.now();
             t.sliced.waits = false; // a groove plays from the launch's top
             p = wrapAround(c, t.loop);
             t.launched = launched = true;
@@ -1594,6 +1614,7 @@ TakeInfo TakeBank::info(int slot) const noexcept
             t.beats > 0 && t.framesPerBeat > 0 ? static_cast<float>(t.startAt / (t.beats * t.framesPerBeat)) : 0;
         i.rate = static_cast<float>(t.rate);
         i.warp = t.controls.warp;
+        i.groove = t.groove.now();
         i.tempoScale = static_cast<float>(t.tempoScale);
         if (t.beats > 0 && t.framesPerBeat > 0)
             i.positionShare = static_cast<float>(t.position / (t.beats * t.framesPerBeat));

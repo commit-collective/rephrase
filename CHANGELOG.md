@@ -4,14 +4,22 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
+A take can change by itself every few bars, so a loop you leave playing does not wear out.
 Loop any part of MAIN's last four bars, and move its ends while it goes round.
 Keep four times as many snapshots, and copy a take to build on it.
 
 ### Compatibility changes
 
+- Knob 1 on the HOT SLICE page is VARY. WARP is on the SLICE page.
+- An older version opens a session with VARY off on every take.
 - An older version opens a session without the loops in its snapshots.
 - SHIFT + BAR 1 to 4 picks a page of snapshots instead of a view. BAR without SHIFT still picks the view.
 - An older version opens a session without its snapshots past 16.
+
+### Variations
+
+- Turn VARY on the HOT SLICE page to move a take to a gentle variation and back every 8, 16 or 32 bars.
+- The snapshot's step key blinks while VARY plays something else. Store it to keep the variation you hear.
 
 ### Loop
 

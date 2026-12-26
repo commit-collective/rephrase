@@ -33,7 +33,7 @@ app::SavedPad pad(int n)
     p.cutFramesPerBeat = 44100.0 * 60 / 121.37;
     p.controls = {-35, -1200, 7, 8, 2, -300, {engine::Warp::Slice, 1, engine::SliceGap::PingPong}};
     p.controls.fx = {engine::freshFx(engine::FxType::Echo), {}, engine::freshFx(engine::FxType::LoFi)};
-    p.controls.groove = {{4, 0, 2, 1}, 15};
+    p.controls.groove = {{4, 0, 2, 1}, 15, 16};
     p.countBeats = 8;
     return p;
 }

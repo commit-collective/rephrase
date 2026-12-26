@@ -197,10 +197,36 @@ void savedGroovesHold()
                     }
     CHECK(sum == 0xb971ceadu);
 }
+
+// Another one is a row away, never more than two rows on, and among the first picks of a row when asked for those
+void variedStaysClose()
+{
+    for (const int picks : {engine::kGroovePicks, 2})
+    {
+        engine::Groove g;
+        for (std::uint32_t roll = 0; roll < 5000; ++roll)
+        {
+            const auto to = engine::varied(g, roll * 2654435761u >> 7, picks);
+            int on = 0, changed = 0;
+            for (std::size_t i = 0; i < to.pick.size(); ++i)
+            {
+                CHECK(to.pick[i] <= picks);
+                on += to.pick[i] != 0 ? 1 : 0;
+                changed += to.pick[i] != g.pick[i] && to.pick[i] != 0 ? 1 : 0;
+            }
+            CHECK(on >= 1 && on <= 2 && changed == 1);
+            g = to;
+        }
+    }
+    // From a wild one of the player's, a gentle one of the same row is a change too
+    for (std::uint32_t roll = 0; roll < 16; ++roll)
+        CHECK(engine::varied(engine::Groove{{4, 4, 4, 4}}, roll, 2) != (engine::Groove{{4, 4, 4, 4}}));
+}
 } // namespace
 
 int main()
 {
+    variedStaysClose();
     rowsAreRadios();
     tablesReadWell();
     everyPickChangesSomething();

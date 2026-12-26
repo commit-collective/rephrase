@@ -244,7 +244,8 @@ switches the snapshot in on its bar, with its pads off MAIN.
 
 The step keys light white for a stored snapshot and green for the one armed or stored last. That one blinks fast
 while it waits for its bar, and slowly between green and white once the pads no longer match it, after a knob turn, a new take or a pad
-started or stopped. A snapshot whose take was lost is refused whole.
+started or stopped. [VARY](#takes-that-vary-by-themselves) does it too: the key blinks while a variation plays that the
+snapshot does not have, and stops when the take is back. A snapshot whose take was lost is refused whole.
 
 Press **SCENE** to open the SCENE page, a table of the 64 snapshots with how many takes each holds and how many play
 on MAIN. Turn SELECT to choose one, and the step keys follow to its page. The push works like the step key: it stores into an empty snapshot and arms a
@@ -339,6 +340,9 @@ the small pads too. A new variation or a stem you drop or bring back starts the 
 **SHIFT + HOT SLICE** changes the take MAIN has played the longest to another [variation](#variations), without opening
 a page. The screen names the take and the change. Press it again for the next one, and NUDGE − to go back.
 
+A take can also do this by itself, with [VARY](#takes-that-vary-by-themselves). Each of its changes starts the count
+again.
+
 ### The SLICE page
 
 Press **SLICE** to edit the selected take. The strip at the top shows the whole recording, with the part that loops
@@ -372,7 +376,7 @@ left and wildly on the right. Hold SHIFT to see the takes again and press a pad 
 Press SLICE or tap REGROOVE again to go to the SLICE page, where the pads launch takes. The variation plays on there.
 HOT SLICE or BACK closes both.
 
-Knob 3 is **DISTURB** on this page. The other knobs are the same as on SLICE.
+Knob 1 is **VARY** on this page and knob 3 is **DISTURB**. The other knobs are the same as on SLICE.
 
 Each pad is a fixed pattern over a bar, so it always does the same thing:
 
@@ -406,6 +410,21 @@ slice in its row's colour and dropped ones empty.
 The selected take must be playing. With none selected the pads stay dim until you hold SHIFT and press a take. A
 variation belongs to its take and keeps playing after you close the page. Snapshots and sessions keep it, and NUDGE −
 undoes a change to it. You can also tap the variations on the screen.
+
+### Takes that vary by themselves
+
+Turn **VARY**, knob 1 on the HOT SLICE page, to have the selected take change by itself every 8, 16 or 32 bars. It is
+OFF on a new take, and the first click sets 16 bars. Tap its name or value to turn it off.
+
+The take moves to a variation, back to what you set, then to another variation, each time on its bar. It only uses the
+two gentler pads of each row. If you already have variations on, it changes one row and keeps at most one of the others.
+
+- On the page, the pad you set stays white. The one VARY plays lights in full in its row's colour, and the waveform
+  shows it.
+- Launch the take, or change its variation, DISTURB or VARY, and the count starts again from your own version.
+- NUDGE − undoes what you changed, not what VARY played.
+- Sessions and snapshots keep VARY with the take. A snapshot stores the variation you hear on MAIN as the take's own, so
+  you can keep one you like. A recorded arrangement plays it too, counted from each launch.
 
 ## Stems
 

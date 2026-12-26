@@ -446,13 +446,14 @@ struct GrooveView
         bool silent = false, back = false;
         std::int8_t row = -1; // the row that changed it, for its colour, -1 when none did
     };
-    bool ready = false;                  // a playing take is selected
-    bool pads = false;                   // the pads are the variations now, not the takes
-    std::array<int, kGrooveRows> pick{}; // 0 off, 1 subtle to 4 wild
+    bool ready = false;                   // a playing take is selected
+    bool pads = false;                    // the pads are the variations now, not the takes
+    std::array<int, kGrooveRows> pick{};  // 0 off, 1 subtle to 4 wild
+    std::array<int, kGrooveRows> heard{}; // the same, as it plays now: VARY's variation or its own
     std::array<Slice, kMaxSlices> slices{};
     bool on() const noexcept
     {
-        return std::any_of(pick.begin(), pick.end(), [](int p) { return p != 0; });
+        return std::any_of(heard.begin(), heard.end(), [](int p) { return p != 0; });
     }
 };
 

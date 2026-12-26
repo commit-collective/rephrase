@@ -1536,6 +1536,8 @@ void Home::touch(int x, int y)
     }
     else if (const int part = stemsPage() ? gui::home::stemPadAt(x, y) : -1; part >= 0)
         stemPad(part);
+    else if (loopPage() && view_.loop.on && gui::home::kLoopExitBox.holds(x, y))
+        exitLoop();
     else if (const int loop = loopPage() ? gui::home::loopPadAt(x, y) : -1; loop >= 0)
         loopPress(loop);
     else if (const int pad = takePage() ? gui::home::miniPadAt(x, y)
@@ -1643,16 +1645,16 @@ void Home::readTakes(double nowMs)
                      : groovePage() ? gui::home::TakePage::Groove
                      : slicePages() ? gui::home::TakePage::Slice
                                     : gui::home::TakePage::None;
-    t.hint = gate_.on()     ? "PADS WAIT \xC2\xB7 STRIP HOLD: THE DROP"
-             : phonesPage() ? "PHONES \xC2\xB7 PAD: IN OR OUT"
-             : groovePage() ? (shift_ ? "REGROOVE \xC2\xB7 PAD SELECTS A TAKE" : "REGROOVE \xC2\xB7 HOLD A PAD: A FILL")
-             : stemsPage()
-                 ? (shift_ ? "STEMS \xC2\xB7 SPLIT, OR THIS TAKE ONLY" : "STEMS \xC2\xB7 PAD: ITS STEM ON MAIN")
-             : loopPage()     ? "LOOP \xC2\xB7 PADS: MAIN'S 16 BEATS"
-             : slicePages()   ? "SLICE \xC2\xB7 THE LAST PAD PRESSED"
-             : fxPage()       ? "FX \xC2\xB7 THE LAST PAD PRESSED"
-             : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
-                              : "PAD STARTS OR STOPS ON THE BAR";
+    t.hint =
+        gate_.on()       ? "PADS WAIT \xC2\xB7 STRIP HOLD: THE DROP"
+        : phonesPage()   ? "PHONES \xC2\xB7 PAD: IN OR OUT"
+        : groovePage()   ? (shift_ ? "REGROOVE \xC2\xB7 PAD SELECTS A TAKE" : "REGROOVE \xC2\xB7 HOLD A PAD: A FILL")
+        : stemsPage()    ? (shift_ ? "STEMS \xC2\xB7 SPLIT, OR THIS TAKE ONLY" : "STEMS \xC2\xB7 PAD: ITS STEM ON MAIN")
+        : loopPage()     ? (loopNow().on() ? "LOOP \xC2\xB7 SHIFT + MODE: EXIT" : "LOOP \xC2\xB7 PADS: MAIN'S 16 BEATS")
+        : slicePages()   ? "SLICE \xC2\xB7 THE LAST PAD PRESSED"
+        : fxPage()       ? "FX \xC2\xB7 THE LAST PAD PRESSED"
+        : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
+                         : "PAD STARTS OR STOPS ON THE BAR";
     t.focus = -1;
     t.deckTempo = static_cast<float>(view_.link.tempo);
     // From MAIN, its own loop comes before the deck's, as in the engine

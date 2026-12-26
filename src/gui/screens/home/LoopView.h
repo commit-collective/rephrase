@@ -16,9 +16,12 @@ inline constexpr std::uint32_t kLoopBeatRgb = 0x20C8FF, kLoopRgb = 0xFFA020;
 // place while a loop is heard
 inline constexpr std::uint8_t kLoopReadyLamp = 60, kLoopOffLamp = 28, kLoopMainLamp = 110;
 
-inline constexpr float kLoopHeadH = 24, kLoopCellH = 36, kLoopBeatW = kTimelineBox.w / kLoopCells;
+inline constexpr float kLoopHeadH = 36, kLoopCellH = 36, kLoopBeatW = kTimelineBox.w / kLoopCells;
 inline constexpr Box kLoopWaveBox{kTimelineBox.x, kTimelineBox.y + kLoopHeadH, kTimelineBox.w,
                                   kTimelineBox.h - kLoopHeadH - kLoopCellH};
+// EXIT LOOP, over the waveform, flush right, while a loop is on
+inline constexpr float kLoopExitW = 104, kLoopExitH = 30;
+inline constexpr Box kLoopExitBox{kTimelineBox.x + kTimelineBox.w - kLoopExitW, kTimelineBox.y, kLoopExitW, kLoopExitH};
 inline constexpr Box loopBox(int pad) noexcept
 {
     return {kTimelineBox.x + static_cast<float>(pad) * kLoopBeatW, kLoopWaveBox.y + kLoopWaveBox.h, kLoopBeatW,

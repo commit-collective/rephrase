@@ -40,9 +40,17 @@ void head(DrawList& dl, const LoopView& loop, const ::gui::tokens::Palette& p)
         if (! loop.heard)
             hint = "NOTHING PLAYS ON MAIN";
     }
-    const float y = box.y + kLoopHeadH * 0.5f;
+    const float y = box.y + kLoopExitH * 0.5f;
+    float right = box.x + box.w - 2;
+    if (loop.on)
+    {
+        const Box& exit = kLoopExitBox;
+        dl.fill({exit.x, exit.y, exit.w, exit.h}, opaque(kLoopRgb));
+        dl.text(exit.x + exit.w * 0.5f, y, Align::Centre, TextStyleId::Label, p.bg, "EXIT LOOP");
+        right = exit.x - 8;
+    }
     dl.text(box.x + 2, y, Align::Left, TextStyleId::Label, loop.on || loop.in >= 0 ? p.text : p.muted, text);
-    dl.text(box.x + box.w - 2, y, Align::Right, TextStyleId::Caption, p.muted, hint);
+    dl.text(right, y, Align::Right, TextStyleId::Caption, p.muted, hint);
 }
 
 void wave(DrawList& dl, const LoopView& loop, const ::gui::tokens::Palette& p)

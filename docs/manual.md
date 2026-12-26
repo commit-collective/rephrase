@@ -551,8 +551,9 @@ four bars before. The count starts on the top left pad when MAIN starts playing,
 - **It starts at once** when those beats have just gone by. If the OUT is still to come, MAIN plays on up to it and the
   loop starts there. Its pads blink until then.
 - **Tap another pad** while it loops to move the end that is nearest, IN or OUT.
-- **SHIFT + MODE** lets go of the loop. With none on, it loops the last beats played, as many as your last loop had, or one
-  bar to begin with. It works on any page.
+- **EXIT LOOP** on the screen, or **SHIFT + MODE**, lets go of the loop. Your pads carry on as they were, in time, so
+  there is no need for a snapshot. SHIFT + MODE works on any page. With no loop on, it loops the last beats played, as
+  many as your last loop had, or one bar to begin with.
 
 You can touch the beats on the screen too. Two knobs shape the loop:
 

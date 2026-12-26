@@ -46,6 +46,7 @@ MAIN_FX_TILE = (300, 377)  # there too
 BAR4, PATTERN = (5, 3), (2, 7)
 BAR2, STEP2 = (5, 1), (3, 1)
 STRIP_HOLD, MODE = (2, 4), (2, 5)
+EXIT_LOOP = (476, 133)  # the LOOP page's button
 ARRANGER_LOOP, ARRANGER_CLEAR = (311, 135), (417, 135)  # its buttons on layout D
 DIALOG_CANCEL, DIALOG_SAVE_OVER = (268, 287), (532, 287)  # the two choices of SAVE OVER's question
 LIST_RENAME = (292, 406)  # the second button under a list
@@ -721,8 +722,8 @@ def check_loop(r, c):
     c.expect(len(same) >= 6 and set(same) == set(loop), "halved, it should repeat %s: %s" % (loop[:1], same))
     p.press(STEP1)
     c.expect(log.wait("SNAPSHOT 1 stored", 3, s.pump), "step 1 does not store: %s" % log.recent())
-    p.shift(MODE)
-    c.expect(log.wait("LOOP off", 2, s.pump), "SHIFT + MODE does not let go: %s" % log.recent())
+    p.tap(EXIT_LOOP)
+    c.expect(log.wait("LOOP off", 2, s.pump), "EXIT LOOP does not let go: %s" % log.recent())
     free = heard("let go")
     c.expect(len(free) >= 6 and set(free) == set(want), "let go, MAIN should play the take %s: %s" % (want, free))
     p.press(MODE)

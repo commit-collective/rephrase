@@ -81,13 +81,19 @@ void Home::loopPress(int beat)
         sendLoop(*to);
 }
 
-void Home::toggleLoop()
+void Home::exitLoop()
 {
     loopPads_.cancel();
     if (loopNow().on())
         sendLoop({});
-    else
-        sendLoop({loopLength_, 0}, true);
+}
+
+void Home::toggleLoop()
+{
+    if (loopNow().on())
+        return exitLoop();
+    loopPads_.cancel();
+    sendLoop({loopLength_, 0}, true);
 }
 
 // The LOOP page's knobs. LENGTH with no loop is what SHIFT + MODE loops

@@ -52,11 +52,11 @@ void Engine::settleMainFx() noexcept
 // Takes cut from MAIN follow its own loop. `first` is MAIN's next frame, heard a round trip later on the grid.
 void Engine::followMainLoop(std::uint64_t first) noexcept
 {
-    const LoopSpec loop = looper_.state().spec;
-    if (source_ != kSourceMain || ! loop.on())
+    const LoopState s = looper_.state();
+    if (source_ != kSourceMain || ! s.spec.on())
         return bank_.setMainLoop({});
-    bank_.setMainLoop(TakeBank::MainLoop{Looper::wholeBeats(loop),
-                                         static_cast<double>(first) + roundTrip_ + looper_.framesToStart()});
+    bank_.setMainLoop(TakeBank::MainLoop{Looper::wholeBeats(s.spec),
+                                         static_cast<double>(first) + roundTrip_ + looper_.framesToStart(), s.waits});
 }
 
 // MAIN's loop over the n frames from `first`, before the effect. New takes come whole on the frame it changes with

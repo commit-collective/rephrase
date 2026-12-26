@@ -544,7 +544,8 @@ open the LOOP page, and MODE again to close it.
 
 The page shows MAIN's waveform over 16 beats, four bars, with a line where MAIN is. The 16 pads are those beats, a
 bar on each row from the top row down, and the white pad moves along with the music. What is ahead of the line is dimmer: it is from the
-four bars before. The count starts on the top left pad when MAIN starts playing, and again with each snapshot or drop.
+four bars before. The top left pad is the first beat of the bar MAIN starts playing in. The count starts there again with
+each snapshot or drop.
 
 - **Tap a pad for IN, then one for OUT.** The loop goes from the first beat to the last, both included. Tap the same pad
   twice to loop one beat.
@@ -575,7 +576,8 @@ one. An arrangement does not record loops, and undo does not change the loop tha
 
 The loop holds what Rephrase plays, not the decks. MAIN's effect plays over it, and a recording from MAIN catches both.
 To keep a loop as a take, turn INPUT to MAIN and leave LENGTH on LOOP. A loop of 2, 4, 8 or 16 beats is recorded whole,
-from its IN. With any other length the take has LENGTH's fallback, 4 beats to begin with, and starts on your GRID.
+from its IN. When you moved the IN between two beats, the take starts on the nearest one, so that it plays on the beat.
+With any other length the take has LENGTH's fallback, 4 beats to begin with, and starts on your GRID.
 While a loop is on, the box at the top right shows its length on every page. The word REPEAT next to MODE blinks
 slowly, or fast while the loop waits.
 

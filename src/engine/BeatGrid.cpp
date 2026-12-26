@@ -23,7 +23,10 @@ bool startsTake(const Grid& g, const Beat& b, int gridBeats) noexcept
 {
     if (! g.loopAt || ! loopOfTakeLength(g.loopBeats))
         return startsTake(b, gridBeats, g.loopBeats, g.loopFirst);
-    return mod(std::llround((b.frame - *g.loopAt) / g.framesPerBeat), g.loopBeats) == 0;
+    // A loop that starts between two beats: from the nearest one, as takes play on whole beats. Halfway, the one after
+    constexpr double kHalfway = 0.01;
+    const auto away = std::llround((b.frame - *g.loopAt) / g.framesPerBeat - kHalfway);
+    return mod(away, g.loopBeats) == 0 && (away >= 0 || ! g.loopWaits);
 }
 } // namespace
 

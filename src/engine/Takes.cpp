@@ -197,10 +197,12 @@ void TakeBank::followLoop() noexcept
     grid_.loopBeats = deck ? inputGrid_.loopBeats : 0;
     grid_.loopFirst = deck ? inputGrid_.loopFirst : 0;
     grid_.loopAt.reset();
+    grid_.loopWaits = false;
     if (settings_.learnLength && mainLoop_)
     {
         grid_.loopBeats = static_cast<std::uint32_t>(mainLoop_->beats);
         grid_.loopAt = mainLoop_->at;
+        grid_.loopWaits = mainLoop_->waits;
     }
 }
 

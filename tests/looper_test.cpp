@@ -270,6 +270,25 @@ void test_tempo()
     r.same(jump + std::lround(0.5 * r.beatFrames), 7 * kBeat + kBeat / 2, 230);
 }
 
+// Taken over a change of tempo: each beat is where it was recorded, and goes at the pace of now
+void test_tempo_within()
+{
+    Rig r;
+    r.beats(8);
+    r.beatFrames = kBeat * 0.9;
+    r.beats(1.5);
+    r.looper.last(24); // beats 6 and 7 at the first tempo, 8 at the second
+    r.run(kPeriod);
+    assert(r.spec() == beats(6, 3));
+    r.beats(8);
+    const auto heardAt = [&](double beat) { return 8 * kBeat + std::lround((beat - 8) * r.beatFrames); };
+    for (const double beat : {12.25, 12.75, 13.5, 13.75, 14.5, 15.5})
+    {
+        const double source = 6 + std::fmod(beat - 6, 3);
+        r.same(heardAt(beat), std::lround(source < 8 ? source * kBeat : 8 * kBeat + (source - 8) * r.beatFrames), 230);
+    }
+}
+
 // It runs on through a pause
 void test_pause()
 {
@@ -323,6 +342,7 @@ int main()
     test_waits();
     test_landing();
     test_tempo();
+    test_tempo_within();
     test_pause();
     test_smooth();
     std::puts("looper_test ok");

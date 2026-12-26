@@ -129,6 +129,18 @@ void grid()
     CHECK(s && near(s->frame, 6000) && s->barBeat == 4 && s->trackBeat == 36);
     s = engine::lastStart(own, 5001, 4);
     CHECK(s && near(s->frame, 4000));
+    own.loopAt = 9010; // it waits: not a whole number of loops before its start
+    own.loopWaits = true;
+    s = engine::nextStart(own, 5001, 4);
+    CHECK(s && near(s->frame, 9000));
+    CHECK(! engine::lastStart(own, 8001, 4));
+    own.loopWaits = false;
+    for (const double jitter : {-3.0, 0.0, 3.0}) // halfway between two beats: always the one after
+    {
+        own.loopAt = 7500 + jitter;
+        s = engine::nextStart(own, 6001, 4);
+        CHECK(s && near(s->frame, 8000));
+    }
     own.loopBeats = 0; // not whole beats: on the grid
     s = engine::nextStart(own, 5001, 4);
     CHECK(s && near(s->frame, 7000));

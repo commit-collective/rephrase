@@ -10,6 +10,7 @@
 // the master's beat now, so it is in time from its first frame, wherever in it that is.
 #pragma once
 
+#include "engine/BeatMarks.h"
 #include "engine/CaptureRing.h"
 #include "engine/Effects.h"
 
@@ -61,7 +62,7 @@ public:
     // Two storages of 2 * frames floats each. [message] before the audio starts.
     void attach(float* a, float* b, std::size_t frames) noexcept;
 
-    // MAIN starts playing here: the round does too, on its bar
+    // MAIN starts playing here: the round does too, with the bar it is in
     void begin() noexcept;
     // The loop becomes this one, or none. While one plays, it changes at once when the held recording has it.
     void set(const LoopSpec& to) noexcept;
@@ -103,7 +104,7 @@ private:
     void wait(std::int64_t start, int length) noexcept;
     bool recorded(std::int64_t start) const noexcept;
     bool fits(std::int64_t start, int length) const noexcept;
-    double frameOf(double unit) const noexcept { return anchorFrame_ + (unit - anchorUnit_) * heldPerUnit_; }
+    BeatMarks::Place placeOf(double unit) const noexcept; // in the held recording
     double phase() const noexcept;
     void switchTo(Voice next, bool whole) noexcept;
     void read(Voice& v, int n, double rate, float* out) const noexcept;
@@ -118,9 +119,11 @@ private:
     double unit_ = 0;         // the master's place, in units since the start: a bar's first is a multiple of a bar
     std::int64_t origin_ = 0; // where a round starts
     double perFrame_ = 0;     // units in a frame
-    double heldPerUnit_ = 1, anchorFrame_ = 0, anchorUnit_ = 0; // the held recording's frames against the units
-    std::int64_t heldEnd_ = 0;                                  // the last whole unit it has
-    double begin_ = 0;                                          // the loop is first heard there
+    BeatMarks marks_, heldMarks_;
+    BeatMarks::Place anchor_;  // the held recording's end when it was taken
+    double anchorUnit_ = 0;    // the unit there
+    std::int64_t heldEnd_ = 0; // the last whole unit it has
+    double begin_ = 0;         // the loop is first heard there
 
     int length_ = 0; // units, 0 for no loop
     std::int64_t start_ = 0;

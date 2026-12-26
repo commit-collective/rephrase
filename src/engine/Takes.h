@@ -168,6 +168,7 @@ public:
     {
         int beats = 0;
         double at = 0;
+        bool waits = false; // it has not played yet: `at` is the first time
     };
     void setMainLoop(const std::optional<MainLoop>& loop) noexcept;
     // LINE IN may carry another deck from now: what it held before is no longer the deck's or track's that play.

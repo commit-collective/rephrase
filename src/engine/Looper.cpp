@@ -14,6 +14,11 @@ constexpr double kSameRate = 2e-4;   // a tempo this close to the recording's pl
 
 constexpr double kRounding = 1e-6; // units, far less than a frame
 
+double beatsOf(double units) noexcept
+{
+    return units / kLoopUnitsPerBeat;
+}
+
 double wrap(double x, double length) noexcept
 {
     return x - length * std::floor(x / length);
@@ -38,7 +43,13 @@ void Looper::attach(float* a, float* b, std::size_t frames) noexcept
 // The held recording has all of a loop, and it ended before the loop was taken
 bool Looper::fits(std::int64_t start, int length) const noexcept
 {
-    return frameOf(static_cast<double>(start)) > static_cast<double>(held_.oldest()) - 1 && start + length <= heldEnd_;
+    return placeOf(static_cast<double>(start)).frame > static_cast<double>(held_.oldest()) - 1 &&
+           start + length <= heldEnd_;
+}
+
+BeatMarks::Place Looper::placeOf(double unit) const noexcept
+{
+    return heldMarks_.at(beatsOf(unit), anchor_, beatsOf(anchorUnit_));
 }
 
 // The beat nearest to now
@@ -134,7 +145,8 @@ bool Looper::recorded(std::int64_t start) const noexcept
 {
     if (perFrame_ <= 0)
         return static_cast<double>(start) >= unit_;
-    return static_cast<double>(ring_.written()) + (static_cast<double>(start) - unit_) / perFrame_ >
+    const BeatMarks::Place now{static_cast<double>(ring_.written()), kLoopUnitsPerBeat / perFrame_};
+    return marks_.at(beatsOf(static_cast<double>(start)), now, beatsOf(unit_)).frame >
            static_cast<double>(ring_.oldest()) - 1;
 }
 
@@ -149,20 +161,25 @@ void Looper::take(int n) noexcept
         return;
     waits_ = false;
     held_ = ring_;
+    heldMarks_ = marks_;
     filling_ = true;
-    anchorFrame_ = static_cast<double>(ring_.written());
+    anchor_ = {static_cast<double>(ring_.written()), kLoopUnitsPerBeat / perFrame_};
     anchorUnit_ = unit_ + kRounding;
-    heldPerUnit_ = 1.0 / perFrame_;
     heldEnd_ = std::max(end, static_cast<std::int64_t>(std::floor(anchorUnit_)));
     begin_ = static_cast<double>(end) - kFade * perFrame_;
 }
 
 void Looper::record(const float* left, const float* right, int n) noexcept
 {
+    // The beat this ends in, once
+    const double beat = std::floor(beatsOf(unit_ + n * perFrame_)), perBeat = kLoopUnitsPerBeat / perFrame_;
+    marks_.mark(static_cast<std::int64_t>(beat),
+                {static_cast<double>(ring_.written()) + (beat - beatsOf(unit_)) * perBeat, perBeat});
     ring_.write(left, right, static_cast<std::size_t>(n));
     if (! filling_)
         return;
     held_ = ring_;
+    heldMarks_ = marks_;
     if (unit_ + n * perFrame_ < static_cast<double>(heldEnd_))
         return;
     filling_ = false;
@@ -175,7 +192,10 @@ void Looper::follow(const FxClock& clock) noexcept
     perFrame_ = std::max(clock.perFrame, 1e-9) * kLoopUnitsPerBeat;
     const double off = std::remainder(clock.beat * kLoopUnitsPerBeat - unit_, kLoopBarUnits);
     unit_ += off;
-    if (std::fabs(off) > kJumpUnits && ! filling_)
+    if (std::fabs(off) <= kJumpUnits)
+        return;
+    marks_.clear();
+    if (! filling_)
         ring_.forget();
 }
 
@@ -281,7 +301,8 @@ void Looper::process(float* left, float* right, int n, const FxClock& clock, boo
         take(n);
     record(left, right, n);
     const bool loops = length_ > 0 && ! waits_ && heard;
-    double rate = std::clamp(perFrame_ * heldPerUnit_, 0.5, 2.0);
+    const double pace = loops ? placeOf(static_cast<double>(start_) + phase()).framesPerBeat : anchor_.framesPerBeat;
+    double rate = std::clamp(beatsOf(perFrame_) * pace, 0.5, 2.0);
     const bool same = std::fabs(rate - 1.0) < kSameRate;
     if (same)
         rate = 1.0;
@@ -301,7 +322,7 @@ void Looper::process(float* left, float* right, int n, const FxClock& clock, boo
             count = std::min(count, fade_);
         else if (on)
         {
-            double at = frameOf(static_cast<double>(start_) + phase() - kFade * perFrame_);
+            double at = placeOf(static_cast<double>(start_) + phase() - kFade * perFrame_).frame;
             if (same)
                 at = std::round(at);
             if (! now_.loop || std::fabs(at - now_.at) > kDriftFrames)

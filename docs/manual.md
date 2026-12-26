@@ -459,6 +459,18 @@ small pads at the right. SCALE or BACK closes the page.
 - The pads of a take that isn't split are dim white, and blink while it is being split.
 - You can also tap the stems on the screen.
 
+### Split takes ahead of time
+
+A split takes a while. Turn on **STEMS AHEAD** in the [settings](#settings) and each new take goes to the computer as
+soon as it is recorded. The computer splits it and keeps the stems. Nothing changes on the unit until you ask for them
+with SHIFT + a pad, and then they come right away. If the computer isn't done yet, you only wait for the rest.
+
+- A take you ask for goes before the ones split ahead.
+- The computer frees the stems once it has sent them, and when the take is gone from the pads, the undo steps and the
+  snapshots. It also frees the ones nobody asked for after a while. Asking for them later splits the take again.
+- Takes recorded before you turned it on, and takes from a session, are split when you ask.
+- It needs a version of djs1000-stems that can split ahead. A message tells you if yours can't.
+
 ### Swap stems between takes
 
 One stem of each type plays on MAIN at a time. Bring in the drums of one take, and the take that played its drums drops
@@ -751,6 +763,7 @@ the chosen setting does. Settings are written to `rephrase.conf` on the USB stic
 | MARKER | 1/4, 1/2 or 1 BEAT, for new takes. Starts at 1/2 BEAT. |
 | SLICE GAP | SILENCE, LOOP or PING-PONG, for new takes. Starts at SILENCE. |
 | LAUNCH QUANTIZE | 1 BEAT, 1 BAR, 2 BARS or 4 BARS. Starts at 1 BAR. |
+| STEMS AHEAD | OFF or ON. ON [splits each new take ahead of time](#split-takes-ahead-of-time). Starts at OFF. |
 | TAKE NAME | Starts with `{title} {bpm} {n}`. Choose a preset or edit the template on USB. |
 | WAVEFORM | SOLID, RGB or 3-BAND. Starts at RGB. |
 | TIMELINE BACK / TIMELINE AHEAD | 1–16 bars each. Starts at 4 bars on each side. |
@@ -812,6 +825,8 @@ control change, note and program change syntax and the available outputs.
 | No waveform ahead of the playhead | Check whether the player's media has a readable rekordbox export with analysis. |
 | STEMS NEED A COMPUTER | Set `stems_host` as in [Connect a computer](#connect-a-computer) and start Rephrase again. |
 | NO STEMS COMPUTER AT... | Check that the computer is on, that its service runs, and that its firewall lets the unit in. |
+| UPDATE STEMD TO SPLIT TAKES AHEAD | Update djs1000-stems on the computer, or turn STEMS AHEAD off. SHIFT + a pad still works. |
+| STEMD IS SET NOT TO SPLIT AHEAD | Start it without `--ahead-mb 0`, or turn STEMS AHEAD off. Then start Rephrase again. |
 | THE STEMS COMPUTER SAYS WRONG TOKEN | Use the same token in `stems_token` and on the computer. |
 | A loop drifts against the mix | Check that SYNC is lit, and that the input deck and tempo master are synced. POSITION adjusts a fixed offset. |
 

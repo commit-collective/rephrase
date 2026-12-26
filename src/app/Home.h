@@ -122,6 +122,7 @@ struct HomeSettings
     gui::home::WaveStyle waveStyle = gui::home::WaveStyle::Rgb; // WAVEFORM
     MainFx mainFx;                                              // the effects on MAIN, as last left
     engine::TakeWarp warp;                                      // a new take's WARP, MARKER and SLICE GAP
+    bool stemsAhead = false;                                    // STEMS AHEAD
     std::string takeName{kDefaultTakeName};                     // the takes' names (app/TakeName.h)
     std::string sessionsFolder;                                 // where sessions are saved, empty for nowhere
 };
@@ -172,6 +173,7 @@ public:
     void setInputMonitor(bool on);
     void setTakeName(std::string pattern) { takeName_ = std::move(pattern); }
     void setTimelineSpan(int backBars, int aheadBars);
+    void setStemsAhead(bool on) noexcept { stemsAhead_ = on; } // the takes recorded from now on
     void setPitchRange(int semitones) { pitchRange_ = std::clamp(semitones, 1, 24); }
     void setTempoMatch(bool halfDouble)
     {
@@ -343,7 +345,10 @@ private:
     void fillLoop();
     void stemPad(int pad);    // on SCALE: a stem of a take on or off, with SHIFT the take is split
     void splitTake(int slot); // into its stems, by the computer of the settings
-    void readSplits();        // what the computer sent back
+    void splitAhead(int slot, AudioPool::Handle asset); // a new take, to the computer before its stems are asked for
+    StemSplitter::Job splitJob(int slot, AudioPool::Handle asset);
+    void readSplits(); // what the computer sent back
+    void readAhead(const StemSplitter::Result& r);
     void fillStems();
     int stemSlot(int column) const noexcept; // the take of a column of SCALE's
     bool splitting(AudioPool::Handle asset) const noexcept;
@@ -486,6 +491,10 @@ private:
     AudioPool audio_;                        // the takes' frames
     std::unique_ptr<StemSplitter> splitter_; // reads audio_ while it splits, so it goes first
     std::vector<AudioPool::Handle> splits_;  // handed to it, one reference each until it is done with them
+    bool stemsAhead_ = false;
+    std::vector<AudioPool::Handle> ahead_; // the takes the computer keeps, no reference held
+    int sending_ = 0;                      // on their way there, one reference each
+    std::string aheadError_;               // why the last take did not get there, shown once
     struct PadAudio
     {
         AudioPool::Handle asset; // the pad's take's own copy of its frames

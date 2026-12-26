@@ -31,6 +31,7 @@ constexpr std::uint32_t kOverviewFramesPerTurn = 1 << 15; // about 0.7 s of a ta
 constexpr double kMainFxRestMs = 2000;                    // MAIN's effects are kept once their knobs rest that long
 static_assert(gui::home::kGrooveRows == engine::kGrooveRows && gui::home::kGroovePicks == engine::kGroovePicks);
 static_assert(gui::home::kStemRows == engine::kStems);
+constexpr char kNoStemsComputer[] = "STEMS NEED A COMPUTER. SEE THE MANUAL";
 constexpr double kEditRestMs = 600; // a knob resting that long ends its turn: one step of the undo history
 
 // A pad's take that another pad records from, refused to be deleted or taken again. It is named as INPUT names it.
@@ -153,6 +154,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     view_.waveStyle = defaults.waveStyle;
     launchBeats_ = defaults.launchBeats;
     warp_ = defaults.warp;
+    stemsAhead_ = defaults.stemsAhead;
     mainFx_ = defaults.mainFx;
     // The settings' values, set as any edit sets them. LENGTH starts on the deck's loop: set, then put back to LOOP,
     // so take_length is its length without a loop. GRID and OFFSET start where a tap puts them back.
@@ -544,7 +546,7 @@ void Home::splitTake(int slot)
         return;
     if (splitter_ == nullptr || ! splitter_->available())
     {
-        notify("STEMS NEED A COMPUTER. SEE THE MANUAL");
+        notify(kNoStemsComputer);
         return;
     }
     if (! asset.valid() || padAudio_[i].id != take.id || applying(slot, snap_))
@@ -571,18 +573,69 @@ void Home::splitTake(int slot)
         }
     audio_.retain(asset);
     splits_.push_back(asset);
-    splitter_->split(
-        {asset, audio_.frames(asset), length, static_cast<std::uint32_t>(std::lround(sampleRate_)), names_[i]});
+    splitter_->split(splitJob(slot, asset));
     APP_LOG_INFO("stems", "SPLIT take %d, %.1f s", slot + 1, length / sampleRate_);
+}
+
+StemSplitter::Job Home::splitJob(int slot, AudioPool::Handle asset)
+{
+    return {asset, audio_.frames(asset), audio_.length(asset), static_cast<std::uint32_t>(std::lround(sampleRate_)),
+            names_[static_cast<std::size_t>(slot)]};
+}
+
+void Home::splitAhead(int slot, AudioPool::Handle asset)
+{
+    if (! stemsAhead_ || audio_.length(asset) > StemSplitter::kMaxSeconds * sampleRate_)
+        return;
+    if (splitter_ == nullptr || ! splitter_->available())
+    {
+        if (std::exchange(aheadError_, kNoStemsComputer) != kNoStemsComputer)
+            notify(kNoStemsComputer);
+        return;
+    }
+    audio_.retain(asset);
+    ++sending_;
+    splitter_->sendAhead(splitJob(slot, asset));
+}
+
+void Home::readAhead(const StemSplitter::Result& r)
+{
+    --sending_;
+    if (r.error.empty())
+    {
+        ahead_.push_back(r.asset);
+        APP_LOG_INFO("stems", "AHEAD, %d takes at the computer", static_cast<int>(ahead_.size()));
+    }
+    else
+    {
+        APP_LOG_WARN("stems", "AHEAD failed: %s", r.error.c_str());
+        if (r.error != aheadError_)
+            notify(r.error);
+    }
+    aheadError_ = r.error;
+    audio_.release(r.asset, engine_.sent());
 }
 
 // The stems that came go to the take's audio, and keepAudio() has the engine play it from them
 void Home::readSplits()
 {
-    if (splits_.empty())
+    std::erase_if(ahead_,
+                  [this](AudioPool::Handle h)
+                  {
+                      const bool gone = audio_.length(h) == 0;
+                      if (gone)
+                          splitter_->forget(h);
+                      return gone;
+                  });
+    if (splits_.empty() && sending_ == 0)
         return;
     for (StemSplitter::Result r; splitter_->popResult(r);)
     {
+        if (r.ahead)
+        {
+            readAhead(r);
+            continue;
+        }
         audio_.unreserveStems(r.asset);
         if (r.stems != nullptr)
         {
@@ -593,6 +646,8 @@ void Home::readSplits()
             if (! audio_.attachStems(r.asset, std::move(r.stems)))
                 r.error = StemSplitter::kNoMemory;
         }
+        if (r.error.empty())
+            std::erase(ahead_, r.asset);
         if (r.error.empty())
             APP_LOG_INFO("stems", "SPLIT done, %.1f MiB of assets",
                          static_cast<double>(audio_.assetBytes()) / (1024.0 * 1024.0));
@@ -1788,7 +1843,10 @@ void Home::keepAudio(const engine::TakesSnapshot& s)
         if (sent && pad.asset.valid())
             audio_.release(pad.asset, engine_.sent());
         if (sent)
+        {
             pad = {asset, in.id};
+            splitAhead(static_cast<int>(i), asset);
+        }
         else
             audio_.release(asset, engine_.sent());
     }

@@ -13,6 +13,7 @@ import os
 import shlex
 import subprocess
 import sys
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -242,7 +243,8 @@ class Rig:
 
     @contextlib.contextmanager
     def stems_service(self):
-        """The stand-in for the stems' computer, running where the emulator does. Gives the settings to reach it."""
+        """The stand-in for the stems' computer, running where the emulator does. Gives the settings to reach it, and
+        fills `stems_asked` with what it is asked for, a word each (see stems_stub.py)."""
         port, token = 24790 + int(self.slot), "check"
         run = ["python3", linux_path(os.path.join(HERE, "stems_stub.py")), str(port), token]
         stub = subprocess.Popen((WSL + ["-e"] if WINDOWS else []) + run, stdin=subprocess.PIPE,
@@ -250,6 +252,9 @@ class Rig:
         try:
             if stub.stdout.readline().strip() != "ready":
                 raise RuntimeError("the stand-in for the stems' computer did not start")
+            self.stems_asked = []
+            threading.Thread(target=lambda: self.stems_asked.extend(x.strip() for x in stub.stdout),
+                             daemon=True).start()
             yield "stems_host=127.0.0.1:%d\\nstems_token=%s\\n" % (port, token)
         finally:
             stub.stdin.close()

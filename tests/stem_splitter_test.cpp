@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <functional>
 #include <limits>
+#include <mutex>
 #include <netinet/in.h>
 #include <new>
 #include <string>
@@ -79,7 +80,9 @@ class Service
 public:
     using Answer = std::function<void(int fd, const std::string& token, const std::string& file)>;
 
-    explicit Service(Answer answer) : listening_(::socket(AF_INET, SOCK_STREAM, 0)), answer_(std::move(answer))
+    explicit Service(Answer answer, std::string aheadAnswer = "")
+        : listening_(::socket(AF_INET, SOCK_STREAM, 0)), answer_(std::move(answer)),
+          aheadAnswer_(std::move(aheadAnswer))
     {
         sockaddr_in a{};
         a.sin_family = AF_INET;
@@ -95,6 +98,12 @@ public:
         ::shutdown(listening_, SHUT_RDWR);
         thread_.join();
         ::close(listening_);
+    }
+    // The requests to split ahead and to forget, as "4 VERSE" and "0 its key"
+    std::vector<std::string> aheadAsked() const
+    {
+        const std::lock_guard lock(mutex_);
+        return asked_;
     }
     std::string host() const { return "127.0.0.1:" + std::to_string(port_); }
 
@@ -136,10 +145,19 @@ private:
             const std::string head = take(fd, 6);
             if (head.empty())
                 continue; // it gave up before it asked
-            CHECK(head == std::string("DJST\x01\x04", 6));
+            CHECK(head.starts_with("DJST") && head.size() == 6);
             const std::string token = take(fd, number(fd, 2));
-            CHECK(take(fd, number(fd, 2)) == "VERSE");
+            const std::string name = take(fd, number(fd, 2));
             const std::string file = take(fd, number(fd, 4));
+            if (head[4] == 2)
+            {
+                CHECK(token == "word" && (head[5] == 4 ? file.size() > kFrames : head[5] == 0 && file.empty()));
+                const std::lock_guard lock(mutex_);
+                asked_.push_back(std::to_string(head[5]) + " " + name);
+                put(fd, head[5] == 0 ? "D" : aheadAnswer_);
+                continue;
+            }
+            CHECK(head == std::string("DJST\x01\x04", 6) && name == "VERSE");
             answer_(fd, token, file);
         }
     }
@@ -147,6 +165,9 @@ private:
     int listening_;
     std::uint16_t port_ = 0;
     Answer answer_;
+    std::string aheadAnswer_;
+    mutable std::mutex mutex_;
+    std::vector<std::string> asked_;
     std::thread thread_;
 };
 
@@ -256,6 +277,110 @@ void refusals()
     CHECK(split(nobody).error == "NO STEMS COMPUTER AT 127.0.0.1");
 }
 
+void allStems(int fd, const std::string&, const std::string& file)
+{
+    for (const char* name : {"drums", "bass", "vocals", "other"})
+        Service::put(fd, stemRecord(name, stemOf(file, 0.25f)));
+    Service::put(fd, "D");
+}
+app::StemSplitter::Result next(app::StemSplitter& s)
+{
+    app::StemSplitter::Result r;
+    int i = 0;
+    while (! s.popResult(r) && i++ < 3000)
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    CHECK(i < 3000);
+    return r;
+}
+constexpr app::AudioPool::Handle kFirst{3, 5}, kSecond{4, 1};
+app::StemSplitter::Job job(app::AudioPool::Handle asset)
+{
+    return {asset, audio().data(), kFrames, kRate, "VERSE"};
+}
+
+// A take sent ahead brings no stems until they are asked for. The service forgets it when it is gone, but not after it
+// gave its stems, as it freed them then.
+void ahead()
+{
+    const Service service(allStems, text('K', "a-key") + "D");
+    base::threads::ThreadMap map;
+    app::StemSplitter s(map, app::StemService::parse(service.host(), "word"));
+    for (const auto asset : {kFirst, kSecond})
+    {
+        s.sendAhead(job(asset));
+        const auto r = next(s);
+        CHECK(r.ahead && r.error.empty() && r.stems == nullptr && r.asset == asset);
+    }
+    s.split(job(kFirst));
+    const auto r = next(s);
+    CHECK(! r.ahead && r.error.empty() && r.stems != nullptr && r.asset == kFirst);
+    s.forget(kFirst);
+    s.forget(kSecond);
+    for (int i = 0; i < 1000 && service.aheadAsked().size() < 3; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    s.split(job(kFirst)); // both were forgotten once this is back
+    (void)next(s);
+    CHECK((service.aheadAsked() == std::vector<std::string>{"4 VERSE", "4 VERSE", "0 a-key"}));
+}
+
+// A take asked for before it was sent ahead is only sent once, and goes before the others
+void askedFirst()
+{
+    std::atomic<bool> go{false}, got{false};
+    const Service service(
+        [&](int fd, const std::string& token, const std::string& file)
+        {
+            got = true;
+            for (int i = 0; i < 1000 && ! go; ++i)
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            allStems(fd, token, file);
+        },
+        text('K', "a-key") + "D");
+    base::threads::ThreadMap map;
+    app::StemSplitter s(map, app::StemService::parse(service.host(), "word"));
+    constexpr app::AudioPool::Handle kThird{5, 1};
+    s.split(job(kFirst));
+    for (int i = 0; i < 1000 && ! got; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    s.sendAhead(job(kSecond));
+    s.sendAhead(job(kThird));
+    s.split(job(kThird));
+    const auto dropped = next(s);
+    CHECK(dropped.ahead && dropped.error.empty() && dropped.asset == kThird);
+    go = true;
+    for (const auto asset : {kFirst, kThird})
+    {
+        const auto r = next(s);
+        CHECK(! r.ahead && r.stems != nullptr && r.asset == asset);
+    }
+    const auto r = next(s);
+    CHECK(r.ahead && r.asset == kSecond);
+    CHECK(service.aheadAsked().size() == 1);
+}
+
+// A service that cannot split ahead is asked once, and still splits what is asked for
+void noneAhead()
+{
+    const std::pair<std::string, std::string> answers[] = {
+        {"not understood (version 2)", "UPDATE STEMD TO SPLIT TAKES AHEAD"},
+        {"not split ahead here", "STEMD IS SET NOT TO SPLIT AHEAD"}};
+    for (const auto& [answer, says] : answers)
+    {
+        const Service service(allStems, text('E', answer));
+        base::threads::ThreadMap map;
+        app::StemSplitter s(map, app::StemService::parse(service.host(), "word"));
+        for (int i = 0; i < 2; ++i)
+        {
+            s.sendAhead(job(kFirst));
+            const auto r = next(s);
+            CHECK(r.ahead && r.error == says);
+        }
+        CHECK(service.aheadAsked().size() == 1);
+        s.split(job(kFirst));
+        CHECK(next(s).stems != nullptr);
+    }
+}
+
 // Memory that runs out in the middle of a split fails the split, and the next one works
 void noMemory()
 {
@@ -263,7 +388,7 @@ void noMemory()
                           { Service::put(fd, text('E', "wrong token")); });
     base::threads::ThreadMap map;
     app::StemSplitter s(map, app::StemService::parse(service.host(), "word"));
-    const auto next = [&]
+    const auto again = [&]
     {
         s.split({{3, 5}, audio().data(), kFrames, kRate, "VERSE"});
         app::StemSplitter::Result r;
@@ -272,11 +397,11 @@ void noMemory()
         return r;
     };
     largestBlock = 100000; // the take's file is more
-    const auto r = next();
+    const auto r = again();
     largestBlock = SIZE_MAX;
     CHECK(r.stems == nullptr && r.error == "NOT ENOUGH MEMORY FOR THE STEMS");
     CHECK(r.asset == (app::AudioPool::Handle{3, 5}));
-    CHECK(next().error == "THE STEMS COMPUTER SAYS WRONG TOKEN");
+    CHECK(again().error == "THE STEMS COMPUTER SAYS WRONG TOKEN");
 }
 
 // Quitting does not wait for the service
@@ -323,6 +448,9 @@ int main()
     settings();
     thereAndBack();
     refusals();
+    ahead();
+    askedFirst();
+    noneAhead();
     noMemory();
     quits();
     if (failures == 0)

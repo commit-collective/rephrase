@@ -9,11 +9,11 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <chrono>
 #include <cstddef>
 #include <new>
 #include <span>
 #include <utility>
-#include <vector>
 
 namespace app
 {
@@ -27,6 +27,12 @@ constexpr int kSilenceMs = 20000;       // the longest the service says nothing
 constexpr std::size_t kMaxText = 1024;  // of the exchange, in bytes
 constexpr std::size_t kWavHeader = 256; // more than a stem's file has before its audio
 constexpr std::uint8_t kVersion = 1;
+constexpr std::uint8_t kAheadVersion = 2;
+// A take sent ahead goes a piece at a time, about 2 MB a second, to leave the network to the players
+constexpr std::size_t kPiece = std::size_t{16} << 10;
+constexpr std::chrono::milliseconds kPieceTime{8};
+
+constexpr char kSays[] = "THE STEMS COMPUTER SAYS ";
 
 std::string upper(std::string s)
 {
@@ -74,6 +80,17 @@ public:
             data = data.subspan(static_cast<std::size_t>(n) - 1);
         }
         return true;
+    }
+    // The request's fields before its file
+    bool ask(const StemService& service, std::uint8_t version, int stems, std::string_view name, std::size_t fileSize)
+    {
+        std::string head = "DJST";
+        head += static_cast<char>(version);
+        head += static_cast<char>(stems);
+        putText(head, service.token);
+        putText(head, name);
+        put32(head, static_cast<std::uint32_t>(fileSize));
+        return send(head);
     }
     bool receive(std::span<std::byte> out)
     {
@@ -201,10 +218,45 @@ void StemSplitter::split(Job job)
 {
     {
         const std::lock_guard lock(mutex_);
+        // Not sent ahead yet: it need not be any more
+        if (const auto at =
+                std::find_if(ahead_.begin(), ahead_.end(), [&](const Job& a) { return a.asset == job.asset; });
+            at != ahead_.end())
+        {
+            Result r{at->asset, nullptr, {}};
+            r.ahead = true;
+            finish(std::move(r));
+            ahead_.erase(at);
+        }
         places_.emplace_back();
         jobs_.push_back(std::move(job));
     }
     wake_.notify_all();
+}
+
+void StemSplitter::sendAhead(Job job)
+{
+    {
+        const std::lock_guard lock(mutex_);
+        places_.emplace_back();
+        ahead_.push_back(std::move(job));
+    }
+    wake_.notify_all();
+}
+
+void StemSplitter::forget(AudioPool::Handle asset)
+{
+    {
+        const std::lock_guard lock(mutex_);
+        gone_.push_back(asset);
+    }
+    wake_.notify_all();
+}
+
+void StemSplitter::finish(Result r)
+{
+    places_.front() = std::move(r);
+    results_.splice(results_.end(), places_, places_.begin());
 }
 
 StemSplitter::Progress StemSplitter::progress()
@@ -230,27 +282,102 @@ void StemSplitter::run(const StemService& service)
     std::unique_lock lock(mutex_);
     for (;;)
     {
-        wake_.wait(lock, [this] { return stop_ || ! jobs_.empty(); });
+        wake_.wait(lock, [this] { return stop_ || ! jobs_.empty() || ! ahead_.empty() || ! gone_.empty(); });
         if (stop_)
             return;
-        const Job job = std::move(jobs_.front());
-        jobs_.pop_front();
-        progress_ = {job.asset, -1};
+        const bool ahead = jobs_.empty();
+        if (ahead && ! gone_.empty())
+        {
+            const auto asset = gone_.back();
+            gone_.pop_back();
+            lock.unlock();
+            free(service, asset);
+            lock.lock();
+            continue;
+        }
+        auto& queue = ahead ? ahead_ : jobs_;
+        const Job job = std::move(queue.front());
+        queue.pop_front();
+        if (! ahead)
+            progress_ = {job.asset, -1};
         lock.unlock();
         Result r{job.asset, nullptr, {}};
         try
         {
-            r = perform(service, job);
+            r = ahead ? keep(service, job) : perform(service, job);
         }
         catch (const std::bad_alloc&) // the take plays on whole. Nothing from here on allocates
         {
             r.noMemory = true;
         }
+        r.ahead = ahead;
+        if (r.stems != nullptr) // the service freed them once they were sent
+            std::erase_if(keys_, [&](const auto& k) { return k.first == job.asset; });
         lock.lock();
         progress_ = {};
-        places_.front() = std::move(r);
-        results_.splice(results_.end(), places_, places_.begin());
+        finish(std::move(r));
     }
+}
+
+// Sends the take ahead, and remembers the key it is kept under
+StemSplitter::Result StemSplitter::keep(const StemService& service, const Job& job)
+{
+    Result r{job.asset, nullptr, noAhead_};
+    if (! noAhead_.empty())
+        return r;
+    Exchange x(stop_);
+    const auto sent = [&]
+    {
+        if (! x.connect(service))
+            return false;
+        const std::string file = wavBytes(job.frames, job.length, job.rate);
+        if (! x.ask(service, kAheadVersion, engine::kStems, job.name, file.size()))
+            return false;
+        for (std::size_t at = 0; at < file.size(); at += kPiece)
+        {
+            if (! x.send(std::string_view(file).substr(at, kPiece)))
+                return false;
+            std::unique_lock lock(mutex_); // a take that is asked for does not wait for this one's pauses
+            wake_.wait_for(lock, kPieceTime, [this] { return stop_ || ! jobs_.empty(); });
+        }
+        return true;
+    };
+    std::uint32_t kind = 0;
+    std::string text;
+    if (sent() && x.number(1, kind) && (kind == 'K' || kind == 'E' || x.fail(Exchange::kGarbled)) && x.text(text))
+    {
+        if (kind == 'K')
+            keys_.emplace_back(job.asset, std::move(text));
+        else if (text.starts_with("not understood")) // from before it could split ahead
+            r.error = noAhead_ = "UPDATE STEMD TO SPLIT TAKES AHEAD";
+        else if (text.starts_with("not split ahead"))
+            r.error = noAhead_ = "STEMD IS SET NOT TO SPLIT AHEAD";
+        else
+            r.error = kSays + upper(text);
+    }
+    if (r.error.empty())
+        r.error = x.error();
+    return r;
+}
+
+// Has the service free a take that is gone. When it is not there, it frees it by itself later.
+void StemSplitter::free(const StemService& service, AudioPool::Handle asset)
+{
+    const auto at = std::find_if(keys_.begin(), keys_.end(), [&](const auto& k) { return k.first == asset; });
+    if (at == keys_.end())
+        return;
+    const std::string key = std::move(at->second);
+    keys_.erase(at);
+    Exchange x(stop_);
+    std::uint32_t done = 0;
+    if (x.connect(service))
+    {
+        if (x.ask(service, kAheadVersion, 0, key, 0))
+            (void)x.number(1, done);
+        return;
+    }
+    const std::lock_guard lock(mutex_); // nobody there: the others need not wait for it in turn
+    gone_.clear();
 }
 
 StemSplitter::Result StemSplitter::perform(const StemService& service, const Job& job)
@@ -266,13 +393,7 @@ StemSplitter::Result StemSplitter::perform(const StemService& service, const Job
         return refused();
     {
         const std::string file = wavBytes(job.frames, job.length, job.rate);
-        std::string head = "DJST";
-        head += static_cast<char>(kVersion);
-        head += static_cast<char>(engine::kStems);
-        putText(head, service.token);
-        putText(head, job.name);
-        put32(head, static_cast<std::uint32_t>(file.size()));
-        if (! x.send(head) || ! x.send(file))
+        if (! x.ask(service, kVersion, engine::kStems, job.name, file.size()) || ! x.send(file))
             return refused();
     }
     auto stems = makeStems(job.length);
@@ -298,7 +419,7 @@ StemSplitter::Result StemSplitter::perform(const StemService& service, const Job
         }
         if (kind == 'E')
         {
-            r.error = "THE STEMS COMPUTER SAYS " + upper(text);
+            r.error = kSays + upper(text);
             return r;
         }
         if (kind == 'P')

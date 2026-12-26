@@ -1135,6 +1135,43 @@ def check_stems(r, c):
         c.expect(not decode(s.record(2.0)), "with SCALE closed the pad does not stop its take")
 
 
+def check_stems_ahead(r, c):
+    """With STEMS AHEAD on, a new take goes to the computer by itself. Its stems come only when they are asked for, and
+    a take that undo cannot bring back any more is forgotten there."""
+    with r.stems_service() as setting:
+        r.sh_data("mkdir -p rephrase && printf '%sstems_ahead=1\\n' > rephrase/rephrase.conf" % setting)
+        r.reset(keep_data=True)
+        p, s = Panel(r), r.session
+
+        def asked(what, want):
+            """The computer is asked for `want` and nothing else, a second later too."""
+            for _ in range(20):
+                if len(r.stems_asked) >= len(want):
+                    break
+                s.pump(0.25)
+            s.pump(1.0)
+            c.expect(sorted(r.stems_asked) == sorted(want), "%s: the computer is asked for %s, not %s"
+                     % (what, r.stems_asked, want))
+
+        log, _ = record_take(r, c, 0)
+        asked("a new take", ["ahead"])
+        p.press(SCALE)
+        s.pump(0.3)
+        p.hold(SHIFT, True)
+        p.pad(STEM_PADS[0])
+        p.hold(SHIFT, False)
+        c.expect(log.wait("SPLIT done", 15, s.pump), "the stems do not come: %s" % log.recent())
+        asked("its stems", ["ahead", "kept"])
+        p.press(SCALE)
+        record_take(r, c, 1, log)
+        asked("a second take", ["ahead", "kept", "ahead"])
+        p.press(NUDGE_DOWN)
+        c.expect(log.wait("UNDO", 3, s.pump), "the take is not undone: %s" % log.recent())
+        asked("undone, so NUDGE + can bring it back", ["ahead", "kept", "ahead"])
+        record_take(r, c, 1, log)
+        asked("another in its place", ["ahead", "kept", "ahead", "ahead", "forget"])
+
+
 def check_stem_swap(r, c):
     """A stem of a take that is not on MAIN launches it with that stem alone, and the take on MAIN drops the same one on
     the same beat. A second stem swaps at once. Undo takes the launch back with the stems, and redo brings it again."""
@@ -1841,7 +1878,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("vary", check_vary), ("waves", check_waves), ("stems", check_stems), ("stem_swap", check_stem_swap), ("effects", check_effects),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("vary", check_vary), ("waves", check_waves), ("stems", check_stems), ("stems_ahead", check_stems_ahead), ("stem_swap", check_stem_swap), ("effects", check_effects),
           ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("drop", check_drop), ("catch", check_catch), ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

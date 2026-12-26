@@ -4,7 +4,14 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
+Stems can be ready before you ask for them, so a fresh take is split in the time it takes to fetch them.
 Waveforms show what is in the sound, in the colours you know from the players, and scroll without flickering.
+
+### Stems
+
+- STEMS AHEAD in the settings sends each new take to the stems computer by itself. It starts at OFF.
+- The stems stay on the computer until you ask for them with SHIFT + a pad on the stem page.
+- The computer frees the stems of takes that are gone. This needs the version of djs1000-stems that splits ahead.
 
 ### Waveforms
 

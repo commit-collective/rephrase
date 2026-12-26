@@ -97,19 +97,27 @@ void readsBoth()
     prolink::TrackWave w;
     CHECK(prolink::readAnalysis(dat(), 200000, w));
     CHECK(w.grid.size() == 64 && w.grid[5].timeMs == 2600 && w.grid[5].barBeat == 2 && w.grid[5].bpm100 == 12000);
-    CHECK(! w.detailed && w.heights.size() == 400 && w.heights[33] == 1 && std::fabs(w.perSecond - 2.0) < 1e-9);
+    CHECK(! w.detailed && w.columns.size() == 400 && w.columns[33].level == 255 / 31 &&
+          std::fabs(w.perSecond - 2.0) < 1e-9);
     CHECK(prolink::readAnalysis(ext(), 200000, w));
-    CHECK(w.detailed && w.heights.size() == 1500 && w.perSecond == 150 && w.heights[151] == 1 && w.heights[1499] == 9);
+    // The colour detail is kept over the plain one, whichever comes first in the file
+    CHECK(w.detailed && w.columns.size() == 1500 && w.perSecond == 150 && w.columns[151].level == 7 * 255 / 31);
+    CHECK(w.columns[151].low == w.columns[151].level && w.columns[151].mid == 0 && w.columns[151].high == 0);
     CHECK(w.grid.size() == 64); // kept from the .DAT
     // The preview does not replace the detail
-    CHECK(prolink::readAnalysis(dat(), 200000, w) && w.detailed && w.heights.size() == 1500);
-    // Only the colour detail: its height
+    CHECK(prolink::readAnalysis(dat(), 200000, w) && w.detailed && w.columns.size() == 1500);
+    // Only the colour detail: its height and bands
     prolink::TrackWave c;
     Bytes colour;
     for (int i = 0; i < 10; ++i)
-        put16(colour, 0xE003 | 7 << 2);
+        put16(colour, i == 4 ? 7 << 10 | 31 << 2 : 7 << 7 | 31 << 2);
     CHECK(prolink::readAnalysis(file({tag("PWV5", {2, 10, 0}, colour)}), 0, c));
-    CHECK(c.detailed && c.heights.size() == 10 && c.heights[3] == 7);
+    CHECK(c.detailed && c.columns.size() == 10 && c.columns[4] == (base::WaveColumn{255, 0, 255, 0}));
+    CHECK(c.columns[3] == (base::WaveColumn{255, 0, 0, 255}));
+    // Only the plain one: heights without bands
+    prolink::TrackWave p;
+    CHECK(prolink::readAnalysis(file({tag("PWV3", {1, 3, 0x960000}, Bytes{0xE7, 0x1F, 0})}), 0, p));
+    CHECK(p.detailed && p.columns[0] == (base::WaveColumn{57, 0, 0, 0}) && p.columns[1].level == 255);
 }
 
 void refusesBroken()
@@ -123,13 +131,13 @@ void refusesBroken()
     {
         prolink::TrackWave p;
         (void)prolink::readAnalysis(std::span(d).first(cut), 1000, p);
-        CHECK(p.grid.size() <= 64 && p.heights.size() <= 400);
+        CHECK(p.grid.size() <= 64 && p.columns.size() <= 400);
     }
     for (std::size_t cut = 0; cut < e.size(); cut += 13)
     {
         prolink::TrackWave p;
         (void)prolink::readAnalysis(std::span(e).first(cut), 1000, p);
-        CHECK(p.heights.size() <= 1500);
+        CHECK(p.columns.size() <= 1500);
     }
     // A section claiming more entries than it holds, or than ever needed
     CHECK(! prolink::readAnalysis(file({tag("PWV3", {1, 2000, 0}, Bytes(100))}), 0, w));
@@ -158,10 +166,13 @@ void places()
     // Beat 5 is at 2100 ms. 200 ms after it at +5 %: 210 ms further
     CHECK(std::fabs(prolink::positionMs(w, 5, 200, 5) - 2310) < 1e-6);
     CHECK(prolink::positionMs(w, 0, 0, 0) < 0 && prolink::positionMs(w, 65, 0, 0) < 0);
-    // Second 3 of the detail is height 3, the loudest of a span is kept, outside the track is silent
-    CHECK(std::fabs(prolink::heightBetween(w, 3000, 3005) - 3.0f / 31) < 1e-6f);
-    CHECK(std::fabs(prolink::heightBetween(w, 2500, 5100) - 5.0f / 31) < 1e-6f);
-    CHECK(prolink::heightBetween(w, -500, -10) == 0 && prolink::heightBetween(w, 10000, 10400) == 0);
+    // The loudest of a span is kept, outside the track is silent
+    prolink::TrackWave plain;
+    plain.columns.resize(1500);
+    for (std::size_t i = 0; i < 1500; ++i)
+        plain.columns[i].level = static_cast<std::uint8_t>(i / 150);
+    CHECK(base::loudest(plain.columns, 450, 451).level == 3 && base::loudest(plain.columns, 375, 765).level == 5);
+    CHECK(base::loudest(plain.columns, -75, -1).level == 0 && base::loudest(plain.columns, 1500, 1560).level == 0);
 }
 } // namespace
 

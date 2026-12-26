@@ -19,6 +19,7 @@
 #include "engine/Monitor.h"
 #include "engine/Takes.h"
 #include "engine/TakesSnapshot.h"
+#include "engine/WaveSplitter.h"
 #include "hal/Audio.h"
 
 #include <array>
@@ -28,13 +29,6 @@
 
 namespace engine
 {
-// The lowest and highest sample of LINE IN left [0] and right [1] over one column of the waveform.
-struct WaveColumn
-{
-    std::array<float, 2> lo{}, hi{};
-};
-
-inline constexpr int kWaveColumnsPerSecond = 100;
 inline constexpr double kSlowestBpm = 70.0; // a take of 32 beats fits at this tempo and above
 inline constexpr double kRingMarginSeconds = 4.0;
 inline constexpr double kGraceMs = 60.0; // a pad hit this late after a boundary still takes it
@@ -143,9 +137,9 @@ public:
     // How the periods' loads spread since the last call: their 99th percentile and the late ones, for the log. [UI]
     base::rt::LoadHistogram::Spread takeLoadSpread() noexcept { return spread_.take(); }
     // The next column of LINE IN's waveform, oldest first. False when none is waiting. [UI]
-    bool popWaveColumn(WaveColumn& out) noexcept { return wave_.pop(out); }
-    // The loudest sample of MAIN, what the takes play there, over the same columns. [UI]
-    bool popMainColumn(float& out) noexcept { return mainWave_.pop(out); }
+    bool popWaveColumn(base::WaveColumn& out) noexcept { return lineWave_.columns.pop(out); }
+    // The next of MAIN's, what the takes play there. [UI]
+    bool popMainColumn(base::WaveColumn& out) noexcept { return mainWave_.columns.pop(out); }
 
     // The takes. [UI]
     double rate() const noexcept { return sampleRate_; }
@@ -178,12 +172,22 @@ private:
     int inputLatency_ = 0, roundTrip_ = 0;
     double sampleRate_ = 44100.0;
     int waveFrames_ = 441; // frames in one column
-    int waveFilled_ = 0;   // frames already in column_
-    WaveColumn column_{};
-    base::rt::SpscQueue<WaveColumn, 256> wave_; // 2.5 s of columns. The UI takes them every frame
-    int mainFilled_ = 0;
-    float mainPeak_ = 0;
-    base::rt::SpscQueue<float, 256> mainWave_;
+    // A waveform in the making, and its columns on their way to the UI, which takes them every frame
+    struct WaveTap
+    {
+        WaveSplitter split;
+        int filled = 0;                                     // frames in the column so far
+        base::rt::SpscQueue<base::WaveColumn, 256> columns; // 1.7 s of them
+    };
+    void tap(WaveTap& t, float left, float right) noexcept
+    {
+        t.split.add(left, right);
+        if (++t.filled < waveFrames_)
+            return;
+        (void)t.columns.push(t.split.take()); // full only when the UI stalls: the column is dropped
+        t.filled = 0;
+    }
+    WaveTap lineWave_, mainWave_;
     std::array<std::atomic<float>, 2> peaks_{};
     std::array<std::atomic<float>, 2> mainPeaks_{};
     std::atomic<bool> monitor_{false};

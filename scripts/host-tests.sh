@@ -7,6 +7,9 @@ cd "$(dirname "$0")/.."
 out=build/host-tests
 mkdir -p "$out"
 flags="-std=c++20 -O1 -g -Wall -Wextra -Wpedantic -Wshadow -Wdouble-promotion -Werror -fsanitize=address,undefined -Isrc"
+# The theme the screens are drawn with, as the build makes it
+mkdir -p "$out/gui"
+python3 tools/gen/gen_theme.py resources/design/tokens.json "$out/gui/ThemeTokens.h"
 ${CXX:-c++} $flags tests/link_test.cpp src/link/Packets.cpp src/link/LoopTracker.cpp src/link/Players.cpp \
     -o "$out/link_test"
 ${CXX:-c++} $flags tests/takes_test.cpp src/engine/BeatGrid.cpp src/engine/Scheduler.cpp src/engine/Takes.cpp src/engine/Effects.cpp \
@@ -49,6 +52,9 @@ ${CXX:-c++} $flags tests/sessions_test.cpp src/app/Sessions.cpp src/app/SessionF
     src/base/threads/ThreadMap.cpp src/base/os/linux/Thread.cpp src/base/os/posix/Memory.cpp \
     src/base/os/posix/Time.cpp src/base/os/linux/File.cpp -o "$out/sessions_test"
 ${CXX:-c++} $flags tests/timeline_test.cpp src/app/Timeline.cpp src/link/Analysis.cpp -o "$out/timeline_test"
+${CXX:-c++} $flags -I"$out" tests/lanes_draw_test.cpp src/app/Timeline.cpp src/link/Analysis.cpp src/gui/core/FitText.cpp \
+    src/gui/screens/home/*.cpp src/gui/screens/status/*.cpp -o "$out/lanes_draw_test"
+${CXX:-c++} $flags tests/wave_test.cpp -o "$out/wave_test"
 ${CXX:-c++} $flags tests/take_name_test.cpp src/app/TakeName.cpp -o "$out/take_name_test"
 ${CXX:-c++} $flags tests/analysis_test.cpp src/link/Analysis.cpp -o "$out/analysis_test"
 ${CXX:-c++} $flags tests/monitor_test.cpp -o "$out/monitor_test"
@@ -81,6 +87,8 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/analysis_test"
 "$out/take_name_test"
 "$out/timeline_test"
+"$out/lanes_draw_test"
+"$out/wave_test"
 "$out/home_commands_test"
 "$out/delete_holds_test"
 "$out/history_test"

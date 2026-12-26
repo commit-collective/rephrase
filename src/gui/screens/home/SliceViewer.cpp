@@ -2,6 +2,7 @@
 
 #include "gui/screens/home/GrooveView.h"
 #include "gui/screens/home/TakeShares.h"
+#include "gui/screens/home/WaveDraw.h"
 #include "gui/theme/Theme.h"
 
 #include <algorithm>
@@ -16,17 +17,6 @@ namespace
 constexpr float kCaptionH = 22;              // the line over the waveforms
 constexpr float kWholeH = 30, kWholeGap = 8; // the whole take, over its loop
 constexpr float kGridMin = 7;                // the least room between two lines of the whole take's grid
-
-// The loudest part of the take from `from` to `to`, shares of it
-float loudest(const std::array<float, kSliceWave>& wave, float from, float to)
-{
-    const auto part = [](float at) { return std::min(static_cast<std::size_t>(at * kSliceWave), kSliceWave - 1); };
-    const std::size_t a = part(from), b = std::max(part(to), a); // over the take's end: its first part alone
-    float m = 0;
-    for (std::size_t k = a; k <= b; ++k)
-        m = std::max(m, wave[k]);
-    return m;
-}
 
 // A marker's line in either waveform: the ones on a beat stand out
 void markerLine(DrawList& dl, const UiContext& ctx, float x, float y, float h, float beats, float opacity)
@@ -50,9 +40,9 @@ void wholeTake(DrawList& dl, const HomeView& view, const UiContext& ctx, const T
         if (in)
             dl.fill({x, r.y, 1, r.h}, ::gui::theme::withOpacity(colour, 0.16f));
         const float from = in ? playedShare(c, into / share) : at;
-        const float level = loudest(view.sliceWave, from, std::min(from + 1 / r.w, 1.0f));
-        const float h = std::max(level * (r.h * 0.5f - 2), 0.5f);
-        dl.fill({x, middle - h, 1, 2 * h}, in ? colour : p.muted);
+        const auto part = takePart(view.sliceWave, from, from + 1 / r.w);
+        waveColumn(dl, x, {middle, r.h * 0.5f - 2}, part, Half::Both,
+                   in ? WaveLook{view.waveStyle, colour} : WaveLook{WaveStyle::Solid, p.muted}, 1);
     }
     // The slices' markers, from the loop's start. A long take shows every second one, or fewer.
     const float beats = static_cast<float>(c.beats);
@@ -165,10 +155,11 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
                 ink = tint(step.row);
         }
         const float from = playedShare(*c, beat / c->roundBeats);
-        const float level = sound.silent ? 0 : loudest(view.sliceWave, from, std::min(from + column, 1.0f));
-        const float h = std::max(level * reach, 0.5f);
+        const auto part = sound.silent ? base::WaveColumn{} : takePart(view.sliceWave, from, from + column);
         const bool lit = cut && x >= nowFrom && x < nowTo;
-        dl.fill({x, middle - h, 1, 2 * h}, faded(ink, (lit ? 1.0f : 0.6f) * (sound.filled ? 0.5f : 1.0f)));
+        // A variation's colours say which row changed a slice
+        waveColumn(dl, x, {middle, reach}, part, Half::Both, {grooves ? WaveStyle::Solid : view.waveStyle, ink},
+                   (lit ? 1.0f : 0.6f) * (sound.filled ? 0.5f : 1.0f));
     }
 
     for (int i = 0; i < slices; ++i)

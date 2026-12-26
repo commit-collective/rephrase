@@ -74,6 +74,7 @@
 #include "app/StripFx.h"
 #include "app/TakeName.h"
 #include "app/TakeNotice.h"
+#include "app/TakeWave.h"
 #include "app/Timeline.h"
 #include "app/Wear.h"
 #include "engine/Engine.h"
@@ -110,18 +111,19 @@ struct HomeSettings
     int lengthBeats = 4;
     int gridBeats = 4;
     int offsetMs = 0;
-    int timelineBackBars = 4, timelineAheadBars = 4; // the timeline's span around now
-    ModeLayouts layouts;                             // each mode's layout, A, B or C (gui::home::Layout)
-    bool inputMonitor = false;                       // LINE IN in PHONES
-    bool sampling = false;                           // the mode, performing on the first run (app/Modes.h)
-    int pitchRange = 12;                             // PITCH's reach, in semitones
-    double sampleRate = 44100;                       // the audio's, for POSITION in ms
-    bool halfDouble = false;                         // TEMPO MATCH HALF/DOUBLE
-    int launchBeats = 4;                             // LAUNCH QUANTIZE
-    MainFx mainFx;                                   // the effects on MAIN, as last left
-    engine::TakeWarp warp;                           // a new take's WARP, MARKER and SLICE GAP
-    std::string takeName{kDefaultTakeName};          // the takes' names (app/TakeName.h)
-    std::string sessionsFolder;                      // where sessions are saved, empty for nowhere
+    int timelineBackBars = 4, timelineAheadBars = 4;            // the timeline's span around now
+    ModeLayouts layouts;                                        // each mode's layout, A, B or C (gui::home::Layout)
+    bool inputMonitor = false;                                  // LINE IN in PHONES
+    bool sampling = false;                                      // the mode, performing on the first run (app/Modes.h)
+    int pitchRange = 12;                                        // PITCH's reach, in semitones
+    double sampleRate = 44100;                                  // the audio's, for POSITION in ms
+    bool halfDouble = false;                                    // TEMPO MATCH HALF/DOUBLE
+    int launchBeats = 4;                                        // LAUNCH QUANTIZE
+    gui::home::WaveStyle waveStyle = gui::home::WaveStyle::Rgb; // WAVEFORM
+    MainFx mainFx;                                              // the effects on MAIN, as last left
+    engine::TakeWarp warp;                                      // a new take's WARP, MARKER and SLICE GAP
+    std::string takeName{kDefaultTakeName};                     // the takes' names (app/TakeName.h)
+    std::string sessionsFolder;                                 // where sessions are saved, empty for nowhere
 };
 
 class Home
@@ -176,6 +178,7 @@ public:
         halfDouble_ = halfDouble;
         sendSettings();
     }
+    void setWaveStyle(gui::home::WaveStyle style) noexcept { view_.waveStyle = style; }
     void setLaunchQuantize(int beats)
     {
         launchBeats_ = beats;
@@ -519,19 +522,19 @@ private:
     std::array<std::uint32_t, 16> seen_{}; // the playing take the pad's knobs are for, 0 for the next one
     PageKind over_ = PageKind::Layout;     // one of Home's own, over the layout: PHONES, SLICE, HOT SLICE, SCALE, FX
     std::uint32_t sliceTake_ = 0;          // the take the SLICE page's waveform is of, 0 for none
-    std::size_t sliceParts_ = 0;           // the parts of it drawn so far
+    WaveRead sliceParts_;                  // the parts of it drawn so far
     BrowseCursor browse_;                  // the browse knob's cursor
     int zoom_ = 0;                         // SHIFT + browse: the timeline's span, zoomedBars()
     int phonesMix_ = 64;                  // the strip's PHONES blend, 0 MAIN to 127 the cue, in the middle on every run
     std::array<bool, 16> hitsToLog_{};    // a take just finished: log where its hits fall
     std::array<bool, 16> overviewDone_{}; // its overview is drawn from its frames
-    std::array<std::size_t, 16> overviewParts_{}; // the parts of it drawn so far, a few each turn
-    std::array<float, 16> overviewPeak_{};        // the loudest sample in those parts
-    std::array<CutMarks, 16> cuts_{};             // where each take was cut, for the timeline
-    PeakHistory history_;                         // LINE IN's loudness, for the timeline
+    std::array<WaveRead, 16> overviewParts_{}; // the parts of it drawn so far, a few each turn
+    std::array<float, 16> overviewPeak_{};     // the loudest sample in those parts
+    std::array<CutMarks, 16> cuts_{};          // where each take was cut, for the timeline
+    WaveHistory history_;                      // LINE IN's waveform, for the timeline
     int backBars_ = 4, aheadBars_ = 4;
     std::array<DeckClock, 4> deckClocks_{};
-    PeakHistory mainHistory_;                                          // what the takes played on MAIN
+    WaveHistory mainHistory_;                                          // what the takes played on MAIN
     std::array<std::shared_ptr<const prolink::TrackWave>, 4> waves_{}; // what deckClocks_ points to
     bool keptChanged_ = false;
 };

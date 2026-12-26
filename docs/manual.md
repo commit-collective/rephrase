@@ -669,9 +669,21 @@ between them. The name runs across the pad, in the same size on every pad, over 
 take's waveform. A long name is cut with "...", but its BPM and number stay at the end. On the selected
 pad it scrolls instead, as it does above the small pads. The selected take has a thick white frame.
 
+The waveforms are coloured by what you hear: red for the lows, green for the middle and blue for the highs. A kick is
+red, a hat is blue, and a kick with a clap turns nearly white. LINE IN, MAIN, the takes and the players' tracks all
+use these colours, except on HOT SLICE, where the colours show what a variation changed.
+
+**WAVEFORM** in the Settings changes how they are coloured, as on the players:
+
+- **RGB** is the one above.
+- **3-BAND** draws the lows in blue, the mids in amber over them and the highs in white in front. Where the lows and
+  the mids overlap, they are brown.
+- **SOLID** draws each waveform in one colour: LINE IN in white, MAIN in green, the players' tracks in blue. The
+  takes are white on the pads, and green or cyan on the timeline.
+
 When the player's rekordbox export is readable, Rephrase can show title and artist. With track analysis
-available, the blue waveform extends ahead of the playhead. On a shared lane, the track is above the
-centre line and the live audio below. IN measures LINE IN, and turns cyan while you monitor it. OUT
+available, the track's waveform extends ahead of the playhead. It is plain blue when rekordbox saved no colours for
+it. On a shared lane, the track is above the centre line and the live audio below. IN measures LINE IN, and turns cyan while you monitor it. OUT
 measures Rephrase's MAIN mix.
 
 The system figures (CPU, DSP, memory, frame rate, audio dropouts), the network address and the version
@@ -740,6 +752,7 @@ the chosen setting does. Settings are written to `rephrase.conf` on the USB stic
 | SLICE GAP | SILENCE, LOOP or PING-PONG, for new takes. Starts at SILENCE. |
 | LAUNCH QUANTIZE | 1 BEAT, 1 BAR, 2 BARS or 4 BARS. Starts at 1 BAR. |
 | TAKE NAME | Starts with `{title} {bpm} {n}`. Choose a preset or edit the template on USB. |
+| WAVEFORM | SOLID, RGB or 3-BAND. Starts at RGB. |
 | TIMELINE BACK / TIMELINE AHEAD | 1–16 bars each. Starts at 4 bars on each side. |
 
 The following changes take effect the next time you start Rephrase.
@@ -796,7 +809,7 @@ control change, note and program change syntax and the available outputs.
 | A pad changes the cue instead of launching | Close the PHONES page with MUTE. Check that LIVE SAMPLING is off. |
 | A take loops privately but OUT stays dark | Launch the pad in performing mode and check that PLAY hasn't paused MAIN. |
 | The wrong track was recorded | Check the mixer send and INPUT together. LINK carries no audio. |
-| No blue waveform | Check whether the player's media has a readable rekordbox export with analysis. |
+| No waveform ahead of the playhead | Check whether the player's media has a readable rekordbox export with analysis. |
 | STEMS NEED A COMPUTER | Set `stems_host` as in [Connect a computer](#connect-a-computer) and start Rephrase again. |
 | NO STEMS COMPUTER AT... | Check that the computer is on, that its service runs, and that its firewall lets the unit in. |
 | THE STEMS COMPUTER SAYS WRONG TOKEN | Use the same token in `stems_token` and on the computer. |

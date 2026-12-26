@@ -2,6 +2,7 @@
 #pragma once
 
 #include "gui/render/DrawList.h"
+#include "gui/screens/home/WaveInk.h"
 #include "gui/theme/Theme.h"
 
 #include <algorithm>
@@ -18,21 +19,46 @@ enum class Half : std::uint8_t
     Down,
 };
 
-inline void waveColumn(DrawList& dl, float x, const RectF& r, float level, Half half, std::uint32_t ink)
+// How a waveform is drawn: its style, and its colour where it has none of its own
+struct WaveLook
 {
-    const float mid = r.y + r.h * 0.5f;
-    const float h = std::max(level * r.h * 0.45f, 0.5f);
-    switch (half)
+    WaveStyle style = WaveStyle::Rgb;
+    std::uint32_t plain = 0;
+};
+
+// Where a column goes: from the line at `middle`, `reach` tall at its loudest and never under `least`
+struct WaveSpan
+{
+    float middle = 0, reach = 0;
+    float least = 0.5f;
+};
+inline WaveSpan spanOf(const RectF& r) noexcept
+{
+    return {r.y + r.h * 0.5f, r.h * 0.45f};
+}
+
+// `alpha` is how bright it is drawn. The colours of a column never lie over each other, so a dim one stays pure.
+inline void waveColumn(DrawList& dl, float x, const WaveSpan& at, const base::WaveColumn& c, Half half,
+                       const WaveLook& look, float alpha)
+{
+    const auto w = waveLayers(c, look.style, look.plain);
+    float h = std::max(w.layers[0].height * at.reach, at.least);
+    for (std::size_t i = 0; i < w.count; ++i)
     {
-    case Half::Both:
-        dl.fill({x, mid - h, 1, 2 * h}, ink);
-        break;
-    case Half::Up:
-        dl.fill({x, mid - h, 1, h}, ink);
-        break;
-    case Half::Down:
-        dl.fill({x, mid, 1, h}, ink);
-        break;
+        const float inner = i + 1 < w.count ? w.layers[i + 1].height * at.reach : 0;
+        const std::uint32_t ink = theme::withOpacity(w.layers[i].ink, alpha);
+        if (half == Half::Both && inner <= 0)
+            dl.fill({x, at.middle - h, 1, 2 * h}, ink);
+        else if (h > inner)
+        {
+            if (half != Half::Down)
+                dl.fill({x, at.middle - h, 1, h - inner}, ink);
+            if (half != Half::Up)
+                dl.fill({x, at.middle + inner, 1, h - inner}, ink);
+        }
+        if (inner <= 0)
+            break;
+        h = inner;
     }
 }
 

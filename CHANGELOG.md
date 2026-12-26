@@ -2,6 +2,17 @@
 
 Newest first. A release is a tagged commit.
 
+## Not yet released
+
+Waveforms show what is in the sound, in the colours you know from the players, and scroll without flickering.
+
+### Waveforms
+
+- LINE IN, MAIN, the takes and the players' tracks are coloured: red for lows, green for mids and blue for highs.
+- WAVEFORM in the Settings picks how: SOLID for one colour, RGB, or 3-BAND for lows, mids and highs apart.
+- Scrolling waveforms are smoother and keep their shape as they move.
+- LINE IN, MAIN and the takes show finer detail.
+
 ## v0.13.0
 
 Loops you leave playing keep moving: a take can change by itself every few bars, and MAIN can loop any part of its last

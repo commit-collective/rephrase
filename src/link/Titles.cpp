@@ -238,8 +238,8 @@ void Titles::readWave(base::os::Ipv4 own, int i, const TrackKey& key)
         const bool read = readAnalysis(readLocal(benchAnalysis + "/ANLZ0000.DAT", kLargestAnalysis), 0, *wave) &&
                           readAnalysis(readLocal(benchAnalysis + "/ANLZ0000.EXT", kLargestAnalysis), 0, *wave);
         APP_LOG_INFO("titles", "WAVE the bench's analysis for track %u: %zu columns, %zu beats",
-                     static_cast<unsigned>(key.id), wave->heights.size(), wave->grid.size());
-        publishWave(i, key, read && ! wave->heights.empty() ? std::move(wave) : nullptr);
+                     static_cast<unsigned>(key.id), wave->columns.size(), wave->grid.size());
+        publishWave(i, key, read && ! wave->columns.empty() ? std::move(wave) : nullptr);
         return;
     }
     NfsClient nfs(own, base::os::Ipv4{key.player}, portmapPort, &cancel_);
@@ -268,7 +268,7 @@ void Titles::readWave(base::os::Ipv4 own, int i, const TrackKey& key)
                          file ? (data ? "not an analysis file" : data.error().message.c_str())
                               : file.error().message.c_str());
     }
-    if (! read || wave->heights.empty())
+    if (! read || wave->columns.empty())
     {
         APP_LOG_INFO("titles", "WAVE no waveform for track %u: %s", static_cast<unsigned>(key.id),
                      ! track ? (pdb ? "not in the database" : error.c_str())
@@ -278,7 +278,7 @@ void Titles::readWave(base::os::Ipv4 own, int i, const TrackKey& key)
         return;
     }
     APP_LOG_INFO("titles", "WAVE track %u: %zu columns%s, %zu beats", static_cast<unsigned>(key.id),
-                 wave->heights.size(), wave->detailed ? " of detail" : " of preview", wave->grid.size());
+                 wave->columns.size(), wave->detailed ? " of detail" : " of preview", wave->grid.size());
     std::shared_ptr<const TrackWave> done = std::move(wave);
     if (waveCache_.size() >= kWavesKept)
         waveCache_.erase(waveCache_.begin());

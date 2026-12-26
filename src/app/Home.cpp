@@ -27,7 +27,7 @@ float toDb(float linear) noexcept
 }
 
 constexpr std::uint32_t kCue = 0x00C8E0;                  // the pads' cyan: in the headphones
-constexpr std::uint32_t kOverviewFramesPerTurn = 1 << 16; // about 1.5 s of a take, a few ms on the unit
+constexpr std::uint32_t kOverviewFramesPerTurn = 1 << 15; // about 0.7 s of a take, a few ms on the unit
 constexpr double kMainFxRestMs = 2000;                    // MAIN's effects are kept once their knobs rest that long
 static_assert(gui::home::kGrooveRows == engine::kGrooveRows && gui::home::kGroovePicks == engine::kGroovePicks);
 static_assert(gui::home::kStemRows == engine::kStems);
@@ -136,25 +136,6 @@ void logHits(int slot, const float* frames, std::uint32_t n, int beats, double r
                  slot + 1, found ? "" : "none ", downbeat * 1000.0 / rate, off.size(), beats, median * 1000.0 / rate,
                  static_cast<double>(loudest) * 1000.0 / rate);
 }
-
-// The loudest sample of each part of a take into `parts`, from part `next` on, a few a turn: while the turn's budget
-// of frames lasts, at least one. Gives the loudest of the parts it read.
-float loudestParts(const float* buffer, std::size_t frames, std::span<float> parts, std::size_t& next,
-                   std::uint32_t& budget)
-{
-    float loudest = 0;
-    for (; next < parts.size() && budget > 0; ++next)
-    {
-        const std::size_t from = frames * next / parts.size(), to = frames * (next + 1) / parts.size();
-        float m = 0;
-        for (std::size_t f = from; f < to; ++f)
-            m = std::max({m, std::fabs(buffer[2 * f]), std::fabs(buffer[2 * f + 1])});
-        parts[next] = std::min(m, 1.0f);
-        loudest = std::max(loudest, m);
-        budget -= std::min(budget, static_cast<std::uint32_t>(to - from));
-    }
-    return loudest;
-}
 } // namespace
 
 Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defaults, FileWriter& files,
@@ -169,6 +150,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     auto& t = view_.takes;
     sampleRate_ = defaults.sampleRate > 0 ? defaults.sampleRate : 44100;
     halfDouble_ = defaults.halfDouble;
+    view_.waveStyle = defaults.waveStyle;
     launchBeats_ = defaults.launchBeats;
     warp_ = defaults.warp;
     mainFx_ = defaults.mainFx;
@@ -1718,7 +1700,7 @@ void Home::readTakes(double nowMs)
         if (in.state != engine::TakeState::Playing)
         {
             overviewDone_[static_cast<std::size_t>(i)] = false;
-            overviewParts_[static_cast<std::size_t>(i)] = 0;
+            overviewParts_[static_cast<std::size_t>(i)].next = 0;
         }
         else if (! overviewDone_[static_cast<std::size_t>(i)] && in.frames != 0)
             overview(i, in.buffer, in.frames, budget);
@@ -2356,9 +2338,9 @@ void Home::adopt(int slot, const engine::TakeInfo& take)
     }
     controls_[i].warp = take.warp; // as the settings were when its cut began
     overviewDone_[i] = false;
-    overviewParts_[i] = 0;
+    overviewParts_[i].next = 0;
     overviewPeak_[i] = 0;
-    view_.takes.cells[i].overview.fill(0.0f); // nothing of the take before it is drawn, while its own is made
+    view_.takes.cells[i].overview.fill({}); // nothing of the take before it is drawn, while its own is made
     hitsToLog_[i] = true;
     seen_[i] = take.id;
 }
@@ -2375,11 +2357,11 @@ void Home::readSliceWave(std::uint32_t& budget)
     if (id != sliceTake_)
     {
         sliceTake_ = id;
-        sliceParts_ = 0;
-        wave.fill(0.0f);
+        sliceParts_.next = 0;
+        wave.fill({});
     }
     if (id != 0)
-        (void)loudestParts(in->buffer, in->frames, wave, sliceParts_, budget);
+        (void)readParts(in->buffer, in->frames, sampleRate_, wave, sliceParts_, budget);
 }
 
 // A whole take's overview, for its clips on the timeline, a few parts a turn
@@ -2389,12 +2371,12 @@ void Home::overview(int slot, const float* buffer, std::uint32_t frames, std::ui
     auto& o = view_.takes.cells[i].overview;
     if (buffer == nullptr || budget == 0)
         return;
-    auto& k = overviewParts_[i];
-    overviewPeak_[i] = std::max(overviewPeak_[i], loudestParts(buffer, frames, o, k, budget));
-    if (k == o.size())
+    auto& at = overviewParts_[i];
+    overviewPeak_[i] = std::max(overviewPeak_[i], readParts(buffer, frames, sampleRate_, o, at, budget));
+    if (at.next == o.size())
     {
         overviewDone_[i] = true;
-        k = 0;
+        at.next = 0;
     }
 }
 
@@ -2664,21 +2646,12 @@ void Home::frame(double nowMs)
     const float dtS = lastFrameMs_ < 0 ? 0.0f : static_cast<float>((nowMs - lastFrameMs_) / 1000.0);
     lastFrameMs_ = nowMs;
     view_.lineIn = engine_.hasLineIn();
-    auto& wave = view_.wave;
-    for (engine::WaveColumn c; engine_.popWaveColumn(c);)
+    for (base::WaveColumn c; engine_.popWaveColumn(c);)
+        history_.push(c);
+    for (base::WaveColumn c; engine_.popMainColumn(c);)
     {
-        for (std::size_t ch = 0; ch < 2; ++ch)
-            wave.columns[ch][static_cast<std::size_t>(wave.next)] = {c.lo[ch], c.hi[ch]};
-        wave.next = (wave.next + 1) % gui::home::kWaveColumns;
-        float peak = 0;
-        for (std::size_t ch = 0; ch < 2; ++ch)
-            peak = std::max({peak, std::fabs(c.lo[ch]), std::fabs(c.hi[ch])});
-        history_.push(std::min(peak, 1.0f));
-    }
-    for (float peak; engine_.popMainColumn(peak);)
-    {
-        mainHistory_.push(std::min(peak, 1.0f));
-        loopWave_.push(std::min(peak, 1.0f));
+        mainHistory_.push(c);
+        loopWave_.push(c);
     }
     loopWave_.place(snap_.loop.beat, view_.loop.loopBeat >= 0);
     view_.loop.wave = loopWave_.bins();
@@ -2687,7 +2660,7 @@ void Home::frame(double nowMs)
     in.master = {masterBeats_.valid, masterBeats_.beatMs, masterBeats_.barBeat, masterBeats_.bpm};
     in.page = page_;
     in.decks = deckClocks_;
-    in.widthPx = gui::home::kLayoutWidth[static_cast<std::size_t>(gui::home::shownLayout(view_))];
+    in.widthPx = gui::home::timelineWidth(gui::home::shownLayout(view_));
     in.backBars = zoomedBars(backBars_, zoom_);
     in.aheadBars = zoomedBars(aheadBars_, zoom_);
     // The browse knob's cursor, while it shows

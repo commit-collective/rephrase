@@ -3,6 +3,9 @@
 // frame (app/Home), and the screen reads only this.
 #pragma once
 
+#include "base/WaveColumn.h"
+#include "gui/screens/home/WaveInk.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -36,20 +39,6 @@ struct Level
 {
     float db = kSilentDb;     // the meter's level (instant attack, token release)
     float peakDb = kSilentDb; // the held peak
-};
-
-// LINE IN's waveform: the last kWaveColumns columns, each the lowest and highest sample of 10 ms, left and right.
-// A ring: `next` is where the next column goes, so it is also the oldest.
-inline constexpr int kWaveColumns = 400;
-
-struct Wave
-{
-    struct Column
-    {
-        float lo = 0, hi = 0;
-    };
-    std::array<std::array<Column, kWaveColumns>, 2> columns{};
-    int next = 0;
 };
 
 // Pro DJ Link: Rephrase's own place on it, the players, and the player it follows.
@@ -165,9 +154,9 @@ struct TakeCell
     int heardBars = 0;      // playing: how long MAIN has heard it the same way (app/Wear.h)
     bool stale = false;     // and that is long
     std::string name;       // playing: its name (app/TakeName.h)
-    // Playing: the loudest sample of each of kOverview parts of one round, for its clips on the timeline
-    static constexpr int kOverview = 96;
-    std::array<float, kOverview> overview{};
+    // Playing: the waveform of the whole take, for its pad and its clips on the timeline
+    static constexpr int kOverview = 384;
+    std::array<base::WaveColumn, kOverview> overview{};
 };
 
 // What a pad shows of its take, the same on the screen's pads, big or small, and on the panel's: one look for each.
@@ -279,10 +268,10 @@ struct TimelineView
     // The counts, by deck (the master at 0), and the phase each was last seen at. fillTimeline's own
     std::array<std::int64_t, 5> barCount{};
     std::array<float, 5> lastPhase{};
-    int widthPx = kTimelinePx;               // the width it is drawn at
-    int nowPx = 0;                           // where now is, from the left
-    std::array<float, kTimelinePx> past{};   // the input's loudest sample on each pixel left of now, 0 to 1
-    std::array<float, kTimelinePx> output{}; // MAIN's, what Rephrase played, the same way
+    int widthPx = kTimelinePx;                          // the width it is drawn at
+    int nowPx = 0;                                      // where now is, from the left
+    std::array<base::WaveColumn, kTimelinePx> past{};   // the input's waveform on each pixel left of now
+    std::array<base::WaveColumn, kTimelinePx> output{}; // MAIN's, what Rephrase played, the same way
     // A lane for each deck on the link, as Deckbench draws them (layout B): its own beats on the master's.
     struct Lane
     {
@@ -294,9 +283,9 @@ struct TimelineView
         double tempo = 0;
         float beatScale = 1; // one of its beats, in the master's beats: its bars at its own tempo
         std::array<char, 21> model{};
-        // Its track's waveform at each pixel, past and ahead, 0 to 1, when its analysis was read
+        // Its track's waveform at each pixel, past and ahead, when its analysis was read
         bool hasWave = false;
-        std::array<float, kTimelinePx> wave{};
+        std::array<base::WaveColumn, kTimelinePx> wave{};
     };
     std::array<Lane, 4> lanes{};
     // SAMPLING: what SHIFT + an empty pad would take now, in beats from now, on the input's lane
@@ -431,7 +420,7 @@ inline std::string beatsText(float beats)
     const std::string part = std::to_string(num) + "/" + std::to_string(den);
     return whole == 0 ? part : std::to_string(whole) + " " + part;
 }
-// The SLICE page's waveform: the loudest sample of each part of the whole selected take
+// The SLICE page's waveform, of the whole selected take
 inline constexpr std::size_t kSliceWave = 2048;
 
 // The selected take's groove, for SLICE and HOT SLICE: the variation on in each row, and what each slice plays
@@ -497,7 +486,7 @@ struct LoopView
     int in = -1;            // the pad that waits for its OUT, -1 for none
     std::string name;       // the loop's length
     std::array<Cell, kLoopCells> cells{};
-    std::array<float, kLoopWave> wave{}; // 0 to 1
+    std::array<base::WaveColumn, kLoopWave> wave{};
 
     int head() const noexcept // the pad of what is heard, -1 for none
     {
@@ -532,10 +521,11 @@ struct ArrangerView
 struct HomeView
 {
     Layout layout = Layout::Timeline;
-    TakePage takePage = TakePage::None; // over the layout
-    std::array<FxTile, kFxTiles> fx{};  // for the FX page
-    int fxTile = 0;                     // the one its knobs set
-    std::array<float, kSliceWave> sliceWave{};
+    TakePage takePage = TakePage::None;   // over the layout
+    std::array<FxTile, kFxTiles> fx{};    // for the FX page
+    int fxTile = 0;                       // the one its knobs set
+    WaveStyle waveStyle = WaveStyle::Rgb; // every waveform's
+    std::array<base::WaveColumn, kSliceWave> sliceWave{};
     GrooveView groove;
     std::array<StemColumn, kStemColumns> stems{};
     LoopView loop;
@@ -548,7 +538,6 @@ struct HomeView
     float phonesMix = 0.5f;           // PHONES on the strip: 1 the cue alone, 0 MAIN alone
     int browseDeck = 0;               // the browse knob's cursor on a deck tile, 1 to 4, else 0
     bool sampling = false;            // the mode: SAMPLING (recording) or performing (app/Modes.h)
-    Wave wave;                        // LINE IN's last 4 seconds
     TakesView takes;
     TransportView transport;
     GateView gate;

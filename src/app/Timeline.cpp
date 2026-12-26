@@ -2,24 +2,23 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 
 namespace app
 {
-void PeakHistory::push(float peak) noexcept
+void WaveHistory::push(const base::WaveColumn& c) noexcept
 {
-    columns_[static_cast<std::size_t>(next_)] = peak;
-    next_ = (next_ + 1) % kColumns;
-    held_ = std::min(held_ + 1, kColumns);
+    columns_[static_cast<std::size_t>(count_++ % kColumns)] = c;
 }
 
-float PeakHistory::loudest(int newer, int older) const noexcept
+base::WaveColumn WaveHistory::loudest(std::int64_t from, std::int64_t to) const noexcept
 {
-    newer = std::max(newer, 0);
-    older = std::min(older, held_ - 1);
-    float m = 0;
-    for (int ago = newer; ago <= older; ++ago)
-        m = std::max(m, columns_[static_cast<std::size_t>((next_ - 1 - ago + 2 * kColumns) % kColumns)]);
-    return m;
+    from = std::max({from, count_ - kColumns, std::int64_t{0}});
+    to = std::min(to, count_);
+    base::WaveColumn most;
+    for (auto i = from; i < to; ++i)
+        most.add(columns_[static_cast<std::size_t>(i % kColumns)]);
+    return most;
 }
 
 namespace
@@ -27,6 +26,20 @@ namespace
 using gui::home::TakeCell;
 using gui::home::TimelineView;
 using Clip = TimelineView::Clip;
+
+// A scrolling waveform's pixels. The columns are grouped from the audio's start, `perPx` to a group, and a group is a
+// pixel: it holds the same columns wherever it is drawn, so the waveform moves by whole pixels and never shimmers.
+// `now` is the column at `nowPx`. `loudest` gives the loudest of the columns from one up to another.
+template <class Loudest>
+void fillWave(std::span<base::WaveColumn> out, int nowPx, double now, double perPx, const Loudest& loudest)
+{
+    const auto first = static_cast<std::int64_t>(std::floor(now / perPx)) - nowPx;
+    for (std::size_t px = 0; px < out.size(); ++px)
+    {
+        const auto group = static_cast<double>(first + static_cast<std::int64_t>(px));
+        out[px] = base::smoothColumn(group * perPx, (group + 1) * perPx, loudest);
+    }
+}
 } // namespace
 
 void fillTimeline(TimelineView& v, const TimelineInput& in)
@@ -77,32 +90,25 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
         l.tempo = d.clock.bpm;
         l.beatScale = l.beats ? static_cast<float>(bpm / d.clock.bpm) : 1.0f;
         l.model = d.model;
-        // Its track, each pixel the loudest of what it plays there: now at its position, time at its pitch
-        l.hasWave = d.wave != nullptr && d.positionMs >= 0 && d.rate > 0;
+        // Its track: now at its position, time at its pitch
+        l.hasWave = d.wave != nullptr && d.wave->perSecond > 0 && d.positionMs >= 0 && d.rate > 0;
         if (! l.hasWave)
             continue;
-        const double msPerPx = beatMs / perBeat * d.rate;
-        for (int px = 0; px < v.widthPx; ++px)
-        {
-            const double from = d.positionMs + (px - v.nowPx) * msPerPx;
-            l.wave[static_cast<std::size_t>(px)] = prolink::heightBetween(*d.wave, from, from + msPerPx);
-        }
+        const double perMs = d.wave->perSecond / 1000;
+        fillWave(std::span(l.wave).first(static_cast<std::size_t>(v.widthPx)), v.nowPx, d.positionMs * perMs,
+                 beatMs / perBeat * d.rate * perMs,
+                 [&](std::int64_t from, std::int64_t to) { return base::loudest(d.wave->columns, from, to); });
     }
 
-    // The past, LINE IN's and MAIN's: each pixel the loudest of the columns it covers.
+    // The past, LINE IN's and MAIN's
     v.nowPx = std::min(v.nowPx, v.widthPx);
-    const auto fillPast = [&](const PeakHistory* h, std::array<float, gui::home::kTimelinePx>& out)
+    const auto fillPast = [&](const WaveHistory* h, std::array<base::WaveColumn, gui::home::kTimelinePx>& out)
     {
-        out.fill(0);
+        out.fill({});
         if (h != nullptr)
-            for (int px = 0; px < v.nowPx; ++px)
-            {
-                const double olderMs = (v.nowPx - px) / perBeat * beatMs,
-                             newerMs = (v.nowPx - px - 1) / perBeat * beatMs;
-                const auto newer = static_cast<int>(std::floor(newerMs / PeakHistory::kColumnMs));
-                const auto older = std::max(newer, static_cast<int>(std::ceil(olderMs / PeakHistory::kColumnMs)) - 1);
-                out[static_cast<std::size_t>(px)] = h->loudest(newer, older);
-            }
+            fillWave(std::span(out).first(static_cast<std::size_t>(v.nowPx)), v.nowPx, static_cast<double>(h->count()),
+                     beatMs / perBeat / WaveHistory::kColumnMs,
+                     [&](std::int64_t from, std::int64_t to) { return h->loudest(from, to); });
     };
     fillPast(in.history, v.past);
     fillPast(in.output, v.output);

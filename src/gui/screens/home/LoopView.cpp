@@ -53,8 +53,9 @@ void head(DrawList& dl, const LoopView& loop, const ::gui::tokens::Palette& p)
     dl.text(right, y, Align::Right, TextStyleId::Caption, p.muted, hint);
 }
 
-void wave(DrawList& dl, const LoopView& loop, const ::gui::tokens::Palette& p)
+void wave(DrawList& dl, const HomeView& view, const ::gui::tokens::Palette& p)
 {
+    const LoopView& loop = view.loop;
     const Box& box = kLoopWaveBox;
     const RectF r{box.x, box.y, box.w, box.h};
     dl.fill(r, p.unlit);
@@ -72,10 +73,11 @@ void wave(DrawList& dl, const LoopView& loop, const ::gui::tokens::Palette& p)
     for (int i = 0; i < static_cast<int>(r.w); ++i)
     {
         const float x = r.x + static_cast<float>(i);
-        const auto bin = static_cast<std::size_t>(i * kLoopWave / static_cast<int>(r.w));
+        const float at = static_cast<float>(i) / r.w;
         const bool in = loop.on && x >= from && x < to;
         const bool dim = loop.loopBeat >= 0 ? ! in : x >= now; // not heard now, or from the round before
-        waveColumn(dl, x, r, loop.wave[bin], Half::Both, ::gui::theme::withOpacity(p.on, dim ? 0.35f : 0.85f));
+        waveColumn(dl, x, spanOf(r), takePart(loop.wave, at, at + 1 / r.w), Half::Both, {view.waveStyle, p.on},
+                   dim ? 0.35f : 0.85f);
     }
     if (loop.on)
         for (const float x : {from, to - 2})
@@ -103,7 +105,7 @@ void cells(DrawList& dl, const LoopView& loop, const ::gui::tokens::Palette& p)
                                   : cell == Cell::Ready ? opaque(kLoopBeatRgb, 0.3f)
                                                         : opaque(kLoopBeatRgb, 0.08f);
         dl.fill({b.x + 1, b.y + 4, b.w - 2, b.h - 4}, pad == loop.head() ? p.text : ink);
-        char text[8];
+        char text[16];
         std::snprintf(text, sizeof text, "%d", pad + 1);
         dl.text(b.x + b.w * 0.5f, b.y + 2 + b.h * 0.5f, Align::Centre, TextStyleId::Label,
                 lit || pad == loop.head() ? p.bg
@@ -117,7 +119,7 @@ void cells(DrawList& dl, const LoopView& loop, const ::gui::tokens::Palette& p)
 void loopPage(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     head(dl, view.loop, ctx.palette);
-    wave(dl, view.loop, ctx.palette);
+    wave(dl, view, ctx.palette);
     cells(dl, view.loop, ctx.palette);
 }
 } // namespace gui::home

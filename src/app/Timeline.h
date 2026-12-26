@@ -1,30 +1,35 @@
-// The timeline's contents (gui::home::TimelineView): where the master's bars fall around now, the input's loudness in
+// The timeline's contents (gui::home::TimelineView): where the master's bars fall around now, the input's waveform in
 // the past, and the takes as clips. Plain code with the time passed in, tested on the host (tests/timeline_test.cpp).
 #pragma once
 
 #include "app/PadPage.h"
+#include "base/WaveColumn.h"
 #include "engine/Scheduler.h"
+#include "engine/WaveSplitter.h"
 #include "gui/screens/home/HomeView.h"
 #include "link/Analysis.h"
 
 #include <array>
+#include <cstdint>
 #include <vector>
 
 namespace app
 {
-// The input's loudness: a column every 10 ms (engine::kWaveColumnsPerSecond), the newest last.
-class PeakHistory
+// The last minute of a waveform, LINE IN's or MAIN's. Its columns are counted from the first one ever added, so a
+// column keeps its number while the waveform scrolls.
+class WaveHistory
 {
 public:
-    static constexpr int kColumns = 6000; // a minute: 16 bars at 64 BPM
-    static constexpr double kColumnMs = 10;
-    void push(float peak) noexcept;
-    // The loudest of the columns from `newer` to `older` columns ago, 0 for what is not held.
-    float loudest(int newer, int older) const noexcept;
+    static constexpr int kColumns = 60 * engine::kWaveColumnsPerSecond; // a minute: 16 bars at 64 BPM
+    static constexpr double kColumnMs = 1000.0 / engine::kWaveColumnsPerSecond;
+    void push(const base::WaveColumn& c) noexcept;
+    std::int64_t count() const noexcept { return count_; }
+    // The loudest of the columns `from` up to `to`, silence for what is not held.
+    base::WaveColumn loudest(std::int64_t from, std::int64_t to) const noexcept;
 
 private:
-    std::array<float, kColumns> columns_{};
-    int next_ = 0, held_ = 0;
+    std::array<base::WaveColumn, kColumns> columns_{};
+    std::int64_t count_ = 0;
 };
 
 // The master's last beat, on the UI's clock.
@@ -58,14 +63,14 @@ struct DeckClock
 struct TimelineInput
 {
     double nowMs = 0;
-    const PeakHistory* output = nullptr; // what Rephrase played on MAIN
+    const WaveHistory* output = nullptr; // what Rephrase played on MAIN
     int widthPx = gui::home::kTimelinePx;
     MasterClock master;
     double clockBpm =
         engine::ClockTempo::kStartBpm; // the project clock's tempo, the launches': the scale without the master
     std::array<DeckClock, 4> decks{};
     int backBars = 4, aheadBars = 4;
-    const PeakHistory* history = nullptr;
+    const WaveHistory* history = nullptr;
     const gui::home::TakesView* takes = nullptr; // by slot
     PadPage page;                                // the pads' slots: a row for each pad, as the touch finds it
     gui::home::TransportView transport;

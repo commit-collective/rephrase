@@ -9,8 +9,6 @@
 
 namespace gui::home
 {
-// The width the timeline is drawn at in each layout (app/Home fills it at that width).
-inline constexpr int kLayoutWidth[kLayouts] = {470, 470, 740, 740};
 // Places on the screen that a touch finds, shared by the drawing (HomeScreen) and the touch (app/Home).
 struct Box
 {
@@ -134,6 +132,14 @@ inline Box rowBox(const Box& rows, int count, int row) noexcept
 // Layout C's pads, four by four as on the panel (pad 1 bottom left), and the miniature pads of A and B.
 // C's strip of the master's bars, and the pads under it.
 inline constexpr Box kBarStripBox{50, 118, kScreenRight - 50, 30};
+
+// The timeline's width in each layout, a column of its waveforms for each pixel (app/Home fills it at that width)
+inline constexpr int timelineWidth(Layout layout) noexcept
+{
+    const Box& box = layout == Layout::Timeline ? kTimelineBox : layout == Layout::Lanes ? kLanesBox : kBarStripBox;
+    return static_cast<int>(box.w);
+}
+static_assert(timelineWidth(Layout::Pads) <= kTimelinePx);
 inline constexpr Box kBigPadsBox{50, 154, kScreenRight - 50, kContentBottom - 154};
 inline constexpr float kBigPadGap = 5;
 inline Box bigPadBox(const Box& r, int i) noexcept

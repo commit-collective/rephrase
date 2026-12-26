@@ -339,6 +339,8 @@ int run(hal::PlatformSettings settings)
     }
     homeSettings.takeName = settingOf(settings, "take_name");
     homeSettings.pitchRange = std::atoi(settingOf(settings, "pitch_range").c_str());
+    homeSettings.waveStyle =
+        static_cast<gui::home::WaveStyle>(app::settingChoice("waveform", settingOf(settings, "waveform")));
     homeSettings.halfDouble = settingOf(settings, "tempo_match") == "halfdouble";
     homeSettings.launchBeats = std::atoi(settingOf(settings, "launch_quantize").c_str());
     homeSettings.warp = app::newTakeWarp(settingOf(settings, "warp"), settingOf(settings, "warp_marker"),
@@ -494,6 +496,8 @@ int run(hal::PlatformSettings settings)
                 home.setTakeName(v);
             else if (key == "tempo_match")
                 home.setTempoMatch(v == "halfdouble");
+            else if (key == "waveform")
+                home.setWaveStyle(static_cast<gui::home::WaveStyle>(app::settingChoice(key, v)));
             else if (key == "launch_quantize")
                 home.setLaunchQuantize(std::atoi(v.c_str()));
             else if (key == "warp" || key == "warp_marker" || key == "slice_gap")

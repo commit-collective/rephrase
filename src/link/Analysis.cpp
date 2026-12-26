@@ -53,17 +53,20 @@ bool grid(Bytes tag, std::size_t header, TrackWave& wave)
     return true;
 }
 
-// The heights of `count` columns of `size` bytes, the height in `shift` and the five bits above it.
-bool columns(Bytes tag, std::size_t header, std::size_t count, std::size_t size, int shift,
-             std::vector<std::uint8_t>& out)
+// `count` columns of a byte, the height in its low five bits, or of two with `colour`: red, green and blue in three
+// bits each from the top, then the height. A colour says how strong its band is, whatever the height.
+bool columns(Bytes tag, std::size_t header, std::size_t count, bool colour, std::vector<base::WaveColumn>& out)
 {
-    if (! entries(tag, header, count, size, kMostColumns))
+    if (! entries(tag, header, count, colour ? 2 : 1, kMostColumns))
         return false;
     out.resize(count);
     for (std::size_t i = 0; i < count; ++i)
     {
-        const std::uint32_t v = size == 1 ? tag[header + i] : be16(tag, header + 2 * i);
-        out[i] = static_cast<std::uint8_t>(v >> shift & 0x1F);
+        const std::uint32_t v = colour ? be16(tag, header + 2 * i) >> 2 : tag[header + i];
+        const std::uint32_t height = v & 0x1F;
+        const auto band = [&](int shift)
+        { return static_cast<std::uint8_t>(colour ? (v >> shift & 7) * height * 255 / (7 * 31) : 0); };
+        out[i] = {static_cast<std::uint8_t>(height * 255 / 31), band(11), band(8), band(5)};
     }
     return true;
 }
@@ -77,7 +80,7 @@ bool readAnalysis(Bytes file, std::uint32_t durationMs, TrackWave& wave)
     if (first < 12 || first > length)
         return false;
     file = file.first(length);
-    std::vector<std::uint8_t> heights;
+    std::vector<base::WaveColumn> read;
     for (std::size_t at = first; has(file, at, 12);)
     {
         const std::size_t header = be32(file, at + 4), size = be32(file, at + 8);
@@ -94,22 +97,22 @@ bool readAnalysis(Bytes file, std::uint32_t durationMs, TrackWave& wave)
             const bool colour = tagIs(tag, 0, "PWV5");
             if (header < 20 || be32(tag, 12) != (colour ? 2u : 1u))
                 return false;
-            // The plain detail is kept over the colour one: both have the same columns
-            if (! wave.detailed || ! colour)
+            // Both have the same columns, whichever comes first: the colour ones are kept
+            if (! wave.detailed || colour)
             {
-                if (! columns(tag, header, be32(tag, 16), colour ? 2 : 1, colour ? 2 : 0, heights))
+                if (! columns(tag, header, be32(tag, 16), colour, read))
                     return false;
-                wave.heights.swap(heights);
+                wave.columns.swap(read);
                 wave.perSecond = 150;
                 wave.detailed = true;
             }
         }
         else if (tagIs(tag, 0, "PWAV") && ! wave.detailed && durationMs > 0)
         {
-            if (header < 16 || ! columns(tag, header, be32(tag, 12), 1, 0, heights) || heights.empty())
+            if (header < 16 || ! columns(tag, header, be32(tag, 12), false, read) || read.empty())
                 return false;
-            wave.heights.swap(heights);
-            wave.perSecond = static_cast<double>(wave.heights.size()) * 1000.0 / durationMs;
+            wave.columns.swap(read);
+            wave.perSecond = static_cast<double>(wave.columns.size()) * 1000.0 / durationMs;
         }
         at += size;
     }
@@ -121,21 +124,5 @@ double positionMs(const TrackWave& wave, std::uint32_t beat, double sinceBeatMs,
     if (beat == 0 || beat > wave.grid.size())
         return -1;
     return wave.grid[beat - 1].timeMs + std::max(sinceBeatMs, 0.0) * (1 + pitchPercent / 100);
-}
-
-float heightBetween(const TrackWave& wave, double fromMs, double toMs)
-{
-    if (wave.perSecond <= 0 || wave.heights.empty())
-        return 0;
-    const double n = static_cast<double>(wave.heights.size());
-    const double a = std::max(fromMs * wave.perSecond / 1000, 0.0), b = std::min(toMs * wave.perSecond / 1000, n);
-    if (b <= 0 || a >= n)
-        return 0;
-    const auto i0 = static_cast<std::size_t>(a);
-    const auto i1 = std::max(i0 + 1, static_cast<std::size_t>(std::ceil(b)));
-    std::uint8_t most = 0;
-    for (std::size_t i = i0; i < i1 && i < wave.heights.size(); ++i)
-        most = std::max(most, wave.heights[i]);
-    return static_cast<float>(most) / 31.0f;
 }
 } // namespace prolink

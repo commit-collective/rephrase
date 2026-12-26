@@ -15,13 +15,16 @@ The emulator, its firmware and the boot menu are the user's own and stay outside
 """
 
 import argparse
+import base64
 import collections
 import concurrent.futures
 import json
 import os
+import struct
 import sys
 import time
 import traceback
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -57,6 +60,8 @@ LIVE_LAMP = 0x02
 STRIP_CUE, STRIP_MAIN = 127, 0  # the strip's top and bottom: cue only, MAIN only
 BEAT = clicks.RATE * 60.0 / clicks.BPM  # frames
 OUT = os.path.join(rig.REPO, "build", "emu-checks")
+UNIT_DATA = "/media/usb1/sda1/rephrase-data"  # the data folder, as the app sees it
+SCREEN_W = 800
 BEAT_LIMIT = 0.002 * clicks.RATE  # frames: how far a beat of a take may be from its place
 PHASE_LIMIT = 0.010 * clicks.RATE  # frames: LINE IN's 128 frames of play in the emulator, a period and a margin
 PHONES_SKEW = 192  # frames: the MAIN copy in PHONES lags MAIN by the round trip
@@ -1013,6 +1018,75 @@ def check_slice(r, c):
              "at 114 BPM MAIN does not play the take's beats %s: %s" % (take, heard))
 
 
+def analysis_section(name, words, body):
+    head = 12 + 4 * len(words)
+    return struct.pack(">4sII%dI" % len(words), name, head, head + len(body), *words) + body
+
+
+def analysis_file(*sections):
+    body = b"".join(sections)
+    return struct.pack(">4sII16x", b"PMAI", 28, 28 + len(body)) + body
+
+
+def coloured_track(beats=2000, ms_per_beat=500):
+    """The analysis of a made-up track: a red kick on each beat, a green clap on 2 and 4, blue hats between."""
+    grid = b"".join(struct.pack(">HHI", i % 4 + 1, 6000000 // ms_per_beat, i * ms_per_beat) for i in range(beats))
+    per_beat = ms_per_beat * 150 // 1000
+    columns = []
+    for i in range(beats * per_beat):
+        beat, at = divmod(i, per_beat)
+        at /= per_beat
+        colour, height = (7 << 13, 31 * (1 - at / 0.4)) if at < 0.4 else (0, 0)
+        if beat % 2 and at < 0.2:
+            colour, height = 7 << 10, 26
+        if 0.5 <= at < 0.7:
+            colour, height = 7 << 7, 16
+        columns.append(colour | int(height) << 2)
+    return (analysis_file(analysis_section(b"PQTZ", [0, 0x80000, beats], grid)),
+            analysis_file(analysis_section(b"PWV5", [2, len(columns), 0x960305],
+                                           struct.pack(">%dH" % len(columns), *columns))))
+
+
+def wave_colours(s):
+    """How many pixels ahead of now have each of the colours the waveforms use."""
+    seen = collections.Counter()
+    px = s.pixels()
+    for i in range(0, len(px), 3):
+        x, (red_, green, blue) = i // 3 % SCREEN_W, px[i:i + 3]
+        if x > SCREEN_W // 2 and max(red_, green, blue) > 120 and min(red_, green, blue) < 100:
+            if red_ > 1.6 * max(green, blue):
+                seen["red"] += 1
+            elif green > 1.6 * max(red_, blue):
+                seen["green"] += 1
+            elif blue > 1.6 * max(red_, green):
+                seen["blue"] += 1
+    return seen
+
+
+def check_waves(r, c):
+    """The deck's track shows in rekordbox's colours on the timeline, ahead of now too, and in WAVEFORM's others."""
+    files = dict(zip(("ANLZ0000.DAT", "ANLZ0000.EXT"), coloured_track()))
+    r.sh_data("mkdir -p rephrase/bench")
+    for name, data in files.items():
+        r.sh_data("printf %s | base64 -d > rephrase/bench/%s" % (base64.b64encode(zlib.compress(data)).decode(), name))
+        r.sh_data("python3 -c 'import sys,zlib; p=sys.argv[1]; d=zlib.decompress(open(p,\"rb\").read()); "
+                  "open(p,\"wb\").write(d)' rephrase/bench/%s" % name)
+    seen = {}
+    for style in ("rgb", "3band", "solid"):
+        r.sh_data("printf 'bench_analysis=%s/rephrase/bench\\nwaveform=%s\\n' > rephrase/rephrase.conf" % (UNIT_DATA, style))
+        r.reset(keep_data=True)
+        s = r.session
+        take_on_main(r, c)
+        s.pump(2)
+        s.shot(os.path.join(OUT, "waves_%s.png" % style))
+        seen[style] = wave_colours(s)
+        c.measure(style, dict(seen[style]))
+    c.expect(seen["rgb"]["red"] > 200, "the track's kicks are not red ahead of now on RGB: %s" % seen)
+    c.expect(seen["3band"]["blue"] > 200 and seen["3band"]["red"] < seen["rgb"]["red"] - 200,
+             "the kicks are not blue on 3-BAND: %s" % seen)
+    c.expect(seen["solid"]["red"] < seen["rgb"]["red"] - 200, "SOLID still shows the kicks in red: %s" % seen)
+
+
 def check_stems(r, c):
     """SHIFT + a pad on SCALE has a computer split the take. Then a pad drops its stem from MAIN and brings it back,
     and the rest stays on the beat."""
@@ -1767,7 +1841,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("vary", check_vary), ("stems", check_stems), ("stem_swap", check_stem_swap), ("effects", check_effects),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("vary", check_vary), ("waves", check_waves), ("stems", check_stems), ("stem_swap", check_stem_swap), ("effects", check_effects),
           ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
           ("drop", check_drop), ("catch", check_catch), ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

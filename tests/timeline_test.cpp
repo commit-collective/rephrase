@@ -27,21 +27,90 @@ bool near(double a, double b, double within = 1e-3)
 using gui::home::TakeCell;
 using Clip = gui::home::TimelineView::Clip;
 
+constexpr int kSecond = engine::kWaveColumnsPerSecond;
+
+base::WaveColumn column(int level)
+{
+    return {static_cast<std::uint8_t>(level), 0, 0, 0};
+}
+
 void history()
 {
-    app::PeakHistory h;
-    CHECK(h.loudest(0, 10) == 0.0f);
+    app::WaveHistory h;
+    CHECK(h.loudest(0, 10).level == 0);
     for (int i = 0; i < 10; ++i)
-        h.push(static_cast<float>(i) / 10); // the newest is 0.9
-    CHECK(near(h.loudest(0, 0), 0.9f) && near(h.loudest(5, 7), 0.4f));
-    CHECK(near(h.loudest(9, 50), 0.0f)); // older than what is held
+        h.push(column(i));
+    CHECK(h.count() == 10 && h.loudest(9, 10).level == 9 && h.loudest(2, 5).level == 4);
+    CHECK(h.loudest(-50, 1).level == 0 && h.loudest(10, 90).level == 0); // before the first, after the last
+    for (int i = 0; i < app::WaveHistory::kColumns; ++i)
+        h.push(column(1));
+    CHECK(h.loudest(0, 10).level == 0 && h.loudest(10, 11).level == 1); // older than what is held
+}
+
+// As time passes the waveforms move by whole pixels, and a pixel's column stays as it is
+void scrollsWhole()
+{
+    app::WaveHistory h;
+    unsigned noise = 1;
+    const auto next = [&]
+    {
+        noise = noise * 1103515245 + 12345;
+        return column(static_cast<int>(noise >> 16 & 0xFF));
+    };
+    for (int i = 0; i < app::WaveHistory::kColumns / 2; ++i)
+        h.push(next());
+    prolink::TrackWave w;
+    w.perSecond = 150;
+    for (int i = 0; i < 150 * 60; ++i)
+        w.columns.push_back(next());
+    for (const int bars : {1, 2, 4})
+    {
+        gui::home::TimelineView before, v;
+        app::TimelineInput in;
+        in.nowMs = 10000;
+        in.master = {true, 10000, 1, 123.4};
+        in.history = &h;
+        in.backBars = in.aheadBars = bars;
+        in.decks[0].number = 1;
+        in.decks[0].clock = in.master;
+        in.decks[0].wave = &w;
+        in.decks[0].rate = 1.017;
+        in.decks[0].positionMs = 20000;
+        app::fillTimeline(before, in);
+        int moves = 0;
+        for (int turn = 0; turn < 60; ++turn)
+        {
+            h.push(next());
+            in.decks[0].positionMs += 7.3;
+            app::fillTimeline(v, in);
+            const auto shifted = [&](const auto& was, const auto& is, int first, int last)
+            {
+                for (int by = 0; by < 8; ++by)
+                {
+                    bool same = true;
+                    for (int px = first; px < last - by && same; ++px)
+                        same = is[static_cast<std::size_t>(px)] == was[static_cast<std::size_t>(px + by)];
+                    if (same)
+                        return by;
+                }
+                return -1;
+            };
+            // The newest pixel is still filling, and the one before it leans on it: they are left out
+            const int past = shifted(before.past, v.past, 0, v.nowPx - 2);
+            const int track = shifted(before.lanes[0].wave, v.lanes[0].wave, 0, v.widthPx);
+            CHECK(past >= 0 && track >= 0);
+            moves += past + track;
+            before = v;
+        }
+        CHECK(moves > 0);
+    }
 }
 
 void barsAndPast()
 {
-    app::PeakHistory h;
-    for (int i = 0; i < 1000; ++i)
-        h.push(i == 899 ? 1.0f : 0.1f); // loud one second ago
+    app::WaveHistory h;
+    for (int i = 0; i < 10 * kSecond; ++i)
+        h.push(column(i == 9 * kSecond ? 200 : 20)); // loud one second ago
     gui::home::TimelineView v;
     app::TimelineInput in;
     in.nowMs = 10000;
@@ -52,8 +121,8 @@ void barsAndPast()
     CHECK(near(v.backBeats, 16) && near(v.aheadBeats, 16) && v.nowPx == gui::home::kTimelinePx / 2);
     // A second is two beats, a sixteenth of the width before now
     const auto second = static_cast<std::size_t>(v.nowPx - gui::home::kTimelinePx / 16);
-    CHECK(near(v.past[second - 1], 1.0f) || near(v.past[second], 1.0f));
-    CHECK(near(v.past[200], 0.1f) && near(v.past[340], 0.1f) && near(v.past[359], 0.1f));
+    CHECK(v.past[second - 1].level == 200 || v.past[second].level == 200);
+    CHECK(v.past[200].level == 20 && v.past[340].level == 20 && v.past[359].level == 20);
 
     // A lane for each deck on the link, its own bar: deck 3 had its downbeat half a second ago
     in.decks[2].number = 3;
@@ -70,9 +139,9 @@ void barsAndPast()
     // Its track: one second loud from 2 s, it is at 1.5 s. Half a second ahead is one beat at 120
     prolink::TrackWave w;
     w.perSecond = 150;
-    w.heights.assign(150 * 4, 0);
+    w.columns.assign(150 * 4, {});
     for (int i = 300; i < 450; ++i)
-        w.heights[static_cast<std::size_t>(i)] = 31;
+        w.columns[static_cast<std::size_t>(i)].level = 255;
     in.decks[2].wave = &w;
     in.decks[2].positionMs = 1500;
     app::fillTimeline(v, in);
@@ -80,7 +149,10 @@ void barsAndPast()
         const auto& l = v.lanes[1];
         const float perBeat = static_cast<float>(gui::home::kTimelinePx) / 32;
         const auto at = [&](float beats)
-        { return l.wave[static_cast<std::size_t>(std::lround(static_cast<float>(v.nowPx) + beats * perBeat))]; };
+        {
+            const auto px = static_cast<std::size_t>(std::lround(static_cast<float>(v.nowPx) + beats * perBeat));
+            return l.wave[px].loudness();
+        };
         CHECK(l.hasWave && near(at(-0.5f), 0) && near(at(1.2f), 1) && near(at(2.8f), 1) && near(at(3.3f), 0));
         // At +6 % pitch, it comes sooner
         in.decks[2].rate = 1.06;
@@ -283,11 +355,11 @@ void clips()
 // MAIN's output in the past, as LINE IN's: what Rephrase played a beat ago shows a beat left of now
 void output()
 {
-    app::PeakHistory main;
-    for (int i = 0; i < 100; ++i) // a loud second, then half a second of silence
-        main.push(0.8f);
-    for (int i = 0; i < 50; ++i)
-        main.push(0);
+    app::WaveHistory main;
+    for (int i = 0; i < kSecond; ++i) // a loud second, then half a second of silence
+        main.push(column(200));
+    for (int i = 0; i < kSecond / 2; ++i)
+        main.push({});
     gui::home::TimelineView v;
     app::TimelineInput in;
     in.nowMs = 10000;
@@ -296,9 +368,8 @@ void output()
     app::fillTimeline(v, in);
     const float perBeat = static_cast<float>(gui::home::kTimelinePx) / 32;
     const auto at = [&](float beats)
-    { return v.output[static_cast<std::size_t>(std::lround(static_cast<float>(v.nowPx) - beats * perBeat))]; };
-    CHECK(near(at(0.5f), 0) && near(at(2), 0.8f) && near(at(3.5f), 0) &&
-          near(v.past[static_cast<std::size_t>(v.nowPx - 30)], 0));
+    { return v.output[static_cast<std::size_t>(std::lround(static_cast<float>(v.nowPx) - beats * perBeat))].level; };
+    CHECK(at(0.5f) == 0 && at(2) == 200 && at(3.5f) == 0 && v.past[static_cast<std::size_t>(v.nowPx - 30)].level == 0);
 }
 
 // A touch on a deck's tile in A and C, on its lane in B
@@ -422,6 +493,7 @@ int main()
 {
     retroAndSwitches();
     history();
+    scrollsWhole();
     barsAndPast();
     clips();
     restarting();

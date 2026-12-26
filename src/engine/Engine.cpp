@@ -88,10 +88,11 @@ void Engine::prepare(const hal::AudioFormat& format)
 {
     sampleRate_ = format.rate > 0 ? format.rate : 44100.0;
     waveFrames_ = std::max(1, static_cast<int>(std::lround(sampleRate_ / kWaveColumnsPerSecond)));
-    waveFilled_ = 0;
-    column_ = {};
-    mainFilled_ = 0;
-    mainPeak_ = 0;
+    for (WaveTap* t : {&lineWave_, &mainWave_})
+    {
+        t->split = WaveSplitter(sampleRate_);
+        t->filled = 0;
+    }
     // The ring: a take of 32 beats at the slowest tempo, and some seconds more, so a take can be cut after the fact.
     const auto frames = static_cast<std::size_t>(takeCapacity() + kRingMarginSeconds * sampleRate_);
     ringStorage_.assign(2 * frames, 0.0f);
@@ -276,33 +277,13 @@ void Engine::process(const hal::AudioIO& io) noexcept
 
     if (in[0] != nullptr || in[1] != nullptr)
     {
-        // The period in runs that end where a column ends. Each run widens the column's range and the meter's peak.
         std::array<float, 2> peak{};
-        for (int i = 0; i < io.frames;)
+        for (int i = 0; i < io.frames; ++i)
         {
-            const int n = std::min(io.frames - i, waveFrames_ - waveFilled_);
+            const std::array<float, 2> x{in[0] != nullptr ? in[0][i] : 0.0f, in[1] != nullptr ? in[1][i] : 0.0f};
             for (std::size_t c = 0; c < 2; ++c)
-            {
-                if (in[c] == nullptr)
-                    continue;
-                float lo = column_.lo[c], hi = column_.hi[c];
-                for (const float* s = in[c] + i; s != in[c] + i + n; ++s)
-                {
-                    lo = std::min(lo, *s);
-                    hi = std::max(hi, *s);
-                }
-                column_.lo[c] = lo;
-                column_.hi[c] = hi;
-                peak[c] = std::max(peak[c], std::max(hi, -lo));
-            }
-            i += n;
-            waveFilled_ += n;
-            if (waveFilled_ >= waveFrames_)
-            {
-                (void)wave_.push(column_); // full only when the UI stalls: the column is dropped
-                column_ = {};
-                waveFilled_ = 0;
-            }
+                peak[c] = std::max(peak[c], std::fabs(x[c]));
+            tap(lineWave_, x[0], x[1]);
         }
         for (std::size_t c = 0; c < 2; ++c)
             if (in[c] != nullptr)
@@ -385,18 +366,10 @@ void Engine::process(const hal::AudioIO& io) noexcept
     std::array<float, 2> mainSide{};
     for (int i = 0; i < io.frames; ++i)
     {
+        const std::array<float, 2> x{out[0] != nullptr ? out[0][i] : 0.0f, out[1] != nullptr ? out[1][i] : 0.0f};
         for (std::size_t c = 0; c < 2; ++c)
-            if (out[c] != nullptr)
-            {
-                mainSide[c] = std::max(mainSide[c], std::fabs(out[c][i]));
-                mainPeak_ = std::max(mainPeak_, mainSide[c]);
-            }
-        if (++mainFilled_ >= waveFrames_)
-        {
-            (void)mainWave_.push(mainPeak_); // full only when the UI stalls
-            mainPeak_ = 0;
-            mainFilled_ = 0;
-        }
+            mainSide[c] = std::max(mainSide[c], std::fabs(x[c]));
+        tap(mainWave_, x[0], x[1]);
     }
     for (std::size_t c = 0; c < 2; ++c)
         raise(mainPeaks_[c], mainSide[c]);

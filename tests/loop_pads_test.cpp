@@ -88,26 +88,27 @@ void waveform()
     constexpr int kPerBeat = gui::home::kLoopWave / engine::kLoopRoundBeats;
     app::LoopWave wave;
     const auto at = [&](double beat) { return wave.bins()[static_cast<std::size_t>(beat * kPerBeat)]; };
+    const auto loud = [](float peak) { return base::WaveColumn{base::WaveColumn::scaled(peak), 10, 20, 30}; };
     const auto run = [&](double from, double to, float peak, bool hold = false)
     {
         for (int k = static_cast<int>(from * 48) + 1; k <= static_cast<int>(to * 48); ++k)
         {
-            wave.push(peak);
+            wave.push(loud(peak));
             wave.place(static_cast<float>(std::fmod(k / 48.0, 16.0)), hold);
         }
     };
     run(0, 16, 0.5f);
-    for (const float bin : wave.bins()) // no gaps
-        CHECK(bin == 0.5f);
+    for (const auto& bin : wave.bins()) // no gaps
+        CHECK(bin == loud(0.5f));
     run(16, 20, 0.2f); // the next round, over the one before
-    CHECK(at(1) == 0.2f && at(3.5) == 0.2f && at(4.5) == 0.5f && at(15.5) == 0.5f);
+    CHECK(at(1) == loud(0.2f) && at(3.5) == loud(0.2f) && at(4.5) == loud(0.5f) && at(15.5) == loud(0.5f));
     run(20, 26, 0.9f, true); // a loop is heard: the picture stays
-    CHECK(at(3.5) == 0.2f && at(5) == 0.5f);
+    CHECK(at(3.5) == loud(0.2f) && at(5) == loud(0.5f));
     run(26, 27, 0.7f);
-    CHECK(at(9.5) == 0.5f && at(10.5) == 0.7f);
-    wave.push(1);
+    CHECK(at(9.5) == loud(0.5f) && at(10.5) == loud(0.7f));
+    wave.push(loud(1));
     wave.place(2, false); // it jumped
-    CHECK(at(1.9) == 0.2f && at(11.5) == 0.5f);
+    CHECK(at(1.9) == loud(0.2f) && at(11.5) == loud(0.5f));
 }
 } // namespace
 

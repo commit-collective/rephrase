@@ -1,0 +1,98 @@
+// The timeline as the home screen draws it: a column of a waveform is a pixel, each one drawn at its own place.
+#include "app/Timeline.h"
+#include "gui/screens/home/HomeLayout.h"
+#include "gui/screens/home/HomeScreen.h"
+
+#include <cstdio>
+#include <memory>
+
+namespace
+{
+int failures = 0;
+using gui::home::Box;
+using gui::home::Layout;
+using gui::home::TimelineView;
+
+// Where the tallest column of a waveform is drawn in `box`, from its left edge, -1 without one
+int tallestAt(const gui::DrawList& dl, const Box& box)
+{
+    int at = -1;
+    float tallest = box.h * 0.25f;
+    for (const auto& c : dl.commands())
+    {
+        const auto& r = c.rect;
+        const bool inside = r.x >= box.x && r.x < box.x + box.w && r.y >= box.y && r.y + r.h <= box.y + box.h;
+        // The grid's lines and the playhead are as tall as the box
+        if (c.op != gui::DrawCmd::Op::Fill || r.w != 1 || ! inside || r.h <= tallest || r.h >= box.h * 0.95f)
+            continue;
+        tallest = r.h;
+        at = static_cast<int>(r.x - box.x);
+    }
+    return at;
+}
+
+// One loud column at a time, from the first to the last
+template <typename Wave>
+void eachAtItsPixel(const char* name, gui::home::HomeView& view, const Box& box, int count, Wave wave)
+{
+    gui::FocusState focus;
+    const gui::TextMeasure measure = [](gui::TextStyleId, std::string_view text)
+    { return static_cast<float>(text.size()) * 6; };
+    const gui::UiContext ctx{gui::theme::palette(), measure, 0, focus};
+    gui::DrawList dl;
+    int wrong = 0;
+    for (int px = 0; px < count; ++px)
+    {
+        auto& column = wave(view.timeline)[static_cast<std::size_t>(px)];
+        column = {255, 0, 0, 0};
+        dl.clear();
+        gui::home::HomeScreen{}.build(dl, view, ctx);
+        wrong += tallestAt(dl, box) != px;
+        column = {};
+    }
+    if (count > 0 && wrong == 0)
+        return;
+    std::printf("FAIL %s: %d of %d columns are not at their pixel\n", name, wrong, count);
+    ++failures;
+}
+
+void waveforms(int back, int ahead)
+{
+    const auto view = std::make_unique<gui::home::HomeView>();
+    auto& t = view->timeline;
+    const auto fill = [&](Layout layout)
+    {
+        view->layout = layout;
+        app::TimelineInput in;
+        in.nowMs = 10000;
+        in.widthPx = gui::home::timelineWidth(layout);
+        in.backBars = back;
+        in.aheadBars = ahead;
+        app::fillTimeline(t, in);
+        t.laneCount = 0;
+    };
+    const auto past = [](TimelineView& v) -> auto& { return v.past; };
+    const auto output = [](TimelineView& v) -> auto& { return v.output; };
+    const auto track = [](TimelineView& v) -> auto& { return v.lanes[0].wave; };
+
+    fill(Layout::Timeline);
+    const Box a = gui::home::kTimelineBox;
+    eachAtItsPixel("LINE IN in layout A", *view, {a.x, a.y, a.w, std::round(a.h * gui::home::inputLaneShare(false))},
+                   t.nowPx, past);
+    fill(Layout::Lanes);
+    eachAtItsPixel("the output in layout B", *view, gui::home::outputLaneBox(), t.nowPx, output);
+    t.laneCount = 1;
+    t.lanes[0].hasWave = true;
+    eachAtItsPixel("a deck in layout B", *view, gui::home::laneBox(0, 1), t.widthPx, track);
+}
+} // namespace
+
+int main()
+{
+    waveforms(4, 4);
+    waveforms(1, 4);
+    waveforms(4, 1);
+    if (failures == 0)
+        std::printf("lanes draw: all passed\n");
+    return failures == 0 ? 0 : 1;
+}

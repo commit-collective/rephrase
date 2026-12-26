@@ -2164,6 +2164,11 @@ bool Home::hasTakes(int index)
     return true;
 }
 
+namespace
+{
+constexpr std::uint32_t kAllPads = (1u << engine::kTakes) - 1;
+}
+
 // Each pad gets its part of the snapshot on the next bar, as one step: its take kept with the snapshot's knobs, put
 // back, or deleted, and on MAIN or not. What plays on MAIN is never a step.
 bool Home::arm(int index, bool drop)
@@ -2181,12 +2186,11 @@ bool Home::arm(int index, bool drop)
         waiting_.before = steps_.current();
     }
     // All it plays starts from the top on the same bar, so its takes always meet the same way
-    constexpr std::uint32_t kAll = (1u << engine::kTakes) - 1;
-    switchPads(steps_.current(), to.pads, to.main, kAll, kAll, 0, drop, &to.loop);
+    switchPads(steps_.current(), to.pads, to.main, kAllPads, kAllPads, 0, drop, &to.loop);
     switchFor_ = SwitchFor::Snapshot;
     stemStep_ = false;
     scene_ = index;
-    waiting_.step = steps_.commit(to.pads, engine_.sent());
+    waiting_.step = drop ? steps_.commit(to.pads, engine_.sent()) : steps_.propose(to.pads, engine_.sent());
     if (waiting_.step)
         APP_LOG_INFO("takes", "SNAPSHOT %d armed, undo step %zu", index + 1, steps_.undoSteps());
     else
@@ -2199,9 +2203,9 @@ bool Home::rearm(int index)
 {
     if (waiting_.index < 0 || switchFor_ != SwitchFor::Snapshot || ! switching())
         return false;
-    if (waiting_.cancels) // pressed again before the engine answered
+    if (waiting_.cancels) // the engine has not answered the last press yet
     {
-        waiting_.then = waiting_.then == index ? -1 : index;
+        waiting_.next = index;
         return true;
     }
     const bool other = index != waiting_.index;
@@ -2217,8 +2221,34 @@ bool Home::rearm(int index)
     armedAt_ = engine_.sent();
     waiting_.cancels = true;
     waiting_.counted = snap_.switchCancels;
-    waiting_.then = other ? index : -1;
+    if (! other)
+        return true;
+    if (tookSince()) // it is a step of its own first
+    {
+        waiting_.next = index;
+        return true;
+    }
+    // Sent along with the cancel, for the same bar. The one that waited may be in by then, so the engine sees for
+    // itself which takes are there.
+    groovePads_.cancel();
+    loopPads_.cancel();
+    const Snapshot& to = *steps_.snapshots().at(static_cast<std::size_t>(index));
+    switchPads(steps_.current(), to.pads, to.main, kAllPads, kAllPads, 0, false, &to.loop, &waiting_.before);
+    waiting_.then = index;
+    waiting_.to = to.pads;
+    scene_ = index;
+    notify("SNAPSHOT " + std::to_string(index + 1));
     return true;
+}
+
+// Whether a take was recorded since the snapshot that waits was armed
+bool Home::tookSince() const
+{
+    const Session& armed = steps_.current();
+    for (std::size_t i = 0; i < armed.size(); ++i)
+        if (snap_.takes[i].state != engine::TakeState::Empty && armed[i].empty() && waiting_.before[i].empty())
+            return true;
+    return false;
 }
 
 // The bar may have come before the cancel: the pads are put back only when the engine says they did not switch
@@ -2229,22 +2259,48 @@ void Home::settleWaiting()
     if (! waiting_.cancels)
     {
         if (! switching())
+        {
+            steps_.landed(engine_.sent());
             waiting_ = {};
+        }
         return;
     }
     if (static_cast<std::int32_t>(snap_.applied - armedAt_) < 0)
         return;
     const bool undone = snap_.switchCancels != waiting_.counted;
     const std::string name = "SNAPSHOT " + std::to_string(waiting_.index + 1);
-    const int then = waiting_.then;
-    if (undone)
-        unswitch();
-    waiting_ = {};
+    const int next = waiting_.next;
     APP_LOG_INFO("takes", "%s %s", name.c_str(), undone ? "cancelled" : "switched in before its cancel");
-    if (then >= 0)
-        arm(then);
+    if (! undone)
+        steps_.landed(engine_.sent());
+    if (waiting_.then >= 0)
+        settleReplaced(undone);
     else
+    {
+        if (undone)
+            unswitch();
+        waiting_ = {};
         notify(name + (undone ? " CANCELLED" : " IS IN ALREADY"));
+    }
+    if (next >= 0 && ! rearm(next))
+        arm(next);
+}
+
+// The snapshot sent in the place of the one that waited is the one that waits
+void Home::settleReplaced(bool undone)
+{
+    if (! undone) // it switches from the one that came in
+    {
+        waiting_.scene = waiting_.index;
+        waiting_.before = steps_.current();
+        waiting_.step = false;
+    }
+    waiting_.step =
+        waiting_.step ? steps_.amend(waiting_.to, engine_.sent(), 0) : steps_.propose(waiting_.to, engine_.sent());
+    waiting_.index = std::exchange(waiting_.then, -1);
+    waiting_.next = -1;
+    waiting_.cancels = false;
+    APP_LOG_INFO("takes", "SNAPSHOT %d armed in its place", waiting_.index + 1);
 }
 
 void Home::unswitch()
@@ -2266,14 +2322,15 @@ void Home::unswitch()
 }
 
 void Home::switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which,
-                      std::uint32_t restart, int beats, bool drop, const engine::LoopSpec* loop)
+                      std::uint32_t restart, int beats, bool drop, const engine::LoopSpec* loop, const Session* either)
 {
     using K = engine::TakeCommand::Kind;
     using S = engine::TakeBank::Switch::Take;
     for (std::size_t i = 0; i < to.size(); ++i)
     {
         const auto& want = to[i];
-        if ((which & (1u << i)) == 0 || (want.empty() && from[i].empty()))
+        if ((which & (1u << i)) == 0 ||
+            (want.empty() && from[i].empty() && (either == nullptr || (*either)[i].empty())))
             continue;
         engine::TakeCommand c;
         c.kind = K::Switch;
@@ -2287,7 +2344,7 @@ void Home::switchPads(const Session& from, const Session& to, std::uint32_t main
             c.pad.take = S::Clear;
             what = Took::Empty;
         }
-        else if (want.asset == from[i].asset && want.id == from[i].id)
+        else if (either == nullptr && want.asset == from[i].asset && want.id == from[i].id)
         {
             c.pad.controls = want.controls;
             c.pad.countBeats = countBeats;
@@ -2304,7 +2361,8 @@ void Home::switchPads(const Session& from, const Session& to, std::uint32_t main
                               countBeats,
                               true,
                               audio_.stems(want.asset)};
-            what = Took::Take;
+            if (want.asset != from[i].asset || want.id != from[i].id)
+                what = Took::Take;
         }
         if (! engine_.send(c))
         {

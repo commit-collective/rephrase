@@ -182,6 +182,40 @@ void amends()
     pool.release(one[0].asset, 6);
     CHECK(gone(pool, one[0].asset));
 }
+// What could be redone comes back when a proposed step is called off, and goes once it landed
+void proposes()
+{
+    app::AudioPool pool;
+    app::History h(pool);
+    app::Session one{}, two{}, other{};
+    one[0] = take(pool, 1);
+    two[0] = take(pool, 2);
+    other[0] = take(pool, 3);
+    CHECK(h.commit(one, 1) && h.commit(two, 2));
+    pool.release(two[0].asset, 2);
+    CHECK(h.undo() != nullptr && h.current() == one && h.redoSteps() == 1);
+    CHECK(! h.propose(one, 3) && h.redoSteps() == 1); // nothing changes
+    CHECK(h.propose(other, 3) && h.redoSteps() == 0 && h.undoSteps() == 2 && ! gone(pool, two[0].asset));
+    CHECK(! h.amend(one, 4, 0) && h.redoSteps() == 1 && h.undoSteps() == 1);
+    CHECK(h.redo() != nullptr && h.current() == two && h.undo() != nullptr);
+    // Another in its place, and then that one called off
+    CHECK(h.propose(other, 5));
+    other[0].controls.cents = 100;
+    CHECK(h.amend(other, 6, 0) && h.redoSteps() == 0 && ! gone(pool, two[0].asset));
+    CHECK(! h.amend(one, 7, 0) && h.redoSteps() == 1);
+    // In: they are gone, and so is their audio
+    CHECK(h.propose(other, 8));
+    h.landed(8);
+    CHECK(gone(pool, two[0].asset) && ! h.amend(one, 9, 0) && h.redoSteps() == 0);
+    // Memory runs short while one waits: they go after what could be undone
+    CHECK(h.commit(other, 10) && h.undo() != nullptr);
+    CHECK(h.propose(app::Session{}, 11) && h.dropOldest(12) && h.dropOldest(12) && h.dropOldest(12));
+    CHECK(! h.dropOldest(12) && h.undoSteps() == 0 && h.redoSteps() == 0);
+    h.clear(13);
+    pool.release(one[0].asset, 13);
+    pool.release(other[0].asset, 13);
+    CHECK(gone(pool, one[0].asset) && gone(pool, other[0].asset));
+}
 // The pads followed are no step. An arrangement is one, holds its takes, and comes and goes with undo and redo.
 void arrangements()
 {
@@ -218,6 +252,7 @@ int main()
     steps();
     launches();
     amends();
+    proposes();
     oldestFirst();
     snapshots();
     if (failures != 0)

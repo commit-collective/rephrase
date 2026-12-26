@@ -698,7 +698,14 @@ void TakeBank::switchGo(int beats) noexcept
             continue;
         const int slot = static_cast<int>(i);
         const auto& t = takes_[i];
-        const auto& s = switch_[i];
+        auto& s = switch_[i];
+        if (s.take == Switch::Take::Put && t.state == TakeState::Playing && ! t.clearing && t.id == s.restored.id &&
+            t.buffer == s.restored.buffer) // there already
+        {
+            s.take = Switch::Take::Keep;
+            s.controls = s.restored.controls;
+            s.countBeats = s.restored.countBeats;
+        }
         const bool on = t.state == TakeState::Playing && ! t.clearing && t.toMain;
         const bool has = s.take == Switch::Take::Put ||
                          (s.take == Switch::Take::Keep && t.state == TakeState::Playing && ! t.clearing);

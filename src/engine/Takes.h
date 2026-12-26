@@ -249,7 +249,7 @@ public:
         enum class Take : std::uint8_t
         {
             Keep,  // the pad's take stays, `controls` are its knobs
-            Put,   // `restored` takes its place
+            Put,   // `restored` takes its place, or stays as with Keep when it is there already
             Clear, // the pad empties
         };
         Take take = Take::Keep;

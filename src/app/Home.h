@@ -262,7 +262,9 @@ private:
     bool arm(int index, bool drop = false);
     // While one waits for its bar: its own key cancels it, another's takes its place. False when none does
     bool rearm(int index);
-    void settleWaiting();     // once the engine answered the cancel
+    bool tookSince() const;
+    void settleWaiting(); // once the engine answered the cancel
+    void settleReplaced(bool undone);
     void unswitch();          // the pads as they were before the snapshot that waited
     bool hasTakes(int index); // whether snapshot `index` has all its audio. It says when not
     // The pads of `which` go from one session to another on the launch quantize, all on the same beat, those of `main`
@@ -270,7 +272,8 @@ private:
     // on. One bit a pad in the masks. `beats`: a quantize of its own, 0 for the launch quantize
     void switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which,
                     std::uint32_t restart = 0, int beats = 0, bool drop = false,
-                    const engine::LoopSpec* loop = nullptr); // what MAIN's loop becomes, null to leave it
+                    const engine::LoopSpec* loop = nullptr, // what MAIN's loop becomes, null to leave it
+                    const Session* either = nullptr);       // what the engine may have instead of `from`
     // The arrangement (HomeArranger.cpp)
     double arrangerNow() const noexcept // in beats of the master, a bar at each multiple of 4
     {
@@ -464,7 +467,9 @@ private:
         bool step = false;    // it is a step of the history
         bool cancels = false; // a cancel is on its way to the engine, at armedAt_
         std::uint32_t counted = 0; // TakesSnapshot::switchCancels before it
-        int then = -1;             // the snapshot to arm after it, -1 for none
+        int then = -1;             // the snapshot sent in its place, -1 for none
+        Session to{};              // its pads
+        int next = -1;             // the snapshot pressed before the engine answered, -1 for none
     };
     Waiting waiting_;
     bool stemStep_ = false;          // the history's last step is a stem switch, and what is added to it amends it

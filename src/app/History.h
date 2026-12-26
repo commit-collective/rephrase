@@ -74,6 +74,21 @@ public:
         forget(sent);
         return true;
     }
+    // As commit(), for pads that wait for their bar and may be called off. What could be redone is kept aside until
+    // landed(), and comes back when amend() leaves nothing of the step.
+    bool propose(const Session& now, std::uint32_t sent)
+    {
+        if (now == current_.pads)
+            return false;
+        std::deque<Step> redo;
+        redo.swap(redo_);
+        (void)commit(now, sent);
+        aside_.swap(redo);
+        return true;
+    }
+    // The pads are as the step proposed
+    void landed(std::uint32_t sent) { drop(aside_, sent); }
+
     // The last step becomes `now` and `launched`, while the pads still wait for it. False when nothing is left of it,
     // the step gone.
     bool amend(const Session& now, std::uint32_t sent, std::uint32_t launched)
@@ -87,6 +102,8 @@ public:
         release(current_, sent);
         current_ = undo_.back();
         undo_.pop_back();
+        if (redo_.empty())
+            redo_.swap(aside_);
         return false;
     }
     // `now` in the place of the current session, no step of its own: the arrangement moves the pads as it plays
@@ -162,7 +179,7 @@ public:
     // the current session is left.
     bool dropOldest(std::uint32_t sent)
     {
-        auto& from = ! undo_.empty() ? undo_ : redo_;
+        auto& from = ! undo_.empty() ? undo_ : ! aside_.empty() ? aside_ : redo_;
         if (from.empty())
             return false;
         release(from.front(), sent);
@@ -220,13 +237,18 @@ private:
     // A new step: what could be redone is gone, and the oldest steps past the limit
     void forget(std::uint32_t sent)
     {
-        while (! redo_.empty())
-        {
-            release(redo_.back(), sent);
-            redo_.pop_back();
-        }
+        drop(redo_, sent);
+        drop(aside_, sent);
         while (undo_.size() > kHistorySteps)
             dropOldest(sent);
+    }
+    void drop(std::deque<Step>& steps, std::uint32_t sent)
+    {
+        while (! steps.empty())
+        {
+            release(steps.back(), sent);
+            steps.pop_back();
+        }
     }
     bool onPads(AudioPool::Handle h) const noexcept
     {
@@ -268,5 +290,6 @@ private:
     AudioPool& pool_;
     Step current_{};
     std::deque<Step> undo_, redo_;
+    std::deque<Step> aside_; // what could be redone before the step proposed
 };
 } // namespace app

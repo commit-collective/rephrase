@@ -1901,6 +1901,21 @@ void switchCancelled()
     b.bank.switchGo();
     b.runUntil(at(24.5));
     CHECK(! b.bank.switchCancel() && b.bank.info(1).id == 99 && b.bank.info(1).onMain);
+    // Another in its place just before the bar, for the same bar. A take put where it is already stays and starts over
+    S clear;
+    clear.take = S::Take::Clear;
+    b.bank.switchTo(1, clear);
+    b.bank.switchGo();
+    b.runUntil(at(27.9));
+    CHECK(b.bank.info(1).stopWait || b.bank.switching(1));
+    CHECK(b.bank.switchCancel());
+    put.restored.controls.level10 = -60;
+    put.restart = true;
+    b.bank.switchTo(1, put);
+    b.bank.switchGo();
+    b.runUntil(at(28.5));
+    CHECK(! b.bank.switching(1) && b.bank.info(1).id == 99 && b.bank.info(1).onMain && b.bank.info(1).launches == 2);
+    CHECK(std::fabs(b.bank.info(1).progress - 0.5f / 4) < 0.02f);
 }
 
 // STOP while a snapshot waits: it still switches in on its bar, with nothing launched on MAIN

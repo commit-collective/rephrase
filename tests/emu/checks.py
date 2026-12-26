@@ -696,6 +696,8 @@ def check_rearm(r, c):
     p.press(NUDGE_DOWN)
     c.expect(log.wait("UNDO, 3 steps back", 2, s.pump), "the cancelled snapshot left a step: %s" % log.recent())
     s.pump(0.5)
+    cancelled(STEP1, 1)  # what could be redone is still there after it
+    s.pump(0.5)
     p.press(NUDGE_UP)
     c.expect(log.wait("REDO, 4 steps back", 2, s.pump), "NUDGE + does not redo the store: %s" % log.recent())
     s.pump(0.5)

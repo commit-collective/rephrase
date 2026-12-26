@@ -12,8 +12,10 @@ namespace base
 {
 struct WaveColumn
 {
-    std::uint8_t level = 0;                  // 0 to 255 for the loudest sample
-    std::uint8_t low = 0, mid = 0, high = 0; // the same of each band. All 0 when only the level is known
+    std::uint8_t level = 0; // 0 to 255 for the loudest sample
+    // How strong each band is, up to the level, as in rekordbox's coloured waveforms. All 0 when only the level is
+    // known
+    std::uint8_t low = 0, mid = 0, high = 0;
 
     static std::uint8_t scaled(float loudness) noexcept
     {

@@ -29,16 +29,27 @@ using Clip = TimelineView::Clip;
 
 // A scrolling waveform's pixels. The columns are grouped from the audio's start, `perPx` to a group, and a group is a
 // pixel: it holds the same columns wherever it is drawn, so the waveform moves by whole pixels and never shimmers.
-// `now` is the column at `nowPx`. `loudest` gives the loudest of the columns from one up to another.
+// `nowGroup` is the group at `nowPx`. `loudest` gives the loudest of the columns from one up to another.
 template <class Loudest>
-void fillWave(std::span<base::WaveColumn> out, int nowPx, double now, double perPx, const Loudest& loudest)
+void fillWave(std::span<base::WaveColumn> out, int nowPx, std::int64_t nowGroup, double perPx, const Loudest& loudest)
 {
-    const auto first = static_cast<std::int64_t>(std::floor(now / perPx)) - nowPx;
+    const auto first = nowGroup - nowPx;
     for (std::size_t px = 0; px < out.size(); ++px)
     {
         const auto group = static_cast<double>(first + static_cast<std::int64_t>(px));
         out[px] = base::smoothColumn(group * perPx, (group + 1) * perPx, loudest);
     }
+}
+
+// How far, in pixels, a place may stray from where it is drawn before it is drawn anew
+constexpr double kSlack = 0.6;
+
+// The pixel that `at` is on, one that moves with `steady`: `held` pixels from it, and it steps when `steady` does.
+std::int64_t steadyPixel(double at, double steady, std::int64_t& held, double slack = kSlack)
+{
+    if (std::fabs(at - steady - static_cast<double>(held)) > slack)
+        held = std::llround(at - steady);
+    return static_cast<std::int64_t>(std::floor(steady)) + held;
 }
 } // namespace
 
@@ -53,6 +64,18 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
     v.widthPx = std::clamp(in.widthPx, 16, gui::home::kTimelinePx);
     const double span = v.backBeats + v.aheadBeats, perBeat = v.widthPx / span;
     v.nowPx = static_cast<int>(std::lround(static_cast<double>(v.backBeats) * perBeat));
+    // The pixels gone by on a steady clock. All that scrolls steps to the next pixel when it does, so the bars, the
+    // waveforms and the clips move as one.
+    const double steady = in.nowMs / beatMs * perBeat, step = std::floor(steady);
+    // How far now is into its pixel, for bars whose bar and phase are these, `beatPx` to a beat
+    const auto intoPixel = [&](std::size_t i, std::int64_t bar, float phase, double beatPx)
+    {
+        const double at = (4 * static_cast<double>(bar) + static_cast<double>(phase)) * beatPx;
+        double& held = v.gridHeld[i];
+        if (std::fabs(steady - at - held) > kSlack)
+            held = steady - at;
+        return static_cast<float>(at + held - step);
+    };
     // Where now is in a bar, from a deck's last beat, at its own tempo
     const auto phaseOf = [&](const MasterClock& c)
     {
@@ -72,6 +95,7 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
     };
     v.phase = beats ? phaseOf(in.master) : 0.0f;
     v.bar = count(0, v.phase);
+    v.intoPx = intoPixel(0, v.bar, v.phase, perBeat);
     v.laneCount = 0;
     for (const auto& d : in.decks)
     {
@@ -82,36 +106,45 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
         l.number = d.number;
         l.beats = d.clock.valid && d.clock.bpm > 0 && d.clock.barBeat >= 1;
         l.phase = l.beats ? phaseOf(d.clock) : 0.0f;
-        l.bar = count(static_cast<std::size_t>(std::clamp(d.number, 1, 4)), l.phase);
+        const auto deck = static_cast<std::size_t>(std::clamp(d.number, 1, 4));
+        l.bar = count(deck, l.phase);
         l.master = d.master;
         l.input = d.input;
         l.playing = d.playing;
         l.onAir = d.onAir;
         l.tempo = d.clock.bpm;
         l.beatScale = l.beats ? static_cast<float>(bpm / d.clock.bpm) : 1.0f;
+        l.intoPx = intoPixel(deck, l.bar, l.phase, perBeat * static_cast<double>(l.beatScale));
         l.model = d.model;
         // Its track: now at its position, time at its pitch
         l.hasWave = d.wave != nullptr && d.wave->perSecond > 0 && d.positionMs >= 0 && d.rate > 0;
         if (! l.hasWave)
             continue;
         const double perMs = d.wave->perSecond / 1000;
-        fillWave(std::span(l.wave).first(static_cast<std::size_t>(v.widthPx)), v.nowPx, d.positionMs * perMs,
-                 beatMs / perBeat * d.rate * perMs,
+        const double perPx = beatMs / perBeat * d.rate * perMs, at = d.positionMs * perMs / perPx;
+        // A deck that stands still has no part in the scrolling
+        const std::int64_t nowGroup =
+            d.playing ? steadyPixel(at, steady, v.waveHeld[deck]) : static_cast<std::int64_t>(std::floor(at));
+        fillWave(std::span(l.wave).first(static_cast<std::size_t>(v.widthPx)), v.nowPx, nowGroup, perPx,
                  [&](std::int64_t from, std::int64_t to) { return base::loudest(d.wave->columns, from, to); });
     }
 
     // The past, LINE IN's and MAIN's
     v.nowPx = std::min(v.nowPx, v.widthPx);
-    const auto fillPast = [&](const WaveHistory* h, std::array<base::WaveColumn, gui::home::kTimelinePx>& out)
+    const auto fillPast =
+        [&](const WaveHistory* h, std::int64_t& held, std::array<base::WaveColumn, gui::home::kTimelinePx>& out)
     {
         out.fill({});
-        if (h != nullptr)
-            fillWave(std::span(out).first(static_cast<std::size_t>(v.nowPx)), v.nowPx, static_cast<double>(h->count()),
-                     beatMs / perBeat / WaveHistory::kColumnMs,
-                     [&](std::int64_t from, std::int64_t to) { return h->loudest(from, to); });
+        if (h == nullptr)
+            return;
+        constexpr double kLate = 2; // columns: they come a few at a time
+        const double perPx = beatMs / perBeat / WaveHistory::kColumnMs;
+        fillWave(std::span(out).first(static_cast<std::size_t>(v.nowPx)), v.nowPx,
+                 steadyPixel(static_cast<double>(h->count()) / perPx, steady, held, kSlack + kLate / perPx), perPx,
+                 [&](std::int64_t from, std::int64_t to) { return h->loudest(from, to); });
     };
-    fillPast(in.history, v.past);
-    fillPast(in.output, v.output);
+    fillPast(in.history, v.pastHeld, v.past);
+    fillPast(in.output, v.outputHeld, v.output);
 
     // The retro range and the input's switches, on the input's lane
     {

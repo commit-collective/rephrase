@@ -268,6 +268,12 @@ struct TimelineView
     // The counts, by deck (the master at 0), and the phase each was last seen at. fillTimeline's own
     std::array<std::int64_t, 5> barCount{};
     std::array<float, 5> lastPhase{};
+    // How far now is into its pixel: what scrolls by the master's beats steps to the next pixel together
+    float intoPx = 0;
+    // Where the bars (as the counts) and the waveforms (by deck) are held against the steady clock. fillTimeline's own
+    std::array<double, 5> gridHeld{};
+    std::array<std::int64_t, 5> waveHeld{};
+    std::int64_t pastHeld = 0, outputHeld = 0;
     int widthPx = kTimelinePx;                          // the width it is drawn at
     int nowPx = 0;                                      // where now is, from the left
     std::array<base::WaveColumn, kTimelinePx> past{};   // the input's waveform on each pixel left of now
@@ -279,6 +285,7 @@ struct TimelineView
         bool beats = false;   // its beats come
         float phase = 0;      // now, in beats from its last downbeat
         std::int64_t bar = 0; // the bar now is in, as TimelineView::bar
+        float intoPx = 0;     // the same for its own beats
         bool master = false, input = false, playing = false, onAir = false;
         double tempo = 0;
         float beatScale = 1; // one of its beats, in the master's beats: its bars at its own tempo

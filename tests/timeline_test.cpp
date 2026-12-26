@@ -76,12 +76,25 @@ void scrollsWhole()
         in.decks[0].wave = &w;
         in.decks[0].rate = 1.017;
         in.decks[0].positionMs = 20000;
+        in.decks[0].playing = true;
         app::fillTimeline(before, in);
-        int moves = 0;
+        int moves = 0, heard = 0;
+        // Where the lines of beats 0 to 7 are, from now
+        const auto lines = [](const gui::home::TimelineView& t)
+        {
+            std::array<int, 8> x{};
+            const float perBeat = static_cast<float>(t.widthPx) / (t.backBeats + t.aheadBeats);
+            for (std::size_t i = 0; i < x.size(); ++i)
+                x[i] = static_cast<int>(std::floor(
+                    (static_cast<float>(i) - 4 * static_cast<float>(t.bar) - t.phase) * perBeat + t.intoPx + 0.02f));
+            return x;
+        };
         for (int turn = 0; turn < 60; ++turn)
         {
-            h.push(next());
-            in.decks[0].positionMs += 7.3;
+            in.nowMs += 7.3;
+            for (; heard * app::WaveHistory::kColumnMs < in.nowMs - 10000; ++heard)
+                h.push(next());
+            in.decks[0].positionMs += 7.3 * in.decks[0].rate;
             app::fillTimeline(v, in);
             const auto shifted = [&](const auto& was, const auto& is, int first, int last)
             {
@@ -95,10 +108,14 @@ void scrollsWhole()
                 }
                 return -1;
             };
-            // The newest pixel is still filling, and the one before it leans on it: they are left out
-            const int past = shifted(before.past, v.past, 0, v.nowPx - 2);
+            // The newest pixels are still filling, two columns of them up close: they are left out
+            const int past = shifted(before.past, v.past, 0, v.nowPx - 4);
             const int track = shifted(before.lanes[0].wave, v.lanes[0].wave, 0, v.widthPx);
             CHECK(past >= 0 && track >= 0);
+            // The bars' lines keep their distances, and step with the track
+            const auto was = lines(before), is = lines(v);
+            for (std::size_t i = 0; i < is.size(); ++i)
+                CHECK(was[i] - is[i] == track);
             moves += past + track;
             before = v;
         }

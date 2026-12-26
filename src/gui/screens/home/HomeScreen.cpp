@@ -505,17 +505,21 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y,
     dl.text(x, y, Align::Left, TextStyleId::Label, p.muted, text);
 }
 
-// The time axis across a box: now fixed at the share of the span behind it, the beats evenly spaced.
+// The time axis across a box: now fixed at the share of the span behind it, the beats evenly spaced. Now is `into` its
+// pixel, so a place keeps to whole pixels and steps to the next one when the waveforms do.
 struct Axis
 {
-    float nowX, perBeat;
-    float x(float beats) const { return nowX + beats * perBeat; }
+    float nowX, perBeat, into;
+    float at(float beats) const { return nowX + into + beats * perBeat; }
+    float x(float beats) const { return std::floor(at(beats) + kSettled); }
+    // Off the whole pixels, where many places are: those would flicker between two
+    static constexpr float kSettled = 0.02f;
 };
 
-Axis axisOf(const TimelineView& t, const RectF& r)
+Axis axisOf(const TimelineView& t, const RectF& r, float into)
 {
     const float span = t.backBeats + t.aheadBeats;
-    return {std::round(r.x + r.w * t.backBeats / span), r.w / span};
+    return {std::round(r.x + r.w * t.backBeats / span), r.w / span, into};
 }
 
 // The bars and beats of a deck whose bar is at `phase` now, as Deckbench draws a deck's strip: every other bar a
@@ -691,7 +695,7 @@ void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
 {
     const auto& p = ctx.palette;
     const auto& t = view.timeline;
-    const Axis a = axisOf(t, r);
+    const Axis a = axisOf(t, r, t.intoPx);
     // The input's lane at the top, a quarter of the height or more while SAMPLING, then the takes' rows: the same
     // bars and now
     constexpr float kGap = 6;
@@ -740,7 +744,7 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
     const auto& p = ctx.palette;
     const auto& t = view.timeline;
     const RectF r{kLanesBox.x, kLanesBox.y, kLanesBox.w, kLanesBox.h};
-    const Axis a = axisOf(t, r);
+    const Axis a = axisOf(t, r, t.intoPx);
     constexpr float kLabelH = 14;
     const int n = t.laneCount;
     if (n == 0)
@@ -757,7 +761,7 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         dl.fill(lane, p.unlit);
         const RectF body{lane.x, lane.y + kLabelH, lane.w, lane.h - kLabelH};
         if (l.beats)
-            beatGrid(dl, p, t, a, body, l.phase, l.bar, l.beatScale);
+            beatGrid(dl, p, t, axisOf(t, r, l.intoPx), body, l.phase, l.bar, l.beatScale);
         trackWave(dl, view, p, l, a, body, l.input ? WaveSide::Up : WaveSide::Both);
         if (l.input)
         {
@@ -811,7 +815,7 @@ void barStrip(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
 {
     const auto& p = ctx.palette;
     const auto& t = view.timeline;
-    const Axis a = axisOf(t, r);
+    const Axis a = axisOf(t, r, t.intoPx);
     dl.fill(r, p.unlit);
     if (t.beats)
         beatGrid(dl, p, t, a, r, t.phase, t.bar);

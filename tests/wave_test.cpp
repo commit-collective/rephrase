@@ -63,7 +63,7 @@ void bands()
     const auto low = columnOf(tone(50)), mid = columnOf(tone(800)), high = columnOf(tone(9000));
     CHECK(low.level >= 127 && low.level <= 128 && high.level >= 125 && high.level <= 128);
     CHECK(low.low > 2 * low.mid && low.low > 2 * low.high);
-    CHECK(mid.mid > 2 * mid.low && mid.mid > 2 * mid.high);
+    CHECK(mid.mid > 2 * mid.low && mid.mid > mid.high); // teal, as rekordbox's
     CHECK(high.high > 2 * high.low && high.high > 2 * high.mid);
 
     const auto a = gui::home::waveInk(low, kPlain), b = gui::home::waveInk(mid, kPlain),
@@ -71,6 +71,10 @@ void bands()
     CHECK(red(a) > green(a) && red(a) > blue(a));
     CHECK(green(b) > red(b) && green(b) > blue(b));
     CHECK(blue(c) > red(c) && blue(c) > green(c));
+    // As rekordbox's file has them: a kick is pure red, a hat sky blue, and a quiet column is no darker
+    CHECK((gui::home::waveInk({255, 255, 0, 0}, kPlain) & 0xFFFFFF) == 0xFF0000);
+    CHECK((gui::home::waveInk({255, 0, 182, 255}, kPlain) & 0xFFFFFF) == 0x00B6FF);
+    CHECK((gui::home::waveInk({100, 100, 0, 0}, kPlain) & 0xFFFFFF) == 0xFF0000);
     // No bands: the plain colour
     CHECK(gui::home::waveInk({200, 0, 0, 0}, kPlain) == kPlain);
 

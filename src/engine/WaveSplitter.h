@@ -29,12 +29,16 @@ public:
         raise(2, over(6, high_, over(7, high_, x)));
     }
     float peak() const noexcept { return peak_; }
-    // The column of what was added since the last one
+    // The column of what was added since the last one. Its parts are as strong as rekordbox makes them in its coloured
+    // waveforms: measured on tracks it analysed.
     base::WaveColumn take() noexcept
     {
         using C = base::WaveColumn;
-        const C c{C::scaled(peak_), C::scaled(bands_[0]), C::scaled(bands_[1] * kMidLift),
-                  C::scaled(bands_[2] * kHighLift)};
+        float low = bands_[0], mid = bands_[1] * kMidLift, high = bands_[2] * kHighLift;
+        const float most = std::max({low, mid, high}), share = most > 0 ? 1 / most : 0;
+        low *= share, mid *= share, high *= share;
+        const C c{C::scaled(peak_), C::scaled(peak_ * low), C::scaled(peak_ * (0.7f * mid + 0.1f * (high - low))),
+                  C::scaled(peak_ * std::min(high + 0.3f * mid - 0.1f * low, 1.0f))};
         peak_ = 0;
         bands_ = {};
         return c;
@@ -43,7 +47,7 @@ public:
 private:
     static constexpr double kLowHz = 200, kHighHz = 2500;
     // Music is quieter the higher it goes: lifted, a hat counts as much as a kick
-    static constexpr float kMidLift = 1.5f, kHighLift = 3.0f;
+    static constexpr float kMidLift = 1.2f, kHighLift = 2.0f;
 
     static float share(double hz, double rate) noexcept
     {

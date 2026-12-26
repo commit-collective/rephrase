@@ -19,26 +19,16 @@ enum class WaveStyle : std::uint8_t // in the order of the setting's choices
     ThreeBand, // each band in its own colour: the lows behind, the mids over them, the highs in front
 };
 
-// The column's colour on RGB (ARGB, opaque): red where the low part leads, green for the middle, blue for the high, and
-// toward white where they are as loud. `plain` when its bands are not known or silent.
+// The column's colour on RGB (ARGB, opaque), as rekordbox's: its low part is the red, the middle the green and the high
+// the blue. `plain` when its bands are not known or silent.
 inline std::uint32_t waveInk(const base::WaveColumn& c, std::uint32_t plain) noexcept
 {
-    static constexpr std::array<std::array<float, 3>, 3> kBands{{{255, 60, 40}, {60, 215, 70}, {70, 140, 255}}};
-    const std::array<std::uint8_t, 3> bands{c.low, c.mid, c.high};
-    const float most = static_cast<float>(*std::max_element(bands.begin(), bands.end()));
-    if (most <= 0)
+    if (std::max({c.low, c.mid, c.high}) == 0)
         return plain;
-    std::array<float, 3> rgb{};
-    for (std::size_t b = 0; b < 3; ++b)
-    {
-        const float share = static_cast<float>(bands[b]) / most; // squared: the band that leads shows more
-        for (std::size_t k = 0; k < 3; ++k)
-            rgb[k] += share * share * kBands[b][k];
-    }
-    const float down = 255.0f / std::max(*std::max_element(rgb.begin(), rgb.end()), 255.0f);
+    const std::uint32_t level = std::max<std::uint32_t>(c.level, 1);
     std::uint32_t ink = 0xFF;
-    for (const float k : rgb)
-        ink = ink << 8 | static_cast<std::uint32_t>(k * down);
+    for (const std::uint32_t band : {c.low, c.mid, c.high})
+        ink = ink << 8 | std::min(band * 255 / level, 255u);
     return ink;
 }
 

@@ -525,6 +525,30 @@ void varies()
     }
 }
 
+// A session loaded again gives its takes other ids: a pad varies the same way all the same, and two pads do not
+void variesAsItsPad()
+{
+    const auto first = [](int slot, std::uint32_t id)
+    {
+        Bench b;
+        b.runUntil(10000 + 5 * 22050 + 300);
+        engine::TakeBank::Restored r;
+        r.id = id;
+        r.buffer = b.take.data();
+        r.length = 16 * 22050;
+        r.cutBeats = 16;
+        r.cutFramesPerBeat = 22050;
+        r.controls.groove.varyBars = 8;
+        CHECK(b.bank.restore(slot, r));
+        const auto end = b.at + static_cast<std::uint64_t>(12 * 4 * Bench::kFpb);
+        while (b.bank.info(slot).groove == r.controls.groove && b.at < end)
+            b.period();
+        CHECK(b.bank.info(slot).groove.on());
+        return b.bank.info(slot).groove;
+    };
+    CHECK(first(0, 3) == first(0, 8) && first(0, 3) != first(1, 3));
+}
+
 // LENGTH at a quarter beat on a take at 120 under a master at 100: the short rounds are a quarter of the master's beat
 // each, not a rounded number of frames, so they stay on its bars too.
 void shortRoundsFollowTheTempo()
@@ -2252,6 +2276,7 @@ int main()
     slicesFollowTheTempo();
     groovesKeepTheBars();
     varies();
+    variesAsItsPad();
     shortRoundsFollowTheTempo();
     halfDouble();
     cancel();

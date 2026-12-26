@@ -255,7 +255,7 @@ inline Groove varied(Groove g, std::uint32_t roll, int picks = kGroovePicks) noe
 }
 
 // What VARY makes of a take's groove over the bars: the groove itself, a gentle variation, itself again, another one.
-// Counted from its launch or from the last change of the groove. `seed` is the take's own, so two takes differ.
+// Counted from its launch or from the last change of the groove. `seed` is the pad's own, so two takes differ.
 class GrooveTurns
 {
 public:

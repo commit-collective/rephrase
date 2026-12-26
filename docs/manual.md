@@ -421,6 +421,7 @@ two gentler pads of each row. If you already have variations on, it changes one 
 
 - On the page, the pad you set stays white. The one VARY plays lights in full in its row's colour, and the waveform
   shows it.
+- Each pad has its own order of variations, the same one each time it starts.
 - Launch the take, or change its variation, DISTURB or VARY, and the count starts again from your own version.
 - NUDGE − undoes what you changed, not what VARY played.
 - Sessions and snapshots keep VARY with the take. A snapshot stores the variation you hear on MAIN as the take's own, so

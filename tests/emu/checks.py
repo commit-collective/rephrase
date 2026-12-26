@@ -1200,7 +1200,7 @@ def check_vary(r, c):
     """VARY at 8 bars moves a plain take to a variation and back by itself, on the beat both times. The snapshot stored
     before blinks while the variation plays. One stored over it then keeps the variation."""
     p, s = Panel(r), r.session
-    log, _ = take_on_main(r, c)
+    log, _ = take_on_main(r, c, 1)  # pad 1 starts with offbeats swapped, which clicks do not show
     p.press(HOT_SLICE)
     s.pump(0.3)
     s.send("enc %d 1" % KNOB_VARY)  # OFF to 16

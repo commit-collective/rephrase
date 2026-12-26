@@ -420,7 +420,8 @@ private:
     double targetRate(const Take& t) const noexcept;
     // Its clock to the period at `base`, its rate eased toward the master's: the frames it moves a frame in it
     double stepClock(Take& t, std::int64_t base, int frames) const noexcept;
-    static void followVary(Take& t, int frames) noexcept; // VARY's turn, when a bar starts in the period or just after
+    static void followVary(Take& t, int slot,
+                           int frames) noexcept; // VARY's turn, when a bar starts in the period or just after
     // START, LENGTH, POSITION and WARP as they are now: a change starts a jump to them
     static void followControls(Take& t) noexcept;
     // What it reads, at its place and rate now, or as it was before a jump

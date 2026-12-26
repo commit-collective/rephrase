@@ -899,7 +899,7 @@ double TakeBank::stepClock(Take& t, std::int64_t base, int frames) const noexcep
     return t.rate + extra;
 }
 
-void TakeBank::followVary(Take& t, int frames) noexcept
+void TakeBank::followVary(Take& t, int slot, int frames) noexcept
 {
     if (t.framesPerBeat <= 0)
         return;
@@ -907,7 +907,7 @@ void TakeBank::followVary(Take& t, int frames) noexcept
     // ends as it began.
     const double ahead = (frames + 2 * kSliceFade) * t.rate;
     t.groove.follow(t.controls.groove, static_cast<std::int64_t>(std::floor((t.clock + ahead) / (4 * t.framesPerBeat))),
-                    t.id);
+                    static_cast<std::uint32_t>(slot)); // the pad and not the take's id, which a session does not keep
 }
 
 void TakeBank::followControls(Take& t) noexcept
@@ -972,7 +972,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
 {
     const auto base = static_cast<std::int64_t>(first) + settings_.roundTripFrames;
     double step = stepClock(t, base, frames);
-    followVary(t, frames);
+    followVary(t, slot, frames);
     followControls(t);
     // The bar a launch, a stop or a switch waits for, the slot's own take's: an old one fading out waits for none
     const bool mine = current(t, slot);

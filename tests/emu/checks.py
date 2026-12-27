@@ -37,7 +37,7 @@ NUDGE_DOWN, NUDGE_UP = (6, 2), (6, 1)
 SYNC, TEMPO_RESET = (6, 5), (6, 3)
 TEMPO_FADER_WORD, TEMPO_FADER_MIDDLE, TEMPO_FADER_END = 0x58, 512, 1023
 STEP1, SCENE, SLICE, HOT_SLICE, SCALE = (3, 0), (2, 6), (1, 6), (1, 5), (1, 7)
-STEM_PADS = (12, 8, 4, 0)  # on SCALE: DRUMS, BASS, VOCALS and OTHER of the take on pad 1
+STEM_TYPES = ((98, 153), (98, 228), (98, 304), (98, 379))  # on SCALE: DRUMS, BASS, VOCALS and OTHER
 FX_SELECT, FX_ON, FX_LEVEL_WORD = (5, 7), (6, 7), 0x5a  # FX_SELECT: the FX page
 PROJECT, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
@@ -146,6 +146,12 @@ class Panel:
         for down in 1, 0:
             self.s.send("touch %d %d %d" % ((down,) + at))
             self.s.pump(0.15)
+
+    def stem(self, kind, n):
+        """On SCALE: pad `n` with the stem type `kind` chosen, and the type let go after it."""
+        self.tap(STEM_TYPES[kind])
+        self.pad(n)
+        self.tap(STEM_TYPES[kind])
 
     def pad(self, n):
         self.s.pad(n)
@@ -1169,7 +1175,7 @@ def check_waves(r, c):
 
 
 def check_stems(r, c):
-    """SHIFT + a pad on SCALE has a computer split the take. Then a pad drops its stem from MAIN and brings it back,
+    """SHIFT + a pad on SCALE has a computer split the take. With a type chosen its pad drops that stem from MAIN and brings it back,
     and the rest stays on the beat."""
     with r.stems_service() as setting:
         r.sh_data("mkdir -p rephrase && printf '%s' > rephrase/rephrase.conf" % setting)
@@ -1180,7 +1186,7 @@ def check_stems(r, c):
         s.pump(0.3)
         s.shot(os.path.join(OUT, "stems_whole.png"))
         p.hold(SHIFT, True)
-        p.pad(STEM_PADS[0])
+        p.pad(0)
         p.hold(SHIFT, False)
         c.expect(log.wait("SPLIT take 1", 2, s.pump), "SHIFT + a pad does not split the take: %s" % log.recent())
         s.pump(1.0)
@@ -1199,17 +1205,17 @@ def check_stems(r, c):
         c.expect(heard("all_on") == take, "split, MAIN plays %s, not %s" % (c.measures["all_on"], take))
         off = []
         for stem in (0, 2):
-            p.pad(STEM_PADS[stem])
+            p.stem(stem, 0)
             off.append(take_beat(take, stem))
             want = [k for k in take if k not in off]
             what = "off_%d" % len(off)
             c.expect(heard(what) == want, "with stems off MAIN plays %s, not %s" % (c.measures[what], want))
         s.shot(os.path.join(OUT, "stems_off.png"))
         for stem in (0, 2):
-            p.pad(STEM_PADS[stem])
+            p.stem(stem, 0)
         c.expect(heard("back") == take, "all back on, MAIN plays %s, not %s" % (c.measures["back"], take))
-        p.pad(STEM_PADS[0])
-        p.pad(STEM_PADS[0] + 1)  # a column with no take
+        p.stem(0, 0)
+        p.stem(0, 1)  # a pad with no take
         p.press(SCALE)
         p.pad(0)
         s.pump(2.5)
@@ -1239,7 +1245,7 @@ def check_stems_ahead(r, c):
         p.press(SCALE)
         s.pump(0.3)
         p.hold(SHIFT, True)
-        p.pad(STEM_PADS[0])
+        p.pad(0)
         p.hold(SHIFT, False)
         c.expect(log.wait("SPLIT done", 15, s.pump), "the stems do not come: %s" % log.recent())
         asked("its stems", ["ahead", "kept"])
@@ -1268,8 +1274,8 @@ def check_stem_swap(r, c):
         launch(r, c, log, 0)
         p.press(SCALE)
         p.hold(SHIFT, True)
-        p.pad(STEM_PADS[0])
-        p.pad(STEM_PADS[0] + 1)
+        p.pad(0)
+        p.pad(1)
         p.hold(SHIFT, False)
         for _ in range(2):
             c.expect(log.wait("SPLIT done", 15, s.pump), "the stems do not come: %s" % log.recent())
@@ -1284,15 +1290,18 @@ def check_stem_swap(r, c):
             c.expect(sorted({k.left for k in found}) == want, "%s: MAIN plays %s, not %s" % (what, c.measures[what], want))
             c.expect(worst < BEAT_LIMIT, "%s: beats are off by %.1f ms" % (what, ms(worst)))
 
-        p.pad(STEM_PADS[0] + 1)
+        p.stem(0, 1)
         c.expect(log.wait("STEMS wait for the launch of take 2", 2, s.pump), "the stem launches nothing: %s" % log.recent())
         s.shot(os.path.join(OUT, "stem_swap_waiting.png"))
         s.pump(2.5)
         heard("drums", (0,))
-        p.pad(STEM_PADS[2] + 1)
+        p.stem(2, 1)
         s.pump(0.5)
         heard("drums_vocals", (0, 2))
         s.shot(os.path.join(OUT, "stem_swap.png"))
+        p.tap(STEM_TYPES[0])
+        s.shot(os.path.join(OUT, "stem_swap_drums.png"))
+        p.tap(STEM_TYPES[0])
         for what, key, swapped in (("undo_vocals", NUDGE_DOWN, (0,)), ("undo_launch", NUDGE_DOWN, ()),
                                    ("redo_launch", NUDGE_UP, (0,)), ("undo_again", NUDGE_DOWN, ())):
             p.press(key)
@@ -1301,9 +1310,9 @@ def check_stem_swap(r, c):
         # Two stems for the same beat are one step. The beat can fall between the presses: then once more
         for _ in range(3):
             waits = "STEMS wait for the launch of take 2"
-            p.pad(STEM_PADS[0] + 1)
+            p.stem(0, 1)
             c.expect(log.wait(waits, 2, s.pump), "the stem launches nothing: %s" % log.recent())
-            p.pad(STEM_PADS[2] + 1)
+            p.stem(2, 1)
             joined = log.wait(waits, 1, s.pump)
             s.pump(2.8)
             if joined:

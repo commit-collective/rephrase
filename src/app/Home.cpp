@@ -30,7 +30,7 @@ constexpr std::uint32_t kCue = 0x00C8E0;                  // the pads' cyan: in 
 constexpr std::uint32_t kOverviewFramesPerTurn = 1 << 15; // about 0.7 s of a take, a few ms on the unit
 constexpr double kMainFxRestMs = 2000;                    // MAIN's effects are kept once their knobs rest that long
 static_assert(gui::home::kGrooveRows == engine::kGrooveRows && gui::home::kGroovePicks == engine::kGroovePicks);
-static_assert(gui::home::kStemRows == engine::kStems);
+static_assert(gui::home::kStemTypes == engine::kStems);
 constexpr char kNoStemsComputer[] = "STEMS NEED A COMPUTER. SEE THE MANUAL";
 constexpr double kEditRestMs = 600; // a knob resting that long ends its turn: one step of the undo history
 
@@ -285,7 +285,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         else if (groovePage()) // selected only: nothing is launched, recorded or deleted
             view_.takes.selected = page_.slotOf(c.value);
         else if (stemsPage())
-            stemPad(c.value);
+            stemPad(page_.slotOf(c.value), nowMs);
         else if (loopPage())
             loopPress(loopBeatOf(c.value));
         else
@@ -429,10 +429,12 @@ void Home::setGroove(int slot, int what, const engine::Groove& g)
     setControls(slot, k);
 }
 
-int Home::stemSlot(int column) const noexcept
+// The type the page's pads switch. The one chosen, pressed again, is let go.
+void Home::pickStemType(int type)
 {
-    using gui::home::kStemColumns;
-    return std::max(view_.takes.selected, 0) / kStemColumns * kStemColumns + column;
+    view_.stemType = view_.stemType == type ? -1 : type;
+    APP_LOG_INFO("stems", "TYPE %s",
+                 view_.stemType < 0 ? "none" : gui::home::kStemLook[static_cast<std::size_t>(type)].name);
 }
 
 bool Home::splitting(AudioPool::Handle asset) const noexcept
@@ -440,21 +442,29 @@ bool Home::splitting(AudioPool::Handle asset) const noexcept
     return std::find(splits_.begin(), splits_.end(), asset) != splits_.end();
 }
 
-void Home::stemPad(int pad)
+// With no type chosen a pad does what it does on the other pages, but SHIFT splits its take
+void Home::stemPad(int slot, double nowMs)
 {
-    using State = gui::home::StemColumn::State;
-    const int column = pad % gui::home::kStemColumns, stem = gui::home::stemRow(pad), slot = stemSlot(column);
-    const State state = view_.stems[static_cast<std::size_t>(column)].state;
-    if (state != State::NoTake)
-        view_.takes.selected = slot; // its row stays the one shown
-    if (state == State::Split)
-        swapStem(slot, static_cast<engine::Stem>(stem), shift_);
-    else if (shift_)
+    if (slot < 0)
+        return;
+    const bool picked = view_.stemType >= 0;
+    if (! picked && ! shift_)
+    {
+        pad(slot, nowMs);
+        return;
+    }
+    const auto i = static_cast<std::size_t>(slot);
+    const auto state = view_.stems[i].state;
+    if (state == gui::home::TakeStems::State::NoTake)
+        return;
+    view_.takes.selected = slot;
+    if (! picked || state != gui::home::TakeStems::State::Split)
         splitTake(slot);
-    else if (state == State::Whole)
-        notify("SHIFT + PAD SPLITS THIS TAKE");
-    else if (state == State::Queued || state == State::Splitting)
-        notify("WAIT, THE TAKE IS BEING SPLIT");
+    else
+        swapStem(slot, static_cast<engine::Stem>(view_.stemType),
+                 ! shift_                  ? StemPress::Swap
+                 : snap_.takes[i].inPhones ? StemPress::Quiet
+                                           : StemPress::Add);
 }
 
 StemPads Home::stemPads() const noexcept
@@ -479,7 +489,7 @@ StemPads Home::stemPads() const noexcept
 
 // At once when no take has to come to MAIN for it. Otherwise the take launches on the launch quantize and the others
 // drop the stem on the same beat, and what is pressed until then joins them.
-void Home::swapStem(int slot, engine::Stem stem, bool alone)
+void Home::swapStem(int slot, engine::Stem stem, StemPress how)
 {
     const bool waits = switching();
     if (waits && switchFor_ != SwitchFor::Stems)
@@ -487,7 +497,7 @@ void Home::swapStem(int slot, engine::Stem stem, bool alone)
         notify(switchText());
         return;
     }
-    const StemPads was = stemPads(), to = pressStem(was, slot, stem, alone);
+    const StemPads was = stemPads(), to = pressStem(was, slot, stem, how);
     std::uint32_t which = was.main ^ to.main;
     for (std::size_t i = 0; i < to.on.size(); ++i)
         if (to.on[i] != was.on[i])
@@ -534,7 +544,7 @@ void Home::swapStem(int slot, engine::Stem stem, bool alone)
         APP_LOG_INFO("stems", "STEMS wait for the launch of take %d", slot + 1);
     }
     const bool on = (to.on[static_cast<std::size_t>(slot)] & engine::stemBit(stem)) != 0;
-    if (const std::uint32_t whole = to.main & ~to.split; on && ! alone && whole != 0)
+    if (const std::uint32_t whole = to.main & ~to.split; on && how == StemPress::Swap && whole != 0)
         notify("TAKE " + std::to_string(std::countr_zero(whole) + 1) + " IS NOT SPLIT, IT PLAYS WHOLE");
 }
 
@@ -663,16 +673,17 @@ void Home::readSplits()
 void Home::fillStems()
 {
     if (! stemsPage())
+    {
+        view_.stemType = -1; // the page opens on what every take plays
         return;
-    using State = gui::home::StemColumn::State;
+    }
+    using State = gui::home::TakeStems::State;
     const auto now = splits_.empty() ? StemSplitter::Progress{} : splitter_->progress();
     const StemPads pads = stemPads();
-    for (int column = 0; column < gui::home::kStemColumns; ++column)
+    for (std::size_t i = 0; i < view_.stems.size(); ++i)
     {
-        auto& v = view_.stems[static_cast<std::size_t>(column)];
+        auto& v = view_.stems[i];
         v = {};
-        v.slot = stemSlot(column);
-        const auto i = static_cast<std::size_t>(v.slot);
         if (view_.takes.cells[i].state != gui::home::TakeCell::State::Playing)
             continue;
         const auto asset = padAudio_[i].asset;
@@ -1597,14 +1608,22 @@ void Home::touch(int x, int y)
         groovePad(cell, lastFrameMs_); // a tap: only the panel's pads hold a fill
         groovePadUp(cell, lastFrameMs_);
     }
-    else if (const int part = stemsPage() ? gui::home::stemPadAt(x, y) : -1; part >= 0)
-        stemPad(part);
+    else if (const int type = stemsPage() ? gui::home::stemTypeAt(x, y) : -1; type >= 0)
+        pickStemType(type);
+    else if (const int slot = stemsPage() ? page_.slotOf(gui::home::stemPadAt(x, y)) : -1; slot >= 0)
+    {
+        if (view_.stemType >= 0 || shift_)
+            stemPad(slot, lastFrameMs_);
+        else
+            view_.takes.selected = slot; // selected only, as on the other pages
+    }
     else if (loopPage() && view_.loop.on && gui::home::kLoopExitBox.holds(x, y))
         exitLoop();
     else if (const int loop = loopPage() ? gui::home::loopPadAt(x, y) : -1; loop >= 0)
         loopPress(loop);
-    else if (const int pad = takePage() ? gui::home::miniPadAt(x, y)
-                                        : gui::home::takeAt(layout, view_.timeline, view_.sampling, x, y);
+    else if (const int pad = stemsPage()  ? -1
+                             : takePage() ? gui::home::miniPadAt(x, y)
+                                          : gui::home::takeAt(layout, view_.timeline, view_.sampling, x, y);
              page_.slotOf(pad) >= 0)
         view_.takes.selected = page_.slotOf(pad); // selected only: nothing is cued or switched
     else if (const int deck = gui::home::deckAt(layout, view_.timeline, x, y); deck != 0)
@@ -1710,16 +1729,18 @@ void Home::readTakes(double nowMs)
                      : groovePage() ? gui::home::TakePage::Groove
                      : slicePages() ? gui::home::TakePage::Slice
                                     : gui::home::TakePage::None;
-    t.hint =
-        gate_.on()       ? "PADS WAIT \xC2\xB7 STRIP HOLD: THE DROP"
-        : phonesPage()   ? "PHONES \xC2\xB7 PAD: IN OR OUT"
-        : groovePage()   ? (shift_ ? "REGROOVE \xC2\xB7 PAD SELECTS A TAKE" : "REGROOVE \xC2\xB7 HOLD A PAD: A FILL")
-        : stemsPage()    ? (shift_ ? "STEMS \xC2\xB7 SPLIT, OR THIS TAKE ONLY" : "STEMS \xC2\xB7 PAD: ITS STEM ON MAIN")
-        : loopPage()     ? (loopNow().on() ? "LOOP \xC2\xB7 SHIFT + MODE: EXIT" : "LOOP \xC2\xB7 PADS: MAIN'S 16 BEATS")
-        : slicePages()   ? "SLICE \xC2\xB7 THE LAST PAD PRESSED"
-        : fxPage()       ? "FX \xC2\xB7 THE LAST PAD PRESSED"
-        : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
-                         : "PAD STARTS OR STOPS ON THE BAR";
+    t.hint = gate_.on()     ? "PADS WAIT \xC2\xB7 STRIP HOLD: THE DROP"
+             : phonesPage() ? "PHONES \xC2\xB7 PAD: IN OR OUT"
+             : groovePage() ? (shift_ ? "REGROOVE \xC2\xB7 PAD SELECTS A TAKE" : "REGROOVE \xC2\xB7 HOLD A PAD: A FILL")
+             : stemsPage()  ? (view_.stemType < 0 ? "CHOOSE A STEM \xC2\xB7 SHIFT + PAD SPLITS A TAKE"
+                               : shift_           ? "THE PAD'S TAKE JOINS THE OTHERS"
+                                                  : "PAD: WHO PLAYS IT \xC2\xB7 SHIFT: SEVERAL")
+             : loopPage()
+                 ? (loopNow().on() ? "LOOP \xC2\xB7 SHIFT + MODE: EXIT" : "LOOP \xC2\xB7 PADS: MAIN'S 16 BEATS")
+             : slicePages()   ? "SLICE \xC2\xB7 THE LAST PAD PRESSED"
+             : fxPage()       ? "FX \xC2\xB7 THE LAST PAD PRESSED"
+             : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
+                              : "PAD STARTS OR STOPS ON THE BAR";
     t.focus = -1;
     t.deckTempo = static_cast<float>(view_.link.tempo);
     // From MAIN, its own loop comes before the deck's, as in the engine
@@ -2722,19 +2743,22 @@ void Home::lamps(surface::LampFrame& f) const
                                         gui::home::kGrooveLamp[static_cast<std::size_t>(pick - 1)]};
             continue;
         }
-        if (stemsPage())
+        if (const int stemSlot = stemsPage() && view_.stemType >= 0 ? page_.slotOf(pad) : -1; stemSlot >= 0)
         {
-            using State = gui::home::StemColumn::State;
-            const auto& column = view_.stems[static_cast<std::size_t>(pad % gui::home::kStemColumns)];
-            const auto row = static_cast<std::size_t>(gui::home::stemRow(pad));
-            const auto rgb = gui::home::kStemLook[row].rgb;
+            using State = gui::home::TakeStems::State;
+            const auto& take = view_.stems[static_cast<std::size_t>(stemSlot)];
+            const auto type = static_cast<std::size_t>(view_.stemType);
+            const auto rgb = gui::home::kStemLook[type].rgb;
             auto& lamp = f[hal::pad(pad + 1)];
-            if (column.state == State::Split && column.on[row] && column.main)
-                lamp = {column.waiting ? M::BlinkFast : M::On, rgb};
-            else if (column.state == State::Split)
-                lamp = {M::Level, rgb, 0, column.on[row] ? gui::home::kStemReadyLamp : gui::home::kStemOffLamp};
-            else if (column.state != State::NoTake)
-                lamp = {column.state == State::Whole ? M::Dim : M::BlinkSlow, lc::white};
+            if (take.state == State::Split && take.on[type] && take.main)
+                lamp = {take.waiting ? M::BlinkFast : M::On, rgb};
+            else if (take.state == State::Split)
+                lamp = {M::Level, rgb, 0,
+                        take.on[type] && view_.takes.cells[static_cast<std::size_t>(stemSlot)].inPhones
+                            ? gui::home::kStemCueLamp
+                            : gui::home::kStemOffLamp};
+            else if (take.state != State::NoTake)
+                lamp = {take.state == State::Whole ? M::Dim : M::BlinkSlow, lc::white};
             continue;
         }
         if (loopPage())

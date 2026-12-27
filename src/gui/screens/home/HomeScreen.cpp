@@ -6,6 +6,7 @@
 #include "gui/screens/home/GrooveView.h"
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/LoopView.h"
+#include "gui/screens/home/PadDraw.h"
 #include "gui/screens/home/SliceViewer.h"
 #include "gui/screens/home/StemsView.h"
 #include "gui/screens/home/TakeShares.h"
@@ -48,11 +49,6 @@ constexpr float kSideW = kMeterW / 2;
 constexpr float kContentLeft = kLanesBox.x, kContentRight = 528;
 constexpr float kBelowTiles = kTilesTop + kTilesHeight + 6; // the first free line under the deck tiles
 constexpr float kLanesTop = 60;                             // B has no tiles
-
-std::uint32_t withAlpha(std::uint32_t c, float a)
-{
-    return ::gui::theme::withOpacity(c, a);
-}
 
 // The takes: the pads as they lie, pad 1 at the bottom left.
 
@@ -123,13 +119,6 @@ void meters(DrawList& dl, const HomeView& view, const tk::Palette& p)
 }
 
 // A tile's frame. The input deck is framed in red, as REC.
-// An outline drawn wholly inside `r`: a stroke grows out by half its width, so it goes in by as much
-void insideStroke(DrawList& dl, const RectF& r, std::uint32_t argb, float width)
-{
-    const float side = width * 0.5f;
-    dl.stroke({r.x + side, r.y + side, r.w - width, r.h - width}, argb, width);
-}
-
 void tileFrame(DrawList& dl, const tk::Palette& p, float x, bool input)
 {
     const RectF r{x, kTileTop, kTileW, kTileH};
@@ -325,53 +314,6 @@ void takeLine(DrawList& dl, const TakesView& t, const tk::Palette& p)
         std::snprintf(text, sizeof text, "%d \xC2\xB7 REC %.1f / %d", t.focus + 1,
                       static_cast<double>(c.progress * static_cast<float>(c.beats)), c.beats);
     dl.text(kRight, kCaptionY, Align::Right, TextStyleId::Caption, p.text, text);
-}
-
-// The look of a pad (PadLook): its fill, its frame and the colour of what is written on it. A flash shows the look it
-// goes to, then the one it leaves.
-struct PadColours
-{
-    std::uint32_t fill = 0, frame = 0, text = 0;
-    float frameWidth = 1;
-};
-PadColours padColours(PadLook look, const UiContext& ctx, float fillAlpha)
-{
-    const auto& p = ctx.palette;
-    const bool fast = ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs);
-    const bool slow = ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkSlowMs);
-    const auto hair = static_cast<float>(tk::borderHairline), focus = static_cast<float>(tk::borderFocus);
-    const PadColours stopped{p.surface, p.muted, p.muted, hair},
-        playing{withAlpha(p.on, fillAlpha), p.on, p.text, focus};
-    switch (look)
-    {
-    case PadLook::Empty:
-        return {0, p.line, p.muted, hair};
-    case PadLook::Armed:
-        return {0, slow ? p.danger : p.line, p.danger, focus};
-    case PadLook::Recording:
-        return {withAlpha(p.danger, fillAlpha), p.danger, p.text, focus};
-    case PadLook::Stopped:
-        return stopped;
-    case PadLook::Starting:
-        return fast ? playing : stopped;
-    case PadLook::Playing:
-        return playing;
-    case PadLook::Stopping:
-        return fast ? stopped : playing;
-    case PadLook::Stacked:
-        return slow ? playing : stopped;
-    }
-    return stopped;
-}
-
-// In the headphones: a corner of the PHONES colour
-void phonesMark(DrawList& dl, const TakeCell& c, const RectF& r, float size, const tk::Palette& p)
-{
-    const RectF at{r.x + r.w - size, r.y, size, size};
-    if (c.state == TakeCell::State::Playing && c.inPhones)
-        dl.fill(at, p.cue);
-    else if (c.state == TakeCell::State::Playing && c.cueWait) // hollow until its bar
-        dl.stroke(at, p.cue, 2);
 }
 
 // A pad's progress, inside the selection frame so that the frame never covers it.
@@ -827,37 +769,6 @@ void barStrip(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
     playhead(dl, a.nowX, r.y, r.y + r.h, p.text);
 }
 
-// A take's name: large when asked and it fits, else smaller, then cut with an ellipsis. On the selected pad a
-// name still too long scrolls instead, a letter at a time, with a pause at each end.
-void padName(DrawList& dl, const UiContext& ctx, const std::string& name, float x, float y, float width, bool scroll,
-             std::uint32_t colour, bool large)
-{
-    if (width <= 0 || name.empty())
-        return;
-    if (large && ctx.measure(TextStyleId::Heading, name) <= width)
-    {
-        dl.text(x, y, Align::Left, TextStyleId::Heading, colour, name);
-        return;
-    }
-    constexpr TextStyleId kSmall = TextStyleId::BodyStrong;
-    if (! scroll || ctx.measure(kSmall, name) <= width)
-    {
-        dl.text(x, y, Align::Left, kSmall, colour, fittedName(ctx.measure, kSmall, name, width));
-        return;
-    }
-    std::vector<std::size_t> starts; // where each code point starts
-    for (std::size_t i = 0; i < name.size(); ++i)
-        if ((static_cast<unsigned char>(name[i]) & 0xC0) != 0x80)
-            starts.push_back(i);
-    std::size_t last = 0; // the first start whose rest fits
-    while (last + 1 < starts.size() && ctx.measure(kSmall, name.substr(starts[last])) > width)
-        ++last;
-    constexpr double kHoldMs = 1500, kStepMs = 180;
-    const double t = std::fmod(std::max(ctx.nowMs, 0.0), 2 * kHoldMs + static_cast<double>(last) * kStepMs);
-    const auto k = static_cast<std::size_t>(std::clamp((t - kHoldMs) / kStepMs, 0.0, static_cast<double>(last)));
-    dl.text(x, y, Align::Left, kSmall, colour, fitted(ctx.measure, kSmall, name.substr(starts[k]), width, ""));
-}
-
 // C: the pads as they lie, big. Each has its number and its length in the top corners, where they never move, and
 // what it waits for between them. Its name runs across the pad over the centre line, half its waveform under it. Green
 // on MAIN, red while it records, with a white strip at the bottom for how far it recorded or how far it is through its
@@ -1171,8 +1082,6 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
             sliceViewer(dl, view, ctx, {kSliceBox.x, kSliceBox.y, kSliceBox.w, kSliceBox.h});
             grooveStrip(dl, view, ctx);
         }
-        else if (view.takePage == TakePage::Stems)
-            stemGrid(dl, view, ctx);
         else if (view.takePage == TakePage::Loop)
             loopPage(dl, view, ctx);
         else
@@ -1198,6 +1107,11 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         decks(dl, view, ctx);
         titleRow(dl, view, ctx, kBelowTiles + 5);
         meters(dl, view, p);
+        if (view.takePage == TakePage::Stems)
+        {
+            stemPage(dl, view, ctx);
+            break;
+        }
         barStrip(dl, view, ctx, {kBarStripBox.x, kBarStripBox.y, kBarStripBox.w, kBarStripBox.h});
         bigPads(dl, view, ctx, {kBigPadsBox.x, kBigPadsBox.y, kBigPadsBox.w, kBigPadsBox.h});
         break;

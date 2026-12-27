@@ -357,17 +357,17 @@ private:
     engine::LoopSpec loopNow() const noexcept; // as the last press leaves it
     bool mainHeard() const noexcept;
     void fillLoop();
-    void stemPad(int pad);    // on SCALE: a stem of a take on or off, with SHIFT the take is split
-    void splitTake(int slot); // into its stems, by the computer of the settings
+    void stemPad(int slot, double nowMs);               // on SCALE: with a type chosen, that stem of the take on or off
+    void splitTake(int slot);                           // into its stems, by the computer of the settings
     void splitAhead(int slot, AudioPool::Handle asset); // a new take, to the computer before its stems are asked for
     StemSplitter::Job splitJob(int slot, AudioPool::Handle asset);
     void readSplits(); // what the computer sent back
     void readAhead(const StemSplitter::Result& r);
     void fillStems();
-    int stemSlot(int column) const noexcept; // the take of a column of SCALE's
+    void pickStemType(int type);
     bool splitting(AudioPool::Handle asset) const noexcept;
-    StemPads stemPads() const noexcept;                     // as they will be once what waits is through
-    void swapStem(int slot, engine::Stem stem, bool alone); // a pad of a split take (app/StemSwap.h)
+    StemPads stemPads() const noexcept;                        // as they will be once what waits is through
+    void swapStem(int slot, engine::Stem stem, StemPress how); // a pad of a split take (app/StemSwap.h)
     bool record(int slot, bool retro);
     void turn(int knob, int steps);
     void sendSettings();
@@ -384,7 +384,7 @@ private:
     bool fxPage() const noexcept { return over_ == PageKind::Fx; }
     bool stemsPage() const noexcept { return over_ == PageKind::Stems; } // SCALE
     bool loopPage() const noexcept { return over_ == PageKind::Loop; }   // MODE
-    // A page over layout A, with the selected take's knobs
+    // A page in the layout's place, with the selected take's knobs
     bool takePage() const noexcept { return slicePages() || fxPage() || stemsPage() || loopPage(); }
     bool beginEdit(int slot, int what); // a playing take's knob moves: false when it cannot
     void editFx(int knob, ParamEdit::Kind kind, int value, bool fine); // the FX page's knobs

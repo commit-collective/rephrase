@@ -13,9 +13,12 @@ Waveforms show what is in the sound, in the colours you know from the players, a
 - In sampling mode PHONES has the input alone. The cued takes come back when you leave it.
 - Pressing an open page's own key shows the view again. BACK goes to the page before.
 - DUCKER is all the way down on the beat, and its ATTACK starts at 1 ms.
+- On the stem page the pads are the 16 takes. Choose a stem on the screen first, where each row of pads was a stem.
 
 ### Stems
 
+- The stem page shows all 16 takes with their names and the stems each one plays.
+- Choose DRUMS, BASS, VOCALS or OTHER on the screen and the 16 pads pick which take plays it. SHIFT adds more takes.
 - STEMS AHEAD in the settings sends each new take to the stems computer by itself. It starts at OFF.
 - The stems stay on the computer until you ask for them with SHIFT + a pad on the stem page.
 - The computer frees the stems of takes that are gone. This needs the version of djs1000-stems that splits ahead.

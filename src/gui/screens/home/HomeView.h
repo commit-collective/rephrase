@@ -454,9 +454,9 @@ struct GrooveView
     }
 };
 
-// The stems of the takes on the selected take's row of pads, for SCALE
-inline constexpr int kStemRows = 4, kStemColumns = 4; // the rows as the engine has the stems, asserted by the app
-struct StemColumn
+// The stems of a take, for SCALE
+inline constexpr int kStemTypes = 4; // in the engine's order, asserted by the app
+struct TakeStems
 {
     enum class State : std::uint8_t
     {
@@ -466,10 +466,9 @@ struct StemColumn
         Splitting,
         Split,
     };
-    int slot = -1;
     State state = State::NoTake;
     int percent = -1; // of the split, -1 when not known
-    std::array<bool, kStemRows> on{};
+    std::array<bool, kStemTypes> on{};
     bool main = false;    // on MAIN, or on its way there
     bool waiting = false; // its launch or its stop waits for the launch quantize
 };
@@ -535,7 +534,8 @@ struct HomeView
     WaveStyle waveStyle = WaveStyle::Rgb; // every waveform's
     std::array<base::WaveColumn, kSliceWave> sliceWave{};
     GrooveView groove;
-    std::array<StemColumn, kStemColumns> stems{};
+    std::array<TakeStems, 16> stems{}; // for the stem page, a take each
+    int stemType = -1;                 // the type its pads switch, -1 for none
     LoopView loop;
     std::string_view name, version;
     LinkView link;
@@ -557,9 +557,12 @@ struct HomeView
     std::string status; // the renderer: "DJS-1000 · GLES2"
     std::string note;   // a message for the DJ, shown beside the title until replaced
 };
-// The layout the screen is laid out as: the SLICE page is A with the slices in the timeline's place
+// The layout the screen is laid out as: a take's page is A with the page in the timeline's place, and the stem page,
+// which has all the takes, is C
 inline Layout shownLayout(const HomeView& view) noexcept
 {
-    return view.takePage != TakePage::None ? Layout::Timeline : view.layout;
+    return view.takePage == TakePage::None    ? view.layout
+           : view.takePage == TakePage::Stems ? Layout::Pads
+                                              : Layout::Timeline;
 }
 } // namespace gui::home

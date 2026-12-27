@@ -453,16 +453,27 @@ Split takes play without it.
 
 ### The stem page
 
-Press **SCALE** to open the page. Each column is a take and each row a stem, on the pads as on the screen. The columns
-are the row of four pads that holds the selected take, for example pads 5 to 8. To see another row, tap a take in the
-small pads at the right. SCALE or BACK closes the page.
+Press **SCALE** to open the page, and SCALE or BACK to close it. It shows the 16 takes as they lie on the pads. Under
+each name, a split take has a chip for every stem, filled in the stem's colour while the take plays it: orange for DRUMS,
+red for BASS, green for VOCALS and blue for OTHER.
 
-- **SHIFT + a pad** splits the take of its column. The take keeps playing, and the top of its column shows how far the
-  split is. You can ask for several takes. They are split one after the other.
-- **A pad** of a split take brings its stem to MAIN, or drops it. A stem you hear on MAIN is brightly lit in its row's
-  colour. It is dimmer when its take isn't on MAIN, and dimmest when it is off.
-- The pads of a take that isn't split are dim white, and blink while it is being split.
-- You can also tap the stems on the screen.
+With no stem chosen, the pads start and stop their takes as on the other pages. A tap on the screen only selects a take.
+
+- **SHIFT + a pad** splits its take. The take keeps playing, and its pad on the screen shows how far the split is. You
+  can ask for several takes. They are split one after the other.
+- **Tap a stem** at the left of the screen to choose it. The 16 pads then stand for that stem alone. Tap it again to
+  let it go, or tap another one.
+
+With a stem chosen:
+
+- **A pad** has its take play the stem on MAIN, and the take that played it drops it. Press the pad again to drop the
+  stem.
+- **SHIFT + a pad** adds the take to the ones that play the stem.
+- A pad is bright in the stem's colour when you hear that stem from it on MAIN, dimmer when you hear it in PHONES only,
+  and dimmest otherwise.
+- A pad whose take isn't split is dim white. Press it to split the take. It blinks until the stems are there.
+
+You can also tap the pads on the screen.
 
 ### Split takes ahead of time
 
@@ -485,11 +496,11 @@ them.
 - **From a take that isn't on MAIN**, the pad launches the take with that stem alone. It starts on the LAUNCH QUANTIZE,
   and the other take drops its stem on the same beat. The pad blinks until then. Other stems you press meanwhile join
   it, and pressing the pad again calls the launch off. The stem the other take gave up stays off.
-- **SHIFT + a pad** of a split take changes that take only. Use it to play the same stem from two takes, or to choose
-  the stems of a take in PHONES before it goes to MAIN.
+- **With SHIFT**, the other takes keep the stem, so two takes can play the same one. A take that is in PHONES and not on
+  MAIN stays there, so you can choose its stems before it goes to MAIN.
 
-A take on MAIN that isn't split can't drop a stem, so it plays on whole. A message tells you which one. The swap reaches
-takes on other rows of pads too. Launching a take from the normal page doesn't take stems from the others.
+A take on MAIN that isn't split can't drop a stem, so it plays on whole. A message tells you which one. Launching
+a whole take doesn't take stems from the others.
 
 NUDGE − undoes a swap, with everything that came in on the same beat. If the swap launched a take, NUDGE − also takes it
 off MAIN, on the LAUNCH QUANTIZE. You can't launch a take from this page while another one records. STOP calls off the

@@ -25,9 +25,7 @@ std::string lengthName(int units)
 }
 std::string beatName(int start) // counted from 1
 {
-    char text[16];
-    std::snprintf(text, sizeof text, "%g", 1.0 + start / static_cast<double>(engine::kLoopUnitsPerBeat));
-    return text;
+    return std::to_string(1 + start / engine::kLoopUnitsPerBeat);
 }
 static_assert(gui::home::kLoopCells == engine::kLoopRoundBeats);
 } // namespace
@@ -97,7 +95,7 @@ void Home::toggleLoop()
 }
 
 // The LOOP page's knobs. LENGTH with no loop is what SHIFT + MODE loops
-void Home::editLoop(int knob, ParamEdit::Kind kind, int value, bool fine)
+void Home::editLoop(int knob, ParamEdit::Kind kind, int value)
 {
     const auto now = loopNow();
     const bool step = kind == ParamEdit::Kind::Step;
@@ -106,12 +104,10 @@ void Home::editLoop(int knob, ParamEdit::Kind kind, int value, bool fine)
         to = loopLonger(to, value);
     else if (knob == kLoopLengthKnob)
         to = {engine::kLoopBarUnits, std::min(to.start, engine::kLoopRoundUnits - engine::kLoopBarUnits)};
-    else if (knob != kLoopMoveKnob || ! now.on())
+    else if (knob == kLoopMoveKnob && now.on() && step)
+        to = loopMoved(to, value);
+    else
         return;
-    else if (step)
-        to = loopMoved(to, value, fine);
-    else // back on its beat
-        to.start -= to.start % engine::kLoopUnitsPerBeat;
     if (! now.on())
         loopLength_ = to.length;
     else if (to != now)

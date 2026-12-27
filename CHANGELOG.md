@@ -16,7 +16,7 @@ Keep four times as many snapshots, and copy a take to build on it.
 ### Loop
 
 - Press MODE to see MAIN's waveform over 16 beats, a pad each from the top left. Tap a pad for IN and one for OUT to loop between them.
-- Tap another pad to move the nearest end, or turn LENGTH and MOVE, down to 1/8 beat.
+- Tap another pad to move the nearest end, turn LENGTH, down to 1/8 beat, or MOVE, a beat a click.
 - Tap EXIT LOOP to let go, or use SHIFT + MODE, which turns the loop on and off from any page.
 - With INPUT on MAIN and LENGTH on LOOP, a recording takes the length and the start of MAIN's loop.
 

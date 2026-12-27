@@ -52,11 +52,12 @@ inline engine::LoopSpec loopLonger(engine::LoopSpec s, int clicks) noexcept
     return s;
 }
 
-// By a beat a click, or its own length when that is shorter. `fine`: an eighth of a beat
-inline engine::LoopSpec loopMoved(engine::LoopSpec s, int clicks, bool fine) noexcept
+// By a beat a click, whole inside the round
+inline engine::LoopSpec loopMoved(engine::LoopSpec s, int clicks) noexcept
 {
-    const int step = fine ? 1 : std::min(s.length, engine::kLoopUnitsPerBeat);
-    s.start = std::clamp(s.start + clicks * step, 0, engine::kLoopRoundUnits - s.length);
+    constexpr int beat = engine::kLoopUnitsPerBeat;
+    const int last = (engine::kLoopRoundUnits - s.length) / beat;
+    s.start = std::clamp(s.start / beat + clicks, 0, last) * beat;
     return s;
 }
 

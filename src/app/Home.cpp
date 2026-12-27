@@ -851,7 +851,7 @@ void Home::turn(int knob, int steps)
     if (fxPage())
         return editFx(knob, ParamEdit::Kind::Step, steps, shift_);
     if (loopPage())
-        return editLoop(knob, ParamEdit::Kind::Step, steps, shift_);
+        return editLoop(knob, ParamEdit::Kind::Step, steps);
     const ParamId id = knobParam(knobs(), knob);
     if (id == ParamId::None)
         return;
@@ -1557,7 +1557,7 @@ void Home::resetKnob(int knob)
     if (fxPage())
         return editFx(knob, ParamEdit::Kind::Reset, 0, false);
     if (loopPage())
-        return editLoop(knob, ParamEdit::Kind::Reset, 0, false);
+        return editLoop(knob, ParamEdit::Kind::Reset, 0);
     const ParamId id = knobParam(knobs(), knob);
     if (id != ParamId::None)
         edit({id, knobTarget(), ParamEdit::Kind::Reset, 0, false});

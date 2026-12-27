@@ -109,7 +109,8 @@ void test_edits()
     r.beats(3);
     for (long k = 0; k < 3; ++k)
         r.same((19 + k) * kBeat + kBeat + 500, (4 + (20 + k - 4) % 3) * kBeat + 500);
-    r.looper.set({8, 128}); // no loop there can be
+    r.looper.set({8, 128}); // no loops there can be
+    r.looper.set({4, 15 * 8 + 4});
     assert(r.spec() == beats(4, 3));
     r.looper.set(beats(0, 16)); // all of what played before it
     r.beats(16);
@@ -189,7 +190,17 @@ void test_ends()
     r.looper.last(1);
     r.beats(3);
     for (int k = 2; k < 24; ++k)
-        r.same(5L * kBeat + k * kUnit + 700, 5L * kBeat - kUnit + 700);
+        r.same(5L * kBeat + k * kUnit + 700, 4L * kBeat + 700); // from its beat
+
+    Rig half; // the last half beat that starts on a beat and is over
+    half.beats(5);
+    half.run(kBeat / 4);
+    half.looper.last(4);
+    assert((half.spec() == LoopSpec{4, 4 * 8}));
+    half.looper.set({});
+    half.run(kBeat / 2);
+    half.looper.last(4);
+    assert((half.spec() == LoopSpec{4, 5 * 8}));
 
     Rig l;
     l.beats(20);
@@ -313,7 +324,7 @@ void test_smooth()
     const auto next = [&] { return seed = seed * 1103515245u + 12345u, (seed >> 16) & 0x7fffu; };
     for (int k = 0; k < 400; ++k)
     {
-        const LoopSpec to{1 << (next() % 8), static_cast<int>(next() % 128)};
+        const LoopSpec to{1 << (next() % 8), static_cast<int>(next() % 16) * 8};
         if (const unsigned what = next() % 8; what == 0)
             r.looper.set({});
         else if (what == 1)

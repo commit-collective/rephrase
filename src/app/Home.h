@@ -332,7 +332,7 @@ private:
     void loopPress(int beat); // on the LOOP page (HomeLoop.cpp)
     void toggleLoop();
     void sendLoop(const engine::LoopSpec& to, bool last = false); // `last`: the last beats played, as many as it has
-    void editLoop(int knob, ParamEdit::Kind kind, int value, bool fine);
+    void editLoop(int knob, ParamEdit::Kind kind, int value);
     void fillLoopKnobs();
     engine::LoopSpec loopNow() const noexcept; // as the last press leaves it
     bool mainHeard() const noexcept;

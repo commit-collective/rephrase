@@ -108,17 +108,19 @@ void Looper::last(int length) noexcept
     if (length <= 0 || ! LoopSpec{length, 0}.valid())
         return;
     const bool halves = (length & (length - 1)) == 0;
-    const std::int64_t grid = length % kLoopBarUnits == 0 ? kLoopBarUnits : halves ? length : kLoopUnitsPerBeat;
+    const std::int64_t grid = length % kLoopBarUnits == 0 ? kLoopBarUnits
+                              : halves                    ? std::max(length, kLoopUnitsPerBeat)
+                                                          : kLoopUnitsPerBeat;
     // Whole inside a round: one that would cross into the next ends with its own
     const auto inside = [&](std::int64_t start)
     { return start - std::max<std::int64_t>(inRound(start) + length - kLoopRoundUnits, 0); };
     const double here = unit_ + kRounding;
-    const auto steps = static_cast<std::int64_t>(std::floor((here - static_cast<double>(origin_)) / grid));
-    const std::int64_t end = origin_ + steps * grid;
-    std::int64_t start = inside(end - length);
+    const auto steps = static_cast<std::int64_t>(std::floor((here - static_cast<double>(origin_ + length)) / grid));
+    const std::int64_t latest = origin_ + steps * grid;
+    std::int64_t start = inside(latest);
     if (! recorded(start)) // the first one that can be
     {
-        start = end - length;
+        start = latest;
         while (static_cast<double>(start) < here && (! recorded(start) || inside(start) != start))
             start += grid;
         if (inside(start) != start)

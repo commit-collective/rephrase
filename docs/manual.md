@@ -561,9 +561,9 @@ You can touch the beats on the screen too. Two knobs shape the loop:
 | Knob | What it does |
 |---|---|
 | 1, LENGTH | Halves or doubles the loop, from 1/8 beat to 16 beats. With no loop on, it sets what SHIFT + MODE loops |
-| 2, MOVE | Moves the loop a beat a click, or by its own length when that is shorter. With SHIFT, by 1/8 beat |
+| 2, MOVE | Moves the loop a beat a click. It always starts on a beat |
 
-Touch a knob's value to put it back: LENGTH to one bar, MOVE onto its beat.
+Touch LENGTH's value to put it back to one bar.
 
 While it loops, the loop's pads are orange and the waveform stays still. The white pad follows the loop, and a dimmer one
 shows where MAIN would be. The takes run on underneath without being heard, so when you let go they are where they would
@@ -576,7 +576,7 @@ one. An arrangement does not record loops, and undo does not change the loop tha
 
 The loop holds what Rephrase plays, not the decks. MAIN's effect plays over it, and a recording from MAIN catches both.
 To keep a loop as a take, turn INPUT to MAIN and leave LENGTH on LOOP. A loop of 2, 4, 8 or 16 beats is recorded whole,
-from its IN. When you moved the IN between two beats, the take starts on the nearest one, so that it plays on the beat.
+from its IN.
 With any other length the take has LENGTH's fallback, 4 beats to begin with, and starts on your GRID.
 While a loop is on, the box at the top right shows its length on every page. The word REPEAT next to MODE blinks
 slowly, or fast while the loop waits.

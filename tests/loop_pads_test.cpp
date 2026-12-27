@@ -55,10 +55,10 @@ void ends()
     CHECK(pads.press(6, loop) == beats(6, 11));
     CHECK(pads.press(9, loop) == beats(4, 9));
     CHECK(pads.press(14, loop) == beats(4, 14));
-    CHECK(! pads.press(4, loop) && ! pads.press(11, loop));  // where they are
-    CHECK(pads.press(6, beats(4, 8)) == beats(4, 6));        // as near to both: the OUT
-    CHECK(pads.press(3, {1, 3 * kBeat + 5}) == beats(3, 3)); // a roll becomes its beat
-    CHECK(pads.press(5, {1, 3 * kBeat + 5}) == beats(3, 5));
+    CHECK(! pads.press(4, loop) && ! pads.press(11, loop)); // where they are
+    CHECK(pads.press(6, beats(4, 8)) == beats(4, 6));       // as near to both: the OUT
+    CHECK(pads.press(3, {1, 3 * kBeat}) == beats(3, 3));    // a roll becomes its beat
+    CHECK(pads.press(5, {1, 3 * kBeat}) == beats(3, 5));
 }
 
 void knobs()
@@ -70,16 +70,16 @@ void knobs()
     CHECK(app::loopLonger(beats(14, 15), 1) == beats(12, 15));
     CHECK(app::loopLonger(beats(4, 7), 99) == beats(0, 15));
     CHECK(app::loopLonger(beats(4, 7), -99) == Spec(1, 32));
-    CHECK(app::loopMoved(beats(4, 7), 1, false) == beats(5, 8));
-    CHECK(app::loopMoved(beats(4, 7), -9, false) == beats(0, 3));
-    CHECK(app::loopMoved(beats(4, 7), 99, false) == beats(12, 15));
-    CHECK(app::loopMoved(beats(4, 7), 1, true) == Spec(32, 33));
-    CHECK(app::loopMoved({2, 32}, 1, false) == Spec(2, 34));
+    CHECK(app::loopMoved(beats(4, 7), 1) == beats(5, 8));
+    CHECK(app::loopMoved(beats(4, 7), -9) == beats(0, 3));
+    CHECK(app::loopMoved(beats(4, 7), 99) == beats(12, 15));
+    CHECK(app::loopMoved({2, 32}, 1) == Spec(2, 40)); // a roll too, always from a beat
+    CHECK(app::loopMoved({2, 32}, 99) == Spec(2, 120));
     for (int length : {1, 2, 4, 8, 24, 32, 128})
         for (int clicks = -9; clicks <= 9; ++clicks)
         {
             CHECK(app::loopLonger({length, 0}, clicks).valid());
-            CHECK(app::loopMoved({length, 0}, clicks, clicks % 2 == 0).valid());
+            CHECK(app::loopMoved({length, 0}, clicks).valid());
         }
 }
 

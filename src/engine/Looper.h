@@ -6,8 +6,8 @@
 //
 // MAIN's beats are counted in rounds of 16, from where it started or from the last snapshot or drop. A loop is a part
 // of a round, from its IN to its OUT. One that has played already goes round at once, else it waits for its OUT.
-// Lengths and places are whole eighths of a beat, counted on the master's beats. A loop plays the place that falls on
-// the master's beat now, so it is in time from its first frame, wherever in it that is.
+// Lengths are whole eighths of a beat and an IN is always on a beat, counted on the master's beats. A loop plays the
+// place that falls on the master's beat now, so it is in time from its first frame, wherever in it that is.
 #pragma once
 
 #include "engine/BeatMarks.h"
@@ -32,14 +32,15 @@ struct LoopSpec
     int start = 0;
 
     bool on() const noexcept { return length > 0; }
-    // What it holds is a loop there can be: whole beats or a half, a quarter or an eighth of one, inside a round. Or
-    // none
+    // What it holds is a loop there can be: whole beats or a half, a quarter or an eighth of one, from a beat,
+    // inside a round. Or none
     bool valid() const noexcept
     {
         if (length == 0)
             return start == 0;
         const bool whole = length > 0 && length % kLoopUnitsPerBeat == 0;
-        return (whole || length == 1 || length == 2 || length == 4) && start >= 0 && length <= kLoopRoundUnits - start;
+        return (whole || length == 1 || length == 2 || length == 4) && start >= 0 && start % kLoopUnitsPerBeat == 0 &&
+               length <= kLoopRoundUnits - start;
     }
     bool operator==(const LoopSpec&) const = default;
 };

@@ -10,7 +10,7 @@ namespace
 {
 int failures = 0;
 using gui::home::Box;
-using gui::home::Layout;
+using gui::home::Frame, gui::home::Layout;
 using gui::home::TimelineView;
 
 // Where the tallest column of a waveform is drawn in `box`, from its left edge, -1 without one
@@ -67,9 +67,11 @@ void waveforms(int back, int ahead)
     const auto fill = [&](Layout layout)
     {
         view->layout = layout;
+        const Frame frame = gui::home::frameOf(*view);
         app::TimelineInput in;
         in.nowMs = 10000;
-        in.widthPx = gui::home::timelineWidth(layout);
+        in.widthPx = gui::home::timelineWidth(frame);
+        in.frame = frame;
         in.backBars = back;
         in.aheadBars = ahead;
         app::fillTimeline(t, in);
@@ -79,7 +81,7 @@ void waveforms(int back, int ahead)
     const auto output = [](TimelineView& v) -> auto& { return v.output; };
     const auto track = [](TimelineView& v) -> auto& { return v.lanes[0].wave; };
 
-    fill(Layout::Timeline);
+    fill(Layout::Sequence);
     for (const bool sampling : {false, true})
     {
         view->sampling = sampling;
@@ -94,7 +96,7 @@ void waveforms(int back, int ahead)
     fill(Layout::Pads);
     eachAtItsPixel("MAIN in layout C", *view, gui::home::signalBoxes(gui::home::kBarStripBox, false).main, t.nowPx,
                    output);
-    fill(Layout::Lanes);
+    fill(Layout::Capture);
     eachAtItsPixel("the output in layout B", *view, gui::home::outputLaneBox(), t.nowPx, output);
     t.laneCount = 1;
     t.lanes[0].hasWave = true;

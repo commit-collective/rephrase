@@ -306,20 +306,21 @@ An arrangement is a recording of what you do with the pads. It keeps the launche
 the knobs you turn, not the sound. Playing it back does the same things again on the beat, with the takes still open to
 change.
 
-1. Press **SHIFT + PATTERN** to record. PATTERN blinks. The first bar is the one where a take first plays on MAIN.
-2. Play the pads and the snapshots as usual.
-3. Press **PATTERN** to stop. The recording ends on a whole bar.
-4. Press **PATTERN** again to play it from the next bar, or the one after when the bar is less than half a beat away.
-   PATTERN stays lit. Press it once more to stop it. A launch less than half a beat away still comes.
+1. Press **PATTERN** to open the arranger page, and tap **RECORD**. PATTERN blinks. The first bar is the one where a take
+   first plays on MAIN.
+2. Play the pads and the snapshots as usual. You can close the page with PATTERN or BACK, the recording goes on.
+3. Press **SHIFT + PATTERN** to stop, or tap **STOP REC**. The recording ends on a whole bar.
+4. Press **SHIFT + PATTERN** again, or tap **PLAY**, to play it from the next bar, or the one after when the bar is less
+   than half a beat away. PATTERN stays lit. The same again stops it. A launch less than half a beat away still comes.
 
-Press **BAR 4** or tap **D** to see it. Each pad has a lane, with a block where its take plays on MAIN and a small mark
-where a knob is turned. RECORD, PLAY, LOOP, CLEAR and WAV are at the top. Tap a lane to select its pad.
+On the page each pad has a lane, with a block where its take plays on MAIN and a small mark where a knob is turned. The
+numbers above are the bars. PLAY, RECORD, LOOP, SAVE WAV and CLEAR are at the bottom. Tap a lane to select its pad.
 
-- **SHIFT + PATTERN while it plays** records over it. What you do is added, and the rest stays. With LOOP on, each round
+- **RECORD while it plays** records over it. What you do is added, and the rest stays. With LOOP on, each round
   adds to the last one.
 - **LOOP** starts it over at the end. Without it, the pads are left as they are after the last bar.
 - **You can play along.** A pad keeps a knob you turned until the arrangement launches it again. A pad you give a new
-  take is yours until you press PATTERN again.
+  take is yours until you play the arrangement again.
 - **STOP** stops the arrangement, a recording of it and the takes.
 - Pads that are not in the arrangement are left alone.
 - **A loop shorter than a bar on the master deck** holds the arrangement where it is. It goes on when the deck leaves
@@ -331,7 +332,7 @@ loaded while an arrangement records. A recording is refused without beats, and s
 
 ### Save an arrangement as a WAV
 
-Tap **WAV** on layout D. The arrangement plays once from the next bar, and what the takes play is written to the stick
+Tap **SAVE WAV** on the arranger page. The arrangement plays once from the next bar, and what the takes play is written to the stick
 as `arrangements/0001.wav`, then `0002.wav` and so on. The button shows how far it is, and a message gives the name when
 the file is complete.
 
@@ -341,7 +342,7 @@ the file is complete.
   other software. An echo or reverb is cut at the end.
 - The levels are the takes' own. Peaks above full scale are cut off, so lower the takes when MAIN's meter is in the red.
 - With LOOP on, only the first round is written.
-- Tap WAV again to give it up. Stopping, clearing or changing the arrangement, or losing the beats, does the same.
+- Tap the button again to give it up. Stopping, clearing or changing the arrangement, or losing the beats, does the same.
   Nothing is left on the stick then.
 - Do not loop the master deck below a bar while the file is made. The arrangement waits for the deck, the file does not.
 
@@ -757,12 +758,12 @@ knobs and NUDGE still work with the page open. BACK or PROJECT closes it. Up to 
 
 ## Screen
 
-Without SHIFT, press **BAR 1**, **2**, **3** or **4**, or tap **A**, **B**, **C** or **D** in Rephrase's own tile, top right. The
-lit BAR key shows the view, and the small lamps above the keys show the [snapshot page](#snapshots). Each mode
+Without SHIFT, press **BAR 1**, **2**, **3** or **4**, or tap **A**, **B**, **C** or **D** in Rephrase's own tile, top right. D has
+no tiles, so leave it with a BAR key. The lit BAR key shows the view, and the small lamps above the keys show the [snapshot page](#snapshots). Each mode
 remembers its own view. Sampling starts on A and performing on C.
 
 **BACK** returns to the page you were on before: the previous view, or the view under PROJECT, SCENE, the settings,
-the SLICE and HOT SLICE pages, the stem page, the FX page or the LOOP page. Pressing the open
+the SLICE and HOT SLICE pages, the stem page, the FX page, the LOOP page or the arranger page. Pressing the open
 page's own key shows the view again. Only that key is lit. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
@@ -772,7 +773,7 @@ outlined in red, and filled red while a take records. The bar is Rephrase's own 
 since it started following them, not the bar of the master's track. The beat is the master's beat in the
 bar.
 
-In A, C and D, four deck tiles sit under it: the deck's number, its tempo, **M** for the tempo master or SYNC, and
+In A and C, four deck tiles sit under it: the deck's number, its tempo, **M** for the tempo master or SYNC, and
 four thin segments for the beat in the bar. They light while the deck plays, red on the first beat
 and white on the others, or green while the deck is on air.
 The deck the input follows is framed in red. The fifth tile is Rephrase's own number on Pro DJ Link, or
@@ -783,9 +784,14 @@ why it has none. B shows the players in lanes instead, and Rephrase's own tile b
 | A · Timeline | MAIN's waveform, the input track above it and the take clips, against the master's bars. Tap a take row to select it. |
 | B · Deck lanes | Players 1–4, their bars and the MAIN lane. The input is outlined in red. Tap a player lane to pick it. |
 | C · Pads | Large pads with take names, lengths, waveforms and progress. Tap one to select it. |
-| D · Arrangement | The [arrangement](#record-an-arrangement), a lane for each pad it uses. Tap a lane to select its pad. |
+| D · Grid | The decks that play, the takes you hear and MAIN under each other on the master's bars. Tap a deck to pick it as the input, or a take's line to select it. |
 
-A shows up to eight take rows, in pad order. With more takes, the rows go first to the selected one,
+D has a tall lane for each deck that is live: the ones the mixer has on air, or every deck that plays when the mixer does
+not say. A deck that plays but is not on air yet is a thin dim lane. Below them, each take on MAIN or about to be, and the selected one, is a numbered line cut where
+its loop starts again. The round that plays is bright, a round that is still to come in is amber and a recording is red.
+MAIN is at the bottom. LINE IN has a lane when no deck is on the link.
+
+A and D show up to eight take rows, in pad order. With more takes, the rows go first to the selected one,
 then to those recording or armed, then to those you hear. "N HIDDEN", above the small pads, counts
 the rest. In A and B the selected take's number, BPM and name sit above small pads at the right. The BPM is the
 one the take was recorded at, and stays the same when the master's tempo changes. The SLICE, HOT SLICE, stem and FX
@@ -892,7 +898,7 @@ the chosen setting does. Settings are written to `rephrase.conf` on the USB stic
 | CAPTURE | AUTO, LINE IN or DIRECT. See [Take it straight from the track](#take-it-straight-from-the-track). Starts at AUTO. |
 | MIDI SYNC | What DIN sends in time with MAIN: OFF, CLOCK or CLOCK+BEATS. See [MIDI](#midi). Starts at OFF. |
 | MIDI CLOCK IN | Follows the MIDI clock of a device when no player is on LINK: OFF or ON. See [Follow a MIDI clock](#follow-a-midi-clock). Starts at OFF. |
-| TIMELINE BACK / TIMELINE AHEAD | 1–16 bars each. Starts at 4 bars on each side. |
+| TIMELINE BACK / TIMELINE AHEAD | 1–16 bars each. Starts at 4 bars back and 8 ahead. |
 
 The following changes take effect the next time you start Rephrase.
 

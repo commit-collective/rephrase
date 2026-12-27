@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <memory>
 #include <utility>
 
 namespace
@@ -180,19 +181,19 @@ void barsAndPast()
     }
     // Only the waveforms that the layout draws are made: the input's track on A, none on D
     {
-        using gui::home::Layout;
+        using gui::home::Frame;
         auto one = in;
         one.decks[0].wave = &w;
         one.decks[0].positionMs = 1500;
-        const auto made = [&](Layout layout)
+        const auto made = [&](Frame frame)
         {
-            one.layout = layout;
+            one.frame = frame;
             app::fillTimeline(v, one);
             return std::array{v.lanes[0].hasWave, v.lanes[1].hasWave, v.past[200].level == 20};
         };
-        CHECK((made(Layout::Lanes) == std::array{true, true, true}));
-        CHECK((made(Layout::Timeline) == std::array{false, true, true}));
-        CHECK((made(Layout::Arranger) == std::array{false, false, false}));
+        CHECK((made(Frame::Capture) == std::array{true, true, true}));
+        CHECK((made(Frame::Sequence) == std::array{false, true, true}));
+        CHECK((made(Frame::Arranger) == std::array{false, false, false}));
     }
     in.decks[2].wave = nullptr;
     in.decks[2].clock.bpm = 120;
@@ -410,7 +411,7 @@ void output()
 void deckTouch()
 {
     using gui::home::deckAt;
-    using gui::home::Layout;
+    using gui::home::Frame;
     // A touch selects a take: its row on A's timeline, its pad in C, its miniature pad in A and B
     {
         gui::home::TimelineView tv;
@@ -422,18 +423,18 @@ void deckTouch()
         tv.clips[1].row = 1;
         const auto rows = gui::home::timelineRowsBox(false);
         const auto second = gui::home::rowBox(rows, 2, 1);
-        CHECK(gui::home::takeAt(Layout::Timeline, tv, false, 200, static_cast<int>(second.y + 2)) ==
+        CHECK(gui::home::takeAt(Frame::Sequence, tv, false, false, 200, static_cast<int>(second.y + 2)) ==
               8); // clip pads count from 1, takes from 0
-        CHECK(gui::home::takeAt(Layout::Timeline, tv, false, 200, static_cast<int>(rows.y + 2)) == 2);
-        CHECK(gui::home::takeAt(Layout::Timeline, tv, false, 200, 170) == -1); // the input's lane
-        CHECK(gui::home::takeAt(Layout::Lanes, tv, false, 200, static_cast<int>(second.y + 2)) == -1);
+        CHECK(gui::home::takeAt(Frame::Sequence, tv, false, false, 200, static_cast<int>(rows.y + 2)) == 2);
+        CHECK(gui::home::takeAt(Frame::Sequence, tv, false, false, 200, 170) == -1); // the input's lane
+        CHECK(gui::home::takeAt(Frame::Capture, tv, false, false, 200, static_cast<int>(second.y + 2)) == -1);
         const auto pad1 = gui::home::bigPadBox(gui::home::kBigPadsBox, 0);
         CHECK(pad1.y > gui::home::bigPadBox(gui::home::kBigPadsBox, 12).y); // pad 1 at the bottom
-        CHECK(gui::home::takeAt(Layout::Pads, tv, false, static_cast<int>(pad1.x + 5), static_cast<int>(pad1.y + 5)) ==
-              0);
+        CHECK(gui::home::takeAt(Frame::Pads, tv, false, false, static_cast<int>(pad1.x + 5),
+                                static_cast<int>(pad1.y + 5)) == 0);
         const auto mini = gui::home::miniPadBox(5);
-        CHECK(gui::home::takeAt(Layout::Lanes, tv, false, static_cast<int>(mini.x + 3), static_cast<int>(mini.y + 3)) ==
-              5);
+        CHECK(gui::home::takeAt(Frame::Capture, tv, false, false, static_cast<int>(mini.x + 3),
+                                static_cast<int>(mini.y + 3)) == 5);
     }
     // Lengths in beats, the number alone
     CHECK(gui::home::beatsText(0.25f) == "1/4" && gui::home::beatsText(0.5f) == "1/2" &&
@@ -442,7 +443,7 @@ void deckTouch()
     // SAMPLING gives the input's lane more of the timeline than performing
     CHECK(gui::home::inputLaneShare(true) > gui::home::inputLaneShare(false));
     // The IN meter switches the input monitor in every layout, and OUT, beside it, does not
-    for (const Layout l : {Layout::Timeline, Layout::Lanes, Layout::Pads})
+    for (const Frame l : {Frame::Sequence, Frame::Capture, Frame::Pads})
     {
         const auto in = gui::home::meterBox(l, 0), out = gui::home::meterBox(l, 1);
         const int x = static_cast<int>(in.x + in.w / 2), y = static_cast<int>(in.y + in.h / 2);
@@ -457,20 +458,83 @@ void deckTouch()
         const auto b = gui::home::tileBox(i);
         return std::pair{static_cast<int>(b.x + b.w / 2), static_cast<int>(b.y + b.h / 2)};
     };
-    CHECK(deckAt(Layout::Timeline, t, mid(0).first, mid(0).second) == 1);
-    CHECK(deckAt(Layout::Pads, t, mid(2).first, mid(2).second) == 3);
-    CHECK(deckAt(Layout::Timeline, t, mid(4).first, mid(4).second) == 0); // Rephrase's own tile
-    CHECK(deckAt(Layout::Timeline, t, mid(0).first, 200) == 0);
+    CHECK(deckAt(Frame::Sequence, t, mid(0).first, mid(0).second) == 1);
+    CHECK(deckAt(Frame::Pads, t, mid(2).first, mid(2).second) == 3);
+    CHECK(deckAt(Frame::Sequence, t, mid(4).first, mid(4).second) == 0); // Rephrase's own tile
+    CHECK(deckAt(Frame::Sequence, t, mid(0).first, 200) == 0);
     t.laneCount = 2;
     t.lanes[0].number = 2;
     t.lanes[1].number = 4;
     const auto second = gui::home::laneBox(1, 2);
-    CHECK(deckAt(Layout::Lanes, t, 300, static_cast<int>(second.y + 5)) == 4);
-    CHECK(deckAt(Layout::Lanes, t, 300, static_cast<int>(gui::home::laneBox(0, 2).y + 5)) == 2);
-    CHECK(deckAt(Layout::Lanes, t, 300, static_cast<int>(gui::home::outputLaneBox().y + 5)) == 0);
+    CHECK(deckAt(Frame::Capture, t, 300, static_cast<int>(second.y + 5)) == 4);
+    CHECK(deckAt(Frame::Capture, t, 300, static_cast<int>(gui::home::laneBox(0, 2).y + 5)) == 2);
+    CHECK(deckAt(Frame::Capture, t, 300, static_cast<int>(gui::home::outputLaneBox().y + 5)) == 0);
 }
 
 // The bars are counted as now passes them, so a bar keeps its shade as it scrolls by
+// D: a tall lane for each deck that is heard, a thin one for a deck that cues, and a line for each take that is heard
+void grid()
+{
+    using gui::home::Frame;
+    auto view = std::make_unique<gui::home::TimelineView>();
+    auto& v = *view;
+    gui::home::TakesView takes;
+    app::TimelineInput in;
+    in.nowMs = 10000;
+    in.frame = Frame::Grid;
+    in.widthPx = gui::home::timelineWidth(Frame::Grid);
+    in.master = {true, 9900, 2, 125};
+    in.takes = &takes;
+    for (int i = 0; i < 3; ++i)
+    {
+        auto& d = in.decks[static_cast<std::size_t>(i)];
+        d.number = i + 1;
+        d.clock = in.master;
+        d.playing = i < 2;
+    }
+    for (const int pad : {1, 4, 6})
+    {
+        auto& c = takes.cells[static_cast<std::size_t>(pad)];
+        c.state = TakeCell::State::Playing;
+        c.beats = 4;
+        c.onMain = pad == 4;
+    }
+    takes.selected = 6;
+
+    // No mixer says what is on air: both decks that play are heard
+    app::fillTimeline(v, in);
+    CHECK(v.lanes[0].live && v.lanes[1].live && ! v.lanes[2].live);
+    CHECK(v.rowCount == 2 && v.hiddenTakes == 0); // pad 5 on MAIN and the selected one, not pad 2
+
+    in.decks[1].onAir = true;
+    app::fillTimeline(v, in);
+    CHECK(! v.lanes[0].live && v.lanes[1].live);
+    const auto g = gui::home::gridBoxes(v, false);
+    CHECK(g.lanes[1].y < g.lanes[0].y && g.lanes[1].h > g.lanes[0].h && near(g.lanes[2].h, 0));
+    CHECK(g.takes.y >= g.lanes[0].y + g.lanes[0].h && g.takes.y + g.takes.h <= g.main.y);
+    const auto at = [&](const gui::home::Box& b) { return static_cast<int>(b.y + b.h / 2); };
+    CHECK(gui::home::deckAt(Frame::Grid, v, 300, at(g.lanes[1])) == 2);
+    CHECK(gui::home::deckAt(Frame::Grid, v, 300, at(g.lanes[0])) == 1);
+    CHECK(gui::home::deckAt(Frame::Grid, v, 300, at(g.main)) == 0);
+    CHECK(gui::home::takeAt(Frame::Grid, v, false, false, 300, static_cast<int>(g.takes.y + 2)) == 4);
+    CHECK(gui::home::takeAt(Frame::Grid, v, false, false, 300, at(g.main)) == -1);
+
+    // Every pad heard and four decks: it all fits
+    for (auto& c : takes.cells)
+    {
+        c.state = TakeCell::State::Playing;
+        c.beats = 4;
+        c.onMain = true;
+    }
+    in.decks[3] = in.decks[1];
+    in.decks[3].number = 4;
+    in.decks[2].playing = in.decks[2].onAir = in.decks[0].onAir = true;
+    app::fillTimeline(v, in);
+    const auto full = gui::home::gridBoxes(v, false);
+    CHECK(v.rowCount == gui::home::kShownRows && full.lanes[3].h > 20);
+    CHECK(full.takes.y + full.takes.h <= full.main.y);
+}
+
 void barCount()
 {
     gui::home::TimelineView v;
@@ -535,6 +599,7 @@ int main()
     layoutBoxes();
     barCount();
     deckTouch();
+    grid();
     output();
     if (failures == 0)
         std::printf("timeline: all passed\n");

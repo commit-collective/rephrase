@@ -3,11 +3,13 @@
 #include "gui/core/Control.h"
 #include "gui/core/FitText.h"
 #include "gui/screens/home/HomeLayout.h"
+#include "gui/screens/home/PadDraw.h"
 #include "gui/theme/Theme.h"
 
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <string_view>
 
 namespace gui::home
 {
@@ -30,7 +32,7 @@ void button(DrawList& dl, const tk::Palette& p, ArrangerPart part, const char* n
         controlFill(dl, r, fill);
     else
         controlFrame(dl, r, there ? p.lineStrong : p.line, static_cast<float>(tk::borderHairline));
-    dl.text(b.x + b.w * 0.5f, b.y + b.h * 0.5f, Align::Centre, TextStyleId::Label,
+    dl.text(b.x + b.w * 0.5f, b.y + b.h * 0.5f, Align::Centre, TextStyleId::Heading,
             fill != 0 ? p.bg
             : there   ? p.text
                       : p.muted,
@@ -50,7 +52,7 @@ std::string placeText(const ArrangerView& v)
     return "BAR " + std::to_string(static_cast<long>(v.at / 4) + 1) + " OF " + std::to_string(bars);
 }
 
-// A line at each bar, further apart in a long one, a brighter one each four of them
+// A line at each bar, further apart in a long one, a brighter one each four of them, with its number over it
 void barLines(DrawList& dl, const ArrangerView& v, const tk::Palette& p)
 {
     const Box b = kArrangerLanes;
@@ -58,8 +60,12 @@ void barLines(DrawList& dl, const ArrangerView& v, const tk::Palette& p)
     while (xOf(v, 4.0 * step) - xOf(v, 0) < 8)
         step *= 2;
     for (int bar = 0; 4.0 * bar < v.beats; bar += step)
-        dl.fill({xOf(v, 4.0 * bar), b.y, 1, b.h},
-                ::gui::theme::withOpacity(p.muted, bar % (4 * step) == 0 ? 0.6f : 0.25f));
+    {
+        const float x = xOf(v, 4.0 * bar);
+        dl.fill({x, b.y, 1, b.h}, ::gui::theme::withOpacity(p.muted, bar % (4 * step) == 0 ? 0.6f : 0.25f));
+        if (bar % (4 * step) == 0 || xOf(v, 4.0 * step) - xOf(v, 0) >= 30)
+            dl.text(x + 3, kArrangerBarsTop + 9, Align::Left, TextStyleId::Caption, p.muted, std::to_string(bar + 1));
+    }
 }
 } // namespace
 
@@ -73,17 +79,23 @@ void arrangerLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
     button(dl, p, ArrangerPart::Loop, "LOOP", v.loop ? p.accent : 0, there);
     button(dl, p, ArrangerPart::Clear, "CLEAR", 0, there);
     const bool wav = v.wav >= 0;
-    button(dl, p, ArrangerPart::Wav, wav ? ("WAV " + std::to_string(std::lround(v.wav * 100)) + "%").c_str() : "WAV",
-           wav ? p.accent : 0, there);
-    const Box top = arrangerPartBox(ArrangerPart::Clear), lanes = kArrangerLanes;
-    dl.text(lanes.x + lanes.w, top.y + top.h * 0.5f, Align::Right, TextStyleId::Heading, p.text, placeText(v));
+    button(dl, p, ArrangerPart::Wav,
+           wav ? ("WAV " + std::to_string(std::lround(v.wav * 100)) + "%").c_str() : "SAVE WAV", wav ? p.accent : 0,
+           there);
+    const Box lanes = kArrangerLanes;
+    constexpr float kTitleY = 66;
+    const std::string_view title = "ARRANGEMENT";
+    dl.text(lanes.x, kTitleY, Align::Left, TextStyleId::Heading, p.text, title);
+    dl.text(lanes.x + ctx.measure(TextStyleId::Heading, title) + tk::space[5], kTitleY, Align::Left, TextStyleId::Label,
+            v.recording ? p.danger : p.muted, placeText(v));
+    dl.text(lanes.x + lanes.w, kTitleY, Align::Right, TextStyleId::Caption, p.warn, view.note);
     if (! there)
     {
         const float x = lanes.x + lanes.w * 0.5f, y = lanes.y + lanes.h * 0.5f;
         dl.text(x, y - 12, Align::Centre, TextStyleId::Heading, p.muted,
                 v.recording ? "PLAY YOUR SET, IT IS BEING RECORDED" : "NOTHING ARRANGED YET");
         dl.text(x, y + 14, Align::Centre, TextStyleId::Label, p.muted,
-                v.recording ? "PATTERN ENDS IT" : "SHIFT + PATTERN RECORDS WHAT THE PADS DO");
+                v.recording ? "SHIFT + PATTERN ENDS IT" : "RECORD KEEPS WHAT THE PADS DO");
         return;
     }
     barLines(dl, v, p);
@@ -96,13 +108,19 @@ void arrangerLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         const bool selected = view.takes.selected == lane.pad;
         dl.text(b.x + kArrangerPadW - 6, mid, Align::Right, TextStyleId::Label, selected ? p.text : p.muted,
                 std::to_string(lane.pad + 1));
+        if (selected)
+            dl.fill({b.x + kArrangerPadW, b.y, b.w - kArrangerPadW, b.h}, p.surface);
         dl.fill({b.x, b.y + b.h, b.w, 1}, p.line);
         for (const auto& c : lane.blocks)
         {
             const float x0 = xOf(v, c.from), x1 = xOf(v, c.to);
             const RectF r{x0 + 1, b.y + 1, std::max(x1 - x0 - 2, 2.0f), b.h - 2};
-            dl.fill(r, ::gui::theme::withOpacity(p.on, 0.28f));
-            dl.fill({r.x, r.y, 3, r.h}, p.on);
+            const bool now = (v.playing || v.recording) && v.at >= c.from && v.at < c.to;
+            dl.fill(r, ::gui::theme::withOpacity(p.on, now ? 0.5f : 0.28f));
+            if (now)
+                insideStroke(dl, r, p.on, static_cast<float>(tk::borderFocus));
+            else
+                dl.fill({r.x, r.y, 3, r.h}, p.on);
             if (r.w > 60 && c.take < static_cast<int>(v.names.size()))
                 dl.text(
                     r.x + 8, mid, Align::Left, TextStyleId::Caption, p.text,

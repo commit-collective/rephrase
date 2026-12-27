@@ -36,6 +36,8 @@ void Navigator::lamps(surface::LampFrame& f) const
             f[key] = {};
         if (home_.page().kind == PageKind::Loop && f[C::StripModeRepeat].mode == M::On) // a loop's blink stays
             f[C::StripModeRepeat] = {};
+        if (! home_.arranging())
+            f[C::Pattern] = {};
         if (! shift_) // with SHIFT they are the step keys' page
             for (const C key : {C::Bar1, C::Bar2, C::Bar3, C::Bar4})
                 f[key] = {};
@@ -101,6 +103,11 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
     if (e.control == C::FxSelect && press && ! shift_)
     {
         toggle(PageKind::Fx);
+        return true;
+    }
+    if (e.control == C::Pattern && press && ! shift_)
+    {
+        toggle(PageKind::Arranger);
         return true;
     }
     // A layout or the mode picked under PROJECT or SCENE is shown, not left out of sight. Home does the rest.

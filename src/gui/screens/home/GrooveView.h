@@ -30,7 +30,7 @@ inline constexpr std::array<float, kGroovePicks> kGrooveCell{0.14f, 0.24f, 0.36f
 // Whether the grid shows in the place of the takes: not while SHIFT or the browse knob picks another take
 inline bool grooveShown(const HomeView& view) noexcept
 {
-    return view.takePage == TakePage::Groove && view.groove.pads && view.takes.browseTake < 0;
+    return view.page == HomePage::Groove && view.groove.pads && view.takes.browseTake < 0;
 }
 void grooveGrid(DrawList& dl, const HomeView& view, const UiContext& ctx);
 // Under the waveform

@@ -300,6 +300,7 @@ struct TimelineView
         std::int64_t bar = 0; // the bar now is in, as TimelineView::bar
         float intoPx = 0;     // the same for its own beats
         bool master = false, input = false, playing = false, onAir = false;
+        bool live = false; // heard: it plays, on air when a mixer says what is
         double tempo = 0;
         float beatScale = 1; // one of its beats, in the master's beats: its bars at its own tempo
         std::array<char, 21> model{};
@@ -388,8 +389,8 @@ struct FxTile
 };
 inline constexpr int kFxMainTile = 3, kFxTiles = kFxMainTile + 1; // a take's three effects, then MAIN's
 
-// A page of the selected take in place of layout A's timeline
-enum class TakePage
+// A page in the layout's place: one of the selected take, or the arrangement's
+enum class HomePage
 {
     None,
     Slice,
@@ -397,6 +398,7 @@ enum class TakePage
     Stems,  // SCALE
     Loop,   // MODE
     Fx,
+    Arranger, // PATTERN
 };
 
 // The system meter in the header, read once a second.
@@ -416,10 +418,10 @@ struct SystemView
 // The home screen's four layouts, picked on the screen or with BAR 1 to 4.
 enum class Layout : std::uint8_t
 {
-    Timeline, // A: one big timeline
-    Lanes,    // B: a lane for each deck, and one for the takes
+    Sequence, // A: what MAIN plays as one sequence
+    Capture,  // B: the input, bar by bar, to record from
     Pads,     // C: big pads
-    Arranger, // D: the arrangement, a lane for each pad
+    Grid,     // D: the decks and the takes on one grid
 };
 inline constexpr int kLayouts = 4;
 inline constexpr const char* kLayoutNames[kLayouts] = {"A", "B", "C", "D"};
@@ -541,8 +543,8 @@ struct ArrangerView
 
 struct HomeView
 {
-    Layout layout = Layout::Timeline;
-    TakePage takePage = TakePage::None;   // over the layout
+    Layout layout = Layout::Sequence;
+    HomePage page = HomePage::None;       // over the layout
     std::array<FxTile, kFxTiles> fx{};    // for the FX page
     int fxTile = 0;                       // the one its knobs set
     WaveStyle waveStyle = WaveStyle::Rgb; // every waveform's
@@ -572,12 +574,34 @@ struct HomeView
     std::string status; // the renderer: "DJS-1000 · GLES2"
     std::string note;   // a message for the DJ, shown beside the title until replaced
 };
-// The layout the screen is laid out as: a take's page is A with the page in the timeline's place, and the stem page,
-// which has all the takes, is C
-inline Layout shownLayout(const HomeView& view) noexcept
+// How the screen is laid out: as the layout, or as the page over it
+enum class Frame : std::uint8_t
 {
-    return view.takePage == TakePage::None    ? view.layout
-           : view.takePage == TakePage::Stems ? Layout::Pads
-                                              : Layout::Timeline;
+    Sequence,
+    Capture,
+    Pads,
+    Grid,
+    Take, // a page of the selected take, with the miniature pads beside it
+    Stems,
+    Arranger,
+};
+inline Frame frameOf(const HomeView& view) noexcept
+{
+    switch (view.page)
+    {
+    case HomePage::None:
+        break;
+    case HomePage::Stems:
+        return Frame::Stems;
+    case HomePage::Arranger:
+        return Frame::Arranger;
+    case HomePage::Slice:
+    case HomePage::Groove:
+    case HomePage::Loop:
+    case HomePage::Fx:
+        return Frame::Take;
+    }
+    constexpr Frame kFrames[kLayouts] = {Frame::Sequence, Frame::Capture, Frame::Pads, Frame::Grid};
+    return kFrames[static_cast<std::size_t>(view.layout)];
 }
 } // namespace gui::home

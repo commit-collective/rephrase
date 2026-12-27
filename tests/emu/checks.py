@@ -53,7 +53,8 @@ BAR4, PATTERN = (5, 3), (2, 7)
 BAR1, BAR2, STEP2 = (5, 0), (5, 1), (3, 1)
 STRIP_HOLD, MODE = (2, 4), (2, 5)
 EXIT_LOOP = (476, 133)  # the LOOP page's button
-ARRANGER_LOOP, ARRANGER_CLEAR, ARRANGER_WAV = (311, 135), (417, 135), (523, 135)  # its buttons on layout D
+# The buttons of the arranger page, which PATTERN opens
+ARRANGER_REC, ARRANGER_LOOP, ARRANGER_WAV, ARRANGER_CLEAR = (243, 390), (400, 390), (557, 390), (714, 390)
 DIALOG_CANCEL, DIALOG_SAVE_OVER = (268, 287), (532, 287)  # the two choices of SAVE OVER's question
 LIST_RENAME = (292, 406)  # the second button under a list
 KEYBOARD_OK = ((652, 224), (580, 284))  # O and K
@@ -940,24 +941,24 @@ def check_session(r, c):
 
 
 def check_arranger(r, c):
-    """SHIFT + PATTERN records what the pads do, PATTERN ends it and plays it back: the take is on MAIN, then off, as
-    recorded. CLEAR drops the arrangement and NUDGE - brings it back. A round recorded over with nothing done keeps
+    """RECORD on the arranger page keeps what the pads do. SHIFT + PATTERN ends it and plays it back: the take is on
+    MAIN, then off, as recorded. CLEAR drops the arrangement and NUDGE - brings it back. A round recorded over with nothing done keeps
     every change, a knob's too."""
     p, s = Panel(r), r.session
     log, _ = take_on_main(r, c)
-    p.press(BAR4)
-    p.shift(PATTERN)
-    c.expect(log.wait("RECORD", 2, s.pump), "SHIFT + PATTERN does not record: %s" % log.recent())
+    p.press(PATTERN)
+    p.tap(ARRANGER_REC)
+    c.expect(log.wait("RECORD", 2, s.pump), "RECORD does not record: %s" % log.recent())
     s.pump(1.0)
     s.send("enc 1 -5")  # LEVEL
     s.pump(1.0)
     p.pad(0)
     s.pump(4.5)  # off MAIN for a bar at least
-    p.press(PATTERN)
+    p.shift(PATTERN)
     first = log.wait("RECORDED", 2, s.pump)
-    c.expect(first, "PATTERN does not end the recording: %s" % log.recent())
-    p.press(PATTERN)
-    c.expect(log.wait("PLAY,", 2, s.pump), "PATTERN does not play: %s" % log.recent())
+    c.expect(first, "SHIFT + PATTERN does not end the recording: %s" % log.recent())
+    p.shift(PATTERN)
+    c.expect(log.wait("PLAY,", 2, s.pump), "SHIFT + PATTERN does not play: %s" % log.recent())
     c.expect(log.wait("on air", 4, s.pump), "the arrangement does not bring the take on MAIN: %s" % log.recent())
     s.pump(0.5)
     s.shot(os.path.join(OUT, "arranger.png"))
@@ -971,13 +972,13 @@ def check_arranger(r, c):
     p.press(NUDGE_DOWN)
     c.expect(log.wait("UNDO,", 2, s.pump), "NUDGE - does not bring it back: %s" % log.recent())
     p.tap(ARRANGER_LOOP)
-    p.press(PATTERN)
-    c.expect(log.wait("PLAY,", 2, s.pump), "the arrangement is not back: %s" % log.recent())
     p.shift(PATTERN)
-    c.expect(log.wait("RECORD over it", 2, s.pump), "SHIFT + PATTERN does not record over it: %s" % log.recent())
+    c.expect(log.wait("PLAY,", 2, s.pump), "the arrangement is not back: %s" % log.recent())
+    p.tap(ARRANGER_REC)
+    c.expect(log.wait("RECORD over it", 2, s.pump), "RECORD does not record over it: %s" % log.recent())
     bars = int(first.split("RECORDED ")[1].split()[0]) if first else 1
     s.pump((2 * bars + 1.5) * 4 * 60.0 / clicks.BPM)  # two rounds, and some of the third
-    p.press(PATTERN)
+    p.shift(PATTERN)
     over = log.wait("RECORDED", 2, s.pump)
     kept = [line.split("RECORDED ")[1] for line in (first, over) if line]
     c.measure("recorded", kept)
@@ -985,17 +986,17 @@ def check_arranger(r, c):
 
 
 def check_arranger_wav(r, c):
-    """WAV on layout D plays the arrangement once into a file on the stick, cut on its first and last beat. A second
+    """SAVE WAV on the arranger page plays the arrangement once into a file on the stick, cut on its first and last beat. A second
     press gives it up and leaves nothing."""
     p, s = Panel(r), r.session
     log, take = take_on_main(r, c)
-    p.press(BAR4)
-    p.shift(PATTERN)
-    c.expect(log.wait("RECORD", 2, s.pump), "SHIFT + PATTERN does not record: %s" % log.recent())
-    s.pump(3.0)
     p.press(PATTERN)
+    p.tap(ARRANGER_REC)
+    c.expect(log.wait("RECORD", 2, s.pump), "RECORD does not record: %s" % log.recent())
+    s.pump(3.0)
+    p.shift(PATTERN)
     line = log.wait("RECORDED", 2, s.pump)
-    c.expect(line, "PATTERN does not end the recording: %s" % log.recent())
+    c.expect(line, "SHIFT + PATTERN does not end the recording: %s" % log.recent())
     bars = int(line.split("RECORDED ")[1].split()[0])
     p.tap(ARRANGER_WAV)
     c.expect(log.wait("PLAY,", 2, s.pump), "WAV does not play it: %s" % log.recent())

@@ -30,24 +30,33 @@ inline Box tileBox(int i) noexcept
     return {std::round(kTilesLeft + static_cast<float>(i) * (kTilesWidth + kTilesGap)), kTilesTop, kTilesWidth,
             kTilesHeight};
 }
-// The meters at the left edge, a pair in every layout: IN (LINE IN) then OUT (MAIN, what Rephrase plays). Each is a
+// The meters at the left edge, a pair: IN (LINE IN) then OUT (MAIN, what Rephrase plays). Each is a
 // label over a column of two thin sides, L and R. They start under the title row and end with the content.
 inline constexpr float kMeterX = 4, kMeterW = 12, kMeterPitch = 26, kMeterLabelH = 16, kMeterBottom = kContentBottom;
 inline constexpr float kMetersRight = kMeterX + kMeterPitch + kMeterW; // the content starts a little right of it
-inline constexpr float meterTop(Layout layout) noexcept
+inline constexpr float meterTop(Frame frame) noexcept
 {
-    return layout == Layout::Lanes ? 86 : 118;
+    return frame == Frame::Grid ? 76 : frame == Frame::Capture ? 86 : 118;
 }
-inline constexpr Box meterBox(Layout layout, int which) noexcept // 0 IN, 1 OUT, label included
+inline constexpr Box meterBox(Frame frame, int which) noexcept // 0 IN, 1 OUT, label included
 {
-    return {kMeterX + static_cast<float>(which) * kMeterPitch, meterTop(layout), kMeterW,
-            kMeterBottom - meterTop(layout)};
+    return {kMeterX + static_cast<float>(which) * kMeterPitch, meterTop(frame), kMeterW,
+            kMeterBottom - meterTop(frame)};
+}
+// The frames with the meters, and those with the decks' tiles and the A B C D boxes under the header
+inline constexpr bool hasMeters(Frame frame) noexcept
+{
+    return frame != Frame::Arranger;
+}
+inline constexpr bool hasTiles(Frame frame) noexcept
+{
+    return frame != Frame::Arranger && frame != Frame::Grid;
 }
 // A touch on the IN meter, with a finger's width round it, but not into OUT.
-inline bool inMeterAt(Layout layout, int x, int y) noexcept
+inline bool inMeterAt(Frame frame, int x, int y) noexcept
 {
-    const Box m = meterBox(layout, 0);
-    return Box{m.x - 8, m.y - 4, m.w + 13, m.h + 8}.holds(x, y);
+    const Box m = meterBox(frame, 0);
+    return hasMeters(frame) && Box{m.x - 8, m.y - 4, m.w + 13, m.h + 8}.holds(x, y);
 }
 
 // The share of layout A's timeline that the waveforms' lane takes: more while SAMPLING, the takes' rows have the rest.
@@ -146,13 +155,61 @@ inline Box rowBox(const Box& rows, int count, int row) noexcept
 // C's strip of the master's bars, and the pads under it.
 inline constexpr Box kBarStripBox{50, 118, kScreenRight - 50, 30};
 
-// The timeline's width in each layout, a column of its waveforms for each pixel (app/Home fills it at that width)
-inline constexpr int timelineWidth(Layout layout) noexcept
+// Layout D: one grid across its box, from the top: a lane for each deck that is heard, a thin one for each that is only
+// cueing, a line for each take that matters now, and MAIN at the bottom.
+inline constexpr Box kGridBox{78, 76, kScreenRight - 78, kContentBottom - 76};
+inline constexpr float kGridMainH = 48, kGridThinH = 26, kGridGap = 3;
+struct GridBoxes
 {
-    const Box& box = layout == Layout::Timeline ? kTimelineBox : layout == Layout::Lanes ? kLanesBox : kBarStripBox;
+    std::array<Box, 4> lanes{}; // as TimelineView::lanes, without a height for a deck that is not shown
+    Box lineIn;                 // LINE IN when no deck is on the link, else without a height
+    Box takes, main;
+};
+inline GridBoxes gridBoxes(const TimelineView& t, bool lineIn) noexcept
+{
+    GridBoxes g;
+    const Box all = kGridBox;
+    g.main = {all.x, all.y + all.h - kGridMainH, all.w, kGridMainH};
+    int live = 0, thin = 0;
+    for (int i = 0; i < t.laneCount; ++i)
+    {
+        const auto& l = t.lanes[static_cast<std::size_t>(i)];
+        live += l.live ? 1 : 0;
+        thin += l.playing && ! l.live ? 1 : 0;
+    }
+    const bool alone = lineIn && t.laneCount == 0;
+    const float rowH = t.rowCount <= 4 ? 22 : 17;
+    const float takesH = static_cast<float>(t.rowCount) * rowH;
+    const float room = g.main.y - all.y - 2 * kGridGap - takesH - static_cast<float>(thin) * (kGridThinH + kGridGap);
+    const float laneH =
+        std::floor(std::min(90.0f, room / static_cast<float>(std::max(live + (alone ? 1 : 0), 1)) - kGridGap));
+    float y = all.y;
+    const auto next = [&](float h)
+    {
+        const Box b{all.x, y, all.w, h};
+        y += h + kGridGap;
+        return b;
+    };
+    if (alone)
+        g.lineIn = next(laneH);
+    for (const bool shown : {true, false}) // those heard first
+        for (int i = 0; i < t.laneCount; ++i)
+            if (const auto& l = t.lanes[static_cast<std::size_t>(i)]; l.live == shown && (l.live || l.playing))
+                g.lanes[static_cast<std::size_t>(i)] = next(shown ? laneH : kGridThinH);
+    g.takes = {all.x, y + kGridGap, all.w, takesH};
+    return g;
+}
+
+// The timeline's width in each frame, a column of its waveforms for each pixel (app/Home fills it at that width)
+inline constexpr int timelineWidth(Frame frame) noexcept
+{
+    const Box& box = frame == Frame::Pads      ? kBarStripBox
+                     : frame == Frame::Capture ? kLanesBox
+                     : frame == Frame::Grid    ? kGridBox
+                                               : kTimelineBox;
     return static_cast<int>(box.w);
 }
-static_assert(timelineWidth(Layout::Pads) <= kTimelinePx);
+static_assert(timelineWidth(Frame::Pads) <= kTimelinePx);
 inline constexpr Box kBigPadsBox{50, 154, kScreenRight - 50, kContentBottom - 154};
 inline constexpr float kBigPadGap = 5;
 inline Box bigPadBox(const Box& r, int i) noexcept
@@ -185,20 +242,21 @@ inline int miniPadAt(int x, int y) noexcept
 }
 
 // The take under a touch, 0 to 15, or -1: its row on A's timeline, or its pad in C, or its miniature pad in A and B.
-inline int takeAt(Layout layout, const TimelineView& t, bool sampling, int x, int y) noexcept
+inline int takeAt(Frame frame, const TimelineView& t, bool sampling, bool lineIn, int x, int y) noexcept
 {
-    if (layout == Layout::Arranger) // arrangerLaneAt
+    if (frame == Frame::Arranger) // arrangerLaneAt
         return -1;
-    if (layout == Layout::Pads)
+    if (frame == Frame::Pads)
     {
         for (int i = 0; i < 16; ++i)
             if (bigPadBox(kBigPadsBox, i).holds(x, y))
                 return i;
         return -1;
     }
-    if (const int pad = miniPadAt(x, y); pad >= 0 || layout != Layout::Timeline)
-        return pad;
-    const Box rows = timelineRowsBox(sampling);
+    if (frame != Frame::Grid)
+        if (const int pad = miniPadAt(x, y); pad >= 0 || frame != Frame::Sequence)
+            return pad;
+    const Box rows = frame == Frame::Grid ? gridBoxes(t, lineIn).takes : timelineRowsBox(sampling);
     for (int i = 0; i < t.clipCount; ++i)
     {
         const auto& c = t.clips[static_cast<std::size_t>(i)];
@@ -208,33 +266,34 @@ inline int takeAt(Layout layout, const TimelineView& t, bool sampling, int x, in
     return -1;
 }
 
-// Layout D: its buttons along the top, the arrangement's lanes under them, each pad's number at its left
+// The arranger's page: the bars' numbers, the arrangement's lanes under them with each pad's number at its left, and
+// its buttons along the bottom
 enum class ArrangerPart : std::uint8_t
 {
-    Record,
     Play,
+    Record,
     Loop,
-    Clear,
     Wav,
+    Clear,
     None,
 };
-inline constexpr Box kArrangerLanes{50, 160, kScreenRight - 50, kContentBottom - 160};
-inline constexpr float kArrangerPadW = 28;
+inline constexpr Box kArrangerLanes{kScreenLeft, 106, kScreenRight - kScreenLeft, 252};
+inline constexpr float kArrangerPadW = 40, kArrangerBarsTop = 84;
 inline constexpr Box arrangerPartBox(ArrangerPart part) noexcept
 {
-    return {kArrangerLanes.x + static_cast<float>(part) * 106, 118, 98, 34};
+    return {kScreenLeft + static_cast<float>(part) * 157, 366, 152, 48};
 }
 inline ArrangerPart arrangerPartAt(int x, int y) noexcept
 {
     for (const auto part :
-         {ArrangerPart::Record, ArrangerPart::Play, ArrangerPart::Loop, ArrangerPart::Clear, ArrangerPart::Wav})
+         {ArrangerPart::Play, ArrangerPart::Record, ArrangerPart::Loop, ArrangerPart::Wav, ArrangerPart::Clear})
         if (arrangerPartBox(part).holds(x, y))
             return part;
     return ArrangerPart::None;
 }
 inline Box arrangerLaneBox(int count, int lane) noexcept
 {
-    const float h = std::min(40.0f, kArrangerLanes.h / static_cast<float>(std::max(count, 1)));
+    const float h = std::min(33.0f, kArrangerLanes.h / static_cast<float>(std::max(count, 1)));
     return {kArrangerLanes.x, kArrangerLanes.y + static_cast<float>(lane) * h, kArrangerLanes.w, h - 1};
 }
 // The pad whose lane is under a touch, 0 to 15, or -1
@@ -288,10 +347,20 @@ inline int layoutAt(int x, int y) noexcept
     return -1;
 }
 
-// The deck under a touch, 1 to 4, or 0: its tile in A and C, its lane in B.
-inline int deckAt(Layout layout, const TimelineView& t, int x, int y) noexcept
+// The deck under a touch, 1 to 4, or 0: its tile, or its lane in B and D.
+inline int deckAt(Frame frame, const TimelineView& t, int x, int y) noexcept
 {
-    if (layout == Layout::Lanes)
+    if (frame == Frame::Grid)
+    {
+        const GridBoxes g = gridBoxes(t, false);
+        for (int i = 0; i < t.laneCount; ++i)
+            if (g.lanes[static_cast<std::size_t>(i)].holds(x, y))
+                return t.lanes[static_cast<std::size_t>(i)].number;
+        return 0;
+    }
+    if (! hasTiles(frame))
+        return 0;
+    if (frame == Frame::Capture)
     {
         for (int i = 0; i < t.laneCount; ++i)
             if (laneBox(i, t.laneCount).holds(x, y))

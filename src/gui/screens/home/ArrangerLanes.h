@@ -1,4 +1,4 @@
-// Layout D: the arrangement, a lane for each pad it has
+// The arranger page: the arrangement, a lane for each pad it has
 #pragma once
 
 #include "gui/core/Widget.h"

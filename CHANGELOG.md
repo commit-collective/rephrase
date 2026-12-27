@@ -4,8 +4,20 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
-The BAR keys show the view and the snapshot page at the same time.
+New views to work from, and the arrangement has its own page on PATTERN. The BAR keys show the view and the snapshot page
+at the same time.
 The screen takes about half the processor time it did.
+
+### Compatibility changes
+
+- PATTERN opens the arranger page. SHIFT + PATTERN plays and stops the arrangement, and RECORD on the page records it.
+- The arrangement is no longer view D.
+- The timeline starts at 8 bars ahead instead of 4, unless you set it yourself.
+
+### Views
+
+- View D is one grid: the decks that are live, the takes you hear cut at their loops, and MAIN, on the same bars.
+- What you can press has round corners, and what only shows something is square.
 
 ### Snapshots
 

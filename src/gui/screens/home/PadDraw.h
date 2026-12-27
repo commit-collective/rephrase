@@ -23,6 +23,23 @@ inline std::uint32_t withAlpha(std::uint32_t c, float a)
     return ::gui::theme::withOpacity(c, a);
 }
 
+// The browse knob's cursor: white corners flush with the box's own corners, apart from the selected take's frame
+inline void browseMark(DrawList& dl, const RectF& r, const ::gui::tokens::Palette& p)
+{
+    constexpr float kLen = 9, kW = 2;
+    const float x0 = r.x, y0 = r.y, x1 = r.x + r.w, y1 = r.y + r.h;
+    for (const float x : {x0, x1 - kLen})
+    {
+        dl.fill({x, y0, kLen, kW}, p.text);
+        dl.fill({x, y1 - kW, kLen, kW}, p.text);
+    }
+    for (const float y : {y0, y1 - kLen})
+    {
+        dl.fill({x0, y, kW, kLen}, p.text);
+        dl.fill({x1 - kW, y, kW, kLen}, p.text);
+    }
+}
+
 // An outline drawn wholly inside `r`: a stroke grows out by half its width, so it goes in by as much
 inline void insideStroke(DrawList& dl, const RectF& r, std::uint32_t argb, float width)
 {

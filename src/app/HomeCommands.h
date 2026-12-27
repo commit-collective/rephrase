@@ -28,8 +28,7 @@ struct HomeCommand
         BrowsePush,   // the browse knob pushed
         Layout,       // BAR 1 to 4: value 0 to 3
         SnapshotPage, // SHIFT + BAR 1 to 4: value 0 to 3
-        Arrange,      // PATTERN
-        ArrangeRec,   // SHIFT + PATTERN
+        Arrange,      // SHIFT + PATTERN. PATTERN alone is the Navigator's
         Sampling,     // LIVE SAMPLING
         Play,
         Stop,
@@ -101,8 +100,8 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, bool shift) noexcept
         return {shift ? H::Zoom : H::Browse, static_cast<int>(e.value)};
     if (e.control == C::SelectorPush && press)
         return {H::BrowsePush};
-    if (e.control == C::Pattern && press)
-        return {shift ? H::ArrangeRec : H::Arrange};
+    if (e.control == C::Pattern && press && shift)
+        return {H::Arrange};
     if ((e.control == C::Bar1 || e.control == C::Bar2 || e.control == C::Bar3 || e.control == C::Bar4) && press)
         return {shift ? H::SnapshotPage : H::Layout, static_cast<int>(e.control) - static_cast<int>(C::Bar1)};
     if (e.control == C::LiveSampling && press)

@@ -113,9 +113,13 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
     v.phase = beats ? phaseOf(in.master) : 0.0f;
     v.bar = count(0, v.phase);
     v.intoPx = intoPixel(0, v.bar, v.phase, perBeat);
-    // The waveforms that `layout` draws: the decks' are on B, and the input's own on A and C too
-    using gui::home::Layout;
-    const bool waves = in.layout != Layout::Arranger;
+    // The waveforms that the frame draws: every deck's on B and D, the input's own on A and C too
+    using gui::home::Frame;
+    const bool waves = in.frame != Frame::Arranger, grid = in.frame == Frame::Grid;
+    const bool allDecks = grid || in.frame == Frame::Capture;
+    // Without a mixer that says what is on air, a deck that plays is taken as heard
+    const bool airKnown =
+        std::any_of(in.decks.begin(), in.decks.end(), [](const auto& d) { return d.number != 0 && d.onAir; });
     v.laneCount = 0;
     for (const auto& d : in.decks)
     {
@@ -132,13 +136,14 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
         l.input = d.input;
         l.playing = d.playing;
         l.onAir = d.onAir;
+        l.live = d.playing && (d.onAir || ! airKnown);
         l.tempo = d.clock.bpm;
         l.beatScale = l.beats ? static_cast<float>(bpm / d.clock.bpm) : 1.0f;
         l.intoPx = intoPixel(deck, l.bar, l.phase, perBeat * static_cast<double>(l.beatScale));
         l.model = d.model;
         // Its track: now at its position, time at its pitch
-        l.hasWave = waves && (d.input || in.layout == Layout::Lanes) && d.wave != nullptr && d.wave->perSecond > 0 &&
-                    d.positionMs >= 0 && d.rate > 0;
+        l.hasWave = waves && (d.input || allDecks) && d.wave != nullptr && d.wave->perSecond > 0 && d.positionMs >= 0 &&
+                    d.rate > 0;
         if (! l.hasWave)
             continue;
         const double perMs = d.wave->perSecond / 1000;
@@ -202,10 +207,17 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
             return 2;
         return c.state == TakeCell::State::Playing ? 3 : 4;
     };
+    // D is for what is heard, or about to be, and the selected take
+    const auto matters = [&](int slot)
+    {
+        const auto& c = in.takes->cells[static_cast<std::size_t>(slot)];
+        return ! grid || rank(slot) < 3 || c.startWait || c.launchBeats >= 0;
+    };
     std::vector<int> shown; // pads
     for (int pad = 0; pad < kPadsPerPage; ++pad)
         if (const int slot = in.page.slotOf(pad);
-            slot >= 0 && in.takes->cells[static_cast<std::size_t>(slot)].state != TakeCell::State::Empty)
+            slot >= 0 && in.takes->cells[static_cast<std::size_t>(slot)].state != TakeCell::State::Empty &&
+            matters(slot))
             shown.push_back(pad);
     if (shown.size() > static_cast<std::size_t>(gui::home::kShownRows))
     {
@@ -292,6 +304,8 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
             // One nobody hears stands still at its top
             p.roundStart = c.launchBeats >= 0 ? c.launchBeats : c.onMain || ! p.silent ? -c.progress * round : 0;
             p.from = std::max(p.roundStart, 0.0f);
+            if (grid && c.onMain && c.launchBeats < 0) // and the rounds MAIN has heard of it
+                p.from = -(4 * static_cast<float>(c.heardBars) + v.phase);
             p.to = v.aheadBeats;
             add(p);
             break;

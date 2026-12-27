@@ -113,7 +113,7 @@ const std::vector<SettingDef>& defs()
          {"0", "1"},
          {"OFF", "ON"}},
         {"timeline_back", "TIMELINE BACK", "Bars of the past on the timeline", K::Number, "4", false, {}, {}, 1, 16},
-        {"timeline_ahead", "TIMELINE AHEAD", "Bars to come on the timeline", K::Number, "4", false, {}, {}, 1, 16},
+        {"timeline_ahead", "TIMELINE AHEAD", "Bars to come on the timeline", K::Number, "8", false, {}, {}, 1, 16},
         {"output2",
          "OUTPUT 2",
          "What the DJS-1000's second output plays: MAIN, LINE IN passed through, or as left",

@@ -197,7 +197,7 @@ bool Home::startArrangement()
         return false;
     };
     if (steps_.arrangement() == nullptr)
-        return refused("NO ARRANGEMENT YET, SHIFT + PATTERN RECORDS ONE");
+        return refused("NO ARRANGEMENT YET, RECORD ONE ON PATTERN");
     if (! view_.timeline.beats)
         return refused("NO BEATS TO PLAY IT ON");
     if (! canStep("ARRANGEMENT"))

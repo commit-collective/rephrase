@@ -32,7 +32,7 @@
 //                    beats), always synced, never MASTER. Playing: pause, the takes on air muted but running on.
 //                    Paused: unmute them at once, where they are then
 //   STOP             stop: the takes are silent. The next PLAY launches from the top
-//   BAR 1 to 4       the layout: A one big timeline, B a lane for each deck, C big pads, D the arrangement. So does a
+//   BAR 1 to 4       the layout: A the sequence, B the input to record from, C big pads, D the grid. So does a
 //   touch on the
 //                    A B C D boxes at the right edge of the screen. The last one is remembered
 //   NUDGE -          undo the last edit: a take recorded, re-recorded or deleted, or a knob's turn. It comes back at
@@ -125,7 +125,7 @@ struct HomeSettings
     int lengthBeats = 4;
     int gridBeats = 4;
     int offsetMs = 0;
-    int timelineBackBars = 4, timelineAheadBars = 4;            // the timeline's span around now
+    int timelineBackBars = 4, timelineAheadBars = 8;            // the timeline's span around now
     ModeLayouts layouts;                                        // each mode's layout, A, B or C (gui::home::Layout)
     bool inputMonitor = false;                                  // LINE IN in PHONES
     bool sampling = false;                                      // the mode, performing on the first run (app/Modes.h)
@@ -183,6 +183,7 @@ public:
     void cancelStepHolds() noexcept { stepHolds_.cancel(); }
     // The layout shown and the SLICE, HOT SLICE or FX page over it, for the way back (app/Pages.h)
     Page page() const noexcept { return {over_, static_cast<int>(view_.layout), view_.sampling}; }
+    bool arranging() const noexcept { return arranger_.playing() || arranger_.recording(); }
     // Shows a layout, or the SLICE, HOT SLICE or FX page of the mode the app is in
     void show(const Page& p)
     {
@@ -323,8 +324,8 @@ private:
     void runArranger(double nowMs);
     void followArrangement(const Arranger::Due& due, const Arranger::Live& live);
     void followSteps(const Session& now);
-    void playArrangement();                             // PATTERN: plays or stops it, or stops recording
-    void recordArrangement();                           // SHIFT + PATTERN: records one, or over the one that plays
+    void playArrangement();                             // SHIFT + PATTERN: plays or stops it, or stops recording
+    void recordArrangement();                           // RECORD: records one, or over the one that plays
     void arrange(std::shared_ptr<const Arrangement> a); // another arrangement, or none, a step of its own
     void endArrangement();
     void stopArranger();
@@ -436,6 +437,8 @@ private:
     bool loopPage() const noexcept { return over_ == PageKind::Loop; }   // MODE
     // A page in the layout's place, with the selected take's knobs
     bool takePage() const noexcept { return slicePages() || fxPage() || stemsPage() || loopPage(); }
+    // PATTERN: the arrangement in the layout's place. The pads and the knobs stay the layout's.
+    bool arrangerPage() const noexcept { return over_ == PageKind::Arranger; }
     bool beginEdit(int slot, int what); // a playing take's knob moves: false when it cannot
     void editFx(int knob, ParamEdit::Kind kind, int value, bool fine); // the FX page's knobs
     FxNow fxNow(double nowMs) const;
@@ -613,7 +616,7 @@ private:
     const Arrangement* arranged_ = nullptr;            // the arrangement as the last frame saw it, only compared
     std::array<PadTake, engine::kTakes> arrangedTo_{}; // what it last asked of each pad of arrangedPads_
     std::uint32_t arrangedPads_ = 0;
-    bool arrangedFirst_ = false;   // it changed a take or a knob since PATTERN started it
+    bool arrangedFirst_ = false;   // it changed a take or a knob since it was started
     bool arrangedFollows_ = false; // and that is kept as a step
     double lanesMs_ = 0;
     std::array<std::uint32_t, engine::kTakes> applyAt_{}; // Engine::sent() after an undo's command to the pad
@@ -656,7 +659,7 @@ private:
     std::array<float, 16> overviewPeak_{};     // the loudest sample in those parts
     std::array<CutMarks, 16> cuts_{};          // where each take was cut, for the timeline
     WaveHistory history_;                      // LINE IN's waveform, for the timeline
-    int backBars_ = 4, aheadBars_ = 4;
+    int backBars_ = 4, aheadBars_ = 8;
     std::array<DeckClock, 4> deckClocks_{};
     WaveHistory mainHistory_;                                          // what the takes played on MAIN
     std::array<std::shared_ptr<const prolink::TrackWave>, 4> waves_{}; // what deckClocks_ points to

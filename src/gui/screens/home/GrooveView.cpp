@@ -41,7 +41,7 @@ void grooveGrid(DrawList& dl, const HomeView& view, const UiContext& ctx)
 void grooveStrip(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
-    const bool grooving = view.takePage == TakePage::Groove;
+    const bool grooving = view.page == HomePage::Groove;
     const Box mode = kGrooveModeBox;
     const float y = mode.y + mode.h * 0.5f;
     float x = kTimelineBox.x;

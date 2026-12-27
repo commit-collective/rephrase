@@ -1,7 +1,7 @@
 // The pages the screen shows and the way back through them. BACK goes to the page shown before, HOME to the mode's
-// layout with nothing over it. A page is a layout (A, B or C), or a page over it: SLICE, HOT SLICE, SCALE,
-// LOOP, FX, the settings, PROJECT or SCENE. SLICE and HOT SLICE are two sides of one page: going between them is no
-// step. Changing the mode starts the way back anew, as each mode has its own layout.
+// layout with nothing over it. A page is a layout (A, B, C or D), or a page over it: SLICE, HOT SLICE, SCALE,
+// LOOP, FX, PATTERN, the settings, PROJECT or SCENE. SLICE and HOT SLICE are two sides of one page: going between them
+// is no step. Changing the mode starts the way back anew, as each mode has its own layout.
 //
 // Plain code for the UI thread, tested on the host (tests/pages_test.cpp).
 #pragma once
@@ -21,6 +21,7 @@ enum class PageKind : std::uint8_t
     Stems,  // SCALE
     Loop,   // MODE
     Fx,
+    Arranger, // PATTERN
     Settings,
     Project,
     Scene,

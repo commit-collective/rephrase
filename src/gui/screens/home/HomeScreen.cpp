@@ -3,8 +3,10 @@
 #include "gui/core/FitText.h"
 #include "gui/screens/home/ArrangerLanes.h"
 #include "gui/screens/home/FxChainView.h"
+#include "gui/screens/home/GridLanes.h"
 #include "gui/screens/home/GrooveView.h"
 #include "gui/screens/home/HomeLayout.h"
+#include "gui/screens/home/LaneDraw.h"
 #include "gui/screens/home/LoopView.h"
 #include "gui/screens/home/PadDraw.h"
 #include "gui/screens/home/SliceViewer.h"
@@ -102,7 +104,7 @@ void meters(DrawList& dl, const HomeView& view, const tk::Palette& p)
 {
     for (int which = 0; which < 2; ++which)
     {
-        const Box b = meterBox(shownLayout(view), which);
+        const Box b = meterBox(frameOf(view), which);
         const bool in = which == 0;
         const Column m{b.y + kMeterLabelH, b.y + b.h};
         const std::uint32_t back = in && ! view.lineIn       ? withAlpha(p.warn, 0.4f)
@@ -181,7 +183,7 @@ void layoutSelector(DrawList& dl, const HomeView& view, const UiContext& ctx)
     {
         const Box b = layoutBox(i);
         const RectF box{b.x, b.y, b.w, b.h};
-        const bool on = view.takePage == TakePage::None && static_cast<int>(view.layout) == i;
+        const bool on = view.page == HomePage::None && static_cast<int>(view.layout) == i;
         if (on)
             controlFill(dl, box, p.accent);
         else
@@ -222,23 +224,6 @@ void ownTile(DrawList& dl, const HomeView& view, const UiContext& ctx, float x)
         dl.text(x + kTilePad, mid + 8, Align::Left, TextStyleId::Caption, warn ? p.warn : p.muted, why.second);
     }
     layoutSelector(dl, view, ctx);
-}
-
-// The browse knob's cursor: white corners flush with the box's own corners, apart from the selected take's frame
-void browseMark(DrawList& dl, const RectF& r, const tk::Palette& p)
-{
-    constexpr float kLen = 9, kW = 2;
-    const float x0 = r.x, y0 = r.y, x1 = r.x + r.w, y1 = r.y + r.h;
-    for (const float x : {x0, x1 - kLen})
-    {
-        dl.fill({x, y0, kLen, kW}, p.text);
-        dl.fill({x, y1 - kW, kLen, kW}, p.text);
-    }
-    for (const float y : {y0, y1 - kLen})
-    {
-        dl.fill({x0, y, kW, kLen}, p.text);
-        dl.fill({x1 - kW, y, kW, kLen}, p.text);
-    }
 }
 
 void decks(DrawList& dl, const HomeView& view, const UiContext& ctx)
@@ -450,121 +435,6 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y,
     dl.text(x, y, Align::Left, TextStyleId::Label, p.muted, text);
 }
 
-// The time axis across a box: now fixed at the share of the span behind it, the beats evenly spaced. Now is `into` its
-// pixel, so a place keeps to whole pixels and steps to the next one when the waveforms do.
-struct Axis
-{
-    float nowX, perBeat, into;
-    float at(float beats) const { return nowX + into + beats * perBeat; }
-    float x(float beats) const { return std::floor(at(beats) + kSettled); }
-    // Off the whole pixels, where many places are: those would flicker between two
-    static constexpr float kSettled = 0.02f;
-};
-
-Axis axisOf(const TimelineView& t, const RectF& r, float into)
-{
-    const float span = t.backBeats + t.aheadBeats;
-    return {std::round(r.x + r.w * t.backBeats / span), r.w / span, into};
-}
-
-// The bars and beats of a deck whose bar is at `phase` now, as Deckbench draws a deck's strip: every other bar a
-// little lighter, the downbeats in red and the beats in a dimmer grey, all full height, the past dimmer. `bar` is the
-// number of the bar now is in: a shade goes with its bar as it scrolls by. `scale` is one of the deck's beats in the
-// master's: its bars at its own tempo.
-void beatGrid(DrawList& dl, const tk::Palette& p, const TimelineView& t, const Axis& a, const RectF& r, float phase,
-              std::int64_t barNow, float scale = 1)
-{
-    const float right = r.x + r.w;
-    scale = std::clamp(scale, 0.25f, 4.0f);
-    const float first = -phase - 4.0f * std::ceil((t.backBeats / scale - phase) / 4.0f);
-    for (int n = 0;; ++n)
-    {
-        const float bar = first + 4.0f * static_cast<float>(n);
-        if (bar > t.aheadBeats / scale)
-            break;
-        const bool lighter = ((barNow + std::lround((bar + phase) / 4.0f)) & 1) != 0;
-        const float x0 = std::max(a.x(bar * scale), r.x), x1 = std::min(a.x((bar + 4) * scale), right);
-        if (lighter && x1 > x0)
-            dl.fill({x0, r.y, x1 - x0, r.h}, withAlpha(p.lineStrong, 0.18f));
-        for (int k = 0; k < 4; ++k)
-        {
-            const float x = a.x((bar + static_cast<float>(k)) * scale);
-            if (x < r.x || x > right - 1)
-                continue;
-            const float dim = bar + static_cast<float>(k) < 0 ? 0.45f : 1.0f;
-            if (k == 0)
-                dl.fill({x - 1, r.y, 2, r.h}, withAlpha(p.danger, dim));
-            else
-                dl.fill({x, r.y, 1, r.h}, withAlpha(p.muted, 0.45f * dim));
-        }
-    }
-}
-
-// LINE IN or MAIN, up to now
-void pastWave(DrawList& dl, const HomeView& view, const std::array<base::WaveColumn, kTimelinePx>& past,
-              std::uint32_t ink, const Axis& a, const RectF& r)
-{
-    const int shown = std::min(static_cast<int>(a.nowX - r.x), view.timeline.nowPx);
-    waveIn(dl, r);
-    for (int px = 0; px < shown; ++px)
-        waveColumn(dl, past[static_cast<std::size_t>(px)], {view.waveStyle, ink}, 0.85f);
-}
-
-// A deck's track, past and ahead, from its analysis: blue without rekordbox's colours, brighter ahead of now where it
-// is still to come. `ahead` leaves the past out.
-void trackWave(DrawList& dl, const HomeView& view, const tk::Palette& p, const TimelineView::Lane& l, const Axis& a,
-               const RectF& r, bool ahead = false)
-{
-    const auto& t = view.timeline;
-    if (! l.hasWave)
-        return;
-    const float left = ahead ? a.nowX - r.x : 0;
-    waveIn(dl, {r.x + left, r.y, r.w - left, r.h});
-    for (int px = static_cast<int>(left); px < std::min(static_cast<int>(r.w), t.widthPx); ++px)
-        waveColumn(dl, l.wave[static_cast<std::size_t>(px)], {view.waveStyle, p.sync},
-                   r.x + static_cast<float>(px) < a.nowX ? 0.5f : 1.0f);
-}
-
-// The input deck's lane, when it is on the link.
-const TimelineView::Lane* inputLane(const TimelineView& t)
-{
-    for (int i = 0; i < t.laneCount; ++i)
-        if (t.lanes[static_cast<std::size_t>(i)].input)
-            return &t.lanes[static_cast<std::size_t>(i)];
-    return nullptr;
-}
-
-// Whether the input's waveform is LINE IN up to now: while SAMPLING, or when its track has none
-bool showsLineIn(const HomeView& view, const TimelineView::Lane* input)
-{
-    return view.sampling || input == nullptr || ! input->hasWave;
-}
-// The input: LINE IN with the track only ahead of now, or its track alone
-void inputWave(DrawList& dl, const HomeView& view, const tk::Palette& p, const TimelineView::Lane* input, const Axis& a,
-               const RectF& r)
-{
-    const bool lineIn = showsLineIn(view, input);
-    if (lineIn)
-        pastWave(dl, view, view.timeline.past, p.text, a, r);
-    if (input != nullptr)
-        trackWave(dl, view, p, *input, a, r, lineIn);
-}
-
-RectF rectOf(const Box& b)
-{
-    return {b.x, b.y, b.w, b.h};
-}
-
-// Which sound a waveform is, over its left or right end
-void waveTag(DrawList& dl, const UiContext& ctx, const RectF& r, Align side, std::string_view text)
-{
-    constexpr float kTagH = 11, kPad = 4;
-    const float w = ctx.measure(TextStyleId::Caption, text) + 2 * kPad, h = std::min(kTagH, r.h);
-    const float x = side == Align::Left ? r.x : r.x + r.w - w;
-    dl.fill({x, r.y, w, h}, withAlpha(ctx.palette.bg, 0.7f));
-    dl.text(x + kPad, r.y + h * 0.5f, Align::Left, TextStyleId::Caption, ctx.palette.text, text);
-}
-
 // A and C's waveforms in `s`, each with its name. INPUT inside Rephrase has no waveform but MAIN's.
 void signalWaves(DrawList& dl, const HomeView& view, const UiContext& ctx, const Axis& a, const SignalBoxes& s)
 {
@@ -601,23 +471,6 @@ void signalGround(DrawList& dl, const HomeView& view, const tk::Palette& p, cons
         dl.fill(rectOf(b), p.unlit);
         if (t.beats)
             beatGrid(dl, p, t, a, rectOf(b), t.phase, t.bar);
-    }
-}
-
-// The take's rounds as it plays them, one after the other from `roundFrom`: each the part of the take its round reads.
-// A round starts on a whole pixel, so its columns stay the same as it scrolls. In one colour, as it is small.
-void takeWave(DrawList& dl, const TakeCell& cell, const RectF& r, float roundFrom, float pixelsPerRound,
-              std::uint32_t ink, float alpha)
-{
-    const float round = std::max(pixelsPerRound, 1.0f), column = roundShare(cell) / round;
-    const auto first = static_cast<int>(std::lround(r.x)), end = static_cast<int>(std::lround(r.x + r.w));
-    dl.wave(static_cast<float>(first), r.y + r.h * 0.5f, r.h * 0.5f - 1, WaveSide::Both);
-    for (int px = first; px < end; ++px)
-    {
-        const auto x = static_cast<float>(px);
-        const float start = std::round(roundFrom + std::floor((x + 0.5f - roundFrom) / round) * round);
-        const float from = playedShare(cell, std::clamp((x - start) / round, 0.0f, 0.9999f));
-        solidColumn(dl, takePart<base::WaveLevel>(cell.overview, from, from + column), ink, alpha);
     }
 }
 
@@ -1123,6 +976,27 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
         dl.text(modeX, modeY + 9, Align::Centre, TextStyleId::Label, view.loop.waits ? p.warn : p.on,
                 "LOOP " + view.loop.name);
 }
+// A page of the selected take: the page, and the miniature pads or HOT SLICE's cells beside it
+void takePage(DrawList& dl, const HomeView& view, const UiContext& ctx)
+{
+    if (view.page == HomePage::Fx)
+        fxChainView(dl, view, ctx);
+    else if (view.page == HomePage::Loop)
+        loopPage(dl, view, ctx);
+    else
+    {
+        sliceViewer(dl, view, ctx, rectOf(kSliceBox));
+        grooveStrip(dl, view, ctx);
+    }
+    selectedTake(dl, view, ctx, false);
+    if (grooveShown(view))
+    {
+        takeLine(dl, view.takes, ctx.palette);
+        grooveGrid(dl, view, ctx);
+    }
+    else
+        takes(dl, view.takes, ctx);
+}
 } // namespace
 
 void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx) const
@@ -1133,56 +1007,43 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
     header(dl, view, ctx);
     dl.fill({kLeft, kHeaderBottom, kRight - kLeft, static_cast<float>(tk::borderHairline)}, p.line);
 
-    switch (shownLayout(view))
+    const Frame frame = frameOf(view);
+    if (hasMeters(frame))
+        meters(dl, view, p);
+    if (hasTiles(frame) && frame != Frame::Capture)
     {
-    case Layout::Timeline:
         decks(dl, view, ctx);
         titleRow(dl, view, ctx, kBelowTiles + 5);
-        meters(dl, view, p);
-        if (view.takePage == TakePage::Fx)
-            fxChainView(dl, view, ctx);
-        else if (view.takePage == TakePage::Slice || view.takePage == TakePage::Groove)
-        {
-            sliceViewer(dl, view, ctx, {kSliceBox.x, kSliceBox.y, kSliceBox.w, kSliceBox.h});
-            grooveStrip(dl, view, ctx);
-        }
-        else if (view.takePage == TakePage::Loop)
-            loopPage(dl, view, ctx);
-        else
-            timeline(dl, view, ctx, {kTimelineBox.x, kTimelineBox.y, kTimelineBox.w, kTimelineBox.h});
-        selectedTake(dl, view, ctx, view.takePage == TakePage::None);
-        if (grooveShown(view))
-        {
-            takeLine(dl, view.takes, p);
-            grooveGrid(dl, view, ctx);
-        }
-        else
-            takes(dl, view.takes, ctx);
+    }
+    switch (frame)
+    {
+    case Frame::Sequence:
+        timeline(dl, view, ctx, rectOf(kTimelineBox));
+        selectedTake(dl, view, ctx, true);
+        takes(dl, view.takes, ctx);
         break;
-    case Layout::Lanes:
+    case Frame::Take:
+        takePage(dl, view, ctx);
+        break;
+    case Frame::Capture:
         ownTile(dl, view, ctx, tileX(4));
         titleRow(dl, view, ctx, kLanesTop + 10, tileX(4) - tk::space[4]);
-        meters(dl, view, p);
         lanes(dl, view, ctx);
         selectedTake(dl, view, ctx, false);
         takes(dl, view.takes, ctx);
         break;
-    case Layout::Pads:
-        decks(dl, view, ctx);
-        titleRow(dl, view, ctx, kBelowTiles + 5);
-        meters(dl, view, p);
-        if (view.takePage == TakePage::Stems)
-        {
-            stemPage(dl, view, ctx);
-            break;
-        }
-        barStrip(dl, view, ctx, {kBarStripBox.x, kBarStripBox.y, kBarStripBox.w, kBarStripBox.h});
-        bigPads(dl, view, ctx, {kBigPadsBox.x, kBigPadsBox.y, kBigPadsBox.w, kBigPadsBox.h});
+    case Frame::Stems:
+        stemPage(dl, view, ctx);
         break;
-    case Layout::Arranger:
-        decks(dl, view, ctx);
-        titleRow(dl, view, ctx, kBelowTiles + 5);
-        meters(dl, view, p);
+    case Frame::Pads:
+        barStrip(dl, view, ctx, rectOf(kBarStripBox));
+        bigPads(dl, view, ctx, rectOf(kBigPadsBox));
+        break;
+    case Frame::Grid:
+        titleRow(dl, view, ctx, kLanesTop + 3);
+        gridLanes(dl, view, ctx);
+        break;
+    case Frame::Arranger:
         arrangerLanes(dl, view, ctx);
         break;
     }

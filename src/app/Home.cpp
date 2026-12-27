@@ -239,9 +239,6 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::Arrange:
         playArrangement();
         break;
-    case H::ArrangeRec:
-        recordArrangement();
-        break;
     case H::Cue:
     {
         engine::TakeCommand cue;
@@ -1457,7 +1454,7 @@ void Home::readLink(double nowMs)
     }
     auto& titles = link_->titles();
     titles.wantWaves(base::os::Ipv4{s.state.address}, keys);
-    for (int n = 1; n <= 4; ++n) // the lanes of layout B
+    for (int n = 1; n <= 4; ++n) // the decks of views B and D
     {
         const auto& d = s.link.players[static_cast<std::size_t>(n)];
         auto& c = deckClocks_[static_cast<std::size_t>(n - 1)];
@@ -1656,12 +1653,12 @@ void Home::event(const engine::TakeEvent& e)
 void Home::touch(int x, int y)
 {
     APP_LOG_DEBUG("app", "TOUCH %d %d", x, y);
-    const auto layout = gui::home::shownLayout(view_);
-    if (const int at = gui::home::layoutAt(x, y); at >= 0)
+    const auto shown = gui::home::frameOf(view_);
+    if (const int at = gui::home::hasTiles(shown) ? gui::home::layoutAt(x, y) : -1; at >= 0)
         pickLayout(at);
     else if (const int knob = gui::home::encoderAt(x, y); knob > 0)
         resetKnob(knob);
-    else if (gui::home::inMeterAt(layout, x, y))
+    else if (gui::home::inMeterAt(shown, x, y))
         setInputMonitor(! view_.inputMonitor);
     else if (const int tile = fxPage() ? gui::home::fxTileAt(x, y) : -1; tile >= 0)
         fxTile_ = tile;
@@ -1685,14 +1682,15 @@ void Home::touch(int x, int y)
         exitLoop();
     else if (const int loop = loopPage() ? gui::home::loopPadAt(x, y) : -1; loop >= 0)
         loopPress(loop);
-    else if (const int pad = stemsPage()  ? -1
-                             : takePage() ? gui::home::miniPadAt(x, y)
-                                          : gui::home::takeAt(layout, view_.timeline, view_.sampling, x, y);
+    else if (const int pad = stemsPage() ? -1
+                             : takePage()
+                                 ? gui::home::miniPadAt(x, y)
+                                 : gui::home::takeAt(shown, view_.timeline, view_.sampling, view_.link.lineIn, x, y);
              page_.slotOf(pad) >= 0)
         view_.takes.selected = page_.slotOf(pad); // selected only: nothing is cued or switched
-    else if (const int deck = gui::home::deckAt(layout, view_.timeline, x, y); deck != 0)
+    else if (const int deck = gui::home::deckAt(shown, view_.timeline, x, y); deck != 0)
         setInput(deck);
-    else if (layout == gui::home::Layout::Arranger)
+    else if (shown == gui::home::Frame::Arranger)
         touchArranger(x, y);
 }
 
@@ -1741,11 +1739,10 @@ void Home::setTimelineSpan(int backBars, int aheadBars)
     aheadBars_ = std::clamp(aheadBars, 1, 16);
 }
 
-// BAR 1 to 4 and the A B C D boxes: the layout, out of the SLICE and FX pages
+// BAR 1 to 4 and the A B C D boxes: the layout, out of the pages over it
 void Home::pickLayout(int index)
 {
-    if (takePage())
-        over_ = PageKind::Layout;
+    over_ = PageKind::Layout;
     setLayout(index);
 }
 
@@ -1786,12 +1783,13 @@ void Home::readTakes(double nowMs)
     auto& t = view_.takes;
     const auto& s = snap_;
     view_.transport.startBeats = s.startBeats;
-    view_.takePage = fxPage()       ? gui::home::TakePage::Fx
-                     : stemsPage()  ? gui::home::TakePage::Stems
-                     : loopPage()   ? gui::home::TakePage::Loop
-                     : groovePage() ? gui::home::TakePage::Groove
-                     : slicePages() ? gui::home::TakePage::Slice
-                                    : gui::home::TakePage::None;
+    view_.page = fxPage()         ? gui::home::HomePage::Fx
+                 : stemsPage()    ? gui::home::HomePage::Stems
+                 : loopPage()     ? gui::home::HomePage::Loop
+                 : groovePage()   ? gui::home::HomePage::Groove
+                 : slicePages()   ? gui::home::HomePage::Slice
+                 : arrangerPage() ? gui::home::HomePage::Arranger
+                                  : gui::home::HomePage::None;
     t.hint = gate_.on()     ? "PADS WAIT \xC2\xB7 STRIP HOLD: THE DROP"
              : groovePage() ? (shift_ ? "REGROOVE \xC2\xB7 PAD SELECTS A TAKE" : "REGROOVE \xC2\xB7 HOLD A PAD: A FILL")
              : stemsPage()  ? (view_.stemType < 0 ? "CHOOSE A STEM \xC2\xB7 SHIFT + PAD SPLITS A TAKE"
@@ -2982,9 +2980,9 @@ void Home::lamps(surface::LampFrame& f) const
                              : t == T::Paused   ? M::BlinkSlow
                                                 : M::Off,
                              lc::white};
-    // The BAR keys show the layout, but SLICE and FX have their own. The lamps over them show the step keys' page, and
+    // The BAR keys show the layout, unless a page is over it. The lamps over them show the step keys' page, and
     // flash slowly for the page of the snapshot that plays when it is another one.
-    const int layout = takePage() ? -1 : static_cast<int>(view_.layout);
+    const int layout = over_ != PageKind::Layout ? -1 : static_cast<int>(view_.layout);
     const hal::Control keys[] = {hal::Control::Bar1, hal::Control::Bar2, hal::Control::Bar3, hal::Control::Bar4};
     const hal::Control over[] = {hal::Control::BarPosition1, hal::Control::BarPosition2, hal::Control::BarPosition3,
                                  hal::Control::BarPosition4};
@@ -2997,7 +2995,10 @@ void Home::lamps(surface::LampFrame& f) const
                                                                        : M::Off,
                       lc::white};
     }
-    f[hal::Control::Pattern] = {arranger_.recording() ? M::BlinkSlow : arranger_.playing() ? M::On : M::Off, lc::white};
+    f[hal::Control::Pattern] = {arranger_.recording()                   ? M::BlinkSlow
+                                : arranger_.playing() || arrangerPage() ? M::On
+                                                                        : M::Off,
+                                lc::white};
     f[hal::Control::Sync] = {ownClock_.synced() ? M::On : M::Off, lc::white};
     // MASTER beats with the own clock, whose tempo it taps, and with a MIDI clock
     const bool beat = clock_ != gui::home::LinkView::Clock::Master && lastFrameMs_ - masterBeats_.beatMs < kBeatLitMs;
@@ -3101,8 +3102,8 @@ void Home::frame(double nowMs)
     in.master = {masterBeats_.valid, masterBeats_.beatMs, masterBeats_.barBeat, masterBeats_.bpm};
     in.page = page_;
     in.decks = deckClocks_;
-    in.layout = gui::home::shownLayout(view_);
-    in.widthPx = gui::home::timelineWidth(in.layout);
+    in.frame = gui::home::frameOf(view_);
+    in.widthPx = gui::home::timelineWidth(in.frame);
     in.backBars = zoomedBars(backBars_, zoom_);
     in.aheadBars = zoomedBars(aheadBars_, zoom_);
     // The browse knob's cursor, while it shows

@@ -63,7 +63,8 @@ struct DeckClock
 struct TimelineInput
 {
     double nowMs = 0;
-    const WaveHistory* output = nullptr; // what Rephrase played on MAIN
+    const WaveHistory* output = nullptr;                 // what Rephrase played on MAIN
+    gui::home::Layout layout = gui::home::Layout::Lanes; // the one shown: only the waveforms it draws are made
     int widthPx = gui::home::kTimelinePx;
     MasterClock master;
     double clockBpm =

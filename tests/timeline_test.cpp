@@ -2,6 +2,7 @@
 #include "app/Timeline.h"
 #include "gui/screens/home/HomeLayout.h"
 
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <utility>
@@ -176,6 +177,22 @@ void barsAndPast()
         app::fillTimeline(v, in);
         CHECK(near(at(0.97f), 1) && near(at(2.9f), 0));
         in.decks[2].rate = 1;
+    }
+    // Only the waveforms that the layout draws are made: the input's track on A, none on D
+    {
+        using gui::home::Layout;
+        auto one = in;
+        one.decks[0].wave = &w;
+        one.decks[0].positionMs = 1500;
+        const auto made = [&](Layout layout)
+        {
+            one.layout = layout;
+            app::fillTimeline(v, one);
+            return std::array{v.lanes[0].hasWave, v.lanes[1].hasWave, v.past[200].level == 20};
+        };
+        CHECK((made(Layout::Lanes) == std::array{true, true, true}));
+        CHECK((made(Layout::Timeline) == std::array{false, true, true}));
+        CHECK((made(Layout::Arranger) == std::array{false, false, false}));
     }
     in.decks[2].wave = nullptr;
     in.decks[2].clock.bpm = 120;

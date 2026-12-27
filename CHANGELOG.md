@@ -2,6 +2,14 @@
 
 Newest first. A release is a tagged commit.
 
+## Not yet released
+
+The screen takes about half the processor time it did.
+
+### Screen
+
+- Every layout draws in half the time or less, so the screen keeps up better while a lot plays.
+
 ## v0.15.0
 
 Rephrase records any source: straight from a player's track, or from LINE IN without CDJs, at a tempo you tap or on

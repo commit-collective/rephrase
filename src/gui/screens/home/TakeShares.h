@@ -5,12 +5,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace gui::home
 {
 inline float wrapShare(float x) noexcept
 {
-    x = std::fmod(x, 1.0f);
+    x -= static_cast<float>(static_cast<std::int32_t>(x)); // what std::fmod(x, 1) gives, without the call
     return x < 0 ? x + 1 : x;
 }
 // The part of a take its round plays, from its START, as long as LENGTH says

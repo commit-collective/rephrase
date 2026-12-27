@@ -93,7 +93,7 @@ double nowMs() noexcept
 class GlesRenderer final : public Renderer
 {
 public:
-    GlesRenderer(hal::RenderSurface& s, const GlyphAtlas& atlas) : surface_(s), atlas_(atlas), damage_(&atlas) {}
+    GlesRenderer(hal::RenderSurface& s, const GlyphAtlas& atlas) : surface_(s), atlas_(atlas) {}
     ~GlesRenderer() override
     {
         if (api_ != nullptr && surface_.makeCurrent())
@@ -151,13 +151,14 @@ public:
     int width() const noexcept override { return w_; }
     int height() const noexcept override { return h_; }
     std::string describe() const override { return info_; }
-    void setDamageTracking(bool on) override { damage_.setEnabled(on); }
-    void invalidate() override { damage_.forceFull(); }
+    void setDamageTracking(bool on) override { skipSame_ = on; }
+    void invalidate() override { drawn_ = false; }
 
     bool render(const DrawList& list, FrameTiming& t) override
     {
         const double a = nowMs();
-        if (damage_.compute(list, w_, h_) == FrameDamage::Kind::None)
+        // It draws a frame whole or not at all, so it needs no damage, only whether the frame is the last one again
+        if (drawn_ && skipSame_ && ! list.invalidatedAll() && list.invalidated().empty() && list.sameDrawing(last_))
         {
             t.damagedPixels = 0;
             t.rasterMs = nowMs() - a;
@@ -166,9 +167,11 @@ public:
         }
         if (! surface_.makeCurrent())
         {
-            damage_.forceFull();
+            drawn_ = false;
             return false;
         }
+        last_ = list;
+        drawn_ = true;
         build(list);
         sendWaves();
         bg_ = background(list);
@@ -504,7 +507,8 @@ private:
     int waveColumn_ = 0;                              // the next free texel of the last rows
     std::uint32_t bg_ = 0;
     std::string info_;
-    FrameDamage damage_;
+    DrawList last_; // the frame on the screen, when one was drawn
+    bool drawn_ = false, skipSame_ = true;
 };
 } // namespace
 

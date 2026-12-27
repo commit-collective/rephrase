@@ -27,7 +27,9 @@ constexpr double kMasterFpb = kRate * 60 / 127; // the master, at 127 BPM
 constexpr int kPeriod = 64;
 constexpr double kBudgetUs = kPeriod * 1e6 / kRate;
 constexpr int kSlots = 16;
-constexpr int kMovingPeriods = 4608; // about 6.7 s: every knob of the moving case there and back, and its last launches
+// About 6.5 s: every knob of the moving case there and back (3200), and the bar its last launches may wait for (1302),
+// up to where they would stop again
+constexpr int kMovingPeriods = 4480;
 constexpr std::uint32_t kTakeFrames = 44100 * 8;
 
 // What one case sets on each take

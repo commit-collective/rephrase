@@ -28,6 +28,7 @@ struct RectF
     float x = 0, y = 0, w = 0, h = 0;
     float right() const noexcept { return x + w; }
     float bottom() const noexcept { return y + h; }
+    bool operator==(const RectF&) const = default;
 };
 
 enum class Align : std::uint8_t
@@ -87,6 +88,7 @@ struct DrawCmd
     std::uint32_t argb = 0;
     std::uint32_t textOffset = 0, textLength = 0; // Curve: its points. Wave: its columns
     WaveSide side = WaveSide::Both;               // Wave
+    bool operator==(const DrawCmd&) const = default;
 };
 
 class DrawList
@@ -188,6 +190,11 @@ public:
         cmds_.back().rect.w += 1;
     }
 
+    // Whether both draw the same frame, whatever damage was added to them
+    bool sameDrawing(const DrawList& o) const noexcept
+    {
+        return cmds_ == o.cmds_ && text_ == o.text_ && curves_ == o.curves_ && bars_ == o.bars_;
+    }
     std::span<const DrawCmd> commands() const noexcept { return cmds_; }
     std::span<const float> curveOf(const DrawCmd& c) const noexcept
     {

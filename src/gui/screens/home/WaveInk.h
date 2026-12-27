@@ -50,8 +50,10 @@ inline WaveBar waveBar(const base::WaveColumn& c, WaveStyle style, std::uint32_t
     return {{c.level, tall(std::min(low, mid)), tall(high)}, 255, {low > mid ? kLow : kMid, kLowMid, kHigh}};
 }
 
-// A take's waveform from `from` to `to`, shares of it, as a pixel of it. Over the take's end: its last column
-inline base::WaveColumn takePart(std::span<const base::WaveColumn> wave, float from, float to) noexcept
+// A take's waveform from `from` to `to`, shares of it, as a pixel of it. Over the take's end: its last column.
+// base::WaveLevel leaves its colours out.
+template <class Column = base::WaveColumn>
+Column takePart(std::span<const base::WaveColumn> wave, float from, float to) noexcept
 {
     const auto count = static_cast<std::int64_t>(wave.size());
     const auto columns = static_cast<double>(count);
@@ -59,7 +61,7 @@ inline base::WaveColumn takePart(std::span<const base::WaveColumn> wave, float f
                               [&](std::int64_t a, std::int64_t b)
                               {
                                   a = std::clamp<std::int64_t>(a, 0, count - 1);
-                                  return base::loudest(wave, a, std::max(b, a + 1));
+                                  return base::loudest<Column>(wave, a, std::max(b, a + 1));
                               });
 }
 } // namespace gui::home

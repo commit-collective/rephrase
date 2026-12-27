@@ -617,7 +617,7 @@ void takeWave(DrawList& dl, const TakeCell& cell, const RectF& r, float roundFro
         const auto x = static_cast<float>(px);
         const float start = std::round(roundFrom + std::floor((x + 0.5f - roundFrom) / round) * round);
         const float from = playedShare(cell, std::clamp((x - start) / round, 0.0f, 0.9999f));
-        waveColumn(dl, takePart(cell.overview, from, from + column), {WaveStyle::Solid, ink}, alpha);
+        solidColumn(dl, takePart<base::WaveLevel>(cell.overview, from, from + column), ink, alpha);
     }
 }
 
@@ -633,8 +633,8 @@ void wholeWave(DrawList& dl, const TakeCell& cell, const RectF& r, std::uint32_t
         const float into = wrapShare(at - cell.roundStart);
         const bool plays = into < share;
         const float from = plays ? playedShare(cell, into / share) : at;
-        const auto c = takePart(cell.overview, from, from + 1 / std::max(r.w, 1.0f));
-        waveColumn(dl, c, {WaveStyle::Solid, ink}, plays ? bright : dim);
+        const auto c = takePart<base::WaveLevel>(cell.overview, from, from + 1 / std::max(r.w, 1.0f));
+        solidColumn(dl, c, ink, plays ? bright : dim);
     }
 }
 // Where the take plays now across the whole take of `r`: it runs through its round and goes back to its start

@@ -34,6 +34,23 @@ template <class Loudest>
 void fillWave(std::span<base::WaveColumn> out, int nowPx, std::int64_t nowGroup, double perPx, const Loudest& loudest)
 {
     const auto first = nowGroup - nowPx;
+    if (perPx >= 1) // each group is read once, for its own pixel and the two beside it
+    {
+        const auto read = [&](std::int64_t group)
+        {
+            return loudest(base::columnAt(static_cast<double>(group) * perPx),
+                           base::columnAt(static_cast<double>(group + 1) * perPx));
+        };
+        base::WaveColumn before = read(first - 1), own = read(first);
+        for (std::size_t px = 0; px < out.size(); ++px)
+        {
+            const base::WaveColumn after = read(first + static_cast<std::int64_t>(px) + 1);
+            out[px] = base::smoothed(before, own, after);
+            before = own;
+            own = after;
+        }
+        return;
+    }
     for (std::size_t px = 0; px < out.size(); ++px)
     {
         const auto group = static_cast<double>(first + static_cast<std::int64_t>(px));
@@ -96,6 +113,9 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
     v.phase = beats ? phaseOf(in.master) : 0.0f;
     v.bar = count(0, v.phase);
     v.intoPx = intoPixel(0, v.bar, v.phase, perBeat);
+    // The waveforms that `layout` draws: the decks' are on B, and the input's own on A and C too
+    using gui::home::Layout;
+    const bool waves = in.layout != Layout::Arranger;
     v.laneCount = 0;
     for (const auto& d : in.decks)
     {
@@ -117,7 +137,8 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
         l.intoPx = intoPixel(deck, l.bar, l.phase, perBeat * static_cast<double>(l.beatScale));
         l.model = d.model;
         // Its track: now at its position, time at its pitch
-        l.hasWave = d.wave != nullptr && d.wave->perSecond > 0 && d.positionMs >= 0 && d.rate > 0;
+        l.hasWave = waves && (d.input || in.layout == Layout::Lanes) && d.wave != nullptr && d.wave->perSecond > 0 &&
+                    d.positionMs >= 0 && d.rate > 0;
         if (! l.hasWave)
             continue;
         const double perMs = d.wave->perSecond / 1000;
@@ -135,7 +156,7 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
         [&](const WaveHistory* h, std::int64_t& held, std::array<base::WaveColumn, gui::home::kTimelinePx>& out)
     {
         out.fill({});
-        if (h == nullptr)
+        if (h == nullptr || ! waves)
             return;
         constexpr double kLate = 2; // columns: they come a few at a time
         const double perPx = beatMs / perBeat / WaveHistory::kColumnMs;

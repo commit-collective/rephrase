@@ -26,8 +26,13 @@ inline void waveIn(DrawList& dl, const RectF& r, WaveSide side = WaveSide::Both)
 inline void waveColumn(DrawList& dl, const base::WaveColumn& c, const WaveLook& look, float alpha)
 {
     auto bar = waveBar(c, look.style, look.plain);
-    bar.alpha = static_cast<std::uint8_t>(std::lround(alpha * 255));
+    bar.alpha = base::nearest(alpha * 255);
     dl.waveBar(bar);
+}
+// The same of a waveform in one colour
+inline void solidColumn(DrawList& dl, const base::WaveLevel& c, std::uint32_t ink, float alpha)
+{
+    waveColumn(dl, {.level = c.level}, {WaveStyle::Solid, ink}, alpha);
 }
 
 inline void playhead(DrawList& dl, float x, float top, float bottom, std::uint32_t ink)

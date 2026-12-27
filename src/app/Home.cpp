@@ -3092,7 +3092,8 @@ void Home::frame(double nowMs)
     in.master = {masterBeats_.valid, masterBeats_.beatMs, masterBeats_.barBeat, masterBeats_.bpm};
     in.page = page_;
     in.decks = deckClocks_;
-    in.widthPx = gui::home::timelineWidth(gui::home::shownLayout(view_));
+    in.layout = gui::home::shownLayout(view_);
+    in.widthPx = gui::home::timelineWidth(in.layout);
     in.backBars = zoomedBars(backBars_, zoom_);
     in.aheadBars = zoomedBars(aheadBars_, zoom_);
     // The browse knob's cursor, while it shows

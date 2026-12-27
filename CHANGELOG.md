@@ -4,7 +4,7 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
-Rephrase works without CDJs: it records any source on LINE IN on its own clock, at a tempo you tap.
+Rephrase works without CDJs: it records any source on LINE IN, at a tempo you tap or on another device's MIDI clock.
 Takes can come straight from the track on the player's drive, so you can sample any deck without switching LINE IN.
 
 ### Compatibility changes
@@ -15,6 +15,7 @@ Takes can come straight from the track on the player's drive, so you can sample 
 
 - With no player on LINK, takes from LINE IN are recorded on the own clock.
 - MASTER taps the own clock's tempo and is lit on its beats.
+- With MIDI CLOCK IN on, a groovebox or a computer sets the tempo and the beat over DIN or USB. It starts at OFF.
 
 ### Sampling
 

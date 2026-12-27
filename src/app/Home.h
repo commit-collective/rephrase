@@ -40,6 +40,7 @@
 //   NUDGE +          redo
 //   SYNC             lit: the takes play on the tempo master's beats, and on Rephrase's own clock while there are none.
 //                    Off: on its own clock (app/OwnClock.h)
+//   MIDI CLOCK IN    the setting: with no player on LINK, a device's clock is the master (app/ClockIn.h)
 //   TEMPO, RANGE     the own clock's tempo and the fader's reach. RESET: back to the tempo it took over at
 //   SHIFT + NUDGE    held: the own clock runs ahead (+) or falls back (-)
 //   SHIFT + BACK     quit to the boot menu. POWER (handled by Main) is the boot menu's standby
@@ -51,6 +52,7 @@
 #include "app/Arranger.h"
 #include "app/AudioPool.h"
 #include "app/Browse.h"
+#include "app/ClockIn.h"
 #include "app/DeckMatch.h"
 #include "app/DeleteHolds.h"
 #include "app/DropGate.h"
@@ -89,6 +91,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -133,6 +136,7 @@ struct HomeSettings
     MainFx mainFx;                                              // the effects on MAIN, as last left
     engine::TakeWarp warp;                                      // a new take's WARP, MARKER and SLICE GAP
     bool stemsAhead = false;                                    // STEMS AHEAD
+    bool clockIn = false;                                       // MIDI CLOCK IN
     Capture capture = Capture::Auto;                            // CAPTURE
     std::string takeName{kDefaultTakeName};                     // the takes' names (app/TakeName.h)
     std::string sessionsFolder;                                 // where sessions are saved, empty for nowhere
@@ -189,6 +193,12 @@ public:
     void setTimelineSpan(int backBars, int aheadBars);
     void setStemsAhead(bool on) noexcept { stemsAhead_ = on; } // the takes recorded from now on
     void setCapture(Capture capture) noexcept { capture_ = capture; }
+    void setClockIn(bool on) noexcept { followsClockIn_ = on; }
+    // A message of a MIDI input, read at `ms`
+    void midiIn(std::span<const std::uint8_t> bytes, int port, double ms) noexcept
+    {
+        clockIn_.message(bytes, port, ms);
+    }
     // Whether a mapping sends input.select to an output that is there
     void setInputSwitched(bool on) noexcept { inputSwitched_ = on; }
     void setPitchRange(int semitones) { pitchRange_ = std::clamp(semitones, 1, 24); }
@@ -469,8 +479,11 @@ private:
     bool shift_ = false, quit_ = false;
     PadPage page_; // the pads' slots
     OwnClock ownClock_;
-    TapTempo taps_;           // MASTER's, for the own clock
-    bool seenPlayer_ = false; // a player was on LINK since the start
+    ClockIn clockIn_;
+    bool followsClockIn_ = false;                                           // the setting MIDI CLOCK IN
+    gui::home::LinkView::Clock clock_ = gui::home::LinkView::Clock::Master; // what the takes play on
+    TapTempo taps_;                                                         // MASTER's, for the own clock
+    bool seenPlayer_ = false;                                               // a player was on LINK since the start
     DeleteHolds<> holds_;
     int overTold_ = -1; // the pad the panel said is deleted when let go
     GroovePads groovePads_;

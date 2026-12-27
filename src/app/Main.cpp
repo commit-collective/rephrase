@@ -350,6 +350,7 @@ int run(hal::PlatformSettings settings)
     homeSettings.warp = app::newTakeWarp(settingOf(settings, "warp"), settingOf(settings, "warp_marker"),
                                          settingOf(settings, "slice_gap"));
     homeSettings.stemsAhead = settingOf(settings, "stems_ahead") == "1";
+    homeSettings.clockIn = settingOf(settings, "midi_clock_in") == "1";
     homeSettings.capture = static_cast<app::Capture>(app::settingChoice("capture", settingOf(settings, "capture")));
     homeSettings.timelineAheadBars = std::atoi(settingOf(settings, "timeline_ahead").c_str());
     homeSettings.sessionsFolder = paths.data.empty() ? std::string{} : paths.data + "/" + kSessionsFolder;
@@ -525,6 +526,8 @@ int run(hal::PlatformSettings settings)
                 home.setStemsAhead(v == "1");
             else if (key == "capture")
                 home.setCapture(static_cast<app::Capture>(app::settingChoice(key, v)));
+            else if (key == "midi_clock_in")
+                home.setClockIn(v == "1");
             else if (key == "midi_sync" && midiSync)
                 midiSync->setMode(midiSyncMode(v));
             else if (key == "pitch_range")
@@ -546,7 +549,9 @@ int run(hal::PlatformSettings settings)
                 lastMidiScan = now;
             }
             midiIn.clear();
-            midi->poll(midiIn); // nothing uses MIDI in yet
+            midi->poll(midiIn);
+            for (const auto& m : midiIn)
+                home.midiIn({m.bytes, m.size}, m.port, static_cast<double>(m.timeNs) / 1e6);
         }
         for (const auto& a : home.takeActions())
             sendAction(a);

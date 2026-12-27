@@ -139,6 +139,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     launchBeats_ = defaults.launchBeats;
     warp_ = defaults.warp;
     stemsAhead_ = defaults.stemsAhead;
+    followsClockIn_ = defaults.clockIn;
     capture_ = defaults.capture;
     mainFx_ = defaults.mainFx;
     // The settings' values, set as any edit sets them. LENGTH starts on the deck's loop: set, then put back to LOOP,
@@ -1305,7 +1306,9 @@ void Home::setInput(int number)
 void Home::tapTempo(double nowMs)
 {
     if (! ownClock_.leads())
-        return notify("THE MASTER DECK SETS THE TEMPO. TURN SYNC OFF TO TAP");
+        return notify(view_.link.clock == gui::home::LinkView::Clock::Midi
+                          ? "THE MIDI CLOCK SETS THE TEMPO. TURN SYNC OFF TO TAP"
+                          : "THE MASTER DECK SETS THE TEMPO. TURN SYNC OFF TO TAP");
     const auto beat = taps_.tap(nowMs);
     char text[48];
     if (beat)
@@ -1489,28 +1492,42 @@ void Home::readLink(double nowMs)
 
 void Home::leadClock(double nowMs)
 {
+    using Clock = gui::home::LinkView::Clock;
     auto& v = view_.link;
-    const bool led = ownClock_.leads();
+    const auto playOn = [&](const ClockBeat& b)
+    {
+        masterBeats_ = {};
+        masterBeats_.valid = true;
+        masterBeats_.beatMs = b.beatMs;
+        masterBeats_.barBeat = b.barBeat;
+        masterBeats_.trackBeat = b.trackBeat;
+        masterBeats_.bpm = b.bpm;
+        v.masterTempo = b.bpm;
+    };
+    // The players come before a MIDI clock, also while they are paused: it would pull the takes to another tempo
+    const auto midi = followsClockIn_ && v.playerCount == 0 ? clockIn_.beat(nowMs) : std::nullopt;
+    if (midi && ownClock_.synced())
+        playOn(*midi);
+    auto clock = midi ? Clock::Midi : Clock::Master;
     if (ownClock_.synced() && masterBeats_.valid)
         ownClock_.follow({masterBeats_.beatMs, masterBeats_.barBeat, masterBeats_.trackBeat, masterBeats_.bpm});
     else
     {
-        const auto& own = ownClock_.run(nowMs);
-        masterBeats_ = {};
-        masterBeats_.valid = true;
-        masterBeats_.beatMs = own.beatMs;
-        masterBeats_.barBeat = own.barBeat;
-        masterBeats_.trackBeat = own.trackBeat;
-        masterBeats_.bpm = own.bpm;
-        v.masterTempo = own.bpm;
+        playOn(ownClock_.run(nowMs));
+        clock = Clock::Own;
     }
-    v.ownClock = ownClock_.leads();
-    if (led != v.ownClock)
-        APP_LOG_INFO("takes", "CLOCK %s at %.2f BPM", v.ownClock ? "its own" : "the master's", masterBeats_.bpm);
-    // With no players, LINE IN is cut on the own clock. Once there were some it waits for them, unless SYNC is off:
-    // the clock would drift from what they play. A take under way ends on the beats it began on.
+    if (clock != clock_)
+        APP_LOG_INFO("takes", "CLOCK %s at %.2f BPM",
+                     clock == Clock::Own    ? "its own"
+                     : clock == Clock::Midi ? "the MIDI clock's"
+                                            : "the master's",
+                     masterBeats_.bpm);
+    v.clock = clock_ = clock;
+    // With no players, LINE IN is cut on the MIDI clock or the own one. Once there were some the own one waits for
+    // them, unless SYNC is off: it would drift from what they play. A take under way ends on the beats it began on.
     seenPlayer_ = seenPlayer_ || v.playerCount > 0;
-    const bool alone = v.ownClock && v.playerCount == 0 && (! seenPlayer_ || ! ownClock_.synced());
+    const bool alone = v.playerCount == 0 &&
+                       (clock == Clock::Midi || (clock == Clock::Own && (! seenPlayer_ || ! ownClock_.synced())));
     v.lineIn = v.internal == 0 && (alone || (v.lineIn && recording()));
     if (v.internal == 0 && ! v.lineIn)
         return;
@@ -2972,8 +2989,8 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::Bar4] = {layout == 3 ? M::On : M::Off, lc::white};
     f[hal::Control::Pattern] = {arranger_.recording() ? M::BlinkSlow : arranger_.playing() ? M::On : M::Off, lc::white};
     f[hal::Control::Sync] = {ownClock_.synced() ? M::On : M::Off, lc::white};
-    // MASTER beats with the own clock, whose tempo it taps
-    const bool beat = ownClock_.leads() && lastFrameMs_ - masterBeats_.beatMs < kBeatLitMs;
+    // MASTER beats with the own clock, whose tempo it taps, and with a MIDI clock
+    const bool beat = clock_ != gui::home::LinkView::Clock::Master && lastFrameMs_ - masterBeats_.beatMs < kBeatLitMs;
     f[hal::Control::Master] = {beat ? M::On : M::Off, lc::white};
     f[hal::Control::TempoReset] = {ownClock_.leads() && ownClock_.atReset() ? M::On : M::Off, lc::white};
     f[hal::Control::LiveSampling] = {view_.sampling ? M::On : M::Off, lc::white};

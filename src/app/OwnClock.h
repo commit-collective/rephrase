@@ -29,7 +29,8 @@ class OwnClock
 public:
     static constexpr std::array<int, 4> kRanges{6, 10, 16, 50}; // percent
     static constexpr int kFaderMax = 1023;
-    static constexpr double kBend = 0.03; // the tempo's change while NUDGE is held
+    static constexpr double kBend = 0.03;                  // the tempo's change while NUDGE is held
+    static constexpr double kSlowest = 40, kFastest = 300; // BPM, a tempo from outside that makes sense
 
     bool synced() const noexcept { return synced_; }
     void setSynced(bool on) noexcept { synced_ = on; }
@@ -141,9 +142,8 @@ public:
     }
 
 private:
-    static constexpr double kNear = 0.15;                  // BPM: the fader is at the tempo
-    static constexpr double kSlowest = 40, kFastest = 300; // a session's tempo that makes sense
-    static constexpr int kMiddle = 512, kRest = 8;         // the fader's middle, and how far around it counts as it
+    static constexpr double kNear = 0.15;          // BPM: the fader is at the tempo
+    static constexpr int kMiddle = 512, kRest = 8; // the fader's middle, and how far around it counts as it
 
     // The fader's tempo to a tenth of a BPM, as the header shows it, so its noise at rest changes nothing
     double faderBpm(int position) const noexcept

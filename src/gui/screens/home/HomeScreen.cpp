@@ -416,7 +416,10 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y,
     }
     char text[64];
     if (link.followed == 0)
-        std::snprintf(text, sizeof text, link.lineIn ? "LINE IN ON THE OWN CLOCK" : "NO INPUT DECK");
+        std::snprintf(text, sizeof text,
+                      ! link.lineIn                         ? "NO INPUT DECK"
+                      : link.clock == LinkView::Clock::Midi ? "LINE IN ON THE MIDI CLOCK"
+                                                            : "LINE IN ON THE OWN CLOCK");
     else
         std::snprintf(text, sizeof text, "DECK %d", link.followed);
     dl.text(kLeft, y, Align::Left, TextStyleId::Caption, p.muted, text);
@@ -1046,15 +1049,15 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
 
     const int master = view.link.masterNumber;
     const double tempo = view.link.masterTempo;
-    const bool ownClock = view.link.ownClock;
-    if (ownClock)
-        std::snprintf(text, sizeof text, "OWN CLOCK");
+    const bool deckLeads = view.link.clock == LinkView::Clock::Master;
+    if (! deckLeads)
+        std::snprintf(text, sizeof text, view.link.clock == LinkView::Clock::Midi ? "MIDI CLOCK" : "OWN CLOCK");
     else if (master != 0)
         std::snprintf(text, sizeof text, "MASTER %d", master);
     else
         std::snprintf(text, sizeof text, "NO MASTER");
     dl.text(kMasterX, kLabelY, Align::Centre, TextStyleId::Label,
-            ownClock      ? p.text
+            ! deckLeads   ? p.text
             : master != 0 ? p.master
                           : p.muted,
             text);

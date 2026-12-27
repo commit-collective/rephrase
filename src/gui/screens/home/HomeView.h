@@ -65,9 +65,15 @@ struct LinkView
     };
     std::array<Chip, 6> players{}; // the players on the link, by number
     int playerCount = 0;
-    int masterNumber = 0;   // the tempo master Rephrase follows, 1 to 6, 0 none
-    bool ownClock = false;  // the takes play on Rephrase's own clock, not on the master's beats
-    double masterTempo = 0; // the BPM of the one they play on, 0 unknown
+    int masterNumber = 0; // the tempo master Rephrase follows, 1 to 6, 0 none
+    enum class Clock : std::uint8_t
+    {
+        Master, // the tempo master's beats
+        Midi,   // a MIDI clock that comes in
+        Own,    // Rephrase's own
+    };
+    Clock clock = Clock::Master; // what the takes play on
+    double masterTempo = 0;      // the BPM of the one they play on, 0 unknown
 
     // Decks 1 to 4 for the header, [0] deck 1, whether on the link or not.
     struct Deck
@@ -83,7 +89,7 @@ struct LinkView
 
     bool autoPick = true; // follows the tempo master, or the deck heard on LINE IN
     bool direct = false;  // its takes are read from the track on the player
-    bool lineIn = false;  // no player to follow: LINE IN is cut on Rephrase's own clock
+    bool lineIn = false;  // no player to follow: LINE IN is cut on the clock the takes play on
     int followed = 0;     // the player it follows, 0 for none. The master while the input is internal
     int internal = 0;     // kInputMain or kInputTake + a slot when the input is inside Rephrase, else 0
 

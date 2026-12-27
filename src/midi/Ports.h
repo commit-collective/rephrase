@@ -2,8 +2,8 @@
 // devices on the USB-A port).
 //
 //   in        every port with an input gets a reader thread (Role::MidiIn) that waits on its input handle, parses
-//             the bytes (midi/Parser.h) and sends every channel message to the UI (a lock-free queue drained by
-//             poll())
+//             the bytes (midi/Parser.h) and sends every message but SysEx to the UI, with the time it was read (a
+//             lock-free queue drained by poll(). At 120 BPM it holds a clock for 20 seconds)
 //   out       send() writes to the open outputs (the UI thread and the sync thread, app/MidiSync; non-blocking). What
 //             one call sends stays together
 //   hot-plug  refresh() (UI thread: at start and whenever the platform's change count moves, i.e. a sound card came or
@@ -32,7 +32,8 @@ struct InMessage
 {
     std::uint8_t bytes[3]{};
     std::uint8_t size = 0;
-    std::uint8_t port = 0; // index into Ports::names()
+    std::uint8_t port = 0;   // index into Ports::names()
+    std::int64_t timeNs = 0; // the monotonic clock's, when it was read
 };
 
 class Ports

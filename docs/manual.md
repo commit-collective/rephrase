@@ -371,7 +371,7 @@ These controls work the own clock. They leave the takes alone while a master lea
 | TEMPO | Changes the tempo, up to 10% each way at first. It takes hold once it passes the current tempo, so nothing jumps. |
 | RANGE | Sets how far TEMPO reaches: 6%, 10%, 16% or 50% each way. Starts at 10%. It skips a range the current tempo is outside of. |
 | RESET | Goes back to the tempo the clock took over at. Lit while it is there. |
-| MASTER | Tap it on the beat to set the tempo. Lit on each beat of the own clock. |
+| MASTER | Tap it on the beat to set the tempo. Lit on each beat of the own clock or a MIDI clock. |
 | SHIFT + NUDGE − or + | Hold to let the beat fall back or run ahead by 3%, as you would nudge a platter. The tempo stays the same. |
 
 The header reads **OWN CLOCK** above the tempo while it leads. The takes, their launches and recordings from
@@ -380,7 +380,8 @@ MAIN or a take use it. The own clock isn't sent to the decks.
 ### Use it without CDJs
 
 With no player on LINK, Rephrase records whatever plays on LINE IN on its own clock: a turntable, a groovebox, a
-phone. The header reads LINE IN under INPUT.
+phone. The header reads LINE IN under INPUT. A device that sends a MIDI clock can set the tempo and the beat for you.
+See [Follow a MIDI clock](#follow-a-midi-clock).
 
 1. Tap **MASTER** in time with the music, starting on the first beat of a bar. The fourth tap sets the tempo and the
    bar. Keep tapping to make it more precise.
@@ -393,6 +394,25 @@ A tap sets a whole BPM, from 40 to 300. The takes on MAIN follow the new tempo a
 Once a player has been on LINK, LINE IN waits for the players to come back, so a pulled cable doesn't put a
 recording off the beat. Turn SYNC off to record on the own clock anyway. While a player is on LINK, recording LINE IN
 follows the input deck, even with SYNC off.
+
+### Follow a MIDI clock
+
+A groovebox, a drum machine or a computer can lead instead of a tapped tempo.
+
+1. Connect its MIDI output to the DIN input, or to a USB port, and turn on its clock output.
+2. Turn on **MIDI CLOCK IN** in the settings. It starts at OFF.
+3. Press Start on the device. Its first beat is beat 1 of the bar.
+
+The header reads **MIDI CLOCK** above the tempo, and MASTER lights on each beat. The takes on MAIN follow the device's
+tempo, from 40 to 300 BPM, and LINE IN is recorded on its beats. After Stop, the takes play on for as long as the clock
+runs. Start makes the next beat 1 again.
+
+If the clock was already running when you turned this on, its beats are counted from where Rephrase first heard it.
+Press Start on the device again to line up the beat and the bar.
+
+When the clock ends, Rephrase's own clock goes on at the same tempo. Turn SYNC off to leave the device's clock
+yourself. Any player on LINK comes first, even a paused one. If two devices send a clock, the first one leads until it
+ends.
 
 ### Keep takes fresh
 
@@ -854,6 +874,7 @@ the chosen setting does. Settings are written to `rephrase.conf` on the USB stic
 | WAVEFORM | SOLID, RGB or 3-BAND. Starts at RGB. |
 | CAPTURE | AUTO, LINE IN or DIRECT. See [Take it straight from the track](#take-it-straight-from-the-track). Starts at AUTO. |
 | MIDI SYNC | What DIN sends in time with MAIN: OFF, CLOCK or CLOCK+BEATS. See [MIDI](#midi). Starts at OFF. |
+| MIDI CLOCK IN | Follows the MIDI clock of a device when no player is on LINK: OFF or ON. See [Follow a MIDI clock](#follow-a-midi-clock). Starts at OFF. |
 | TIMELINE BACK / TIMELINE AHEAD | 1–16 bars each. Starts at 4 bars on each side. |
 
 The following changes take effect the next time you start Rephrase.
@@ -890,6 +911,12 @@ also follows changes of tempo master among players 1–4. Your external device h
 message and switch the audio route. Other actions are `play` and `stop`. The example file lists
 control change, note and program change syntax and the available outputs.
 
+### Clock from another device
+
+**MIDI CLOCK IN** follows the clock of a device on DIN or USB when no player is on LINK. See
+[Follow a MIDI clock](#follow-a-midi-clock). You can use it together with MIDI SYNC, for example to lead a BufferBox
+from a groovebox. A device that sends the received clock back to Rephrase shouldn't be connected to both.
+
 ### In time with MAIN
 
 **MIDI SYNC** in the settings keeps a device on the DIN output in time with MAIN.
@@ -906,7 +933,7 @@ The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and t
 ## Preview limits
 
 - Rephrase doesn't detect beats from LINE IN. It needs a playing input deck sending beats over LINK, or
-  [a tapped tempo](#use-it-without-cdjs) when there is no player.
+  [a tapped tempo](#use-it-without-cdjs) or [a MIDI clock](#follow-a-midi-clock) when there is no player.
 - You can pick players 1–4 directly. MASTER follows the network tempo master. Keep the audio feed in sync
   with that choice when the master changes.
 - There is no key lock for held sounds. A take either changes pitch with the tempo or plays in slices.

@@ -106,8 +106,8 @@ void Ports::refresh(std::vector<std::string>& log)
     }
 }
 
-// Reader thread: waits on the port and the quit event, parses, and sends channel messages to the UI. SysEx and
-// realtime bytes (clock, active sensing) are not used yet.
+// Reader thread: waits on the port and the quit event, parses, and sends the messages to the UI. SysEx is not used yet,
+// and active sensing would only fill the queue.
 void Ports::read(Port& p) noexcept
 {
     base::os::Poller poller;
@@ -119,12 +119,13 @@ void Ports::read(Port& p) noexcept
     std::array<base::os::PollReady, 2> ready{};
     const auto sink = [&](const Message& m)
     {
-        if (m.kind != Message::Kind::Short || m.bytes.empty() || m.bytes[0] >= 0xF0)
+        if (m.kind != Message::Kind::Short || m.bytes.empty() || m.bytes[0] == 0xFE)
             return;
         InMessage in;
         in.size = static_cast<std::uint8_t>(std::min<std::size_t>(m.bytes.size(), 3));
         std::copy_n(m.bytes.begin(), in.size, in.bytes);
         in.port = p.index;
+        in.timeNs = m.timeNs;
         (void)toUi_.push(in);
     };
     while (! stopping_.load(std::memory_order_relaxed) && ! p.gone.load(std::memory_order_relaxed))

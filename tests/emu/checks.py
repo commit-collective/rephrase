@@ -22,6 +22,7 @@ import json
 import os
 import struct
 import sys
+import threading
 import time
 import traceback
 import zlib
@@ -1679,6 +1680,62 @@ def check_no_decks(r, c):
         r.bench.post("api/loss/0")
 
 
+class ClockDevice:
+    """A groovebox on the DIN input: Start, then its clock's pulses at a tempo."""
+
+    def __init__(self, link, bpm):
+        self.link, self.bpm = link, bpm
+        self.first = None  # when the first pulse went out
+        self.running = True
+        self.thread = threading.Thread(target=self.run, daemon=True)
+        self.thread.start()
+
+    def run(self):
+        self.link.send_midi(b"\xfa")
+        at = self.first = time.monotonic()
+        while self.running:
+            self.link.send_midi(b"\xf8")
+            at += 60.0 / self.bpm / 24
+            time.sleep(max(0.0, at - time.monotonic()))
+
+    def end(self):
+        self.running = False
+        self.thread.join(1)
+
+
+def check_clock_in(r, c):
+    """With MIDI CLOCK IN on and no player on LINK, a device's clock on DIN sets the tempo, and LINE IN is recorded on
+    it. Its tempo is followed, and the own clock goes on when it ends. While the players are there it changes nothing."""
+    r.sh_data("mkdir -p rephrase && printf 'midi_clock_in=1\\n' > rephrase/rephrase.conf")
+    r.reset(keep_data=True)
+    p, s, log = Panel(r), r.session, Log(r)
+    device = ClockDevice(s.link, 100)
+    try:
+        p.press(LIVE_SAMPLING)
+        c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+        c.expect(not log.wait("CLOCK the MIDI", 3, s.pump), "the MIDI clock leads with the players on LINK")
+        r.bench.post("api/loss/100")
+        said = log.wait("CLOCK the MIDI clock's", 25, s.pump)
+        c.expect(said, "the MIDI clock is not followed: %s" % log.recent())
+        s.pump(6)
+        s.shot(os.path.join(OUT, "clock_in.png"))
+        p.pad(0)
+        done = log.wait("finished:", 9, s.pump)
+        c.expect(done and "4 beats" in done, "LINE IN is not recorded on the MIDI clock: %s" % log.recent())
+        c.measure("take", done)
+        device.bpm = 130
+        s.pump(5)
+        device.end()
+        ended = log.wait("CLOCK its own", 3, s.pump)
+        c.expect(ended, "the own clock does not go on: %s" % log.recent())
+        bpm = float(ended.split(" at ")[1].split()[0]) if ended else 0
+        c.measure("bpm_at_the_end", bpm)
+        c.expect(abs(bpm - 130) < 1.5, "the clock ran at 130 BPM, followed at %.2f" % bpm)
+    finally:
+        device.end()
+        r.bench.post("api/loss/0")
+
+
 def input_main(r, c, log):
     """SAMPLING, with INPUT turned to MAIN."""
     s = r.session
@@ -2130,7 +2187,7 @@ def check_standby(r, c):
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
           ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("rearm", check_rearm), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("vary", check_vary), ("waves", check_waves), ("direct", check_direct), ("stems", check_stems), ("stems_ahead", check_stems_ahead), ("stem_swap", check_stem_swap), ("effects", check_effects),
-          ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("no_decks", check_no_decks), ("settings", check_settings), ("midi_sync", check_midi_sync), ("input_vs_master", check_input_vs_master),
+          ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("no_decks", check_no_decks), ("clock_in", check_clock_in), ("settings", check_settings), ("midi_sync", check_midi_sync), ("input_vs_master", check_input_vs_master),
           ("drop", check_drop), ("catch", check_catch), ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),
           ("slow_write", check_slow_write), ("ui_stall", check_ui_stall),

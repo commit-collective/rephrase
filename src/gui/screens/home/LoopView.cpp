@@ -22,7 +22,7 @@ float beatX(float beat) noexcept
 
 void head(DrawList& dl, const LoopView& loop, const ::gui::tokens::Palette& p)
 {
-    const Box& box = kTimelineBox;
+    const Box& box = kPageBox;
     char text[48];
     const char* hint = "PRESS THE BEAT IT STARTS ON";
     if (loop.on)

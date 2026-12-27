@@ -1,5 +1,7 @@
 #include "app/Timeline.h"
 
+#include "app/ShownTakes.h"
+
 #include <algorithm>
 #include <cmath>
 #include <span>
@@ -113,10 +115,9 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
     v.phase = beats ? phaseOf(in.master) : 0.0f;
     v.bar = count(0, v.phase);
     v.intoPx = intoPixel(0, v.bar, v.phase, perBeat);
-    // The waveforms that the frame draws: every deck's on B and D, the input's own on A and C too
+    // The waveforms are B's and D's
     using gui::home::Frame;
-    const bool waves = in.frame != Frame::Arranger, grid = in.frame == Frame::Grid;
-    const bool allDecks = grid || in.frame == Frame::Capture;
+    const bool grid = in.frame == Frame::Grid, waves = grid || in.frame == Frame::Capture;
     // Without a mixer that says what is on air, a deck that plays is taken as heard
     const bool airKnown =
         std::any_of(in.decks.begin(), in.decks.end(), [](const auto& d) { return d.number != 0 && d.onAir; });
@@ -142,8 +143,7 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
         l.intoPx = intoPixel(deck, l.bar, l.phase, perBeat * static_cast<double>(l.beatScale));
         l.model = d.model;
         // Its track: now at its position, time at its pitch
-        l.hasWave = waves && (d.input || allDecks) && d.wave != nullptr && d.wave->perSecond > 0 && d.positionMs >= 0 &&
-                    d.rate > 0;
+        l.hasWave = waves && d.wave != nullptr && d.wave->perSecond > 0 && d.positionMs >= 0 && d.rate > 0;
         if (! l.hasWave)
             continue;
         const double perMs = d.wave->perSecond / 1000;
@@ -187,47 +187,15 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
             if (s.ms >= 0 && s.deck > 0 && beatsAgo(s.ms) >= -v.backBeats && beatsAgo(s.ms) <= 0)
                 v.switches[static_cast<std::size_t>(v.switchCount++)] = {beatsAgo(s.ms), s.deck};
     }
-    // The clips, a row for each pad with a take, pad 1 at the top as on the pads. When more takes than rows have
-    // one, the rows go to the selected take, then those recording or armed, then those heard, then the others.
+    // The clips, a row for each take that has one, pad 1 at the top
     v.clipCount = 0;
     v.rowCount = 0;
     v.hiddenTakes = 0;
     if (in.takes == nullptr)
         return;
-    const auto rank = [&](int slot)
-    {
-        const auto& c = in.takes->cells[static_cast<std::size_t>(slot)];
-        if (slot == in.takes->selected)
-            return 0;
-        const auto recording = [](TakeCell::State st)
-        { return st == TakeCell::State::Recording || st == TakeCell::State::Armed; };
-        if (recording(c.state) || (c.state == TakeCell::State::Playing && recording(c.next))) // or recorded again
-            return 1;
-        if (c.state == TakeCell::State::Playing && c.onMain)
-            return 2;
-        return c.state == TakeCell::State::Playing ? 3 : 4;
-    };
-    // D is for what is heard, or about to be, and the selected take
-    const auto matters = [&](int slot)
-    {
-        const auto& c = in.takes->cells[static_cast<std::size_t>(slot)];
-        return ! grid || rank(slot) < 3 || c.startWait || c.launchBeats >= 0;
-    };
-    std::vector<int> shown; // pads
-    for (int pad = 0; pad < kPadsPerPage; ++pad)
-        if (const int slot = in.page.slotOf(pad);
-            slot >= 0 && in.takes->cells[static_cast<std::size_t>(slot)].state != TakeCell::State::Empty &&
-            matters(slot))
-            shown.push_back(pad);
-    if (shown.size() > static_cast<std::size_t>(gui::home::kShownRows))
-    {
-        std::stable_sort(shown.begin(), shown.end(),
-                         [&](int a, int b) { return rank(in.page.slotOf(a)) < rank(in.page.slotOf(b)); });
-        v.hiddenTakes = static_cast<int>(shown.size()) - gui::home::kShownRows;
-        shown.resize(gui::home::kShownRows);
-        std::sort(shown.begin(), shown.end());
-    }
-    v.rowCount = static_cast<int>(shown.size());
+    const ShownTakes shown = shownTakes(*in.takes, in.page);
+    v.rowCount = shown.count;
+    v.hiddenTakes = shown.hidden;
 
     const auto toBeats = [&](double ms) { return static_cast<float>((ms - in.nowMs) / beatMs); };
     const auto add = [&](Clip c)
@@ -238,9 +206,9 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
             v.clips[static_cast<std::size_t>(v.clipCount++)] = c;
     };
     using K = Clip::Kind;
-    for (std::size_t row = 0; row < shown.size(); ++row)
+    for (std::size_t row = 0; row < static_cast<std::size_t>(shown.count); ++row)
     {
-        const int pad = shown[row], slot = in.page.slotOf(pad);
+        const int pad = shown.pads[row], slot = in.page.slotOf(pad);
         const auto& c = in.takes->cells[static_cast<std::size_t>(slot)];
         const auto& cut = in.cuts[static_cast<std::size_t>(slot)];
         Clip base;

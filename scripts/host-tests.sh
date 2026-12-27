@@ -48,7 +48,7 @@ ${CXX:-c++} $flags -isystem third_party/dr_libs tests/direct_cut_test.cpp src/ap
     src/base/os/linux/File.cpp src/base/os/linux/Thread.cpp src/base/os/linux/Udp.cpp src/base/Log.cpp \
     src/base/os/posix/Memory.cpp src/base/os/posix/Time.cpp \
     -o "$out/direct_cut_test"
-${CXX:-c++} $flags tests/deck_match_test.cpp src/app/DeckMatch.cpp src/app/Timeline.cpp src/link/Analysis.cpp \
+${CXX:-c++} $flags tests/deck_match_test.cpp src/app/DeckMatch.cpp src/app/Timeline.cpp src/app/ShownTakes.cpp src/link/Analysis.cpp \
     -o "$out/deck_match_test"
 ${CXX:-c++} $flags tests/home_commands_test.cpp -o "$out/home_commands_test"
 ${CXX:-c++} $flags tests/delete_holds_test.cpp -o "$out/delete_holds_test"
@@ -70,8 +70,9 @@ ${CXX:-c++} $flags tests/mix_file_test.cpp src/app/MixFile.cpp src/app/SessionFi
     src/app/SettingsList.cpp src/app/TakeName.cpp src/base/Log.cpp src/base/threads/Spawn.cpp \
     src/base/threads/ThreadMap.cpp src/base/os/linux/Thread.cpp src/base/os/posix/Memory.cpp \
     src/base/os/posix/Time.cpp src/base/os/linux/File.cpp -o "$out/mix_file_test"
-${CXX:-c++} $flags tests/timeline_test.cpp src/app/Timeline.cpp src/link/Analysis.cpp -o "$out/timeline_test"
-${CXX:-c++} $flags -I"$out" tests/lanes_draw_test.cpp src/app/Timeline.cpp src/link/Analysis.cpp src/gui/core/FitText.cpp \
+${CXX:-c++} $flags tests/timeline_test.cpp src/app/Timeline.cpp src/app/ShownTakes.cpp src/link/Analysis.cpp -o "$out/timeline_test"
+${CXX:-c++} $flags tests/sequence_test.cpp src/app/Sequence.cpp src/app/ShownTakes.cpp -o "$out/sequence_test"
+${CXX:-c++} $flags -I"$out" tests/lanes_draw_test.cpp src/app/Timeline.cpp src/app/ShownTakes.cpp src/link/Analysis.cpp src/gui/core/FitText.cpp \
     src/gui/screens/home/*.cpp src/gui/screens/status/*.cpp -o "$out/lanes_draw_test"
 ${CXX:-c++} $flags tests/wave_test.cpp -o "$out/wave_test"
 ${CXX:-c++} $flags tests/take_name_test.cpp src/app/TakeName.cpp -o "$out/take_name_test"
@@ -110,6 +111,7 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/analysis_test"
 "$out/take_name_test"
 "$out/timeline_test"
+"$out/sequence_test"
 "$out/lanes_draw_test"
 "$out/wave_test"
 "$out/home_commands_test"

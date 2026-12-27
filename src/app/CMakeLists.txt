@@ -27,8 +27,10 @@ add_executable(${APP_NAME}
     Navigator.cpp
     ProjectPage.cpp
     ScenePage.cpp
+    Sequence.cpp
     SessionFile.cpp
     Sessions.cpp
+    ShownTakes.cpp
     StemSplitter.cpp
     Settings.cpp
     SettingsList.cpp

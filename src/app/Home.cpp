@@ -1,4 +1,5 @@
 #include "app/Home.h"
+#include "app/Sequence.h"
 
 #include "gui/screens/home/GrooveView.h"
 #include "gui/screens/home/HomeLayout.h"
@@ -1688,10 +1689,9 @@ void Home::touch(int x, int y)
         exitLoop();
     else if (const int loop = loopPage() ? gui::home::loopPadAt(x, y) : -1; loop >= 0)
         loopPress(loop);
-    else if (const int pad = stemsPage() ? -1
-                             : takePage()
-                                 ? gui::home::miniPadAt(x, y)
-                                 : gui::home::takeAt(shown, view_.timeline, view_.sampling, view_.link.lineIn, x, y);
+    else if (const int pad = stemsPage()  ? -1
+                             : takePage() ? gui::home::miniPadAt(x, y)
+                                          : gui::home::takeAt(view_, x, y);
              page_.slotOf(pad) >= 0)
         view_.takes.selected = page_.slotOf(pad); // selected only: nothing is cued or switched
     else if (const int deck = gui::home::deckAt(shown, view_.timeline, x, y); deck != 0)
@@ -3128,6 +3128,10 @@ void Home::frame(double nowMs)
         in.retro = {nowMs - static_cast<double>(snap.retroFromAgoMs), nowMs - static_cast<double>(snap.retroToAgoMs)};
     in.switches = switches_;
     fillTimeline(view_.timeline, in);
+    if (in.frame == gui::home::Frame::Sequence)
+        fillSequence(view_.sequence, view_.takes, page_,
+                     {view_.timeline.beats, view_.timeline.bar, view_.timeline.phase,
+                      view_.transport.state == gui::home::TransportView::State::Paused});
     runArranger(nowMs);
     // Instant attack, a fall of 20 dB per meter-release. The peak holds for peak-hold, then follows the level.
     const float fallDb = dtS * 20.0f * 1000.0f / static_cast<float>(tk::motionMeterReleaseMs);

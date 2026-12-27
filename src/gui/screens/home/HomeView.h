@@ -289,7 +289,41 @@ struct TransportView
 // the takes as clips, where they were cut and where they play next. Places are in beats from now (app/Timeline.h).
 inline constexpr int kTimelinePx = 740;  // its widest on the screen
 inline constexpr int kTimelineRows = 16; // the clips' rows: one for each take, by pad
-inline constexpr int kShownRows = 8;     // the most rows A shows: the takes that matter most, the rest counted
+inline constexpr int kShownRows = 8;     // the most rows A and D show: the takes that matter most, the rest counted
+// Layout A: all that is heard, from where it starts together to where it does again. It stands still.
+struct SequenceView
+{
+    float beats = 16;              // its length
+    float at = 0;                  // the playhead
+    enum class Wait : std::uint8_t // what a take waits for or does
+    {
+        None,
+        Records,
+        Recording,
+        Starts,
+        Stops,
+        DropsIn,
+        DropsOut,
+    };
+    struct Row
+    {
+        int pad = 0;        // 0 to 15
+        bool plays = false; // its loops show
+        bool heard = false;
+        float first = 0, round = 4; // where its first loop starts, at 0 or before, and a loop's beats
+        Wait wait = Wait::None;
+        float waitBeats = -1;   // until it starts, or until it is whole. -1 not known
+        float from = 0, to = 0; // the place of what it waits for, none when empty
+    };
+    std::array<Row, kShownRows> rows{};
+    int rowCount = 0, hidden = 0;
+    // fillSequence's own: now and where the sequence started, in beats, the take it started with, and where in its loop
+    // each take was then
+    double now = 0, origin = 0;
+    int leads = -1;
+    std::array<double, 16> starts{};
+};
+
 struct TimelineView
 {
     bool beats = false; // the master's grid is known. Else the scale is 120 BPM and there are no bars
@@ -588,6 +622,7 @@ struct HomeView
     SnapshotsView snapshots;
     MainFxView mainFx;
     TimelineView timeline;
+    SequenceView sequence;
     ArrangerView arranger;
     std::array<EncoderView, 6> encoders; // knob 1 first
     SystemView system;

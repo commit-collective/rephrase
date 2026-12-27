@@ -81,18 +81,6 @@ void waveforms(int back, int ahead)
     const auto output = [](TimelineView& v) -> auto& { return v.output; };
     const auto track = [](TimelineView& v) -> auto& { return v.lanes[0].wave; };
 
-    fill(Layout::Sequence);
-    for (const bool sampling : {false, true})
-    {
-        view->sampling = sampling;
-        const Box a = gui::home::kTimelineBox;
-        const auto boxes =
-            gui::home::signalBoxes({a.x, a.y, a.w, std::round(a.h * gui::home::inputLaneShare(sampling))}, sampling);
-        eachAtItsPixel("LINE IN in layout A", *view, boxes.input, t.nowPx, past);
-        if (! sampling)
-            eachAtItsPixel("MAIN in layout A", *view, boxes.main, t.nowPx, output);
-    }
-    view->sampling = false;
     fill(Layout::Capture);
     eachAtItsPixel("the output in layout B", *view, gui::home::outputLaneBox(), t.nowPx, output);
     t.laneCount = 1;

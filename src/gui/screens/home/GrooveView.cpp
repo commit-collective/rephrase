@@ -44,7 +44,7 @@ void grooveStrip(DrawList& dl, const HomeView& view, const UiContext& ctx)
     const bool grooving = view.page == HomePage::Groove;
     const Box mode = kGrooveModeBox;
     const float y = mode.y + mode.h * 0.5f;
-    float x = kTimelineBox.x;
+    float x = kPageBox.x;
     for (std::size_t row = 0; row < kGrooveLook.size(); ++row)
         if (view.groove.heard[row] != 0)
         {

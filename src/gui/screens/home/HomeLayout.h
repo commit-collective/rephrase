@@ -46,23 +46,17 @@ inline constexpr Box meterBox(Frame frame, int which) noexcept // 0 IN, 1 OUT, l
 // The frames with the meters, and those with the decks' tiles and the A B C D boxes under the header
 inline constexpr bool hasMeters(Frame frame) noexcept
 {
-    return frame != Frame::Arranger && frame != Frame::Pads;
+    return frame == Frame::Capture || frame == Frame::Grid || frame == Frame::Take || frame == Frame::Stems;
 }
 inline constexpr bool hasTiles(Frame frame) noexcept
 {
-    return hasMeters(frame) && frame != Frame::Grid;
+    return frame == Frame::Sequence || (hasMeters(frame) && frame != Frame::Grid);
 }
 // A touch on the IN meter, with a finger's width round it, but not into OUT.
 inline bool inMeterAt(Frame frame, int x, int y) noexcept
 {
     const Box m = meterBox(frame, 0);
     return hasMeters(frame) && Box{m.x - 8, m.y - 4, m.w + 13, m.h + 8}.holds(x, y);
-}
-
-// The share of layout A's timeline that the waveforms' lane takes: more while SAMPLING, the takes' rows have the rest.
-inline constexpr float inputLaneShare(bool sampling) noexcept
-{
-    return sampling ? 0.45f : 0.3f;
 }
 
 // Layout B's lanes: a lane for each deck on the link, then Rephrase's output at the bottom.
@@ -85,40 +79,39 @@ inline Box outputLaneBox() noexcept
     return {kLanesBox.x, kLanesBox.y + kLanesBox.h - outputLaneHeight(), kLanesBox.w, outputLaneHeight()};
 }
 
-// Layout A's timeline: the waveforms' lane at the top (a share of the height, kLaneGap under it), then a row per take.
-inline constexpr Box kTimelineBox{78, 118, 450, kContentBottom - 118};
-inline constexpr float kLaneGap = 6;
-inline Box timelineRowsBox(bool sampling) noexcept
+// The place of the pages of the selected take, beside the miniature pads
+inline constexpr Box kPageBox{78, 118, 450, kContentBottom - 118};
+// Layout A: the bars' numbers over a row for each take. The loops stand across the box, the rows' labels at its sides.
+inline constexpr float kSequenceBarH = 18, kSequenceMostRowH = 51;
+inline constexpr Box kSequenceBox{170, 118, 520, kContentBottom - 118};
+inline constexpr Box kSequenceRows{kScreenLeft, 142, kScreenRight - kScreenLeft, kContentBottom - 142};
+inline Box sequenceRowBox(int count, int row) noexcept
 {
-    const float lane = std::round(kTimelineBox.h * inputLaneShare(sampling));
-    return {kTimelineBox.x, kTimelineBox.y + lane + kLaneGap, kTimelineBox.w, kTimelineBox.h - lane - kLaneGap};
+    const auto n = static_cast<float>(std::max(count, 1));
+    const float gap = count > 5 ? 3 : 5;
+    const float h = std::min(std::floor((kSequenceRows.h - (n - 1) * gap) / n), kSequenceMostRowH);
+    return {kSequenceRows.x, kSequenceRows.y + static_cast<float>(row) * (h + gap), kSequenceRows.w, h};
 }
-// What a lane of A or C shows: while SAMPLING the input alone, else MAIN large under a thin strip of the input's track.
-struct SignalBoxes
+// The pad whose row is under a touch in A, 0 to 15, or -1
+inline int sequencePadAt(const SequenceView& s, int x, int y) noexcept
 {
-    Box input, main;
-};
-inline SignalBoxes signalBoxes(const Box& lane, bool sampling) noexcept
-{
-    if (sampling)
-        return {lane, {}};
-    constexpr float kGap = 2;
-    const float strip = std::round(lane.h * 0.3f);
-    return {{lane.x, lane.y, lane.w, strip}, {lane.x, lane.y + strip + kGap, lane.w, lane.h - strip - kGap}};
+    for (int i = 0; i < s.rowCount; ++i)
+        if (sequenceRowBox(s.rowCount, i).holds(x, y))
+            return s.rows[static_cast<std::size_t>(i)].pad;
+    return -1;
 }
-// SLICE and HOT SLICE, there too: the waveform, and under it the variations that are on and REGROOVE, flush right, to
+// SLICE and HOT SLICE, there: the waveform, and under it the variations that are on and REGROOVE, flush right, to
 // go between the two pages
 inline constexpr float kGrooveStripH = 40, kGrooveStripGap = 8, kGrooveModeW = 96;
-inline constexpr Box kSliceBox{kTimelineBox.x, kTimelineBox.y, kTimelineBox.w,
-                               kTimelineBox.h - kGrooveStripH - kGrooveStripGap};
-inline constexpr Box kGrooveModeBox{kTimelineBox.x + kTimelineBox.w - kGrooveModeW, kContentBottom - kGrooveStripH,
+inline constexpr Box kSliceBox{kPageBox.x, kPageBox.y, kPageBox.w, kPageBox.h - kGrooveStripH - kGrooveStripGap};
+inline constexpr Box kGrooveModeBox{kPageBox.x + kPageBox.w - kGrooveModeW, kContentBottom - kGrooveStripH,
                                     kGrooveModeW, kGrooveStripH};
 // The FX page's tiles, in the timeline's place: a caption, a take's three effects, a caption, and MAIN's
 inline constexpr float kFxCaptionH = 22, kFxTileH = 58, kFxTileGap = 4;
 inline Box fxTileBox(int tile) noexcept
 {
-    const float y = kTimelineBox.y + kFxCaptionH + static_cast<float>(tile) * (kFxTileH + kFxTileGap);
-    return {kTimelineBox.x, tile == kFxMainTile ? y + kFxCaptionH : y, kTimelineBox.w, kFxTileH};
+    const float y = kPageBox.y + kFxCaptionH + static_cast<float>(tile) * (kFxTileH + kFxTileGap);
+    return {kPageBox.x, tile == kFxMainTile ? y + kFxCaptionH : y, kPageBox.w, kFxTileH};
 }
 // Every effect's picture and amount stand at the same place in its tile, at the right
 inline constexpr float kFxPad = 10, kFxAmountW = 6;
@@ -199,10 +192,9 @@ inline GridBoxes gridBoxes(const TimelineView& t, bool lineIn) noexcept
 // The timeline's width in each frame, a column of its waveforms for each pixel (app/Home fills it at that width)
 inline constexpr int timelineWidth(Frame frame) noexcept
 {
-    const Box& box = frame == Frame::Capture ? kLanesBox : frame == Frame::Grid ? kGridBox : kTimelineBox;
-    return static_cast<int>(box.w);
+    return static_cast<int>(frame == Frame::Grid ? kGridBox.w : kLanesBox.w);
 }
-static_assert(timelineWidth(Frame::Sequence) <= kTimelinePx);
+static_assert(timelineWidth(Frame::Grid) <= kTimelinePx);
 // Layout C's pads, four by four as on the panel (pad 1 bottom left), and the snapshots on the step keys under them
 inline constexpr Box kBigPadsBox{kScreenLeft, 58, kScreenRight - kScreenLeft, 274};
 inline constexpr float kSnapshotLineY = 346, kSnapshotTop = 360, kSnapshotW = 46, kSnapshotPitch = 48.9f;
@@ -249,11 +241,15 @@ inline int miniPadAt(int x, int y) noexcept
     return -1;
 }
 
-// The take under a touch, 0 to 15, or -1: its row on A's timeline, or its pad in C, or its miniature pad in A and B.
-inline int takeAt(Frame frame, const TimelineView& t, bool sampling, bool lineIn, int x, int y) noexcept
+// The take under a touch, 0 to 15, or -1: its row in A and D, its pad in C, or its miniature pad in B.
+inline int takeAt(const HomeView& view, int x, int y) noexcept
 {
+    const Frame frame = frameOf(view);
+    const TimelineView& t = view.timeline;
     if (frame == Frame::Arranger) // arrangerLaneAt
         return -1;
+    if (frame == Frame::Sequence)
+        return sequencePadAt(view.sequence, x, y);
     if (frame == Frame::Pads)
     {
         for (int i = 0; i < 16; ++i)
@@ -262,9 +258,8 @@ inline int takeAt(Frame frame, const TimelineView& t, bool sampling, bool lineIn
         return -1;
     }
     if (frame != Frame::Grid)
-        if (const int pad = miniPadAt(x, y); pad >= 0 || frame != Frame::Sequence)
-            return pad;
-    const Box rows = frame == Frame::Grid ? gridBoxes(t, lineIn).takes : timelineRowsBox(sampling);
+        return miniPadAt(x, y);
+    const Box rows = gridBoxes(t, view.link.lineIn).takes;
     for (int i = 0; i < t.clipCount; ++i)
     {
         const auto& c = t.clips[static_cast<std::size_t>(i)];

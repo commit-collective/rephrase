@@ -106,8 +106,7 @@ works in either mode.
 A retro take ends at the last available grid boundary. With LENGTH 8 and GRID 4, you get the two bars
 ending on the last downbeat, even if you're halfway through the next bar.
 
-In sampling mode, layout A shades the exact range available for a retro take. A numbered line marks
-a change of input deck. A new track on the same deck also starts afresh. Let the new source play for
+A change of input deck starts the range afresh, and so does a new track on the same deck. Let the new source play for
 the whole phrase before catching it. A take is also refused when a negative OFFSET would move its cut back
 before the change, into the previous source. A stop or load between two tracks does not hide the change.
 
@@ -178,8 +177,8 @@ keeps hearing what MAIN played before.
 - **MUTE again** brings what you hear in PHONES to MAIN on the next launch boundary, as a snapshot would.
 - **SHIFT + MUTE** drops your changes. On the next boundary the pads go back to what they were when CUE came on, and CUE
   stays on. MAIN's effect keeps its settings.
-- **SHIFT + LIVE SAMPLING** adds LINE IN to PHONES without changing modes. Tapping the IN meter does the same. The
-  meter lights up when monitoring is on.
+- **SHIFT + LIVE SAMPLING** adds LINE IN to PHONES without changing modes. Tapping the IN meter does the same on
+  the views that show it. The meter lights up when monitoring is on.
 
 CUE comes on at once when MAIN has already played its takes through since the last change. If not, MUTE blinks and the
 header counts the beats until it has. What you launch before that still goes to MAIN. Press MUTE again to call it off.
@@ -781,7 +780,7 @@ why it has none. B shows the players in lanes instead, and Rephrase's own tile b
 
 | View | What to look for |
 |---|---|
-| A · Timeline | MAIN's waveform, the input track above it and the take clips, against the master's bars. Tap a take row to select it. |
+| A · Sequence | Everything you hear, from where it starts together to where it does again. Tap a take row to select it. |
 | B · Deck lanes | Players 1–4, their bars and the MAIN lane. The input is outlined in red. Tap a player lane to pick it. |
 | C · Pads | Large pads with take names, lengths, waveforms and progress, and the snapshots on the step keys. Tap a pad to select it, or a snapshot to do what its step key does. |
 | D · Grid | The decks that play, the takes you hear and MAIN under each other on the master's bars. Tap a deck to pick it as the input, or a take's line to select it. |
@@ -798,8 +797,8 @@ its loop starts again. The round that plays is bright, a round that is still to 
 MAIN is at the bottom. LINE IN has a lane when no deck is on the link.
 
 A and D show up to eight take rows, in pad order. With more takes, the rows go first to the selected one,
-then to those recording or armed, then to those you hear. "N HIDDEN", above the small pads, counts
-the rest. In A and B the selected take's number, BPM and name sit above small pads at the right. The BPM is the
+then to those recording or armed, then to those you hear. In A, "N HIDDEN" counts
+the rest. In B the selected take's number, BPM and name sit above small pads at the right. The BPM is the
 one the take was recorded at, and stays the same when the master's tempo changes. The SLICE, HOT SLICE, stem and FX
 pages show it too.
 
@@ -822,9 +821,13 @@ off it.
 When the player's rekordbox export is readable, Rephrase can show title and artist. With track analysis
 available, the track's waveform extends ahead of the playhead. It is plain blue when rekordbox saved no colours for it.
 
-Each waveform has its name on it. A shows MAIN large, under a thin strip of the input deck's track. In sampling
-mode the input is there alone: LINE IN up to now, and the deck's track ahead of it. LINE IN also stands in for a track
-without analysis. When INPUT is MAIN or a take, sampling mode shows MAIN.
+In B and D each waveform has its name on it.
+
+A stands still while the white line crosses it, then starts over. Its length, at the top right, is how long the takes on
+MAIN need to all start together again: 4 bars at least and 16 at most, or the longest take when they never line up in
+that time. Each take has a row with its loops one after the other, and the loop you hear is lit. An amber block shows
+where a waiting take will start. A red one shows where a recording starts and ends, and fills as it goes. At the right
+is how long you have heard the take the same way on MAIN. While paused, the line stays where it was.
 
 IN measures LINE IN, and turns cyan while you monitor it. OUT measures Rephrase's MAIN mix.
 
@@ -916,7 +919,7 @@ The following changes take effect the next time you start Rephrase.
 | LOG FILE | OFF by default. Turn on to write diagnostics under `rephrase-data/rephrase/logs/`. |
 
 The stick also remembers the last mode, the layout in each mode and the monitor switch.
-To change **INPUT MONITOR**, tap IN on the main screen or use SHIFT + LIVE SAMPLING.
+To change **INPUT MONITOR**, tap the IN meter on view B or D or use SHIFT + LIVE SAMPLING.
 To set recording defaults, edit `take_length`, `take_grid` and `take_offset_ms` in `rephrase.conf`.
 They start at 4 beats, 4 beats and 0 ms. Use one lowercase `key=value` per line.
 

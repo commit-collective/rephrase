@@ -1908,7 +1908,9 @@ def phase_on_line_in(r, c, take, beats_apart, what):
 
 def check_input_vs_master(r, c):
     """With INPUT on a deck that is not the master, the take is cut on the input deck's bars and launched on the
-    master's, in time with it."""
+    master's, in time with it. CAPTURE on LINE IN, where MASTER follows the tempo master."""
+    r.sh_data("printf 'capture=linein\\n' > rephrase/rephrase.conf")
+    r.reset(keep_data=True)
     p, s, log = Panel(r), r.session, Log(r)
     # Deck 1 becomes the master, two beats ahead of the track deck in the bar and in phase with it. The deck's seek
     # lands on a whole beat: sent as the track deck reaches one, it is off by the request's way to the bench. That

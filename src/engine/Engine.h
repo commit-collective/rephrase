@@ -12,6 +12,7 @@
 // wake-up hardly moves it. A beat then lands on the frame the input delivers it at, the input's latency later.
 #pragma once
 
+#include "base/BeatPoint.h"
 #include "base/rt/LoadHistogram.h"
 #include "base/rt/SpscQueue.h"
 #include "base/rt/TripleBuffer.h"
@@ -175,10 +176,12 @@ public:
     std::uint32_t sent() const noexcept { return sent_; } // the commands sent so far: TakesSnapshot::applied follows
     bool popTakeEvent(TakeEvent& out) noexcept { return events_.pop(out); }
     const TakesSnapshot& takes() const noexcept { return snapshot_.read(); }
+    const base::BeatPoint& beat() const noexcept { return beat_.read(); } // [MIDI sync thread]
 
 private:
     void command(const TakeCommand& c, std::uint64_t now) noexcept;
     double frameAt(std::int64_t ns) const noexcept;
+    void publishBeat(std::uint64_t next) noexcept;
 
     std::array<int, 2> lineIn_{-1, -1};
     std::array<int, 4> outputs_{-1, -1, -1, -1}; // MAIN L, R, PHONES L, R
@@ -254,6 +257,7 @@ private:
     std::uint32_t applied_ = 0;       // [audio]
     TakeEvents events_;
     base::rt::TripleBuffer<TakesSnapshot> snapshot_;
+    base::rt::TripleBuffer<base::BeatPoint> beat_;
     bool clockSet_ = false;
     double clockNs_ = 0; // the monotonic time of frame 0
 };

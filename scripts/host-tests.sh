@@ -28,6 +28,7 @@ ${CXX:-c++} $flags tests/system_meter_test.cpp src/app/SystemMeter.cpp src/base/
     src/base/os/posix/Process.cpp src/base/os/posix/Time.cpp -o "$out/system_meter_test"
 ${CXX:-c++} $flags tests/net_test.cpp src/link/NetSetup.cpp -o "$out/net_test"
 ${CXX:-c++} $flags tests/midi_map_test.cpp src/midi/MidiMap.cpp -o "$out/midi_map_test"
+${CXX:-c++} $flags tests/sync_out_test.cpp src/midi/SyncOut.cpp -o "$out/sync_out_test"
 ${CXX:-c++} $flags tests/panel_pads_test.cpp src/platform/imx6/io/PanelCodec.cpp -o "$out/panel_pads_test"
 ${CXX:-c++} $flags tests/log_test.cpp src/base/Log.cpp src/base/threads/LogWriter.cpp src/base/threads/Spawn.cpp \
     src/base/threads/ThreadMap.cpp src/base/os/linux/Thread.cpp src/base/os/linux/File.cpp src/base/os/posix/Memory.cpp \
@@ -88,6 +89,7 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/system_meter_test"
 "$out/net_test"
 "$out/midi_map_test"
+"$out/sync_out_test"
 "$out/titles_test"
 "$out/analysis_test"
 "$out/take_name_test"

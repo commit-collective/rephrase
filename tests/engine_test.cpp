@@ -733,6 +733,35 @@ void loopIntoTake()
     rig.runUntil(41.5 * kFpb);
     CHECK(take(2).state == engine::TakeState::Playing && take(2).beats == 4);
 }
+
+// The beat the MIDI sync follows: MAIN's place as it is heard, the round trip and all, and again from the top at a
+// new start
+void beatOfMain()
+{
+    constexpr int kInput = 100, kRoundTrip = 356;
+    Rig rig(kInput, kRoundTrip);
+    CHECK(rig.engine.beat().nsPerBeat == 0 && ! rig.engine.beat().playing);
+    rig.runUntil(6.3 * kFpb);
+    const auto& p = rig.engine.beat();
+    CHECK(! p.playing && std::fabs(p.nsPerBeat - 0.5e9) < 1e3);
+    // The next frame is heard once it has gone through the output, and the deck is there by then
+    CHECK(std::llabs(p.atNs - rig.ns(static_cast<double>(rig.at) + kRoundTrip - kInput)) < 50'000);
+    const double deck = static_cast<double>(p.atNs - rig.ns(0)) * 1e-9 * kRate / kFpb;
+    const double off = std::fmod(p.beat - deck + 32, 1.0);
+    CHECK(std::min(off, 1 - off) < 0.001);
+    std::vector<float> buffer(2 * static_cast<std::size_t>(rig.engine.takeCapacity()));
+    send(rig, engine::TakeCommand::Kind::Arm, 0, &buffer, rig.engine.takeCapacity());
+    rig.runUntil(14 * kFpb); // recorded from beat 8 to 12
+    send(rig, engine::TakeCommand::Kind::Main, 0);
+    while (! rig.engine.beat().playing && static_cast<double>(rig.at) < 20 * kFpb)
+        rig.period();
+    // MAIN is known to play before it is heard, and its round starts there, on beat 16
+    const auto& q = rig.engine.beat();
+    CHECK(q.playing);
+    const double top = static_cast<double>(q.atNs) - q.beat * q.nsPerBeat;
+    CHECK(std::fabs(top - static_cast<double>(rig.ns(16 * kFpb))) < 100'000);
+    CHECK(top > static_cast<double>(rig.ns(static_cast<double>(rig.at))));
+}
 } // namespace
 
 int main()
@@ -749,6 +778,7 @@ int main()
     effectOnMain();
     loopOnMain();
     loopIntoTake();
+    beatOfMain();
     if (failures != 0)
         return 1;
     std::printf("engine_test: ok\n");

@@ -156,6 +156,7 @@ ThreadMap unitThreadMap()
     m[Role::Ui] = normal(-2, c0);
     m[Role::Audio] = fifo(80, c1); // alone on core 1
     m[Role::MidiIn] = fifo(75, c2);
+    m[Role::MidiOut] = fifo(74, c2);
     m[Role::Panel] = fifo(72, c2);
     m[Role::Strip] = fifo(65, c2);
     m[Role::Link] = normal(0, c3); // core 3: the app's own work

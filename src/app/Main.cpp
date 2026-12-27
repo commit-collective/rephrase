@@ -12,6 +12,7 @@
 #include "app/FileWriter.h"
 #include "app/Gui.h"
 #include "app/Home.h"
+#include "app/MidiSync.h"
 #include "app/Navigator.h"
 #include "app/PanelInput.h"
 #include "app/ProjectPage.h"
@@ -368,6 +369,9 @@ int run(hal::PlatformSettings settings)
         }
     };
     home.setActionSink(sendAction);
+    std::optional<MidiSync> midiSync; // before the ports go
+    if (midi)
+        midiSync.emplace(map, engine, *midi, midiSyncMode(settingOf(settings, "midi_sync")));
     // The settings page writes the file the boot menu hands the settings from, <stick>/<id>.conf, else the data
     // folder's
     const auto stick = base::os::environment("BOOTMENU_STICK");
@@ -508,6 +512,8 @@ int run(hal::PlatformSettings settings)
                                               settingsPage.value("slice_gap")));
             else if (key == "stems_ahead")
                 home.setStemsAhead(v == "1");
+            else if (key == "midi_sync" && midiSync)
+                midiSync->setMode(midiSyncMode(v));
             else if (key == "pitch_range")
                 home.setPitchRange(std::atoi(v.c_str()));
             else if (key == "timeline_back" || key == "timeline_ahead")
@@ -717,6 +723,7 @@ int run(hal::PlatformSettings settings)
                                : "quit");
     if (auto* panel = platform.panel())
         surface::apply(surface::LampFrame{}, nowMs(), surface::LampBrightness::Normal, *panel);
+    midiSync.reset(); // its stop goes out before the ports close
     if (audio)
         audio->stop();
     if (link)

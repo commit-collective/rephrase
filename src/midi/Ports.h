@@ -4,7 +4,8 @@
 //   in        every port with an input gets a reader thread (Role::MidiIn) that waits on its input handle, parses
 //             the bytes (midi/Parser.h) and sends every channel message to the UI (a lock-free queue drained by
 //             poll())
-//   out       send() writes one message to every open output (UI thread; non-blocking)
+//   out       send() writes to the open outputs (the UI thread and the sync thread, app/MidiSync; non-blocking). What
+//             one call sends stays together
 //   hot-plug  refresh() (UI thread: at start and whenever the platform's change count moves, i.e. a sound card came or
 //             went) opens new ports and drops vanished ones; the USB-B port is gone while the unit is in USB storage
 //             mode
@@ -19,6 +20,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <span>
 #include <string>
 #include <string_view>
@@ -44,7 +46,7 @@ public:
     // UI thread: a hot-plug pass when something changed (always the first time); `log` gets one line per change.
     void refresh(std::vector<std::string>& log);
     void poll(std::vector<InMessage>& out);           // UI thread: the input since the last call
-    void send(std::span<const std::uint8_t> message); // UI thread: to every output
+    void send(std::span<const std::uint8_t> message); // UI or sync thread: to every output
     void send(std::span<const std::uint8_t> message, std::string_view portId); // to that port's output, "" every one
     void stop();
 
@@ -67,7 +69,8 @@ private:
 
     hal::MidiSystem& system_;
     const base::threads::ThreadMap& map_;
-    std::vector<std::unique_ptr<Port>> ports_;
+    std::vector<std::unique_ptr<Port>> ports_; // changed on the UI thread, under outMutex_
+    std::mutex outMutex_;                      // send() against that and another send(), never held for long
     std::vector<std::string> names_;
     base::rt::MpscQueue<InMessage, 1024> toUi_; // reader threads → UI
     std::atomic<bool> stopping_{false};

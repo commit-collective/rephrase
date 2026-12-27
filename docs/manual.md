@@ -773,6 +773,7 @@ the chosen setting does. Settings are written to `rephrase.conf` on the USB stic
 | STEMS AHEAD | OFF or ON. ON [splits each new take ahead of time](#split-takes-ahead-of-time). Starts at OFF. |
 | TAKE NAME | Starts with `{title} {bpm} {n}`. Choose a preset or edit the template on USB. |
 | WAVEFORM | SOLID, RGB or 3-BAND. Starts at RGB. |
+| MIDI SYNC | What DIN sends in time with MAIN: OFF, CLOCK or CLOCK+BEATS. See [MIDI](#midi). Starts at OFF. |
 | TIMELINE BACK / TIMELINE AHEAD | 1–16 bars each. Starts at 4 bars on each side. |
 
 The following changes take effect the next time you start Rephrase.
@@ -808,6 +809,19 @@ Choosing deck 2 sends CC 102 with value 1 on MIDI channel 16 over DIN. In MASTER
 also follows changes of tempo master among players 1–4. Your external device has to interpret that
 message and switch the audio route. Other actions are `play` and `stop`. The example file lists
 control change, note and program change syntax and the available outputs.
+
+### In time with MAIN
+
+**MIDI SYNC** in the settings keeps a device on the DIN output in time with MAIN.
+
+| Choice | What it sends |
+|---|---|
+| CLOCK | The MIDI clock at the current tempo. Start on the first beat MAIN plays, stop when it stops or pauses. |
+| CLOCK+BEATS | The same, and the beats of MAIN's round of 16 as notes 0–15 on channel 16. CC 103 gives the round's length before each note 0. |
+
+Choose CLOCK+BEATS for a BufferBox. Its pads then stand for the same beats as the pads of the LOOP page.
+When a snapshot or a drop starts MAIN's round again, the BufferBox starts again with it.
+The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and the other way around.
 
 ## Preview limits
 

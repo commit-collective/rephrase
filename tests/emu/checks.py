@@ -1562,6 +1562,65 @@ def monitor_heard(r, c):
     return len(decode(phones)) >= 2
 
 
+def check_midi_sync(r, c):
+    """With MIDI SYNC on, DIN carries the clock at the deck's tempo, a start with the first beat of MAIN and the beats
+    of its round, in time with the deck. A snapshot starts the round again, and STOP stops it."""
+    r.sh_data("mkdir -p rephrase && printf 'midi_sync=beats\\n' > rephrase/rephrase.conf")
+    r.reset(keep_data=True)
+    p, s, got = Panel(r), r.session, []
+
+    def listen(data):  # on the link's thread, None at a new connection
+        got.extend((time.monotonic(), b) for b in data or b"")
+
+    s.link.midi = listen
+    try:
+        log, _ = record_take(r, c)
+        c.expect(got and all(b == 0xF8 for _, b in got), "before MAIN plays, only the clock: %s" % bytes(b for _, b in got[:40]).hex(" "))
+        del got[:]
+        launch(r, c, log)
+        s.pump(9.0)
+        now, beats, bpm, _ = r.deck_beats()
+        seen = list(got)
+        data = bytes(b for _, b in seen)
+        start = data.find(0xFA)
+        c.expect(data[start:start + 8] == bytes((0xFA, 0xF8, 0xBF, 103, 16, 0x9F, 0, 100)),
+                 "the first beat of MAIN: %s" % data[max(start, 0):][:12].hex(" "))
+        notes = [(t, data[i + 1]) for i, (t, b) in enumerate(seen[:-2]) if b == 0x9F]
+        c.expect(len(notes) >= 12 and all(n == i % 16 for i, (_, n) in enumerate(notes)),
+                 "the notes should count MAIN's beats: %s" % [n for _, n in notes])
+        clocks = [t for t, b in seen if b == 0xF8]
+        tempo = 60.0 * (len(clocks) - 1) / 24 / (clocks[-1] - clocks[0])
+        c.measure("clock_bpm", round(tempo, 2))
+        c.expect(abs(tempo - bpm) < 1, "the clock runs at %.2f BPM, the deck at %.2f" % (tempo, bpm))
+        # Where each note falls on the deck's beats: the same place each time, and note 0 on a bar
+        off = sorted(beats + (t - now) * bpm / 60.0 - n for t, n in notes[:16])
+        middle = off[len(off) // 2]
+        c.measure("note_off_ms", round((middle - round(middle)) * 60000 / bpm, 1))
+        c.measure("note_spread_ms", round((off[-1] - off[0]) * 60000 / bpm, 1))
+        c.expect(round(middle) % 4 == 0 and abs(middle - round(middle)) < 0.15, "the notes are off the deck's beats: %.2f" % middle)
+
+        p.press(STEP1)
+        c.expect(log.wait("SNAPSHOT 1 stored", 3, s.pump), "step 1 does not store: %s" % log.recent())
+        r.at_beat(0.5, s.pump)
+        del got[:]
+        p.press(STEP1)
+        s.pump(3.5)
+        data = bytes(b for _, b in got)
+        again = [data[i + 1] for i, b in enumerate(data[:-2]) if b == 0x9F]
+        c.measure("snapshot_notes", again)
+        top = again.index(0) if 0 in again else 0
+        c.expect(top > 0 and again[top:] == list(range(len(again) - top)) and again[:top] == list(range(again[0], again[0] + top)),
+                 "a snapshot should start the round again from note 0: %s" % again)
+        c.expect(0xFA not in data and 0xFC not in data, "a snapshot should not stop the clock's device")
+        p.press(STOP)
+        s.pump(2.5)
+        data = bytes(b for _, b in got)
+        stop = data.find(0xFC)
+        c.expect(stop > 0 and set(data[stop + 1:]) == {0xF8}, "STOP should send a stop, then the clock alone: %s" % data[-60:].hex(" "))
+    finally:
+        s.link.midi = None
+
+
 def check_settings(r, c):
     """The monitor switch and the mode are on the stick after a restart, and gone after a reset."""
     p, s, log = Panel(r), r.session, Log(r)
@@ -1948,7 +2007,7 @@ def check_standby(r, c):
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
           ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("rearm", check_rearm), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("vary", check_vary), ("waves", check_waves), ("stems", check_stems), ("stems_ahead", check_stems_ahead), ("stem_swap", check_stem_swap), ("effects", check_effects),
-          ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("settings", check_settings), ("input_vs_master", check_input_vs_master),
+          ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("settings", check_settings), ("midi_sync", check_midi_sync), ("input_vs_master", check_input_vs_master),
           ("drop", check_drop), ("catch", check_catch), ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),
           ("slow_write", check_slow_write), ("ui_stall", check_ui_stall),

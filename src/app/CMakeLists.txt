@@ -20,6 +20,7 @@ add_executable(${APP_NAME}
     HomeFlow.cpp
     HomeLoop.cpp
     Main.cpp
+    MidiSync.cpp
     Navigator.cpp
     ProjectPage.cpp
     ScenePage.cpp

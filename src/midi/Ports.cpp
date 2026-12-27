@@ -24,6 +24,7 @@ void Ports::stop()
     for (auto& p : ports_)
         if (p->reader.joinable())
             p->reader.join();
+    const std::scoped_lock lock(outMutex_);
     ports_.clear();
 }
 
@@ -59,6 +60,7 @@ void Ports::refresh(std::vector<std::string>& log)
             if (p.reader.joinable())
                 p.reader.join();
             log.push_back("MIDI closed: " + p.info.name + " (" + p.info.id + ")");
+            const std::scoped_lock lock(outMutex_);
             it = ports_.erase(it);
         }
         else
@@ -93,6 +95,7 @@ void Ports::refresh(std::vector<std::string>& log)
         }
         log.push_back("MIDI opened: " + info.name + " (" + info.id + (info.input ? ", in" : "") +
                       (info.output ? ", out" : "") + ")");
+        const std::scoped_lock lock(outMutex_);
         ports_.push_back(std::move(p));
     }
 }
@@ -155,6 +158,7 @@ void Ports::send(std::span<const std::uint8_t> message)
 
 void Ports::send(std::span<const std::uint8_t> message, std::string_view portId)
 {
+    const std::scoped_lock lock(outMutex_);
     for (auto& p : ports_)
         if (p->info.output && (portId.empty() || p->info.id == portId) && ! p->gone.load(std::memory_order_relaxed) &&
             p->port->write(message) < 0)

@@ -12,20 +12,21 @@ namespace base::threads
 {
 enum class Role : std::uint8_t
 {
-    Ui,     // the frame loop: input, the screens, drawing (GLES2 submit or the soft raster), lamps
-    Audio,  // the codecs' period loop. Runs the engine
-    MidiIn, // one per MIDI input: read, parse, play
-    Panel,  // the unit's panel link (the pads' fast path)
-    Strip,  // touch strip reader
-    Link,   // Pro DJ Link: the sockets and the decks' state. Never real-time
-    Files,  // files written off the frame loop (app/FileWriter) and the log (LogWriter). Never real-time
-    Stems,  // takes split by a computer on the network (app/StemSplitter). Never real-time
+    Ui,      // the frame loop: input, the screens, drawing (GLES2 submit or the soft raster), lamps
+    Audio,   // the codecs' period loop. Runs the engine
+    MidiIn,  // one per MIDI input: read, parse, play
+    MidiOut, // the MIDI clock and the beats sent in time with MAIN (app/MidiSync)
+    Panel,   // the unit's panel link (the pads' fast path)
+    Strip,   // touch strip reader
+    Link,    // Pro DJ Link: the sockets and the decks' state. Never real-time
+    Files,   // files written off the frame loop (app/FileWriter) and the log (LogWriter). Never real-time
+    Stems,   // takes split by a computer on the network (app/StemSplitter). Never real-time
     Count
 };
 
 inline constexpr std::size_t kRoleCount = static_cast<std::size_t>(Role::Count);
 
-inline constexpr std::array<std::string_view, kRoleCount> kRoleNames{"ui",    "audio", "midi_in", "panel",
+inline constexpr std::array<std::string_view, kRoleCount> kRoleNames{"ui",    "audio", "midi_in", "midi_out", "panel",
                                                                      "strip", "link",  "files",   "stems"};
 
 constexpr std::string_view roleName(Role r) noexcept

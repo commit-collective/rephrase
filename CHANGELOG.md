@@ -24,6 +24,11 @@ Waveforms show what is in the sound, in the colours you know from the players, a
 
 - Press an armed snapshot's step key again to cancel it, or press another to switch to that one instead.
 
+### MIDI
+
+- MIDI SYNC in the settings sends the MIDI clock, start and stop on DIN in time with MAIN. It starts at OFF.
+- Its CLOCK+BEATS choice also sends MAIN's beats, so a BufferBox loops on the same 16 beats as MAIN.
+
 ### Panel
 
 - The strip's lights show FX LEVEL while you don't touch it.

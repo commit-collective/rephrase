@@ -10,6 +10,7 @@
 // place that falls on the master's beat now, so it is in time from its first frame, wherever in it that is.
 #pragma once
 
+#include "base/BeatPoint.h"
 #include "engine/BeatMarks.h"
 #include "engine/CaptureRing.h"
 #include "engine/Effects.h"
@@ -22,7 +23,7 @@ namespace engine
 {
 inline constexpr int kLoopUnitsPerBeat = 8;
 inline constexpr int kLoopBarUnits = 4 * kLoopUnitsPerBeat;
-inline constexpr int kLoopRoundBeats = 16;
+inline constexpr int kLoopRoundBeats = base::kRoundBeats;
 inline constexpr int kLoopRoundUnits = kLoopRoundBeats * kLoopUnitsPerBeat; // the longest loop too
 
 // A loop as a snapshot keeps it, never its audio: how long, and where in the round it starts, in eighths of a beat
@@ -80,6 +81,7 @@ public:
     void process(float* left, float* right, int n, const FxClock& clock, bool heard, std::int64_t toLand) noexcept;
 
     LoopState state() const noexcept;
+    double roundBeat() const noexcept; // where MAIN's next frame is in the round, as LoopState::beat
     // The frames from the next one of MAIN to where the loop starts, or started
     double framesToStart() const noexcept;
     // A loop's length in beats, 0 for none or for one that is not whole beats

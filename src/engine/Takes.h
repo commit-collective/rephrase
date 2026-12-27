@@ -301,6 +301,7 @@ public:
     }
     // The master's beats at an output frame, the round trip included. They run on at its last tempo once it stops.
     FxClock fxClock(std::int64_t frame) const noexcept;
+    bool hasBeats() const noexcept { return beats_.framesPerBeat > 0; } // the master's, or fxClock() makes them up
 
     // Once at the top of each audio period, before its commands: the takes' copying budget starts again
     void startPeriod() noexcept { copyLeft_ = kCopyFramesPerPeriod; }

@@ -344,10 +344,15 @@ void Looper::process(float* left, float* right, int n, const FxClock& clock, boo
     }
 }
 
+double Looper::roundBeat() const noexcept
+{
+    return wrap(unit_ - static_cast<double>(origin_), kLoopRoundUnits) / kLoopUnitsPerBeat;
+}
+
 LoopState Looper::state() const noexcept
 {
     LoopState s;
-    s.beat = static_cast<float>(wrap(unit_ - static_cast<double>(origin_), kLoopRoundUnits) / kLoopUnitsPerBeat);
+    s.beat = static_cast<float>(roundBeat());
     if (length_ == 0)
         return s;
     s.spec = {length_, static_cast<int>(inRound(start_))};

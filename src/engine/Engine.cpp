@@ -79,6 +79,19 @@ void Engine::loopMain(std::uint64_t first, int n, const FxClock& clock) noexcept
                     {clock.beat + kept * clock.perFrame, clock.perFrame}, heard, TakeBank::kNever);
 }
 
+// Where MAIN is at its next frame, and when that frame leaves the unit
+void Engine::publishBeat(std::uint64_t next) noexcept
+{
+    const FxClock clock = bank_.fxClock(static_cast<std::int64_t>(next) + roundTrip_);
+    const double nsPerFrame = 1e9 / sampleRate_, heard = static_cast<double>(next) + roundTrip_ - inputLatency_;
+    base::BeatPoint& p = beat_.write();
+    p.atNs = static_cast<std::int64_t>(clockNs_ + heard * nsPerFrame);
+    p.beat = looper_.roundBeat();
+    p.nsPerBeat = clockSet_ && bank_.hasBeats() && clock.perFrame > 0 ? nsPerFrame / clock.perFrame : 0;
+    p.playing = bank_.transport() == Transport::Playing;
+    beat_.publish();
+}
+
 std::uint32_t Engine::takeCapacity() const noexcept
 {
     return static_cast<std::uint32_t>(std::ceil(kLongestTake * framesPerBeat(kSlowestBpm, sampleRate_))) + kSeamFrames;
@@ -383,6 +396,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
     }
     for (std::size_t c = 0; c < 2; ++c)
         raise(mainPeaks_[c], mainSide[c]);
+    publishBeat(first + static_cast<std::uint64_t>(std::max(io.frames, 0)));
     publishTakes(bank_, snapshot_, events_,
                  [&](TakesSnapshot& s)
                  {

@@ -40,9 +40,10 @@ ALLOWED = {
     "engine": {"base", "hal"},
     "midi": {"base", "hal"},
     "link": {"base"},
+    "media": {"base"},
     "surface": {"hal"},
     "gui": {"base", "hal"},
-    "app": {"base", "hal", "engine", "midi", "link", "surface", "gui"},
+    "app": {"base", "hal", "engine", "midi", "link", "media", "surface", "gui"},
     "platform": {"base", "hal"},
 }
 # Single headers a module may not include though their module is allowed: (module, header, why)

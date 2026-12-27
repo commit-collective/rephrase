@@ -117,8 +117,8 @@ commit, listed in `.git-blame-ignore-revs`. Run `git config blame.ignoreRevsFile
 
 The code is in layers, each a static library under `src/`: `base` (types, threads, queues, the log), `hal` (the
 hardware interfaces), `platform/imx6` (the unit: codecs, panel, touch strip, screen, MIDI), `midi`, `surface` (the
-lamps), `engine` (the audio), `link` (Pro DJ Link, on a thread of its own), `gui` (the GLES2 renderer, the software
-fallback, the theme and the screens) and `app`.
+lamps), `engine` (the audio), `link` (Pro DJ Link, on a thread of its own), `media` (the audio of track files), `gui` (the
+GLES2 renderer, the software fallback, the theme and the screens) and `app`.
 
 `scripts/host-tests.sh` builds and runs the tests of the plain code, such as the Pro DJ Link packets, with the
 computer's own C++ compiler.
@@ -151,6 +151,9 @@ Rephrase is free software under the **GNU Affero General Public License v3.0 onl
 Space Grotesk and JetBrains Mono are under the SIL Open Font License 1.1
 ([Space Grotesk](resources/fonts/SPACEGROTESK-LICENSE.txt), [JetBrains Mono](resources/fonts/JETBRAINSMONO-LICENSE.txt)).
 The glyph atlas is a rendering of both fonts, under the same licence.
+
+FLAC and MP3 files are decoded by [dr_libs](https://github.com/mackron/dr_libs), David Reid's public domain decoders
+([licence](third_party/dr_libs/LICENSE)).
 
 This is an independent project. It is not affiliated with or endorsed by Pioneer DJ or AlphaTheta. DJS-1000 and
 TORAIZ SP-16 are trademarks of their owners and appear here only to name the hardware. No firmware is included.

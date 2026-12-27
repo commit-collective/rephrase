@@ -35,7 +35,7 @@ add_executable(${APP_NAME}
     TakeName.cpp
     Timeline.cpp
     ${APP_INFO_SOURCE})
-target_link_libraries(${APP_NAME} PRIVATE app::gui app::midi app::surface app::engine app::link app::platform app::hal app::base)
+target_link_libraries(${APP_NAME} PRIVATE app::gui app::midi app::surface app::engine app::link app::media app::platform app::hal app::base)
 app_target_defaults(${APP_NAME})
 target_compile_definitions(${APP_NAME} PRIVATE APP_DISPLAY_NAME="${APP_DISPLAY_NAME}" APP_ID="${APP_ID}"
                                                APP_VERSION="${APP_VERSION}")

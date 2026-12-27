@@ -20,6 +20,8 @@ ${CXX:-c++} $flags -DAPP_RT_CHECKS=1 tests/engine_test.cpp src/engine/Engine.cpp
 ${CXX:-c++} $flags tests/memory_test.cpp src/engine/Engine.cpp src/engine/BeatGrid.cpp src/engine/Scheduler.cpp \
     src/engine/Looper.cpp src/engine/Takes.cpp src/engine/Effects.cpp src/base/os/posix/Memory.cpp src/base/os/posix/Time.cpp -o "$out/memory_test"
 ${CXX:-c++} $flags tests/looper_test.cpp src/engine/Looper.cpp -o "$out/looper_test"
+${CXX:-c++} $flags -isystem third_party/dr_libs tests/media_test.cpp src/media/Clip.cpp src/media/DrLibs.cpp \
+    src/media/FlacFile.cpp src/media/Mp3File.cpp src/media/PcmFile.cpp src/media/TrackFile.cpp -o "$out/media_test"
 ${CXX:-c++} $flags tests/groove_pads_test.cpp -o "$out/groove_pads_test"
 ${CXX:-c++} $flags tests/loop_pads_test.cpp -o "$out/loop_pads_test"
 ${CXX:-c++} $flags tests/groove_test.cpp -o "$out/groove_test"
@@ -83,6 +85,7 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/memory_test"
 "$out/groove_test"
 "$out/looper_test"
+"$out/media_test"
 "$out/groove_pads_test"
 "$out/loop_pads_test"
 "$out/scheduler_test"

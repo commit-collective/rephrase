@@ -197,7 +197,7 @@ Tap a knob's name or value to reset that parameter. **START** picks a part of th
 | STOP again, or STOP while paused | Stop immediately. |
 | PLAY after a stop | Restart the takes that STOP stopped, from the top on the next bar. |
 
-STOP leaves your cue selection alone. Rephrase follows the tempo master and never takes over as master.
+While CUE is on, these buttons act on what you hear in PHONES, and MAIN's loop goes on for the audience. Rephrase follows the tempo master and never takes over as master.
 
 ### Build and drop
 

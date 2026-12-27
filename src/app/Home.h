@@ -147,6 +147,7 @@ public:
     void sessionInfoFirst(int number) noexcept { sessions_.infoFirst(number); }
     void saveSession(int over = 0); // as a new one, or over session `over`
     void loadSession(int number);
+    bool unsaved();                 // the pads, the snapshots or the arrangement are not all in a saved session
     void newSession();              // empty pads, no snapshots and no arrangement, one step to undo
     void removeSession(int number); // deleted from the stick, not undone
     void renameSession(int number, std::string name);
@@ -245,6 +246,7 @@ private:
     void keepAudio(const engine::TakesSnapshot& s); // a whole take's frames copied to their own asset
     bool sendAudio(int slot, std::uint32_t id, AudioPool::Handle asset);
     Session session(const engine::TakesSnapshot& s) const; // the pads' takes as the history keeps them
+    bool keepEdits();                                      // keepSteps() with a knob still turning
     bool keepSteps(double nowMs, bool fills = false); // a new step once an edit is done. False while it is not done yet
     void step(bool redo);                             // NUDGE - and NUDGE +
     // The pads brought from one session to another. Stopped: the new takes come in stopped, the playing ones fade out
@@ -541,6 +543,14 @@ private:
     std::uint32_t appliedAt_ = 0;                         // the same for the last undo's last command
     // The knobs' last change: a turn is one step once it rests, or once another setting or pad turns
     double editMs_ = -1;
+    // The session on the stick that has what the steps had at a revision: the one saved or loaded last. `saving_`: the
+    // revision being saved, 0 for one not kept as a step.
+    struct Saved
+    {
+        int number = 0;
+        std::uint32_t revision = 0;
+    } saved_;
+    std::uint32_t saving_ = 0;
     int editSlot_ = -1;
     // The knob last turned on it: a ParamId, or past them all the FX page's knobs, the groove's rows, the stems and
     // VARY

@@ -101,16 +101,20 @@ void ProjectPage::push()
     if (focused_ == kSaveNew)
         home_.saveSession();
     else if (focused_ == kSaveOver)
-        ask(focusedSession(), false);
-    else if (focused_ == kNew)
-        home_.newSession();
-    else
+        ask(Ask::SaveOver, focusedSession());
+    else if (focused_ != kNew)
         home_.loadSession(focused_);
+    else if (home_.unsaved())
+        ask(Ask::New, 0);
+    else
+        home_.newSession();
 }
 
 void ProjectPage::answer(const Question& q)
 {
-    if (q.yes && q.deletes)
+    if (q.yes && q.what == Ask::New)
+        home_.newSession();
+    else if (q.yes && q.what == Ask::Delete)
         home_.removeSession(q.session);
     else if (q.yes)
         home_.saveSession(q.session);
@@ -153,7 +157,7 @@ void ProjectPage::touch(int x, int y, bool shift, double nowMs)
     {
         if (const int choice = gui::list::dialogChoiceAt(static_cast<int>(view_.dialog->choices.size()), x, y);
             choice >= 0)
-            answer({question_->session, question_->deletes, choice == 1});
+            answer({question_->what, question_->session, choice == 1});
     }
     else if (const int row = gui::list::rowAt(view_, x, y); row >= 0)
         focus(row);
@@ -162,7 +166,7 @@ void ProjectPage::touch(int x, int y, bool shift, double nowMs)
     else if (action == kRename)
         rename();
     else if (action == kDelete)
-        ask(focused_, true);
+        ask(Ask::Delete, focused_);
     frame(nowMs, shift);
 }
 
@@ -216,7 +220,12 @@ void ProjectPage::buildQuestion()
     if (! question_)
         return;
     const auto session = labelOf(question_->session);
-    if (question_->deletes)
+    if (question_->what == Ask::New)
+        view_.dialog = {"START A NEW SESSION?",
+                        "THIS ONE HAS CHANGES THAT ARE NOT SAVED.",
+                        {"CANCEL", "START"},
+                        question_->yes ? 1 : 0};
+    else if (question_->what == Ask::Delete)
         view_.dialog = {"DELETE SESSION " + session + "?",
                         "IT GOES FROM THE STICK. THIS CANNOT BE UNDONE.",
                         {"CANCEL", "DELETE"},
@@ -250,12 +259,11 @@ void ProjectPage::frame(double nowMs, bool shift)
     const auto& numbers = s.numbers();
     const int current = s.current();
     const auto gone = [&numbers](int n) { return std::find(numbers.begin(), numbers.end(), n) == numbers.end(); };
-    if (question_ && gone(question_->session))
+    if (question_ && question_->what != Ask::New && gone(question_->session))
         question_.reset();
-    items_.assign(1, kSaveNew);
+    items_ = {kNew, kSaveNew};
     if (current != 0)
         items_.push_back(kSaveOver);
-    items_.push_back(kNew);
     items_.insert(items_.end(), numbers.begin(), numbers.end());
     view_.title = "PROJECT";
     using gui::Align;

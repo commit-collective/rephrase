@@ -44,6 +44,14 @@ struct Snapshot
 };
 using Snapshots = std::array<std::shared_ptr<const Snapshot>, kSnapshots>; // none where a slot is empty
 
+// No take, no snapshot and no arrangement, null for none: nothing a session would keep
+inline bool holdsNothing(const Session& pads, const Snapshots& snapshots, const Arrangement* arrangement) noexcept
+{
+    return arrangement == nullptr &&
+           std::all_of(pads.begin(), pads.end(), [](const PadTake& p) { return p.empty(); }) &&
+           std::all_of(snapshots.begin(), snapshots.end(), [](const auto& s) { return s == nullptr; });
+}
+
 class History
 {
 public:
@@ -57,6 +65,9 @@ public:
     // None while nothing is arranged. Held by the history alone: look at it, do not keep it.
     const Arrangement* arrangement() const noexcept { return current_.arrangement.get(); }
     std::uint32_t launched() const noexcept { return current_.launched; } // the pads the last step brought to MAIN
+    // Another number for each content the steps had: the same again when an undo or a redo brings it back. What only
+    // plays, or moves the pads as follow(), keeps it.
+    std::uint32_t revision() const noexcept { return current_.revision; }
     std::size_t undoSteps() const noexcept { return undo_.size(); }
     std::size_t redoSteps() const noexcept { return redo_.size(); }
 
@@ -94,6 +105,8 @@ public:
     // the step gone.
     bool amend(const Session& now, std::uint32_t sent, std::uint32_t launched)
     {
+        if (now != current_.pads)
+            current_.revision = ! undo_.empty() && undo_.back().pads == now ? undo_.back().revision : ++lastRevision_;
         retain(now);
         release(current_.pads, sent);
         current_.pads = now;
@@ -124,6 +137,7 @@ public:
             retain(*a);
         undo_.push_back(current_);
         current_.launched = 0;
+        current_.revision = ++lastRevision_;
         current_.arrangement = std::move(a);
         forget(sent);
     }
@@ -140,7 +154,7 @@ public:
             if (snap != nullptr)
                 retain(snap->pads);
         undo_.push_back(current_);
-        current_ = {pads, snapshots, std::move(arrangement), 0};
+        current_ = {pads, snapshots, std::move(arrangement), 0, ++lastRevision_};
         forget(sent);
     }
     // A snapshot stored in its slot, `index` from 0, a step of its own when it differs from the one there
@@ -153,6 +167,7 @@ public:
         retain(s.pads);
         undo_.push_back(current_);
         current_.launched = 0;
+        current_.revision = ++lastRevision_;
         slot = std::make_shared<const Snapshot>(s);
         forget(sent);
         return true;
@@ -167,6 +182,7 @@ public:
         retain(current_.pads); // in the step kept and in the new one
         undo_.push_back(current_);
         current_.launched = 0;
+        current_.revision = ++lastRevision_;
         slot = nullptr;
         forget(sent);
         return true;
@@ -224,6 +240,7 @@ private:
         Snapshots snapshots{};
         std::shared_ptr<const Arrangement> arrangement;
         std::uint32_t launched = 0; // the pads it brought to MAIN from the step before
+        std::uint32_t revision = 0;
     };
     // The redo stack's front is its oldest: the newest step is at the back of both.
     const Session* step(std::deque<Step>& from, std::deque<Step>& to)
@@ -239,6 +256,8 @@ private:
     {
         retain(now);
         undo_.push_back(current_);
+        if (now != current_.pads)
+            current_.revision = ++lastRevision_;
         current_.pads = now;
         current_.launched = launched;
     }
@@ -301,6 +320,7 @@ private:
     }
     AudioPool& pool_;
     Step current_{};
+    std::uint32_t lastRevision_ = 0;
     std::deque<Step> undo_, redo_;
     std::deque<Step> aside_; // what could be redone before the step proposed
 };

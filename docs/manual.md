@@ -635,17 +635,18 @@ slowly, or fast while the loop waits.
 A session is the 16 pads saved to the USB stick: each take's audio and its knobs, and the snapshots and the arrangement with
 their takes. Rephrase starts with empty pads, and you load a session when you want one back.
 
-Press **PROJECT** to open the PROJECT page. It lists **SAVE NEW**, **SAVE OVER** once you have saved or loaded a
-session, **NEW SESSION**, then the saved sessions, newest first. Each shows its tracks and how many takes are on its pads, or the name
+Press **PROJECT** to open the PROJECT page. It lists **NEW SESSION**, **SAVE NEW**, **SAVE OVER** once you have saved or
+loaded a session, then the saved sessions, newest first. Each shows its tracks and how many takes are on its pads, or the name
 you gave it. Turn SELECT to choose and push it, or tap a row and use the buttons under the list:
 
-- On **SAVE NEW**, the pads are saved as a new session, numbered 0001, 0002 and so on. The pads keep playing while it
-  saves, and the line at the bottom shows how far it got.
+- On **NEW SESSION**, the pads, the snapshots and the arrangement are emptied, and MAIN goes silent. When something
+  has changed since you last saved or loaded, Rephrase asks first. **NUDGE −** brings everything back, and nothing
+  changes on the stick.
+- On **SAVE NEW**, which is in focus when the page opens, the pads are saved as a new session, numbered 0001, 0002
+  and so on. The pads keep playing while it saves, and the line at the bottom shows how far it got.
 - On **SAVE OVER 0004**, the pads replace the session you last saved or loaded, here number 0004. Rephrase asks first.
   Tap SAVE OVER on the screen, or turn SELECT to it and push, to go ahead. CANCEL or BACK changes nothing. This cannot
   be undone. The old session stays on the stick until the new one is complete, so the stick needs room for both.
-- On **NEW SESSION**, the pads, the snapshots and the arrangement are emptied, and MAIN goes silent. It doesn't ask
-  first, as **NUDGE −** brings everything back. Nothing changes on the stick.
 - On a session, its takes replace the pads, stopped, and its snapshots and arrangement replace yours. Loading counts as one edit, so
   **NUDGE −** brings back the pads you had. If Rephrase says SOME TAKES ARE DAMAGED, it loaded the rest. SAVE OVER is
   then not offered for that session, so nothing in it is lost. Use SAVE NEW.

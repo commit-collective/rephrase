@@ -1,6 +1,7 @@
-// The PROJECT page: SAVE NEW, SAVE OVER for the session last loaded or saved, NEW SESSION for empty pads, then the
+// The PROJECT page: NEW SESSION for empty pads, SAVE NEW, SAVE OVER for the session last loaded or saved, then the
 // saved sessions, newest first, each with its name or its tracks. The browse knob picks one and a push saves or loads
-// it. A touch picks a row too, and the buttons under the rows do the rest. Saving over and deleting by touch ask first.
+// it. A touch picks a row too, and the buttons under the rows do the rest. Saving over, deleting by touch and a new
+// session in place of one with unsaved changes ask first.
 // RENAME opens the on-screen keyboard. The pads and the other controls still play while it is open. UI thread.
 #pragma once
 
@@ -49,10 +50,16 @@ private:
         kRename,
         kDelete,
     };
+    enum class Ask
+    {
+        New,
+        SaveOver,
+        Delete,
+    };
     struct Question
     {
-        int session;
-        bool deletes;     // else it saves over it
+        Ask what;
+        int session;      // 0 for New
         bool yes = false; // the choice in focus: CANCEL first
     };
     struct Typing
@@ -63,7 +70,7 @@ private:
     int rowOf(int item) const; // -1 when it is not in the list
     void focus(int row);
     void push();
-    void ask(int session, bool deletes) { question_ = Question{session, deletes}; }
+    void ask(Ask what, int session) { question_ = Question{what, session}; }
     void answer(const Question& q);
     void rename();
     void typed(TextEntry::Outcome outcome);
@@ -77,7 +84,7 @@ private:
     gui::list::ListView view_;
     gui::keyboard::KeyboardView keyboard_;
     bool open_ = false;
-    std::vector<int> items_; // the rows: kSaveNew, kSaveOver, kNew or a session's number
+    std::vector<int> items_; // the rows: kNew, kSaveNew, kSaveOver or a session's number
     int focused_ = kSaveNew; // the one in focus: it stays so when the list changes
     std::optional<Question> question_;
     std::optional<Typing> typing_; // a session's name on the keyboard

@@ -164,9 +164,7 @@ bool Sessions::save(const Session& pads, const Snapshots& snapshots, int over, c
         note_ = numbered("", over, " IS NOT THERE");
     else if (over == 0 && std::max(numbers_.empty() ? 0 : numbers_.front(), tried_) >= kSessionsMax)
         note_ = "NO ROOM FOR MORE SESSIONS";
-    else if (std::all_of(pads.begin(), pads.end(), [](const PadTake& p) { return p.empty(); }) &&
-             std::all_of(snapshots.begin(), snapshots.end(), [](const auto& s) { return s == nullptr; }) &&
-             arrangement == nullptr)
+    else if (holdsNothing(pads, snapshots, arrangement))
         note_ = "NO TAKES TO SAVE";
     else
     {
@@ -351,7 +349,7 @@ void Sessions::saveNext(std::uint32_t sent)
                 number_); // the newest first: GCC 13 misreads an insert at the front as a null dereference
             std::rotate(numbers_.begin(), numbers_.end() - 1, numbers_.end());
         }
-        current_ = number_;
+        current_ = savedNumber_ = number_;
         infos_.insert_or_assign(number_, sessionInfo(name_, saved_));
         stop(numbered("SAVED ", number_, ""), sent);
         return;

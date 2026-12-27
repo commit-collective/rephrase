@@ -251,10 +251,40 @@ void arrangements()
     h.clear(5);
     CHECK(gone(pool, first) && gone(pool, second));
 }
+// The same content has the same revision after an undo and a redo, and a launch alone does not change it
+void revisions()
+{
+    app::AudioPool pool;
+    app::History h(pool);
+    CHECK(app::holdsNothing(h.current(), h.snapshots(), h.arrangement()));
+    app::Session s{};
+    s[0] = take(pool, 1);
+    CHECK(h.commit(s, 1));
+    pool.release(s[0].asset, 1);
+    const auto one = h.revision();
+    CHECK(one != 0 && ! app::holdsNothing(h.current(), h.snapshots(), h.arrangement()));
+    CHECK(h.commit(s, 2, 1) && h.revision() == one);
+    CHECK(h.store(3, app::Snapshot{s, 1}, 3));
+    const auto stored = h.revision();
+    CHECK(stored != one && h.undo() != nullptr && h.revision() == one);
+    CHECK(h.redo() != nullptr && h.revision() == stored);
+    auto turned = s;
+    turned[0].controls.cents = 100;
+    CHECK(h.propose(turned, 4) && h.revision() != stored);
+    CHECK(h.amend(s, 5, 1) && h.revision() == stored); // called off, but for its launch
+    CHECK(h.amend(turned, 6, 1) && h.revision() != stored);
+    CHECK(! h.amend(s, 7, 0) && h.revision() == stored);
+    CHECK(h.commit(turned, 8));
+    const auto edited = h.revision();
+    CHECK(h.undo() != nullptr && h.commit(turned, 9) && h.revision() != edited); // done again, it is another edit
+    CHECK(h.remove(3, 10) && h.revision() != stored);
+    h.clear(11);
+}
 } // namespace
 
 int main()
 {
+    revisions();
     arrangements();
     steps();
     launches();

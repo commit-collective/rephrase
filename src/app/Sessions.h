@@ -98,6 +98,11 @@ public:
     // Lets go of the loaded session's references, once Home holds its own or gives up
     void dropLoaded(std::uint32_t sent);
 
+    // The session a save has just written whole, once, else 0
+    int takeSaved() noexcept { return std::exchange(savedNumber_, 0); }
+    // Whether session `number` is on the stick
+    bool hasNumber(int number) const noexcept;
+
     // What became of the last save or load, once: "SAVED SESSION 004" or why not
     std::string takeNote() { return std::exchange(note_, {}); }
 
@@ -123,7 +128,6 @@ private:
     };
     std::string folderOf(int number) const;
     void result(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory);
-    bool hasNumber(int number) const noexcept;
     void describeNext();
     void described(const FileWriter::Result& r);
     void renamed(const FileWriter::Result& r, std::uint32_t sent);
@@ -155,7 +159,8 @@ private:
     bool listFailed_ = false; // no save then: its number could be one already there
     State state_ = State::Idle;
     int number_ = 0, current_ = 0;
-    bool whole_ = true; // the loaded session has all its takes
+    int savedNumber_ = 0; // for takeSaved()
+    bool whole_ = true;   // the loaded session has all its takes
     // A save over a session: its files are listed first, and its old takes deleted last
     enum class Over
     {

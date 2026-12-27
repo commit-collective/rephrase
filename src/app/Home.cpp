@@ -1946,6 +1946,12 @@ bool Home::keepSteps(double nowMs, bool fills)
     return true;
 }
 
+bool Home::keepEdits()
+{
+    editMs_ = -1;
+    return keepSteps(lastFrameMs_);
+}
+
 bool Home::switching() const noexcept
 {
     return static_cast<std::int32_t>(snap_.applied - armedAt_) < 0 ||
@@ -2487,8 +2493,21 @@ void Home::saveSession(int over)
         notify("WAIT FOR THE TAKE TO BE KEPT");
     else if (switching()) // the pads are not yet what they will be
         notify("WAIT FOR THE SNAPSHOT");
-    else if (! sessions_.save(session(s), steps_.snapshots(), over, steps_.arrangement()))
-        notify(sessions_.takeNote());
+    else
+    {
+        const bool kept = keepEdits();
+        if (sessions_.save(session(s), steps_.snapshots(), over, steps_.arrangement()))
+            saving_ = kept ? steps_.revision() : 0;
+        else
+            notify(sessions_.takeNote());
+    }
+}
+
+bool Home::unsaved()
+{
+    const bool kept = keepEdits();
+    return ! holdsNothing(steps_.current(), steps_.snapshots(), steps_.arrangement()) &&
+           (! kept || steps_.revision() != saved_.revision || ! sessions_.hasNumber(saved_.number));
 }
 
 void Home::removeSession(int number)
@@ -2533,6 +2552,7 @@ bool Home::takeLoaded(const LoadedSession& loaded)
 {
     if (! replaceSession(loaded))
         return false;
+    saved_ = {sessions_.loadedNumber(), steps_.revision()};
     notify("LOADED SESSION " + sessionFolderName(sessions_.loadedNumber()) +
            (sessions_.loadedAll() ? "" : ", SOME TAKES ARE DAMAGED"));
     APP_LOG_INFO("sessions", "LOADED session %d, undo step %zu", sessions_.loadedNumber(), steps_.undoSteps());
@@ -2546,8 +2566,7 @@ bool Home::replaceSession(const LoadedSession& with)
     const auto& s = snap_;
     if (recording() || arranger_.recording() || ! engine_.editsApplied(s.applied))
         return false;
-    editMs_ = -1;
-    if (! keepSteps(lastFrameMs_)) // the pads as they are, kept first for the load to be undone
+    if (! keepEdits()) // the pads as they are, kept first for the load to be undone
         return false;
     std::uint32_t id = s.lastId;
     struct Given
@@ -2889,6 +2908,8 @@ void Home::frame(double nowMs)
     readTakes(nowMs);
     keepSteps(nowMs);
     sessions_.frame(engine_.sent(), [this] { return freeHistory(); });
+    if (const int number = sessions_.takeSaved(); number != 0)
+        saved_ = {number, saving_};
     if (const auto* loaded = sessions_.loaded(); loaded != nullptr)
     {
         if (takeLoaded(*loaded))

@@ -69,7 +69,7 @@ void roundTrip()
     CHECK(s.listed() && s.numbers().empty());
 
     app::Session pads{};
-    CHECK(! s.save(pads) && s.takeNote() == "NO TAKES TO SAVE");
+    CHECK(! s.save(pads) && s.takeNote() == "NO TAKES TO SAVE" && s.takeSaved() == 0);
     pads[2] = take(pool, 0.5f, 1000);
     pads[9] = take(pool, 0.25f, 400);
     CHECK(s.save(pads));
@@ -77,6 +77,7 @@ void roundTrip()
     pool.collect({});
     settle(s, w);
     CHECK(s.takeNote() == "SAVED SESSION 0001");
+    CHECK(s.takeSaved() == 1 && s.takeSaved() == 0 && s.hasNumber(1));
     CHECK(std::filesystem::exists(kFolder + "/0001/take03.wav") &&
           std::filesystem::exists(kFolder + "/0001/take10.wav"));
     CHECK(s.save(pads));

@@ -50,7 +50,7 @@ Waveforms show what is in the sound, in the colours you know from the players, a
 
 ### Sessions
 
-- NEW SESSION on the PROJECT page starts with empty pads. NUDGE - brings the last ones back.
+- NEW SESSION, first on the PROJECT page, starts with empty pads. It asks first when something is not saved, and NUDGE - brings the last pads back.
 
 ### Settings
 

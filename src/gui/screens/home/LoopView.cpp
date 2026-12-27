@@ -1,5 +1,6 @@
 #include "gui/screens/home/LoopView.h"
 
+#include "gui/core/Control.h"
 #include "gui/screens/home/WaveDraw.h"
 #include "gui/theme/Theme.h"
 
@@ -104,7 +105,7 @@ void cells(DrawList& dl, const LoopView& loop, const ::gui::tokens::Palette& p)
         const std::uint32_t ink = lit                   ? opaque(kLoopRgb, loop.waits ? 0.6f : 1.0f)
                                   : cell == Cell::Ready ? opaque(kLoopBeatRgb, 0.3f)
                                                         : opaque(kLoopBeatRgb, 0.08f);
-        dl.fill({b.x + 1, b.y + 4, b.w - 2, b.h - 4}, pad == loop.head() ? p.text : ink);
+        controlFill(dl, {b.x + 1, b.y + 4, b.w - 2, b.h - 4}, pad == loop.head() ? p.text : ink);
         char text[16];
         std::snprintf(text, sizeof text, "%d", pad + 1);
         dl.text(b.x + b.w * 0.5f, b.y + 2 + b.h * 0.5f, Align::Centre, TextStyleId::Label,

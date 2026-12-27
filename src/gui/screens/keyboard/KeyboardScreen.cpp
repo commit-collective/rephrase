@@ -1,5 +1,6 @@
 #include "gui/screens/keyboard/KeyboardScreen.h"
 
+#include "gui/core/Control.h"
 #include "gui/core/FitText.h"
 #include "gui/screens/keyboard/KeyboardLayout.h"
 #include "gui/screens/status/StatusHeader.h"
@@ -41,8 +42,8 @@ void KeyboardScreen::build(DrawList& dl, const KeyboardView& view, const home::H
         const bool focus = i == view.focus;
         const bool lit = key.kind == KeyKind::Caps && view.capitals;
         if (focus || lit)
-            dl.fill(box, p.unlit);
-        dl.stroke(box, focus ? p.accent : p.line, focus ? static_cast<float>(tk::borderFocus) : kHairline);
+            controlFill(dl, box, p.unlit);
+        controlFrame(dl, box, focus ? p.accent : p.line, focus ? static_cast<float>(tk::borderFocus) : kHairline);
         std::string label(key.label);
         if (key.kind == KeyKind::Character && ! view.capitals && label[0] >= 'A' && label[0] <= 'Z')
             label[0] = static_cast<char>(label[0] - 'A' + 'a');

@@ -1,5 +1,6 @@
 #include "gui/screens/home/ArrangerLanes.h"
 
+#include "gui/core/Control.h"
 #include "gui/core/FitText.h"
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/theme/Theme.h"
@@ -26,9 +27,9 @@ void button(DrawList& dl, const tk::Palette& p, ArrangerPart part, const char* n
     const Box b = arrangerPartBox(part);
     const RectF r{b.x, b.y, b.w, b.h};
     if (fill != 0)
-        dl.fill(r, fill);
+        controlFill(dl, r, fill);
     else
-        dl.stroke(r, there ? p.lineStrong : p.line, static_cast<float>(tk::borderHairline));
+        controlFrame(dl, r, there ? p.lineStrong : p.line, static_cast<float>(tk::borderHairline));
     dl.text(b.x + b.w * 0.5f, b.y + b.h * 0.5f, Align::Centre, TextStyleId::Label,
             fill != 0 ? p.bg
             : there   ? p.text

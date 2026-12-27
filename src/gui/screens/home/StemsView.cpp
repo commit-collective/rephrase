@@ -1,5 +1,6 @@
 #include "gui/screens/home/StemsView.h"
 
+#include "gui/core/Control.h"
 #include "gui/core/FitText.h"
 #include "gui/screens/home/PadDraw.h"
 #include "gui/theme/Theme.h"
@@ -95,12 +96,14 @@ void stemPad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
         k.text = heard ? p.bg : split ? p.text : p.muted;
     }
     if (k.fill != 0)
-        dl.fill(r, k.fill);
-    dl.stroke(r, k.frame, k.frameWidth);
+        controlFill(dl, r, k.fill);
+    controlFrame(dl, r, k.frame, k.frameWidth);
     if (s.state == State::Splitting && s.percent > 0)
-        dl.fill({r.x, r.y + r.h - 3, r.w * static_cast<float>(s.percent) / 100, 3}, p.cue);
+        dl.fill(
+            {r.x + kControlRadius, r.y + r.h - 3, (r.w - 2 * kControlRadius) * static_cast<float>(s.percent) / 100, 3},
+            p.cue);
     if (pad == view.takes.selected && c.state != TakeCell::State::Empty)
-        insideStroke(dl, r, p.text, 3);
+        controlMark(dl, r, p.text, 3);
     const float top = b.y + 11;
     dl.text(b.x + tk::space[2], top, Align::Left, TextStyleId::Label, k.text, std::to_string(pad + 1));
     if (s.state == State::NoTake)
@@ -120,8 +123,8 @@ void stemPage(DrawList& dl, const HomeView& view, const UiContext& ctx)
         const auto& look = kStemLook[static_cast<std::size_t>(type)];
         const Box b = stemTypeBox(type);
         const bool on = type == view.stemType;
-        dl.fill({b.x, b.y, b.w, b.h}, opaque(look.rgb, on ? 1.0f : 0.15f));
-        dl.stroke({b.x, b.y, b.w, b.h}, opaque(look.rgb), static_cast<float>(tk::borderHairline));
+        controlFill(dl, {b.x, b.y, b.w, b.h}, opaque(look.rgb, on ? 1.0f : 0.15f));
+        controlFrame(dl, {b.x, b.y, b.w, b.h}, opaque(look.rgb), static_cast<float>(tk::borderHairline));
         dl.text(b.x + b.w * 0.5f, b.y + b.h * 0.5f, Align::Centre, TextStyleId::BodyStrong, on ? p.bg : p.text,
                 look.name);
     }

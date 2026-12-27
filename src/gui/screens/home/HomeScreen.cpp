@@ -183,9 +183,9 @@ void layoutSelector(DrawList& dl, const HomeView& view, const UiContext& ctx)
         const RectF box{b.x, b.y, b.w, b.h};
         const bool on = view.takePage == TakePage::None && static_cast<int>(view.layout) == i;
         if (on)
-            dl.fill(box, p.accent);
+            controlFill(dl, box, p.accent);
         else
-            dl.stroke(box, p.line, static_cast<float>(tk::borderHairline));
+            controlFrame(dl, box, p.line, static_cast<float>(tk::borderHairline));
         dl.text(box.x + box.w * 0.5f, box.y + box.h * 0.5f, Align::Centre, TextStyleId::Caption,
                 on ? p.onAccent : p.muted, kLayoutNames[i]);
     }
@@ -347,8 +347,8 @@ void cell(DrawList& dl, const TakeCell& c, int pad, const Box& b, const UiContex
     const PadLook look = padLook(c);
     const PadColours k = padColours(look, ctx, 0.85f);
     if (k.fill != 0)
-        dl.fill(r, k.fill);
-    dl.stroke(r, k.frame, k.frameWidth);
+        controlFill(dl, r, k.fill);
+    controlFrame(dl, r, k.frame, k.frameWidth);
     const bool again = c.state == S::Playing && c.next != S::Empty;
     if (look == PadLook::Recording)
         progressStrip(dl, r, again ? c.nextProgress : c.progress, 4, p.text);
@@ -392,7 +392,7 @@ void takes(DrawList& dl, const TakesView& t, const UiContext& ctx)
         const Box b = miniPadBox(i);
         cell(dl, t.cells[static_cast<std::size_t>(i)], i + 1, b, ctx);
         if (i == t.selected && t.cells[static_cast<std::size_t>(i)].state != TakeCell::State::Empty)
-            insideStroke(dl, {b.x, b.y, b.w, b.h}, ctx.palette.text, 3);
+            controlMark(dl, {b.x, b.y, b.w, b.h}, ctx.palette.text, 3);
         if (i == t.browseTake)
             browseMark(dl, {b.x, b.y, b.w, b.h}, ctx.palette);
     }

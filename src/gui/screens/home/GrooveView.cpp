@@ -1,5 +1,6 @@
 #include "gui/screens/home/GrooveView.h"
 
+#include "gui/core/Control.h"
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/theme/Theme.h"
 
@@ -12,10 +13,6 @@ namespace tk = ::gui::tokens;
 std::uint32_t opaque(std::uint32_t rgb, float opacity = 1) noexcept
 {
     return ::gui::theme::withOpacity(0xFF000000u | rgb, opacity);
-}
-void inside(DrawList& dl, const Box& b, std::uint32_t argb, float width)
-{
-    dl.stroke({b.x + width / 2, b.y + width / 2, b.w - width, b.h - width}, argb, width);
 }
 } // namespace
 
@@ -30,9 +27,12 @@ void grooveGrid(DrawList& dl, const HomeView& view, const UiContext& ctx)
         const Box b = miniPadBox(i);
         const int pick = static_cast<int>(column) + 1;
         const bool on = view.groove.heard[row] == pick; // framed when it is its own, not VARY's
-        dl.fill({b.x, b.y, b.w, b.h}, opaque(look.rgb, on ? 1.0f : view.groove.ready ? kGrooveCell[column] : 0.06f));
+        controlFill(dl, {b.x, b.y, b.w, b.h},
+                    opaque(look.rgb, on                  ? 1.0f
+                                     : view.groove.ready ? kGrooveCell[column]
+                                                         : 0.06f));
         if (view.groove.pick[row] == pick)
-            inside(dl, b, p.text, 3);
+            controlMark(dl, {b.x, b.y, b.w, b.h}, p.text, 3);
         if (column == 0) // over the row's cells: it is wider than one
             dl.text(b.x + 6, b.y + 12, Align::Left, TextStyleId::Caption, on ? p.bg : p.text, look.name);
     }
@@ -55,9 +55,9 @@ void grooveStrip(DrawList& dl, const HomeView& view, const UiContext& ctx)
     if (grooving && ! view.groove.on())
         dl.text(x, y, Align::Left, TextStyleId::Label, p.muted, "PADS PLAY VARIATIONS");
     if (grooving)
-        dl.fill({mode.x, mode.y, mode.w, mode.h}, p.text);
+        controlFill(dl, {mode.x, mode.y, mode.w, mode.h}, p.text);
     else
-        inside(dl, mode, p.text, static_cast<float>(tk::borderHairline));
+        controlMark(dl, {mode.x, mode.y, mode.w, mode.h}, p.text, static_cast<float>(tk::borderHairline));
     dl.text(mode.x + mode.w * 0.5f, y, Align::Centre, TextStyleId::Label, grooving ? p.bg : p.text, "REGROOVE");
 }
 } // namespace gui::home

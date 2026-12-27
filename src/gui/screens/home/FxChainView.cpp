@@ -1,5 +1,6 @@
 #include "gui/screens/home/FxChainView.h"
 
+#include "gui/core/Control.h"
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/theme/Theme.h"
 
@@ -111,8 +112,8 @@ void fxChainView(DrawList& dl, const HomeView& view, const UiContext& ctx)
         const auto& t = view.fx[static_cast<std::size_t>(i)];
         const bool main = i == kFxMainTile, chosen = i == view.fxTile;
         const bool lit = main ? view.mainFx.on : take && ! t.empty;
-        dl.stroke(box, chosen ? p.accent : p.line,
-                  static_cast<float>(chosen ? ::gui::tokens::borderFocus : ::gui::tokens::borderHairline));
+        controlFrame(dl, box, chosen ? p.accent : p.line,
+                     static_cast<float>(chosen ? ::gui::tokens::borderFocus : ::gui::tokens::borderHairline));
         const float top = b.y + b.h * 0.32f, low = b.y + b.h * 0.72f;
         if (! main)
         {

@@ -2,6 +2,7 @@
 // headphones and their take's name.
 #pragma once
 
+#include "gui/core/Control.h"
 #include "gui/core/FitText.h"
 #include "gui/core/Widget.h"
 #include "gui/render/DrawList.h"

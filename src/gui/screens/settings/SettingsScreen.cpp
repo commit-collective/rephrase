@@ -1,5 +1,6 @@
 #include "gui/screens/settings/SettingsScreen.h"
 
+#include "gui/core/Control.h"
 #include "gui/screens/status/StatusHeader.h"
 #include "gui/theme/Theme.h"
 
@@ -27,8 +28,8 @@ void SettingsScreen::build(DrawList& dl, const SettingsView& view, const home::H
         const RectF box{kRowsLeft, y + 2, kRowsRight - kRowsLeft, kRowH - 4};
         if (focus)
         {
-            dl.fill(box, p.unlit);
-            dl.stroke(box, p.accent, static_cast<float>(tk::borderFocus));
+            controlFill(dl, box, p.unlit);
+            controlFrame(dl, box, p.accent, static_cast<float>(tk::borderFocus));
         }
         // The name at the left and the value at the right, large enough to read from a step back
         const float middle = y + kRowH * 0.5f;

@@ -1,5 +1,6 @@
 #include "gui/screens/list/ListScreen.h"
 
+#include "gui/core/Control.h"
 #include "gui/core/FitText.h"
 #include "gui/screens/list/ListLayout.h"
 #include "gui/screens/status/StatusHeader.h"
@@ -44,8 +45,9 @@ void dialog(DrawList& dl, const ListDialog& d, const UiContext& ctx)
         const auto at = dialogChoiceBox(static_cast<int>(i), static_cast<int>(d.choices.size()));
         const RectF b{at.x, at.y, at.w, at.h};
         if (focus)
-            dl.fill(b, p.unlit);
-        dl.stroke(b, focus ? p.accent : p.line, static_cast<float>(focus ? tk::borderFocus : tk::borderHairline));
+            controlFill(dl, b, p.unlit);
+        controlFrame(dl, b, focus ? p.accent : p.line,
+                     static_cast<float>(focus ? tk::borderFocus : tk::borderHairline));
         dl.text(b.x + b.w * 0.5f, b.y + b.h * 0.5f, Align::Centre, TextStyleId::Heading, focus ? p.text : p.muted,
                 d.choices[i]);
     }
@@ -72,8 +74,8 @@ void ListScreen::build(DrawList& dl, const ListView& view, const home::HomeView&
         const RectF box{kRowsLeft, y + 2, kRowsRight - kRowsLeft, kRowH - 4};
         if (focus)
         {
-            dl.fill(box, p.unlit);
-            dl.stroke(box, p.accent, static_cast<float>(tk::borderFocus));
+            controlFill(dl, box, p.unlit);
+            controlFrame(dl, box, p.accent, static_cast<float>(tk::borderFocus));
         }
         const auto colour = focus ? p.text : (i == view.accent ? p.accent : p.muted);
         const auto& cells = view.rows[static_cast<std::size_t>(i)];
@@ -96,7 +98,7 @@ void ListScreen::build(DrawList& dl, const ListView& view, const home::HomeView&
     for (std::size_t i = 0; i < view.actions.size(); ++i)
     {
         const auto at = actionBox(static_cast<int>(i));
-        dl.stroke({at.x, at.y, at.w, at.h}, p.line, static_cast<float>(tk::borderHairline));
+        controlFrame(dl, {at.x, at.y, at.w, at.h}, p.line, static_cast<float>(tk::borderHairline));
         dl.text(at.x + at.w * 0.5f, at.y + at.h * 0.5f, Align::Centre, TextStyleId::Label, p.text, view.actions[i]);
     }
     dl.fill({kRowsLeft, 438, kRowsRight - kRowsLeft, static_cast<float>(tk::borderHairline)}, p.line);

@@ -83,6 +83,7 @@ public:
     void commitLamps() noexcept override;
     void hardMute(bool on) noexcept override;
     long dropped() const noexcept override { return dropped_.load(std::memory_order_relaxed); }
+    long padDips() const noexcept override { return padDips_.load(std::memory_order_relaxed); }
 
     hal::TouchInput& touch() noexcept { return touch_; }
     // The standby flag (with HardMute, every lamp dark) on every frame from now on, as after the stock application's
@@ -112,6 +113,6 @@ private:
     int wakeRead_ = -1, wakeWrite_ = -1;
     base::os::Thread thread_;
     std::atomic<bool> quit_{false}, running_{false};
-    std::atomic<long> frames_{0}, badCrc_{0}, shortReads_{0}, txFrames_{0}, txErrors_{0}, dropped_{0};
+    std::atomic<long> frames_{0}, badCrc_{0}, shortReads_{0}, txFrames_{0}, txErrors_{0}, dropped_{0}, padDips_{0};
 };
 } // namespace platform::imx6::io

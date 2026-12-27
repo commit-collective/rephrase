@@ -164,6 +164,7 @@ void PanelLink::run() noexcept
                 batch_.count = 0;
                 decoder_.decode(frame, t, batch_); // pad hits reach the TriggerSink inside
                 frames_.fetch_add(1, std::memory_order_relaxed);
+                padDips_.store(static_cast<long>(decoder_.padDips()), std::memory_order_relaxed);
                 for (int i = 0; i < batch_.count; ++i)
                 {
                     const auto& e = batch_.events[static_cast<std::size_t>(i)];

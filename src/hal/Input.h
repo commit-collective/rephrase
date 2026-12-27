@@ -82,6 +82,8 @@ public:
     virtual void hardMute(bool /*on*/) noexcept {}
     // The control events lost since start, the queue being full. [ui]
     virtual long dropped() const noexcept { return 0; }
+    // Times a held pad's reading dropped for a moment and came back, which was not taken for a second tap
+    virtual long padDips() const noexcept { return 0; }
 };
 
 struct StripEvent

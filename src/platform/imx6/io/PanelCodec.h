@@ -96,9 +96,14 @@ public:
     // 50 ms, and only after its released level was seen (a key misread as held when the link opens never fires).
     void decode(const std::uint8_t* frame, std::int64_t timeNs, EventBatch& out) noexcept;
     void reset() noexcept;
+    // Times a held pad read as let go for less than kPadReleaseNs and came back: each would have been a double tap
+    std::uint32_t padDips() const noexcept { return padDips_; }
     int powerLevel() const noexcept { return powerLevel_; } // the bit's raw level (−1 before the first frame)
 
 private:
+    // A finger that settles or rolls on a pad lets the reading drop for a few frames. A pad is let go only once it
+    // read so for this long. The hit itself is never late.
+    static constexpr std::int64_t kPadReleaseNs = 12'000'000;
     void decodePower(const std::uint8_t* f, std::int64_t t, EventBatch& out) noexcept;
 
     DecoderConfig config_;
@@ -111,6 +116,8 @@ private:
     std::int64_t powerSinceNs_ = 0;
     bool powerUpSeen_ = false, powerDown_ = false;
     std::array<bool, base::kPads> padDown_{};
+    std::array<std::int64_t, base::kPads> padLowSinceNs_{}; // when a held pad first read as let go, 0 when it does not
+    std::uint32_t padDips_ = 0;
     std::array<std::uint8_t, base::kPads> padPressure_{};
     std::array<int, std::size(kAnalog)> analog_{-1, -1, -1};
 };

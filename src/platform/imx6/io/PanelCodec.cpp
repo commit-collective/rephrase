@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <utility>
 
 namespace platform::imx6::io
 {
@@ -90,6 +91,7 @@ void PanelDecoder::reset() noexcept
     powerSinceNs_ = 0;
     powerUpSeen_ = powerDown_ = false;
     padDown_ = {};
+    padLowSinceNs_ = {};
     padPressure_ = {};
     analog_.fill(-1);
 }
@@ -122,22 +124,33 @@ void PanelDecoder::decode(const std::uint8_t* f, std::int64_t t, EventBatch& out
             if (velocity == 0)
                 continue;
             padDown_[ui] = true;
+            padLowSinceNs_[ui] = 0;
             padPressure_[ui] = curve_.pressure(pressure);
             if (triggers_ != nullptr)
                 triggers_->padHit(pad, velocity, t);
             event(Kind::Press, hal::pad(i + 1), velocity);
         }
-        else if (contact < cal.contactMin || pressure < curve_.releaseWord())
+        // The contact alone may drop out under a finger that still presses
+        else if (pressure < curve_.releaseWord() || (contact < cal.contactMin && curve_.velocity(pressure) == 0))
         {
+            if (padLowSinceNs_[ui] == 0)
+                padLowSinceNs_[ui] = t;
+            if (t - padLowSinceNs_[ui] < kPadReleaseNs)
+                continue;
             padDown_[ui] = false;
             if (triggers_ != nullptr)
                 triggers_->padRelease(pad, t);
             event(Kind::Release, hal::pad(i + 1), 0);
         }
-        else if (const auto p = curve_.pressure(pressure); p != padPressure_[ui])
+        else
         {
-            padPressure_[ui] = p;
-            event(Kind::Pressure, hal::pad(i + 1), p);
+            if (std::exchange(padLowSinceNs_[ui], 0) != 0)
+                ++padDips_;
+            if (const auto p = curve_.pressure(pressure); p != padPressure_[ui])
+            {
+                padPressure_[ui] = p;
+                event(Kind::Pressure, hal::pad(i + 1), p);
+            }
         }
     }
 

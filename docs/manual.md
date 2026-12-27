@@ -271,9 +271,9 @@ them on the step keys, in four pages of 16, and switch between them to build a p
   cancel, or press another stored step key to switch to that one instead.
 - **SHIFT + a stored step key** stores the pads over that snapshot when you let go of the key.
 - **SHIFT + holding a stored step key** for a second deletes that snapshot. The delete can be undone.
-- **SHIFT + BAR 1 to 4** picks the page of snapshots on the step keys: 1 to 16, 17 to 32, 33 to 48 or 49 to 64. While
-  you hold SHIFT, the lit BAR key shows the page. The screen names the snapshots too when it is not the first page. What
-  plays does not change.
+- **SHIFT + BAR 1 to 4** picks the page of snapshots on the step keys: 1 to 16, 17 to 32, 33 to 48 or 49 to 64. The
+  small lamp above a BAR key shows the page. If the last snapshot you played or stored is on another page, that page's
+  lamp flashes slowly. The screen names the snapshots too when it is not the first page. What plays does not change.
 
 When a snapshot switches in, each pad takes the snapshot's take and knobs. Every take the snapshot plays starts from its
 top on that bar, even one that was playing already, so its takes always line up the same way. Arm the snapshot that is
@@ -757,7 +757,8 @@ knobs and NUDGE still work with the page open. BACK or PROJECT closes it. Up to 
 
 ## Screen
 
-Without SHIFT, press **BAR 1**, **2**, **3** or **4**, or tap **A**, **B**, **C** or **D** in Rephrase's own tile, top right. Each mode
+Without SHIFT, press **BAR 1**, **2**, **3** or **4**, or tap **A**, **B**, **C** or **D** in Rephrase's own tile, top right. The
+lit BAR key shows the view, and the small lamps above the keys show the [snapshot page](#snapshots). Each mode
 remembers its own view. Sampling starts on A and performing on C.
 
 **BACK** returns to the page you were on before: the previous view, or the view under PROJECT, SCENE, the settings,

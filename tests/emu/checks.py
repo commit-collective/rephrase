@@ -50,7 +50,7 @@ KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
 KNOB_LENGTH = 1  # on the LOOP page
 MAIN_FX_TILE = (300, 377)  # there too
 BAR4, PATTERN = (5, 3), (2, 7)
-BAR2, STEP2 = (5, 1), (3, 1)
+BAR1, BAR2, STEP2 = (5, 0), (5, 1), (3, 1)
 STRIP_HOLD, MODE = (2, 4), (2, 5)
 EXIT_LOOP = (476, 133)  # the LOOP page's button
 ARRANGER_LOOP, ARRANGER_CLEAR, ARRANGER_WAV = (311, 135), (417, 135), (523, 135)  # its buttons on layout D
@@ -656,6 +656,18 @@ def check_snapshot(r, c):
     s.pump(2.5)
     p.shift(STEP1)
     c.expect(log.wait("SNAPSHOT 1 stored", 3, s.pump), "SHIFT + step 1 does not store over it: %s" % log.recent())
+    bars = lambda first: [lamp_level(s.lamps, first + i) > 0 for i in range(4)]
+    p.shift(BAR2)  # the lamps over the BAR keys: page 2, and page 1 flashes for its snapshot
+    s.pump(0.3)
+    keys, seen = bars(0x43), set()
+    for _ in range(12):
+        s.pump(0.15)
+        seen.add(tuple(bars(0x3F)))
+    c.expect(seen == {(True, True, False, False), (False, True, False, False)}, "the page lamps show %s" % sorted(seen))
+    p.shift(BAR1)
+    s.pump(0.3)
+    c.expect(bars(0x3F) == [True, False, False, False], "page 1's lamp is not the only one: %s" % bars(0x3F))
+    c.expect(sum(keys) == 1 and bars(0x43) == keys, "the BAR keys do not keep the view: %s" % keys)
     p.hold(SHIFT, True)
     p.hold(STEP1, True)
     s.pump(1.3)

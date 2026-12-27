@@ -4,7 +4,12 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
+The BAR keys show the view and the snapshot page at the same time.
 The screen takes about half the processor time it did.
+
+### Snapshots
+
+- The lamps above the BAR keys show the snapshot page, and flash for the page of the snapshot that plays.
 
 ### Screen
 

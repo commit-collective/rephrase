@@ -273,12 +273,13 @@ inline constexpr auto kLamps = []
     for (int i = 0; i < 8; ++i) // 0x0c at the bottom of the strip
         t[k++] = {static_cast<Control>(static_cast<int>(Control::StripLed1) + i), false,
                   static_cast<std::uint8_t>(0x0c + i)};
+    // The keys' own lights come after the lamps over them, unlike on the SP-16
     const Control bars[] = {Control::Bar1, Control::Bar2, Control::Bar3, Control::Bar4};
     for (int i = 0; i < 4; ++i)
-        t[k++] = {bars[i], false, static_cast<std::uint8_t>(0x3f + i)};
-    for (int i = 1; i <= 4; ++i)
-        t[k++] = {static_cast<Control>(static_cast<int>(Control::BarPosition1) + i - 1), false,
-                  static_cast<std::uint8_t>(0x43 + i - 1)};
+        t[k++] = {bars[i], false, static_cast<std::uint8_t>(0x43 + i)};
+    for (int i = 0; i < 4; ++i)
+        t[k++] = {static_cast<Control>(static_cast<int>(Control::BarPosition1) + i), false,
+                  static_cast<std::uint8_t>(0x3f + i)};
     return t;
 }();
 inline constexpr auto kLampIndex = []

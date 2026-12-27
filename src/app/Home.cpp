@@ -2982,12 +2982,21 @@ void Home::lamps(surface::LampFrame& f) const
                              : t == T::Paused   ? M::BlinkSlow
                                                 : M::Off,
                              lc::white};
-    // The layout, but SLICE and FX have their own. With SHIFT, the step keys' page.
-    const int layout = shift_ ? snapshotPage_ : takePage() ? -1 : static_cast<int>(view_.layout);
-    f[hal::Control::Bar1] = {layout == 0 ? M::On : M::Off, lc::white};
-    f[hal::Control::Bar2] = {layout == 1 ? M::On : M::Off, lc::white};
-    f[hal::Control::Bar3] = {layout == 2 ? M::On : M::Off, lc::white};
-    f[hal::Control::Bar4] = {layout == 3 ? M::On : M::Off, lc::white};
+    // The BAR keys show the layout, but SLICE and FX have their own. The lamps over them show the step keys' page, and
+    // flash slowly for the page of the snapshot that plays when it is another one.
+    const int layout = takePage() ? -1 : static_cast<int>(view_.layout);
+    const hal::Control keys[] = {hal::Control::Bar1, hal::Control::Bar2, hal::Control::Bar3, hal::Control::Bar4};
+    const hal::Control over[] = {hal::Control::BarPosition1, hal::Control::BarPosition2, hal::Control::BarPosition3,
+                                 hal::Control::BarPosition4};
+    static_assert(std::size(over) == kSnapshotPages);
+    for (int i = 0; i < kSnapshotPages; ++i)
+    {
+        f[keys[i]] = {layout == i ? M::On : M::Off, lc::white};
+        f[over[i]] = {i == snapshotPage_                               ? M::On
+                      : scene_ >= 0 && scene_ / kSnapshotsPerPage == i ? M::BlinkSlow
+                                                                       : M::Off,
+                      lc::white};
+    }
     f[hal::Control::Pattern] = {arranger_.recording() ? M::BlinkSlow : arranger_.playing() ? M::On : M::Off, lc::white};
     f[hal::Control::Sync] = {ownClock_.synced() ? M::On : M::Off, lc::white};
     // MASTER beats with the own clock, whose tempo it taps, and with a MIDI clock

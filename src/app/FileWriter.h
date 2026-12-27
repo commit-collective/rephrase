@@ -60,9 +60,10 @@ public:
     void savePart(std::string path, std::string bytes, int tag, bool newFolder = false);
     void save(std::string path, std::string bytes, int tag, bool newFolder = false);
     // A long file, a part at a time: under its name and kNewSuffix, which the results of its parts have, until close()
-    // puts `head` over its first bytes and gives it its name. Its folder is made with the `first` part.
+    // puts `head` over its first bytes and gives it its name, when it is `size` bytes long. Its folder is made with
+    // the `first` part.
     void append(std::string path, std::string bytes, int tag, bool first);
-    void close(std::string path, std::string head, int tag);
+    void close(std::string path, std::string head, std::size_t size, int tag);
     // The whole file, up to `maxBytes`, into the result's data
     void read(std::string path, int tag, std::size_t maxBytes);
     // The names in a folder, one a line, into the result's data. A missing folder is an empty one.
@@ -99,7 +100,7 @@ private:
         std::string text;
         std::vector<std::pair<std::string, std::string>> keys;
         int tag = 0;
-        std::size_t maxBytes = 0;
+        std::size_t maxBytes = 0; // Close: how many it must have
         bool newFolder = false;
     };
     void run();

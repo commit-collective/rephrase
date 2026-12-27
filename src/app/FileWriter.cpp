@@ -99,9 +99,12 @@ FileWriter::Result appendPart(const std::string& path, const std::string& text, 
 }
 
 // `head` over the start of what the parts made, then its own name
-FileWriter::Result closeParts(const std::string& path, const std::string& head)
+FileWriter::Result closeParts(const std::string& path, const std::string& head, std::size_t size)
 {
     const std::string temp = path + kNewSuffix;
+    std::error_code ec;
+    if (const auto there = std::filesystem::file_size(temp, ec); ec || there != size) // a part was not written
+        return outcome(path, false, ec ? ec.message() : "a part of it is missing");
     std::FILE* f = std::fopen(temp.c_str(), "r+b");
     if (f == nullptr)
         return outcome(path, false, std::strerror(errno));
@@ -144,7 +147,7 @@ FileWriter::Result FileWriter::perform(const Job& job)
         r = appendPart(job.path + kNewSuffix, job.text, job.newFolder);
         break;
     case Op::Close:
-        r = closeParts(job.path, job.text);
+        r = closeParts(job.path, job.text, job.maxBytes);
         break;
     case Op::Read:
     {
@@ -285,9 +288,9 @@ void FileWriter::append(std::string path, std::string bytes, int tag, bool first
     push({std::move(path), Op::Append, std::move(bytes), {}, tag, 0, first});
 }
 
-void FileWriter::close(std::string path, std::string head, int tag)
+void FileWriter::close(std::string path, std::string head, std::size_t size, int tag)
 {
-    push({std::move(path), Op::Close, std::move(head), {}, tag});
+    push({std::move(path), Op::Close, std::move(head), {}, tag, size});
 }
 
 void FileWriter::read(std::string path, int tag, std::size_t maxBytes)

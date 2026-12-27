@@ -21,6 +21,9 @@ class MixFile
 public:
     // Files 0001.wav and on in `folder`, empty for nowhere
     MixFile(std::string folder, FileWriter& files, std::uint32_t rate);
+    ~MixFile(); // cancels
+    MixFile(const MixFile&) = delete;
+    MixFile& operator=(const MixFile&) = delete;
 
     // Whether there is a place to write to
     bool available() const noexcept { return ! folder_.empty(); }

@@ -134,6 +134,18 @@ void givenUp(const std::string& folder, app::FileWriter& files)
     CHECK(lost && ! lost->error.empty());
     (void)files.flush();
     CHECK(std::filesystem::is_empty(folder));
+    // Gone with the app, half way
+    {
+        app::MixFile left(folder, files, kRate);
+        left.start(from.now(), 64);
+        for (int i = 0; i < 3000; ++i)
+        {
+            left.add(from.next(), from.now());
+            (void)left.update();
+        }
+    }
+    (void)files.flush();
+    CHECK(std::filesystem::is_empty(folder));
     // A folder that cannot be made
     app::MixFile nowhere("/proc/nothing", files, kRate);
     nowhere.start(from.now(), 4);

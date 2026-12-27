@@ -42,6 +42,11 @@ MixFile::MixFile(std::string folder, FileWriter& files, std::uint32_t rate)
 {
 }
 
+MixFile::~MixFile()
+{
+    (void)cancel();
+}
+
 void MixFile::start(double from, double beats)
 {
     if (! cancel())
@@ -163,7 +168,9 @@ std::optional<MixFile::Outcome> MixFile::update()
     }
     if (whole)
     {
-        files_.close(path(), mixHeader(frames_, rate_), kMixTag);
+        std::string head = mixHeader(frames_, rate_);
+        const std::size_t size = head.size() + static_cast<std::size_t>(frames_) * kMixFrameBytes;
+        files_.close(path(), std::move(head), size, kMixTag);
         state_ = State::Closes;
     }
     return std::nullopt;

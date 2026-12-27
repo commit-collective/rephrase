@@ -42,6 +42,9 @@ struct DirectCut
     }
 };
 
+// No stretch is shorter: a beat at 600 BPM. A damaged grid may say so, and the seam would not fit in it.
+inline constexpr double kShortestMs = 100;
+
 // When beat `beat` (from 1) is in the track, in ms. Past the grid's last beat it goes on at the last tempo.
 inline double beatMs(std::span<const prolink::GridBeat> grid, std::uint32_t beat) noexcept
 {
@@ -78,7 +81,7 @@ inline std::optional<DirectCut> directCut(const engine::Grid& deck, double now, 
         last = beat;
     }
     for (const auto& s : cut.stretches)
-        if (s.toMs <= s.fromMs)
+        if (! (s.toMs - s.fromMs >= kShortestMs))
             return std::nullopt;
     return cut.lengthMs() <= longestMs ? std::optional(std::move(cut)) : std::nullopt;
 }

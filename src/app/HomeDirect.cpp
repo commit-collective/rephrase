@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <utility>
 
 namespace app
 {
@@ -36,7 +37,7 @@ void Home::prepareDirect()
     if (keys_[n].id == 0 || ! waves_[n] || waves_[n]->file.empty() || waves_[n]->grid.empty())
         return;
     reader_->prepare(trackOf(deck));
-    v.direct = reader_->state(keys_[n]) == TrackReader::State::Ready;
+    v.direct = reader_->state(trackOf(deck)) == TrackReader::State::Ready;
 }
 
 TrackReader::Track Home::trackOf(int deck) const
@@ -83,7 +84,10 @@ bool Home::direct(int slot, bool retro, bool spare)
     d.beats = beats;
     d.key = keys_[n];
     if (const auto start = engine::nextStart(deck, now, view_.takes.gridBeats); start && ! retro)
-        d.endMs = start->frame + beats * deck.framesPerBeat;
+    {
+        d.atMs = lastFrameMs_;
+        d.beatsLeft = (start->frame - lastFrameMs_) / deck.framesPerBeat + beats;
+    }
     d.source = {v.titleState == gui::home::LinkView::Title::Found ? v.title : std::string{},
                 beats * 60000.0 / cut->lengthMs(), v.followed, v.trackSource, v.trackId};
     APP_LOG_INFO("direct", "TAKE %d from deck %d: %d beats, %zu parts, from %.0f ms", slot + 1, v.followed, beats,
@@ -99,7 +103,8 @@ bool Home::cancelDirect(int slot)
     if (d.ticket == 0)
         return false;
     liftDirects();
-    d = {}; // what is read of it is dropped when it comes
+    reader_->cancel(d.ticket);
+    d = {}; // what is read of it already is dropped when it comes
     coverDirects();
     APP_LOG_INFO("direct", "TAKE %d cancelled", slot + 1);
     return true;
@@ -144,6 +149,8 @@ void Home::landDirects(double nowMs)
 {
     if (reader_ == nullptr)
         return;
+    for (auto& d : directs_) // counted in beats, the tempo may change meanwhile
+        d.beatsLeft -= (nowMs - std::exchange(d.atMs, nowMs)) * masterBeats_.bpm / 60000;
     for (TrackReader::Result r; reader_->popResult(r);)
     {
         const auto at = std::find_if(directs_.begin(), directs_.end(),
@@ -188,7 +195,8 @@ bool Home::landDirect(int slot, double nowMs)
         APP_LOG_INFO("direct", "%s dropped: its pad changed", pad.c_str());
         return true;
     }
-    if (main && nowMs < d.endMs - kEarlyMs) // MAIN keeps the old one until the new one would be whole
+    if (main &&
+        d.beatsLeft * 60000 > kEarlyMs * masterBeats_.bpm) // MAIN keeps the old one until the new one would be whole
         return false;
     // As for a step of the history (canStep), without a word: it goes in as soon as it can
     if (recording() || switching() || ! engine_.editsApplied(snap_.applied) || ! keepSteps(nowMs, true))

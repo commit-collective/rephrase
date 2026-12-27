@@ -54,6 +54,7 @@ double busiestMs(std::span<const base::WaveColumn> columns, double perSecond)
 struct TrackReader::OpenTrack
 {
     prolink::TrackKey key;
+    std::shared_ptr<const prolink::TrackWave> wave;
     base::os::MappedFile mapped; // on the bench
     std::unique_ptr<prolink::NfsClient> nfs;
     prolink::NfsClient::File remote;
@@ -86,9 +87,10 @@ void TrackReader::prepare(const Track& track)
     {
         const std::lock_guard lock(mutex_);
         for (const auto& k : known_)
-            if (k.key == track.key && (k.state == State::Ready || Clock::now() - k.since < kRetry))
+            if (k.key == track.key && k.wave == track.wave &&
+                (k.state == State::Ready || Clock::now() - k.since < kRetry))
                 return;
-        if (wants_ && wanted_.key == track.key)
+        if (wants_ && wanted_.key == track.key && wanted_.wave == track.wave)
             return;
         wanted_ = track;
         wants_ = true;
@@ -96,18 +98,19 @@ void TrackReader::prepare(const Track& track)
     wake_.notify_all();
 }
 
-TrackReader::State TrackReader::state(const prolink::TrackKey& key) const
+TrackReader::State TrackReader::state(const Track& track) const
 {
     const std::lock_guard lock(mutex_);
-    const auto at = std::find_if(known_.begin(), known_.end(), [&](const auto& k) { return k.key == key; });
+    const auto at = std::find_if(known_.begin(), known_.end(),
+                                 [&](const auto& k) { return k.key == track.key && k.wave == track.wave; });
     return at != known_.end() ? at->state : State::Unknown;
 }
 
-void TrackReader::note(const prolink::TrackKey& key, State state)
+void TrackReader::note(const Track& track, State state)
 {
     const std::lock_guard lock(mutex_);
-    std::erase_if(known_, [&](const auto& k) { return k.key == key; });
-    known_.push_back({key, state, Clock::now()});
+    std::erase_if(known_, [&](const auto& k) { return k.key == track.key; });
+    known_.push_back({track.key, track.wave, state, Clock::now()});
     if (known_.size() > kKnown)
         known_.pop_front();
 }
@@ -119,6 +122,12 @@ void TrackReader::read(Job job)
         jobs_.push_back(std::move(job));
     }
     wake_.notify_all();
+}
+
+void TrackReader::cancel(std::uint32_t ticket)
+{
+    const std::lock_guard lock(mutex_);
+    std::erase_if(jobs_, [&](const auto& j) { return j.ticket == ticket; });
 }
 
 void TrackReader::forget(const prolink::TrackKey& key)
@@ -144,6 +153,7 @@ void TrackReader::close(const prolink::TrackKey& key)
 
 TrackReader::OpenTrack* TrackReader::open(const Track& track, std::string& error)
 {
+    open_.remove_if([&](const auto& o) { return o->key == track.key && o->wave != track.wave; });
     for (auto it = open_.begin(); it != open_.end(); ++it)
         if ((*it)->key == track.key)
         {
@@ -158,6 +168,7 @@ TrackReader::OpenTrack* TrackReader::open(const Track& track, std::string& error
     const auto since = Clock::now();
     auto o = std::make_unique<OpenTrack>();
     o->key = track.key;
+    o->wave = track.wave;
     if (track.wave->local)
     {
         auto mapped = base::os::MappedFile::open(track.wave->file);
@@ -303,11 +314,11 @@ void TrackReader::run()
         const auto& key = job.track.key;
         if (! r.error.empty() && ! stop_)
             APP_LOG_WARN("direct", "track %u: %s", static_cast<unsigned>(key.id), r.error.c_str());
-        note(key, r.error.empty() ? State::Ready : State::Failed);
+        note(job.track, r.error.empty() ? State::Ready : State::Failed);
         lock.lock();
         if (asked)
             results_.push_back(std::move(r));
-        else if (wanted_.key == key)
+        else if (wanted_.key == key && wanted_.wave == job.track.wave)
             wants_ = false;
     }
 }

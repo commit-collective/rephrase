@@ -570,7 +570,8 @@ private:
         bool covers = false;      // snap_ shows its pad armed
         std::uint32_t over = 0;   // the take it replaces, 0 for an empty pad
         int beats = 0;
-        double endMs = 0; // when the deck will have played it
+        double beatsLeft = 0; // until the deck has played it, as of `atMs`
+        double atMs = 0;
         prolink::TrackKey key;
         TakeSource source;
         std::vector<float> audio; // read, on its way into the pad

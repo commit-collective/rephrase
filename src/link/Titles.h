@@ -93,7 +93,8 @@ private:
     void run();
     void lookUp(base::os::Ipv4 own, const TrackKey& key);
     void publish(TitleAnswer a);
-    // The drive's export.pdb, read or kept. Null with `error` when it does not read.
+    // The drive's export.pdb, read or kept. Read anew, the waveforms kept of that drive go: it may be another drive
+    // in the same slot, whose tracks have the same numbers. Null with `error` when it does not read.
     const std::vector<std::uint8_t>* database(NfsClient& nfs, const TrackKey& key, std::string& error);
     void readWave(base::os::Ipv4 own, int i, const TrackKey& key);
     void publishWave(int i, const TrackKey& key, std::shared_ptr<const TrackWave> wave);

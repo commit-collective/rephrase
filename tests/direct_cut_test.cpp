@@ -93,6 +93,15 @@ void cuts()
 }
 
 // Each part's end runs on into the next one's start
+// A stretch the seam would not fit in
+void damaged()
+{
+    auto bad = grid();
+    for (std::size_t i = 0; i < bad.size(); ++i)
+        bad[i].timeMs = static_cast<std::uint32_t>(i / 4);
+    assert(! app::directCut(deck(6), 1010, 4, 8, false, bad, kLongest));
+}
+
 void joins()
 {
     app::DirectCut cut;
@@ -157,11 +166,11 @@ void reads(const std::string& folder)
     track.key = {{169, 254, 1, 2}, 3, 7};
     track.wave = wave;
     app::TrackReader reader(base::threads::unitThreadMap());
-    assert(reader.state(track.key) == State::Unknown);
+    assert(reader.state(track) == State::Unknown);
     reader.prepare(track);
-    for (int i = 0; i < 1000 && reader.state(track.key) == State::Unknown; ++i)
+    for (int i = 0; i < 1000 && reader.state(track) == State::Unknown; ++i)
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    assert(reader.state(track.key) == State::Ready);
+    assert(reader.state(track) == State::Ready);
 
     const auto cut = app::directCut(deck(6), 1010, 4, 8, false, wave->grid, kLongest);
     reader.read({11, track, *cut, kRate});
@@ -173,15 +182,14 @@ void reads(const std::string& folder)
     assert(std::fabs(whole.audio[0] - 0.5f * at(from + 4 * kRate)) < 1e-3f); // what followed the end
     assert(std::remove(path.c_str()) == 0);
 
-    // A file that is not there
+    // Another drive in its slot, whose track has the same key and is not there
     auto gone = std::make_shared<prolink::TrackWave>(*wave);
     gone->file = folder + "/nothing.wav";
-    track.key.id = 8;
     track.wave = gone;
     reader.read({12, track, *cut, kRate});
     const auto none = result(reader);
     assert(none.ticket == 12 && none.audio.empty() && ! none.error.empty());
-    assert(reader.state(track.key) == State::Failed);
+    assert(reader.state(track) == State::Failed);
 }
 } // namespace
 
@@ -189,6 +197,7 @@ int main(int, char** argv)
 {
     const std::string self = argv[0];
     cuts();
+    damaged();
     joins();
     reads(self.substr(0, self.find_last_of('/')));
     std::puts("direct cut: ok");

@@ -60,9 +60,10 @@ public:
 
     // UI thread. Opens the track ahead of the first take, when nothing else is asked for. Costs nothing the next times.
     void prepare(const Track& track);
-    State state(const prolink::TrackKey& key) const;
+    State state(const Track& track) const;
     // Has the job's track read. Its result comes in popResult(), whatever happens.
     void read(Job job);
+    void cancel(std::uint32_t ticket); // not read when it has not begun
     bool popResult(Result& out);
 
 private:
@@ -74,12 +75,14 @@ private:
     OpenTrack* open(const Track& track, std::string& error);
     void close(const prolink::TrackKey& key);
     Result perform(const Job& job);
-    void note(const prolink::TrackKey& key, State state); // for state()
+    void note(const Track& track, State state); // for state()
     void forget(const prolink::TrackKey& key);
 
+    // A track of another drive in the same slot may have the same key. Its analysis is another one, read anew.
     struct Known
     {
         prolink::TrackKey key;
+        std::shared_ptr<const prolink::TrackWave> wave;
         State state = State::Unknown;
         std::chrono::steady_clock::time_point since;
     };

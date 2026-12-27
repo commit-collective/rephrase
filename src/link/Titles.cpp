@@ -202,6 +202,8 @@ const std::vector<std::uint8_t>* Titles::database(NfsClient& nfs, const TrackKey
     auto& cached = cache_[{key.player, key.slot}];
     if (cached.pdb.empty() || cached.size != file.value().size || cached.mtime != file.value().mtime)
     {
+        std::erase_if(waveCache_, [&](const auto& w)
+                      { return std::get<0>(w.first) == key.player && std::get<1>(w.first) == key.slot; });
         auto data = nfs.read(file.value(), kLargestPdb);
         if (! data)
         {
@@ -226,12 +228,6 @@ const std::vector<std::uint8_t>* Titles::database(NfsClient& nfs, const TrackKey
 
 void Titles::readWave(base::os::Ipv4 own, int i, const TrackKey& key)
 {
-    const std::tuple id{key.player, key.slot, key.id};
-    if (const auto it = waveCache_.find(id); it != waveCache_.end())
-    {
-        publishWave(i, key, it->second);
-        return;
-    }
     if (! benchAnalysis.empty())
     {
         auto wave = std::make_shared<TrackWave>();
@@ -250,6 +246,12 @@ void Titles::readWave(base::os::Ipv4 own, int i, const TrackKey& key)
     NfsClient nfs(own, base::os::Ipv4{key.player}, portmapPort, &cancel_);
     std::string error;
     const auto* pdb = database(nfs, key, error);
+    const std::tuple id{key.player, key.slot, key.id};
+    if (const auto it = waveCache_.find(id); pdb != nullptr && it != waveCache_.end())
+    {
+        publishWave(i, key, it->second);
+        return;
+    }
     const auto track = pdb != nullptr ? findTrack(*pdb, key.id) : std::nullopt;
     auto wave = std::make_shared<TrackWave>();
     if (track)

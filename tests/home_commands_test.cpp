@@ -70,6 +70,8 @@ void panel()
     CHECK(app::homeCommand(ev(Control::TempoReset, K::Press), s).kind == H::TempoReset);
     CHECK(app::homeCommand(ev(Control::Sync, K::Press), s).kind == H::Sync);
     CHECK(app::homeCommand(ev(Control::Sync, K::Release), s).kind == H::None);
+    CHECK(app::homeCommand(ev(Control::Master, K::Press), s).kind == H::Tap);
+    CHECK(app::homeCommand(ev(Control::Master, K::Release), s).kind == H::None);
     // The strip is MAIN's effect
     const auto strip = app::homeCommand(ev(Control::Strip, K::Value, 90), s);
     CHECK(strip.kind == H::StripFx && strip.value == 90);

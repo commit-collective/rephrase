@@ -416,7 +416,7 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y,
     }
     char text[64];
     if (link.followed == 0)
-        std::snprintf(text, sizeof text, "NO INPUT DECK");
+        std::snprintf(text, sizeof text, link.lineIn ? "LINE IN ON THE OWN CLOCK" : "NO INPUT DECK");
     else
         std::snprintf(text, sizeof text, "DECK %d", link.followed);
     dl.text(kLeft, y, Align::Left, TextStyleId::Caption, p.muted, text);
@@ -750,7 +750,16 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
     const Axis a = axisOf(t, r, t.intoPx);
     constexpr float kLabelH = 14;
     const int n = t.laneCount;
-    if (n == 0)
+    if (n == 0 && view.link.lineIn && view.sampling) // LINE IN takes the decks' place
+    {
+        const RectF lane = rectOf(laneBox(0, 1));
+        dl.fill(lane, p.unlit);
+        if (t.beats)
+            beatGrid(dl, p, t, a, lane, t.phase, t.bar);
+        inputWave(dl, view, p, nullptr, a, lane);
+        waveTag(dl, ctx, lane, Align::Left, "LINE IN");
+    }
+    else if (n == 0)
         dl.text(r.x + r.w * 0.5f, r.y + (r.h - outputLaneHeight()) * 0.5f, Align::Centre, TextStyleId::Label, p.muted,
                 "NO DECKS ON THE LINK");
     char text[48];
@@ -1066,6 +1075,8 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
         std::snprintf(text, sizeof text, "DECK %d", view.link.followed);
         dl.text(kInputX, kValueY, Align::Centre, TextStyleId::Heading, p.danger, text);
     }
+    else if (view.link.lineIn)
+        dl.text(kInputX, kValueY, Align::Centre, TextStyleId::Heading, p.danger, "LINE IN");
     else
         dl.text(kInputX, kValueY, Align::Centre, TextStyleId::Heading, p.muted, "NONE");
 

@@ -30,6 +30,7 @@ constexpr std::uint32_t kOverviewFramesPerTurn = 1 << 15; // about 0.7 s of a ta
 constexpr double kMainFxRestMs = 2000;                    // MAIN's effects are kept once their knobs rest that long
 static_assert(gui::home::kGrooveRows == engine::kGrooveRows && gui::home::kGroovePicks == engine::kGroovePicks);
 static_assert(gui::home::kStemTypes == engine::kStems);
+constexpr double kBeatLitMs = 90; // how long MASTER is lit on each beat
 constexpr char kNoStemsComputer[] = "STEMS NEED A COMPUTER. SEE THE MANUAL";
 constexpr double kEditRestMs = 600; // a knob resting that long ends its turn: one step of the undo history
 
@@ -318,6 +319,9 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::Sync:
         ownClock_.setSynced(! ownClock_.synced());
         APP_LOG_INFO("takes", "SYNC %s", ownClock_.synced() ? "on" : "off");
+        break;
+    case H::Tap:
+        tapTempo(nowMs);
         break;
     case H::Nudge:
         ownClock_.nudge(c.value, nowMs);
@@ -1298,6 +1302,23 @@ void Home::setInput(int number)
     followLink(lastFrameMs_); // before any take on the new deck
 }
 
+void Home::tapTempo(double nowMs)
+{
+    if (! ownClock_.leads())
+        return notify("THE MASTER DECK SETS THE TEMPO. TURN SYNC OFF TO TAP");
+    const auto beat = taps_.tap(nowMs);
+    char text[48];
+    if (beat)
+    {
+        ownClock_.tapped(beat->bpm, beat->beatMs, beat->barBeat, nowMs);
+        std::snprintf(text, sizeof text, "TEMPO %.1f BPM", ownClock_.tempo());
+        APP_LOG_INFO("takes", "TAPPED %.1f BPM, beat %d", ownClock_.tempo(), beat->barBeat);
+    }
+    else
+        std::snprintf(text, sizeof text, "TAP %d OF %d", taps_.count(), TapTempo::kNeeded);
+    notify(text);
+}
+
 void Home::followLink(double nowMs)
 {
     readLink(nowMs);
@@ -1486,9 +1507,14 @@ void Home::leadClock(double nowMs)
     v.ownClock = ownClock_.leads();
     if (led != v.ownClock)
         APP_LOG_INFO("takes", "CLOCK %s at %.2f BPM", v.ownClock ? "its own" : "the master's", masterBeats_.bpm);
-    if (v.internal == 0)
+    // With no players, LINE IN is cut on the own clock. Once there were some it waits for them, unless SYNC is off:
+    // the clock would drift from what they play. A take under way ends on the beats it began on.
+    seenPlayer_ = seenPlayer_ || v.playerCount > 0;
+    const bool alone = v.ownClock && v.playerCount == 0 && (! seenPlayer_ || ! ownClock_.synced());
+    v.lineIn = v.internal == 0 && (alone || (v.lineIn && recording()));
+    if (v.internal == 0 && ! v.lineIn)
         return;
-    // INPUT inside Rephrase: cut on the beats the takes play on, whichever deck gives them
+    // Cut on the beats the takes play on, whichever deck gives them
     beats_ = masterBeats_;
     beats_.deck = 0;
     beats_.track = 0;
@@ -1578,6 +1604,8 @@ void Home::event(const engine::TakeEvent& e)
             auto& source = sources_[static_cast<std::size_t>(e.slot)];
             if (link.internal == kInputMain) // inside Rephrase: no deck, the master's tempo
                 source = {"main", link.tempo, 0, 0, 0};
+            else if (link.lineIn)
+                source = {"line in", link.tempo, 0, 0, 0};
             else if (link.internal >= kInputTake)
                 source = {sources_[static_cast<std::size_t>(link.internal - kInputTake)].title, link.tempo, 0, 0, 0};
             else
@@ -2944,6 +2972,9 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::Bar4] = {layout == 3 ? M::On : M::Off, lc::white};
     f[hal::Control::Pattern] = {arranger_.recording() ? M::BlinkSlow : arranger_.playing() ? M::On : M::Off, lc::white};
     f[hal::Control::Sync] = {ownClock_.synced() ? M::On : M::Off, lc::white};
+    // MASTER beats with the own clock, whose tempo it taps
+    const bool beat = ownClock_.leads() && lastFrameMs_ - masterBeats_.beatMs < kBeatLitMs;
+    f[hal::Control::Master] = {beat ? M::On : M::Off, lc::white};
     f[hal::Control::TempoReset] = {ownClock_.leads() && ownClock_.atReset() ? M::On : M::Off, lc::white};
     f[hal::Control::LiveSampling] = {view_.sampling ? M::On : M::Off, lc::white};
     f[hal::Control::PadModeMute] = {cue_ == engine::CueState::Off  ? M::Off

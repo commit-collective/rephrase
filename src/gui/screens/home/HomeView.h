@@ -83,6 +83,7 @@ struct LinkView
 
     bool autoPick = true; // follows the tempo master, or the deck heard on LINE IN
     bool direct = false;  // its takes are read from the track on the player
+    bool lineIn = false;  // no player to follow: LINE IN is cut on Rephrase's own clock
     int followed = 0;     // the player it follows, 0 for none. The master while the input is internal
     int internal = 0;     // kInputMain or kInputTake + a slot when the input is inside Rephrase, else 0
 

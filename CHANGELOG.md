@@ -4,11 +4,17 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
+Rephrase works without CDJs: it records any source on LINE IN on its own clock, at a tempo you tap.
 Takes can come straight from the track on the player's drive, so you can sample any deck without switching LINE IN.
 
 ### Compatibility changes
 
 - Takes from a player's USB or SD come from the track itself when Rephrase can read it. Set CAPTURE to LINE IN to record the mixer as before.
+
+### Clock
+
+- With no player on LINK, takes from LINE IN are recorded on the own clock.
+- MASTER taps the own clock's tempo and is lit on its beats.
 
 ### Sampling
 

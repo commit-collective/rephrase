@@ -1,5 +1,6 @@
 // Rephrase's own clock (app/OwnClock.h): it goes on from the master's beats, and the fader, RANGE, RESET and NUDGE.
 #include "app/OwnClock.h"
+#include "app/TapTempo.h"
 
 #include <cmath>
 #include <cstdio>
@@ -131,6 +132,39 @@ void session() // a loaded session's tempo, only while nothing else set one
     c.offer(128, 500);
     CHECK(near(c.tempo(), 124));
 }
+
+void taps() // four taps are a tempo and its bar, and one far off starts over
+{
+    app::TapTempo t;
+    CHECK(! t.tap(1000) && ! t.tap(1490) && ! t.tap(2010));
+    const auto four = t.tap(2500);
+    CHECK(four && near(four->bpm, 120) && four->barBeat == 4 && std::fabs(four->beatMs - 2500) < 10);
+    const auto five = t.tap(3000);
+    CHECK(five && near(five->bpm, 120) && five->barBeat == 1);
+    CHECK(! t.tap(3250) && t.count() == 1); // twice as fast: another tempo
+    CHECK(! t.tap(9000) && t.count() == 1);
+    app::TapTempo longer;
+    for (int i = 0; i < 40; ++i) // more than it keeps
+    {
+        const auto b = longer.tap(i * 480.0 + (i % 2 == 0 ? 3 : -3));
+        CHECK(i < 3 ? ! b : b && near(b->bpm, 125) && b->barBeat == i % 4 + 1);
+    }
+}
+
+void tapped() // the clock takes the tapped beat, and its beats never count back
+{
+    OwnClock c;
+    c.run(0);
+    CHECK(c.run(2100).trackBeat == 5); // 120 BPM
+    c.tapped(100, 2050, 3, 2100);
+    const auto now = c.run(2100);
+    CHECK(near(now.bpm, 100) && near(now.beatMs, 2050) && now.barBeat == 3 && now.trackBeat == 7);
+    CHECK(c.leads() && c.atReset());
+    const auto next = c.run(2700);
+    CHECK(near(next.beatMs, 2650) && next.barBeat == 4 && next.trackBeat == 8);
+    c.offer(128, 2700); // a session does not change it
+    CHECK(near(c.tempo(), 100));
+}
 } // namespace
 
 int main()
@@ -141,6 +175,8 @@ int main()
     rangeKeepsTheTempo();
     nudge();
     session();
+    taps();
+    tapped();
     if (failures == 0)
         std::printf("own clock: all passed\n");
     return failures == 0 ? 0 : 1;

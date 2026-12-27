@@ -7,6 +7,7 @@
 
 #include "engine/Scheduler.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -106,6 +107,22 @@ public:
         held_ = false;
         setTempo(base_, nowMs);
     }
+    // A tempo tapped by hand, with its last beat: the fader's middle from now on
+    void tapped(double bpm, double beatMs, int barBeat, double nowMs) noexcept
+    {
+        run(nowMs);
+        base_ = tempo_ = std::clamp(bpm, kSlowest, kFastest);
+        sourced_ = true;
+        held_ = false;
+        bend_ = 0;
+        at_.bpm = tempo_;
+        at_.beatMs = beatMs;
+        while (at_.barBeat != barBeat) // never back, for the launches that count the bars
+        {
+            at_.barBeat = at_.barBeat % 4 + 1;
+            ++at_.trackBeat;
+        }
+    }
     bool atReset() const noexcept { return tempo_ == base_; }
     double tempo() const noexcept { return tempo_; }
     // NUDGE held: 1 runs ahead, -1 falls back, 0 lets go
@@ -156,6 +173,6 @@ private:
     int bend_ = 0;
     bool synced_ = true, leads_ = false, started_ = false;
     bool held_ = false;    // the fader sets the tempo
-    bool sourced_ = false; // a master or the fader gave it a tempo
+    bool sourced_ = false; // a master, the fader or a tap gave it a tempo
 };
 } // namespace app

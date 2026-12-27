@@ -74,6 +74,7 @@
 #include "app/TakeName.h"
 #include "app/TakeNotice.h"
 #include "app/TakeWave.h"
+#include "app/TapTempo.h"
 #include "app/Timeline.h"
 #include "app/TrackReader.h"
 #include "app/Wear.h"
@@ -345,6 +346,7 @@ private:
     bool inputSent() const noexcept; // INPUT's source and its deck's beats are both on their way to the engine
     bool recording() const noexcept; // a take is armed or recording, a new one of a pad included
     bool recordedFrom(int slot) const noexcept; // the take INPUT is on while another pad records from it
+    void tapTempo(double nowMs);
     void followLink(double nowMs); // the decks' beats, the clock that leads and what the engine gets of them, as one
     void readLink(double nowMs);
     void leadClock(double nowMs); // the beats the takes play on: the master's, or Rephrase's own
@@ -467,6 +469,8 @@ private:
     bool shift_ = false, quit_ = false;
     PadPage page_; // the pads' slots
     OwnClock ownClock_;
+    TapTempo taps_;           // MASTER's, for the own clock
+    bool seenPlayer_ = false; // a player was on LINK since the start
     DeleteHolds<> holds_;
     int overTold_ = -1; // the pad the panel said is deleted when let go
     GroovePads groovePads_;

@@ -34,7 +34,8 @@ deck 2's grid. Match the audio route to your selection, manually or with a [MIDI
 
 ## Your first take
 
-Start with a playing deck, a steady beat and no active CDJ loop. Check that the IN meter moves.
+Start with a playing deck, a steady beat and no active CDJ loop. Check that the IN meter moves. Without players, see
+[Use it without CDJs](#use-it-without-cdjs).
 
 1. Press **LIVE SAMPLING** so it lights up.
 2. Turn knob 1 to the player feeding LINE IN. Set **LENGTH** and **GRID** to 4 beats.
@@ -370,10 +371,28 @@ These controls work the own clock. They leave the takes alone while a master lea
 | TEMPO | Changes the tempo, up to 10% each way at first. It takes hold once it passes the current tempo, so nothing jumps. |
 | RANGE | Sets how far TEMPO reaches: 6%, 10%, 16% or 50% each way. Starts at 10%. It skips a range the current tempo is outside of. |
 | RESET | Goes back to the tempo the clock took over at. Lit while it is there. |
+| MASTER | Tap it on the beat to set the tempo. Lit on each beat of the own clock. |
 | SHIFT + NUDGE − or + | Hold to let the beat fall back or run ahead by 3%, as you would nudge a platter. The tempo stays the same. |
 
 The header reads **OWN CLOCK** above the tempo while it leads. The takes, their launches and recordings from
-MAIN or a take use it. Recording LINE IN still needs a playing deck. The own clock isn't sent to the decks.
+MAIN or a take use it. The own clock isn't sent to the decks.
+
+### Use it without CDJs
+
+With no player on LINK, Rephrase records whatever plays on LINE IN on its own clock: a turntable, a groovebox, a
+phone. The header reads LINE IN under INPUT.
+
+1. Tap **MASTER** in time with the music, starting on the first beat of a bar. The fourth tap sets the tempo and the
+   bar. Keep tapping to make it more precise.
+2. Trim it with TEMPO, and use SHIFT + NUDGE when the beats drift apart.
+3. Record as with a deck, on the pads, with LENGTH, GRID and SHIFT.
+
+A tap sets a whole BPM, from 40 to 300. The takes on MAIN follow the new tempo at once. When you stop tapping for
+1.5 seconds, or change speed, the next tap is beat 1 again.
+
+Once a player has been on LINK, LINE IN waits for the players to come back, so a pulled cable doesn't put a
+recording off the beat. Turn SYNC off to record on the own clock anyway. While a player is on LINK, recording LINE IN
+follows the input deck, even with SYNC off.
 
 ### Keep takes fresh
 
@@ -886,7 +905,8 @@ The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and t
 
 ## Preview limits
 
-- Rephrase needs a playing input deck sending beats over LINK to record LINE IN. It doesn't detect beats from LINE IN.
+- Rephrase doesn't detect beats from LINE IN. It needs a playing input deck sending beats over LINK, or
+  [a tapped tempo](#use-it-without-cdjs) when there is no player.
 - You can pick players 1–4 directly. MASTER follows the network tempo master. Keep the audio feed in sync
   with that choice when the master changes.
 - There is no key lock for held sounds. A take either changes pitch with the tempo or plays in slices.

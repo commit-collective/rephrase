@@ -63,7 +63,8 @@ and disappear when you quit. See [Your first take](docs/manual.md#your-first-tak
 
 ## Limitations
 
-Recording LINE IN needs a playing input deck sending beats over LINK. Keep it synced to the tempo master.
+Recording LINE IN needs a playing input deck sending beats over LINK, synced to the tempo master, or a tempo you tap
+when there is no player.
 Read the [preview limits](docs/manual.md#preview-limits) before playing a set.
 
 ## Build

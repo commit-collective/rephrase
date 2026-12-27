@@ -34,7 +34,7 @@ from layout import lamp_level, rgb_lamp  # noqa: E402  (the emulator's app/, on 
 
 LIVE_SAMPLING, SHIFT, MUTE, PLAY, STOP, REC = (5, 6), (2, 0), (1, 4), (2, 3), (2, 2), (2, 1)
 NUDGE_DOWN, NUDGE_UP = (6, 2), (6, 1)
-SYNC, TEMPO_RESET = (6, 5), (6, 3)
+SYNC, TEMPO_RESET, MASTER = (6, 5), (6, 3), (6, 6)
 TEMPO_FADER_WORD, TEMPO_FADER_MIDDLE, TEMPO_FADER_END = 0x58, 512, 1023
 STEP1, SCENE, SLICE, HOT_SLICE, SCALE = (3, 0), (2, 6), (1, 6), (1, 5), (1, 7)
 STEM_TYPES = ((98, 153), (98, 228), (98, 304), (98, 379))  # on SCALE: DRUMS, BASS, VOCALS and OTHER
@@ -1643,6 +1643,42 @@ def check_own_clock(r, c):
     screen(r, c, "own_clock")
 
 
+def check_no_decks(r, c):
+    """With no player on LINK, LINE IN is recorded on Rephrase's own clock, and MASTER taps its tempo. After the
+    players left it waits for them until SYNC goes off. All of the decks' packets are lost, while their sound stays on
+    LINE IN."""
+    p, s, log = Panel(r), r.session, Log(r)
+    try:
+        p.press(LIVE_SAMPLING)
+        c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+        r.bench.post("api/loss/100")
+        c.expect(log.wait("CLOCK its own", 15, s.pump), "no own clock without the decks: %s" % log.recent())
+        s.pump(8)  # until none is counted on the link
+        p.press(SYNC)
+        s.pump(0.5)
+        p.pad(0)
+        done = log.wait("finished:", 7, s.pump)
+        c.expect(done and "4 beats" in done, "LINE IN is not recorded on the own clock: %s" % log.recent())
+        s.shot(os.path.join(OUT, "no_decks_a.png"))
+        p.press(BAR2)
+        s.pump(0.6)
+        s.shot(os.path.join(OUT, "no_decks_b.png"))
+        p.press(LIVE_SAMPLING)
+        p.pad(0)
+        c.expect(log.wait("on air", 4, s.pump), "the take does not go on MAIN: %s" % log.recent())
+        s.pump(0.5)
+        found = decode(s.record(4.0))
+        c.expect(len(found) >= 6 and is_bar_loop([k.left for k in found]), "MAIN does not loop the bar: %s" % [k.left for k in found])
+        for _ in range(5):  # about 100 BPM: the panel's timing is loose
+            p.press(MASTER)
+            s.pump(0.45)
+        said = log.wait("TAPPED", 2, s.pump)
+        c.expect(said, "MASTER does not tap a tempo: %s" % log.recent())
+        c.measure("tapped", said)
+    finally:
+        r.bench.post("api/loss/0")
+
+
 def input_main(r, c, log):
     """SAMPLING, with INPUT turned to MAIN."""
     s = r.session
@@ -2094,7 +2130,7 @@ def check_standby(r, c):
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
           ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("rearm", check_rearm), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("vary", check_vary), ("waves", check_waves), ("direct", check_direct), ("stems", check_stems), ("stems_ahead", check_stems_ahead), ("stem_swap", check_stem_swap), ("effects", check_effects),
-          ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("settings", check_settings), ("midi_sync", check_midi_sync), ("input_vs_master", check_input_vs_master),
+          ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("no_decks", check_no_decks), ("settings", check_settings), ("midi_sync", check_midi_sync), ("input_vs_master", check_input_vs_master),
           ("drop", check_drop), ("catch", check_catch), ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),
           ("slow_write", check_slow_write), ("ui_stall", check_ui_stall),

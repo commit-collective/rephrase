@@ -191,6 +191,8 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         if (! shift_) // whichever key goes up first, a step tapped with SHIFT stores and a NUDGE held with it ends
         {
             ownClock_.nudge(0, nowMs);
+            for (int i = 0; i < engine::kTakes; ++i)
+                padLetGo(i, nowMs);
             holds_.cancel();
             for (int i = 0; i < kSnapshots; ++i)
                 stepUp(i, nowMs);
@@ -293,7 +295,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         break;
     case H::PadUp:
         groovePadUp(c.value, nowMs);
-        holds_.release(page_.slotOf(c.value), nowMs);
+        padLetGo(page_.slotOf(c.value), nowMs);
         break;
     case H::Knob:
         turn(c.knob, c.value);
@@ -727,6 +729,24 @@ void Home::fillGroove()
     }
 }
 
+void Home::padLetGo(int slot, double nowMs)
+{
+    if (! holds_.letGo(slot, nowMs))
+        return;
+    if (recordedFrom(slot)) // a take started recording from it while the pad was held
+    {
+        notify(heldText(slot));
+        return;
+    }
+    if (switchWaits(slot))
+        return;
+    engine::TakeCommand c;
+    c.kind = engine::TakeCommand::Kind::Clear;
+    c.slot = slot;
+    const bool sent = engine_.send(c);
+    notify("TAKE " + std::to_string(slot + 1) + (sent ? " DELETED" : " NOT DELETED"));
+}
+
 void Home::pad(int slot, double nowMs)
 {
     if (slot < 0 || slot >= engine::kTakes)
@@ -756,9 +776,10 @@ void Home::pad(int slot, double nowMs)
     {
     case PadAct::Nothing:
         return;
-    case PadAct::HoldToDelete: // deleted once held for a second (frame)
+    case PadAct::HoldToDelete: // deleted when let go after a second (padLetGo)
     {
         holds_.press(slot, nowMs);
+        overTold_ = -1;
         char text[48];
         std::snprintf(text, sizeof text, "TAKE %d: HOLD DELETES, AN EMPTY PAD COPIES", page_.padOf(slot) + 1);
         notify(text);
@@ -2852,21 +2873,10 @@ void Home::frame(double nowMs)
     }
     for (int i; (i = stepHolds_.due(nowMs)) >= 0;)
         removeSnapshot(i);
-    for (int i; (i = holds_.due(nowMs)) >= 0;)
+    if (const int i = holds_.down(); i != overTold_ && holds_.over(i, nowMs))
     {
-        if (recordedFrom(i)) // a take started recording from it while the pad was held
-        {
-            notify(heldText(i));
-            continue;
-        }
-        if (switchWaits(i))
-            continue;
-        engine::TakeCommand c;
-        c.kind = engine::TakeCommand::Kind::Clear;
-        c.slot = i;
-        char text[32];
-        std::snprintf(text, sizeof text, engine_.send(c) ? "TAKE %d DELETED" : "TAKE %d NOT DELETED", i + 1);
-        notify(text);
+        overTold_ = i;
+        notify("LET GO TO DELETE TAKE " + std::to_string(i + 1) + ", AN EMPTY PAD COPIES");
     }
     readTitle();
     fillEncoders(nowMs);

@@ -126,14 +126,13 @@ While a take waits or records, INPUT can't move to or from MAIN or a take. Its v
 take is complete. The take INPUT records from can't be deleted or recorded again while another pad records
 from it. Recording a take over itself still works, since the old take plays on until the new one is complete.
 
-**To delete a take**, hold SHIFT and its occupied pad for one second. Release early to cancel.
+**To delete a take**, hold SHIFT and its occupied pad for one second, then let go. Release early to cancel.
 Check the pad first. SHIFT + holding an occupied pad means delete, even on the PHONES page. A short SHIFT + tap only
 selects the take.
 
-**To copy a take**, hold SHIFT and its pad, then press an empty pad within that second. The copy has the same sound, knobs,
+**To copy a take**, hold SHIFT and its pad, then press an empty pad before you let go. The copy has the same sound, knobs,
 effects and name, and is selected so you can change it right away. It waits off MAIN until you launch it. The first take
-is not deleted, and you can press more empty pads while you still hold it. A copy takes almost no memory. If you wait
-too long the take is deleted and nothing is copied. NUDGE − brings it back.
+is not deleted, and you can press more empty pads while you still hold it. A copy takes almost no memory.
 
 ## Headphones
 

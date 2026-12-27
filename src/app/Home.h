@@ -338,6 +338,7 @@ private:
     static bool headedToMain(const engine::TakeInfo& t) noexcept;
     void wear(double nowMs); // how long MAIN has heard each take
     // The take of pad `from`, held with SHIFT, on empty pad `to` too, a take of its own there that waits off MAIN
+    void padLetGo(int slot, double nowMs); // deletes its take after a second with SHIFT
     void copyPad(int from, int to);
     void pickSnapshotPage(int page);       // SHIFT + BAR: a step key held does nothing more
     void vary(double nowMs);               // SHIFT + HOT SLICE: the one heard longest gets another Regroove
@@ -433,6 +434,7 @@ private:
     PadPage page_; // the pads' slots
     OwnClock ownClock_;
     DeleteHolds<> holds_;
+    int overTold_ = -1; // the pad the panel said is deleted when let go
     GroovePads groovePads_;
     LoopPads loopPads_;
     LoopWave loopWave_;

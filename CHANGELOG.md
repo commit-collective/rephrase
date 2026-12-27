@@ -7,6 +7,10 @@ Newest first. A release is a tagged commit.
 Stems can be ready before you ask for them, so a fresh take is split in the time it takes to fetch them.
 Waveforms show what is in the sound, in the colours you know from the players, and scroll without flickering.
 
+### Compatibility changes
+
+- SHIFT + holding a pad deletes its take when you let go, so you can take your time to press an empty pad and copy it.
+
 ### Stems
 
 - STEMS AHEAD in the settings sends each new take to the stems computer by itself. It starts at OFF.

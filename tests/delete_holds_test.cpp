@@ -50,6 +50,19 @@ void holds()
     CHECK(h.down() == 3 && h.due(5000) == -1 && ! h.release(3, 5000) && h.down() == -1);
     h.spend(-1);
 
+    h.press(3, 100); // deleted on the release: only after a whole second, and only once
+    CHECK(! h.over(3, 1099) && ! h.letGo(3, 1099) && h.down() == -1);
+    CHECK(! h.letGo(3, 5000));
+    h.press(3, 100);
+    CHECK(h.over(3, 9000) && h.down() == 3); // still held: it can be copied
+    CHECK(h.letGo(3, 9000) && ! h.letGo(3, 9000) && ! h.held(3));
+    h.press(3, 100); // copied late: the release deletes nothing
+    h.spend(3);
+    CHECK(! h.over(3, 9000) && ! h.letGo(3, 9000));
+    h.press(3, 100); // its release may be lost: nothing goes
+    h.cancel();
+    CHECK(! h.letGo(3, 9000));
+
     h.press(-1, 0); // not a pad
     h.press(16, 0);
     CHECK(h.due(5000) == -1);

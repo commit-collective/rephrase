@@ -715,7 +715,8 @@ def check_rearm(r, c):
 
 def check_copy(r, c):
     """SHIFT held, pad 1 and an empty pad 2: its take is on both, and pad 1 keeps its own. The copy launches like any
-    take. Held too long, the take is deleted and nothing is copied. On page 2 of the snapshots, step 2 is number 18."""
+    take, also from a pad held for long. With no pad to copy to, letting go deletes it. On page 2 of the
+    snapshots, step 2 is number 18."""
     p, s = Panel(r), r.session
     log, want = take_on_main(r, c)
 
@@ -724,7 +725,7 @@ def check_copy(r, c):
         source(True)
         s.pump(held)
         then()
-        s.pump(1.3)  # past the hold that deletes
+        s.pump(1.3)  # long enough that letting go would delete it
         source(False)
         p.hold(SHIFT, False)
 
@@ -748,9 +749,12 @@ def check_copy(r, c):
     c.expect(log.wait("SNAPSHOT 18 armed", 3, s.pump), "step 2 of page 2 does not arm it: %s" % log.recent())
     s.pump(2.5)
     copy(pad1, lambda: p.pad(2), held=1.4)
+    c.expect(log.wait("TAKE 1 copied to 3", 2, s.pump), "a pad held for long is not copied: %s" % log.recent())
     s.pump(0.5)
-    c.expect(not any(rgb_lamp(s.lamps, 0)) and not any(rgb_lamp(s.lamps, 2)),
-             "held too long, pad 1 should be empty and pad 3 too")
+    c.expect(any(rgb_lamp(s.lamps, 0)) and any(rgb_lamp(s.lamps, 2)), "copied late, pad 1 or 3 is dark")
+    copy(pad1, lambda: c.expect(any(rgb_lamp(s.lamps, 0)), "the take is deleted before its pad is let go"), held=1.4)
+    s.pump(0.5)
+    c.expect(not any(rgb_lamp(s.lamps, 0)), "SHIFT + holding pad 1 does not delete its take")
 
 
 def check_loop(r, c):

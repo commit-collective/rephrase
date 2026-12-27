@@ -1,7 +1,7 @@
-// SHIFT and an occupied pad, or a step key with a snapshot, held for a second delete its take or the snapshot
-// (docs/manual.md). A hold ends when the pad or SHIFT is
-// released, and on anything that could hide a release: the settings page taking the panel, or panel events lost. A
-// take is never deleted on a release the app did not see. Tested in tests/delete_holds_test.cpp.
+// SHIFT and a step key with a snapshot, held for a second, delete the snapshot (due). SHIFT and an occupied pad, held
+// as long, delete its take once let go (letGo), since a pad still held may be copied (docs/manual.md). A hold ends when
+// the pad or SHIFT is released, and on anything that could hide a release: the settings page taking the panel, or panel
+// events lost. A take is never deleted on a release the app did not see. Tested in tests/delete_holds_test.cpp.
 #pragma once
 
 #include "engine/Scheduler.h"
@@ -36,6 +36,19 @@ public:
             return false;
         since_[static_cast<std::size_t>(slot)] = -1;
         return true;
+    }
+    // Ends the slot's hold. True when it lasted kHoldMs: what is deleted on the release, not by due(), goes now.
+    bool letGo(int slot, double nowMs) noexcept
+    {
+        const bool whole = over(slot, nowMs);
+        release(slot, nowMs);
+        spend(slot);
+        return whole;
+    }
+    // The slot is still held and has been for kHoldMs
+    bool over(int slot, double nowMs) const noexcept
+    {
+        return held(slot) && nowMs - since_[static_cast<std::size_t>(slot)] >= kHoldMs;
     }
     void cancel() noexcept
     {

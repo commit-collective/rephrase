@@ -2868,14 +2868,15 @@ void Home::lamps(surface::LampFrame& f) const
                                         lc::white};
     f[hal::Control::StripHold] = {gate_.on() ? M::On : M::Off, lc::white};
     // The strip: what it sets now, the PHONES blend on the PHONES page and while SHIFT is held, or how much of the
-    // effect it plays, FX LEVEL's when no finger set it
+    // effect it plays, FX LEVEL's when no finger set it, dim while the effect is off
     const bool phones = stripUse_ == StripUse::None ? phonesPage() || shift_ : stripUse_ == StripUse::Phones;
     const auto strip = phones               ? phonesStripLamps(phonesMix_)
                        : stripFx_.playing() ? stripFxLamps(stripFx_.percent())
                                             : fxLevelLamps(mainFx_.chosen().value[engine::kFxAmount]);
+    const auto lit = phones || mainFxPlays() ? M::On : M::Dim;
     for (int i = 0; i < 8; ++i)
         f[static_cast<hal::Control>(static_cast<int>(hal::Control::StripLed1) + i)] = {
-            strip[static_cast<std::size_t>(i)] ? M::On : M::Off, lc::white};
+            strip[static_cast<std::size_t>(i)] ? lit : M::Off, lc::white};
 }
 
 void Home::frame(double nowMs)

@@ -567,7 +567,7 @@ The header always shows which effect it is and how much of it you hear. The name
 - **SHIFT + FX** goes to the next of ECHO, REVERB, REPEAT, DUCKER and WASH. Knob 1 on the FX page picks one too.
 - **The touch strip** plays it. Touch the strip to turn it on, and slide for more or less. It starts at the height you
   touch, wherever FX LEVEL is. When you let go, the effect goes back to how FX ON and FX LEVEL have it.
-  The strip's lights show FX LEVEL until you touch it.
+  Until you touch it, the strip's lights show FX LEVEL: dim while the effect is off, bright while it is on.
 - **FX ON** turns it on, and flashes while it is on. Press it again to turn it off. Echoes, reverb and WASH ring out.
 - **FX LEVEL** sets how much of it you hear. All five share it. Knob 6 shows the level but does not change it.
 

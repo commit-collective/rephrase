@@ -34,7 +34,7 @@ Waveforms show what is in the sound, in the colours you know from the players, a
 
 ### Panel
 
-- The strip's lights show FX LEVEL while you don't touch it.
+- The strip's lights show FX LEVEL while you don't touch it, dim while the effect is off and bright while it is on.
 - The PROJECT and SCENE keys light up while their page is open, and only the open page's key is lit.
 - Stopped takes and stored snapshots are lit softer.
 

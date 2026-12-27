@@ -1,5 +1,6 @@
 // The stick's files, off the frame loop: the settings file, the kept layout and the saved sessions. Each file is
-// written whole to a temporary file, flushed to the stick and renamed over the old one, then the stick is synced. A
+// written whole to a temporary file, flushed to the stick and renamed over the old one. A session's takes are many, so
+// the stick is synced once for all of them, before the file that makes them a session, and once after it. A
 // write can take long on a slow stick, so it runs on a thread of its own (Role::Files) and the frame loop never waits
 // for one. The same thread reads files and lists folders for the sessions. The UI thread hands jobs over and reads
 // what became of them, each user by its own tag. A settings write that failed is kept until one to the same file
@@ -45,7 +46,9 @@ public:
     // Keys set in the file as it is then, its other lines kept (app/SettingsList.h setConfigLine). A file that
     // cannot be read to its end is left alone.
     void edit(std::string path, std::vector<std::pair<std::string, std::string>> keys);
-    // A file of a session, its folder made first. Not written again when it fails: the result says so.
+    // A file of a session, its folder made first. Not written again when it fails: the result says so. savePart() is
+    // for the takes: after a power cut one counts as whole only when a save() came after it.
+    void savePart(std::string path, std::string bytes, int tag, bool newFolder = false);
     void save(std::string path, std::string bytes, int tag, bool newFolder = false);
     // The whole file, up to `maxBytes`, into the result's data
     void read(std::string path, int tag, std::size_t maxBytes);
@@ -67,7 +70,8 @@ private:
     {
         Write, // the whole file: `text`
         Edit,  // keys set in the file as it is then
-        Save,  // the whole file, its folder made first (and new, with newFolder), not kept when it fails
+        Part,  // the whole file, its folder made first (and new, with newFolder), not kept when it fails
+        Save,  // the same, with every part before it safe on the stick first
         Read,
         List,
         Remove, // the folder `path`, its file `text` first

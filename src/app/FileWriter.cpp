@@ -43,8 +43,16 @@ FileWriter::Result outcome(const std::string& path, bool ok, std::string error =
     return r;
 }
 
+// How much is safe on the stick once a file is written
+enum class Durable
+{
+    Data,       // what is in it, not yet its name and size
+    File,       // the file
+    Everything, // what was written before it too
+};
+
 // Through a temporary file, flushed to the stick, then renamed over the old one
-FileWriter::Result writeWhole(const std::string& path, const std::string& text)
+FileWriter::Result writeWhole(const std::string& path, const std::string& text, Durable durable)
 {
     FileWriter::Result r = outcome(path, true);
     const std::string temp = path + kNewSuffix;
@@ -52,12 +60,19 @@ FileWriter::Result writeWhole(const std::string& path, const std::string& text)
     bool ok = f != nullptr && std::fwrite(text.data(), 1, text.size(), f) == text.size();
     if (f != nullptr)
     {
-        ok = base::os::syncStdioFileFully(f) && ok;
+        ok = (durable == Durable::Data ? base::os::writeOutStdioFile(f) : base::os::syncStdioFileFully(f)) && ok;
         ok = std::fclose(f) == 0 && ok;
     }
     if (ok && std::rename(temp.c_str(), path.c_str()) == 0)
     {
-        base::os::syncAllFileSystems();
+        if (durable == Durable::Everything)
+            base::os::syncAllFileSystems();
+        else if (durable == Durable::File)
+        {
+            const auto folder = std::filesystem::path(path).parent_path();
+            if (const auto synced = base::os::syncDirectory(folder.empty() ? "." : folder.string()); ! synced)
+                return outcome(path, false, synced.error().message);
+        }
         return r;
     }
     r.ok = false;
@@ -141,6 +156,7 @@ FileWriter::Result FileWriter::perform(const Job& job)
         r = outcome(job.path, ! failed, failed ? failed.message() : std::string());
         break;
     }
+    case Op::Part:
     case Op::Save:
     {
         std::error_code ec;
@@ -153,7 +169,14 @@ FileWriter::Result FileWriter::perform(const Job& job)
             r = outcome(job.path, false, "the folder is there already");
             break;
         }
-        r = ec ? outcome(job.path, false, ec.message()) : writeWhole(job.path, job.text);
+        if (ec)
+        {
+            r = outcome(job.path, false, ec.message());
+            break;
+        }
+        if (job.op == Op::Save)
+            base::os::syncAllFileSystems();
+        r = writeWhole(job.path, job.text, job.op == Op::Save ? Durable::Everything : Durable::Data);
         break;
     }
     case Op::Write:
@@ -167,7 +190,7 @@ FileWriter::Result FileWriter::perform(const Job& job)
         }
         for (const auto& [key, value] : job.keys)
             text = setConfigLine(text, key, value);
-        r = writeWhole(job.path, text);
+        r = writeWhole(job.path, text, Durable::File);
         break;
     }
     }
@@ -204,6 +227,11 @@ void FileWriter::replace(std::string path, std::string text)
 void FileWriter::edit(std::string path, std::vector<std::pair<std::string, std::string>> keys)
 {
     push({std::move(path), Op::Edit, {}, std::move(keys)});
+}
+
+void FileWriter::savePart(std::string path, std::string bytes, int tag, bool newFolder)
+{
+    push({std::move(path), Op::Part, std::move(bytes), {}, tag, 0, newFolder});
 }
 
 void FileWriter::save(std::string path, std::string bytes, int tag, bool newFolder)

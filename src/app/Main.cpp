@@ -28,6 +28,7 @@
 #include "base/os/Process.h"
 #include "base/os/Signals.h"
 #include "base/os/Time.h"
+#include "base/threads/LogWriter.h"
 #include "base/threads/Spawn.h"
 #include "engine/Engine.h"
 #include "gui/screens/home/HomeScreen.h"
@@ -173,6 +174,7 @@ int run(hal::PlatformSettings settings)
     auto& map = platform.threadMap();
     map = platform.tuning().threadMap();
     const auto tuning = platform.tuning().apply(map);
+    const base::threads::LogWriter logWriter(map); // a slow stick holds up no thread that logs. Written out at the end
     for (std::string_view text = tuning.text; ! text.empty();)
     {
         const auto nl = text.find('\n');
@@ -666,6 +668,9 @@ int run(hal::PlatformSettings settings)
             if (audio && now - lastAudioLog >= 60000.0) // always, so the log tells where the sound stops
             {
                 APP_LOG_INFO("audio", "AUDIO minute %s", audio->watch().c_str());
+                if (auto* panel = platform.panel())
+                    APP_LOG_INFO("panel", "PADS %ld dips held through, %ld events lost", panel->padDips(),
+                                 panel->dropped());
                 lastAudioLog = now;
             }
             lastMeter = now;
@@ -730,7 +735,6 @@ int run(hal::PlatformSettings settings)
     if (auto* display = platform.display())
         display->restore();
     platform.tuning().restore();
-    log.sync();
     return powerOff ? StandbyHandoff::kExitCode : 0;
 }
 } // namespace

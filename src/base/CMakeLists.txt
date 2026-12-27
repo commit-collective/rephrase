@@ -7,6 +7,7 @@ app_module(base
         rt/RealtimeContract.cpp
         threads/ThreadMap.cpp
         threads/Spawn.cpp
+        threads/LogWriter.cpp
         ${BASE_OS_SOURCES}
     LIBS Threads::Threads ${CMAKE_DL_LIBS})
 # glibc < 2.17 (the unit's 2.13): clock_gettime and clock_nanosleep live in librt.

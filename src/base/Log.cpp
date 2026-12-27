@@ -3,7 +3,10 @@
 #include "base/os/File.h"
 #include "base/os/Time.h"
 
+#include <algorithm>
 #include <cstring>
+#include <new>
+#include <utility>
 
 namespace base
 {
@@ -35,7 +38,7 @@ Log& Log::instance()
 bool Log::openFile(const std::string& path)
 {
     std::FILE* f = std::fopen(path.c_str(), "a");
-    std::lock_guard lock(mutex_);
+    std::lock_guard lock(fileMutex_);
     if (file_ != nullptr)
         std::fclose(file_);
     file_ = f;
@@ -44,11 +47,31 @@ bool Log::openFile(const std::string& path)
 
 void Log::sync() noexcept
 {
-    std::lock_guard lock(mutex_);
+    writePending();
+    std::lock_guard lock(fileMutex_);
     if (file_ != nullptr)
-    {
         os::syncStdioFile(file_);
+}
+
+void Log::setQueued(bool on) noexcept
+{
+    {
+        std::lock_guard lock(mutex_);
+        queued_ = on;
     }
+    wake_.notify_all();
+}
+
+bool Log::writeQueued() noexcept
+{
+    {
+        std::unique_lock lock(mutex_);
+        wake_.wait(lock, [this] { return ! pending_.empty() || ! queued_; });
+        if (pending_.empty())
+            return false;
+    }
+    writePending();
+    return true;
 }
 
 void Log::write(LogLevel level, const char* tag, const char* format, ...) noexcept
@@ -71,15 +94,53 @@ void Log::vwrite(LogLevel level, const char* tag, const char* format, va_list ar
 void Log::emit(LogLevel level, const char* tag, const char* text) noexcept
 {
     const std::int64_t ms = os::monotonicNs() / 1'000'000;
-    std::lock_guard lock(mutex_);
-    if (stderr_)
-        std::fprintf(stderr, "%lld.%03lld %s %s: %s\n", static_cast<long long>(ms / 1000),
-                     static_cast<long long>(ms % 1000), levelName(level), tag, text);
-    if (file_ != nullptr)
+    char line[1200];
+    const int n = std::snprintf(line, sizeof line, "%lld.%03lld %s %s: %s\n", static_cast<long long>(ms / 1000),
+                                static_cast<long long>(ms % 1000), levelName(level), tag, text);
+    if (n <= 0)
+        return;
+    const auto length = std::min(static_cast<std::size_t>(n), sizeof line - 1);
+    bool queued = false;
     {
-        std::fprintf(file_, "%lld.%03lld %s %s: %s\n", static_cast<long long>(ms / 1000),
-                     static_cast<long long>(ms % 1000), levelName(level), tag, text);
-        std::fflush(file_);
+        std::lock_guard lock(mutex_);
+        queued = queued_;
+        if (pending_.size() + length > kPendingBytes)
+            ++lostLines_;
+        else
+            try
+            {
+                pending_.append(line, length);
+            }
+            catch (const std::bad_alloc&)
+            {
+                ++lostLines_;
+            }
+    }
+    if (queued)
+        wake_.notify_one();
+    else
+        writePending();
+}
+
+void Log::writePending() noexcept
+{
+    std::lock_guard lock(fileMutex_);
+    unsigned lost = 0;
+    writing_.clear();
+    {
+        std::lock_guard pendingLock(mutex_);
+        writing_.swap(pending_);
+        lost = std::exchange(lostLines_, 0u);
+    }
+    std::FILE* const outs[] = {stderr_ ? stderr : nullptr, file_};
+    for (std::FILE* out : outs)
+    {
+        if (out == nullptr)
+            continue;
+        std::fwrite(writing_.data(), 1, writing_.size(), out);
+        if (lost > 0)
+            std::fprintf(out, "%u log lines lost: the log could not be written in time\n", lost);
+        std::fflush(out);
     }
 }
 

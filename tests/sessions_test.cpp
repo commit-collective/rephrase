@@ -347,6 +347,7 @@ void savedOver()
     CHECK(there("take01.wav") && there("take02.wav") && ! there("v2-take01.wav"));
 
     CHECK(again.remove(1));
+    CHECK(again.numbers().empty()); // off the list at once
     settle(again, w);
     CHECK(again.current() == 0 && again.numbers().empty());
     std::filesystem::remove_all(kFolder);

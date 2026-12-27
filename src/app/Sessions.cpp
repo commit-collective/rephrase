@@ -248,6 +248,7 @@ bool Sessions::remove(int number)
     state_ = State::Removing;
     number_ = number;
     files_.removeFolder(folderOf(number), std::string(kSessionText), kTag);
+    numbers_.erase(std::remove(numbers_.begin(), numbers_.end(), number), numbers_.end()); // back if it fails
     waiting_ = true;
     APP_LOG_INFO("sessions", "DELETE session %d", number);
     return true;
@@ -330,7 +331,7 @@ void Sessions::saveNext(std::uint32_t sent)
         const std::string bytes = wavBytes(audio, length, rate_);
         pool_.release(p.asset, sent);
         p.asset = {};
-        files_.save(folder + "/" + p.file, bytes, kTag, next_ == 0 && over_ == Over::No);
+        files_.savePart(folder + "/" + p.file, bytes, kTag, next_ == 0 && over_ == Over::No);
     }
     else if (next_ == pending_.size())
         files_.save(folder + "/" + kSessionText, sessionText(saved_, savedSnapshots_, name_, savedArrangement_), kTag,
@@ -408,12 +409,13 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
     if (state_ == State::Removing)
     {
         if (r.ok)
-        {
-            numbers_.erase(std::remove(numbers_.begin(), numbers_.end(), number_), numbers_.end());
             infos_.erase(number_);
-        }
         else
+        {
+            numbers_.push_back(number_);
+            std::sort(numbers_.begin(), numbers_.end(), std::greater<>());
             APP_LOG_WARN("sessions", "DELETE %s failed: %s", r.path.c_str(), r.error.c_str());
+        }
         stop(numbered("", number_, r.ok ? " DELETED" : " NOT DELETED"), sent);
         return;
     }

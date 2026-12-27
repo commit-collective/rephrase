@@ -154,6 +154,16 @@ bool syncStdioFileFully(std::FILE* f) noexcept
     return f != nullptr && std::fflush(f) == 0 && ::fsync(::fileno(f)) == 0;
 }
 
+bool writeOutStdioFile(std::FILE* f) noexcept
+{
+    if (f == nullptr || std::fflush(f) != 0)
+        return false;
+    const unsigned all = SYNC_FILE_RANGE_WAIT_BEFORE | SYNC_FILE_RANGE_WRITE | SYNC_FILE_RANGE_WAIT_AFTER;
+    if (::sync_file_range(::fileno(f), 0, 0, all) == 0)
+        return true;
+    return (errno == ENOSYS || errno == EINVAL || errno == ESPIPE) && ::fdatasync(::fileno(f)) == 0;
+}
+
 void syncAllFileSystems() noexcept
 {
     ::sync();

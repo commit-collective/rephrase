@@ -18,7 +18,7 @@ enum class Role : std::uint8_t
     Panel,  // the unit's panel link (the pads' fast path)
     Strip,  // touch strip reader
     Link,   // Pro DJ Link: the sockets and the decks' state. Never real-time
-    Files,  // files written off the frame loop (app/FileWriter). Never real-time
+    Files,  // files written off the frame loop (app/FileWriter) and the log (LogWriter). Never real-time
     Stems,  // takes split by a computer on the network (app/StemSplitter). Never real-time
     Count
 };

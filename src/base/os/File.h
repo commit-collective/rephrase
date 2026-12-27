@@ -27,6 +27,9 @@ Result<std::uint64_t> freeBytes(const std::string& path);
 bool syncStdioFile(std::FILE* f) noexcept;
 // Flushes a stdio stream and makes its data and size durable, before a rename over the old file.
 bool syncStdioFileFully(std::FILE* f) noexcept;
+// Flushes a stdio stream and waits until its data is on the medium. Its size and its name may not be yet: only a
+// sync of everything makes such a file whole.
+bool writeOutStdioFile(std::FILE* f) noexcept;
 // Writes every file system's pending data to its device (a stick that may be pulled).
 void syncAllFileSystems() noexcept;
 // The names in a folder, without "." and "..". Empty when it does not open.

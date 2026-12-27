@@ -33,6 +33,7 @@ namespace app
 {
 inline constexpr char kSessionsFolder[] = "sessions";
 inline constexpr char kSessionText[] = "session.txt";
+inline constexpr std::uint32_t kMixFrameBytes = 6;
 inline constexpr int kSessionDigits = 4; // a session's folder name: its number, 0001 to 9999
 inline constexpr int kSessionsMax = 9999;
 // The most of a session.txt read: 16 pads, every snapshot full and a full arrangement, with long titles, take less than
@@ -129,6 +130,8 @@ SessionInfo describeSession(std::string_view text);
 
 // A WAV file of `frames` stereo frames, interleaved
 std::string wavBytes(const float* interleaved, std::uint32_t frames, std::uint32_t rate);
+// What comes before the samples of a 24-bit one, kMixFrameBytes a frame
+std::string mixHeader(std::uint32_t frames, std::uint32_t rate);
 // Where the samples of a WAV file as wavBytes makes it are in `bytes`, empty when it is not one
 std::span<const std::byte> wavSamples(std::span<const std::byte> bytes, std::uint32_t& rate);
 // Its stereo frames, interleaved, or false when it is not one

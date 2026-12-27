@@ -535,7 +535,8 @@ struct ArrangerView
     double beats = 0;               // its length, 0 for none
     bool loop = false;
     bool playing = false, recording = false;
-    double at = 0; // playing or recording: where it is, below 0 until its first bar
+    double at = 0;  // playing or recording: where it is, below 0 until its first bar
+    float wav = -1; // how much of its WAV is written, 0 to 1, below 0 for none being made
 };
 
 struct HomeView

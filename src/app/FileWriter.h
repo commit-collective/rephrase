@@ -23,6 +23,15 @@ namespace app
 // Ends the name of a file being written, until it takes the place of the one before
 inline constexpr char kNewSuffix[] = ".new";
 
+// Whose jobs they are. 0 is for the settings, the layout and flush().
+enum FileTag : int
+{
+    kSessionsTag = 1,    // the sessions' (app/Sessions.h)
+    kSessionInfoTag = 2, // the reads for their list, which wait for nothing
+    kMixTag = 3,         // an arrangement's WAV (app/MixFile.h)
+    kMixListTag = 4,     // the names of those there
+};
+
 class FileWriter
 {
 public:
@@ -31,7 +40,7 @@ public:
         std::string path;
         bool ok = true;
         std::string error; // why not, when not
-        int tag = 0;       // whose job it was: 0 for the settings, the layout and flush()
+        int tag = 0;       // whose job it was (FileTag)
         std::string data;  // what a read or a listing found
     };
 
@@ -50,6 +59,10 @@ public:
     // for the takes: after a power cut one counts as whole only when a save() came after it.
     void savePart(std::string path, std::string bytes, int tag, bool newFolder = false);
     void save(std::string path, std::string bytes, int tag, bool newFolder = false);
+    // A long file, a part at a time: under its name and kNewSuffix, which the results of its parts have, until close()
+    // puts `head` over its first bytes and gives it its name. Its folder is made with the `first` part.
+    void append(std::string path, std::string bytes, int tag, bool first);
+    void close(std::string path, std::string head, int tag);
     // The whole file, up to `maxBytes`, into the result's data
     void read(std::string path, int tag, std::size_t maxBytes);
     // The names in a folder, one a line, into the result's data. A missing folder is an empty one.
@@ -68,10 +81,12 @@ public:
 private:
     enum class Op
     {
-        Write, // the whole file: `text`
-        Edit,  // keys set in the file as it is then
-        Part,  // the whole file, its folder made first (and new, with newFolder), not kept when it fails
-        Save,  // the same, with every part before it safe on the stick first
+        Write,  // the whole file: `text`
+        Edit,   // keys set in the file as it is then
+        Part,   // the whole file, its folder made first (and new, with newFolder), not kept when it fails
+        Save,   // the same, with every part before it safe on the stick first
+        Append, // `text` at its end, the file made new with newFolder
+        Close,  // `text` over its start, then its own name
         Read,
         List,
         Remove, // the folder `path`, its file `text` first

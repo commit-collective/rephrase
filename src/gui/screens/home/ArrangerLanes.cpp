@@ -71,6 +71,9 @@ void arrangerLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
     button(dl, p, ArrangerPart::Play, v.playing ? "STOP" : "PLAY", v.playing ? p.on : 0, there);
     button(dl, p, ArrangerPart::Loop, "LOOP", v.loop ? p.accent : 0, there);
     button(dl, p, ArrangerPart::Clear, "CLEAR", 0, there);
+    const bool wav = v.wav >= 0;
+    button(dl, p, ArrangerPart::Wav, wav ? ("WAV " + std::to_string(std::lround(v.wav * 100)) + "%").c_str() : "WAV",
+           wav ? p.accent : 0, there);
     const Box top = arrangerPartBox(ArrangerPart::Clear), lanes = kArrangerLanes;
     dl.text(lanes.x + lanes.w, top.y + top.h * 0.5f, Align::Right, TextStyleId::Heading, p.text, placeText(v));
     if (! there)

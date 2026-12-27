@@ -313,7 +313,7 @@ change.
    PATTERN stays lit. Press it once more to stop it. A launch less than half a beat away still comes.
 
 Press **BAR 4** or tap **D** to see it. Each pad has a lane, with a block where its take plays on MAIN and a small mark
-where a knob is turned. RECORD, PLAY, LOOP and CLEAR are at the top. Tap a lane to select its pad.
+where a knob is turned. RECORD, PLAY, LOOP, CLEAR and WAV are at the top. Tap a lane to select its pad.
 
 - **SHIFT + PATTERN while it plays** records over it. What you do is added, and the rest stays. With LOOP on, each round
   adds to the last one.
@@ -328,6 +328,22 @@ where a knob is turned. RECORD, PLAY, LOOP and CLEAR are at the top. Tap a lane 
 NUDGE − brings back an arrangement you cleared or recorded over, and once it played, the pads as they were before it.
 Sessions keep the arrangement. A session with one does not open in an older Rephrase. No session is saved or
 loaded while an arrangement records. A recording is refused without beats, and stops by itself after 4000 changes.
+
+### Save an arrangement as a WAV
+
+Tap **WAV** on layout D. The arrangement plays once from the next bar, and what the takes play is written to the stick
+as `arrangements/0001.wav`, then `0002.wav` and so on. The button shows how far it is, and a message gives the name when
+the file is complete.
+
+- **It takes as long as the arrangement.** What you play and turn along the way is in the file, and so is MAIN's effect.
+- **Turn CUE on first** to make the file in the headphones while MAIN goes on.
+- The file is stereo, 24-bit, 44.1 kHz. It starts on the first beat and ends with the last one, so it loops cleanly in
+  other software. An echo or reverb is cut at the end.
+- The levels are the takes' own. Peaks above full scale are cut off, so lower the takes when MAIN's meter is in the red.
+- With LOOP on, only the first round is written.
+- Tap WAV again to give it up. Stopping, clearing or changing the arrangement, or losing the beats, does the same.
+  Nothing is left on the stick then.
+- Do not loop the master deck below a bar while the file is made. The arrangement waits for the deck, the file does not.
 
 ### Undo an edit
 

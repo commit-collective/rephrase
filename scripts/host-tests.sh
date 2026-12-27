@@ -66,6 +66,10 @@ ${CXX:-c++} $flags tests/sessions_test.cpp src/app/Sessions.cpp src/app/SessionF
     src/app/SettingsList.cpp src/app/TakeName.cpp src/base/Log.cpp src/base/threads/Spawn.cpp \
     src/base/threads/ThreadMap.cpp src/base/os/linux/Thread.cpp src/base/os/posix/Memory.cpp \
     src/base/os/posix/Time.cpp src/base/os/linux/File.cpp -o "$out/sessions_test"
+${CXX:-c++} $flags tests/mix_file_test.cpp src/app/MixFile.cpp src/app/SessionFile.cpp src/engine/Effects.cpp src/app/FileWriter.cpp \
+    src/app/SettingsList.cpp src/app/TakeName.cpp src/base/Log.cpp src/base/threads/Spawn.cpp \
+    src/base/threads/ThreadMap.cpp src/base/os/linux/Thread.cpp src/base/os/posix/Memory.cpp \
+    src/base/os/posix/Time.cpp src/base/os/linux/File.cpp -o "$out/mix_file_test"
 ${CXX:-c++} $flags tests/timeline_test.cpp src/app/Timeline.cpp src/link/Analysis.cpp -o "$out/timeline_test"
 ${CXX:-c++} $flags -I"$out" tests/lanes_draw_test.cpp src/app/Timeline.cpp src/link/Analysis.cpp src/gui/core/FitText.cpp \
     src/gui/screens/home/*.cpp src/gui/screens/status/*.cpp -o "$out/lanes_draw_test"
@@ -111,6 +115,7 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/home_commands_test"
 "$out/delete_holds_test"
 "$out/history_test"
+"$out/mix_file_test"
 "$out/arranger_test"
 "$out/drop_gate_test"
 "$out/wear_test"

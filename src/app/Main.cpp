@@ -353,6 +353,7 @@ int run(hal::PlatformSettings settings)
     homeSettings.clockIn = settingOf(settings, "midi_clock_in") == "1";
     homeSettings.capture = static_cast<app::Capture>(app::settingChoice("capture", settingOf(settings, "capture")));
     homeSettings.timelineAheadBars = std::atoi(settingOf(settings, "timeline_ahead").c_str());
+    homeSettings.arrangementsFolder = paths.data.empty() ? std::string{} : paths.data + "/" + kArrangementsFolder;
     homeSettings.sessionsFolder = paths.data.empty() ? std::string{} : paths.data + "/" + kSessionsFolder;
     FileWriter files(map, faults.writeDelayMs);
     auto stemService = StemService::parse(get(settings, "stems_host"), get(settings, "stems_token"));

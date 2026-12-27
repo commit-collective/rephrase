@@ -23,6 +23,7 @@ add_executable(${APP_NAME}
     HomeLoop.cpp
     Main.cpp
     MidiSync.cpp
+    MixFile.cpp
     Navigator.cpp
     ProjectPage.cpp
     ScenePage.cpp

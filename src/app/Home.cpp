@@ -127,7 +127,8 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
            std::unique_ptr<StemSplitter> splitter, std::unique_ptr<TrackReader> reader)
     : engine_(engine), link_(link), splitter_(std::move(splitter)), reader_(std::move(reader)),
       sessions_(defaults.sessionsFolder, files, audio_,
-                static_cast<std::uint32_t>(std::lround(defaults.sampleRate > 0 ? defaults.sampleRate : 44100)))
+                static_cast<std::uint32_t>(std::lround(defaults.sampleRate > 0 ? defaults.sampleRate : 44100))),
+      mix_(defaults.arrangementsFolder, files, sessions_.rate())
 {
     takeName_ = defaults.takeName;
     view_.name = APP_DISPLAY_NAME;

@@ -20,6 +20,7 @@
 #include "base/rt/SpscQueue.h"
 #include "base/rt/TripleBuffer.h"
 #include "engine/Looper.h"
+#include "engine/MixBlock.h"
 #include "engine/Monitor.h"
 #include "engine/Takes.h"
 #include "engine/TakesSnapshot.h"
@@ -148,6 +149,12 @@ public:
     // The next of MAIN's, what the takes play there. [UI]
     bool popMainColumn(base::WaveColumn& out) noexcept { return mainWave_.columns.pop(out); }
 
+    // What the takes play, with MAIN's effect, for a file: in PHONES alone while CUE is on. From the next period on,
+    // until it is turned off. popMix() gives it in order, and a gap in the blocks' numbers says that some were lost.
+    // [UI]
+    void setMixCopy(bool on) noexcept { mixCopy_.store(on, std::memory_order_relaxed); }
+    bool popMix(MixBlock& out) noexcept { return mix_.pop(out); }
+
     // The takes. [UI]
     double rate() const noexcept { return sampleRate_; }
     std::uint32_t takeCapacity() const noexcept; // frames a take's buffer holds: 32 beats at kSlowestBpm
@@ -208,6 +215,9 @@ private:
     WaveTap lineWave_, mainWave_;
     std::array<std::atomic<float>, 2> peaks_{};
     std::array<std::atomic<float>, 2> mainPeaks_{};
+    void copyMix(std::uint64_t first, int frames, const FxClock& clock) noexcept;
+    std::atomic<bool> mixCopy_{false};
+    base::rt::SpscQueue<MixBlock, 2048> mix_; // 3 s, for a UI that stalls on the stick
     std::atomic<bool> monitor_{false};
     float monitorGain_ = 0; // the audio thread's, ramps toward monitor_
     std::atomic<bool> phonesTakes_{true};

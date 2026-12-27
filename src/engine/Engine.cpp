@@ -447,6 +447,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
             phonesR_[i] = mainR_[i];
             this->tap(mainWave_, mainL_[i], mainR_[i]);
         }
+        copyMix(first + static_cast<std::uint64_t>(done), n, clock);
         roomMain(first + static_cast<std::uint64_t>(done), n, clock);
         for (int i = 0; i < n; ++i) // MAIN: the takes are all that Rephrase puts there
         {
@@ -504,6 +505,27 @@ void Engine::process(const hal::AudioIO& io) noexcept
         loadSum_.store(loadSum_.load(std::memory_order_relaxed) + static_cast<std::uint32_t>(load * 10000.0f),
                        std::memory_order_relaxed);
         loadCount_.store(loadCount_.load(std::memory_order_relaxed) + 1, std::memory_order_release);
+    }
+}
+
+void Engine::copyMix(std::uint64_t first, int frames, const FxClock& clock) noexcept
+{
+    if (! mixCopy_.load(std::memory_order_relaxed))
+        return;
+    MixBlock block;
+    block.perFrame = clock.perFrame;
+    for (int done = 0; done < frames; done += block.frames)
+    {
+        block.frames = std::min(frames - done, MixBlock::kFrames);
+        block.first = first + static_cast<std::uint64_t>(done);
+        block.beat = clock.beat + done * clock.perFrame;
+        for (int i = 0; i < block.frames; ++i)
+        {
+            block.samples[static_cast<std::size_t>(2 * i)] = mainL_[static_cast<std::size_t>(done + i)];
+            block.samples[static_cast<std::size_t>(2 * i + 1)] = mainR_[static_cast<std::size_t>(done + i)];
+        }
+        if (! mix_.push(block))
+            return; // the numbers of the next ones tell
     }
 }
 

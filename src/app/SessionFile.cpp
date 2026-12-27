@@ -437,8 +437,27 @@ bool tag(const std::byte* p, const char* t)
     return std::memcmp(p, t, 4) == 0;
 }
 
-constexpr std::uint16_t kIeeeFloat = 3;
+constexpr std::uint16_t kPcm = 1, kIeeeFloat = 3;
 constexpr std::uint16_t kChannels = 2;
+constexpr std::uint32_t kWavHeader = 44;
+
+void putWavHeader(std::string& out, std::uint16_t format, std::uint32_t sampleBytes, std::uint32_t frames,
+                  std::uint32_t rate)
+{
+    const std::uint32_t frameBytes = kChannels * sampleBytes, data = frames * frameBytes;
+    out += "RIFF";
+    put32(out, kWavHeader - 8 + data);
+    out += "WAVEfmt ";
+    put32(out, 16);
+    put16(out, format);
+    put16(out, kChannels);
+    put32(out, rate);
+    put32(out, rate * frameBytes);
+    put16(out, static_cast<std::uint16_t>(frameBytes));
+    put16(out, static_cast<std::uint16_t>(8 * sampleBytes));
+    out += "data";
+    put32(out, data);
+}
 constexpr std::string_view kWav = ".wav";
 } // namespace
 
@@ -658,20 +677,16 @@ std::string wavBytes(const float* interleaved, std::uint32_t frames, std::uint32
 {
     const std::uint32_t data = frames * kChannels * 4;
     std::string out;
-    out.reserve(44 + data);
-    out += "RIFF";
-    put32(out, 36 + data);
-    out += "WAVEfmt ";
-    put32(out, 16);
-    put16(out, kIeeeFloat);
-    put16(out, kChannels);
-    put32(out, rate);
-    put32(out, rate * kChannels * 4);
-    put16(out, kChannels * 4);
-    put16(out, 32);
-    out += "data";
-    put32(out, data);
+    out.reserve(kWavHeader + data);
+    putWavHeader(out, kIeeeFloat, 4, frames, rate);
     out.append(reinterpret_cast<const char*>(interleaved), data);
+    return out;
+}
+
+std::string mixHeader(std::uint32_t frames, std::uint32_t rate)
+{
+    std::string out;
+    putWavHeader(out, kPcm, kMixFrameBytes / kChannels, frames, rate);
     return out;
 }
 

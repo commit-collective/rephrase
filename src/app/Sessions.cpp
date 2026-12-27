@@ -15,8 +15,6 @@ namespace app
 {
 namespace
 {
-constexpr int kTag = 1;                              // the sessions' jobs on the file thread
-constexpr int kInfoTag = 2;                          // the reads for the list, which wait for nothing
 constexpr std::size_t kTakeBytes = 64 * 1024 * 1024; // the most of a take's file read
 
 // "SESSION 0004" with `before` and `after` it
@@ -51,7 +49,7 @@ void Sessions::refresh()
 {
     listFailed_ = false;
     if (available())
-        files_.list(folder_, kTag);
+        files_.list(folder_, kSessionsTag);
 }
 
 std::string Sessions::progress() const
@@ -83,7 +81,7 @@ void Sessions::describeNext()
     if (allDescribed_)
         return;
     describing_ = *next;
-    files_.read(folderOf(*next) + "/" + kSessionText, kInfoTag, kSessionTextBytes);
+    files_.read(folderOf(*next) + "/" + kSessionText, kSessionInfoTag, kSessionTextBytes);
 }
 
 // What a save or a load told meanwhile is newer
@@ -113,7 +111,7 @@ bool Sessions::rename(int number, std::string name)
         number_ = number;
         name_ = std::move(name);
         next_ = 0; // its session.txt is read, then written
-        files_.read(folderOf(number) + "/" + kSessionText, kTag, kSessionTextBytes);
+        files_.read(folderOf(number) + "/" + kSessionText, kSessionsTag, kSessionTextBytes);
         waiting_ = true;
         return true;
     }
@@ -132,7 +130,7 @@ void Sessions::renamed(const FileWriter::Result& r, std::uint32_t sent)
     {
         ++next_;
         infos_.insert_or_assign(number_, describeSession(r.data));
-        files_.save(r.path, renamedSession(r.data, name_), kTag);
+        files_.save(r.path, renamedSession(r.data, name_), kSessionsTag);
         waiting_ = true;
     }
     else
@@ -225,7 +223,7 @@ bool Sessions::save(const Session& pads, const Snapshots& snapshots, int over, c
         if (over != 0)
         {
             over_ = Over::Listing;
-            files_.list(folderOf(number_), kTag);
+            files_.list(folderOf(number_), kSessionsTag);
             waiting_ = true;
         }
         APP_LOG_INFO("sessions", "SAVE %ssession %d, %zu files", over != 0 ? "over " : "", number_, pending_.size());
@@ -245,7 +243,7 @@ bool Sessions::remove(int number)
         return false;
     state_ = State::Removing;
     number_ = number;
-    files_.removeFolder(folderOf(number), std::string(kSessionText), kTag);
+    files_.removeFolder(folderOf(number), std::string(kSessionText), kSessionsTag);
     numbers_.erase(std::remove(numbers_.begin(), numbers_.end(), number), numbers_.end()); // back if it fails
     waiting_ = true;
     APP_LOG_INFO("sessions", "DELETE session %d", number);
@@ -262,7 +260,7 @@ bool Sessions::load(int number)
     state_ = State::Loading;
     number_ = number;
     next_ = 0;
-    files_.read(folderOf(number) + "/" + kSessionText, kTag, kSessionTextBytes);
+    files_.read(folderOf(number) + "/" + kSessionText, kSessionsTag, kSessionTextBytes);
     waiting_ = true;
     APP_LOG_INFO("sessions", "LOAD session %d", number);
     return true;
@@ -270,9 +268,9 @@ bool Sessions::load(int number)
 
 void Sessions::frame(std::uint32_t sent, const std::function<bool()>& freeMemory)
 {
-    for (FileWriter::Result r; files_.popResult(r, kInfoTag);)
+    for (FileWriter::Result r; files_.popResult(r, kSessionInfoTag);)
         described(r);
-    for (FileWriter::Result r; files_.popResult(r, kTag);)
+    for (FileWriter::Result r; files_.popResult(r, kSessionsTag);)
         result(r, sent, freeMemory);
     if (state_ == State::Saving && ! waiting_)
         saveNext(sent);
@@ -329,15 +327,15 @@ void Sessions::saveNext(std::uint32_t sent)
         const std::string bytes = wavBytes(audio, length, rate_);
         pool_.release(p.asset, sent);
         p.asset = {};
-        files_.savePart(folder + "/" + p.file, bytes, kTag, next_ == 0 && over_ == Over::No);
+        files_.savePart(folder + "/" + p.file, bytes, kSessionsTag, next_ == 0 && over_ == Over::No);
     }
     else if (next_ == pending_.size())
-        files_.save(folder + "/" + kSessionText, sessionText(saved_, savedSnapshots_, name_, savedArrangement_), kTag,
-                    next_ == 0 && over_ == Over::No);
+        files_.save(folder + "/" + kSessionText, sessionText(saved_, savedSnapshots_, name_, savedArrangement_),
+                    kSessionsTag, next_ == 0 && over_ == Over::No);
     else if (over_ == Over::Writing && ! oldFiles_.empty())
     {
         over_ = Over::Cleaning;
-        files_.removeFiles(folder, oldFiles_, kTag);
+        files_.removeFiles(folder, oldFiles_, kSessionsTag);
         waiting_ = true;
         return;
     }
@@ -368,7 +366,7 @@ void Sessions::loadNext()
         const auto& s = stemFiles_[next_ - takeFiles_.size()];
         file = stemFileName(takeFiles_[s.take], s.stem);
     }
-    files_.read(folderOf(number_) + "/" + file, kTag, kTakeBytes);
+    files_.read(folderOf(number_) + "/" + file, kSessionsTag, kTakeBytes);
     waiting_ = true;
 }
 
@@ -450,7 +448,7 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
                     written.push_back(p.file + kNewSuffix);
                 }
                 over_ = Over::Undoing;
-                files_.removeFiles(folderOf(number_), written, kTag);
+                files_.removeFiles(folderOf(number_), written, kSessionsTag);
                 waiting_ = true;
             }
             else

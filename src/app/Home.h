@@ -64,6 +64,7 @@
 #include "app/InputPick.h"
 #include "app/LoopPads.h"
 #include "app/LoopWave.h"
+#include "app/MixFile.h"
 #include "app/Modes.h"
 #include "app/OwnClock.h"
 #include "app/PadPage.h"
@@ -139,6 +140,7 @@ struct HomeSettings
     bool clockIn = false;                                       // MIDI CLOCK IN
     Capture capture = Capture::Auto;                            // CAPTURE
     std::string takeName{kDefaultTakeName};                     // the takes' names (app/TakeName.h)
+    std::string arrangementsFolder;                             // where their WAV files go, empty for nowhere
     std::string sessionsFolder;                                 // where sessions are saved, empty for nowhere
 };
 
@@ -327,6 +329,10 @@ private:
     void endArrangement();
     void stopArranger();
     void touchArranger(int x, int y);
+    bool startArrangement(); // from the next bar, false when it cannot
+    void writeArrangement(); // WAV: plays it once into a file, or gives that up
+    void runMix();
+    void dropMix(const char* why);
     void fillArranger(const Arrangement* a, double nowMs);
     bool transport(engine::TakeCommand::Kind kind); // PLAY or STOP, false when it could not be sent
     const char* switchText() const noexcept;        // why a press is refused while they wait
@@ -635,6 +641,7 @@ private:
     // The engine's takes as this frame read them, a copy: nothing read from it changes or goes during a call
     engine::TakesSnapshot snap_{};
     Sessions sessions_; // saved on the stick, their takes loaded into audio_
+    MixFile mix_;       // the arrangement's WAV, at the sessions' rate
     int madeSlot_ = -1; // the pad whose buffer takeFrames made, logged once its command is sent
     double madeMs_ = 0;
     std::array<std::uint32_t, 16> seen_{};     // the playing take the pad's knobs are for, 0 for the next one

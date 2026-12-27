@@ -215,6 +215,7 @@ enum class ArrangerPart : std::uint8_t
     Play,
     Loop,
     Clear,
+    Wav,
     None,
 };
 inline constexpr Box kArrangerLanes{50, 160, kScreenRight - 50, kContentBottom - 160};
@@ -225,7 +226,8 @@ inline constexpr Box arrangerPartBox(ArrangerPart part) noexcept
 }
 inline ArrangerPart arrangerPartAt(int x, int y) noexcept
 {
-    for (const auto part : {ArrangerPart::Record, ArrangerPart::Play, ArrangerPart::Loop, ArrangerPart::Clear})
+    for (const auto part :
+         {ArrangerPart::Record, ArrangerPart::Play, ArrangerPart::Loop, ArrangerPart::Clear, ArrangerPart::Wav})
         if (arrangerPartBox(part).holds(x, y))
             return part;
     return ArrangerPart::None;

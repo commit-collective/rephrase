@@ -72,6 +72,7 @@ void Home::runArranger(double nowMs)
         const double now = arrangerNow();
         if (a != arranged_ && arranger_.playing()) // an undo, or an edit of it
         {
+            dropMix("THE ARRANGEMENT CHANGED, NO WAV");
             if (a != nullptr)
                 arranger_.seek(*a, now);
             else
@@ -98,6 +99,7 @@ void Home::runArranger(double nowMs)
                 notify("THE ARRANGEMENT IS OVER");
         }
     }
+    runMix();
     a = steps_.arrangement();
     fillArranger(a, nowMs);
     arranged_ = a;
@@ -180,21 +182,83 @@ void Home::playArrangement()
     {
         arranger_.stop();
         notify("ARRANGEMENT STOPPED");
+        dropMix("STOPPED, NO WAV");
         return;
     }
+    if (startArrangement())
+        notify("ARRANGEMENT FROM THE NEXT BAR");
+}
+
+bool Home::startArrangement()
+{
+    const auto refused = [&](const char* why)
+    {
+        notify(why);
+        return false;
+    };
     if (steps_.arrangement() == nullptr)
-        return notify("NO ARRANGEMENT YET, SHIFT + PATTERN RECORDS ONE");
+        return refused("NO ARRANGEMENT YET, SHIFT + PATTERN RECORDS ONE");
     if (! view_.timeline.beats)
-        return notify("NO BEATS TO PLAY IT ON");
+        return refused("NO BEATS TO PLAY IT ON");
     if (! canStep("ARRANGEMENT"))
-        return;
+        return false;
     if (view_.transport.state == gui::home::TransportView::State::Paused)
         transport(engine::TakeCommand::Kind::Play);
     arrangedPads_ = 0;
     arrangedFirst_ = arrangedFollows_ = false;
     arranger_.play(arrangerNow());
-    notify("ARRANGEMENT FROM THE NEXT BAR");
     APP_LOG_INFO("arranger", "PLAY, %.0f beats", steps_.arrangement()->beats);
+    return true;
+}
+
+void Home::writeArrangement()
+{
+    if (mix_.share() >= 0)
+        return dropMix("NO WAV KEPT");
+    if (arranger_.recording())
+        return notify("END THE RECORDING FIRST");
+    if (! mix_.available())
+        return notify("NO STICK TO WRITE A WAV TO");
+    if (! startArrangement())
+        return;
+    for (engine::MixBlock b; engine_.popMix(b);) // left of another file
+        ;
+    const double now = arrangerNow();
+    mix_.start(now - arranger_.at(now), steps_.arrangement()->beats);
+    engine_.setMixCopy(true);
+    notify("WAV FROM THE NEXT BAR");
+}
+
+void Home::runMix()
+{
+    if (mix_.running())
+    {
+        if (! view_.timeline.beats)
+            return dropMix("THE BEATS ARE GONE, NO WAV");
+        for (engine::MixBlock b; engine_.popMix(b);)
+            mix_.add(b, arrangerNow());
+        if (! mix_.running())
+            engine_.setMixCopy(false);
+    }
+    if (const auto done = mix_.update())
+    {
+        engine_.setMixCopy(false);
+        const bool whole = done->error.empty();
+        notify(whole ? "SAVED AS " + std::string(kArrangementsFolder) + "/" + done->name : "NO WAV: " + done->error);
+        APP_LOG_INFO("arranger", "WAV %s", whole ? done->name.c_str() : done->error.c_str());
+    }
+}
+
+// Gives up the WAV being made, if any
+void Home::dropMix(const char* why)
+{
+    if (mix_.share() < 0)
+        return;
+    if (! mix_.cancel())
+        return;
+    engine_.setMixCopy(false);
+    notify(why);
+    APP_LOG_INFO("arranger", "WAV given up");
 }
 
 void Home::recordArrangement()
@@ -203,6 +267,8 @@ void Home::recordArrangement()
         return endArrangement();
     if (! view_.timeline.beats)
         return notify("NO BEATS TO RECORD IT ON");
+    if (mix_.share() >= 0)
+        return notify("THE WAV IS BEING MADE");
     const bool over = arranger_.playing();
     arranger_.record(steps_.arrangement(), arrangerNow());
     notify(over ? "RECORDING OVER THE ARRANGEMENT" : "RECORDING THE ARRANGEMENT");
@@ -244,6 +310,7 @@ void Home::stopArranger()
 {
     endArrangement();
     arranger_.stop();
+    dropMix("STOPPED, NO WAV");
 }
 
 void Home::touchArranger(int x, int y)
@@ -270,12 +337,16 @@ void Home::touchArranger(int x, int y)
         break;
     case P::Clear: // an undo brings it back
         arranger_.drop(engine_.sent());
+        dropMix("CLEARED, NO WAV");
         if (a != nullptr)
             arrange(nullptr);
         else
             break;
         notify("ARRANGEMENT CLEARED, NUDGE - BRINGS IT BACK");
         APP_LOG_INFO("arranger", "CLEARED");
+        break;
+    case P::Wav:
+        writeArrangement();
         break;
     case P::None:
         if (const int pad = gui::home::arrangerLaneAt(view_.arranger, x, y); pad >= 0)
@@ -288,6 +359,7 @@ void Home::fillArranger(const Arrangement* a, double nowMs)
 {
     auto& v = view_.arranger;
     v.playing = arranger_.playing();
+    v.wav = mix_.share();
     const bool recording = arranger_.recording();
     v.at = v.playing || recording ? arranger_.at(arrangerNow()) : 0;
     const bool refresh = recording && nowMs - lanesMs_ >= kLanesEveryMs;

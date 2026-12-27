@@ -25,6 +25,7 @@ import sys
 import threading
 import time
 import traceback
+import wave
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -52,7 +53,7 @@ BAR4, PATTERN = (5, 3), (2, 7)
 BAR2, STEP2 = (5, 1), (3, 1)
 STRIP_HOLD, MODE = (2, 4), (2, 5)
 EXIT_LOOP = (476, 133)  # the LOOP page's button
-ARRANGER_LOOP, ARRANGER_CLEAR = (311, 135), (417, 135)  # its buttons on layout D
+ARRANGER_LOOP, ARRANGER_CLEAR, ARRANGER_WAV = (311, 135), (417, 135), (523, 135)  # its buttons on layout D
 DIALOG_CANCEL, DIALOG_SAVE_OVER = (268, 287), (532, 287)  # the two choices of SAVE OVER's question
 LIST_RENAME = (292, 406)  # the second button under a list
 KEYBOARD_OK = ((652, 224), (580, 284))  # O and K
@@ -969,6 +970,46 @@ def check_arranger(r, c):
     kept = [line.split("RECORDED ")[1] for line in (first, over) if line]
     c.measure("recorded", kept)
     c.expect(len(kept) == 2 and kept[0] == kept[1], "recording over it changes it: %s" % kept)
+
+
+def check_arranger_wav(r, c):
+    """WAV on layout D plays the arrangement once into a file on the stick, cut on its first and last beat. A second
+    press gives it up and leaves nothing."""
+    p, s = Panel(r), r.session
+    log, take = take_on_main(r, c)
+    p.press(BAR4)
+    p.shift(PATTERN)
+    c.expect(log.wait("RECORD", 2, s.pump), "SHIFT + PATTERN does not record: %s" % log.recent())
+    s.pump(3.0)
+    p.press(PATTERN)
+    line = log.wait("RECORDED", 2, s.pump)
+    c.expect(line, "PATTERN does not end the recording: %s" % log.recent())
+    bars = int(line.split("RECORDED ")[1].split()[0])
+    p.tap(ARRANGER_WAV)
+    c.expect(log.wait("PLAY,", 2, s.pump), "WAV does not play it: %s" % log.recent())
+    s.pump(3.0)
+    s.shot(os.path.join(OUT, "arranger_wav_half.png"))
+    p.tap(ARRANGER_WAV)
+    c.expect(log.wait("WAV given up", 2, s.pump), "a second press does not give it up: %s" % log.recent())
+    s.pump(1.0)
+    left = r.sh_data("ls rephrase/arrangements").split()
+    c.expect(not left, "the WAV given up leaves %s" % left)
+    p.tap(ARRANGER_WAV)
+    c.expect(log.wait("WAV 0001.wav", 4 + bars * 4 * 60.0 / clicks.BPM + 4, s.pump), "no WAV: %s" % log.recent())
+    copy = os.path.join(OUT, "arrangement.wav")
+    r.sh_data("cp rephrase/arrangements/0001.wav '%s'" % rig.linux_path(copy))
+    with wave.open(copy, "rb") as f:
+        c.expect((f.getnchannels(), f.getsampwidth(), f.getframerate()) == (2, 3, clicks.RATE),
+                 "the WAV is not 24-bit stereo at 44.1 kHz")
+        frames, raw = f.getnframes(), f.readframes(f.getnframes())
+    beats = c.measure("wav_beats", round(frames / BEAT, 3))
+    c.expect(abs(beats - 4 * bars) < 0.02, "the WAV is %.2f beats long, not %d" % (beats, 4 * bars))
+    found = decode([int.from_bytes(raw[i:i + 3], "little", signed=True) / 8388608.0 for i in range(0, len(raw), 3)])
+    c.measure("wav_indices", [k.left for k in found])
+    c.expect(len(found) >= 4 * bars - 2 and {k.left for k in found} <= set(take),
+             "the WAV does not hold the take: %s, not %s" % (c.measures["wav_indices"], take))
+    _, worst = spacing(found)
+    c.expect(worst < BEAT_LIMIT, "a beat of the WAV is off by %.1f ms" % ms(worst))
 
 
 def check_drop(r, c):
@@ -2186,7 +2227,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("rearm", check_rearm), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("vary", check_vary), ("waves", check_waves), ("direct", check_direct), ("stems", check_stems), ("stems_ahead", check_stems_ahead), ("stem_swap", check_stem_swap), ("effects", check_effects),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("rearm", check_rearm), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("arranger_wav", check_arranger_wav), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("vary", check_vary), ("waves", check_waves), ("direct", check_direct), ("stems", check_stems), ("stems_ahead", check_stems_ahead), ("stem_swap", check_stem_swap), ("effects", check_effects),
           ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("no_decks", check_no_decks), ("clock_in", check_clock_in), ("settings", check_settings), ("midi_sync", check_midi_sync), ("input_vs_master", check_input_vs_master),
           ("drop", check_drop), ("catch", check_catch), ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

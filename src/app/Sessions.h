@@ -39,6 +39,7 @@ class Sessions
 public:
     // `folder`: where the sessions' folders are, empty when there is no stick to keep them on
     Sessions(std::string folder, FileWriter& files, AudioPool& pool, std::uint32_t rate);
+    std::uint32_t rate() const noexcept { return rate_; }
     Sessions(const Sessions&) = delete;
     Sessions& operator=(const Sessions&) = delete;
     ~Sessions();

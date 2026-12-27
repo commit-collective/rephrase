@@ -80,6 +80,41 @@ FileWriter::Result writeWhole(const std::string& path, const std::string& text, 
     return r;
 }
 
+// The next part of a long file, on the stick before it returns so that a stick never has minutes of it to write at once
+FileWriter::Result appendPart(const std::string& path, const std::string& text, bool first)
+{
+    std::error_code ec;
+    if (first)
+        std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);
+    if (ec)
+        return outcome(path, false, ec.message());
+    std::FILE* f = std::fopen(path.c_str(), first ? "wb" : "ab");
+    if (f == nullptr)
+        return outcome(path, false, std::strerror(errno));
+    bool ok = std::fwrite(text.data(), 1, text.size(), f) == text.size();
+    ok = base::os::writeOutStdioFile(f) && ok;
+    const int why = errno;
+    ok = std::fclose(f) == 0 && ok;
+    return outcome(path, ok, ok ? std::string() : std::strerror(why));
+}
+
+// `head` over the start of what the parts made, then its own name
+FileWriter::Result closeParts(const std::string& path, const std::string& head)
+{
+    const std::string temp = path + kNewSuffix;
+    std::FILE* f = std::fopen(temp.c_str(), "r+b");
+    if (f == nullptr)
+        return outcome(path, false, std::strerror(errno));
+    bool ok = std::fwrite(head.data(), 1, head.size(), f) == head.size();
+    ok = base::os::syncStdioFileFully(f) && ok;
+    ok = std::fclose(f) == 0 && ok;
+    ok = ok && std::rename(temp.c_str(), path.c_str()) == 0;
+    if (! ok)
+        return outcome(path, false, std::strerror(errno));
+    base::os::syncAllFileSystems();
+    return outcome(path, true);
+}
+
 // The names in a folder, one a line. None for a folder that is not there.
 FileWriter::Result listFolder(const std::string& path)
 {
@@ -104,6 +139,12 @@ FileWriter::Result FileWriter::perform(const Job& job)
     {
     case Op::List:
         r = listFolder(job.path);
+        break;
+    case Op::Append:
+        r = appendPart(job.path + kNewSuffix, job.text, job.newFolder);
+        break;
+    case Op::Close:
+        r = closeParts(job.path, job.text);
         break;
     case Op::Read:
     {
@@ -237,6 +278,16 @@ void FileWriter::savePart(std::string path, std::string bytes, int tag, bool new
 void FileWriter::save(std::string path, std::string bytes, int tag, bool newFolder)
 {
     push({std::move(path), Op::Save, std::move(bytes), {}, tag, 0, newFolder});
+}
+
+void FileWriter::append(std::string path, std::string bytes, int tag, bool first)
+{
+    push({std::move(path), Op::Append, std::move(bytes), {}, tag, 0, first});
+}
+
+void FileWriter::close(std::string path, std::string head, int tag)
+{
+    push({std::move(path), Op::Close, std::move(head), {}, tag});
 }
 
 void FileWriter::read(std::string path, int tag, std::size_t maxBytes)

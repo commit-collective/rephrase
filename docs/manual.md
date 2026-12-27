@@ -685,7 +685,7 @@ why it has none. B shows the players in lanes instead, and Rephrase's own tile b
 
 | View | What to look for |
 |---|---|
-| A · Timeline | The input track, LINE IN waveform and take clips against the master's bars. Tap a take row to select it. |
+| A · Timeline | MAIN's waveform, the input track above it and the take clips, against the master's bars. Tap a take row to select it. |
 | B · Deck lanes | Players 1–4, their bars and the MAIN lane. The input is outlined in red. Tap a player lane to pick it. |
 | C · Pads | Large pads with take names, lengths, waveforms and progress. Tap one to select it. |
 | D · Arrangement | The [arrangement](#record-an-arrangement), a lane for each pad it uses. Tap a lane to select its pad. |
@@ -714,9 +714,13 @@ green or cyan on the timeline.
 - **SOLID** draws each waveform in one colour: LINE IN in white, MAIN in green, the players' tracks in blue.
 
 When the player's rekordbox export is readable, Rephrase can show title and artist. With track analysis
-available, the track's waveform extends ahead of the playhead. It is plain blue when rekordbox saved no colours for
-it. On a shared lane, the track is above the centre line and the live audio below. IN measures LINE IN, and turns cyan while you monitor it. OUT
-measures Rephrase's MAIN mix.
+available, the track's waveform extends ahead of the playhead. It is plain blue when rekordbox saved no colours for it.
+
+Each waveform has its name on it. A and C show MAIN large, under a thin strip of the input deck's track. In sampling
+mode the input is there alone: LINE IN up to now, and the deck's track ahead of it. LINE IN also stands in for a track
+without analysis. When INPUT is MAIN or a take, sampling mode shows MAIN.
+
+IN measures LINE IN, and turns cyan while you monitor it. OUT measures Rephrase's MAIN mix.
 
 The system figures (CPU, DSP, memory, frame rate, audio dropouts, the processor's temperature), the network address and the version
 are at the top of the Settings page.

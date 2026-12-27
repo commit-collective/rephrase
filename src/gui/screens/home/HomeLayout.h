@@ -50,10 +50,10 @@ inline bool inMeterAt(Layout layout, int x, int y) noexcept
     return Box{m.x - 8, m.y - 4, m.w + 13, m.h + 8}.holds(x, y);
 }
 
-// The share of layout A's timeline that the input's lane takes: more while SAMPLING, the takes' rows have the rest.
+// The share of layout A's timeline that the waveforms' lane takes: more while SAMPLING, the takes' rows have the rest.
 inline constexpr float inputLaneShare(bool sampling) noexcept
 {
-    return sampling ? 0.45f : 0.25f;
+    return sampling ? 0.45f : 0.3f;
 }
 
 // Layout B's lanes: a lane for each deck on the link, then Rephrase's output at the bottom.
@@ -76,13 +76,26 @@ inline Box outputLaneBox() noexcept
     return {kLanesBox.x, kLanesBox.y + kLanesBox.h - outputLaneHeight(), kLanesBox.w, outputLaneHeight()};
 }
 
-// Layout A's timeline: the input's lane at the top (a share of the height, kLaneGap under it), then a row per take.
+// Layout A's timeline: the waveforms' lane at the top (a share of the height, kLaneGap under it), then a row per take.
 inline constexpr Box kTimelineBox{78, 118, 450, kContentBottom - 118};
 inline constexpr float kLaneGap = 6;
 inline Box timelineRowsBox(bool sampling) noexcept
 {
     const float lane = std::round(kTimelineBox.h * inputLaneShare(sampling));
     return {kTimelineBox.x, kTimelineBox.y + lane + kLaneGap, kTimelineBox.w, kTimelineBox.h - lane - kLaneGap};
+}
+// What a lane of A or C shows: while SAMPLING the input alone, else MAIN large under a thin strip of the input's track.
+struct SignalBoxes
+{
+    Box input, main;
+};
+inline SignalBoxes signalBoxes(const Box& lane, bool sampling) noexcept
+{
+    if (sampling)
+        return {lane, {}};
+    constexpr float kGap = 2;
+    const float strip = std::round(lane.h * 0.3f);
+    return {{lane.x, lane.y, lane.w, strip}, {lane.x, lane.y + strip + kGap, lane.w, lane.h - strip - kGap}};
 }
 // SLICE and HOT SLICE, there too: the waveform, and under it the variations that are on and REGROOVE, flush right, to
 // go between the two pages

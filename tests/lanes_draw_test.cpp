@@ -80,14 +80,29 @@ void waveforms(int back, int ahead)
     const auto track = [](TimelineView& v) -> auto& { return v.lanes[0].wave; };
 
     fill(Layout::Timeline);
-    const Box a = gui::home::kTimelineBox;
-    eachAtItsPixel("LINE IN in layout A", *view, {a.x, a.y, a.w, std::round(a.h * gui::home::inputLaneShare(false))},
-                   t.nowPx, past);
+    for (const bool sampling : {false, true})
+    {
+        view->sampling = sampling;
+        const Box a = gui::home::kTimelineBox;
+        const auto boxes =
+            gui::home::signalBoxes({a.x, a.y, a.w, std::round(a.h * gui::home::inputLaneShare(sampling))}, sampling);
+        eachAtItsPixel("LINE IN in layout A", *view, boxes.input, t.nowPx, past);
+        if (! sampling)
+            eachAtItsPixel("MAIN in layout A", *view, boxes.main, t.nowPx, output);
+    }
+    view->sampling = false;
+    fill(Layout::Pads);
+    eachAtItsPixel("MAIN in layout C", *view, gui::home::signalBoxes(gui::home::kBarStripBox, false).main, t.nowPx,
+                   output);
     fill(Layout::Lanes);
     eachAtItsPixel("the output in layout B", *view, gui::home::outputLaneBox(), t.nowPx, output);
     t.laneCount = 1;
     t.lanes[0].hasWave = true;
     eachAtItsPixel("a deck in layout B", *view, gui::home::laneBox(0, 1), t.widthPx, track);
+    t.lanes[0].input = true;
+    eachAtItsPixel("the input deck in layout B", *view, gui::home::laneBox(0, 1), t.widthPx, track);
+    view->sampling = true;
+    eachAtItsPixel("LINE IN in layout B", *view, gui::home::laneBox(0, 1), t.nowPx, past);
 }
 } // namespace
 

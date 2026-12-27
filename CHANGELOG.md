@@ -38,6 +38,16 @@ Waveforms show what is in the sound, in the colours you know from the players, a
 - The PROJECT and SCENE keys light up while their page is open, and only the open page's key is lit.
 - Stopped takes and stored snapshots are lit softer.
 
+### Waveforms
+
+- A and C show MAIN large, with the input deck's track as a thin strip above it. In sampling mode you see the input alone.
+- Each waveform has its name on it.
+- LINE IN, MAIN, the players' tracks and the take on the SLICE and HOT SLICE pages are coloured as in rekordbox: red for lows, green for mids and blue for highs.
+- WAVEFORM in the Settings picks how: SOLID for one colour, RGB, or 3-BAND for lows, mids and highs apart.
+- Waveforms have smooth edges and keep their shape as they scroll, and the bars' lines move with them.
+- HOT SLICE puts a row's colour behind the slices it changed.
+- LINE IN, MAIN and the takes show finer detail.
+
 ### Sessions
 
 - NEW SESSION on the PROJECT page starts with empty pads. NUDGE - brings the last ones back.
@@ -45,14 +55,6 @@ Waveforms show what is in the sound, in the colours you know from the players, a
 ### Settings
 
 - The processor's temperature is with the system figures at the top of the Settings page.
-
-### Waveforms
-
-- LINE IN, MAIN, the players' tracks and the take on the SLICE and HOT SLICE pages are coloured as in rekordbox: red for lows, green for mids and blue for highs.
-- WAVEFORM in the Settings picks how: SOLID for one colour, RGB, or 3-BAND for lows, mids and highs apart.
-- Waveforms have smooth edges and keep their shape as they scroll, and the bars' lines move with them.
-- HOT SLICE puts a row's colour behind the slices it changed.
-- LINE IN, MAIN and the takes show finer detail.
 
 ### Fixes
 

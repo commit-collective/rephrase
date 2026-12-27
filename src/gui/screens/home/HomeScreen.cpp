@@ -497,27 +497,27 @@ void beatGrid(DrawList& dl, const tk::Palette& p, const TimelineView& t, const A
     }
 }
 
-// The input in the past
-void pastWave(DrawList& dl, const HomeView& view, const tk::Palette& p, const Axis& a, const RectF& r,
-              WaveSide side = WaveSide::Both)
+// LINE IN or MAIN, up to now
+void pastWave(DrawList& dl, const HomeView& view, const std::array<base::WaveColumn, kTimelinePx>& past,
+              std::uint32_t ink, const Axis& a, const RectF& r)
 {
-    const auto& t = view.timeline;
-    const int shown = std::min(static_cast<int>(a.nowX - r.x), t.nowPx);
-    waveIn(dl, r, side);
+    const int shown = std::min(static_cast<int>(a.nowX - r.x), view.timeline.nowPx);
+    waveIn(dl, r);
     for (int px = 0; px < shown; ++px)
-        waveColumn(dl, t.past[static_cast<std::size_t>(px)], {view.waveStyle, p.text}, 0.85f);
+        waveColumn(dl, past[static_cast<std::size_t>(px)], {view.waveStyle, ink}, 0.85f);
 }
 
 // A deck's track, past and ahead, from its analysis: blue without rekordbox's colours, brighter ahead of now where it
-// is still to come.
+// is still to come. `ahead` leaves the past out.
 void trackWave(DrawList& dl, const HomeView& view, const tk::Palette& p, const TimelineView::Lane& l, const Axis& a,
-               const RectF& r, WaveSide side = WaveSide::Both)
+               const RectF& r, bool ahead = false)
 {
     const auto& t = view.timeline;
     if (! l.hasWave)
         return;
-    waveIn(dl, r, side);
-    for (int px = 0; px < std::min(static_cast<int>(r.w), t.widthPx); ++px)
+    const float left = ahead ? a.nowX - r.x : 0;
+    waveIn(dl, {r.x + left, r.y, r.w - left, r.h});
+    for (int px = static_cast<int>(left); px < std::min(static_cast<int>(r.w), t.widthPx); ++px)
         waveColumn(dl, l.wave[static_cast<std::size_t>(px)], {view.waveStyle, p.sync},
                    r.x + static_cast<float>(px) < a.nowX ? 0.5f : 1.0f);
 }
@@ -529,6 +529,76 @@ const TimelineView::Lane* inputLane(const TimelineView& t)
         if (t.lanes[static_cast<std::size_t>(i)].input)
             return &t.lanes[static_cast<std::size_t>(i)];
     return nullptr;
+}
+
+// Whether the input's waveform is LINE IN up to now: while SAMPLING, or when its track has none
+bool showsLineIn(const HomeView& view, const TimelineView::Lane* input)
+{
+    return view.sampling || input == nullptr || ! input->hasWave;
+}
+// The input: LINE IN with the track only ahead of now, or its track alone
+void inputWave(DrawList& dl, const HomeView& view, const tk::Palette& p, const TimelineView::Lane* input, const Axis& a,
+               const RectF& r)
+{
+    const bool lineIn = showsLineIn(view, input);
+    if (lineIn)
+        pastWave(dl, view, view.timeline.past, p.text, a, r);
+    if (input != nullptr)
+        trackWave(dl, view, p, *input, a, r, lineIn);
+}
+
+RectF rectOf(const Box& b)
+{
+    return {b.x, b.y, b.w, b.h};
+}
+
+// Which sound a waveform is, over its left or right end
+void waveTag(DrawList& dl, const UiContext& ctx, const RectF& r, Align side, std::string_view text)
+{
+    constexpr float kTagH = 11, kPad = 4;
+    const float w = ctx.measure(TextStyleId::Caption, text) + 2 * kPad, h = std::min(kTagH, r.h);
+    const float x = side == Align::Left ? r.x : r.x + r.w - w;
+    dl.fill({x, r.y, w, h}, withAlpha(ctx.palette.bg, 0.7f));
+    dl.text(x + kPad, r.y + h * 0.5f, Align::Left, TextStyleId::Caption, ctx.palette.text, text);
+}
+
+// A and C's waveforms in `s`, each with its name. INPUT inside Rephrase has no waveform but MAIN's.
+void signalWaves(DrawList& dl, const HomeView& view, const UiContext& ctx, const Axis& a, const SignalBoxes& s)
+{
+    const auto& p = ctx.palette;
+    const auto& t = view.timeline;
+    const RectF top = rectOf(s.input);
+    if (view.sampling && view.link.internal != 0)
+    {
+        pastWave(dl, view, t.output, p.on, a, top);
+        waveTag(dl, ctx, top, Align::Left, "MAIN");
+        return;
+    }
+    const auto* input = inputLane(t);
+    const std::string deck = input != nullptr && input->hasWave ? inputText(input->number) : std::string{};
+    const bool lineIn = showsLineIn(view, input);
+    inputWave(dl, view, p, input, a, top);
+    waveTag(dl, ctx, top, Align::Left, lineIn ? std::string_view{"LINE IN"} : std::string_view{deck});
+    if (lineIn && ! deck.empty())
+        waveTag(dl, ctx, top, Align::Right, deck);
+    if (view.sampling)
+        return;
+    pastWave(dl, view, t.output, p.on, a, rectOf(s.main));
+    waveTag(dl, ctx, rectOf(s.main), Align::Left, "MAIN");
+}
+
+// The ground of a lane of A or C under its waveforms, with the master's bars
+void signalGround(DrawList& dl, const HomeView& view, const tk::Palette& p, const Axis& a, const SignalBoxes& s)
+{
+    const auto& t = view.timeline;
+    for (const Box& b : {s.input, s.main})
+    {
+        if (b.h <= 0)
+            continue;
+        dl.fill(rectOf(b), p.unlit);
+        if (t.beats)
+            beatGrid(dl, p, t, a, rectOf(b), t.phase, t.bar);
+    }
 }
 
 // The take's rounds as it plays them, one after the other from `roundFrom`: each the part of the take its round reads.
@@ -632,24 +702,20 @@ void clipRows(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ax
     }
 }
 
-// A: one big timeline. The input's waveform over the master's bars, the takes' rows under it.
+// A: one big timeline. The waveforms over the master's bars, the takes' rows under them.
 void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
 {
     const auto& p = ctx.palette;
     const auto& t = view.timeline;
     const Axis a = axisOf(t, r, t.intoPx);
-    // The input's lane at the top, a quarter of the height or more while SAMPLING, then the takes' rows: the same
-    // bars and now
-    constexpr float kGap = 6;
-    const float waveH = std::round(r.h * inputLaneShare(view.sampling));
-    const RectF wave{r.x, r.y, r.w, waveH}, rows{r.x, r.y + waveH + kGap, r.w, r.h - waveH - kGap};
-    dl.fill(wave, p.unlit);
+    // The waveforms' lane at the top, then the takes' rows: the same bars and now
+    const RectF rows = rectOf(timelineRowsBox(view.sampling));
+    const SignalBoxes signals = signalBoxes({r.x, r.y, r.w, rows.y - kLaneGap - r.y}, view.sampling);
+    const RectF wave = rectOf(signals.input);
+    signalGround(dl, view, p, a, signals);
     dl.fill(rows, p.unlit);
     if (t.beats)
-    {
-        beatGrid(dl, p, t, a, wave, t.phase, t.bar);
         beatGrid(dl, p, t, a, rows, t.phase, t.bar);
-    }
     // SAMPLING: what SHIFT + an empty pad would take now, shaded under the waveforms
     if (t.retroShown)
     {
@@ -666,21 +732,16 @@ void timeline(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
         dl.fill({x - 1, wave.y, 2, wave.h}, p.warn);
         char deck[4];
         std::snprintf(deck, sizeof deck, "%d", s.deck);
-        dl.text(x + 3, wave.y + 8, Align::Left, TextStyleId::Caption, p.warn, deck);
+        dl.text(x + 3, wave.y + wave.h * 0.5f, Align::Left, TextStyleId::Caption, p.warn, deck);
     }
-    // The input deck's track above the centre line, LINE IN below it. LINE IN alone takes both sides
-    const auto* input = inputLane(t);
-    const bool track = input != nullptr && input->hasWave;
-    if (track)
-        trackWave(dl, view, p, *input, a, wave, WaveSide::Up);
-    pastWave(dl, view, p, a, wave, track ? WaveSide::Down : WaveSide::Both);
+    signalWaves(dl, view, ctx, a, signals);
     clipRows(dl, view, ctx, a, rows, wave);
     playhead(dl, a.nowX, r.y, r.y + r.h, p.text);
 }
 
 // B: a lane for each deck on the link, its own bars on the master's time, then Rephrase's output in a lane of its own:
-// what it plays on MAIN. Each lane shows its deck's track, and the input deck's lane LINE IN under it. A touch on a
-// deck's lane makes it the input (app/Home).
+// what it plays on MAIN. Each lane shows its deck's track, and the input deck's lane LINE IN up to now while SAMPLING.
+// A touch on a deck's lane makes it the input (app/Home).
 void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
@@ -704,12 +765,15 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         const RectF body{lane.x, lane.y + kLabelH, lane.w, lane.h - kLabelH};
         if (l.beats)
             beatGrid(dl, p, t, axisOf(t, r, l.intoPx), body, l.phase, l.bar, l.beatScale);
-        trackWave(dl, view, p, l, a, body, l.input ? WaveSide::Up : WaveSide::Both);
         if (l.input)
         {
-            pastWave(dl, view, p, a, body, l.hasWave ? WaveSide::Down : WaveSide::Both);
+            inputWave(dl, view, p, &l, a, body);
+            if (showsLineIn(view, &l))
+                waveTag(dl, ctx, body, Align::Left, "LINE IN");
             insideStroke(dl, lane, p.danger, static_cast<float>(tk::borderFocus)); // the input deck: red, as REC
         }
+        else
+            trackWave(dl, view, p, l, a, body);
         if (d.tempo > 0)
             std::snprintf(text, sizeof text, "%d  %s  %.1f", l.number, d.model.data(), d.tempo);
         else
@@ -744,28 +808,20 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
     const RectF body{out.x, out.y + kLabelH, out.w, out.h - kLabelH};
     if (t.beats)
         beatGrid(dl, p, t, a, body, t.phase, t.bar);
-    const int shown = std::min(static_cast<int>(a.nowX - body.x), t.nowPx);
-    waveIn(dl, body);
-    for (int px = 0; px < shown; ++px)
-        waveColumn(dl, t.output[static_cast<std::size_t>(px)], {view.waveStyle, p.on}, 0.85f);
+    pastWave(dl, view, t.output, p.on, a, body);
     dl.text(out.x + 4, out.y + kLabelH * 0.5f + 1, Align::Left, TextStyleId::Caption, p.text, "REPHRASE ON MAIN");
     playhead(dl, a.nowX, r.y, r.y + r.h, p.text);
 }
 
-// C: a strip of the master's bars over the big pads, with the input deck's track and LINE IN as in A.
+// C: a strip of the master's bars over the big pads, with A's waveforms.
 void barStrip(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
 {
     const auto& p = ctx.palette;
     const auto& t = view.timeline;
     const Axis a = axisOf(t, r, t.intoPx);
-    dl.fill(r, p.unlit);
-    if (t.beats)
-        beatGrid(dl, p, t, a, r, t.phase, t.bar);
-    const auto* input = inputLane(t);
-    const bool track = input != nullptr && input->hasWave;
-    if (track)
-        trackWave(dl, view, p, *input, a, r, WaveSide::Up);
-    pastWave(dl, view, p, a, r, track ? WaveSide::Down : WaveSide::Both);
+    const SignalBoxes signals = signalBoxes({r.x, r.y, r.w, r.h}, view.sampling);
+    signalGround(dl, view, p, a, signals);
+    signalWaves(dl, view, ctx, a, signals);
     playhead(dl, a.nowX, r.y, r.y + r.h, p.text);
 }
 

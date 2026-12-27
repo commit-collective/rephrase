@@ -41,7 +41,8 @@ inline PadColours padColours(PadLook look, const UiContext& ctx, float fillAlpha
     const auto& p = ctx.palette;
     const bool fast = ::gui::theme::blinkOn(ctx.nowMs, ::gui::tokens::motionBlinkFastMs);
     const bool slow = ::gui::theme::blinkOn(ctx.nowMs, ::gui::tokens::motionBlinkSlowMs);
-    const auto hair = static_cast<float>(::gui::tokens::borderHairline), focus = static_cast<float>(::gui::tokens::borderFocus);
+    const auto hair = static_cast<float>(::gui::tokens::borderHairline),
+               focus = static_cast<float>(::gui::tokens::borderFocus);
     const PadColours stopped{p.surface, p.muted, p.muted, hair},
         playing{withAlpha(p.on, fillAlpha), p.on, p.text, focus};
     switch (look)
@@ -78,8 +79,8 @@ inline void phonesMark(DrawList& dl, const TakeCell& c, const RectF& r, float si
 
 // A take's name: large when asked and it fits, else smaller, then cut with an ellipsis. On the selected pad a
 // name still too long scrolls instead, a letter at a time, with a pause at each end.
-inline void padName(DrawList& dl, const UiContext& ctx, const std::string& name, float x, float y, float width, bool scroll,
-             std::uint32_t colour, bool large)
+inline void padName(DrawList& dl, const UiContext& ctx, const std::string& name, float x, float y, float width,
+                    bool scroll, std::uint32_t colour, bool large)
 {
     if (width <= 0 || name.empty())
         return;

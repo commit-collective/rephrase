@@ -1151,7 +1151,8 @@ def wave_colours(s):
 
 
 def check_waves(r, c):
-    """The deck's track shows in rekordbox's colours on the timeline, ahead of now too, and in WAVEFORM's others."""
+    """SAMPLING shows the deck's track ahead of now in rekordbox's colours, and in WAVEFORM's others. Performing, MAIN's
+    waveform is large under it."""
     files = dict(zip(("ANLZ0000.DAT", "ANLZ0000.EXT"), coloured_track()))
     r.sh_data("mkdir -p rephrase/bench")
     for name, data in files.items():
@@ -1163,8 +1164,12 @@ def check_waves(r, c):
         r.sh_data("printf 'bench_analysis=%s/rephrase/bench\\nwaveform=%s\\n' > rephrase/rephrase.conf" % (UNIT_DATA, style))
         r.reset(keep_data=True)
         s = r.session
-        take_on_main(r, c)
+        log, _ = take_on_main(r, c)
         s.pump(2)
+        s.shot(os.path.join(OUT, "waves_%s_main.png" % style))
+        Panel(r).press(LIVE_SAMPLING)
+        c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+        s.pump(1)
         s.shot(os.path.join(OUT, "waves_%s.png" % style))
         seen[style] = wave_colours(s)
         c.measure(style, dict(seen[style]))

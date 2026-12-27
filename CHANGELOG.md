@@ -4,66 +4,17 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
-CUE lets you prepare the next part in the headphones while MAIN goes on, and stems can be ready before you ask for them.
+Takes can come straight from the track on the player's drive, so you can sample any deck without switching LINE IN.
 
 ### Compatibility changes
 
-- SHIFT + holding a pad deletes its take when you let go, so you can take your time to press an empty pad and copy it.
-- A new take waits for its pad. It no longer plays in the headphones by itself.
-- MUTE turns CUE on and off. The PHONES page and the strip's headphone blend are gone.
-- PHONES plays the same as MAIN while CUE is off, and the input alone in sampling mode.
-- Pressing an open page's own key shows the view again. BACK goes to the page before.
-- DUCKER is all the way down on the beat, and its ATTACK starts at 1 ms.
-- On the stem page the pads are the 16 takes. Choose a stem on the screen first, where each row of pads was a stem.
+- Takes from a player's USB or SD come from the track itself when Rephrase can read it. Set CAPTURE to LINE IN to record the mixer as before.
 
-### Headphones
+### Sampling
 
-- In CUE, MAIN goes on with a loop of what it played, and everything you do is heard in the headphones alone.
-- Press MUTE again to bring it to MAIN on the next bar, or SHIFT + MUTE to go back to what MAIN plays.
-- CUE waits until MAIN has played its takes through once, and the header counts the beats.
-
-### Stems
-
-- The stem page shows all 16 takes with their names and the stems each one plays.
-- Choose DRUMS, BASS, VOCALS or OTHER on the screen and the 16 pads pick which take plays it. SHIFT adds more takes.
-- STEMS AHEAD in the settings sends each new take to the stems computer by itself. It starts at OFF.
-- The stems stay on the computer until you ask for them with SHIFT + a pad on the stem page.
-- The computer frees the stems of takes that are gone. This needs the version of djs1000-stems that splits ahead.
-
-### Snapshots
-
-- Press an armed snapshot's step key again to cancel it, or press another to switch to that one instead.
-
-### MIDI
-
-- MIDI SYNC in the settings sends the MIDI clock, start and stop on DIN in time with MAIN. It starts at OFF.
-- Its CLOCK+BEATS choice also sends MAIN's beats, so a BufferBox loops on the same 16 beats as MAIN.
-
-### Panel
-
-- The strip's lights show FX LEVEL while you don't touch it, dim while the effect is off and bright while it is on.
-- The PROJECT and SCENE keys light up while their page is open, and only the open page's key is lit.
-- Stopped takes and stored snapshots are lit softer.
-
-### Waveforms
-
-- A and C show MAIN large, with the input deck's track as a thin strip above it. In sampling mode you see the input alone.
-- Each waveform has its name on it.
-
-### Sessions
-
-- NEW SESSION, first on the PROJECT page, starts with empty pads. It asks first when something is not saved, and NUDGE - brings the last pads back.
-
-### Settings
-
-- The processor's temperature is with the system figures at the top of the Settings page.
-
-### Fixes
-
-- The screen and the pads no longer wait for the stick when you change views, record or launch.
-- Saving a session is faster, as the stick is made to finish once and not after every take.
-- A pad pressed lightly or unevenly counts as one press.
-- A deleted session leaves the list at once.
+- DIRECT reads the phrase from the MP3, WAV, AIFF or FLAC file over LINK, with the same pads, LENGTH, GRID and REC.
+- INPUT on MASTER follows the deck that LINE IN hears.
+- CAPTURE in the settings chooses AUTO, LINE IN or DIRECT. AUTO records LINE IN when a MIDI mapping switches the input.
 
 ## v0.14.0
 

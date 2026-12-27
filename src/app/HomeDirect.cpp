@@ -1,0 +1,227 @@
+// Home's part of takes read from the players' own tracks (CAPTURE DIRECT): when a press on a pad is one, the pad while
+// its track is read, and the take going into it. What part of the track it is comes from app/DirectCut.h, the reading
+// from app/TrackReader.h, and the deck heard on LINE IN from app/DeckMatch.h.
+#include "app/Home.h"
+
+#include "base/Log.h"
+#include "engine/Engine.h"
+#include "link/Link.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+namespace app
+{
+namespace
+{
+// A take that replaces one MAIN plays goes in this long before its end: a frame of the screen may come between
+constexpr double kEarlyMs = 20;
+constexpr double kLongestMs = engine::kLongestTake * 60000.0 / engine::kSlowestBpm;
+} // namespace
+
+bool Home::wantsDirect() const noexcept
+{
+    return reader_ != nullptr && (capture_ == Capture::Direct || (capture_ == Capture::Auto && ! inputSwitched_));
+}
+
+void Home::prepareDirect()
+{
+    auto& v = view_.link;
+    const int deck = v.internal == 0 ? v.followed : 0;
+    v.direct = false;
+    if (! wantsDirect() || deck < 1 || deck > static_cast<int>(waves_.size()))
+        return;
+    const auto n = static_cast<std::size_t>(deck - 1);
+    if (keys_[n].id == 0 || ! waves_[n] || waves_[n]->file.empty() || waves_[n]->grid.empty())
+        return;
+    reader_->prepare(trackOf(deck));
+    v.direct = reader_->state(keys_[n]) == TrackReader::State::Ready;
+}
+
+TrackReader::Track Home::trackOf(int deck) const
+{
+    const auto n = static_cast<std::size_t>(deck - 1);
+    return {base::os::Ipv4{view_.link.address}, keys_[n], link_->titles().portmapPort, waves_[n]};
+}
+
+// What a pad or REC records, read from the input deck's track: false when it is LINE IN's
+bool Home::direct(int slot, bool retro, bool spare)
+{
+    const auto& v = view_.link;
+    if (! v.direct || ! beats_.valid || beats_.deck != v.followed)
+        return false;
+    const bool learns = view_.takes.learnLength;
+    if (learns && v.looping && v.loopBeats == 0) // it loops, and does not say over what
+        return false;
+    if (learns && view_.loop.on) // MAIN's loop sets the length and the place, which the track knows nothing of
+        return false;
+    engine::Grid deck;
+    deck.valid = true;
+    deck.anchor = {beats_.beatMs, beats_.barBeat, beats_.trackBeat};
+    deck.framesPerBeat = 60000.0 / beats_.bpm; // in ms, as everything here
+    deck.loopBeats = learns ? beats_.loopBeats : 0;
+    deck.loopFirst = learns ? beats_.loopFirst : 0;
+    deck.deck = beats_.deck;
+    deck.track = beats_.track;
+    const int beats = engine::takeBeats(deck.loopBeats, view_.takes.lengthBeats);
+    const double now =
+        retro ? lastFrameMs_ : std::max(lastFrameMs_ - engine::kGraceMs, beats_.beatMs - deck.framesPerBeat / 4);
+    const auto n = static_cast<std::size_t>(v.followed - 1);
+    auto cut = directCut(deck, now, view_.takes.gridBeats, beats, retro, waves_[n]->grid, kLongestMs);
+    if (! cut)
+    {
+        APP_LOG_INFO("direct", "TAKE %d from LINE IN: no place in deck %d's track", slot + 1, v.followed);
+        return false;
+    }
+    const auto i = static_cast<std::size_t>(slot);
+    auto& d = directs_[i];
+    d = {};
+    d.ticket = ++lastTicket_ == 0 ? ++lastTicket_ : lastTicket_;
+    d.spare = spare;
+    d.over = snap_.takes[i].state == engine::TakeState::Playing ? snap_.takes[i].id : 0;
+    d.beats = beats;
+    d.key = keys_[n];
+    if (const auto start = engine::nextStart(deck, now, view_.takes.gridBeats); start && ! retro)
+        d.endMs = start->frame + beats * deck.framesPerBeat;
+    d.source = {v.titleState == gui::home::LinkView::Title::Found ? v.title : std::string{},
+                beats * 60000.0 / cut->lengthMs(), v.followed, v.trackSource, v.trackId};
+    APP_LOG_INFO("direct", "TAKE %d from deck %d: %d beats, %zu parts, from %.0f ms", slot + 1, v.followed, beats,
+                 cut->stretches.size(), cut->stretches.front().fromMs);
+    reader_->read({d.ticket, trackOf(v.followed), std::move(*cut), static_cast<std::uint32_t>(sampleRate_)});
+    coverDirects();
+    return true;
+}
+
+bool Home::cancelDirect(int slot)
+{
+    auto& d = directs_[static_cast<std::size_t>(slot)];
+    if (d.ticket == 0)
+        return false;
+    liftDirects();
+    d = {}; // what is read of it is dropped when it comes
+    coverDirects();
+    APP_LOG_INFO("direct", "TAKE %d cancelled", slot + 1);
+    return true;
+}
+
+// A pad waits for its track as an armed one does, for all that asks what the pads do
+void Home::coverDirects()
+{
+    using S = engine::TakeState;
+    for (std::size_t i = 0; i < directs_.size(); ++i)
+    {
+        auto& d = directs_[i];
+        auto& t = snap_.takes[i];
+        if (d.ticket == 0 || d.covers)
+            continue;
+        auto& shown = t.state == S::Empty ? t.state : t.next;
+        if (shown != S::Empty) // the engine records there, or the take fades out
+            continue;
+        shown = S::Armed;
+        d.covers = true;
+    }
+}
+
+void Home::liftDirects()
+{
+    using S = engine::TakeState;
+    for (std::size_t i = 0; i < directs_.size(); ++i)
+        if (std::exchange(directs_[i].covers, false))
+            (snap_.takes[i].state == S::Armed ? snap_.takes[i].state : snap_.takes[i].next) = S::Empty;
+}
+
+void Home::takeSnapshot()
+{
+    snap_ = engine_.takes();
+    for (auto& d : directs_)
+        d.covers = false;
+    coverDirects();
+}
+
+// Takes what was read, and puts in the takes that can go in
+void Home::landDirects(double nowMs)
+{
+    if (reader_ == nullptr)
+        return;
+    for (TrackReader::Result r; reader_->popResult(r);)
+    {
+        const auto at = std::find_if(directs_.begin(), directs_.end(),
+                                     [&r](const auto& d) { return d.ticket != 0 && d.ticket == r.ticket; });
+        if (at == directs_.end())
+            continue; // cancelled
+        if (! r.audio.empty())
+        {
+            at->audio = std::move(r.audio);
+            continue;
+        }
+        const auto slot = static_cast<int>(at - directs_.begin());
+        notify("TAKE " + std::to_string(slot + 1) + ": " + r.error);
+        cancelDirect(slot);
+    }
+    if (std::none_of(directs_.begin(), directs_.end(), [](const auto& d) { return ! d.audio.empty(); }))
+        return;
+    liftDirects();
+    for (std::size_t i = 0; i < directs_.size(); ++i)
+        if (! directs_[i].audio.empty() && landDirect(static_cast<int>(i), nowMs))
+            directs_[i] = {};
+    coverDirects();
+}
+
+// True when it is done with: in its pad, or given up
+bool Home::landDirect(int slot, double nowMs)
+{
+    using S = engine::TakeState;
+    auto& d = directs_[static_cast<std::size_t>(slot)];
+    const auto& t = snap_.takes[static_cast<std::size_t>(slot)];
+    const std::string pad = "TAKE " + std::to_string(slot + 1);
+    if (applying(slot, snap_) || t.clearing || t.state == S::Armed || t.state == S::Recording)
+        return false;
+    const bool main = t.state == S::Playing && (t.onMain || t.startWait);
+    if (d.spare && (main || t.switching || gate_.on()))
+    {
+        notify(pad + " STAYS: IT IS ON MAIN OR ABOUT TO BE");
+        return true;
+    }
+    if ((t.state == S::Playing ? t.id : 0) != d.over) // the pad was emptied or filled meanwhile
+    {
+        APP_LOG_INFO("direct", "%s dropped: its pad changed", pad.c_str());
+        return true;
+    }
+    if (main && nowMs < d.endMs - kEarlyMs) // MAIN keeps the old one until the new one would be whole
+        return false;
+    // As for a step of the history (canStep), without a word: it goes in as soon as it can
+    if (recording() || switching() || ! engine_.editsApplied(snap_.applied) || ! keepSteps(nowMs, true))
+        return false;
+    editMs_ = -1;
+    const auto length = static_cast<std::uint32_t>(d.audio.size() / 2);
+    auto asset = audio_.add(d.audio.data(), length);
+    while (! asset.valid() && freeHistory())
+        asset = audio_.add(d.audio.data(), length);
+    if (! asset.valid())
+    {
+        notify(memoryNote(steps_.holding()));
+        return true;
+    }
+    const Session was = steps_.current();
+    Session with = was;
+    auto& take = with.at(static_cast<std::size_t>(slot));
+    take = {};
+    take.asset = asset;
+    take.id = snap_.lastId + 1 == 0 ? 1 : snap_.lastId + 1; // no take records, so none is given it meanwhile
+    take.cutBeats = d.beats;
+    take.cutFramesPerBeat = static_cast<double>(length) / d.beats;
+    take.controls = engine::freshControls(warp_);
+    take.name = takeName(takeName_, takeFields(d.source, d.source.tempo, d.beats, ++takesCut_));
+    take.source = d.source;
+    apply(was, with, ! main, main);
+    if (applying(slot, snap_))
+    {
+        APP_LOG_INFO("direct", "%s finished: %d beats at %.2f BPM, named %s", pad.c_str(), d.beats, d.source.tempo,
+                     take.name.c_str());
+        splitAhead(slot, asset);
+    }
+    audio_.release(asset, engine_.sent()); // the pad holds it
+    return true;
+}
+} // namespace app

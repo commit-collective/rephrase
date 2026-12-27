@@ -684,6 +684,11 @@ bool TakeBank::restore(int slot, const Restored& r) noexcept
         t.clock = t.oldClock = fading.clock * scale;
         t.pull = fading.pull * scale;
         t.shiftBeats = static_cast<int>(mod(fading.shiftBeats, std::min(t.beats, 4)));
+        if (r.fromTop && t.beats > 4)
+        {
+            const double bar = 4 * t.framesPerBeat;
+            t.clock = t.oldClock = mod(t.clock - std::round(t.clock / bar) * bar, t.length);
+        }
     }
     else // stopped, its beats on the master's
     {

@@ -48,6 +48,8 @@ ${CXX:-c++} $flags -isystem third_party/dr_libs tests/direct_cut_test.cpp src/ap
     src/base/os/linux/File.cpp src/base/os/linux/Thread.cpp src/base/os/linux/Udp.cpp src/base/Log.cpp \
     src/base/os/posix/Memory.cpp src/base/os/posix/Time.cpp \
     -o "$out/direct_cut_test"
+${CXX:-c++} $flags tests/deck_match_test.cpp src/app/DeckMatch.cpp src/app/Timeline.cpp src/link/Analysis.cpp \
+    -o "$out/deck_match_test"
 ${CXX:-c++} $flags tests/home_commands_test.cpp -o "$out/home_commands_test"
 ${CXX:-c++} $flags tests/delete_holds_test.cpp -o "$out/delete_holds_test"
 ${CXX:-c++} $flags tests/history_test.cpp -o "$out/history_test"
@@ -119,6 +121,7 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/sessions_test"
 "$out/stem_splitter_test"
 "$out/direct_cut_test"
+"$out/deck_match_test"
 "$out/monitor_test"
 "$out/input_pick_test"
 "$out/own_clock_test"

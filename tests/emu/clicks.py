@@ -28,8 +28,8 @@ def tone(index, base):
     return base * 2.0 ** ((index % STEPS) / 12.0)
 
 
-def make_track(path, base=1000.0, bpm=BPM, beats=BEATS):
-    """Writes the track as a 16-bit stereo WAV at 44.1 kHz."""
+def make_track(path, base=1000.0, bpm=BPM, beats=BEATS, first=0):
+    """Writes the track as a 16-bit stereo WAV at 44.1 kHz. `first` is the index of its first click."""
     per_beat = RATE * 60.0 / bpm
     total = int(round(per_beat * beats))
     left = [0.0] * total
@@ -37,7 +37,7 @@ def make_track(path, base=1000.0, bpm=BPM, beats=BEATS):
     length = int(CLICK_SECONDS * RATE)
     for beat in range(beats):
         at = int(round(beat * per_beat))
-        fl, fr = tone(beat, base), tone(beat + RIGHT_SHIFT, base)
+        fl, fr = tone(first + beat, base), tone(first + beat + RIGHT_SHIFT, base)
         for n in range(min(length, total - at)):
             envelope = LEVEL * math.sin(math.pi * n / length) ** 2
             left[at + n] = envelope * math.sin(2.0 * math.pi * fl * n / RATE)

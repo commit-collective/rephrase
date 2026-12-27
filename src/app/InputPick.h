@@ -12,11 +12,17 @@ namespace app
 // What knob 1 picks: MASTER (0), decks 1 to 4, then MAIN and the takes' sounds 1 to 16 (gui::home::kInputMain).
 // Below deck 1 it goes back to MASTER. From MASTER, a turn up takes the deck MASTER follows (else deck 1) and a turn
 // down stays in MASTER. From a player past 4, picked with SELECT, a turn takes the deck MASTER follows.
-inline int knobInput(int picked, int followed, int steps) noexcept
+// `direct`: takes are read from the players, and MASTER is the deck LINE IN plays. The decks are not on the knob then.
+inline int knobInput(int picked, int followed, int steps, bool direct = false) noexcept
 {
     using gui::home::kInputMain;
     constexpr int kDecks = 4, kLast = kDecks + 1 + engine::kTakes; // places along the knob: MASTER, decks, MAIN, takes
     const bool internal = gui::home::internalInput(picked);
+    if (direct)
+    {
+        const int place = std::clamp((internal ? picked - kInputMain + 1 : 0) + steps, 0, kLast - kDecks);
+        return place == 0 ? 0 : place - 1 + kInputMain;
+    }
     if ((picked < 1 || picked > kDecks) && ! internal)
         return picked == 0 && steps < 0 ? 0 : followed >= 1 && followed <= kDecks ? followed : 1;
     const int at = std::clamp((internal ? picked - kInputMain + kDecks + 1 : picked) + steps, 0, kLast);

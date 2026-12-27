@@ -39,22 +39,6 @@ std::string heldText(int slot)
     return "RECORDING FROM TAKE " + std::to_string(slot + 1);
 }
 
-// No memory for a new take once the history is let go: the snapshots that hold takes the pads do not are named
-std::string memoryNote(std::uint64_t holding)
-{
-    if (holding == 0)
-        return "NO MEMORY LEFT FOR A TAKE";
-    constexpr int kNamed = 6; // as many as the notice has room for
-    std::string note = "NO MEMORY: TAKES IN SNAPSHOT";
-    int count = 0;
-    for (int i = 0; i < kSnapshots; ++i)
-        if ((holding >> i & 1) != 0 && ++count <= kNamed)
-            note += " " + std::to_string(i + 1);
-    if (count > kNamed)
-        note += " AND " + std::to_string(count - kNamed) + " MORE";
-    return note;
-}
-
 const char* eventName(engine::TakeEvent::Kind k) noexcept
 {
     using K = engine::TakeEvent::Kind;
@@ -139,8 +123,8 @@ void logHits(int slot, const float* frames, std::uint32_t n, int beats, double r
 } // namespace
 
 Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defaults, FileWriter& files,
-           std::unique_ptr<StemSplitter> splitter)
-    : engine_(engine), link_(link), splitter_(std::move(splitter)),
+           std::unique_ptr<StemSplitter> splitter, std::unique_ptr<TrackReader> reader)
+    : engine_(engine), link_(link), splitter_(std::move(splitter)), reader_(std::move(reader)),
       sessions_(defaults.sessionsFolder, files, audio_,
                 static_cast<std::uint32_t>(std::lround(defaults.sampleRate > 0 ? defaults.sampleRate : 44100)))
 {
@@ -154,6 +138,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     launchBeats_ = defaults.launchBeats;
     warp_ = defaults.warp;
     stemsAhead_ = defaults.stemsAhead;
+    capture_ = defaults.capture;
     mainFx_ = defaults.mainFx;
     // The settings' values, set as any edit sets them. LENGTH starts on the deck's loop: set, then put back to LOOP,
     // so take_length is its length without a loop. GRID and OFFSET start where a tap puts them back.
@@ -388,6 +373,8 @@ void Home::rec()
     view_.takes.selected = a.slot;
     if (a.cancel)
     {
+        if (cancelDirect(a.slot))
+            return;
         engine::TakeCommand c;
         c.kind = engine::TakeCommand::Kind::Cancel;
         c.slot = a.slot;
@@ -792,6 +779,8 @@ void Home::pad(int slot, double nowMs)
         return;
     }
     case PadAct::CancelAgain:
+        if (cancelDirect(slot))
+            return;
         c.kind = C::Cancel;
         break;
     case PadAct::Again:
@@ -810,6 +799,8 @@ void Home::pad(int slot, double nowMs)
         c.kind = C::Main;
         break;
     case PadAct::Cancel:
+        if (cancelDirect(slot))
+            return;
         c.kind = C::Cancel;
         break;
     }
@@ -817,8 +808,26 @@ void Home::pad(int slot, double nowMs)
         notify("TOO MANY PRESSES AT ONCE");
 }
 
+// No memory for a new take once the history is let go: the snapshots that hold takes the pads do not are named
+std::string Home::memoryNote(std::uint64_t holding)
+{
+    if (holding == 0)
+        return "NO MEMORY LEFT FOR A TAKE";
+    constexpr int kNamed = 6; // as many as the notice has room for
+    std::string note = "NO MEMORY: TAKES IN SNAPSHOT";
+    int count = 0;
+    for (int i = 0; i < kSnapshots; ++i)
+        if ((holding >> i & 1) != 0 && ++count <= kNamed)
+            note += " " + std::to_string(i + 1);
+    if (count > kNamed)
+        note += " AND " + std::to_string(count - kNamed) + " MORE";
+    return note;
+}
+
 bool Home::again(int slot, engine::TakeCommand::Kind kind, bool spare)
 {
+    if (direct(slot, kind == engine::TakeCommand::Kind::Retro, spare))
+        return true;
     if (! inputSent()) // the engine would cut it from the old source or on the old deck's beats
     {
         notify("TOO MANY PRESSES AT ONCE");
@@ -851,6 +860,8 @@ bool Home::record(int slot, bool retro)
     }
     if (switchWaits(slot))
         return false;
+    if (direct(slot, retro, false))
+        return true;
     if (! inputSent()) // the engine would cut it from the old source or on the old deck's beats
     {
         notify("TOO MANY PRESSES AT ONCE");
@@ -1132,6 +1143,11 @@ void Home::fillEncoders(double nowMs)
         view = encoderView(id, value, ctx, start);
         view.internal = id == ParamId::Input && gui::home::internalInput(value); // MAIN or a take: violet
         view.held = view.internal && recording();                                // darker while it cannot move
+        if (id == ParamId::Input && value == 0 && view_.link.direct)             // it follows what LINE IN plays
+        {
+            view.value = gui::home::inputText(view_.link.followed);
+            view.dim = true;
+        }
     }
     // The last pad pressed, when it holds a named take, where no knob is
     if (t.selected >= 0 && ! t.cells[static_cast<std::size_t>(t.selected)].name.empty())
@@ -1250,7 +1266,7 @@ BrowseCursor::Takes Home::takesHeld() const noexcept
 // KNOB 1: MASTER, the deck the input follows, 1 to 4, then MAIN and the takes (app/InputPick.h).
 void Home::selectInput(int steps)
 {
-    setInput(knobInput(picked_, view_.link.followed, steps));
+    setInput(knobInput(picked_, view_.link.followed, steps, view_.link.direct));
 }
 
 // The deck the input follows (0: MASTER), or a source inside Rephrase. A deck of 1 to 4 fires input.select for the
@@ -1276,7 +1292,7 @@ void Home::setInput(int number)
         APP_LOG_INFO("takes", "INPUT %s", gui::home::inputText(number).c_str());
     else
         APP_LOG_INFO("takes", "INPUT deck %d", number);
-    if (number >= 1 && number <= 4)
+    if (number >= 1 && number <= 4 && ! wantsDirect())
         fire({"input.select", number});
     sendSource();
     followLink(lastFrameMs_); // before any take on the new deck
@@ -1363,8 +1379,12 @@ void Home::readLink(double nowMs)
         d.model = p.name;
     }
     v.autoPick = picked_ == 0;
-    v.followed = v.autoPick || internal != 0 ? master : picked_; // inside Rephrase: cut on the master's beats
-    if (v.autoPick)
+    // A take under way keeps its deck. What LINE IN plays says little once the BufferBox or a mapping picks the input
+    if (! recording())
+        heardDeck_ = wantsDirect() ? match_.deck() : 0;
+    const bool heard = heardDeck_ != 0 && s.link.players[static_cast<std::size_t>(heardDeck_)].present;
+    v.followed = internal != 0 ? master : ! v.autoPick ? picked_ : heard ? heardDeck_ : master;
+    if (v.autoPick && ! wantsDirect())
         if (const int deck = autoSelect_.follow(master); deck != 0)
         {
             APP_LOG_INFO("takes", "INPUT MASTER deck %d", deck);
@@ -1399,7 +1419,8 @@ void Home::readLink(double nowMs)
         inputDeck_ = deck;
     }
     // The decks' tracks' waveforms, read from the drives they are on
-    std::array<prolink::TrackKey, prolink::Titles::kWaves> keys{};
+    auto& keys = keys_;
+    keys = {};
     for (int n = 1; n <= 4; ++n)
     {
         const auto& d = s.link.players[static_cast<std::size_t>(n)];
@@ -1440,6 +1461,9 @@ void Home::readLink(double nowMs)
         c.model = d.name;
     }
     masterBeats_ = beatsOf(s.link.players[static_cast<std::size_t>(master)], master, nowMs);
+    if (wantsDirect())
+        match_.look(nowMs, history_, deckClocks_);
+    prepareDirect();
 }
 
 void Home::leadClock(double nowMs)
@@ -1763,6 +1787,7 @@ void Home::readTakes(double nowMs)
         c.nextProgress = in.nextProgress;
         c.nextWaitBeats = in.nextWaitBeats;
         c.waiting = in.waiting;
+        c.reading = directs_[static_cast<std::size_t>(i)].ticket != 0;
         c.beats = in.beats;
         c.bpm = in.cutFramesPerBeat > 0 ? static_cast<float>(60.0 * sampleRate_ / in.cutFramesPerBeat) : 0.0f;
         c.progress = in.progress;
@@ -2043,7 +2068,7 @@ void Home::step(bool redo)
 
 // Each pad that differs: emptied, its knobs set, or its take restored. The app keeps what the session gives at once,
 // and the snapshot catches up once the engine takes the commands (applying()).
-void Home::apply(const Session& from, const Session& to, bool stopped)
+void Home::apply(const Session& from, const Session& to, bool stopped, bool fromTop)
 {
     using K = engine::TakeCommand::Kind;
     for (std::size_t i = 0; i < to.size(); ++i)
@@ -2074,7 +2099,8 @@ void Home::apply(const Session& from, const Session& to, bool stopped)
                           want.controls,
                           countBeats,
                           stopped,
-                          audio_.stems(want.asset)};
+                          audio_.stems(want.asset),
+                          fromTop};
             if (c.restored.buffer == nullptr)
                 continue;
         }
@@ -2946,7 +2972,7 @@ void Home::lamps(surface::LampFrame& f) const
 
 void Home::frame(double nowMs)
 {
-    snap_ = engine_.takes();
+    takeSnapshot();
     followCue();
     settleWaiting();
     followLink(nowMs);
@@ -2954,6 +2980,7 @@ void Home::frame(double nowMs)
         event(e);
     readTakes(nowMs);
     keepSteps(nowMs);
+    landDirects(nowMs);
     sessions_.frame(engine_.sent(), [this] { return freeHistory(); });
     if (const int number = sessions_.takeSaved(); number != 0)
         saved_ = {number, saving_};

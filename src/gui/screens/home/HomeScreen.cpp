@@ -306,7 +306,9 @@ void takeLine(DrawList& dl, const TakesView& t, const tk::Palette& p)
         c.progress = f.nextProgress;
         c.beats = f.nextBeats;
     }
-    if (c.state == S::Armed && c.waiting)
+    if (c.state == S::Armed && t.cells[static_cast<std::size_t>(t.focus)].reading)
+        std::snprintf(text, sizeof text, "%d \xC2\xB7 READING THE TRACK", t.focus + 1);
+    else if (c.state == S::Armed && c.waiting)
         std::snprintf(text, sizeof text, "%d \xC2\xB7 WAITING FOR BEATS", t.focus + 1);
     else if (c.state == S::Armed)
         std::snprintf(text, sizeof text, "%d \xC2\xB7 IN %.1f BEATS", t.focus + 1, static_cast<double>(c.waitBeats));
@@ -1056,7 +1058,7 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
     dl.text(tempoX, kValueY, Align::Left, TextStyleId::ValueL, tempo > 0 ? p.text : p.muted, text);
     dl.text(tempoX + tempoW + tk::space[1], kValueY + 4, Align::Left, TextStyleId::Caption, p.muted, "BPM");
 
-    dl.text(kInputX, kLabelY, Align::Centre, TextStyleId::Label, p.muted, "INPUT");
+    dl.text(kInputX, kLabelY, Align::Centre, TextStyleId::Label, p.muted, view.link.direct ? "DIRECT" : "INPUT");
     if (view.link.internal != 0)
         dl.text(kInputX, kValueY, Align::Centre, TextStyleId::Heading, p.accent, inputText(view.link.internal));
     else if (view.link.followed != 0)

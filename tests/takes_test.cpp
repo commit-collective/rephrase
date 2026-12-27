@@ -1927,6 +1927,33 @@ void switchStopped()
     CHECK(! b.bank.info(0).onMain);
 }
 
+// A take of two bars read from the track, put in at the end of the one bar it replaces on MAIN
+void restoresFromTop()
+{
+    Bench b;
+    b.runUntil(10000 + 3 * 22050);
+    CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+    b.runUntil(10000 + 9 * 22050);
+    b.bank.toggleMain(0); // on MAIN from 12
+    b.runUntil(static_cast<std::uint64_t>(10000 + 15.95 * 22050));
+    std::vector<float> two(static_cast<std::size_t>(2 * 8 * 22050));
+    for (std::size_t i = 0; i < two.size(); ++i)
+        two[i] = 0.1f * static_cast<float>(i / (2 * 22050) + 1); // its beat, from 1
+    engine::TakeBank::Restored r;
+    r.id = 99;
+    r.buffer = two.data();
+    r.length = 8 * 22050;
+    r.cutBeats = 8;
+    r.cutFramesPerBeat = Bench::kFpb;
+    r.fromTop = true;
+    CHECK(b.bank.restore(0, r));
+    CHECK(b.bank.info(0).onMain);
+    b.runUntil(10000 + 25 * 22050);
+    for (int k = 0; k < 9; ++k)
+        CHECK(near(b.mainL[static_cast<std::size_t>(10000 + (16.5 + k) * 22050)], 0.1f * static_cast<float>(k % 8 + 1),
+                   1e-3));
+}
+
 void restores()
 {
     Bench b;
@@ -2297,6 +2324,7 @@ int main()
         for (const int frames : {64, 256, 441})
             stemHandover(tapped, frames);
     restores();
+    restoresFromTop();
     switches(256, 0);
     switches(64, 192);
     switchStopped();

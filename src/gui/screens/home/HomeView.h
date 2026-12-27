@@ -81,7 +81,8 @@ struct LinkView
     std::array<Deck, 4> decks{};
     int devices = 0; // other devices: mixers, computers
 
-    bool autoPick = true; // follows the tempo master
+    bool autoPick = true; // follows the tempo master, or the deck heard on LINE IN
+    bool direct = false;  // its takes are read from the track on the player
     int followed = 0;     // the player it follows, 0 for none. The master while the input is internal
     int internal = 0;     // kInputMain or kInputTake + a slot when the input is inside Rephrase, else 0
 
@@ -119,6 +120,7 @@ struct TakeCell
     };
     State state = State::Empty;
     bool onMain = false;                      // plays on MAIN
+    bool reading = false;                     // armed: its track is being read from the player
     bool startWait = false, stopWait = false; // starts or stops on the master's next bar
     // A new take of a playing pad, armed or recording: it replaces this one once whole
     State next = State::Empty;

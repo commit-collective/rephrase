@@ -51,6 +51,7 @@
 #include "app/Arranger.h"
 #include "app/AudioPool.h"
 #include "app/Browse.h"
+#include "app/DeckMatch.h"
 #include "app/DeleteHolds.h"
 #include "app/DropGate.h"
 #include "app/FxKnobs.h"
@@ -74,6 +75,7 @@
 #include "app/TakeNotice.h"
 #include "app/TakeWave.h"
 #include "app/Timeline.h"
+#include "app/TrackReader.h"
 #include "app/Wear.h"
 #include "engine/Engine.h"
 #include "engine/Takes.h"
@@ -104,6 +106,15 @@ struct Player;
 
 namespace app
 {
+// Where a deck's takes come from: LINE IN, or the track on the player's drive (CAPTURE, as in the settings' list).
+// AUTO reads the track unless a MIDI mapping switches what LINE IN hears.
+enum class Capture : std::uint8_t
+{
+    Auto,
+    LineIn,
+    Direct,
+};
+
 struct HomeSettings
 {
     int lengthBeats = 4;
@@ -121,6 +132,7 @@ struct HomeSettings
     MainFx mainFx;                                              // the effects on MAIN, as last left
     engine::TakeWarp warp;                                      // a new take's WARP, MARKER and SLICE GAP
     bool stemsAhead = false;                                    // STEMS AHEAD
+    Capture capture = Capture::Auto;                            // CAPTURE
     std::string takeName{kDefaultTakeName};                     // the takes' names (app/TakeName.h)
     std::string sessionsFolder;                                 // where sessions are saved, empty for nowhere
 };
@@ -129,8 +141,9 @@ class Home
 {
 public:
     // `link` is null when the app is not on Pro DJ Link. `files` saves and loads the sessions.
+    // `reader` reads the players' tracks
     Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defaults, FileWriter& files,
-         std::unique_ptr<StemSplitter> splitter);
+         std::unique_ptr<StemSplitter> splitter, std::unique_ptr<TrackReader> reader);
 
     void control(const hal::ControlEvent& e, double nowMs);
     void frame(double nowMs); // once per frame: reads the engine and the link into the view, sends the deck's beats
@@ -174,6 +187,9 @@ public:
     void setTakeName(std::string pattern) { takeName_ = std::move(pattern); }
     void setTimelineSpan(int backBars, int aheadBars);
     void setStemsAhead(bool on) noexcept { stemsAhead_ = on; } // the takes recorded from now on
+    void setCapture(Capture capture) noexcept { capture_ = capture; }
+    // Whether a mapping sends input.select to an output that is there
+    void setInputSwitched(bool on) noexcept { inputSwitched_ = on; }
     void setPitchRange(int semitones) { pitchRange_ = std::clamp(semitones, 1, 24); }
     void setTempoMatch(bool halfDouble)
     {
@@ -238,7 +254,8 @@ public:
 private:
     BrowseCursor::Takes takesHeld() const noexcept; // the pads with a take, for the cursor
     void resetKnob(int knob);
-    float* takeFrames(int slot);                    // a free buffer for a new take, nullptr if none
+    float* takeFrames(int slot); // a free buffer for a new take, nullptr if none
+    static std::string memoryNote(std::uint64_t holding);
     void logMade();                                 // logs the buffer takeFrames made, if any
     void keepAudio(const engine::TakesSnapshot& s); // a whole take's frames copied to their own asset
     bool sendAudio(int slot, std::uint32_t id, AudioPool::Handle asset);
@@ -247,7 +264,8 @@ private:
     bool keepSteps(double nowMs, bool fills = false); // a new step once an edit is done. False while it is not done yet
     void step(bool redo);                             // NUDGE - and NUDGE +
     // The pads brought from one session to another. Stopped: the new takes come in stopped, the playing ones fade out
-    void apply(const Session& from, const Session& to, bool stopped = false);
+    // `fromTop`: a new take on MAIN has its top on the bar nearest now
+    void apply(const Session& from, const Session& to, bool stopped = false, bool fromTop = false);
     // The app's side of a command that brings a pad to `want`: its knobs set, its take put back, or emptied
     enum class Took : std::uint8_t
     {
@@ -373,6 +391,17 @@ private:
     StemPads stemPads() const noexcept;                        // as they will be once what waits is through
     void swapStem(int slot, engine::Stem stem, StemPress how); // a pad of a split take (app/StemSwap.h)
     bool record(int slot, bool retro);
+    // Takes read from the players' tracks (HomeDirect.cpp)
+    bool wantsDirect() const noexcept;
+    void prepareDirect(); // has the input deck's track opened, and says whether it can be read
+    TrackReader::Track trackOf(int deck) const;
+    bool direct(int slot, bool retro, bool spare);
+    bool cancelDirect(int slot); // false when the pad waits for none
+    void takeSnapshot();
+    void coverDirects();
+    void liftDirects();
+    void landDirects(double nowMs);
+    bool landDirect(int slot, double nowMs);
     void turn(int knob, int steps);
     void sendSettings();
     void fillEncoders(double nowMs);
@@ -528,7 +557,27 @@ private:
     bool stemsAhead_ = false;
     std::vector<AudioPool::Handle> ahead_; // the takes the computer keeps, no reference held
     int sending_ = 0;                      // on their way there, one reference each
-    std::string aheadError_;               // why the last take did not get there, shown once
+    std::unique_ptr<TrackReader> reader_;
+    Capture capture_ = Capture::Auto;
+    bool inputSwitched_ = false;
+    DeckMatch match_;
+    int heardDeck_ = 0; // the deck LINE IN plays, 0 when not known or not asked
+    std::array<prolink::TrackKey, prolink::Titles::kWaves> keys_{}; // the decks' tracks
+    struct Direct
+    {
+        std::uint32_t ticket = 0; // 0: none
+        bool spare = false;       // its pad gives way, unless MAIN has it
+        bool covers = false;      // snap_ shows its pad armed
+        std::uint32_t over = 0;   // the take it replaces, 0 for an empty pad
+        int beats = 0;
+        double endMs = 0; // when the deck will have played it
+        prolink::TrackKey key;
+        TakeSource source;
+        std::vector<float> audio; // read, on its way into the pad
+    };
+    std::array<Direct, engine::kTakes> directs_{};
+    std::uint32_t lastTicket_ = 0;
+    std::string aheadError_; // why the last take did not get there, shown once
     struct PadAudio
     {
         AudioPool::Handle asset; // the pad's take's own copy of its frames

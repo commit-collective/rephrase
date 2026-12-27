@@ -1157,15 +1157,83 @@ def wave_colours(s):
     return seen
 
 
-def check_waves(r, c):
-    """SAMPLING shows the deck's track ahead of now in rekordbox's colours, and in WAVEFORM's others. Performing, MAIN's
-    waveform is large under it."""
-    files = dict(zip(("ANLZ0000.DAT", "ANLZ0000.EXT"), coloured_track()))
+def bench_analysis(r):
+    """Gives every deck's track the analysis of coloured_track()."""
     r.sh_data("mkdir -p rephrase/bench")
-    for name, data in files.items():
+    for name, data in zip(("ANLZ0000.DAT", "ANLZ0000.EXT"), coloured_track()):
         r.sh_data("printf %s | base64 -d > rephrase/bench/%s" % (base64.b64encode(zlib.compress(data)).decode(), name))
         r.sh_data("python3 -c 'import sys,zlib; p=sys.argv[1]; d=zlib.decompress(open(p,\"rb\").read()); "
                   "open(p,\"wb\").write(d)' rephrase/bench/%s" % name)
+
+
+DIRECT_SHIFT = 12  # the clicks of the file on the drive are this many indices past the ones LINE IN hears
+
+
+def check_direct(r, c):
+    """With the deck's track at hand, takes are read from it and not from LINE IN: armed, over a take on MAIN without a
+    gap, and of what already played. CAPTURE LINE IN records as before."""
+    path = os.path.join(OUT, "track.wav")
+    clicks.make_track(path, beats=256, first=DIRECT_SHIFT)
+    bench_analysis(r)
+    r.sh_data("cp '%s' rephrase/bench/track.wav" % rig.linux_path(path))
+
+    def start(capture):
+        r.sh_data("printf 'bench_analysis=%s/rephrase/bench\\ncapture=%s\\n' > rephrase/rephrase.conf"
+                  % (UNIT_DATA, capture))
+        r.reset(keep_data=True)
+
+    def heard(what, n, shift=DIRECT_SHIFT):
+        s.pump(2.2)
+        found = decode(s.record(2.5))
+        want = [(k + shift) % clicks.STEPS for k in bar(n)]
+        c.measure(what, [k.left for k in found])
+        c.expect(len(found) >= 4 and sorted({k.left for k in found}) == sorted(want),
+                 "%s: MAIN plays %s, not bar %s of the file" % (what, c.measures[what], want))
+        c.expect(all(k.stereo_ok for k in found), "%s: left and right are not the file's" % what)
+        _, worst = spacing(found)
+        c.expect(worst < BEAT_LIMIT, "%s: a beat is off by %.1f ms" % (what, ms(worst)))
+
+    start("auto")
+    p, s = Panel(r), r.session
+    log, armed = record_take(r, c)
+    c.expect("from deck" in r.log_text(), "the take is not read from the track")
+    launch(r, c, log)
+    heard("armed", bar_at(armed) + 1)
+    # Over the take MAIN plays: it stays until the new bar is over
+    p.press(LIVE_SAMPLING)
+    s.pump(1.5)
+    s.shot(os.path.join(OUT, "direct_sampling.png"))
+    again, _ = r.at_beat(0.5, s.pump)
+    p.pad(0)
+    playing = decode(s.record(7.0))
+    c.expect(log.wait("finished:", 3, s.pump), "the take over the one on MAIN does not come: %s" % log.recent())
+    _, worst = spacing(playing)
+    c.measure("over_gap_ms", ms(worst))
+    c.expect(len(playing) >= 12 and worst < BEAT_LIMIT, "MAIN is not whole while its take is replaced: %s" % playing)
+    heard("over", bar_at(again) + 1)
+    p.press(LIVE_SAMPLING)
+    # What the deck just played
+    late, _ = r.at_beat(0.5, s.pump)
+    p.hold(SHIFT, True)
+    p.pad(1)
+    p.hold(SHIFT, False)
+    c.expect(log.wait("finished:", 5, s.pump), "SHIFT + a pad reads nothing: %s" % log.recent())
+    p.pad(0)
+    s.pump(2.5)
+    launch(r, c, log, 1)
+    heard("retro", bar_at(late) - 1)
+
+    start("linein")
+    p, s = Panel(r), r.session
+    log, armed = record_take(r, c)
+    launch(r, c, log)
+    heard("line_in", bar_at(armed) + 1, 0)
+
+
+def check_waves(r, c):
+    """SAMPLING shows the deck's track ahead of now in rekordbox's colours, and in WAVEFORM's others. Performing, MAIN's
+    waveform is large under it."""
+    bench_analysis(r)
     seen = {}
     for style in ("rgb", "3band", "solid"):
         r.sh_data("printf 'bench_analysis=%s/rephrase/bench\\nwaveform=%s\\n' > rephrase/rephrase.conf" % (UNIT_DATA, style))
@@ -2025,7 +2093,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("rearm", check_rearm), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("vary", check_vary), ("waves", check_waves), ("stems", check_stems), ("stems_ahead", check_stems_ahead), ("stem_swap", check_stem_swap), ("effects", check_effects),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("rearm", check_rearm), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("vary", check_vary), ("waves", check_waves), ("direct", check_direct), ("stems", check_stems), ("stems_ahead", check_stems_ahead), ("stem_swap", check_stem_swap), ("effects", check_effects),
           ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("settings", check_settings), ("midi_sync", check_midi_sync), ("input_vs_master", check_input_vs_master),
           ("drop", check_drop), ("catch", check_catch), ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

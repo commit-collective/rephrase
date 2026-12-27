@@ -110,6 +110,38 @@ a change of input deck. A new track on the same deck also starts afresh. Let the
 the whole phrase before catching it. A take is also refused when a negative OFFSET would move its cut back
 before the change, into the previous source. A stop or load between two tracks does not hide the change.
 
+### Take it straight from the track
+
+Without a way to switch what LINE IN hears, only one deck at a time can be recorded from there. Rephrase can instead
+read the phrase from the track on the player's USB stick or SD card, over LINK. The header then says **DIRECT** above the
+input deck, and you record as before: the same pads, LENGTH, GRID, REC and SHIFT.
+
+**CAPTURE** in the settings chooses:
+
+| Choice | Where a deck's takes come from |
+|---|---|
+| AUTO | The track, unless a [MIDI mapping](#midi) switches the input for you, as with a BufferBox. Then LINE IN. |
+| LINE IN | Always LINE IN. |
+| DIRECT | The track, even with a mapping. |
+
+With INPUT on MASTER, Rephrase compares LINE IN with the decks' tracks and follows the deck it hears. The knob
+shows that deck in gray. When it can't tell, it follows the tempo master. Tap a deck on the screen to pick it
+yourself, even one LINE IN doesn't hear. The knob then only reaches MASTER, MAIN and the takes.
+
+What to expect:
+
+- The take is the track as it was mastered. The mixer's EQ and effects, scratches and key shifts are not on it.
+- It has the track's own tempo and follows the master like any other take.
+- It can be ready before the deck has played it. A pad waiting for its track says READING THE TRACK. Over a take on
+  MAIN, it comes in at the end of the bars you asked for.
+- An armed take reads the beats that come next in the track. SHIFT reads the beats before the playhead, even when you just
+  jumped there with a hot cue.
+- OFFSET doesn't apply, as the cut is on the track's own beat grid.
+
+It works with MP3, WAV, AIFF and FLAC files analyzed by rekordbox. Rephrase records LINE IN instead for anything
+else, such as M4A files, streaming, vinyl, a track with no beat grid, or LENGTH on LOOP while MAIN
+[loops](#loop-main).
+
 ### Record Rephrase's own sound
 
 Turn INPUT past deck 4 to record what Rephrase plays instead of LINE IN. **MAIN** records Rephrase's MAIN
@@ -131,7 +163,7 @@ Check the pad first. SHIFT + holding an occupied pad means delete. A short SHIFT
 selects the take.
 
 **To copy a take**, hold SHIFT and its pad, then press an empty pad before you let go. The copy has the same sound, knobs,
-effects and name, and is selected so you can change it right away. It waits off MAIN until you launch it. The first take
+effects and name, and is selected so you can change it right away. It waits stopped until you launch it. The first take
 is not deleted, and you can press more empty pads while you still hold it. A copy takes almost no memory.
 
 ## Headphones
@@ -303,7 +335,7 @@ a turn of one of its knobs. A turn counts once the knob rests for a moment, or
 as soon as another knob or pad is turned. Rephrase keeps the last 100 edits.
 
 The pad changes back at once. A take that comes back on a playing pad plays in its place, in phase with the loop.
-On an empty pad it comes back stopped. Launching, stopping, cueing, PLAY and STOP are never undone. Undo is refused
+On an empty pad it comes back stopped. Launching, stopping, turning CUE on or off, PLAY and STOP are never undone. Undo is refused
 while a take records. When memory runs short, the oldest edits are forgotten first.
 
 ### When the tempo changes
@@ -801,6 +833,7 @@ the chosen setting does. Settings are written to `rephrase.conf` on the USB stic
 | STEMS AHEAD | OFF or ON. ON [splits each new take ahead of time](#split-takes-ahead-of-time). Starts at OFF. |
 | TAKE NAME | Starts with `{title} {bpm} {n}`. Choose a preset or edit the template on USB. |
 | WAVEFORM | SOLID, RGB or 3-BAND. Starts at RGB. |
+| CAPTURE | AUTO, LINE IN or DIRECT. See [Take it straight from the track](#take-it-straight-from-the-track). Starts at AUTO. |
 | MIDI SYNC | What DIN sends in time with MAIN: OFF, CLOCK or CLOCK+BEATS. See [MIDI](#midi). Starts at OFF. |
 | TIMELINE BACK / TIMELINE AHEAD | 1–16 bars each. Starts at 4 bars on each side. |
 

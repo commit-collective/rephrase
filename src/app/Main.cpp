@@ -24,6 +24,7 @@
 #include "app/StandbyHandoff.h"
 #include "app/StripInput.h"
 #include "app/SystemMeter.h"
+#include "app/TrackReader.h"
 #include "base/Log.h"
 #include "base/os/File.h"
 #include "base/os/Process.h"
@@ -349,13 +350,15 @@ int run(hal::PlatformSettings settings)
     homeSettings.warp = app::newTakeWarp(settingOf(settings, "warp"), settingOf(settings, "warp_marker"),
                                          settingOf(settings, "slice_gap"));
     homeSettings.stemsAhead = settingOf(settings, "stems_ahead") == "1";
+    homeSettings.capture = static_cast<app::Capture>(app::settingChoice("capture", settingOf(settings, "capture")));
     homeSettings.timelineAheadBars = std::atoi(settingOf(settings, "timeline_ahead").c_str());
     homeSettings.sessionsFolder = paths.data.empty() ? std::string{} : paths.data + "/" + kSessionsFolder;
     FileWriter files(map, faults.writeDelayMs);
     auto stemService = StemService::parse(get(settings, "stems_host"), get(settings, "stems_token"));
     if (! stemService && ! get(settings, "stems_host").empty())
         APP_LOG_WARN("stems", "stems_host is not an address such as 192.168.1.20 or 192.168.1.20:4790");
-    Home home(engine, link.get(), homeSettings, files, std::make_unique<StemSplitter>(map, std::move(stemService)));
+    Home home(engine, link.get(), homeSettings, files, std::make_unique<StemSplitter>(map, std::move(stemService)),
+              std::make_unique<TrackReader>(map));
     const auto sendAction = [&](const Home::Action& a)
     {
         mapped.clear();
@@ -369,6 +372,14 @@ int run(hal::PlatformSettings settings)
         }
     };
     home.setActionSink(sendAction);
+    const auto findSwitch = [&] // a mapping of input.select picks what LINE IN hears
+    {
+        mapped.clear();
+        midiMap.fire("input.select", 1, mapped);
+        home.setInputSwitched(
+            midi && std::any_of(mapped.begin(), mapped.end(), [&](const auto& m) { return midi->hasOutput(m.port); }));
+    };
+    findSwitch();
     std::optional<MidiSync> midiSync; // before the ports go
     if (midi)
         midiSync.emplace(map, engine, *midi, midiSyncMode(settingOf(settings, "midi_sync")));
@@ -512,6 +523,8 @@ int run(hal::PlatformSettings settings)
                                               settingsPage.value("slice_gap")));
             else if (key == "stems_ahead")
                 home.setStemsAhead(v == "1");
+            else if (key == "capture")
+                home.setCapture(static_cast<app::Capture>(app::settingChoice(key, v)));
             else if (key == "midi_sync" && midiSync)
                 midiSync->setMode(midiSyncMode(v));
             else if (key == "pitch_range")
@@ -529,6 +542,7 @@ int run(hal::PlatformSettings settings)
                 std::vector<std::string> lines;
                 midi->refresh(lines);
                 logLines(lines);
+                findSwitch();
                 lastMidiScan = now;
             }
             midiIn.clear();

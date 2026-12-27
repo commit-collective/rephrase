@@ -12,11 +12,13 @@ add_custom_command(
 
 add_executable(${APP_NAME}
     Arranger.cpp
+    DeckMatch.cpp
     FileWriter.cpp
     FxPictures.cpp
     Gui.cpp
     Home.cpp
     HomeArranger.cpp
+    HomeDirect.cpp
     HomeFlow.cpp
     HomeLoop.cpp
     Main.cpp

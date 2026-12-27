@@ -254,6 +254,7 @@ public:
         int countBeats = 0;           // the beats the knobs were set in, 0 for its cut beats
         bool stopped = false;         // it comes in stopped, not in the place of a playing one (a loaded session)
         const float* stems = nullptr; // `length` frames of its stems (engine/Stems.h), null when it is not split
+        bool fromTop = false;         // in a playing one's place, its top is on the bar nearest now
     };
     bool restore(int slot, const Restored& r) noexcept;
     // A pad's part of a snapshot, on the master's next bar, with the launches and stops it needs on that bar. A new

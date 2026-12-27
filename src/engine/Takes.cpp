@@ -599,16 +599,7 @@ void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept
         push(TakeEvent::Kind::Refused, slot, kRefusedOnMain);
         return;
     }
-    // Whole: what followed the end fades into the start, so the round joins up as the deck played it.
-    for (int i = 0; i < kSeamFrames; ++i)
-    {
-        const float w = static_cast<float>(i) / kSeamFrames;
-        for (std::size_t c = 0; c < 2; ++c)
-        {
-            float& s = t.buffer[2 * static_cast<std::size_t>(i) + c];
-            s = s * w + t.buffer[2 * (static_cast<std::size_t>(t.length) + static_cast<std::size_t>(i)) + c] * (1 - w);
-        }
-    }
+    blendSeam(t.buffer, t.buffer + 2 * static_cast<std::size_t>(t.length));
     // It runs on from its top at its own pace so far, unheard: the master's tempo takes over from here
     t.clockFrame = static_cast<std::int64_t>(now_) + settings_.roundTripFrames;
     t.clock = t.oldClock = static_cast<double>(t.clockFrame - t.startFrame);

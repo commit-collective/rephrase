@@ -34,6 +34,7 @@ add_executable(${APP_NAME}
     SystemMeter.cpp
     TakeName.cpp
     Timeline.cpp
+    TrackReader.cpp
     ${APP_INFO_SOURCE})
 target_link_libraries(${APP_NAME} PRIVATE app::gui app::midi app::surface app::engine app::link app::media app::platform app::hal app::base)
 app_target_defaults(${APP_NAME})

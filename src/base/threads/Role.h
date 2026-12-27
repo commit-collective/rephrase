@@ -20,6 +20,7 @@ enum class Role : std::uint8_t
     Strip,   // touch strip reader
     Link,    // Pro DJ Link: the sockets and the decks' state. Never real-time
     Files,   // files written off the frame loop (app/FileWriter) and the log (LogWriter). Never real-time
+    Tracks,  // stretches of the players' tracks read for takes (app/TrackReader). Never real-time
     Stems,   // takes split by a computer on the network (app/StemSplitter). Never real-time
     Count
 };
@@ -27,7 +28,7 @@ enum class Role : std::uint8_t
 inline constexpr std::size_t kRoleCount = static_cast<std::size_t>(Role::Count);
 
 inline constexpr std::array<std::string_view, kRoleCount> kRoleNames{"ui",    "audio", "midi_in", "midi_out", "panel",
-                                                                     "strip", "link",  "files",   "stems"};
+                                                                     "strip", "link",  "files",   "tracks",   "stems"};
 
 constexpr std::string_view roleName(Role r) noexcept
 {

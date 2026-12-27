@@ -86,7 +86,7 @@ public:
 
     std::uint16_t portmapPort = 111;
     // For a bench whose decks serve no drive: a folder with ANLZ0000.DAT and ANLZ0000.EXT, read for every deck's
-    // track instead. Set before start().
+    // track instead. A track.wav in it is every deck's track. Set before start().
     std::string benchAnalysis;
 
 private:

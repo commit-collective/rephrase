@@ -38,12 +38,24 @@
 
 namespace engine
 {
-inline constexpr int kSeamFrames = 128;      // recorded past the end and blended into the start: a loop without a click
-inline constexpr int kPeriodMax = 1024;      // the most frames one process() may bring
-inline constexpr int kRampFrames = 256;      // a take fading in or out of MAIN
-inline constexpr int kLaunchFadeFrames = 32; // a take starting from silence on its bar: no click, the hit kept
-inline constexpr int kJumpFrames = 256;      // the crossfade when a take moves back in line
-inline constexpr int kDriftFrames = 220;     // 5 ms: a take further from the deck's bar than this is moved
+inline constexpr int kSeamFrames = 128; // recorded past the end and blended into the start: a loop without a click
+// Blends `tail`, what followed the end, into `start`: the round joins up as it was played. Both hold kSeamFrames,
+// interleaved stereo.
+inline void blendSeam(float* start, const float* tail) noexcept
+{
+    for (int i = 0; i < kSeamFrames; ++i)
+    {
+        const float w = static_cast<float>(i) / kSeamFrames;
+        for (int c = 0; c < 2; ++c, ++start, ++tail)
+            *start = *start * w + *tail * (1 - w);
+    }
+}
+
+inline constexpr int kPeriodMax = 1024;            // the most frames one process() may bring
+inline constexpr int kRampFrames = 256;            // a take fading in or out of MAIN
+inline constexpr int kLaunchFadeFrames = 32;       // a take starting from silence on its bar: no click, the hit kept
+inline constexpr int kJumpFrames = 256;            // the crossfade when a take moves back in line
+inline constexpr int kDriftFrames = 220;           // 5 ms: a take further from the deck's bar than this is moved
 inline constexpr int kCopyFramesPerPeriod = 16384; // the most the takes copy from the ring in one period, all together
 
 enum class TakeState : std::uint8_t

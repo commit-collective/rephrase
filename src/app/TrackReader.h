@@ -1,0 +1,97 @@
+// Stretches of the players' tracks, read from their drives for the takes (DIRECT). The files come over the network or
+// from this machine on the bench, and are decoded on a thread of its own (Role::Tracks), as that takes a second or so.
+// The UI thread says which track it may need, asks for the stretches and reads what became of them.
+#pragma once
+
+#include "app/DirectCut.h"
+#include "base/os/Thread.h"
+#include "base/os/Udp.h"
+#include "base/threads/ThreadMap.h"
+#include "link/Titles.h"
+
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <deque>
+#include <list>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace app
+{
+class TrackReader
+{
+public:
+    // A deck's track: where it is, and what its analysis says
+    struct Track
+    {
+        base::os::Ipv4 own; // the link's address here
+        prolink::TrackKey key;
+        std::uint16_t portmapPort = 111;
+        std::shared_ptr<const prolink::TrackWave> wave;
+    };
+    struct Job
+    {
+        std::uint32_t ticket = 0;
+        Track track;
+        DirectCut cut;
+        std::uint32_t rate = 0;
+    };
+    struct Result
+    {
+        std::uint32_t ticket = 0;
+        std::vector<float> audio; // the take, stereo. Empty when it failed
+        std::string error;        // why, to show
+    };
+    enum class State : std::uint8_t
+    {
+        Unknown, // not opened yet
+        Ready,
+        Failed, // it does not open. Tried again after kRetry
+    };
+
+    explicit TrackReader(const base::threads::ThreadMap& map);
+    ~TrackReader(); // gives up on what is being read
+    TrackReader(const TrackReader&) = delete;
+    TrackReader& operator=(const TrackReader&) = delete;
+
+    // UI thread. Opens the track ahead of the first take, when nothing else is asked for. Costs nothing the next times.
+    void prepare(const Track& track);
+    State state(const prolink::TrackKey& key) const;
+    // Has the job's track read. Its result comes in popResult(), whatever happens.
+    void read(Job job);
+    bool popResult(Result& out);
+
+private:
+    struct OpenTrack;
+    static constexpr std::chrono::seconds kRetry{10};
+    static constexpr std::size_t kKept = 4; // open tracks, one for each deck
+
+    void run();
+    OpenTrack* open(const Track& track, std::string& error);
+    void close(const prolink::TrackKey& key);
+    Result perform(const Job& job);
+    void note(const prolink::TrackKey& key, State state); // for state()
+    void forget(const prolink::TrackKey& key);
+
+    struct Known
+    {
+        prolink::TrackKey key;
+        State state = State::Unknown;
+        std::chrono::steady_clock::time_point since;
+    };
+    mutable std::mutex mutex_;
+    std::condition_variable wake_;
+    std::deque<Job> jobs_;
+    std::deque<Result> results_;
+    std::deque<Known> known_; // the last few tracks, the newest at the end
+    Track wanted_;
+    bool wants_ = false;
+    std::atomic<bool> stop_{false};
+    std::list<std::unique_ptr<OpenTrack>> open_; // the worker's own, the last used at the end
+    base::os::Thread thread_;
+};
+} // namespace app

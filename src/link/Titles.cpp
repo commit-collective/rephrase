@@ -237,6 +237,11 @@ void Titles::readWave(base::os::Ipv4 own, int i, const TrackKey& key)
         auto wave = std::make_shared<TrackWave>();
         const bool read = readAnalysis(readLocal(benchAnalysis + "/ANLZ0000.DAT", kLargestAnalysis), 0, *wave) &&
                           readAnalysis(readLocal(benchAnalysis + "/ANLZ0000.EXT", kLargestAnalysis), 0, *wave);
+        if (std::string track = benchAnalysis + "/track.wav"; base::os::MappedFile::open(track))
+        {
+            wave->file = std::move(track);
+            wave->local = true;
+        }
         APP_LOG_INFO("titles", "WAVE the bench's analysis for track %u: %zu columns, %zu beats",
                      static_cast<unsigned>(key.id), wave->columns.size(), wave->grid.size());
         publishWave(i, key, read && ! wave->columns.empty() ? std::move(wave) : nullptr);

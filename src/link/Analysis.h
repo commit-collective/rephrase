@@ -36,7 +36,8 @@ struct TrackWave
     std::vector<base::WaveColumn> columns;
     double perSecond = 0; // 150 for the detail. For the preview, 400 over the track's length
     bool detailed = false;
-    std::string file; // the track on the drive (link/Library.h), empty when not known
+    std::string file;   // the track on the drive (link/Library.h), empty when not known
+    bool local = false; // the bench's: `file` is a path on this machine
 };
 
 inline constexpr std::size_t kMostBeats = 16384;           // over an hour at 200 BPM

@@ -15,6 +15,7 @@
 
 #include <cstdint>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace prolink
@@ -26,7 +27,7 @@ struct GridBeat
     std::uint8_t barBeat = 0; // 1 to 4
 };
 
-// What the analysis files say of a track, as far as Rephrase draws it.
+// What the drive says of a track, as far as Rephrase uses it: its analysis files, and where the track itself is.
 struct TrackWave
 {
     std::vector<GridBeat> grid;
@@ -35,6 +36,7 @@ struct TrackWave
     std::vector<base::WaveColumn> columns;
     double perSecond = 0; // 150 for the detail. For the preview, 400 over the track's length
     bool detailed = false;
+    std::string file; // the track on the drive (link/Library.h), empty when not known
 };
 
 inline constexpr std::size_t kMostBeats = 16384;           // over an hour at 200 BPM

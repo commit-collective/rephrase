@@ -163,7 +163,7 @@ float GlyphAtlas::measure(TextStyleId style, std::string_view utf8) const noexce
 {
     float w = 0;
     for (std::size_t i = 0; i < utf8.size();)
-        w += find(style, nextCodepoint(utf8, i))->advance;
+        w += find(style, base::nextCodepoint(utf8, i))->advance;
     return w;
 }
 

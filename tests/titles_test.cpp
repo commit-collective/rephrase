@@ -62,7 +62,8 @@ Bytes longUtf16(const std::u16string& s)
     return b;
 }
 
-Bytes trackRow(std::uint32_t id, std::uint32_t artist, const Bytes& title, const std::string& analysis = {})
+Bytes trackRow(std::uint32_t id, std::uint32_t artist, const Bytes& title, const std::string& analysis = {},
+               const Bytes& file = {})
 {
     Bytes row(0x88);
     le16(row, 0, 0x24);
@@ -77,6 +78,11 @@ Bytes trackRow(std::uint32_t id, std::uint32_t artist, const Bytes& title, const
     row.insert(row.end(), empty.begin(), empty.end());
     row.insert(row.end(), path.begin(), path.end());
     row.insert(row.end(), title.begin(), title.end());
+    if (! file.empty())
+    {
+        le16(row, 0x5e + 2 * 20, static_cast<std::uint32_t>(row.size()));
+        row.insert(row.end(), file.begin(), file.end());
+    }
     return row;
 }
 
@@ -125,7 +131,7 @@ Bytes makePdb()
     le32(pdb, 0x2c + 12, 2);
     dataPage(pdb, 1, 0,
              {trackRow(41, 7, shortAscii("Plain Title"), "/PIONEER/USBANLZ/P016/0000875E/ANLZ0000.DAT"),
-              trackRow(4097, 8, longUtf16(u"Café 音"))});
+              trackRow(4097, 8, longUtf16(u"Café 音"), {}, longUtf16(u"/Contents/Café/音 𝄞.mp3"))});
     dataPage(pdb, 2, 2, {artistRow(7, "Some Artist"), artistRow(8, "Other")});
     return pdb;
 }
@@ -153,6 +159,14 @@ void testLibrary()
     CHECK(a && a->analysis == "/PIONEER/USBANLZ/P016/0000875E/ANLZ0000.DAT" && a->durationMs == 245000);
     const auto b = prolink::findTrack(pdb, 4097);
     CHECK(b && b->title == "Caf\xC3\xA9 \xE9\x9F\xB3" && b->artist == "Other");
+    CHECK(a && a->file.empty());
+    CHECK(b && b->file == "/Contents/Caf\xC3\xA9/\xE9\x9F\xB3 \xF0\x9D\x84\x9E.mp3");
+    // The name goes back to the player as it was
+    Bytes sent;
+    prolink::rpc::putName(sent, b ? b->file : std::string{});
+    const Bytes field = longUtf16(u"/Contents/Café/音 𝄞.mp3");
+    CHECK(prolink::rpc::get32(sent.data()) == field.size() - 4);
+    CHECK(std::equal(field.begin() + 4, field.end(), sent.begin() + 4));
     CHECK(! prolink::findTrack(pdb, 5));
     // A file cut short or broken reads as nothing, never out of bounds
     for (std::size_t cut : {0, 16, 0x30, 4096, 4200, 8190})
@@ -302,6 +316,15 @@ void testNfs()
             CHECK(t && t->title == "Plain Title");
         }
         CHECK(! nfs.read(f.value(), 1000)); // over the limit
+        // A part, on no boundary of the reads, and up to the end
+        for (const auto& [at, count] :
+             {std::pair{5000u, 7001u}, {0u, 1u}, {static_cast<unsigned>(big.size()) - 9u, 9u}})
+        {
+            const auto part = nfs.readPart(f.value(), at, count);
+            CHECK(part && std::equal(part.value().begin(), part.value().end(), big.begin() + at) &&
+                  part.value().size() == count);
+        }
+        CHECK(! nfs.readPart(f.value(), static_cast<std::uint32_t>(big.size()) - 5, 6));
     }
     CHECK(! nfs.open(prolink::kSlotSd, "PIONEER/rekordbox/export.pdb"));
     CHECK(! nfs.open(prolink::kSlotUsb, "PIONEER/missing.pdb"));

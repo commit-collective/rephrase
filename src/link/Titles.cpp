@@ -247,6 +247,8 @@ void Titles::readWave(base::os::Ipv4 own, int i, const TrackKey& key)
     const auto* pdb = database(nfs, key, error);
     const auto track = pdb != nullptr ? findTrack(*pdb, key.id) : std::nullopt;
     auto wave = std::make_shared<TrackWave>();
+    if (track)
+        wave->file = track->file;
     // "/PIONEER/USBANLZ/P016/0000875E/ANLZ0000.DAT": the .DAT has the grid and the preview, the .EXT the detail
     std::string path = track ? track->analysis : std::string{};
     while (! path.empty() && path.front() == '/')

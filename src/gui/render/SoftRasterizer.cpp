@@ -278,7 +278,7 @@ private:
         const int aw = atlas_.width();
         for (std::size_t i = 0; i < s.size();)
         {
-            const auto* g = atlas_.find(c.style, nextCodepoint(s, i));
+            const auto* g = atlas_.find(c.style, base::nextCodepoint(s, i));
             if (g->w != 0)
             {
                 const int gx = static_cast<int>(std::lround(pen + g->left));

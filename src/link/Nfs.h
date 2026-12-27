@@ -36,6 +36,8 @@ public:
     base::Result<File> open(int slot, std::string_view path);
     // Its bytes, refused over `limit`.
     base::Result<std::vector<std::uint8_t>> read(const File& file, std::size_t limit);
+    // `count` of its bytes from `at`, all of them inside it.
+    base::Result<std::vector<std::uint8_t>> readPart(const File& file, std::uint32_t at, std::size_t count);
 
     int timeoutMs = 250, tries = 6; // a call is sent again after timeoutMs, doubled each time up to 2 s
 
@@ -60,7 +62,7 @@ namespace rpc
 {
 void put32(std::vector<std::uint8_t>& out, std::uint32_t v);
 std::uint32_t get32(const std::uint8_t* p);
-// A name as the players take it: UTF-16LE (from ASCII), as XDR opaque data.
-void putName(std::vector<std::uint8_t>& out, std::string_view ascii);
+// A name as the players take it: UTF-16LE (from UTF-8), as XDR opaque data.
+void putName(std::vector<std::uint8_t>& out, std::string_view name);
 } // namespace rpc
 } // namespace prolink

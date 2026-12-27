@@ -447,7 +447,7 @@ private:
                 const float baseline = oy + c.rect.y * s + atlas_.baselineBelowCentre(c.style);
                 for (std::size_t i = 0; i < text.size();)
                 {
-                    const auto* g = atlas_.find(c.style, nextCodepoint(text, i));
+                    const auto* g = atlas_.find(c.style, base::nextCodepoint(text, i));
                     if (g == nullptr)
                         continue;
                     if (g->w != 0)

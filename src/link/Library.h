@@ -16,14 +16,17 @@ struct TrackText
 {
     std::string title, artist; // UTF-8, empty when the file has none
     std::string analysis;      // its analysis file on the drive, "/PIONEER/USBANLZ/.../ANLZ0000.DAT" (link/Analysis.h)
+    std::string file;          // the track itself on the drive, "/Contents/.../name.mp3"
     std::uint32_t durationMs = 0;
 };
 
-// The title, the artist and the analysis file of the track `id` (its rekordbox id, as a status gives it). Nothing when
+// The title, the artist and the files of the track `id` (its rekordbox id, as a status gives it). Nothing when
 // the file does not read or has no such track.
 std::optional<TrackText> findTrack(std::span<const std::uint8_t> pdb, std::uint32_t id);
 
 // A DeviceSQL string at `at` in `data`, as UTF-8: short ASCII, long ASCII or long UTF-16LE. Empty when it does not
-// read. Cut after about 256 bytes.
-std::string deviceString(std::span<const std::uint8_t> data, std::size_t at);
+// read. Cut after about `longest`
+// bytes, as a broken file can claim far more.
+inline constexpr std::size_t kLongestText = 256, kLongestPath = 2048;
+std::string deviceString(std::span<const std::uint8_t> data, std::size_t at, std::size_t longest = kLongestText);
 } // namespace prolink

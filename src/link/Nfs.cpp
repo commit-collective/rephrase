@@ -1,5 +1,7 @@
 #include "link/Nfs.h"
 
+#include "base/Utf8.h"
+
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -24,14 +26,27 @@ std::uint32_t get32(const std::uint8_t* p)
            static_cast<std::uint32_t>(p[2]) << 8 | p[3];
 }
 
-void putName(std::vector<std::uint8_t>& out, std::string_view ascii)
+void putName(std::vector<std::uint8_t>& out, std::string_view name)
 {
-    put32(out, static_cast<std::uint32_t>(2 * ascii.size()));
-    for (const char c : ascii)
+    std::vector<std::uint8_t> wide;
+    const auto unit = [&wide](char32_t u)
     {
-        out.push_back(static_cast<std::uint8_t>(c));
-        out.push_back(0);
+        wide.push_back(static_cast<std::uint8_t>(u & 0xff));
+        wide.push_back(static_cast<std::uint8_t>(u >> 8 & 0xff));
+    };
+    for (std::size_t i = 0; i < name.size();)
+    {
+        const char32_t c = base::nextCodepoint(name, i);
+        if (c >= 0x10000)
+        {
+            unit(0xD800 + ((c - 0x10000) >> 10));
+            unit(0xDC00 + ((c - 0x10000) & 0x3ff));
+        }
+        else
+            unit(c);
     }
+    put32(out, static_cast<std::uint32_t>(wide.size()));
+    out.insert(out.end(), wide.begin(), wide.end());
     while (out.size() % 4 != 0)
         out.push_back(0);
 }
@@ -226,15 +241,23 @@ base::Result<NfsClient::File> NfsClient::open(int slot, std::string_view path)
 
 base::Result<std::vector<std::uint8_t>> NfsClient::read(const File& file, std::size_t limit)
 {
-    using R = base::Result<Bytes>;
     if (file.size > limit)
-        return R::failure("The file is too large");
+        return base::Result<Bytes>::failure("The file is too large");
+    return readPart(file, 0, file.size);
+}
+
+base::Result<std::vector<std::uint8_t>> NfsClient::readPart(const File& file, std::uint32_t from, std::size_t count)
+{
+    using R = base::Result<Bytes>;
+    if (from > file.size || count > file.size - from)
+        return R::failure("Past the end of the file");
+    const std::uint32_t stop = from + static_cast<std::uint32_t>(count);
     Bytes data;
-    data.reserve(file.size);
+    data.reserve(count);
     constexpr std::uint32_t kBatch = kChunk * kWindow * 16;
-    for (std::uint32_t done = 0; done < file.size;)
+    for (std::uint32_t done = from; done < stop;)
     {
-        const std::uint32_t end = std::min<std::uint32_t>(file.size, done + kBatch);
+        const std::uint32_t end = std::min(stop, done + kBatch);
         std::vector<Bytes> args;
         for (std::uint32_t at = done; at < end; at += kChunk)
         {
@@ -253,7 +276,7 @@ base::Result<std::vector<std::uint8_t>> NfsClient::read(const File& file, std::s
             if (got.size() < 76 || rpc::get32(got.data()) != 0)
                 return R::failure(errorText("Reading the file", got.size() >= 4 ? rpc::get32(got.data()) : 0));
             const std::uint32_t length = rpc::get32(got.data() + 72);
-            const std::uint32_t want = std::min(kChunk, file.size - at);
+            const std::uint32_t want = std::min(kChunk, end - at);
             if (length < want || length > got.size() - 76) // short, or less than it says
                 return R::failure("A read came back short");
             data.insert(data.end(), got.begin() + 76, got.begin() + 76 + want);

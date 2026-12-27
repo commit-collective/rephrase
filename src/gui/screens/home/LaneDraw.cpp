@@ -91,13 +91,14 @@ RectF rectOf(const Box& b)
     return {b.x, b.y, b.w, b.h};
 }
 
-void waveTag(DrawList& dl, const UiContext& ctx, const RectF& r, Align side, std::string_view text)
+void waveTag(DrawList& dl, const UiContext& ctx, const RectF& r, Align side, std::string_view text,
+             std::uint32_t colour)
 {
     constexpr float kTagH = 11, kPad = 4;
     const float w = ctx.measure(TextStyleId::Caption, text) + 2 * kPad, h = std::min(kTagH, r.h);
     const float x = side == Align::Left ? r.x : r.x + r.w - w;
     dl.fill({x, r.y, w, h}, withAlpha(ctx.palette.bg, 0.7f));
-    dl.text(x + kPad, r.y + h * 0.5f, Align::Left, TextStyleId::Caption, ctx.palette.text, text);
+    dl.text(x + kPad, r.y + h * 0.5f, Align::Left, TextStyleId::Caption, colour, text);
 }
 
 void takeWave(DrawList& dl, const TakeCell& cell, const RectF& r, float roundFrom, float pixelsPerRound,

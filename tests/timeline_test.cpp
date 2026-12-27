@@ -442,8 +442,8 @@ void deckTouch()
           gui::home::beatsText(1.5f) == "1 1/2" && gui::home::beatsText(2.0625f) == "2 1/16");
     // SAMPLING gives the input's lane more of the timeline than performing
     CHECK(gui::home::inputLaneShare(true) > gui::home::inputLaneShare(false));
-    // The IN meter switches the input monitor in every layout, and OUT, beside it, does not
-    for (const Frame l : {Frame::Sequence, Frame::Capture, Frame::Pads})
+    // The IN meter switches the input monitor where it shows, and OUT, beside it, does not
+    for (const Frame l : {Frame::Sequence, Frame::Capture, Frame::Grid})
     {
         const auto in = gui::home::meterBox(l, 0), out = gui::home::meterBox(l, 1);
         const int x = static_cast<int>(in.x + in.w / 2), y = static_cast<int>(in.y + in.h / 2);
@@ -459,7 +459,12 @@ void deckTouch()
         return std::pair{static_cast<int>(b.x + b.w / 2), static_cast<int>(b.y + b.h / 2)};
     };
     CHECK(deckAt(Frame::Sequence, t, mid(0).first, mid(0).second) == 1);
-    CHECK(deckAt(Frame::Pads, t, mid(2).first, mid(2).second) == 3);
+    CHECK(deckAt(Frame::Sequence, t, mid(2).first, mid(2).second) == 3);
+    CHECK(deckAt(Frame::Pads, t, mid(2).first, mid(2).second) == 0); // the pads take its place
+    const auto key = gui::home::snapshotBox(15);
+    const int keyX = static_cast<int>(key.x + 2), keyY = static_cast<int>(key.y + 2);
+    CHECK(gui::home::snapshotAt(Frame::Pads, keyX, keyY) == 15 && key.x + key.w <= gui::home::kScreenRight);
+    CHECK(gui::home::snapshotAt(Frame::Sequence, keyX, keyY) == -1);
     CHECK(deckAt(Frame::Sequence, t, mid(4).first, mid(4).second) == 0); // Rephrase's own tile
     CHECK(deckAt(Frame::Sequence, t, mid(0).first, 200) == 0);
     t.laneCount = 2;

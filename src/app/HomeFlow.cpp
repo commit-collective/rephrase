@@ -1,6 +1,7 @@
 // Home's part of keeping a set moving: STRIP HOLD and its drop, catching a phrase with every pad full, and the takes
 // MAIN has heard for long. What decides is in app/DropGate.h, app/Wear.h and engine/Groove.h.
 #include "app/Home.h"
+#include "app/SnapshotMap.h"
 #include "app/TakeNotice.h"
 
 #include "base/Log.h"
@@ -151,6 +152,32 @@ void Home::fillGate()
     m.leaving = mainFxLeaves();
     for (std::size_t i = 0; i < view_.takes.cells.size(); ++i)
         view_.takes.cells[i].stacked = (gate_.stack().pads & (1u << i)) != 0;
+}
+
+void Home::fillSnapshots()
+{
+    auto& v = view_.snapshots;
+    static_assert(gui::home::SnapshotsView::kKeys == kSnapshotsPerPage);
+    static_assert(gui::home::SnapshotsView::kPages == kSnapshotPages);
+    v = {};
+    v.page = snapshotPage_;
+    v.current = scene_;
+    v.armed = gate_.stack().snapshot;
+    v.drops = v.armed >= 0;
+    if (! v.drops && switching() && switchFor_ == SwitchFor::Snapshot && waiting_.index >= 0)
+    {
+        v.armed = scene_;
+        v.current = waiting_.scene;
+        for (const auto& t : snap_.takes)
+            v.waitBeats = std::max(v.waitBeats, t.switchBeats);
+    }
+    const auto& all = steps_.snapshots();
+    for (std::size_t i = 0; i < all.size(); ++i)
+        if (all[i] != nullptr)
+            v.any[i / kSnapshotsPerPage] = true;
+    for (std::size_t key = 0; key < v.cells.size(); ++key)
+        if (const auto& snapshot = all[static_cast<std::size_t>(snapshotPage_ * kSnapshotsPerPage) + key])
+            v.cells[key] = snapshotCell(*snapshot, snap_.takes);
 }
 
 int Home::reusable() const

@@ -1505,6 +1505,9 @@ TakeInfo TakeBank::info(int slot) const noexcept
     TakeInfo i;
     i.state = t.state;
     i.switching = scheduler_.switching(slot);
+    if (i.switching)
+        i.switchBeats =
+            static_cast<float>(scheduler_.beatsToSwitch(slot, static_cast<double>(now_) + settings_.roundTripFrames));
     if (t.state != TakeState::Empty)
     {
         i.buffer = t.buffer;

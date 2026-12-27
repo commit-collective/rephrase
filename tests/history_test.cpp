@@ -1,6 +1,7 @@
 // Host tests of the undo history (scripts/host-tests.sh): steps taken and gone back over, what could be redone lost
 // to a new edit, the oldest steps let go first, and each asset held while a step keeps it.
 #include "app/History.h"
+#include "app/SnapshotMap.h"
 
 #include <cstdio>
 #include <vector>
@@ -280,10 +281,32 @@ void revisions()
     CHECK(h.remove(3, 10) && h.revision() != stored);
     h.clear(11);
 }
+
+// The map of a snapshot against what MAIN plays
+void snapshotMap()
+{
+    std::array<engine::TakeInfo, engine::kTakes> now{};
+    app::Snapshot snapshot;
+    for (std::size_t i = 0; i < 4; ++i)
+    {
+        now[i].state = engine::TakeState::Playing;
+        now[i].id = snapshot.pads[i].id = static_cast<std::uint32_t>(i) + 1;
+        now[i].onMain = i != 3;
+    }
+    snapshot.pads[1].id = 9;      // another take on the pad
+    snapshot.main = 1u | 2u | 8u; // pad 3 is not in it, pad 4 is not on MAIN yet
+    now[0].stopWait = true;       // heard until its bar
+    now[2].switching = true;      // and so is this
+    const auto cell = app::snapshotCell(snapshot, now);
+    CHECK(cell.stored && cell.stays == 1u && cell.comesIn == (2u | 8u) && cell.goesOut == 4u);
+    now[2].clearing = true;
+    CHECK(app::snapshotCell(snapshot, now).goesOut == 0);
+}
 } // namespace
 
 int main()
 {
+    snapshotMap();
     revisions();
     arrangements();
     steps();

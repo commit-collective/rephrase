@@ -378,6 +378,7 @@ private:
     void checkHold(); // what changed since it was pressed leaves the drop
     void endHold();   // at once, and nothing drops
     void fillGate();
+    void fillSnapshots();
     static bool headedToMain(const engine::TakeInfo& t) noexcept;
     void wear(double nowMs); // how long MAIN has heard each take
     // The take of pad `from`, held with SHIFT, on empty pad `to` too, a take of its own there that waits off MAIN

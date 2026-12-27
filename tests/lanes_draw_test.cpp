@@ -93,9 +93,6 @@ void waveforms(int back, int ahead)
             eachAtItsPixel("MAIN in layout A", *view, boxes.main, t.nowPx, output);
     }
     view->sampling = false;
-    fill(Layout::Pads);
-    eachAtItsPixel("MAIN in layout C", *view, gui::home::signalBoxes(gui::home::kBarStripBox, false).main, t.nowPx,
-                   output);
     fill(Layout::Capture);
     eachAtItsPixel("the output in layout B", *view, gui::home::outputLaneBox(), t.nowPx, output);
     t.laneCount = 1;

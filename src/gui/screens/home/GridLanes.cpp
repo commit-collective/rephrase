@@ -41,7 +41,7 @@ void deckLane(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ti
         {
             inputWave(dl, view, p, &l, a, body);
             if (showsLineIn(view, &l))
-                waveTag(dl, ctx, body, Align::Left, "LINE IN");
+                waveTag(dl, ctx, body, Align::Left, "LINE IN", ctx.palette.text);
         }
         else
             trackWave(dl, view, p, l, a, body);
@@ -144,7 +144,7 @@ void gridLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         if (t.beats)
             beatGrid(dl, p, t, a, r, t.phase, t.bar);
         inputWave(dl, view, p, nullptr, a, r);
-        waveTag(dl, ctx, r, Align::Left, "LINE IN");
+        waveTag(dl, ctx, r, Align::Left, "LINE IN", ctx.palette.text);
     }
     bool any = g.lineIn.h > 0, browsed = false;
     for (int i = 0; i < t.laneCount; ++i)
@@ -163,7 +163,7 @@ void gridLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
     if (t.beats)
         beatGrid(dl, p, t, a, main, t.phase, t.bar);
     pastWave(dl, view, t.output, p.on, a, main);
-    waveTag(dl, ctx, main, Align::Left, "MAIN");
+    waveTag(dl, ctx, main, Align::Left, "MAIN", ctx.palette.text);
     playhead(dl, a.nowX, all.y, all.y + all.h, p.text);
 
     if (view.browseDeck != 0 && ! browsed) // the cursor is on a deck without a lane

@@ -52,8 +52,9 @@ bool showsLineIn(const HomeView& view, const TimelineView::Lane* input);
 void inputWave(DrawList& dl, const HomeView& view, const ::gui::tokens::Palette& p, const TimelineView::Lane* input,
                const Axis& a, const RectF& r);
 RectF rectOf(const Box& b);
-// Which sound a waveform is, over its left or right end
-void waveTag(DrawList& dl, const UiContext& ctx, const RectF& r, Align side, std::string_view text);
+// A word over a waveform's left or right end: which sound it is, or what the DJ has to know of it
+void waveTag(DrawList& dl, const UiContext& ctx, const RectF& r, Align side, std::string_view text,
+             std::uint32_t colour);
 // The take's rounds as it plays them, one after the other from `roundFrom`: each the part of the take its round reads.
 // A round starts on a whole pixel, so its columns stay the same as it scrolls. In one colour, as it is small.
 void takeWave(DrawList& dl, const TakeCell& cell, const RectF& r, float roundFrom, float pixelsPerRound,

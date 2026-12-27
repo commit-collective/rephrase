@@ -758,8 +758,8 @@ knobs and NUDGE still work with the page open. BACK or PROJECT closes it. Up to 
 
 ## Screen
 
-Without SHIFT, press **BAR 1**, **2**, **3** or **4**, or tap **A**, **B**, **C** or **D** in Rephrase's own tile, top right. D has
-no tiles, so leave it with a BAR key. The lit BAR key shows the view, and the small lamps above the keys show the [snapshot page](#snapshots). Each mode
+Without SHIFT, press **BAR 1**, **2**, **3** or **4**, or tap **A**, **B**, **C** or **D** in Rephrase's own tile, top right. C and D have
+no tiles, so leave them with a BAR key. The lit BAR key shows the view, and the small lamps above the keys show the [snapshot page](#snapshots). Each mode
 remembers its own view. Sampling starts on A and performing on C.
 
 **BACK** returns to the page you were on before: the previous view, or the view under PROJECT, SCENE, the settings,
@@ -773,7 +773,7 @@ outlined in red, and filled red while a take records. The bar is Rephrase's own 
 since it started following them, not the bar of the master's track. The beat is the master's beat in the
 bar.
 
-In A and C, four deck tiles sit under it: the deck's number, its tempo, **M** for the tempo master or SYNC, and
+In A, four deck tiles sit under it: the deck's number, its tempo, **M** for the tempo master or SYNC, and
 four thin segments for the beat in the bar. They light while the deck plays, red on the first beat
 and white on the others, or green while the deck is on air.
 The deck the input follows is framed in red. The fifth tile is Rephrase's own number on Pro DJ Link, or
@@ -783,8 +783,14 @@ why it has none. B shows the players in lanes instead, and Rephrase's own tile b
 |---|---|
 | A · Timeline | MAIN's waveform, the input track above it and the take clips, against the master's bars. Tap a take row to select it. |
 | B · Deck lanes | Players 1–4, their bars and the MAIN lane. The input is outlined in red. Tap a player lane to pick it. |
-| C · Pads | Large pads with take names, lengths, waveforms and progress. Tap one to select it. |
+| C · Pads | Large pads with take names, lengths, waveforms and progress, and the snapshots on the step keys. Tap a pad to select it, or a snapshot to do what its step key does. |
 | D · Grid | The decks that play, the takes you hear and MAIN under each other on the master's bars. Tap a deck to pick it as the input, or a take's line to select it. |
+
+C shows the pads as they are on the panel. A pad on MAIN is green and fills up as its loop goes round, a recording fills up
+in red, and a pad in white outlines is not on MAIN. Under them are the 16 snapshots of the page on the step keys. Each has
+a small map of the pads: green stays on MAIN, white would come in, and dark red would go out. The one you are on has a
+white frame, and the one armed blinks in amber, with the beats left until it switches in at the right. The marks beside
+SNAPSHOTS are the four pages: the white one is on the step keys, and a brighter outline means the page holds some.
 
 D has a tall lane for each deck that is live: the ones the mixer has on air, or every deck that plays when the mixer does
 not say. A deck that plays but is not on air yet is a thin dim lane. Below them, each take on MAIN or about to be, and the selected one, is a numbered line cut where
@@ -797,15 +803,14 @@ the rest. In A and B the selected take's number, BPM and name sit above small pa
 one the take was recorded at, and stays the same when the master's tempo changes. The SLICE, HOT SLICE, stem and FX
 pages show it too.
 
-On a pad the number and the length stay in the top corners. On a big pad what the take waits for sits
-between them. The name runs across the pad, in the same size on every pad, over the centre line of the
-take's waveform. A long name is cut with "...", but its BPM and number stay at the end. On the selected
+On a pad the number and the length stay in the top corners. On a big pad the name sits between them, and what the
+take waits for is over its waveform. A long name is cut with "...", but its BPM and number stay at the end. On the selected
 pad it scrolls instead, as it does above the small pads. The selected take has a thick white frame.
 
 The waveforms are coloured by what you hear, as in rekordbox: red for the lows, green for the middle and blue for the highs. A kick is
 red, a hat is blue, and a kick with a clap turns nearly white. LINE IN, MAIN, the players' tracks and the take on the
-SLICE and HOT SLICE pages use these colours. The small waveforms are in one colour: the takes are white on the pads, and
-green or cyan on the timeline.
+SLICE and HOT SLICE pages use these colours. The small waveforms are in one colour: the takes are green on MAIN and white
+off it.
 
 **WAVEFORM** in the Settings changes how they are coloured, as on the players:
 
@@ -817,7 +822,7 @@ green or cyan on the timeline.
 When the player's rekordbox export is readable, Rephrase can show title and artist. With track analysis
 available, the track's waveform extends ahead of the playhead. It is plain blue when rekordbox saved no colours for it.
 
-Each waveform has its name on it. A and C show MAIN large, under a thin strip of the input deck's track. In sampling
+Each waveform has its name on it. A shows MAIN large, under a thin strip of the input deck's track. In sampling
 mode the input is there alone: LINE IN up to now, and the deck's track ahead of it. LINE IN also stands in for a track
 without analysis. When INPUT is MAIN or a take, sampling mode shows MAIN.
 
@@ -827,7 +832,7 @@ The system figures (CPU, DSP, memory, frame rate, audio dropouts, the processor'
 are at the top of the Settings page.
 
 Turn **SELECT** to reveal the white cursor corners, then browse decks 1 to 4 followed by occupied pads. In
-B the corners frame the deck's lane, or say the deck is not on the link. Push to choose the highlighted input or select a take. The cursor hides after five seconds.
+B the corners frame the deck's lane, or say the deck is not on the link. C names the deck over the snapshots. Push to choose the highlighted input or select a take. The cursor hides after five seconds.
 The first turn or push wakes it at its last position. You can also tap a deck tile directly.
 
 Hold **SHIFT** and turn SELECT right to zoom in or left to zoom out. The visible span ranges from

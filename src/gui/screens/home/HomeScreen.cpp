@@ -9,6 +9,7 @@
 #include "gui/screens/home/LaneDraw.h"
 #include "gui/screens/home/LoopView.h"
 #include "gui/screens/home/PadDraw.h"
+#include "gui/screens/home/PadsView.h"
 #include "gui/screens/home/SliceViewer.h"
 #include "gui/screens/home/StemsView.h"
 #include "gui/screens/home/TakeShares.h"
@@ -311,16 +312,6 @@ void progressStrip(DrawList& dl, const RectF& r, float progress, float height, s
             colour);
 }
 
-// A take on SLICE: three short bars after its number. Gives the width it takes.
-float sliceMark(DrawList& dl, const TakeCell& c, float x, float middle, std::uint32_t colour)
-{
-    if (c.state != TakeCell::State::Playing || ! c.sliced)
-        return 0;
-    for (int i = 0; i < 3; ++i)
-        dl.fill({std::round(x) + static_cast<float>(4 * i), std::round(middle) - 4, 2, 8}, colour);
-    return 10;
-}
-
 // One pad's take: its number and its length in the top corners, its name under them, and its look (PadLook), with
 // a bar at the bottom: how far it recorded, or how far it is through its loop as it plays. A take off the deck's
 // tempo says it in place of its name.
@@ -444,20 +435,20 @@ void signalWaves(DrawList& dl, const HomeView& view, const UiContext& ctx, const
     if (view.sampling && view.link.internal != 0)
     {
         pastWave(dl, view, t.output, p.on, a, top);
-        waveTag(dl, ctx, top, Align::Left, "MAIN");
+        waveTag(dl, ctx, top, Align::Left, "MAIN", ctx.palette.text);
         return;
     }
     const auto* input = inputLane(t);
     const std::string deck = input != nullptr && input->hasWave ? inputText(input->number) : std::string{};
     const bool lineIn = showsLineIn(view, input);
     inputWave(dl, view, p, input, a, top);
-    waveTag(dl, ctx, top, Align::Left, lineIn ? std::string_view{"LINE IN"} : std::string_view{deck});
+    waveTag(dl, ctx, top, Align::Left, lineIn ? std::string_view{"LINE IN"} : std::string_view{deck}, ctx.palette.text);
     if (lineIn && ! deck.empty())
-        waveTag(dl, ctx, top, Align::Right, deck);
+        waveTag(dl, ctx, top, Align::Right, deck, ctx.palette.text);
     if (view.sampling)
         return;
     pastWave(dl, view, t.output, p.on, a, rectOf(s.main));
-    waveTag(dl, ctx, rectOf(s.main), Align::Left, "MAIN");
+    waveTag(dl, ctx, rectOf(s.main), Align::Left, "MAIN", ctx.palette.text);
 }
 
 // The ground of a lane of A or C under its waveforms, with the master's bars
@@ -472,28 +463,6 @@ void signalGround(DrawList& dl, const HomeView& view, const tk::Palette& p, cons
         if (t.beats)
             beatGrid(dl, p, t, a, rectOf(b), t.phase, t.bar);
     }
-}
-
-// The whole take across `r`, the part its round plays brighter than the rest: half a waveform, hanging from r's top
-// edge, in one colour
-void wholeWave(DrawList& dl, const TakeCell& cell, const RectF& r, std::uint32_t ink, float bright, float dim)
-{
-    const float share = roundShare(cell);
-    dl.wave(r.x, r.y, r.h, WaveSide::Down);
-    for (int i = 0; static_cast<float>(i) < r.w; ++i)
-    {
-        const float at = static_cast<float>(i) / std::max(r.w, 1.0f);
-        const float into = wrapShare(at - cell.roundStart);
-        const bool plays = into < share;
-        const float from = plays ? playedShare(cell, into / share) : at;
-        const auto c = takePart<base::WaveLevel>(cell.overview, from, from + 1 / std::max(r.w, 1.0f));
-        solidColumn(dl, c, ink, plays ? bright : dim);
-    }
-}
-// Where the take plays now across the whole take of `r`: it runs through its round and goes back to its start
-float playheadX(const TakeCell& cell, const RectF& r)
-{
-    return r.x + r.w * wrapShare(cell.roundStart + std::clamp(cell.progress, 0.0f, 1.0f) * roundShare(cell));
 }
 
 // The takes' clips in `rows`, a row for each take by pad, stretched to fill it: green on air, white
@@ -613,7 +582,7 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         if (t.beats)
             beatGrid(dl, p, t, a, lane, t.phase, t.bar);
         inputWave(dl, view, p, nullptr, a, lane);
-        waveTag(dl, ctx, lane, Align::Left, "LINE IN");
+        waveTag(dl, ctx, lane, Align::Left, "LINE IN", ctx.palette.text);
     }
     else if (n == 0)
         dl.text(r.x + r.w * 0.5f, r.y + (r.h - outputLaneHeight()) * 0.5f, Align::Centre, TextStyleId::Label, p.muted,
@@ -634,7 +603,7 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         {
             inputWave(dl, view, p, &l, a, body);
             if (showsLineIn(view, &l))
-                waveTag(dl, ctx, body, Align::Left, "LINE IN");
+                waveTag(dl, ctx, body, Align::Left, "LINE IN", ctx.palette.text);
             insideStroke(dl, lane, p.danger, static_cast<float>(tk::borderFocus)); // the input deck: red, as REC
         }
         else
@@ -676,142 +645,6 @@ void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
     pastWave(dl, view, t.output, p.on, a, body);
     dl.text(out.x + 4, out.y + kLabelH * 0.5f + 1, Align::Left, TextStyleId::Caption, p.text, "REPHRASE ON MAIN");
     playhead(dl, a.nowX, r.y, r.y + r.h, p.text);
-}
-
-// C: a strip of the master's bars over the big pads, with A's waveforms.
-void barStrip(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
-{
-    const auto& p = ctx.palette;
-    const auto& t = view.timeline;
-    const Axis a = axisOf(t, r, t.intoPx);
-    const SignalBoxes signals = signalBoxes({r.x, r.y, r.w, r.h}, view.sampling);
-    signalGround(dl, view, p, a, signals);
-    signalWaves(dl, view, ctx, a, signals);
-    playhead(dl, a.nowX, r.y, r.y + r.h, p.text);
-}
-
-// C: the pads as they lie, big. Each has its number and its length in the top corners, where they never move, and
-// what it waits for between them. Its name runs across the pad over the centre line, half its waveform under it. Green
-// on MAIN, red while it records, with a white strip at the bottom for how far it recorded or how far it is through its
-// round, and a thick white frame on the selected take.
-void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
-{
-    using S = TakeCell::State;
-    const auto& p = ctx.palette;
-    char text[48];
-    constexpr float kPad = 8;
-    for (int i = 0; i < 16; ++i)
-    {
-        const auto& c = view.takes.cells[static_cast<std::size_t>(i)];
-        const Box b = bigPadBox({r.x, r.y, r.w, r.h}, i);
-        const RectF cell{b.x, b.y, b.w, b.h};
-        const PadLook look = padLook(c);
-        const PadColours k = padColours(look, ctx, 0.35f);
-        if (k.fill != 0)
-            dl.fill(cell, k.fill);
-        dl.stroke(cell, k.frame, k.frameWidth);
-        const bool again = c.state == S::Playing && c.next != S::Empty; // a new take of it records
-        // The top line, the name over the waveform's centre line, then half the waveform under it
-        constexpr float kTopY = 10, kNameY = 25, kLineY = 33, kWaveBottom = 10; // over the progress strip
-        if (c.state == S::Playing)
-        {
-            const RectF band{cell.x + 4, cell.y + kLineY, cell.w - 8, cell.h - kLineY - kWaveBottom};
-            dl.fill({band.x, band.y, band.w, 1}, withAlpha(p.text, 0.2f));
-            wholeWave(dl, c, band, p.text, 0.45f, 0.18f);
-            if (showsPlace(c))
-                dl.fill({playheadX(c, band), band.y, 1, band.h}, withAlpha(p.text, 0.4f));
-        }
-        if (look == PadLook::Recording)
-            progressStrip(dl, cell, again ? c.nextProgress : c.progress, 4, p.text);
-        else if (c.state == S::Playing && showsPlace(c))
-            progressStrip(dl, cell, c.progress, 3, p.text);
-        if (i == view.takes.selected && c.state != S::Empty)
-            insideStroke(dl, cell, p.text, 3);
-        if (i == view.takes.browseTake)
-            browseMark(dl, cell, p);
-
-        const float top = cell.y + kTopY, row = cell.y + kNameY;
-        std::snprintf(text, sizeof text, "%d", i + 1);
-        dl.text(cell.x + kPad, top, Align::Left, TextStyleId::Label, c.state == S::Empty ? p.muted : k.text, text);
-        float stateLeft = cell.x + kPad + ctx.measure(TextStyleId::Label, text) + tk::space[3];
-        stateLeft += sliceMark(dl, c, stateLeft - tk::space[1], top, k.text);
-        if (c.state == S::Empty)
-        {
-            if (! c.notice.empty()) // why a take could not be made, for a moment
-                dl.text(cell.x + kPad, row, Align::Left, TextStyleId::Label, p.warn,
-                        fitted(ctx.measure, TextStyleId::Label, c.notice, cell.w - 2 * kPad));
-            continue;
-        }
-        const int beats =
-            look == PadLook::Armed || look == PadLook::Recording ? (again ? c.nextBeats : c.beats) : c.beats;
-        float stateRight = cell.x + cell.w - kPad; // a state ends where the length begins
-        if (beats > 0)
-        {
-            const std::string length = beatsText(static_cast<float>(beats));
-            dl.text(stateRight, top, Align::Right, TextStyleId::Value, k.text, length);
-            stateRight -= ctx.measure(TextStyleId::Value, length) + tk::space[1];
-            const char* scale = c.tempoScale > 1.5f ? "x2" : c.tempoScale < 0.75f ? "/2" : "";
-            if (*scale != 0 && c.state == S::Playing)
-            {
-                dl.text(stateRight, top, Align::Right, TextStyleId::Caption, k.text, scale);
-                stateRight -= ctx.measure(TextStyleId::Caption, scale);
-            }
-        }
-        stateRight -= tk::space[3];
-        // Its state in words
-        std::string_view state;
-        std::uint32_t stateColour = k.text;
-        switch (look)
-        {
-        case PadLook::Armed:
-            stateColour = p.danger;
-            if (again ? c.nextWaiting : c.waiting)
-                state = "WAITS FOR BEATS";
-            else
-            {
-                std::snprintf(text, sizeof text, "REC IN %.1f",
-                              static_cast<double>(again ? c.nextWaitBeats : c.waitBeats));
-                state = text;
-            }
-            break;
-        case PadLook::Recording:
-        {
-            const float done = std::clamp(again ? c.nextProgress : c.progress, 0.0f, 1.0f);
-            std::snprintf(text, sizeof text, "REC %.1f/%d", static_cast<double>(done * static_cast<float>(beats)),
-                          beats);
-            state = text;
-            break;
-        }
-        case PadLook::Starting:
-            std::snprintf(text, sizeof text, "IN %.1f", static_cast<double>(std::max(c.launchBeats, 0.0f)));
-            state = text;
-            break;
-        case PadLook::Stopping:
-            state = "STOPS";
-            break;
-        case PadLook::Stacked:
-            stateColour = p.warn;
-            state = c.onMain ? "DROPS OUT" : "DROPS IN";
-            break;
-        default:
-            break;
-        }
-        // What it waits for or does now, between the number and the length. A state for the moment comes first,
-        // TEMPO when it has cleared, else how long MAIN has heard it.
-        std::uint32_t restColour = p.warn;
-        std::string_view shown = ! state.empty() ? state : c.tempoOff ? std::string_view("TEMPO") : "";
-        if (shown.empty() && c.onMain && c.heardBars > 0)
-        {
-            std::snprintf(text, sizeof text, "%d BAR%s", c.heardBars, c.heardBars == 1 ? "" : "S");
-            shown = text;
-            restColour = c.stale ? p.warn : p.muted;
-        }
-        if (! shown.empty() && stateRight > stateLeft)
-            dl.text(stateRight, top, Align::Right, TextStyleId::Label, ! state.empty() ? stateColour : restColour,
-                    fitted(ctx.measure, TextStyleId::Label, std::string(shown), stateRight - stateLeft));
-        // The name across the pad, in one size on every pad
-        padName(dl, ctx, c.name, cell.x + kPad, row, cell.w - 2 * kPad, i == view.takes.selected, p.text, false);
-    }
 }
 
 // The panel over the miniature pads: the selected take by its number, its own tempo and its name, which scrolls when
@@ -1036,8 +869,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         stemPage(dl, view, ctx);
         break;
     case Frame::Pads:
-        barStrip(dl, view, ctx, rectOf(kBarStripBox));
-        bigPads(dl, view, ctx, rectOf(kBigPadsBox));
+        padsView(dl, view, ctx);
         break;
     case Frame::Grid:
         titleRow(dl, view, ctx, kLanesTop + 3);

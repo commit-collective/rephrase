@@ -16,11 +16,14 @@ The screen takes about half the processor time it did.
 
 ### Views
 
+- View C has bigger pads that fill up as their loops go round. The decks and MAIN's waveform are no longer on it.
 - View D is one grid: the decks that are live, the takes you hear cut at their loops, and MAIN, on the same bars.
 - What you can press has round corners, and what only shows something is square.
 
 ### Snapshots
 
+- View C shows the page of snapshots on the step keys. Each has a map of the pads that stay, come in and go out.
+- Tap a snapshot on view C to do what its step key does.
 - The lamps above the BAR keys show the snapshot page, and flash for the page of the snapshot that plays.
 
 ### Screen

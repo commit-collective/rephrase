@@ -1741,12 +1741,14 @@ void switches(int periodFrames, int roundTripFrames)
     CHECK(! b.bank.switching(0)); // staged until the go
     b.bank.switchGo();
     CHECK(b.bank.switching(0) && b.bank.switching(1));
+    CHECK(b.bank.info(1).switchBeats > 0 && b.bank.info(1).switchBeats <= 4); // empty until then, and it counts
     b.runUntil(10000 + 15.5 * 22050);
     CHECK(b.bank.info(0).onMain && b.bank.info(1).state == engine::TakeState::Empty);
     b.runUntil(10000 + 16.5 * 22050);
     auto i = b.bank.info(1);
     CHECK(! b.bank.info(0).onMain);
     CHECK(i.state == engine::TakeState::Playing && i.id == 99 && i.onMain && ! b.bank.switching(1));
+    CHECK(i.switchBeats < 0);
     CHECK(b.bank.info(2).state == engine::TakeState::Empty);
     // Again, the next bar: pad 2 still empty, pad 1 cleared, pad 0 back on MAIN
     S clear;

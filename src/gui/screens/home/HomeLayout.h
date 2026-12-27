@@ -46,11 +46,11 @@ inline constexpr Box meterBox(Frame frame, int which) noexcept // 0 IN, 1 OUT, l
 // The frames with the meters, and those with the decks' tiles and the A B C D boxes under the header
 inline constexpr bool hasMeters(Frame frame) noexcept
 {
-    return frame != Frame::Arranger;
+    return frame != Frame::Arranger && frame != Frame::Pads;
 }
 inline constexpr bool hasTiles(Frame frame) noexcept
 {
-    return frame != Frame::Arranger && frame != Frame::Grid;
+    return hasMeters(frame) && frame != Frame::Grid;
 }
 // A touch on the IN meter, with a finger's width round it, but not into OUT.
 inline bool inMeterAt(Frame frame, int x, int y) noexcept
@@ -151,10 +151,6 @@ inline Box rowBox(const Box& rows, int count, int row) noexcept
     const float h = (rows.h - static_cast<float>(n - 1) * gap) / static_cast<float>(n);
     return {rows.x, rows.y + static_cast<float>(row) * (h + gap), rows.w, h};
 }
-// Layout C's pads, four by four as on the panel (pad 1 bottom left), and the miniature pads of A and B.
-// C's strip of the master's bars, and the pads under it.
-inline constexpr Box kBarStripBox{50, 118, kScreenRight - 50, 30};
-
 // Layout D: one grid across its box, from the top: a lane for each deck that is heard, a thin one for each that is only
 // cueing, a line for each take that matters now, and MAIN at the bottom.
 inline constexpr Box kGridBox{78, 76, kScreenRight - 78, kContentBottom - 76};
@@ -203,14 +199,26 @@ inline GridBoxes gridBoxes(const TimelineView& t, bool lineIn) noexcept
 // The timeline's width in each frame, a column of its waveforms for each pixel (app/Home fills it at that width)
 inline constexpr int timelineWidth(Frame frame) noexcept
 {
-    const Box& box = frame == Frame::Pads      ? kBarStripBox
-                     : frame == Frame::Capture ? kLanesBox
-                     : frame == Frame::Grid    ? kGridBox
-                                               : kTimelineBox;
+    const Box& box = frame == Frame::Capture ? kLanesBox : frame == Frame::Grid ? kGridBox : kTimelineBox;
     return static_cast<int>(box.w);
 }
-static_assert(timelineWidth(Frame::Pads) <= kTimelinePx);
-inline constexpr Box kBigPadsBox{50, 154, kScreenRight - 50, kContentBottom - 154};
+static_assert(timelineWidth(Frame::Sequence) <= kTimelinePx);
+// Layout C's pads, four by four as on the panel (pad 1 bottom left), and the snapshots on the step keys under them
+inline constexpr Box kBigPadsBox{kScreenLeft, 58, kScreenRight - kScreenLeft, 274};
+inline constexpr float kSnapshotLineY = 346, kSnapshotTop = 360, kSnapshotW = 46, kSnapshotPitch = 48.9f;
+inline Box snapshotBox(int key) noexcept
+{
+    return {std::round(kScreenLeft + static_cast<float>(key) * kSnapshotPitch), kSnapshotTop, kSnapshotW,
+            kContentBottom - kSnapshotTop};
+}
+// The snapshot's step key under a touch in C, 0 to 15, or -1
+inline int snapshotAt(Frame frame, int x, int y) noexcept
+{
+    for (int i = 0; frame == Frame::Pads && i < SnapshotsView::kKeys; ++i)
+        if (snapshotBox(i).holds(x, y))
+            return i;
+    return -1;
+}
 inline constexpr float kBigPadGap = 5;
 inline Box bigPadBox(const Box& r, int i) noexcept
 {

@@ -1669,6 +1669,12 @@ void Home::touch(int x, int y)
         groovePad(cell, lastFrameMs_); // a tap: only the panel's pads hold a fill
         groovePadUp(cell, lastFrameMs_);
     }
+    else if (const int key = gui::home::snapshotAt(shown, x, y); key >= 0)
+    {
+        const int index = snapshotPage_ * kSnapshotsPerPage + key;
+        stepDown(index, shift_, lastFrameMs_); // a tap: only the panel's keys hold to delete
+        stepUp(index, lastFrameMs_);
+    }
     else if (const int type = stemsPage() ? gui::home::stemTypeAt(x, y) : -1; type >= 0)
         pickStemType(type);
     else if (const int slot = stemsPage() ? page_.slotOf(gui::home::stemPadAt(x, y)) : -1; slot >= 0)
@@ -1890,6 +1896,7 @@ void Home::readTakes(double nowMs)
     t.firstStep = snapshotPage_ * kSnapshotsPerPage + 1;
     t.lastStep = t.firstStep + kSnapshotsPerPage - 1;
     fillGate();
+    fillSnapshots();
 }
 
 // A whole take is copied to an asset of its exact size, one take a turn, and the engine reads it from there: its

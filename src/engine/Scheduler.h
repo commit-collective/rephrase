@@ -98,6 +98,7 @@ public:
     double launchBar(int slot, std::uint64_t base) noexcept { return due(launch_[index(slot)], base); }
     // Clock beats from the output frame `at` to a launch, -1 without the clock's tempo
     double beatsToLaunch(int slot, double at) const noexcept { return beatsTo(launch_[index(slot)], at); }
+    double beatsToSwitch(int slot, double at) const noexcept { return beatsTo(switch_[index(slot)], at); }
 
     // The clock's first launch boundary (a bar by default) at or after `frame`, asked when its anchor was the packet
     // `packetNs`. `frame` itself without bars. `beats` other than 0 takes the place of LAUNCH QUANTIZE.

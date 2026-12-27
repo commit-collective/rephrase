@@ -243,6 +243,25 @@ struct GateView
     bool dropping = false; // off: the drop waits for its beat
     int snapshot = -1;     // the one stacked, -1 for none
 };
+// The snapshots on the step keys, and what each would change
+struct SnapshotsView
+{
+    static constexpr int kKeys = 16, kPages = 4;
+    struct Cell
+    {
+        bool stored = false;
+        // Pads, one bit each: on MAIN now and in the snapshot, only in the snapshot, only on MAIN now. A pad whose
+        // take differs in the snapshot comes in.
+        std::uint32_t stays = 0, comesIn = 0, goesOut = 0;
+    };
+    int page = 0;
+    int current = -1; // of all the snapshots, -1 for none
+    int armed = -1;
+    bool drops = false;   // the armed one waits for the drop
+    float waitBeats = -1; // until the armed one switches in, -1 when it is not known
+    std::array<Cell, kKeys> cells{};
+    std::array<bool, kPages> any{}; // the pages that hold some
+};
 // MAIN's effect, always in the header
 struct MainFxView
 {
@@ -566,6 +585,7 @@ struct HomeView
     TakesView takes;
     TransportView transport;
     GateView gate;
+    SnapshotsView snapshots;
     MainFxView mainFx;
     TimelineView timeline;
     ArrangerView arranger;

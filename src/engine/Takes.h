@@ -93,6 +93,7 @@ struct TakeInfo
     bool stopWait = false;      // leaves MAIN on the master's next bar
     std::uint32_t launches = 0; // how often the pad started from its top on MAIN: one more is a launch that landed
     bool switching = false;     // a snapshot's switch waits for the master's next bar
+    float switchBeats = -1;     // beats until that bar, -1 when no switch waits or without the master's tempo
     // A new take of a playing pad, armed or recording: it replaces this one once whole
     TakeState next = TakeState::Empty;
     bool nextWaiting = false;

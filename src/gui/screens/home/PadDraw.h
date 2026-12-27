@@ -40,6 +40,16 @@ inline void browseMark(DrawList& dl, const RectF& r, const ::gui::tokens::Palett
     }
 }
 
+// A take on SLICE: three short bars after its number. Gives the width it takes.
+inline float sliceMark(DrawList& dl, const TakeCell& c, float x, float middle, std::uint32_t colour)
+{
+    if (c.state != TakeCell::State::Playing || ! c.sliced)
+        return 0;
+    for (int i = 0; i < 3; ++i)
+        dl.fill({std::round(x) + static_cast<float>(4 * i), std::round(middle) - 4, 2, 8}, colour);
+    return 10;
+}
+
 // An outline drawn wholly inside `r`: a stroke grows out by half its width, so it goes in by as much
 inline void insideStroke(DrawList& dl, const RectF& r, std::uint32_t argb, float width)
 {

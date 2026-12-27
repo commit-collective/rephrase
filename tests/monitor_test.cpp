@@ -49,6 +49,20 @@ void routing()
     engine::monitorInto(nullptr, nullptr, phonesL.data(), phonesR.data(), n, true, gain);
     CHECK(near(phonesL[10], 0.5f));
 }
+// The takes leave PHONES for SAMPLING mode and come back, without a step
+void takesFade()
+{
+    constexpr int n = 4096;
+    std::vector<float> l(n, 0.5f), r(n, 0.5f);
+    float gain = 1;
+    engine::fadeTakes(l.data(), r.data(), 16, true, gain);
+    CHECK(l[15] == 0.5f && gain == 1.0f);
+    engine::fadeTakes(l.data(), r.data(), n, false, gain);
+    CHECK(l[0] > 0.49f && l[engine::kRampFrames + 1] == 0.0f && r[n - 1] == 0.0f && gain == 0);
+    std::fill(l.begin(), l.end(), 0.5f);
+    engine::fadeTakes(l.data(), r.data(), n, true, gain);
+    CHECK(l[0] < 0.01f && near(l[n - 1], 0.5f));
+}
 // The takes play the input `trip` frames ahead. With the monitor on, the takes in PHONES come out with the monitored
 // input, frame for frame. Off, they keep the advance. The switch either way moves smoothly.
 void alignment()
@@ -121,6 +135,7 @@ int main()
 {
     blend();
     routing();
+    takesFade();
     alignment();
     noHitTwice();
     if (failures == 0)

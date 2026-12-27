@@ -37,7 +37,6 @@ struct HomeCommand
         StripFx,    // the strip otherwise: value 0 to 127, how much of MAIN's effect
         StripUp,    // the finger off the strip
         StripHold,  // STRIP HOLD
-        PhonesPage, // PAD MODE MUTE
         Pad,        // value: the pad, 0 to 15
         PadUp,      // value: the pad, 0 to 15
         Knob,       // knob 1 to 6 turned by value clicks
@@ -136,8 +135,6 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandStat
         return {H::Vary};
     if (e.control == C::StripMode && press && s.shift)
         return {H::Loop};
-    if (e.control == C::PadModeMute && press)
-        return {H::PhonesPage};
     if (hal::isPad(e.control) && press)
         return {H::Pad, hal::indexOf(e.control) - 1};
     if (hal::isPad(e.control) && e.kind == K::Release)

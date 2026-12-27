@@ -35,6 +35,21 @@ inline void monitorInto(const float* inL, const float* inR, float* phonesL, floa
             phonesR[i] += inR[i] * gain;
     }
 }
+// The takes' PHONES, faded out over kRampFrames while `on` is false and back in when it is true again. `gain` is the
+// caller's, from call to call.
+inline void fadeTakes(float* left, float* right, int frames, bool on, float& gain) noexcept
+{
+    constexpr float kStep = 1.0f / kRampFrames;
+    const float target = on ? 1.0f : 0.0f;
+    if (gain == 1.0f && on)
+        return;
+    for (int i = 0; i < frames; ++i)
+    {
+        gain = gain < target ? std::min(target, gain + kStep) : std::max(target, gain - kStep);
+        left[i] *= gain;
+        right[i] *= gain;
+    }
+}
 // The takes play ahead by the round trip, the frames from the input to the output, so they land on the deck's beat
 // where it is heard. The monitored input cannot be ahead: it comes out that much after a take of the same input. While
 // the monitor is on, the takes in PHONES are held back by the round trip, so the two line up. MAIN keeps the advance.

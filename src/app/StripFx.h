@@ -59,4 +59,9 @@ inline std::array<bool, 8> stripFxLamps(int percent) noexcept
     std::fill_n(lit.begin(), std::clamp(static_cast<int>(std::lround(percent * 0.08)), 1, 8), true);
     return lit;
 }
+// FX LEVEL's, while the strip plays nothing: none at 0
+inline std::array<bool, 8> fxLevelLamps(int percent) noexcept
+{
+    return percent > 0 ? stripFxLamps(percent) : std::array<bool, 8>{};
+}
 } // namespace app

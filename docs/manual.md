@@ -39,9 +39,9 @@ Start with a playing deck, a steady beat and no active CDJ loop. Check that the 
 1. Press **LIVE SAMPLING** so it lights up. Check that **MUTE** is off.
 2. Turn knob 1 to the player feeding LINE IN. Set **LENGTH** and **GRID** to 4 beats.
 3. Press an empty pad before the next downbeat. It blinks red while waiting and stays red for one bar.
-4. When the pad dims, listen in PHONES. The take is looping privately. The audience still hears the
-   original deck through the mixer.
-5. Press **LIVE SAMPLING** to turn it off. The six knobs now control the selected take.
+4. When the pad dims, the take is recorded. Press **LIVE SAMPLING** to turn it off.
+5. Listen in PHONES. The take is looping privately. The audience still hears the original deck through
+   the mixer. The six knobs now control the selected take.
 6. Press the pad. It flashes, then turns green as the take starts from the top on the master's next bar.
    Bring up the Rephrase channel on the mixer.
 7. Press the pad again to stop it on the next bar. Press it once more before the bar to cancel the stop.
@@ -136,7 +136,8 @@ is not deleted, and you can press more empty pads while you still hold it. A cop
 
 ## Headphones
 
-A new take loops in PHONES before you launch it on MAIN. A dim pad can still be audible in your headphones.
+A new take loops in PHONES before you launch it on MAIN. A dim pad can still be audible in your headphones. While
+**LIVE SAMPLING** is lit you hear the input there and none of the takes. They come back when you turn it off.
 
 - **MUTE** opens the PHONES page. Press a pad to add its take to the cue. It starts from its top on the
   next bar, and the pad flashes until then. A take that plays on MAIN joins at once, in time with MAIN. Press the pad
@@ -528,7 +529,7 @@ Knob 1 picks the effect, and knob 6 sets how much of it you hear, except for MAI
 |---|---|---|---|---|
 | ECHO | TIME, ⅛ to 1 beat | FEEDBACK | TONE | PING-PONG |
 | REVERB | DECAY | TONE | PRE-DELAY | WIDTH |
-| DUCKER | RATE, ¼ to 4 beats | ATTACK | RELEASE | CURVE |
+| DUCKER | RATE, ¼ to 4 beats | ATTACK, before the beat | RELEASE | CURVE |
 | CHORUS | SPEED | DEPTH | WIDTH | |
 | FLANGER | RATE, ½ to 32 beats | DEPTH | FEEDBACK | DELAY |
 | PHASER | RATE, ½ to 32 beats | DEPTH | FEEDBACK | CENTER |
@@ -555,6 +556,7 @@ The header always shows which effect it is and how much of it you hear. The name
 - **SHIFT + FX** goes to the next of ECHO, REVERB, REPEAT, DUCKER and WASH. Knob 1 on the FX page picks one too.
 - **The touch strip** plays it. Touch the strip to turn it on, and slide for more or less. It starts at the height you
   touch, wherever FX LEVEL is. When you let go, the effect goes back to how FX ON and FX LEVEL have it.
+  The strip's lights show FX LEVEL until you touch it.
 - **FX ON** turns it on, and flashes while it is on. Press it again to turn it off. Echoes, reverb and WASH ring out.
 - **FX LEVEL** sets how much of it you hear. All five share it. Knob 6 shows the level but does not change it.
 
@@ -652,7 +654,8 @@ Without SHIFT, press **BAR 1**, **2**, **3** or **4**, or tap **A**, **B**, **C*
 remembers its own view. Sampling starts on A and performing on C.
 
 **BACK** returns to the page you were on before: the previous view, or the view under PROJECT, SCENE, the settings,
-the PHONES page, the SLICE and HOT SLICE pages, the stem page, the FX page or the LOOP page. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
+the PHONES page, the SLICE and HOT SLICE pages, the stem page, the FX page or the LOOP page. Pressing the open
+page's own key shows the view again. Only that key is lit. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
 paused or about to start, the bar and the beat, the master's tempo or the own clock's, the deck the input follows and

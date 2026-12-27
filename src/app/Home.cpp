@@ -170,6 +170,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     view_.layout = static_cast<gui::home::Layout>(layouts_.of(defaults.sampling));
     aheadBars_ = std::clamp(defaults.timelineAheadBars, 1, 16);
     view_.sampling = defaults.sampling;
+    engine_.setPhonesTakes(! view_.sampling);
     setPitchRange(defaults.pitchRange);
     view_.inputMonitor = defaults.inputMonitor;
     engine_.setInputMonitor(view_.inputMonitor);
@@ -277,9 +278,6 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         break;
     case H::StripHold:
         stripHold();
-        break;
-    case H::PhonesPage:
-        over_ = phonesPage() ? PageKind::Layout : PageKind::Phones;
         break;
     case H::Pad:
         if (groovePads())
@@ -1684,6 +1682,8 @@ void Home::setSampling(bool on)
     if (on == view_.sampling)
         return;
     view_.sampling = on;
+    engine_.setPhonesTakes(! on); // while sampling, PHONES is the input's alone
+    over_ = PageKind::Layout;     // a page of the other mode does not stay over this one
     keptChanged_ = true;
     APP_LOG_INFO("app", "MODE %s", on ? "SAMPLING" : "PERFORMING");
     setLayout(layouts_.of(on)); // each mode has its own
@@ -2819,15 +2819,14 @@ void Home::lamps(surface::LampFrame& f) const
                                         lc::white};
     f[hal::Control::StripHold] = {gate_.on() ? M::On : M::Off, lc::white};
     // The strip: what it sets now, the PHONES blend on the PHONES page and while SHIFT is held, or how much of the
-    // effect it plays
+    // effect it plays, FX LEVEL's when no finger set it
     const bool phones = stripUse_ == StripUse::None ? phonesPage() || shift_ : stripUse_ == StripUse::Phones;
-    if (phones || stripFx_.playing())
-    {
-        const auto strip = phones ? phonesStripLamps(phonesMix_) : stripFxLamps(stripFx_.percent());
-        for (int i = 0; i < 8; ++i)
-            f[static_cast<hal::Control>(static_cast<int>(hal::Control::StripLed1) + i)] = {
-                strip[static_cast<std::size_t>(i)] ? M::On : M::Off, lc::white};
-    }
+    const auto strip = phones               ? phonesStripLamps(phonesMix_)
+                       : stripFx_.playing() ? stripFxLamps(stripFx_.percent())
+                                            : fxLevelLamps(mainFx_.chosen().value[engine::kFxAmount]);
+    for (int i = 0; i < 8; ++i)
+        f[static_cast<hal::Control>(static_cast<int>(hal::Control::StripLed1) + i)] = {
+            strip[static_cast<std::size_t>(i)] ? M::On : M::Off, lc::white};
 }
 
 void Home::frame(double nowMs)

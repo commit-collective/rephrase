@@ -10,6 +10,9 @@ Waveforms show what is in the sound, in the colours you know from the players, a
 ### Compatibility changes
 
 - SHIFT + holding a pad deletes its take when you let go, so you can take your time to press an empty pad and copy it.
+- In sampling mode PHONES has the input alone. The cued takes come back when you leave it.
+- Pressing an open page's own key shows the view again. BACK goes to the page before.
+- DUCKER is all the way down on the beat, and its ATTACK starts at 1 ms.
 
 ### Stems
 
@@ -21,6 +24,12 @@ Waveforms show what is in the sound, in the colours you know from the players, a
 
 - Press an armed snapshot's step key again to cancel it, or press another to switch to that one instead.
 
+### Panel
+
+- The strip's lights show FX LEVEL while you don't touch it.
+- The PROJECT and SCENE keys light up while their page is open, and only the open page's key is lit.
+- Stopped takes and stored snapshots are lit softer.
+
 ### Waveforms
 
 - LINE IN, MAIN, the players' tracks and the take on the SLICE and HOT SLICE pages are coloured as in rekordbox: red for lows, green for mids and blue for highs.
@@ -28,6 +37,13 @@ Waveforms show what is in the sound, in the colours you know from the players, a
 - Waveforms have smooth edges and keep their shape as they scroll, and the bars' lines move with them.
 - HOT SLICE puts a row's colour behind the slices it changed.
 - LINE IN, MAIN and the takes show finer detail.
+
+### Fixes
+
+- The screen and the pads no longer wait for the stick when you change views, record or launch.
+- Saving a session is faster, as the stick is made to finish once and not after every take.
+- A pad pressed lightly or unevenly counts as one press.
+- A deleted session leaves the list at once.
 
 ## v0.13.0
 

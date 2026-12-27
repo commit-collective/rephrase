@@ -126,6 +126,8 @@ public:
     }
     // The input monitor: LINE IN in PHONES with the cued takes, never in MAIN (engine/Monitor.h).
     void setInputMonitor(bool on) noexcept { monitor_.store(on, std::memory_order_relaxed); }
+    // Whether the cued takes are heard in PHONES: not in SAMPLING mode, where only the input is
+    void setPhonesTakes(bool on) noexcept { phonesTakes_.store(on, std::memory_order_relaxed); }
     // PHONES between the cue (1) and MAIN (0), engine/Monitor.h
     void setPhonesMix(float share) noexcept { phonesShare_.store(share, std::memory_order_relaxed); }
     float loadAverage() const noexcept { return loadAvg_.load(std::memory_order_relaxed); } // share of the period
@@ -203,6 +205,8 @@ private:
     std::array<std::atomic<float>, 2> mainPeaks_{};
     std::atomic<bool> monitor_{false};
     float monitorGain_ = 0; // the audio thread's, ramps toward monitor_
+    std::atomic<bool> phonesTakes_{true};
+    float phonesTakesGain_ = 1; // the audio thread's, ramps toward phonesTakes_
     static constexpr int kScratchFrames = kPeriodMax;
     std::array<float, kScratchFrames> phonesL_{}, phonesR_{};     // the takes' PHONES before the alignment
     std::array<float, kScratchFrames> mainL_{}, mainR_{};         // the takes' MAIN

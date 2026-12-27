@@ -582,6 +582,7 @@ int run(hal::PlatformSettings settings)
         if (auto* panel = platform.panel())
         {
             home.lamps(lampFrame);
+            navigator.lamps(lampFrame);
             surface::apply(lampFrame, now, surface::LampBrightness::Normal, *panel);
         }
         base::Log::instance().drainRealtime();

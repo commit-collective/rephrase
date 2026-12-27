@@ -1,10 +1,11 @@
 // Which page the screen shows, and the panel keys that move between them: BACK goes to the page shown before, HOME
-// closes the pages over the mode's layout, PROJECT, SCENE and SLICE open or close their pages. SHIFT + BACK still
-// quits, in Home. The way back is kept by app/Pages.h. UI thread.
+// closes the pages over the mode's layout. A page's key opens it, and pressed again it shows the layout. Only the key
+// of the page on the screen is lit. SHIFT + BACK still quits, in Home. The way back is kept by app/Pages.h. UI thread.
 #pragma once
 
 #include "app/Pages.h"
 #include "hal/Controls.h"
+#include "surface/LampRules.h"
 
 namespace app
 {
@@ -27,6 +28,8 @@ public:
     // Once per frame, after the pages': notes the page shown
     void frame() { history_.seen(current()); }
     Page current() const;
+    // Home's lamps are in `f`: the page keys' become those of the page shown
+    void lamps(surface::LampFrame& f) const;
     bool shiftHeld() const noexcept { return shift_; }
 
 private:

@@ -316,6 +316,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
     // The takes' PHONES go through the alignment with the monitor, in parts the scratch buffers hold. MAIN's copy for
     // the strip's blend goes through the same alignment, so both sides of the blend keep one timing.
     const bool monitor = monitor_.load(std::memory_order_relaxed);
+    const bool takesHeard = phonesTakes_.load(std::memory_order_relaxed);
     const float share = phonesShare_.load(std::memory_order_relaxed);
     const auto at = [](float* p, int done) { return p != nullptr ? p + done : nullptr; };
     const auto atIn = [](const float* p, int done) { return p != nullptr ? p + done : nullptr; };
@@ -364,6 +365,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
         }
         float* pl = at(out[2], done);
         float* pr = at(out[3], done);
+        fadeTakes(phonesL_.data(), phonesR_.data(), n, takesHeard, phonesTakesGain_);
         phonesAlign_.process(phonesL_.data(), phonesR_.data(), pl, pr, n, monitor, roundTrip_);
         mainAlign_.process(mainL_.data(), mainR_.data(), mainHeldL_.data(), mainHeldR_.data(), n, monitor, roundTrip_);
         monitorInto(atIn(in[0], done), atIn(in[1], done), pl, pr, n, monitor, monitorGain_);

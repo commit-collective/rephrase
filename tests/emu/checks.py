@@ -829,7 +829,8 @@ def check_loop(r, c):
 
 def check_session(r, c):
     """PROJECT saves the pads and a snapshot as a new session. Once both are undone, loading that session brings
-    them back, and arming the snapshot plays the take's beats on MAIN again. BACK leaves the page."""
+    them back, and arming the snapshot plays the take's beats on MAIN again. NEW SESSION empties the pads, and an undo
+    brings them back. BACK leaves the page."""
     p, s = Panel(r), r.session
     log, take = take_on_main(r, c)
     p.shift(STEP1)
@@ -845,11 +846,22 @@ def check_session(r, c):
     c.expect(log.wait("UNDO, 1 steps back", 2, s.pump), "NUDGE - does not undo the store: %s" % log.recent())
     p.press(NUDGE_DOWN)
     c.expect(log.wait("UNDO, 0 steps back", 2, s.pump), "NUDGE - does not empty the pad: %s" % log.recent())
-    s.send("enc %d 2" % BROWSE)  # past SAVE OVER to the newest session, the one just saved
+    s.send("enc %d 3" % BROWSE)  # past SAVE OVER and NEW SESSION to the newest session, the one just saved
     s.pump(0.2)
     p.press(BROWSE_PUSH)
     c.expect(log.wait("LOADED session", 10, s.pump), "the session is not loaded: %s" % log.recent())
-    s.send("enc %d -1" % BROWSE)  # SAVE OVER
+    s.send("enc %d -1" % BROWSE)  # NEW SESSION
+    s.pump(0.2)
+    s.shot(os.path.join(OUT, "new_session.png"))
+    p.press(BROWSE_PUSH)
+    c.expect(log.wait("NEW session", 2, s.pump), "NEW SESSION does not start one: %s" % log.recent())
+    p.press(NUDGE_DOWN)
+    c.expect(log.wait("UNDO,", 2, s.pump), "NUDGE - does not undo the new session: %s" % log.recent())
+    s.send("enc %d 1" % BROWSE)  # with no session current, SAVE OVER is gone: the saved one again
+    s.pump(0.2)
+    p.press(BROWSE_PUSH)
+    c.expect(log.wait("LOADED session", 10, s.pump), "the session is not loaded again: %s" % log.recent())
+    s.send("enc %d -2" % BROWSE)  # SAVE OVER
     s.pump(0.2)
     p.press(BROWSE_PUSH)
     s.pump(0.3)
@@ -870,7 +882,7 @@ def check_session(r, c):
     s.pump(0.3)
     p.tap(DIALOG_SAVE_OVER)
     c.expect(log.wait("SAVED SESSION", 10, s.pump), "a tap on SAVE OVER does not save: %s" % log.recent())
-    s.send("enc %d 1" % BROWSE)
+    s.send("enc %d 2" % BROWSE)
     s.pump(0.2)
     p.press(BROWSE_PUSH)
     c.expect(log.wait("LOADED session", 10, s.pump), "the session saved over is not loaded: %s" % log.recent())

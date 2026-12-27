@@ -147,6 +147,7 @@ public:
     void sessionInfoFirst(int number) noexcept { sessions_.infoFirst(number); }
     void saveSession(int over = 0); // as a new one, or over session `over`
     void loadSession(int number);
+    void newSession();              // empty pads, no snapshots and no arrangement, one step to undo
     void removeSession(int number); // deleted from the stick, not undone
     void renameSession(int number, std::string name);
     // The snapshots, for SCENE and the step keys: the one armed last, -1 for none, and whether it waits for its bar
@@ -308,6 +309,7 @@ private:
     bool uncopied() const;                          // a playing take memory could not copy
     bool copied(const engine::TakesSnapshot& s) const; // every playing take's audio has its own asset
     bool takeLoaded(const LoadedSession& loaded);      // a loaded session applied, false while it cannot be
+    bool replaceSession(const LoadedSession& with);    // the pads and all that goes with them, as takeLoaded()
     // An undo's command to the pad is not taken yet: what the snapshot shows of it is from before
     bool applying(int slot, const engine::TakesSnapshot& s) const noexcept
     {

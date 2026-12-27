@@ -397,6 +397,7 @@ struct SystemView
     float fps = 0;
     std::uint64_t xruns = 0; // since start
     bool xrunLately = false; // one in the last minute
+    float celsius = 0;       // the processor's temperature, 0 when not known
 };
 
 // The home screen's four layouts, picked on the screen or with BAR 1 to 4.

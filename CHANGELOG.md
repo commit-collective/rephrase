@@ -35,6 +35,14 @@ Waveforms show what is in the sound, in the colours you know from the players, a
 - The PROJECT and SCENE keys light up while their page is open, and only the open page's key is lit.
 - Stopped takes and stored snapshots are lit softer.
 
+### Sessions
+
+- NEW SESSION on the PROJECT page starts with empty pads. NUDGE - brings the last ones back.
+
+### Settings
+
+- The processor's temperature is with the system figures at the top of the Settings page.
+
 ### Waveforms
 
 - LINE IN, MAIN, the players' tracks and the take on the SLICE and HOT SLICE pages are coloured as in rekordbox: red for lows, green for mids and blue for highs.

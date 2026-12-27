@@ -75,6 +75,11 @@ int main()
           312345);
     CHECK(app::parseHighWaterKb("Name:\tapp\n") == 0);
 
+    CHECK(app::parseTemperature("47\n") == 47.0f);
+    CHECK(near(app::parseTemperature("47250\n").value_or(0), 47.25f));
+    CHECK(! app::parseTemperature("") && ! app::parseTemperature("off\n") && ! app::parseTemperature("-1\n") &&
+          ! app::parseTemperature("0\n") && ! app::parseTemperature("900\n"));
+
     // The log's load spread: 990 periods at 30%, 8 at 95%, 2 late. The 99th percentile is the 990th period's step.
     base::rt::LoadHistogram loads;
     CHECK(loads.take().periods == 0 && loads.take().p99 == 0.0f);

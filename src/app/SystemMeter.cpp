@@ -205,6 +205,17 @@ std::vector<ThreadUse> threadUse(const std::vector<ThreadTimes>& before, const s
     return out;
 }
 
+std::optional<float> parseTemperature(std::string_view zoneTemp)
+{
+    int raw = 0;
+    if (std::from_chars(zoneTemp.data(), zoneTemp.data() + zoneTemp.size(), raw).ec != std::errc{})
+        return std::nullopt;
+    const float c = raw >= 1000 ? static_cast<float>(raw) / 1000.0f : static_cast<float>(raw);
+    if (c < 1 || c > 150)
+        return std::nullopt;
+    return c;
+}
+
 std::vector<ThreadUse> ThreadMeter::read(double nowMs)
 {
     std::vector<ThreadTimes> now;
@@ -255,6 +266,8 @@ SystemMeter::Reading SystemMeter::read()
         r.ram = parseRamUse(text);
     if (readFile("/proc/self/status", buffer_, text))
         r.appPeakKb = parseHighWaterKb(text);
+    if (readFile("/sys/class/thermal/thermal_zone0/temp", buffer_, text))
+        r.celsius = parseTemperature(text);
     return r;
 }
 } // namespace app

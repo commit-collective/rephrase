@@ -93,7 +93,7 @@ void ProjectPage::endHold(double nowMs)
 
 int ProjectPage::focusedSession() const
 {
-    return focused_ == kSaveOver ? home_.sessions().current() : focused_;
+    return focused_ == kSaveOver ? home_.sessions().current() : std::max(focused_, 0);
 }
 
 void ProjectPage::push()
@@ -102,6 +102,8 @@ void ProjectPage::push()
         home_.saveSession();
     else if (focused_ == kSaveOver)
         ask(focusedSession(), false);
+    else if (focused_ == kNew)
+        home_.newSession();
     else
         home_.loadSession(focused_);
 }
@@ -197,6 +199,8 @@ std::vector<gui::list::ListCell> ProjectPage::rowFor(int item) const
         return {"SAVE NEW"};
     if (item == kSaveOver)
         return {"SAVE OVER " + labelOf(home_.sessions().current())};
+    if (item == kNew)
+        return {"NEW SESSION"};
     const auto* info = home_.sessions().info(item);
     if (info == nullptr) // not read yet
         return {sessionFolderName(item), "", ""};
@@ -251,6 +255,7 @@ void ProjectPage::frame(double nowMs, bool shift)
     items_.assign(1, kSaveNew);
     if (current != 0)
         items_.push_back(kSaveOver);
+    items_.push_back(kNew);
     items_.insert(items_.end(), numbers.begin(), numbers.end());
     view_.title = "PROJECT";
     using gui::Align;
@@ -266,6 +271,8 @@ void ProjectPage::frame(double nowMs, bool shift)
     home_.sessionInfoFirst(focusedSession());
     if (focused_ == kSaveNew)
         view_.actions = {"SAVE NEW"};
+    else if (focused_ == kNew)
+        view_.actions = {"START"};
     else if (focused_ == kSaveOver)
         view_.actions = {"SAVE OVER", "RENAME"};
     else
@@ -274,6 +281,7 @@ void ProjectPage::frame(double nowMs, bool shift)
     buildKeyboard(shift);
     view_.hint = question_               ? "TURN: CHOOSE    PUSH: CONFIRM    BACK: CANCEL"
                  : focused_ == kSaveNew  ? "PUSH: SAVE THE PADS AS A NEW SESSION    BACK: LEAVE"
+                 : focused_ == kNew      ? "PUSH: START WITH EMPTY PADS    NUDGE -: UNDO    BACK: LEAVE"
                  : focused_ == kSaveOver ? "PUSH: SAVE THE PADS OVER IT    SHIFT + PUSH: RENAME    BACK: LEAVE"
                                          : "PUSH: LOAD    SHIFT + PUSH: RENAME    SHIFT + HOLD: DELETE    BACK: LEAVE";
     gui::list::keepFocusShown(view_);

@@ -2490,9 +2490,37 @@ void Home::loadSession(int number)
         notify(sessions_.takeNote());
 }
 
+void Home::newSession()
+{
+    if (recording())
+        notify("NO NEW SESSION WHILE A TAKE RECORDS");
+    else if (arranger_.recording())
+        notify("NO NEW SESSION WHILE THE ARRANGEMENT RECORDS");
+    else if (sessions_.busy()) // a save would make its session the current one again
+        notify("WAIT FOR THE LAST ONE");
+    else if (! replaceSession({}))
+        notify("WAIT FOR THE TAKE TO BE KEPT");
+    else
+    {
+        sessions_.startNew();
+        notify("NEW SESSION, NUDGE - BRINGS THE LAST ONE BACK");
+        APP_LOG_INFO("sessions", "NEW session, undo step %zu", steps_.undoSteps());
+    }
+}
+
+bool Home::takeLoaded(const LoadedSession& loaded)
+{
+    if (! replaceSession(loaded))
+        return false;
+    notify("LOADED SESSION " + sessionFolderName(sessions_.loadedNumber()) +
+           (sessions_.loadedAll() ? "" : ", SOME TAKES ARE DAMAGED"));
+    APP_LOG_INFO("sessions", "LOADED session %d, undo step %zu", sessions_.loadedNumber(), steps_.undoSteps());
+    return true;
+}
+
 // The loaded takes on their pads, as an undo restores them, and the loaded snapshots: one step, undone at once. Each
 // take gets an id of its own on each pad, the same in the snapshots that have it there, for an arm to keep it playing.
-bool Home::takeLoaded(const LoadedSession& loaded)
+bool Home::replaceSession(const LoadedSession& with)
 {
     const auto& s = snap_;
     if (recording() || arranger_.recording() || ! engine_.editsApplied(s.applied))
@@ -2523,15 +2551,15 @@ bool Home::takeLoaded(const LoadedSession& loaded)
         }
         return pads;
     };
-    const Session to = withIds(loaded.pads);
+    const Session to = withIds(with.pads);
     Snapshots snapshots{};
     for (std::size_t n = 0; n < snapshots.size(); ++n)
-        if (const auto& snap = loaded.snapshots[n]; snap != nullptr)
+        if (const auto& snap = with.snapshots[n]; snap != nullptr)
             snapshots[n] = std::make_shared<const Snapshot>(Snapshot{withIds(snap->pads), snap->main, snap->loop});
     std::shared_ptr<Arrangement> arrangement;
-    if (! loaded.arrangement.events.empty())
+    if (! with.arrangement.events.empty())
     {
-        arrangement = std::make_shared<Arrangement>(loaded.arrangement);
+        arrangement = std::make_shared<Arrangement>(with.arrangement);
         for (auto& t :
              arrangement->takes) // a pad's own id for its take, so that it plays on when the arrangement starts
         {
@@ -2560,9 +2588,6 @@ bool Home::takeLoaded(const LoadedSession& loaded)
             ownClock_.offer(60.0 * sampleRate_ / p.cutFramesPerBeat, lastFrameMs_);
             break;
         }
-    notify("LOADED SESSION " + sessionFolderName(sessions_.loadedNumber()) +
-           (sessions_.loadedAll() ? "" : ", SOME TAKES ARE DAMAGED"));
-    APP_LOG_INFO("sessions", "LOADED session %d, undo step %zu", sessions_.loadedNumber(), steps_.undoSteps());
     return true;
 }
 

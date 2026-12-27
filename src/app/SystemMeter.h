@@ -1,7 +1,8 @@
 // The system meter of the top bar: CPU in total and on its busiest core, the RAM in use, the engine's share of each
 // audio period and the xruns since start. The CPU and RAM come from /proc, read once a second on the UI thread. The
 // audio figures come from the engine's real-time-safe counters. The parsing is plain code the host tests cover.
-// ThreadMeter gives each thread's share of a core for the log, from /proc/self/task.
+// The processor's temperature comes from /sys where the kernel has a sensor for it. ThreadMeter gives each thread's
+// share of a core for the log, from /proc/self/task.
 #pragma once
 
 #include <cstdint>
@@ -39,6 +40,10 @@ RamUse parseRamUse(std::string_view procMeminfo);
 
 // The most RAM the app has held since it started (VmHWM), in kB, from /proc/self/status. 0 when the text has none.
 std::uint64_t parseHighWaterKb(std::string_view procStatus);
+
+// A thermal zone's temperature in degrees Celsius: the kernel gives thousandths, the i.MX6's old one whole degrees.
+// None for a text that is no plausible temperature.
+std::optional<float> parseTemperature(std::string_view zoneTemp);
 
 // A thread's name and CPU time (user and system, in clock ticks) from /proc/self/task/<tid>/stat.
 struct ThreadTimes
@@ -82,7 +87,8 @@ public:
         bool valid = false;
         CpuUse cpu;
         RamUse ram;
-        std::uint64_t appPeakKb = 0; // the app's own high-water mark
+        std::uint64_t appPeakKb = 0;  // the app's own high-water mark
+        std::optional<float> celsius; // none without a sensor
     };
     // Reads /proc again. The first call has no CPU figures yet.
     Reading read();

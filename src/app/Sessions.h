@@ -93,6 +93,8 @@ public:
     // Home has the loaded session on the pads: it is the current one. One with something left out is not, as a save
     // over it would delete that.
     void tookLoaded() noexcept { current_ = whole_ ? number_ : 0; }
+    // The pads start empty, as no session's
+    void startNew() noexcept { current_ = 0; }
     // Lets go of the loaded session's references, once Home holds its own or gives up
     void dropLoaded(std::uint32_t sent);
 

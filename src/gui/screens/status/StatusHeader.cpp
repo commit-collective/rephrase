@@ -41,6 +41,8 @@ void meter(DrawList* dl, const tk::Palette& p, float& x, const UiContext& ctx, c
     x += kBarW + tk::space[2];
 }
 
+constexpr float kHotC = 80; // the unit is hot
+
 float systemMeter(DrawList* dl, const SystemView& s, float x, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
@@ -58,6 +60,16 @@ float systemMeter(DrawList* dl, const SystemView& s, float x, const UiContext& c
     std::snprintf(text, sizeof text, "XRUN %llu", static_cast<unsigned long long>(s.xruns));
     if (dl != nullptr)
         dl->text(x, kMetersY, Align::Left, TextStyleId::Label, s.xrunLately ? p.warn : p.muted, text);
+    x += ctx.measure(TextStyleId::Label, text);
+    if (s.celsius <= 0)
+        return x;
+    x += tk::space[2];
+    std::snprintf(text, sizeof text,
+                  "%.0f\xC2\xB0"
+                  "C",
+                  static_cast<double>(s.celsius));
+    if (dl != nullptr)
+        dl->text(x, kMetersY, Align::Left, TextStyleId::Label, s.celsius >= kHotC ? p.warn : p.muted, text);
     return x + ctx.measure(TextStyleId::Label, text);
 }
 

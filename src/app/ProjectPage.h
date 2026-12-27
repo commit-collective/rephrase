@@ -1,7 +1,7 @@
-// The PROJECT page: SAVE NEW, SAVE OVER for the session last loaded or saved, then the saved sessions, newest first,
-// each with its name or its tracks. The browse knob picks one and a push saves or loads it. A touch picks a row too,
-// and the buttons under the rows do the rest. Saving over and deleting by touch ask first. RENAME opens the on-screen
-// keyboard. The pads and the other controls still play while it is open. UI thread.
+// The PROJECT page: SAVE NEW, SAVE OVER for the session last loaded or saved, NEW SESSION for empty pads, then the
+// saved sessions, newest first, each with its name or its tracks. The browse knob picks one and a push saves or loads
+// it. A touch picks a row too, and the buttons under the rows do the rest. Saving over and deleting by touch ask first.
+// RENAME opens the on-screen keyboard. The pads and the other controls still play while it is open. UI thread.
 #pragma once
 
 #include "app/DeleteHolds.h"
@@ -41,8 +41,8 @@ public:
     const gui::keyboard::KeyboardView* keyboard() const noexcept { return typing_ ? &keyboard_ : nullptr; }
 
 private:
-    static constexpr int kSaveNew = 0, kSaveOver = -1; // the rows that are not a session's
-    // The buttons under the rows, in order. SAVE NEW has only the first, SAVE OVER no DELETE.
+    static constexpr int kSaveNew = 0, kSaveOver = -1, kNew = -2; // the rows that are not a session's
+    // The buttons under the rows, in order. SAVE NEW and NEW SESSION have only the first, SAVE OVER no DELETE.
     enum Action
     {
         kPush,
@@ -67,7 +67,7 @@ private:
     void answer(const Question& q);
     void rename();
     void typed(TextEntry::Outcome outcome);
-    int focusedSession() const; // SAVE OVER's too, 0 for SAVE NEW
+    int focusedSession() const; // SAVE OVER's too, 0 for SAVE NEW and NEW SESSION
     std::vector<gui::list::ListCell> rowFor(int item) const;
     std::string labelOf(int session) const; // "0004 Friday warmup", or its number alone
     void buildQuestion();
@@ -77,7 +77,7 @@ private:
     gui::list::ListView view_;
     gui::keyboard::KeyboardView keyboard_;
     bool open_ = false;
-    std::vector<int> items_; // the rows: kSaveNew, kSaveOver or a session's number
+    std::vector<int> items_; // the rows: kSaveNew, kSaveOver, kNew or a session's number
     int focused_ = kSaveNew; // the one in focus: it stays so when the list changes
     std::optional<Question> question_;
     std::optional<Typing> typing_; // a session's name on the keyboard

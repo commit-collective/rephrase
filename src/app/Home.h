@@ -270,6 +270,7 @@ private:
     bool hasTakes(const Snapshot& snap, const std::string& name);
     void followCue();
     void dropCue();
+    void holdCued(const Snapshot& snap); // cued_, with its takes' audio kept as long
     // The pads of `which` go from one session to another on the launch quantize, all on the same beat, those of `main`
     // on MAIN from there. Those of `restart` that keep their take on MAIN start it again from its top, the others play
     // on. One bit a pad in the masks. `beats`: a quantize of its own, 0 for the launch quantize
@@ -279,7 +280,8 @@ private:
                     const engine::LoopSpec* loop = nullptr, // what MAIN's loop becomes, null to leave it
                     // For a snapshot that takes the place of the one that waits, `from`: the pads before that one. Its
                     // cancel goes along, and the engine may have either on its pads by then
-                    const Session* replaced = nullptr);
+                    const Session* replaced = nullptr,
+                    bool keepCue = false); // CUE stays on, also when it was about to end
     // The arrangement (HomeArranger.cpp)
     double arrangerNow() const noexcept // in beats of the master, a bar at each multiple of 4
     {

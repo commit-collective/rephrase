@@ -2254,6 +2254,15 @@ bool Home::arm(int index, bool drop)
     return true;
 }
 
+void Home::holdCued(const Snapshot& snap)
+{
+    for (const auto& p : snap.pads)
+        audio_.retain(p.asset);
+    for (const auto& p : cued_.pads)
+        audio_.release(p.asset, engine_.sent());
+    cued_ = snap;
+}
+
 // CUE as the engine has it. What MAIN plays when it turns on is kept, for dropCue().
 void Home::followCue()
 {
@@ -2263,18 +2272,21 @@ void Home::followCue()
         APP_LOG_INFO("app", "CUE %s", engine::cueName(snap_.cue));
     if (held(snap_.cue) && ! held(cue_))
     {
-        cued_ = {waiting_.index >= 0 ? waiting_.before : steps_.current(), 0, loopNow()};
+        Snapshot now{waiting_.index >= 0 ? waiting_.before : steps_.current(), 0, loopNow()};
         for (std::size_t i = 0; i < snap_.takes.size(); ++i)
         {
             const auto& t = snap_.takes[i];
             if (t.state != engine::TakeState::Playing || ! t.onMain || t.clearing)
                 continue;
-            cued_.main |= 1u << i;
-            if (cued_.pads[i].id == t.id)
-                cued_.pads[i].controls.groove = t.groove;
+            now.main |= 1u << i;
+            if (now.pads[i].id == t.id)
+                now.pads[i].controls.groove = t.groove;
         }
+        holdCued(now);
         cuedScene_ = waiting_.index >= 0 ? waiting_.scene : scene_;
     }
+    else if (held(cue_) && ! held(snap_.cue))
+        holdCued({});
     cue_ = snap_.cue;
     view_.cue = static_cast<gui::home::Cue>(cue_);
     view_.cueBeats = snap_.cueBeats;
@@ -2294,7 +2306,8 @@ void Home::dropCue()
     const Snapshot to = cued_;
     groovePads_.cancel();
     loopPads_.cancel();
-    if (! switchPads(steps_.current(), to.pads, to.main, kAllPads, to.main & ~onMain(), 0, false, &to.loop))
+    if (! switchPads(steps_.current(), to.pads, to.main, kAllPads, to.main & ~onMain(), 0, false, &to.loop, nullptr,
+                     true))
         return;
     waiting_ = {};
     switchFor_ = SwitchFor::Cue;
@@ -2432,7 +2445,7 @@ void Home::unswitch()
 
 bool Home::switchPads(const Session& from, const Session& to, std::uint32_t main, std::uint32_t which,
                       std::uint32_t restart, int beats, bool drop, const engine::LoopSpec* loop,
-                      const Session* replaced)
+                      const Session* replaced, bool keepCue)
 {
     using K = engine::TakeCommand::Kind;
     using S = engine::TakeBank::Switch::Take;
@@ -2487,6 +2500,7 @@ bool Home::switchPads(const Session& from, const Session& to, std::uint32_t main
     go = mainFxCommand(K::SwitchGo);
     go.goBeats = beats;
     go.drop = drop;
+    go.keepCue = keepCue;
     if (loop != nullptr)
     {
         go.setLoop = true;

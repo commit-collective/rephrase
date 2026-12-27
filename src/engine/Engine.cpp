@@ -258,6 +258,8 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         break;
     case K::SwitchGo:
         bank_.switchGo(c.goBeats);
+        if (c.keepCue)
+            bank_.keepCue();
         if (c.drop)
         {
             bank_.drop(0);

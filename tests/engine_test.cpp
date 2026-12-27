@@ -783,6 +783,13 @@ void cue()
     send(rig, K::Cue, 0);
     rig.runUntil(45.5 * kFpb);
     CHECK(state() == Cue::On);
+    send(rig, K::Cue, 0); // about to end again, and the pads go back to what MAIN plays: it stays on
+    engine::TakeCommand back;
+    back.kind = K::SwitchGo;
+    back.keepCue = true;
+    CHECK(rig.engine.send(back));
+    rig.runUntil(45.6 * kFpb);
+    CHECK(state() == Cue::On);
     send(rig, K::Cue, 0);
     rig.runUntil(54.5 * kFpb);
     CHECK(state() == Cue::Off);

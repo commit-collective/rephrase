@@ -68,17 +68,6 @@ void adds()
     to = pressStem(p, 1, Stem::Drums, StemPress::Add);
     CHECK(to.on[1] == kNoDrums && to.on[0] == kAllStems && to.main == p.main);
 }
-
-void quiet()
-{
-    auto p = pads();
-    auto to = pressStem(p, 1, Stem::Drums, StemPress::Quiet);
-    CHECK(to.on[1] == kNoDrums && to.on[0] == kAllStems && to.main == p.main);
-    p.main = p.heard = 0b0011;
-    p.on[1] = 0;
-    to = pressStem(p, 1, Stem::Drums, StemPress::Quiet); // both play their drums
-    CHECK(to.on[1] == stemBit(Stem::Drums) && to.on[0] == kAllStems);
-}
 } // namespace
 
 int main()
@@ -86,7 +75,6 @@ int main()
     onMain();
     launches();
     adds();
-    quiet();
     if (failures != 0)
         return 1;
     std::printf("stem_swap_test: ok\n");

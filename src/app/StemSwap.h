@@ -24,9 +24,8 @@ struct StemPads
 
 enum class StemPress
 {
-    Swap,  // the other takes on MAIN drop the stem
-    Add,   // they keep theirs
-    Quiet, // Add, and a take that is not on MAIN changes without coming in
+    Swap, // the other takes on MAIN drop the stem
+    Add,  // they keep theirs
 };
 
 // The pads once `stem` of the split take `slot` is pressed
@@ -35,10 +34,8 @@ inline StemPads pressStem(StemPads pads, int slot, engine::Stem stem, StemPress 
     const std::uint32_t take = 1u << slot;
     const engine::StemMask bit = engine::stemBit(stem);
     auto& mine = pads.on[static_cast<std::size_t>(slot)];
-    const bool joins = how != StemPress::Quiet && (pads.main & take) == 0;
+    const bool joins = (pads.main & take) == 0;
     mine = joins ? bit : static_cast<engine::StemMask>(mine ^ bit);
-    if (how == StemPress::Quiet)
-        return pads;
     pads.main |= take;
     if (mine == 0 && (pads.heard & take) == 0)
         pads.main &= ~take; // its launch is called off

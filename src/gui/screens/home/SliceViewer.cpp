@@ -30,7 +30,7 @@ void markerLine(DrawList& dl, const UiContext& ctx, float x, float y, float h, f
 void wholeTake(DrawList& dl, const HomeView& view, const UiContext& ctx, const TakeCell& c, const RectF& r)
 {
     const auto& p = ctx.palette;
-    const std::uint32_t colour = c.onMain ? p.on : p.cue;
+    const std::uint32_t colour = c.onMain ? p.on : p.text;
     const float share = roundShare(c), start = wrapShare(c.roundStart), middle = r.y + r.h * 0.5f;
     const auto shade = [&](float from, float to)
     { dl.fill({r.x + from * r.w, r.y, (to - from) * r.w, r.h}, ::gui::theme::withOpacity(colour, 0.16f)); };
@@ -108,7 +108,7 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
     { return box.x + std::min(static_cast<float>(slice) * c->markerBeats * perBeat, box.w); };
     const int now = std::min(static_cast<int>(progress * c->roundBeats / c->markerBeats), slices - 1);
     const float nowFrom = edge(now), nowTo = edge(now + 1);
-    const std::uint32_t colour = c->onMain ? p.on : p.cue;
+    const std::uint32_t colour = c->onMain ? p.on : p.text;
     if (cut)
         dl.fill({nowFrom, box.y, nowTo - nowFrom, box.h}, faded(colour, 0.22f));
 

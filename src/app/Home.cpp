@@ -26,7 +26,6 @@ float toDb(float linear) noexcept
     return linear > 1e-6f ? 20.0f * std::log10(linear) : gui::home::kSilentDb;
 }
 
-constexpr std::uint32_t kCue = 0x00C8E0;                  // the pads' cyan: in the headphones
 constexpr std::uint32_t kOverviewFramesPerTurn = 1 << 15; // about 0.7 s of a take, a few ms on the unit
 constexpr double kMainFxRestMs = 2000;                    // MAIN's effects are kept once their knobs rest that long
 static_assert(gui::home::kGrooveRows == engine::kGrooveRows && gui::home::kGroovePicks == engine::kGroovePicks);
@@ -174,15 +173,13 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     setPitchRange(defaults.pitchRange);
     view_.inputMonitor = defaults.inputMonitor;
     engine_.setInputMonitor(view_.inputMonitor);
-    view_.phonesMix = static_cast<float>(phonesMix_) / 127.0f;
-    engine_.setPhonesMix(view_.phonesMix);
     sendSettings();
 }
 
 void Home::control(const hal::ControlEvent& e, double nowMs)
 {
     using H = HomeCommand::Kind;
-    const HomeCommand c = homeCommand(e, {shift_, phonesPage(), stripUse_});
+    const HomeCommand c = homeCommand(e, shift_);
     switch (c.kind)
     {
     case H::None:
@@ -257,19 +254,22 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::ArrangeRec:
         recordArrangement();
         break;
-    case H::PhonesMix: // PHONES between the cue (up) and MAIN (down). It stays where it is left
-        stripUse_ = StripUse::Phones;
-        phonesMix_ = c.value;
-        view_.phonesMix = static_cast<float>(phonesMix_) / 127.0f;
-        engine_.setPhonesMix(view_.phonesMix);
+    case H::Cue:
+    {
+        engine::TakeCommand cue;
+        cue.kind = engine::TakeCommand::Kind::Cue;
+        if (! engine_.send(cue))
+            notify("TOO MANY PRESSES AT ONCE");
+        break;
+    }
+    case H::CueDrop:
+        dropCue();
         break;
     case H::StripFx:
-        stripUse_ = StripUse::Fx;
         if (stripFx_.touch(c.value)) // not when the finger stayed on after the drop
             sendMainFx();
         break;
     case H::StripUp:
-        stripUse_ = StripUse::None;
         if (stripFx_.lift(gate_.on()))
             sendMainFx();
         break;
@@ -461,10 +461,7 @@ void Home::stemPad(int slot, double nowMs)
     if (! picked || state != gui::home::TakeStems::State::Split)
         splitTake(slot);
     else
-        swapStem(slot, static_cast<engine::Stem>(view_.stemType),
-                 ! shift_                  ? StemPress::Swap
-                 : snap_.takes[i].inPhones ? StemPress::Quiet
-                                           : StemPress::Add);
+        swapStem(slot, static_cast<engine::Stem>(view_.stemType), shift_ ? StemPress::Add : StemPress::Swap);
 }
 
 StemPads Home::stemPads() const noexcept
@@ -775,7 +772,7 @@ void Home::pad(int slot, double nowMs)
     const auto& take = snap_.takes[static_cast<std::size_t>(slot)];
     engine::TakeCommand c;
     c.slot = slot;
-    const PadAct act = padAct(take, view_.sampling, shift_, phonesPage());
+    const PadAct act = padAct(take, view_.sampling, shift_);
     if ((act == PadAct::HoldToDelete || act == PadAct::Again) && recordedFrom(slot))
     {
         notify(heldText(slot));
@@ -794,9 +791,6 @@ void Home::pad(int slot, double nowMs)
         notify(text);
         return;
     }
-    case PadAct::Phones:
-        c.kind = C::Phones;
-        break;
     case PadAct::CancelAgain:
         c.kind = C::Cancel;
         break;
@@ -1708,7 +1702,7 @@ void Home::setSampling(bool on)
     setLayout(layouts_.of(on)); // each mode has its own
 }
 
-// The input monitor: LINE IN in PHONES with the cued takes. The engine never puts it on MAIN.
+// The input monitor: LINE IN in PHONES with the takes. The engine never puts it on MAIN.
 void Home::setInputMonitor(bool on)
 {
     view_.inputMonitor = on;
@@ -1722,7 +1716,6 @@ void Home::readTakes(double nowMs)
     auto& t = view_.takes;
     const auto& s = snap_;
     view_.transport.startBeats = s.startBeats;
-    t.phonesPage = phonesPage();
     view_.takePage = fxPage()       ? gui::home::TakePage::Fx
                      : stemsPage()  ? gui::home::TakePage::Stems
                      : loopPage()   ? gui::home::TakePage::Loop
@@ -1730,7 +1723,6 @@ void Home::readTakes(double nowMs)
                      : slicePages() ? gui::home::TakePage::Slice
                                     : gui::home::TakePage::None;
     t.hint = gate_.on()     ? "PADS WAIT \xC2\xB7 STRIP HOLD: THE DROP"
-             : phonesPage() ? "PHONES \xC2\xB7 PAD: IN OR OUT"
              : groovePage() ? (shift_ ? "REGROOVE \xC2\xB7 PAD SELECTS A TAKE" : "REGROOVE \xC2\xB7 HOLD A PAD: A FILL")
              : stemsPage()  ? (view_.stemType < 0 ? "CHOOSE A STEM \xC2\xB7 SHIFT + PAD SPLITS A TAKE"
                                : shift_           ? "THE PAD'S TAKE JOINS THE OTHERS"
@@ -1765,9 +1757,6 @@ void Home::readTakes(double nowMs)
         c.onMain = in.onMain;
         c.startWait = in.startWait;
         c.stopWait = in.stopWait;
-        c.inPhones = in.inPhones;
-        c.cueWait = in.cueWait;
-        c.cueBeats = in.cueBeats;
         c.next = static_cast<gui::home::TakeCell::State>(in.next);
         c.nextWaiting = in.nextWaiting;
         c.nextBeats = in.nextBeats;
@@ -1971,6 +1960,7 @@ bool Home::switchWaits(int slot)
 const char* Home::switchText() const noexcept
 {
     return switchFor_ == SwitchFor::Stems         ? "WAIT FOR THE STEMS"
+           : switchFor_ == SwitchFor::Cue         ? "WAIT FOR MAIN'S TAKES"
            : switchFor_ == SwitchFor::Arrangement ? "WAIT FOR THE ARRANGEMENT"
                                                   : "WAIT FOR THE SNAPSHOT";
 }
@@ -2207,11 +2197,15 @@ bool Home::snapshotReady(int index)
 
 bool Home::hasTakes(int index)
 {
-    const auto& snap = steps_.snapshots().at(static_cast<std::size_t>(index));
-    for (const auto& p : snap->pads)
+    return hasTakes(*steps_.snapshots().at(static_cast<std::size_t>(index)), "SNAPSHOT " + std::to_string(index + 1));
+}
+
+bool Home::hasTakes(const Snapshot& snap, const std::string& name)
+{
+    for (const auto& p : snap.pads)
         if (! p.empty() && audio_.frames(p.asset) == nullptr)
         {
-            notify("SNAPSHOT " + std::to_string(index + 1) + " HAS LOST A TAKE");
+            notify(name + " HAS LOST A TAKE");
             return false;
         }
     return true;
@@ -2258,6 +2252,57 @@ bool Home::arm(int index, bool drop)
         APP_LOG_INFO("takes", "SNAPSHOT %d armed", index + 1);
     notify("SNAPSHOT " + std::to_string(index + 1));
     return true;
+}
+
+// CUE as the engine has it. What MAIN plays when it turns on is kept, for dropCue().
+void Home::followCue()
+{
+    using C = engine::CueState;
+    const auto held = [](C c) { return c == C::On || c == C::Leaves; };
+    if (snap_.cue != cue_)
+        APP_LOG_INFO("app", "CUE %s", engine::cueName(snap_.cue));
+    if (held(snap_.cue) && ! held(cue_))
+    {
+        cued_ = {waiting_.index >= 0 ? waiting_.before : steps_.current(), 0, loopNow()};
+        for (std::size_t i = 0; i < snap_.takes.size(); ++i)
+        {
+            const auto& t = snap_.takes[i];
+            if (t.state != engine::TakeState::Playing || ! t.onMain || t.clearing)
+                continue;
+            cued_.main |= 1u << i;
+            if (cued_.pads[i].id == t.id)
+                cued_.pads[i].controls.groove = t.groove;
+        }
+        cuedScene_ = waiting_.index >= 0 ? waiting_.scene : scene_;
+    }
+    cue_ = snap_.cue;
+    view_.cue = static_cast<gui::home::Cue>(cue_);
+    view_.cueBeats = snap_.cueBeats;
+}
+
+// What changed since CUE turned on is dropped, as one step: the pads go back on the next bar to what MAIN plays. The
+// takes that never stopped play on, so they stay in time with MAIN.
+void Home::dropCue()
+{
+    if (cue_ != engine::CueState::On && cue_ != engine::CueState::Leaves)
+    {
+        notify("CUE IS OFF");
+        return;
+    }
+    if (! canStep("CUE") || ! hasTakes(cued_, "MAIN"))
+        return;
+    const Snapshot to = cued_;
+    groovePads_.cancel();
+    loopPads_.cancel();
+    if (! switchPads(steps_.current(), to.pads, to.main, kAllPads, to.main & ~onMain(), 0, false, &to.loop))
+        return;
+    waiting_ = {};
+    switchFor_ = SwitchFor::Cue;
+    stemStep_ = false;
+    scene_ = cuedScene_;
+    (void)steps_.commit(to.pads, engine_.sent());
+    notify("BACK TO WHAT MAIN PLAYS");
+    APP_LOG_INFO("takes", "CUE dropped, undo step %zu", steps_.undoSteps());
 }
 
 bool Home::rearm(int index)
@@ -2743,7 +2788,6 @@ void Home::readTitle()
 void Home::lamps(surface::LampFrame& f) const
 {
     f = {};
-    using S = gui::home::TakeCell::State;
     using M = surface::LampMode;
     namespace lc = surface::lampcolour;
     using L = gui::home::PadLook;
@@ -2772,10 +2816,7 @@ void Home::lamps(surface::LampFrame& f) const
             if (take.state == State::Split && take.on[type] && take.main)
                 lamp = {take.waiting ? M::BlinkFast : M::On, rgb};
             else if (take.state == State::Split)
-                lamp = {M::Level, rgb, 0,
-                        take.on[type] && view_.takes.cells[static_cast<std::size_t>(stemSlot)].inPhones
-                            ? gui::home::kStemCueLamp
-                            : gui::home::kStemOffLamp};
+                lamp = {M::Level, rgb, 0, gui::home::kStemOffLamp};
             else if (take.state != State::NoTake)
                 lamp = {take.state == State::Whole ? M::Dim : M::BlinkSlow, lc::white};
             continue;
@@ -2803,15 +2844,6 @@ void Home::lamps(surface::LampFrame& f) const
             continue;
         const auto& c = view_.takes.cells[static_cast<std::size_t>(slot)];
         auto& lamp = f[hal::pad(pad + 1)];
-        if (phonesPage()) // in the headphones or not
-        {
-            if (c.state == S::Playing)
-                lamp = {c.cueWait    ? M::BlinkFast
-                        : c.inPhones ? M::On
-                                     : M::Dim,
-                        c.inPhones || c.cueWait ? kCue : lc::white};
-            continue;
-        }
         switch (gui::home::padLook(c))
         {
         case L::Empty:
@@ -2823,7 +2855,7 @@ void Home::lamps(surface::LampFrame& f) const
             lamp = {M::On, lc::red};
             break;
         case L::Stopped:
-            lamp = {M::Dim, c.inPhones ? kCue : lc::white};
+            lamp = {M::Dim, lc::white};
             break;
         case L::Starting:
         case L::Stopping:
@@ -2874,7 +2906,10 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::Sync] = {ownClock_.synced() ? M::On : M::Off, lc::white};
     f[hal::Control::TempoReset] = {ownClock_.leads() && ownClock_.atReset() ? M::On : M::Off, lc::white};
     f[hal::Control::LiveSampling] = {view_.sampling ? M::On : M::Off, lc::white};
-    f[hal::Control::PadModeMute] = {phonesPage() ? M::On : M::Off, lc::white};
+    f[hal::Control::PadModeMute] = {cue_ == engine::CueState::Off  ? M::Off
+                                    : cue_ == engine::CueState::On ? M::On
+                                                                   : M::BlinkFast,
+                                    lc::white};
     f[hal::Control::FxSelect] = {fxPage() ? M::On : M::Off, lc::white};
     f[hal::Control::FxOn] = {mainFxLeaves() ? M::BlinkFast : mainFxPlays() ? M::BlinkSlow : M::Off, lc::white};
     f[hal::Control::PadModeSlice] = {over_ == PageKind::Slice ? M::On : M::Off, lc::white};
@@ -2886,13 +2921,10 @@ void Home::lamps(surface::LampFrame& f) const
                                                          : M::Off,
                                         lc::white};
     f[hal::Control::StripHold] = {gate_.on() ? M::On : M::Off, lc::white};
-    // The strip: what it sets now, the PHONES blend on the PHONES page and while SHIFT is held, or how much of the
-    // effect it plays, FX LEVEL's when no finger set it, dim while the effect is off
-    const bool phones = stripUse_ == StripUse::None ? phonesPage() || shift_ : stripUse_ == StripUse::Phones;
-    const auto strip = phones               ? phonesStripLamps(phonesMix_)
-                       : stripFx_.playing() ? stripFxLamps(stripFx_.percent())
-                                            : fxLevelLamps(mainFx_.chosen().value[engine::kFxAmount]);
-    const auto lit = phones || mainFxPlays() ? M::On : M::Dim;
+    // The strip: how much of the effect it plays, FX LEVEL's when no finger set it, dim while the effect is off
+    const auto strip =
+        stripFx_.playing() ? stripFxLamps(stripFx_.percent()) : fxLevelLamps(mainFx_.chosen().value[engine::kFxAmount]);
+    const auto lit = mainFxPlays() ? M::On : M::Dim;
     for (int i = 0; i < 8; ++i)
         f[static_cast<hal::Control>(static_cast<int>(hal::Control::StripLed1) + i)] = {
             strip[static_cast<std::size_t>(i)] ? lit : M::Off, lc::white};
@@ -2901,6 +2933,7 @@ void Home::lamps(surface::LampFrame& f) const
 void Home::frame(double nowMs)
 {
     snap_ = engine_.takes();
+    followCue();
     settleWaiting();
     followLink(nowMs);
     for (engine::TakeEvent e; engine_.popTakeEvent(e);)

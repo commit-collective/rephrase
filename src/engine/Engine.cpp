@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 
 namespace engine
 {
@@ -44,6 +45,7 @@ void Engine::settleMainFx() noexcept
     if (! dropFx_.waits)
         return;
     dropFx_.waits = false;
+    fxChanged_ = true;
     mainFx_.set(dropFx_.fx, dropFx_.on);
     if (! dropFx_.on)
         mainFx_.cut();
@@ -59,6 +61,21 @@ void Engine::followMainLoop(std::uint64_t first) noexcept
                                          static_cast<double>(first) + roundTrip_ + looper_.framesToStart(), s.waits});
 }
 
+// `looper` over the n frames in mainL_ and mainR_. It becomes `next` `left` frames from the first one: true when that
+// was among them.
+bool Engine::loopUpTo(Looper& looper, int n, const FxClock& clock, bool heard, std::int64_t left,
+                      const LoopSpec& next) noexcept
+{
+    const int kept = static_cast<int>(std::min<std::int64_t>(left, n));
+    looper.process(mainL_.data(), mainR_.data(), kept, clock, heard, left);
+    if (kept == n)
+        return false;
+    looper.land(next);
+    looper.process(mainL_.data() + kept, mainR_.data() + kept, n - kept,
+                   {clock.beat + kept * clock.perFrame, clock.perFrame}, heard, TakeBank::kNever);
+    return true;
+}
+
 // MAIN's loop over the n frames from `first`, before the effect. New takes come whole on the frame it changes with
 // them.
 void Engine::loopMain(std::uint64_t first, int n, const FxClock& clock) noexcept
@@ -68,15 +85,70 @@ void Engine::loopMain(std::uint64_t first, int n, const FxClock& clock) noexcept
     if (mainStopped_ && ! stopped)
         looper_.begin();
     mainStopped_ = stopped;
-    const std::int64_t left = bank_.framesToLoop(first);
-    const int kept = static_cast<int>(std::min<std::int64_t>(left, n));
-    looper_.process(mainL_.data(), mainR_.data(), kept, clock, heard, left);
-    if (kept == n)
-        return;
-    bank_.keepLoop();
-    looper_.land(nextLoop_);
-    looper_.process(mainL_.data() + kept, mainR_.data() + kept, n - kept,
-                    {clock.beat + kept * clock.perFrame, clock.perFrame}, heard, TakeBank::kNever);
+    if (loopUpTo(looper_, n, clock, heard, bank_.framesToLoop(first), nextLoop_))
+        bank_.keepLoop();
+}
+
+CueState Engine::cueState() const noexcept
+{
+    const LoopState s = room_.state();
+    if (! s.spec.on())
+        return CueState::Off;
+    return s.waits ? CueState::Waits : bank_.leavingCue() ? CueState::Leaves : CueState::On;
+}
+
+void Engine::toggleCue() noexcept
+{
+    switch (cueState())
+    {
+    case CueState::Off:
+        room_.hold(sequence());
+        break;
+    case CueState::Waits:
+        room_.set({});
+        break;
+    case CueState::On:
+        bank_.leaveCue();
+        break;
+    case CueState::Leaves:
+        bank_.keepCue();
+        break;
+    }
+}
+
+// How long what plays takes to come round, in the loop's units: whole bars when they fit in the longest take
+int Engine::sequence() const noexcept
+{
+    constexpr int kLongest = kLongestTake * kLoopUnitsPerBeat;
+    const LoopState loop = looper_.state();
+    const int round =
+        loop.spec.on() && ! loop.waits ? loop.spec.length : bank_.mainQuarters() * (kLoopUnitsPerBeat / 4);
+    if (round == 0)
+        return kLoopBarUnits;
+    const int bars = std::lcm(round, kLoopBarUnits);
+    return bars <= kLongest ? bars : std::min(round, kLongest);
+}
+
+// CUE, over the n frames from `first`: MAIN as it comes, or its last sequence going round
+void Engine::roomMain(std::uint64_t first, int n, const FxClock& clock) noexcept
+{
+    const LoopState loop = looper_.state();
+    if (fxChanged_ || bank_.mainChanges() != mainChanges_ || loop.spec != mainLoop_.spec ||
+        loop.waits != mainLoop_.waits)
+        room_.changed();
+    fxChanged_ = false;
+    mainChanges_ = bank_.mainChanges();
+    mainLoop_ = loop;
+    const CueState cue = cueState();
+    if (cue == CueState::Waits)
+        room_.hold(sequence());
+    if (cue == CueState::Off || cue == CueState::Waits) // MAIN is what plays
+    {
+        room_.countAs(looper_);
+        roomPlays_ = bank_.transport() == Transport::Playing;
+    }
+    if (loopUpTo(room_, n, clock, true, bank_.framesToCueEnd(first), {}))
+        bank_.keepCue();
 }
 
 // Where MAIN is at its next frame, and when that frame leaves the unit
@@ -86,9 +158,9 @@ void Engine::publishBeat(std::uint64_t next) noexcept
     const double nsPerFrame = 1e9 / sampleRate_, heard = static_cast<double>(next) + roundTrip_ - inputLatency_;
     base::BeatPoint& p = beat_.write();
     p.atNs = static_cast<std::int64_t>(clockNs_ + heard * nsPerFrame);
-    p.beat = looper_.roundBeat();
+    p.beat = room_.roundBeat();
     p.nsPerBeat = clockSet_ && bank_.hasBeats() && clock.perFrame > 0 ? nsPerFrame / clock.perFrame : 0;
-    p.playing = bank_.transport() == Transport::Playing;
+    p.playing = roomPlays_;
     beat_.publish();
 }
 
@@ -126,6 +198,10 @@ void Engine::prepare(const hal::AudioFormat& format)
     base::os::prefault(loopStorage_.data(), loopStorage_.size() * sizeof(float));
     looper_.attach(loopStorage_.data(), loopStorage_.data() + 2 * looped, looped);
     nextLoop_ = {};
+    const auto room = static_cast<std::size_t>(std::ceil(kRoomBeats * framesPerBeat(kSlowestBpm, sampleRate_)));
+    roomStorage_.assign(4 * room, 0.0f);
+    base::os::prefault(roomStorage_.data(), roomStorage_.size() * sizeof(float));
+    room_.attach(roomStorage_.data(), roomStorage_.data() + 2 * room, room);
     settings_.rate = sampleRate_;
     settings_.roundTripFrames = roundTrip_;
     settings_.graceFrames = static_cast<int>(kGraceMs * sampleRate_ / 1000.0);
@@ -165,8 +241,8 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
     case K::Main:
         bank_.toggleMain(c.slot);
         break;
-    case K::Phones:
-        bank_.togglePhones(c.slot);
+    case K::Cue:
+        toggleCue();
         break;
     case K::Clear:
         bank_.clear(c.slot);
@@ -213,6 +289,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         else
         {
             dropFx_.waits = false;
+            fxChanged_ = true;
             mainFx_.set(c.fx, c.fxOn);
         }
         break;
@@ -326,32 +403,25 @@ void Engine::process(const hal::AudioIO& io) noexcept
         ++applied_;
     }
     followMainLoop(first);
-    // The takes' PHONES go through the alignment with the monitor, in parts the scratch buffers hold. MAIN's copy for
-    // the strip's blend goes through the same alignment, so both sides of the blend keep one timing.
+    // PHONES go through the alignment with the monitor. In parts the scratch buffers hold.
     const bool monitor = monitor_.load(std::memory_order_relaxed);
     const bool takesHeard = phonesTakes_.load(std::memory_order_relaxed);
-    const float share = phonesShare_.load(std::memory_order_relaxed);
     const auto at = [](float* p, int done) { return p != nullptr ? p + done : nullptr; };
     const auto atIn = [](const float* p, int done) { return p != nullptr ? p + done : nullptr; };
     for (int done = 0; done < io.frames;)
     {
         const int n = std::min(io.frames - done, kScratchFrames);
-        std::fill(phonesL_.begin(), phonesL_.begin() + n, 0.0f);
-        std::fill(phonesR_.begin(), phonesR_.begin() + n, 0.0f);
         std::fill(mainL_.begin(), mainL_.begin() + n, 0.0f);
         std::fill(mainR_.begin(), mainR_.begin() + n, 0.0f);
-        std::fill(mainHeldL_.begin(), mainHeldL_.begin() + n, 0.0f);
-        std::fill(mainHeldR_.begin(), mainHeldR_.begin() + n, 0.0f);
         const bool tap = source_ >= kSourceTake;
         if (tap)
         {
             std::fill(tapL_.begin(), tapL_.begin() + n, 0.0f);
             std::fill(tapR_.begin(), tapR_.begin() + n, 0.0f);
         }
-        bank_.process(ring_, first + static_cast<std::uint64_t>(done), n, mainL_.data(), mainR_.data(), phonesL_.data(),
-                      phonesR_.data(), source_ - kSourceTake, tap ? tapL_.data() : nullptr,
-                      tap ? tapR_.data() : nullptr);
-        // MAIN's effect, on everything there: the speakers, PHONES' MAIN side and what is recorded from it
+        bank_.process(ring_, first + static_cast<std::uint64_t>(done), n, mainL_.data(), mainR_.data(),
+                      source_ - kSourceTake, tap ? tapL_.data() : nullptr, tap ? tapR_.data() : nullptr);
+        // MAIN's effect, on everything that plays: the speakers, PHONES and what is recorded from it
         const FxClock clock = bank_.fxClock(static_cast<std::int64_t>(first) + done + roundTrip_);
         loopMain(first + static_cast<std::uint64_t>(done), n, clock);
         // Up to the drop, MAIN's effect as it was, and from its frame on as the drop leaves it
@@ -369,6 +439,13 @@ void Engine::process(const hal::AudioIO& io) noexcept
             internal_.write(mainL_.data(), mainR_.data(), static_cast<std::size_t>(n));
         else
             internal_.write(nullptr, nullptr, static_cast<std::size_t>(n));
+        for (std::size_t i = 0; i < static_cast<std::size_t>(n); ++i)
+        {
+            phonesL_[i] = mainL_[i];
+            phonesR_[i] = mainR_[i];
+            this->tap(mainWave_, mainL_[i], mainR_[i]);
+        }
+        roomMain(first + static_cast<std::uint64_t>(done), n, clock);
         for (int i = 0; i < n; ++i) // MAIN: the takes are all that Rephrase puts there
         {
             if (out[0] != nullptr)
@@ -380,19 +457,16 @@ void Engine::process(const hal::AudioIO& io) noexcept
         float* pr = at(out[3], done);
         fadeTakes(phonesL_.data(), phonesR_.data(), n, takesHeard, phonesTakesGain_);
         phonesAlign_.process(phonesL_.data(), phonesR_.data(), pl, pr, n, monitor, roundTrip_);
-        mainAlign_.process(mainL_.data(), mainR_.data(), mainHeldL_.data(), mainHeldR_.data(), n, monitor, roundTrip_);
         monitorInto(atIn(in[0], done), atIn(in[1], done), pl, pr, n, monitor, monitorGain_);
-        phonesMix_.process(pl, pr, mainHeldL_.data(), mainHeldR_.data(), n, share);
         done += n;
     }
-    // MAIN's columns and meter, for the screen: the takes are all that Rephrase puts there
+    // MAIN's meter, for the screen
     std::array<float, 2> mainSide{};
     for (int i = 0; i < io.frames; ++i)
     {
         const std::array<float, 2> x{out[0] != nullptr ? out[0][i] : 0.0f, out[1] != nullptr ? out[1][i] : 0.0f};
         for (std::size_t c = 0; c < 2; ++c)
             mainSide[c] = std::max(mainSide[c], std::fabs(x[c]));
-        tap(mainWave_, x[0], x[1]);
     }
     for (std::size_t c = 0; c < 2; ++c)
         raise(mainPeaks_[c], mainSide[c]);
@@ -407,6 +481,10 @@ void Engine::process(const hal::AudioIO& io) noexcept
                      s.switchCancels = switchCancels_;
                      s.dropping = bank_.dropping();
                      s.loop = looper_.state();
+                     s.cue = cueState();
+                     s.cueBeats = s.cue == CueState::Waits    ? static_cast<float>(room_.beatsToOut())
+                                  : s.cue == CueState::Leaves ? static_cast<float>(bank_.beatsToCueEnd())
+                                                              : -1.0f;
                      s.retroFromAgoMs =
                          static_cast<float>((end - static_cast<double>(r.startFrame)) * 1000.0 / sampleRate_);
                      s.retroToAgoMs =

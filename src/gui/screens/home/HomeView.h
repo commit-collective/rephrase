@@ -120,8 +120,6 @@ struct TakeCell
     State state = State::Empty;
     bool onMain = false;                      // plays on MAIN
     bool startWait = false, stopWait = false; // starts or stops on the master's next bar
-    bool inPhones = false;                    // in the headphones
-    bool cueWait = false;                     // starts in them on the master's next bar
     // A new take of a playing pad, armed or recording: it replaces this one once whole
     State next = State::Empty;
     bool nextWaiting = false;
@@ -149,7 +147,6 @@ struct TakeCell
     float progress = 0;     // recording: the share cut. Playing: where it plays in its round
     float waitBeats = 0;    // armed: beats until it starts
     float launchBeats = -1; // playing: beats until it launches from its top, -1 when it does not wait to
-    float cueBeats = -1;    // playing: beats until it starts in the headphones, -1 when it does not wait to
     bool stacked = false;   // playing: goes on or off MAIN with the drop (app/DropGate.h)
     int heardBars = 0;      // playing: how long MAIN has heard it the same way (app/Wear.h)
     bool stale = false;     // and that is long
@@ -160,7 +157,7 @@ struct TakeCell
 };
 
 // What a pad shows of its take, the same on the screen's pads, big or small, and on the panel's: one look for each.
-// A new take of a playing pad shows as it records. Being in the headphones is a mark of its own (TakeCell::inPhones).
+// A new take of a playing pad shows as it records.
 enum class PadLook : std::uint8_t
 {
     Empty,     // dark
@@ -199,18 +196,25 @@ inline PadLook padLook(const TakeCell& c) noexcept
 // pitch is plain to hear.
 inline constexpr float kTempoOffPercent = 8.0f;
 
-// Whether a playing take's place in its round is worth showing: only when it is heard. One in the headphones that waits
-// to launch starts from its top instead.
+// Whether a playing take's place in its round is worth showing: only when it is heard.
 inline bool showsPlace(const TakeCell& c) noexcept
 {
-    return c.onMain || (c.inPhones && c.launchBeats < 0);
+    return c.onMain;
 }
+
+// MAIN goes on with a loop of what it played, and what plays is heard in the headphones alone. As engine::CueState
+enum class Cue : std::uint8_t
+{
+    Off,
+    Waits, // to turn on
+    On,
+    Leaves,
+};
 
 struct TakesView
 {
     std::array<TakeCell, 16> cells{}; // pad 1 first
     int focus = -1;                   // the armed or recording take, or a new take of a playing pad, else -1
-    bool phonesPage = false;          // the pads put takes in and out of the headphones
     std::string_view hint;            // what a pad does now
     int firstStep = 1, lastStep = 16; // the snapshots on the step keys
     int browseTake = -1;              // the browse knob's cursor on a take, else -1
@@ -543,9 +547,10 @@ struct HomeView
     std::array<Level, 2> lineInLevel; // left, right
     std::array<Level, 2> mainLevel;   // left, right: what Rephrase plays on MAIN
     bool inputMonitor = false;        // LINE IN is in PHONES
-    float phonesMix = 0.5f;           // PHONES on the strip: 1 the cue alone, 0 MAIN alone
-    int browseDeck = 0;               // the browse knob's cursor on a deck tile, 1 to 4, else 0
-    bool sampling = false;            // the mode: SAMPLING (recording) or performing (app/Modes.h)
+    Cue cue = Cue::Off;
+    float cueBeats = -1;   // until it turns on or off
+    int browseDeck = 0;    // the browse knob's cursor on a deck tile, 1 to 4, else 0
+    bool sampling = false; // the mode: SAMPLING (recording) or performing (app/Modes.h)
     TakesView takes;
     TransportView transport;
     GateView gate;

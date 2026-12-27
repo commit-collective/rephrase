@@ -234,6 +234,49 @@ void test_waits()
     assert(! r.looper.state().waits);
 }
 
+// CUE's: the last bar at once, or one that waits until a bar has played since the last change
+void test_hold()
+{
+    Rig r;
+    r.beats(10.5);
+    r.looper.hold(kBar);
+    r.beats(6);
+    r.same(10 * kBeat + kBeat / 2 + 900, 6 * kBeat + kBeat / 2 + 900);
+    r.same(15 * kBeat, 7 * kBeat);
+
+    Rig c;
+    c.beats(10);
+    c.looper.changed();
+    c.beats(2);
+    c.looper.hold(kBar);
+    assert(c.looper.state().waits && std::fabs(c.looper.beatsToOut() - 2) < 0.01);
+    c.beats(1);
+    c.looper.changed(); // changed again while it waits
+    c.looper.hold(kBar);
+    assert(std::fabs(c.looper.beatsToOut() - 4) < 0.01);
+    c.beats(8);
+    c.same(17 * kBeat - 900, 17 * kBeat - 900);
+    c.same(17 * kBeat + 900, 13 * kBeat + 900);
+    c.same(20 * kBeat, 16 * kBeat);
+}
+
+// A second looper's round begins where the first one's does
+void test_count_as()
+{
+    Rig a, b;
+    a.landing = 4 * kBeat;
+    a.beats(4);
+    a.landing = INT64_MAX;
+    b.beats(4);
+    a.looper.land({});
+    a.beats(6);
+    b.beats(6);
+    b.looper.countAs(a.looper);
+    a.looper.last(kBar);
+    b.looper.last(kBar);
+    assert(a.spec().on() && a.spec() == b.spec());
+}
+
 // A snapshot's loop: that part of the takes that came with it, once it has played. The takes start whole.
 void test_landing()
 {
@@ -351,6 +394,8 @@ int main()
     test_round();
     test_ends();
     test_waits();
+    test_hold();
+    test_count_as();
     test_landing();
     test_tempo();
     test_tempo_within();

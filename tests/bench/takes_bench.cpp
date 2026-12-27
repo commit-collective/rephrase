@@ -4,7 +4,7 @@
 //
 // It prints each case's mean, p99 and longest period, and the p99 as a share of the period's 1451 us. The host's times
 // compare one build with another, not with the unit. `--case NAME` runs one case and prints a hash of every sample of
-// MAIN and PHONES instead, to compare the output of two builds. `--periods N` sets how many.
+// MAIN instead, to compare the output of two builds. `--periods N` sets how many.
 #include "engine/BeatGrid.h"
 #include "engine/CaptureRing.h"
 #include "engine/Takes.h"
@@ -124,7 +124,7 @@ struct Bench
         bank.setGrid(grid(end, kDeckFpb, 3));
         bank.setMasterGrid(grid(end, masterFpb, 1));
         bank.startPeriod();
-        bank.process(ring, at, kPeriod, ml.data(), mr.data(), pl.data(), pr.data());
+        bank.process(ring, at, kPeriod, ml.data(), mr.data());
         at = end;
     }
     void run(int periods)
@@ -135,14 +135,14 @@ struct Bench
         {
         }
     }
-    // The moving case: every 40 periods one take turns a knob or goes in or out of an output, in turn
+    // The moving case: every 40 periods one take turns a knob, starts or stops, in turn
     void move(int period)
     {
         if (period % 40 != 0)
             return;
         const int n = period / 40, s = n % 8;
         auto& k = knobs[s];
-        switch (n / 8 % 6)
+        switch (n / 8 % 5)
         {
         case 0:
             k.cents = k.cents == 0 ? 700 - 200 * s : 0;
@@ -156,9 +156,6 @@ struct Bench
         case 3:
             k.level10 = k.level10 == 0 ? -60 : 0;
             break;
-        case 4:
-            bank.togglePhones(s);
-            return;
         default:
             bank.toggleMain(s);
             return;
@@ -202,7 +199,6 @@ struct Bench
             }
             knobs[s] = k;
             bank.setControls(s, k);
-            bank.togglePhones(s); // a retro take starts in the headphones: out of them
             if (heard)
                 bank.toggleMain(s);
         }
@@ -230,7 +226,7 @@ int runCase(const Case& c, int periods, bool timed)
     }
     std::vector<double> us;
     us.reserve(static_cast<std::size_t>(periods));
-    std::uint64_t hash = 14695981039346656037u; // FNV-1a, a word at a time, over every sample of MAIN and PHONES
+    std::uint64_t hash = 14695981039346656037u; // FNV-1a, a word at a time, over every sample of MAIN
     for (int i = 0; i < periods; ++i)
     {
         if (c.moving)
@@ -240,7 +236,7 @@ int runCase(const Case& c, int periods, bool timed)
         const auto to = std::chrono::steady_clock::now();
         us.push_back(std::chrono::duration<double, std::micro>(to - from).count());
         if (! timed)
-            for (const auto* out : {&b->ml, &b->mr, &b->pl, &b->pr})
+            for (const auto* out : {&b->ml, &b->mr})
                 for (const float v : *out)
                 {
                     std::uint32_t bits;
@@ -251,7 +247,7 @@ int runCase(const Case& c, int periods, bool timed)
     // Every knob and output of the moving case there and back, the last launches on MAIN done
     if (c.moving && periods >= kMovingPeriods)
         for (int s = 0; s < c.heard; ++s)
-            if (const auto info = b->bank.info(s); ! info.onMain || info.startWait || info.stopWait || info.inPhones)
+            if (const auto info = b->bank.info(s); ! info.onMain || info.startWait || info.stopWait)
             {
                 std::printf("%-9s take %d not back where it started\n", c.name, s + 1);
                 return 1;

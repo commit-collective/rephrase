@@ -8,9 +8,24 @@
 #include "engine/Takes.h"
 
 #include <array>
+#include <cstdint>
 
 namespace engine
 {
+// CUE: MAIN goes on with its last sequence while what plays is only heard in PHONES (engine/Engine.h)
+enum class CueState : std::uint8_t
+{
+    Off,
+    Waits, // for the sequence to have played whole
+    On,
+    Leaves, // on the launch boundary
+};
+constexpr const char* cueName(CueState c) noexcept
+{
+    constexpr const char* kNames[] = {"off", "waits", "on", "leaves"};
+    return kNames[static_cast<int>(c)];
+}
+
 struct TakesSnapshot
 {
     std::array<TakeInfo, kTakes> takes{};
@@ -20,6 +35,8 @@ struct TakesSnapshot
     float retroFromAgoMs = 0, retroToAgoMs = 0;
     bool dropping = false;           // what STRIP HOLD let go waits for its launch boundary
     LoopState loop;                  // MAIN's
+    CueState cue = CueState::Off;    // CUE
+    float cueBeats = -1;             // until it turns on or off, -1 when it does not wait to
     std::uint32_t applied = 0;       // the commands the engine has taken so far, to compare with Engine::sent()
     std::uint32_t switchCancels = 0; // the switches cancelled before their bar: one more is a cancel that was in time
     std::uint32_t lastId = 0;        // the last id a take was given: a restored take of a loaded session takes the next

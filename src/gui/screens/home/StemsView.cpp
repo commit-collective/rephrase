@@ -19,7 +19,7 @@ std::uint32_t opaque(std::uint32_t rgb, float opacity = 1) noexcept
     return ::gui::theme::withOpacity(0xFF000000u | rgb, opacity);
 }
 
-std::string stateText(const TakeStems& s, const TakeCell& c)
+std::string stateText(const TakeStems& s)
 {
     switch (s.state)
     {
@@ -32,7 +32,7 @@ std::string stateText(const TakeStems& s, const TakeCell& c)
     case TakeStems::State::Splitting:
         return s.percent < 0 ? "SPLITTING" : "SPLITTING " + std::to_string(s.percent) + "%";
     case TakeStems::State::Split:
-        return s.waiting ? (s.main ? "STARTING" : "STOPPING") : s.main ? "MAIN" : c.inPhones ? "PHONES" : "";
+        return s.waiting ? (s.main ? "STARTING" : "STOPPING") : s.main ? "PLAYING" : "";
     }
     return "";
 }
@@ -90,15 +90,13 @@ void stemPad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
         const auto rgb = kStemLook[type].rgb;
         const bool heard =
             split && s.on[type] && s.main && (! s.waiting || ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs));
-        const bool cued = split && s.on[type] && ! s.main && c.inPhones;
-        k.fill = ! split ? p.surface : opaque(rgb, heard ? 0.75f : cued ? 0.3f : 0.08f);
+        k.fill = ! split ? p.surface : opaque(rgb, heard ? 0.75f : 0.08f);
         k.frame = split ? opaque(rgb, heard ? 1.0f : 0.4f) : p.line;
         k.text = heard ? p.bg : split ? p.text : p.muted;
     }
     if (k.fill != 0)
         dl.fill(r, k.fill);
     dl.stroke(r, k.frame, k.frameWidth);
-    phonesMark(dl, c, r, 10, p);
     if (s.state == State::Splitting && s.percent > 0)
         dl.fill({r.x, r.y + r.h - 3, r.w * static_cast<float>(s.percent) / 100, 3}, p.cue);
     if (pad == view.takes.selected && c.state != TakeCell::State::Empty)
@@ -107,7 +105,7 @@ void stemPad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
     dl.text(b.x + tk::space[2], top, Align::Left, TextStyleId::Label, k.text, std::to_string(pad + 1));
     if (s.state == State::NoTake)
         return;
-    dl.text(b.x + b.w - tk::space[2] - 10, top, Align::Right, TextStyleId::Caption, k.text, stateText(s, c));
+    dl.text(b.x + b.w - tk::space[2] - 10, top, Align::Right, TextStyleId::Caption, k.text, stateText(s));
     nameLines(dl, ctx, c.name, b, k.text);
     if (split)
         chips(dl, s, b, p);

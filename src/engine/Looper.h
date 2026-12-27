@@ -8,6 +8,9 @@
 // of a round, from its IN to its OUT. One that has played already goes round at once, else it waits for its OUT.
 // Lengths are whole eighths of a beat and an IN is always on a beat, counted on the master's beats. A loop plays the
 // place that falls on the master's beat now, so it is in time from its first frame, wherever in it that is.
+//
+// CUE uses a second one, after MAIN's effect: it holds the whole sequence MAIN plays, which goes on for the room while
+// what the DJ does is only heard in PHONES (engine/Engine.h).
 #pragma once
 
 #include "base/BeatPoint.h"
@@ -70,6 +73,12 @@ public:
     void set(const LoopSpec& to) noexcept;
     // Loops the last `length` that played, on the grid of its length
     void last(int length) noexcept;
+    // Loops the last `length` units, from a beat, or less when the storage holds less at this tempo. What played
+    // before changed() is no part of it: it waits until that many came after. Asked again while it waits, it follows
+    // what changed meanwhile. The rounds have no say in it.
+    void hold(int length) noexcept;
+    void changed() noexcept { settled_ = unit_; } // what plays from here on is not what played before
+    void countAs(const Looper& other) noexcept;   // its round is that one's, on the same clock
     // At the frame new takes come on MAIN: the round starts there, the loop before is gone, and one asked for is taken
     // once its part of them has played. The takes' first frame is whole, even when there was no time to end the loop
     // before it.
@@ -84,6 +93,7 @@ public:
     double roundBeat() const noexcept; // where MAIN's next frame is in the round, as LoopState::beat
     // The frames from the next one of MAIN to where the loop starts, or started
     double framesToStart() const noexcept;
+    double beatsToOut() const noexcept; // to the end of one that waits
     // A loop's length in beats, 0 for none or for one that is not whole beats
     static int wholeBeats(const LoopSpec& s) noexcept
     {
@@ -122,6 +132,7 @@ private:
     double unit_ = 0;         // the master's place, in units since the start: a bar's first is a multiple of a bar
     std::int64_t origin_ = 0; // where a round starts
     double perFrame_ = 0;     // units in a frame
+    double settled_ = 0;      // where what plays last changed
     BeatMarks marks_, heldMarks_;
     BeatMarks::Place anchor_;  // the held recording's end when it was taken
     double anchorUnit_ = 0;    // the unit there

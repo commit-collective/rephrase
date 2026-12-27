@@ -1,6 +1,9 @@
 // The audio engine. LINE IN goes into a ring all the time and is measured for the screen. Takes are cut from the ring
-// and loop: in PHONES, and on MAIN once sent there (engine/Takes.h). A deck on LINE IN is never passed through, or it
-// would be heard twice.
+// and loop once launched (engine/Takes.h). A deck on LINE IN is never passed through, or it would be heard twice.
+//
+// MAIN and PHONES play the same. While CUE is on, MAIN goes on with a recording of the sequence it played, looping, and
+// what plays is heard in PHONES alone. Everything else is as without it. CUE off, MAIN has what plays again from the
+// launch boundary on.
 //
 // It is the audio device's hal::AudioCallback (the CodecGroup calls process() once per period on its real-time
 // thread). The UI sends it commands through a lock-free queue: a pad, the followed deck's last beat, the settings. It
@@ -43,23 +46,23 @@ struct TakeCommand
 {
     enum class Kind : std::uint8_t
     {
-        Arm,          // slot, buffer, capacity, spare: an empty pad, or a new take of a playing one
-        Retro,        // slot, buffer, capacity, spare: the beats that just played
-        Cancel,       // slot
-        Main,         // slot: starts from its top or stops, on the master's next bar
-        Phones,       // slot: in or out of the headphones
-        Clear,        // slot
-        Grid,         // the input deck: where takes are cut
-        MasterGrid,   // the master: where takes play
-        Settings,     // length, grid, offset
-        Play,         // the transport: pauses, goes on, or starts again what STOP stopped
-        Stop,         // the transport: the takes on MAIN stop on the next bar, at once the second time
-        Controls,     // slot, controls: performing mode's knobs
-        Source,       // source: what the takes armed from now on are cut from
-        Restore,      // slot, restored: a whole take put back
-        Rebind,       // slot, take, buffer, stems: a whole take's audio, moved or just split
-        Switch,       // slot, pad: its part of a snapshot, staged
-        SwitchGo,     // the parts staged: on the next bar, all on the same one
+        Arm,        // slot, buffer, capacity, spare: an empty pad, or a new take of a playing one
+        Retro,      // slot, buffer, capacity, spare: the beats that just played
+        Cancel,     // slot
+        Main,       // slot: starts from its top or stops, on the master's next bar
+        Cue,        // on, once MAIN's sequence is recorded whole, or off on the launch boundary. Undone while it waits
+        Clear,      // slot
+        Grid,       // the input deck: where takes are cut
+        MasterGrid, // the master: where takes play
+        Settings,   // length, grid, offset
+        Play,       // the transport: pauses, goes on, or starts again what STOP stopped
+        Stop,       // the transport: the takes on MAIN stop on the next bar, at once the second time
+        Controls,   // slot, controls: performing mode's knobs
+        Source,     // source: what the takes armed from now on are cut from
+        Restore,    // slot, restored: a whole take put back
+        Rebind,     // slot, take, buffer, stems: a whole take's audio, moved or just split
+        Switch,     // slot, pad: its part of a snapshot, staged
+        SwitchGo,   // the parts staged: on the next bar, all on the same one
         SwitchCancel, // what SwitchGo asked for, as long as its bar has not come
         MainFx,       // fx, fxOn: the effect on MAIN. Off waits for a drop that is on its way
         Drop, // pads, fx, fxOn: these go on or off MAIN and its effect is as given, all on the next launch boundary
@@ -125,12 +128,10 @@ public:
     {
         return mainPeaks_[static_cast<std::size_t>(channel & 1)].exchange(0.0f);
     }
-    // The input monitor: LINE IN in PHONES with the cued takes, never in MAIN (engine/Monitor.h).
+    // The input monitor: LINE IN in PHONES with the takes, never in MAIN (engine/Monitor.h).
     void setInputMonitor(bool on) noexcept { monitor_.store(on, std::memory_order_relaxed); }
-    // Whether the cued takes are heard in PHONES: not in SAMPLING mode, where only the input is
+    // Whether the takes are heard in PHONES: not in SAMPLING mode, where only the input is
     void setPhonesTakes(bool on) noexcept { phonesTakes_.store(on, std::memory_order_relaxed); }
-    // PHONES between the cue (1) and MAIN (0), engine/Monitor.h
-    void setPhonesMix(float share) noexcept { phonesShare_.store(share, std::memory_order_relaxed); }
     float loadAverage() const noexcept { return loadAvg_.load(std::memory_order_relaxed); } // share of the period
     float takeLoadMax() noexcept { return loadMax_.exchange(0.0f); }
     // The engine's share of each period since the last call, on average and at most, for the system meter. [UI]
@@ -211,14 +212,10 @@ private:
     std::atomic<bool> phonesTakes_{true};
     float phonesTakesGain_ = 1; // the audio thread's, ramps toward phonesTakes_
     static constexpr int kScratchFrames = kPeriodMax;
-    std::array<float, kScratchFrames> phonesL_{}, phonesR_{};     // the takes' PHONES before the alignment
-    std::array<float, kScratchFrames> mainL_{}, mainR_{};         // the takes' MAIN
-    std::array<float, kScratchFrames> mainHeldL_{}, mainHeldR_{}; // and as the blend hears it
-    std::array<float, kScratchFrames> tapL_{}, tapR_{};           // the take recorded from, as it sounds
+    std::array<float, kScratchFrames> mainL_{}, mainR_{};     // what plays, then MAIN
+    std::array<float, kScratchFrames> phonesL_{}, phonesR_{}; // what plays, for PHONES
+    std::array<float, kScratchFrames> tapL_{}, tapR_{};       // the take recorded from, as it sounds
     PhonesAlign phonesAlign_;
-    PhonesAlign mainAlign_; // MAIN for the blend, held back as the cue is
-    PhonesMix phonesMix_;
-    std::atomic<float> phonesShare_{0.5f};
     std::atomic<float> loadAvg_{0}, loadMax_{0}, meterMax_{0};
     // The sum of the periods' loads in units of 1/10000 and their count. They wrap: the meter takes differences.
     std::atomic<std::uint32_t> loadSum_{0}, loadCount_{0};
@@ -244,10 +241,24 @@ private:
     } dropFx_; // what mainFx_ is set to with the drop
     void settleMainFx() noexcept;
     void followMainLoop(std::uint64_t first) noexcept;
+    bool loopUpTo(Looper& looper, int n, const FxClock& clock, bool heard, std::int64_t left,
+                  const LoopSpec& next) noexcept;
     void loopMain(std::uint64_t first, int n, const FxClock& clock) noexcept;
-    std::vector<float> loopStorage_; // two recordings of MAIN
+    std::vector<float> loopStorage_; // two recordings of MAIN, before its effect
     Looper looper_;
-    LoopSpec nextLoop_; // what looper_ becomes on the boundary the bank waits for
+    // CUE
+    int sequence() const noexcept;
+    CueState cueState() const noexcept;
+    void toggleCue() noexcept;
+    void roomMain(std::uint64_t first, int n, const FxClock& clock) noexcept;
+    static constexpr int kRoomBeats = kLongestTake + 2; // Looper::hold's room to start on a beat
+    std::vector<float> roomStorage_;                    // two recordings of what plays, with MAIN's effect
+    Looper room_;
+    bool fxChanged_ = false;        // MAIN's effect was set
+    std::uint32_t mainChanges_ = 0; // the takes' and the loop's, as room_ last knew them
+    LoopState mainLoop_;
+    bool roomPlays_ = false; // whether MAIN plays, held or not
+    LoopSpec nextLoop_;      // what looper_ becomes on the boundary the bank waits for
     bool mainStopped_ = true;
     static constexpr std::uint32_t kCommands = 64;
     base::rt::SpscQueue<TakeCommand, kCommands> commands_;

@@ -62,7 +62,7 @@ private:
 };
 
 // The pad a new take goes to when none is empty: never one that MAIN plays or is about to, or one of `kept`. A take no
-// snapshot has (`stored`, one bit each) goes first, then one out of the headphones, where new takes start, then the one
+// snapshot has (`stored`, one bit each) goes first, then the one
 // MAIN heard longest, then the oldest. -1: none can go.
 inline int padToReuse(std::span<const engine::TakeInfo> takes, const PadPage& page, const Wear& wear,
                       std::uint32_t stored, std::uint32_t kept) noexcept
@@ -71,7 +71,7 @@ inline int padToReuse(std::span<const engine::TakeInfo> takes, const PadPage& pa
     const auto rank = [&](int slot)
     {
         const auto& t = takes[static_cast<std::size_t>(slot)];
-        return std::tuple((stored & (1u << slot)) != 0, t.inPhones || t.cueWait, -wear.beats(slot), t.id);
+        return std::tuple((stored & (1u << slot)) != 0, -wear.beats(slot), t.id);
     };
     for (int pad = 0; pad < kPadsPerPage; ++pad)
     {

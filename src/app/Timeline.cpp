@@ -177,7 +177,7 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
         { return st == TakeCell::State::Recording || st == TakeCell::State::Armed; };
         if (recording(c.state) || (c.state == TakeCell::State::Playing && recording(c.next))) // or recorded again
             return 1;
-        if (c.state == TakeCell::State::Playing && (c.onMain || c.inPhones))
+        if (c.state == TakeCell::State::Playing && c.onMain)
             return 2;
         return c.state == TakeCell::State::Playing ? 3 : 4;
     };
@@ -266,13 +266,10 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
                 until.silent = paused;
                 add(until);
             }
-            // Heard nowhere: stopped and out of the headphones, or on MAIN while paused
-            p.silent = c.onMain ? paused : ! c.inPhones && ! c.startWait && ! c.cueWait;
+            // Not heard: stopped, or paused
+            p.silent = c.onMain ? paused : ! c.startWait;
             // One nobody hears stands still at its top
-            p.roundStart = c.launchBeats >= 0       ? c.launchBeats
-                           : c.cueWait              ? std::max(c.cueBeats, 0.0f)
-                           : c.onMain || ! p.silent ? -c.progress * round
-                                                    : 0;
+            p.roundStart = c.launchBeats >= 0 ? c.launchBeats : c.onMain || ! p.silent ? -c.progress * round : 0;
             p.from = std::max(p.roundStart, 0.0f);
             p.to = v.aheadBeats;
             add(p);

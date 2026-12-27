@@ -14,11 +14,10 @@
 //   Playing → Empty (cleared: it fades out)
 //   Playing, armed again → a new take cut beside it, which replaces it once whole and plays on where it played
 // Two decks give beats: the input deck, whose boundaries the takes are cut on, and the master, whose bars they play
-// on. The decks are taken to be synced. Once whole, a take plays on in the headphones straight from its end, a loop
-// that starts where it ended, in the deck's phase, and is stopped on MAIN. Started, it launches from its top on the
-// master's next bar, like a clip launched with a bar's quantize, and plays on MAIN. Stopped, it leaves MAIN on the
-// master's next bar. PHONES is apart: a take goes in from its top on the master's next bar, or at once and in its phase
-// when it plays on MAIN, and out at once.
+// on. The decks are taken to be synced. Once whole, a take is stopped: it runs on unheard, in the deck's phase.
+// Started, it launches from its top on the master's next bar, like a clip launched with a bar's quantize, and plays on
+// MAIN. Stopped, it leaves MAIN on the master's next bar. MAIN is the mix of what plays here. Where that mix is heard,
+// the speakers or only the headphones, is the engine's to say (engine/Engine.h).
 // A take moves back in line with a short crossfade when two of the master's
 // bars in a row find it off by the same amount, more than kDriftFrames. One bar alone moves nothing: a beat packet
 // that comes late, or a beat count that is briefly wrong, would throw it off. A smaller offset is eased back a little
@@ -41,7 +40,7 @@ namespace engine
 {
 inline constexpr int kSeamFrames = 128;      // recorded past the end and blended into the start: a loop without a click
 inline constexpr int kPeriodMax = 1024;      // the most frames one process() may bring
-inline constexpr int kRampFrames = 256;      // a take fading in or out of an output
+inline constexpr int kRampFrames = 256;      // a take fading in or out of MAIN
 inline constexpr int kLaunchFadeFrames = 32; // a take starting from silence on its bar: no click, the hit kept
 inline constexpr int kJumpFrames = 256;      // the crossfade when a take moves back in line
 inline constexpr int kDriftFrames = 220;     // 5 ms: a take further from the deck's bar than this is moved
@@ -82,8 +81,6 @@ struct TakeInfo
     bool stopWait = false;      // leaves MAIN on the master's next bar
     std::uint32_t launches = 0; // how often the pad started from its top on MAIN: one more is a launch that landed
     bool switching = false;     // a snapshot's switch waits for the master's next bar
-    bool inPhones = false;      // in the headphones
-    bool cueWait = false;       // starts in them from its top on the master's next bar
     // A new take of a playing pad, armed or recording: it replaces this one once whole
     TakeState next = TakeState::Empty;
     bool nextWaiting = false;
@@ -91,7 +88,6 @@ struct TakeInfo
     float nextProgress = 0, nextWaitBeats = 0;
     bool waiting = false;   // armed, but the deck gives no beats: it does not play, or is not followed
     float launchBeats = -1; // playing: beats until it launches from its top, -1 when it does not wait to
-    float cueBeats = -1;    // playing: beats until it starts in the headphones, -1 when it does not wait to
     float cutAgoMs = -1;    // recording or playing: how long ago its cut started
     int beats = 0;
     int cutBeats = 0;         // playing: its beats as cut, before TEMPO MATCH HALF/DOUBLE
@@ -183,7 +179,7 @@ public:
     // Arms an empty slot, or a new take of a playing one in another buffer: the old one plays until the new one is
     // whole. `buffer` holds 2 * capacity floats. `now` is the frame the pad was hit at. `internal`: it is cut from
     // the internal ring (attachInternal) rather than from LINE IN's. `spare`: over a take MAIN can spare, or refused
-    // (an event), and the new one starts in the headphones.
+    // (an event).
     bool arm(int slot, float* buffer, std::uint32_t capacityFrames, std::uint64_t now, bool internal = false,
              bool spare = false) noexcept;
     // Where a take armed as internal is cut from: a ring of what Rephrase plays itself, numbered as LINE IN's ring is,
@@ -219,9 +215,18 @@ public:
     // The frames from `first` to there, kNever when nothing is asked for
     static constexpr std::int64_t kNever = INT64_MAX;
     std::int64_t framesToLoop(std::uint64_t first) noexcept;
-    // Into the headphones from its top on the master's next bar, again before that: undone. One MAIN plays or that is
-    // recorded from joins them at once, where it is. Out of them at once.
-    void togglePhones(int slot) noexcept;
+    // The cue ends on the launch boundary (engine/Engine.h), until keepCue
+    void leaveCue() noexcept;
+    void keepCue() noexcept { scheduler_.cancelCueEnd(); }
+    bool leavingCue() const noexcept { return scheduler_.cueEnding(); }
+    double beatsToCueEnd() const noexcept; // -1 without the master's tempo
+    std::int64_t framesToCueEnd(std::uint64_t first) noexcept;
+    // The beats after which what MAIN plays comes round, in quarters: the first whole number of rounds of every take on
+    // it, kLongestTake at most. 0 with none.
+    int mainQuarters() const noexcept;
+    // Goes up when what MAIN plays is changed: a take there or not, another one, launched again, its knobs, a pause.
+    // Not for what a take does by itself, as VARY's turns. As of the last period.
+    std::uint32_t mainChanges() const noexcept { return mainChanges_; }
     void clear(int slot) noexcept; // any take: gone, a playing one after a fade
     // A whole take put back on a pad, as undo or a loaded session brings it. On an empty pad it comes back stopped. On
     // a playing one it takes the playing take's place at once, in its phase, while that one fades out. Refused while
@@ -240,10 +245,10 @@ public:
     };
     bool restore(int slot, const Restored& r) noexcept;
     // A pad's part of a snapshot, on the master's next bar, with the launches and stops it needs on that bar. A new
-    // take comes in stopped and launches from its top, in the headphones if the pad was. A take kept plays on in its
-    // phase, its knobs gliding, or starts again from its top with `restart`. switchTo stages a pad's part, and switchGo
-    // asks every part staged for the same bar, so a snapshot never falls on two. Asked again before the bar, the last
-    // one wins. At once without bars. STOP takes a waiting switch off MAIN.
+    // take comes in stopped and launches from its top. A take kept plays on in its phase, its knobs gliding, or starts
+    // again from its top with `restart`. switchTo stages a pad's part, and switchGo asks every part staged for the same
+    // bar, so a snapshot never falls on two. Asked again before the bar, the last one wins. At once without bars. STOP
+    // takes a waiting switch off MAIN.
     struct Switch
     {
         enum class Take : std::uint8_t
@@ -276,10 +281,10 @@ public:
     // False when ignored.
     bool setControls(int slot, const TakeControls& c, int countBeats = 0, std::uint32_t take = 0) noexcept;
 
-    // One period: [first, first + frames). The ring already holds these frames. Adds the takes to the outputs.
-    // `tapSlot`'s take is also added to `tapL` and `tapR`, as it sounds before MAIN and PHONES, whether heard or not.
-    void process(const CaptureRing& ring, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
-                 float* phonesR, int tapSlot = -1, float* tapL = nullptr, float* tapR = nullptr) noexcept;
+    // One period: [first, first + frames). The ring already holds these frames. Adds the takes to MAIN.
+    // `tapSlot`'s take is also added to `tapL` and `tapR`, as it sounds before MAIN, whether heard or not.
+    void process(const CaptureRing& ring, std::uint64_t first, int frames, float* mainL, float* mainR, int tapSlot = -1,
+                 float* tapL = nullptr, float* tapR = nullptr) noexcept;
 
     // The takes' effects: kEffectFloats of memory for them, set before the first period. Without it every
     // take plays dry.
@@ -346,11 +351,9 @@ private:
         double clock = 0, oldClock = 0;
         std::int64_t clockFrame = 0;
         int jumpLeft = 0, jumpFrames = kJumpFrames;
-        float phones = 0, main = 0;       // gains now
-        int fadePhones = 0, fadeMain = 0; // frames left of the short fade in from silence at a launch
-        bool toMain = false;              // plays on MAIN
-        bool inPhones = false;            // plays in the headphones
-        bool launched = false;            // has launched since it was cut: silent until then
+        float main = 0;      // MAIN's gain now
+        int fadeMain = 0;    // frames left of the short fade in from silence at a launch
+        bool toMain = false; // plays on MAIN
         bool clearing = false;
         bool moveSeen = false; // the last bar found it off by `move`
         double move = 0;       // in output frames
@@ -396,11 +399,9 @@ private:
     static double roundOf(const Take& t) noexcept; // a round's frames as it plays, LENGTH's
     static double sliceOf(const Take& t) noexcept; // a slice's frames as it plays, MARKER's, 0 on a plain REPITCH
     static std::uint32_t startOf(const Take& t) noexcept; // where a round starts in its frames, START's
-    void render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
-                float* phonesR) noexcept;
+    void render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR) noexcept;
     // The pad's takes through its effects
-    void renderThrough(int slot, std::uint64_t first, int frames, float* mainL, float* mainR, float* phonesL,
-                       float* phonesR) noexcept;
+    void renderThrough(int slot, std::uint64_t first, int frames, float* mainL, float* mainR) noexcept;
     void followLoop() noexcept;
     double searchFrom(const Take& t) const noexcept;
     std::optional<Beat> cutAt(const Take& t) const noexcept; // the boundary an armed take is cut on
@@ -449,7 +450,16 @@ private:
     std::array<Switch, kTakes> switch_{};          // what each pad's switch does on its bar
     std::array<std::uint32_t, kTakes> launches_{}; // as TakeInfo says
     std::uint32_t staged_ = 0;                     // the pads whose switch waits for switchGo
-    std::uint32_t resume_ = 0;                     // the takes STOP stopped, one bit each: PLAY starts them again
+    struct OnMain                                  // what makes a pad sound as it does on MAIN
+    {
+        std::uint32_t take = 0, launches = 0; // `take` 0 when it is not heard
+        TakeControls controls;
+        bool operator==(const OnMain&) const = default;
+    };
+    std::array<OnMain, kTakes> onMain_{}; // as of the last period
+    std::uint32_t mainChanges_ = 0;
+    void followMain() noexcept;
+    std::uint32_t resume_ = 0; // the takes STOP stopped, one bit each: PLAY starts them again
     void setTransport(Transport t) noexcept;
     double playingSince_ = 0;         // the first beat of the deck's current run of beats
     std::int64_t audioSince_ = 0;     // the first input frame of the deck and track that play now, 0 when not known
@@ -463,8 +473,8 @@ private:
     struct PadEffects
     {
         FxChain chain;
-        float toMain = 0, toPhones = 0; // where they are heard: kept where they were last while they ring out
-        bool replaced = false;          // another take came to the pad: its effects are not set yet
+        float toMain = 0;      // how much MAIN hears of them: kept as it was last while they ring out
+        bool replaced = false; // another take came to the pad: its effects are not set yet
     };
     std::array<PadEffects, kTakes> effects_{};
     // What still rings of a sound that is over, while the pad goes on with another: the effects move here with where
@@ -475,21 +485,21 @@ private:
         enum class Feed
         {
             None,
-            Left, // what the take leaves, MAIN or PHONES too, while it goes on in PHONES or for INPUT
+            Left, // what the take leaves on MAIN, while it goes on for INPUT
             Old,  // the take before, replaced on the pad
-            Cue,  // the place it was at in PHONES, before its launch onto MAIN
+            Tap,  // the place it was at for INPUT, before its launch onto MAIN
         };
         PadEffects effects;
         int slot = -1;
         Feed feed = Feed::None;
-        int cue = 0; // frames of the cue's fade left
+        int fade = 0; // Tap: frames left of it
     };
     std::array<Tail, kTails> tails_{};
     bool leaves(int slot) const noexcept;              // a tail of its own still rings
     Tail* ringOut(int slot, Tail::Feed feed) noexcept; // the pad's effects to a free tail, null when there is none
     Grid beats_;                                       // the master's, as it last gave any
-    // The pad being rendered through its effects: for MAIN, PHONES and the tap
-    std::array<std::array<float, kPeriodMax>, 8> dry_{};
+    // The pad being rendered through its effects: for MAIN, the tap and a tail
+    std::array<std::array<float, kPeriodMax>, 6> dry_{};
     bool throughEffects_ = false; // the take rendered now goes into its effects
     std::array<TakeEvent, 64> events_{};
     std::size_t eventHead_ = 0, eventTail_ = 0;

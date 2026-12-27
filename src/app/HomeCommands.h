@@ -33,8 +33,9 @@ struct HomeCommand
         Sampling,     // LIVE SAMPLING
         Play,
         Stop,
-        PhonesMix,  // the strip on the PHONES page or with SHIFT: value 0 (MAIN) to 127 (the cue)
-        StripFx,    // the strip otherwise: value 0 to 127, how much of MAIN's effect
+        Cue,        // MUTE
+        CueDrop,    // SHIFT + MUTE: back to what MAIN plays
+        StripFx,    // the strip: value 0 to 127, how much of MAIN's effect
         StripUp,    // the finger off the strip
         StripHold,  // STRIP HOLD
         Pad,        // value: the pad, 0 to 15
@@ -61,22 +62,7 @@ struct HomeCommand
     int knob = 0;
 };
 
-// What a touch of the strip is for, from its start until the finger lifts
-enum class StripUse : std::uint8_t
-{
-    None, // no finger on it
-    Phones,
-    Fx,
-};
-// What decides an event's meaning beyond the event itself
-struct HomeCommandState
-{
-    bool shift = false;
-    bool phonesPage = false;
-    StripUse strip = StripUse::None;
-};
-
-inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandState& s) noexcept
+inline HomeCommand homeCommand(const hal::ControlEvent& e, bool shift) noexcept
 {
     using K = hal::ControlEvent::Kind;
     using C = hal::Control;
@@ -84,13 +70,13 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandStat
     const bool press = e.kind == K::Press;
     if (e.control == C::Shift && (press || e.kind == K::Release))
         return {H::Shift, press ? 1 : 0};
-    if (e.control == C::Back && press && s.shift)
+    if (e.control == C::Back && press && shift)
         return {H::Quit};
     if (e.control == C::ExtNudgeDown || e.control == C::ExtNudgeUp)
     {
         const bool up = e.control == C::ExtNudgeUp;
         if (press)
-            return s.shift ? HomeCommand{H::Nudge, up ? 1 : -1} : HomeCommand{up ? H::Redo : H::Undo};
+            return shift ? HomeCommand{H::Nudge, up ? 1 : -1} : HomeCommand{up ? H::Redo : H::Undo};
         if (e.kind == K::Release) // whichever goes up first, SHIFT or NUDGE
             return {H::Nudge, 0};
     }
@@ -104,18 +90,18 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandStat
         return {H::Sync};
     if (e.control == C::FxOn && press)
         return {H::FxOn};
-    if (e.control == C::FxSelect && press && s.shift)
+    if (e.control == C::FxSelect && press && shift)
         return {H::FxPick};
     if (e.control == C::FxLevel && e.kind == K::Value)
         return {H::FxLevel, static_cast<int>(e.value)};
     if (e.control == C::Selector && e.kind == K::Turn)
-        return {s.shift ? H::Zoom : H::Browse, static_cast<int>(e.value)};
+        return {shift ? H::Zoom : H::Browse, static_cast<int>(e.value)};
     if (e.control == C::SelectorPush && press)
         return {H::BrowsePush};
     if (e.control == C::Pattern && press)
-        return {s.shift ? H::ArrangeRec : H::Arrange};
+        return {shift ? H::ArrangeRec : H::Arrange};
     if ((e.control == C::Bar1 || e.control == C::Bar2 || e.control == C::Bar3 || e.control == C::Bar4) && press)
-        return {s.shift ? H::SnapshotPage : H::Layout, static_cast<int>(e.control) - static_cast<int>(C::Bar1)};
+        return {shift ? H::SnapshotPage : H::Layout, static_cast<int>(e.control) - static_cast<int>(C::Bar1)};
     if (e.control == C::LiveSampling && press)
         return {H::Sampling};
     if (e.control == C::Play && press)
@@ -123,26 +109,25 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, const HomeCommandStat
     if (e.control == C::Stop && press)
         return {H::Stop};
     if (e.control == C::Strip && (e.kind == K::Touch || e.kind == K::Value))
-    {
-        const bool phones = s.strip == StripUse::None ? s.phonesPage || s.shift : s.strip == StripUse::Phones;
-        return {phones ? H::PhonesMix : H::StripFx, std::clamp(static_cast<int>(e.value), 0, 127)};
-    }
+        return {H::StripFx, std::clamp(static_cast<int>(e.value), 0, 127)};
     if (e.control == C::Strip && e.kind == K::Release)
         return {H::StripUp};
     if (e.control == C::StripHold && press)
         return {H::StripHold};
-    if (e.control == C::PadModeHotSlice && press && s.shift)
+    if (e.control == C::PadModeMute && press)
+        return {shift ? H::CueDrop : H::Cue};
+    if (e.control == C::PadModeHotSlice && press && shift)
         return {H::Vary};
-    if (e.control == C::StripMode && press && s.shift)
+    if (e.control == C::StripMode && press && shift)
         return {H::Loop};
     if (hal::isPad(e.control) && press)
         return {H::Pad, hal::indexOf(e.control) - 1};
     if (hal::isPad(e.control) && e.kind == K::Release)
         return {H::PadUp, hal::indexOf(e.control) - 1};
     if (e.control == C::Rec && press)
-        return {s.shift ? H::RecRetro : H::Rec};
+        return {shift ? H::RecRetro : H::Rec};
     if (hal::isStep(e.control) && press)
-        return {s.shift ? H::StepHold : H::Step, hal::indexOf(e.control) - 1};
+        return {shift ? H::StepHold : H::Step, hal::indexOf(e.control) - 1};
     if (hal::isStep(e.control) && e.kind == K::Release)
         return {H::StepUp, hal::indexOf(e.control) - 1};
     if (hal::isKnob(e.control) && e.kind == K::Turn)
@@ -155,7 +140,6 @@ enum class PadAct : std::uint8_t
 {
     Nothing,
     HoldToDelete, // SHIFT on a take: held for a second, it is deleted
-    Phones,       // the PHONES page: in or out of the headphones
     Again,        // SAMPLING on a playing take: a new take of it, which replaces it once whole
     CancelAgain,  // the same while that new take is armed or recording: dropped
     Record,       // an empty pad in SAMPLING: armed for the next boundary
@@ -164,13 +148,11 @@ enum class PadAct : std::uint8_t
     Cancel,       // an armed or recording take: dropped
 };
 
-inline PadAct padAct(const engine::TakeInfo& take, bool sampling, bool shift, bool phonesPage) noexcept
+inline PadAct padAct(const engine::TakeInfo& take, bool sampling, bool shift) noexcept
 {
     using S = engine::TakeState;
     if (take.state != S::Empty && shift)
         return PadAct::HoldToDelete;
-    if (phonesPage)
-        return take.state == S::Playing ? PadAct::Phones : PadAct::Nothing;
     if (take.state == S::Playing && sampling)
         return take.next != S::Empty ? PadAct::CancelAgain : PadAct::Again;
     if (take.state == S::Empty)

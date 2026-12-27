@@ -67,16 +67,6 @@ inline PadColours padColours(PadLook look, const UiContext& ctx, float fillAlpha
     return stopped;
 }
 
-// In the headphones: a corner of the PHONES colour
-inline void phonesMark(DrawList& dl, const TakeCell& c, const RectF& r, float size, const ::gui::tokens::Palette& p)
-{
-    const RectF at{r.x + r.w - size, r.y, size, size};
-    if (c.state == TakeCell::State::Playing && c.inPhones)
-        dl.fill(at, p.cue);
-    else if (c.state == TakeCell::State::Playing && c.cueWait) // hollow until its bar
-        dl.stroke(at, p.cue, 2);
-}
-
 // A take's name: large when asked and it fits, else smaller, then cut with an ellipsis. On the selected pad a
 // name still too long scrolls instead, a letter at a time, with a pause at each end.
 inline void padName(DrawList& dl, const UiContext& ctx, const std::string& name, float x, float y, float width,

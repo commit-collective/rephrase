@@ -19,7 +19,7 @@ Follow the [USB and boot menu instructions](../README.md#run-it) to start Rephra
 | LINK | Timing and track information from the players |
 | LINE IN | The sound you want to record, from a player or mixer send |
 | MAIN | The takes you launch, to a separate channel on your mixer |
-| PHONES | Your cue mix and a monitoring copy of MAIN |
+| PHONES | The same as MAIN, or what you prepare while CUE is on |
 
 If you use a mixer send, leave Rephrase's return channel out of that send to avoid a feedback loop.
 Keep the original deck audible through the mixer. Rephrase doesn't add LINE IN to MAIN.
@@ -36,12 +36,12 @@ deck 2's grid. Match the audio route to your selection, manually or with a [MIDI
 
 Start with a playing deck, a steady beat and no active CDJ loop. Check that the IN meter moves.
 
-1. Press **LIVE SAMPLING** so it lights up. Check that **MUTE** is off.
+1. Press **LIVE SAMPLING** so it lights up.
 2. Turn knob 1 to the player feeding LINE IN. Set **LENGTH** and **GRID** to 4 beats.
 3. Press an empty pad before the next downbeat. It blinks red while waiting and stays red for one bar.
 4. When the pad dims, the take is recorded. Press **LIVE SAMPLING** to turn it off.
-5. Listen in PHONES. The take is looping privately. The audience still hears the original deck through
-   the mixer. The six knobs now control the selected take.
+5. The take waits in silence, and the six knobs now control it. To hear it before the audience does, press
+   **MUTE** to turn CUE on. See [Headphones](#headphones).
 6. Press the pad. It flashes, then turns green as the take starts from the top on the master's next bar.
    Bring up the Rephrase channel on the mixer.
 7. Press the pad again to stop it on the next bar. Press it once more before the bar to cancel the stop.
@@ -77,7 +77,7 @@ to their startup values. A value shows gray where a tap would put it, and white 
 
 ### Record, replace or cancel
 
-With **MUTE** off and **LIVE SAMPLING** lit, press an empty pad to arm a recording. Aim just before
+With **LIVE SAMPLING** lit, press an empty pad to arm a recording. Aim just before
 the boundary. A press up to about 60 ms late can still catch it. Press the pad again while it's waiting
 or recording to cancel.
 
@@ -85,14 +85,14 @@ or recording to cancel.
 is waiting or recording to cancel it.
 
 With no empty pad left, REC records over a take you can spare, and the screen names it. It never picks a take that
-plays on MAIN or is about to. Takes that no snapshot uses go first, then those out of the headphones, then the ones
-MAIN played the longest. The new take starts in the headphones. If you launch the old take while the new one still records,
+plays on MAIN or is about to. Takes that no snapshot uses go first, then the ones
+MAIN played the longest. The new take waits for its pad. If you launch the old take while the new one still records,
 the old one stays and the new one is dropped. **NUDGE −** brings the old take back. If every pad is
 busy, the screen says NO PAD CAN GIVE WAY.
 
 Press a pad that already holds a take to record a replacement. The old take keeps playing until the
-new recording is complete. The replacement inherits the old take's MAIN and PHONES routing. **If the
-old take is live, the replacement goes live too.** Use an empty pad to audition an alternative privately.
+new recording is complete. **If the old take plays, the replacement plays
+too.** If it is stopped, the new one waits for its pad. Use an empty pad to try an alternative.
 
 ### Catch something that just played
 
@@ -100,7 +100,7 @@ old take is live, the replacement goes live too.** Use an empty pad to audition 
 empty pad, or over a take you can spare when every pad is full, as REC does. The old take goes only once the new one
 is there.
 
-To choose the pad yourself, hold **SHIFT** and press an **empty** pad with the PHONES page closed. This
+To choose the pad yourself, hold **SHIFT** and press an **empty** pad. This
 works in either mode.
 A retro take ends at the last available grid boundary. With LENGTH 8 and GRID 4, you get the two bars
 ending on the last downbeat, even if you're halfway through the next bar.
@@ -113,9 +113,9 @@ before the change, into the previous source. A stop or load between two tracks d
 ### Record Rephrase's own sound
 
 Turn INPUT past deck 4 to record what Rephrase plays instead of LINE IN. **MAIN** records Rephrase's MAIN
-output: the takes on air, mixed as the audience hears them from Rephrase, without the headphones' cue.
-**TAKE 1–16** records one take as its knobs make it sound, with its LEVEL, PITCH and FILTER, whether MAIN or
-PHONES carries it or not. Use it to bounce a few takes into one, or to keep a take's pitch and filter as a new
+output: the takes on air, mixed as the audience hears them from Rephrase. While CUE is on it records what you hear instead.
+**TAKE 1–16** records one take as its knobs make it sound, with its LEVEL, PITCH and FILTER, whether it plays
+or not. Use it to bounce a few takes into one, or to keep a take's pitch and filter as a new
 take.
 
 These choices show in violet, on the knob, in the header and above the waveform. The takes are cut on the
@@ -127,7 +127,7 @@ take is complete. The take INPUT records from can't be deleted or recorded again
 from it. Recording a take over itself still works, since the old take plays on until the new one is complete.
 
 **To delete a take**, hold SHIFT and its occupied pad for one second, then let go. Release early to cancel.
-Check the pad first. SHIFT + holding an occupied pad means delete, even on the PHONES page. A short SHIFT + tap only
+Check the pad first. SHIFT + holding an occupied pad means delete. A short SHIFT + tap only
 selects the take.
 
 **To copy a take**, hold SHIFT and its pad, then press an empty pad before you let go. The copy has the same sound, knobs,
@@ -136,24 +136,30 @@ is not deleted, and you can press more empty pads while you still hold it. A cop
 
 ## Headphones
 
-A new take loops in PHONES before you launch it on MAIN. A dim pad can still be audible in your headphones. While
-**LIVE SAMPLING** is lit you hear the input there and none of the takes. They come back when you turn it off.
+PHONES plays what MAIN plays, until you turn on **CUE**. Then what you do is heard in PHONES only, and the audience
+keeps hearing what MAIN played before.
 
-- **MUTE** opens the PHONES page. Press a pad to add its take to the cue. It starts from its top on the
-  next bar, and the pad flashes until then. A take that plays on MAIN joins at once, in time with MAIN. Press the pad
-  again to take it out at once. MAIN never changes. Press MUTE again to return to normal pad controls.
-- **SHIFT + LIVE SAMPLING** toggles LINE IN in the cue without changing modes. Tapping the IN meter
-  does the same. The meter lights up when monitoring is on.
-- **Touch strip** blends cue and MAIN on the PHONES page. Everywhere else, hold SHIFT to blend. Without SHIFT the
-  strip [plays MAIN's effect](#mains-effect). The top is cue only, the bottom is MAIN only, and the middle
-  lets you hear both. The blend starts in the middle every time you start Rephrase.
+- **MUTE** turns CUE on. MAIN goes on with a loop of what it just played, long enough to hold every take on it once, up
+  to 32 beats. Everything else works as before: pads, snapshots, PLAY, STOP, knobs, effects and loops. You just hear
+  it in PHONES alone.
+- **MUTE again** brings what you hear in PHONES to MAIN on the next launch boundary, as a snapshot would.
+- **SHIFT + MUTE** drops your changes. On the next boundary the pads go back to what they were when CUE came on, and CUE
+  stays on. MAIN's effect keeps its settings.
+- **SHIFT + LIVE SAMPLING** adds LINE IN to PHONES without changing modes. Tapping the IN meter does the same. The
+  meter lights up when monitoring is on.
 
-The header shows the blend between CUE and MAIN. The strip lamps show its direction from the middle.
-Turning down the cue blend doesn't remove any take from your cue selection.
+CUE comes on at once when MAIN has already played its takes through since the last change. If not, MUTE blinks and the
+header counts the beats until it has. What you launch before that still goes to MAIN. Press MUTE again to call it off.
+With nothing on MAIN, MAIN stays silent while you work.
+
+MUTE stays lit while CUE is on, and the header shows PHONES under CUE. MAIN's loop has its effect in it, so the strip and
+the FX knobs change only what you hear. The OUT meter shows what the audience gets.
+
+While **LIVE SAMPLING** is lit you hear the input in PHONES and none of the takes. They come back when you turn it off.
 
 ## Performing
 
-Turn off **LIVE SAMPLING** and close the PHONES page. Press a recorded pad to launch it from the top
+Turn off **LIVE SAMPLING**. Press a recorded pad to launch it from the top
 or stop it on the master's next bar. Press again while it flashes to cancel the request.
 
 Launches, stops, STOP and snapshots all wait for the master's next bar by default. **LAUNCH QUANTIZE** in the
@@ -238,8 +244,8 @@ them on the step keys, in four pages of 16, and switch between them to build a p
 
 When a snapshot switches in, each pad takes the snapshot's take and knobs. Every take the snapshot plays starts from its
 top on that bar, even one that was playing already, so its takes always line up the same way. Arm the snapshot that is
-playing to start it over. The pads the snapshot does not play stop, and an empty pad in the snapshot is emptied. Your
-PHONES cue, the selected pad and the view stay as they are. While the switch waits for its bar, the pads it
+playing to start it over. The pads the snapshot does not play stop, and an empty pad in the snapshot is emptied. The
+selected pad and the view stay as they are. While the switch waits for its bar, the pads it
 changes refuse presses, knob turns and recording, and saving waits too, with WAIT FOR THE SNAPSHOT. STOP still
 switches the snapshot in on its bar, with its pads off MAIN.
 
@@ -469,8 +475,8 @@ With a stem chosen:
 - **A pad** has its take play the stem on MAIN, and the take that played it drops it. Press the pad again to drop the
   stem.
 - **SHIFT + a pad** adds the take to the ones that play the stem.
-- A pad is bright in the stem's colour when you hear that stem from it on MAIN, dimmer when you hear it in PHONES only,
-  and dimmest otherwise.
+- A pad is bright in the stem's colour when you hear that stem from it on MAIN, dim
+  otherwise.
 - A pad whose take isn't split is dim white. Press it to split the take. It blinks until the stems are there.
 
 You can also tap the pads on the screen.
@@ -496,8 +502,8 @@ them.
 - **From a take that isn't on MAIN**, the pad launches the take with that stem alone. It starts on the LAUNCH QUANTIZE,
   and the other take drops its stem on the same beat. The pad blinks until then. Other stems you press meanwhile join
   it, and pressing the pad again calls the launch off. The stem the other take gave up stays off.
-- **With SHIFT**, the other takes keep the stem, so two takes can play the same one. A take that is in PHONES and not on
-  MAIN stays there, so you can choose its stems before it goes to MAIN.
+- **With SHIFT**, the other takes keep the stem, so two takes can play the same one. To choose a take's
+  stems before the audience hears it, turn CUE on first.
 
 A take on MAIN that isn't split can't drop a stem, so it plays on whole. A message tells you which one. Launching
 a whole take doesn't take stems from the others.
@@ -556,7 +562,7 @@ REVERB takes no lows in, so kicks and basses stay dry. A longer DECAY does not m
 Hold SHIFT while turning for the smallest step. Tap a knob's name or value to put it back to its start. On EFFECT, that
 takes the effect off. A take needs to be recorded before its effects can be set.
 
-You hear a take's effects in PHONES as well as on MAIN. Echoes and reverb ring on when the take leaves MAIN or another
+Echoes and reverb ring on when the take leaves MAIN or another
 take replaces it, on up to four takes at once. A take's effects are saved with it in sessions and snapshots, and NUDGE − undoes a change to them.
 A take recorded on an empty pad starts without effects.
 
@@ -582,7 +588,7 @@ The amount does the whole move, and the knobs set where it ends up at 100%. CUT 
 unless you change it. RESONANCE is how much the sound stands out there, from none at 0% to a clear sweep. DECAY is how
 long the reverb rings, a minute unless you change it.
 
-The effect works on what Rephrase plays on MAIN, not on the decks. PHONES has it on its MAIN side, and a recording from
+The effect works on what Rephrase plays on MAIN, not on the decks. You hear it in PHONES too, and a recording from
 MAIN includes it. Its knobs are on the FX page. Rephrase remembers them for next time, whichever session you load, but it
 always starts with the effect off.
 
@@ -668,12 +674,12 @@ Without SHIFT, press **BAR 1**, **2**, **3** or **4**, or tap **A**, **B**, **C*
 remembers its own view. Sampling starts on A and performing on C.
 
 **BACK** returns to the page you were on before: the previous view, or the view under PROJECT, SCENE, the settings,
-the PHONES page, the SLICE and HOT SLICE pages, the stem page, the FX page or the LOOP page. Pressing the open
+the SLICE and HOT SLICE pages, the stem page, the FX page or the LOOP page. Pressing the open
 page's own key shows the view again. Only that key is lit. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
 paused or about to start, the bar and the beat, the master's tempo or the own clock's, the deck the input follows and
-where PHONES sits between the cue and MAIN. The box on the right reads PERFORM or SAMPLING. SAMPLING is
+whether CUE is on. The box on the right reads PERFORM or SAMPLING. SAMPLING is
 outlined in red, and filled red while a take records. The bar is Rephrase's own count of the master's bars
 since it started following them, not the bar of the master's track. The beat is the master's beat in the
 bar.
@@ -740,26 +746,24 @@ a quarter to four times the span set in Settings.
 | Dark | Empty |
 | Blinking red | Armed |
 | Solid red | Recording |
-| Dim | Recorded and stopped on MAIN |
-| Green | Playing on MAIN |
+| Dim | Recorded and stopped |
+| Green | Playing, in PHONES alone while CUE is on |
 | Fast flash | Waiting to start or stop |
-| Cyan corner on screen | Included in the headphone cue |
 
-On the PHONES page, cyan means in the cue, dim means out, and a fast flash means the take joins on the next bar. The
-cyan corner is hollow until it does. A strip along the bottom of a screen pad shows progress through its loop. Only
-takes that play on MAIN or in PHONES move on the screen. The others stand still at their top.
+A strip along the bottom of a screen pad shows progress through its loop. Only
+takes that play move on the screen. The others stand still at their top.
 
 ## Things to try
 
 ### Tease the incoming track, then drop it
 
-Catch the incoming track's drums and vocal with SHIFT + REC and leave both in PHONES. As the outgoing track winds
+Catch the incoming track's drums and vocal with SHIFT + REC. As the outgoing track winds
 down, press STRIP HOLD. Press the two new pads, and press the old one to take it out. Slide up the strip to wash the
 old take away, and press STRIP HOLD again just before the downbeat.
 
 ### Keep the outgoing track's percussion
 
-Catch eight beats of percussion from the outgoing deck. Leave the take in PHONES while you mix in the
+Catch eight beats of percussion from the outgoing deck. Mix in the
 next track. Switch to performing, turn FILTER right to thin out the kick, then launch the pad on a
 downbeat. The new master sets the pace.
 
@@ -768,10 +772,16 @@ downbeat. The new master sets the pace.
 Record four beats. In performing mode, shorten LENGTH to one beat and turn START to find a syllable.
 Try ½ or ¼ beat for the last part of the bar. Tap LENGTH and START to return to the full phrase.
 
+### Build the next part while MAIN goes on
+
+Press MUTE. MAIN loops what it was playing. Launch the new takes, swap a stem and shape the filters until it sounds
+right in the headphones. Store it on a step key if you want to keep it. Press MUTE again just before the bar, and
+the audience hears it all at once.
+
 ### Compare two takes without sending either to MAIN
 
-Record the same passage on two empty pads with different OFFSET values. Open MUTE, set the strip to
-cue only, and switch between the takes. Listen against LINE IN with the input monitor on. Use POSITION
+Record the same passage on two empty pads with different OFFSET values. Press MUTE to
+turn CUE on, and switch between the takes. Listen against LINE IN with the input monitor on. Use POSITION
 for small corrections to one take and OFFSET to change where future recordings are cut.
 
 ## Settings
@@ -857,9 +867,9 @@ The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and t
 | NO BEATS | Check INPUT and start the selected deck. Rephrase needs beats over LINK to record LINE IN. |
 | TOO SHORT | There isn't enough audio in memory yet. Wait or choose a shorter length. |
 | TOO SOON | The deck hasn't played for the requested duration. Let it play through another boundary. |
-| IN moves but you hear nothing | Turn on the input monitor and move the PHONES blend toward CUE. |
-| A pad changes the cue instead of launching | Close the PHONES page with MUTE. Check that LIVE SAMPLING is off. |
-| A take loops privately but OUT stays dark | Launch the pad in performing mode and check that PLAY hasn't paused MAIN. |
+| IN moves but you hear nothing | Turn on the input monitor with SHIFT + LIVE SAMPLING. |
+| A pad records instead of launching | Turn LIVE SAMPLING off. |
+| You hear a take but OUT doesn't show it | Turn CUE off with MUTE. |
 | The wrong track was recorded | Check the mixer send and INPUT together. LINK carries no audio. |
 | No waveform ahead of the playhead | Check whether the player's media has a readable rekordbox export with analysis. |
 | STEMS NEED A COMPUTER | Set `stems_host` as in [Connect a computer](#connect-a-computer) and start Rephrase again. |

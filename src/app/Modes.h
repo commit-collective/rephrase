@@ -77,27 +77,12 @@ inline ModeLayouts keptLayouts(int sampling, int performing, int single, bool in
     return l;
 }
 
-// What layout.conf keeps across runs: each mode's layout, the input monitor and the mode. The PHONES blend is not
-// kept, so it starts in the middle on every run. Keys an older file still has are read by no one.
+// What layout.conf keeps across runs: each mode's layout, the input monitor and the mode. Keys an older
+// file still has are read by no one.
 inline std::string keptText(const ModeLayouts& layouts, bool inputMonitor, bool sampling)
 {
     const auto letter = [](int layout) { return std::string(1, static_cast<char>('A' + std::clamp(layout, 0, 3))); };
     return "layout_sampling=" + letter(layouts.sampling) + "\nlayout_performing=" + letter(layouts.performing) +
            "\ninput_monitor=" + (inputMonitor ? "1" : "0") + "\nsampling=" + (sampling ? "1" : "0") + "\n";
-}
-
-// The strip's eight lamps, from the bottom, showing the PHONES blend (0 MAIN to 127 the cue): none in the middle, a
-// bar from the middle up toward the cue, or down toward MAIN, as far as the blend goes.
-inline std::array<bool, 8> phonesStripLamps(int mix) noexcept
-{
-    std::array<bool, 8> lit{};
-    const int v = std::clamp(mix, 0, 127);
-    const int up = v > 64 ? ((v - 64) * 4 + 31) / 63 : 0;   // 0 to 4 lamps above the middle
-    const int down = v < 64 ? ((64 - v) * 4 + 32) / 64 : 0; // 0 to 4 below
-    for (int k = 0; k < up; ++k)
-        lit[static_cast<std::size_t>(4 + k)] = true;
-    for (int k = 0; k < down; ++k)
-        lit[static_cast<std::size_t>(3 - k)] = true;
-    return lit;
 }
 } // namespace app

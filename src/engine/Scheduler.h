@@ -36,8 +36,6 @@ private:
     double bpm_ = kStartBpm;
 };
 
-inline constexpr int kBarBeats = 4; // a bar of any deck
-
 class Scheduler
 {
 public:
@@ -60,11 +58,6 @@ public:
     {
         stop_[index(slot)] = {true, from, clock_.packetNs, beats};
     }
-    // Into the headphones from its top
-    void requestCue(int slot, double from, int beats = 0) noexcept
-    {
-        cue_[index(slot)] = {true, from, clock_.packetNs, beats};
-    }
     void requestSwitch(int slot, double from, int beats = 0) noexcept
     {
         switch_[index(slot)] = {true, from, clock_.packetNs, beats};
@@ -73,8 +66,6 @@ public:
     void cancelSwitch(int slot) noexcept { switch_[index(slot)].pending = false; }
     bool switching(int slot) const noexcept { return switch_[index(slot)].pending; }
     void cancelStop(int slot) noexcept { stop_[index(slot)].pending = false; }
-    void cancelCue(int slot) noexcept { cue_[index(slot)].pending = false; }
-    bool cueing(int slot) const noexcept { return cue_[index(slot)].pending; }
     bool launching(int slot) const noexcept { return launch_[index(slot)].pending; }
     bool stopping(int slot) const noexcept { return stop_[index(slot)].pending; }
     // The frame a launch or a stop falls on, for a period from `base`. One that would fall before `base` was asked of
@@ -95,15 +86,18 @@ public:
     void cancelLoop() noexcept { loop_.pending = false; }
     bool looping() const noexcept { return loop_.pending; }
     std::int64_t loopAt(std::uint64_t base) noexcept { return std::llround(due(loop_, base)); }
-    // A launch or a cue on the bar the switch falls on, asked as the switch was
+    // The cue ends there (engine/Engine.h)
+    void requestCueEnd(double from) noexcept { cueEnd_ = {true, from, clock_.packetNs, 0}; }
+    void cancelCueEnd() noexcept { cueEnd_.pending = false; }
+    bool cueEnding() const noexcept { return cueEnd_.pending; }
+    std::int64_t cueEndAt(std::uint64_t base) noexcept { return std::llround(due(cueEnd_, base)); }
+    double beatsToCueEnd(double at) const noexcept { return beatsTo(cueEnd_, at); }
+    // A launch on the bar the switch falls on, asked as the switch was
     void launchOnSwitch(int slot) noexcept { launch_[index(slot)] = switch_[index(slot)]; }
-    void cueOnSwitch(int slot) noexcept { cue_[index(slot)] = switch_[index(slot)]; }
     // The bar a launch falls on, to the fraction of a frame: launchAt rounded it to the frame it starts at
     double launchBar(int slot, std::uint64_t base) noexcept { return due(launch_[index(slot)], base); }
-    double cueBar(int slot, std::uint64_t base) noexcept { return due(cue_[index(slot)], base); }
-    // Clock beats from the output frame `at` to a launch or a cue, -1 without the clock's tempo
+    // Clock beats from the output frame `at` to a launch, -1 without the clock's tempo
     double beatsToLaunch(int slot, double at) const noexcept { return beatsTo(launch_[index(slot)], at); }
-    double beatsToCue(int slot, double at) const noexcept { return beatsTo(cue_[index(slot)], at); }
 
     // The clock's first launch boundary (a bar by default) at or after `frame`, asked when its anchor was the packet
     // `packetNs`. `frame` itself without bars. `beats` other than 0 takes the place of LAUNCH QUANTIZE.
@@ -125,7 +119,7 @@ private:
     ClockTempo tempo_;
     double rate_ = 44100.0;
     int launchBeats_ = 4; // the bar
-    std::array<Request, kTakes> launch_{}, stop_{}, cue_{}, switch_{};
-    Request drop_{}, loop_{};
+    std::array<Request, kTakes> launch_{}, stop_{}, switch_{};
+    Request drop_{}, loop_{}, cueEnd_{};
 };
 } // namespace engine

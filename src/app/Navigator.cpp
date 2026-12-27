@@ -103,11 +103,6 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
         toggle(PageKind::Fx);
         return true;
     }
-    if (e.control == C::PadModeMute && press)
-    {
-        toggle(PageKind::Phones);
-        return true;
-    }
     // A layout or the mode picked under PROJECT or SCENE is shown, not left out of sight. Home does the rest.
     const bool layout = e.control == C::Bar1 || e.control == C::Bar2 || e.control == C::Bar3 || e.control == C::Bar4;
     if ((layout || e.control == C::LiveSampling) && press && ! shift_ && overHome(current().kind))

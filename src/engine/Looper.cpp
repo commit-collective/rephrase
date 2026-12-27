@@ -13,6 +13,7 @@ constexpr double kJumpUnits = 0.8;   // the master's beats jumped: what was reco
 constexpr double kSameRate = 2e-4;   // a tempo this close to the recording's plays it as it is, frame for frame
 
 constexpr double kRounding = 1e-6; // units, far less than a frame
+constexpr double kOnBeat = 0.1;    // units: a change this close after a beat came with it
 
 double beatsOf(double units) noexcept
 {
@@ -127,6 +128,25 @@ void Looper::last(int length) noexcept
             start += kLoopRoundUnits - inRound(start);
     }
     wait(start, length);
+}
+
+void Looper::hold(int length) noexcept
+{
+    // A beat more for where it starts, and one for the fade and the frames until it is taken
+    while (length > kLoopBarUnits && length + 2 * kLoopUnitsPerBeat > static_cast<double>(frames_) * perFrame_)
+        length /= 2;
+    const auto beat = [](double units) { return static_cast<std::int64_t>(units) * kLoopUnitsPerBeat; };
+    const std::int64_t here = beat(std::floor((unit_ + kRounding) / kLoopUnitsPerBeat));
+    std::int64_t start = std::max(here - length, beat(std::ceil((settled_ - kOnBeat) / kLoopUnitsPerBeat)));
+    while (! recorded(start))
+        start += kLoopUnitsPerBeat;
+    wait(start, length);
+}
+
+void Looper::countAs(const Looper& other) noexcept
+{
+    const double bars = std::round((unit_ - other.unit_) / kLoopBarUnits);
+    origin_ = other.origin_ + static_cast<std::int64_t>(bars) * kLoopBarUnits;
 }
 
 void Looper::land(const LoopSpec& next) noexcept
@@ -360,6 +380,11 @@ LoopState Looper::state() const noexcept
     if (! waits_)
         s.progress = static_cast<float>(wrap(unit_ - static_cast<double>(start_), length_) / length_);
     return s;
+}
+
+double Looper::beatsToOut() const noexcept
+{
+    return std::max(beatsOf(static_cast<double>(start_ + length_) - unit_), 0.0);
 }
 
 double Looper::framesToStart() const noexcept

@@ -47,7 +47,7 @@ void homeAndMode()
     h.seen({PageKind::Settings, 0, false});
     h.home({PageKind::Layout, 0, false});
     CHECK(! h.back());
-    h.seen({PageKind::Phones, 0, false});
+    h.seen({PageKind::Slice, 0, false});
     h.seen({PageKind::Layout, 2, true});
     CHECK(! h.back());
 }

@@ -293,7 +293,7 @@ void takeLine(DrawList& dl, const TakesView& t, const tk::Palette& p)
         std::string line(t.hint);
         if (t.firstStep > 1) // not the first page of them
             line = "STEPS " + std::to_string(t.firstStep) + " TO " + std::to_string(t.lastStep) + " \xC2\xB7 " + line;
-        dl.text(kRight, kCaptionY, Align::Right, TextStyleId::Caption, t.phonesPage ? p.cue : p.muted, line);
+        dl.text(kRight, kCaptionY, Align::Right, TextStyleId::Caption, p.muted, line);
         return;
     }
     const auto& f = t.cells[static_cast<std::size_t>(t.focus)];
@@ -352,7 +352,6 @@ void cell(DrawList& dl, const TakeCell& c, int pad, const Box& b, const UiContex
         progressStrip(dl, r, again ? c.nextProgress : c.progress, 4, p.text);
     else if (c.state == S::Playing && showsPlace(c))
         progressStrip(dl, r, c.progress, 3, p.text);
-    phonesMark(dl, c, r, 8, p);
     const float pad2 = tk::space[2], top = r.y + 12;
     char text[16];
     std::snprintf(text, sizeof text, "%d", pad);
@@ -368,8 +367,7 @@ void cell(DrawList& dl, const TakeCell& c, int pad, const Box& b, const UiContex
     if (c.beats > 0)
     {
         std::snprintf(text, sizeof text, "%d", c.beats);
-        dl.text(r.x + r.w - pad2 - (c.inPhones || c.cueWait ? 8 : 0), top, Align::Right, TextStyleId::Label, k.text,
-                text);
+        dl.text(r.x + r.w - pad2, top, Align::Right, TextStyleId::Label, k.text, text);
     }
     const float nameY = r.y + r.h - 16;
     if (c.tempoOff)
@@ -640,9 +638,9 @@ float playheadX(const TakeCell& cell, const RectF& r)
     return r.x + r.w * wrapShare(cell.roundStart + std::clamp(cell.progress, 0.0f, 1.0f) * roundShare(cell));
 }
 
-// The takes' clips in `rows`, a row for each take by pad, stretched to fill it: green on air, cyan in the headphones,
-// white while cut. Where a take was cut is also tinted over `cutBand`, the waveform it came from. A row too thin for
-// a name keeps its pad's number.
+// The takes' clips in `rows`, a row for each take by pad, stretched to fill it: green on air, white
+// stopped or while cut. Where a take was cut is also tinted over `cutBand`, the waveform it came from. A row too thin
+// for a name keeps its pad's number.
 constexpr float kNamedRowH = 13;
 void clipRows(DrawList& dl, const HomeView& view, const UiContext& ctx, const Axis& a, const RectF& rows,
               const RectF& cutBand)
@@ -661,7 +659,7 @@ void clipRows(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ax
         const float y = row.y, rowH = row.h;
         if (c.pad - 1 == view.takes.selected) // the selected take's clips, outlined
             dl.stroke({x0 - 1, y - 1, x1 - x0 + 2, rowH + 2}, p.accent, static_cast<float>(tk::borderFocus));
-        const std::uint32_t colour = c.kind == K::Plays || c.kind == K::Cut ? (c.onMain ? p.on : p.cue) : p.text;
+        const std::uint32_t colour = c.kind == K::Plays || c.kind == K::Cut ? (c.onMain ? p.on : p.text) : p.text;
         switch (c.kind)
         {
         case K::Cut:
@@ -828,13 +826,13 @@ void barStrip(DrawList& dl, const HomeView& view, const UiContext& ctx, const Re
 // C: the pads as they lie, big. Each has its number and its length in the top corners, where they never move, and
 // what it waits for between them. Its name runs across the pad over the centre line, half its waveform under it. Green
 // on MAIN, red while it records, with a white strip at the bottom for how far it recorded or how far it is through its
-// round. A cyan corner while it is in the headphones, and a thick white frame on the selected take.
+// round, and a thick white frame on the selected take.
 void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
 {
     using S = TakeCell::State;
     const auto& p = ctx.palette;
     char text[48];
-    constexpr float kPad = 8, kCorner = 10;
+    constexpr float kPad = 8;
     for (int i = 0; i < 16; ++i)
     {
         const auto& c = view.takes.cells[static_cast<std::size_t>(i)];
@@ -860,7 +858,6 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
             progressStrip(dl, cell, again ? c.nextProgress : c.progress, 4, p.text);
         else if (c.state == S::Playing && showsPlace(c))
             progressStrip(dl, cell, c.progress, 3, p.text);
-        phonesMark(dl, c, cell, kCorner, p);
         if (i == view.takes.selected && c.state != S::Empty)
             insideStroke(dl, cell, p.text, 3);
         if (i == view.takes.browseTake)
@@ -880,7 +877,7 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
         }
         const int beats =
             look == PadLook::Armed || look == PadLook::Recording ? (again ? c.nextBeats : c.beats) : c.beats;
-        float stateRight = cell.x + cell.w - kPad - kCorner; // a state ends where the length begins
+        float stateRight = cell.x + cell.w - kPad; // a state ends where the length begins
         if (beats > 0)
         {
             const std::string length = beatsText(static_cast<float>(beats));
@@ -930,12 +927,6 @@ void bigPads(DrawList& dl, const HomeView& view, const UiContext& ctx, const Rec
             state = c.onMain ? "DROPS OUT" : "DROPS IN";
             break;
         default:
-            if (c.cueWait)
-            {
-                std::snprintf(text, sizeof text, "CUE %.1f", static_cast<double>(std::max(c.cueBeats, 0.0f)));
-                state = text;
-                stateColour = p.cue;
-            }
             break;
         }
         // What it waits for or does now, between the number and the length. A state for the moment comes first,
@@ -990,7 +981,7 @@ void selectedTake(DrawList& dl, const HomeView& view, const UiContext& ctx, bool
 }
 
 // The header, each value centred under its label: Rephrase's transport, the master's bar and tempo, the input deck,
-// PHONES between the cue and MAIN, and the mode. SAMPLING is outlined in red, and filled while a take records.
+// CUE, and the mode. SAMPLING is outlined in red, and filled while a take records.
 void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     using State = TransportView::State;
@@ -998,23 +989,23 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
     char text[48];
     const float pad = tk::space[2];
     // The middle of each column
-    constexpr float kStateX = 64, kBarX = 169, kMasterX = 282, kInputX = 389, kPhonesX = 490, kFxX = 591;
+    constexpr float kStateX = 64, kBarX = 169, kMasterX = 282, kInputX = 389, kCueX = 490, kFxX = 591;
     dl.text(kStateX, kLabelY, Align::Centre, TextStyleId::Label, p.muted, "REPHRASE");
-    const auto boxed = [&](const char* word, std::uint32_t colour, std::uint32_t fill, bool filled)
+    const auto boxed = [&](float x, const char* word, std::uint32_t colour, std::uint32_t fill, bool filled)
     {
         const float w = std::round(ctx.measure(TextStyleId::Heading, word)) + 2 * pad;
-        const RectF box{std::round(kStateX - w / 2), kValueY - 13, w, 26};
+        const RectF box{std::round(x - w / 2), kValueY - 13, w, 26};
         if (filled)
             dl.fill(box, fill);
         else
             insideStroke(dl, box, fill, static_cast<float>(tk::borderFocus));
-        dl.text(kStateX, kValueY, Align::Centre, TextStyleId::Heading, colour, word);
+        dl.text(x, kValueY, Align::Centre, TextStyleId::Heading, colour, word);
     };
     const bool flash = ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs);
     if (view.gate.dropping)
-        boxed("DROP", flash ? p.bg : p.text, flash ? p.text : p.lineStrong, flash);
+        boxed(kStateX, "DROP", flash ? p.bg : p.text, flash ? p.text : p.lineStrong, flash);
     else if (view.gate.on)
-        boxed("HOLD", p.bg, p.warn, true);
+        boxed(kStateX, "HOLD", p.bg, p.warn, true);
     else
         switch (view.transport.state)
         {
@@ -1022,14 +1013,14 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
             dl.text(kStateX, kValueY, Align::Centre, TextStyleId::Heading, p.on, "PLAYING");
             break;
         case State::Stopped:
-            boxed("STOPPED", p.text, p.lineStrong, false);
+            boxed(kStateX, "STOPPED", p.text, p.lineStrong, false);
             break;
         case State::Paused:
-            boxed("PAUSED", p.bg, p.warn, true);
+            boxed(kStateX, "PAUSED", p.bg, p.warn, true);
             break;
         case State::Starting:
             std::snprintf(text, sizeof text, "IN %.1f", static_cast<double>(std::max(view.transport.startBeats, 0.0f)));
-            boxed(text, p.text, flash ? p.text : p.lineStrong, false);
+            boxed(kStateX, text, p.text, flash ? p.text : p.lineStrong, false);
             break;
         }
 
@@ -1076,17 +1067,18 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
     else
         dl.text(kInputX, kValueY, Align::Centre, TextStyleId::Heading, p.muted, "NONE");
 
-    // PHONES between the cue and MAIN, as the strip left it: a marker on a short track, CUE left, MAIN right
-    dl.text(kPhonesX, kLabelY, Align::Centre, TextStyleId::Label, p.muted, "PHONES");
-    constexpr float kTrack = 28;
-    const float cueW = ctx.measure(TextStyleId::Label, "CUE"), mainW = ctx.measure(TextStyleId::Label, "MAIN");
-    const float cueX = std::round(kPhonesX - (cueW + mainW + kTrack) / 2 - tk::space[2]);
-    const float trackX = cueX + cueW + tk::space[2];
-    dl.text(cueX, kValueY, Align::Left, TextStyleId::Label, p.cue, "CUE");
-    dl.fill({trackX, kValueY - 1, kTrack, 2}, p.line);
-    const float at = trackX + kTrack * (1.0f - std::clamp(view.phonesMix, 0.0f, 1.0f));
-    dl.fill({at - 1, kValueY - 6, 3, 12}, p.cue);
-    dl.text(trackX + kTrack + tk::space[2], kValueY, Align::Left, TextStyleId::Label, p.text, "MAIN");
+    // CUE: filled while what plays is heard in the headphones alone, and the beats until it turns on or off
+    dl.text(kCueX, kLabelY, Align::Centre, TextStyleId::Label, view.cue == Cue::Off ? p.muted : p.cue, "CUE");
+    if (view.cue == Cue::Off)
+        dl.text(kCueX, kValueY, Align::Centre, TextStyleId::Heading, p.muted, "OFF");
+    else if (view.cue == Cue::On)
+        boxed(kCueX, "PHONES", p.bg, p.cue, true);
+    else
+    {
+        std::snprintf(text, sizeof text, "%s %.1f", view.cue == Cue::Waits ? "IN" : "OUT",
+                      static_cast<double>(std::max(view.cueBeats, 0.0f)));
+        boxed(kCueX, text, p.text, flash ? p.cue : p.lineStrong, false);
+    }
 
     // MAIN's effect, which the strip and FX ON play
     const auto& fx = view.mainFx;

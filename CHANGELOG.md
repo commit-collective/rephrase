@@ -4,16 +4,24 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
-Stems can be ready before you ask for them, so a fresh take is split in the time it takes to fetch them.
+CUE lets you prepare the next part in the headphones while MAIN goes on, and stems can be ready before you ask for them.
 Waveforms show what is in the sound, in the colours you know from the players, and scroll without flickering.
 
 ### Compatibility changes
 
 - SHIFT + holding a pad deletes its take when you let go, so you can take your time to press an empty pad and copy it.
-- In sampling mode PHONES has the input alone. The cued takes come back when you leave it.
+- A new take waits for its pad. It no longer plays in the headphones by itself.
+- MUTE turns CUE on and off. The PHONES page and the strip's headphone blend are gone.
+- PHONES plays the same as MAIN while CUE is off, and the input alone in sampling mode.
 - Pressing an open page's own key shows the view again. BACK goes to the page before.
 - DUCKER is all the way down on the beat, and its ATTACK starts at 1 ms.
 - On the stem page the pads are the 16 takes. Choose a stem on the screen first, where each row of pads was a stem.
+
+### Headphones
+
+- In CUE, MAIN goes on with a loop of what it played, and everything you do is heard in the headphones alone.
+- Press MUTE again to bring it to MAIN on the next bar, or SHIFT + MUTE to go back to what MAIN plays.
+- CUE waits until MAIN has played its takes through once, and the header counts the beats.
 
 ### Stems
 

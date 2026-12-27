@@ -131,7 +131,7 @@ void releasesLost()
             shift = e.kind == K::Press;
         else if (e.control == C::Pad3 && e.kind == K::Press)
         {
-            act = app::padAct(playing, true, shift, false);
+            act = app::padAct(playing, true, shift);
             if (act == app::PadAct::HoldToDelete)
                 holds.press(2, 0);
         }

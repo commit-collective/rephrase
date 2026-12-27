@@ -57,19 +57,17 @@ LIST_RENAME = (292, 406)  # the second button under a list
 KEYBOARD_OK = ((652, 224), (580, 284))  # O and K
 KEYBOARD_DONE = (700, 404)
 LIVE_LAMP = 0x02
-STRIP_CUE, STRIP_MAIN = 127, 0  # the strip's top and bottom: cue only, MAIN only
 BEAT = clicks.RATE * 60.0 / clicks.BPM  # frames
 OUT = os.path.join(rig.REPO, "build", "emu-checks")
 UNIT_DATA = "/media/usb1/sda1/rephrase-data"  # the data folder, as the app sees it
 SCREEN_W = 800
 BEAT_LIMIT = 0.002 * clicks.RATE  # frames: how far a beat of a take may be from its place
 PHASE_LIMIT = 0.010 * clicks.RATE  # frames: LINE IN's 128 frames of play in the emulator, a period and a margin
-PHONES_SKEW = 192  # frames: the MAIN copy in PHONES lags MAIN by the round trip
+LINE_IN_LAG = 192  # frames: LINE IN alone in PHONES comes a round trip after the deck
 SKEW_LIMIT = 64  # frames
 MATCHED = 4  # clicks matched between the outputs, at least, for a phase
 SEEK_LEAD = 0.04  # seconds: about the way of a request to the bench, through WSL
 LIVE_WATCH = 1.5
-CUE_ANSWER = 0.3  # seconds: a pad's way through the panel and a frame, and a click's onset
 STICK_ELSEWHERE = "The boot stick is still mounted elsewhere"
 SLOW_WRITE_MS = 2500  # a stick that slow on each write
 UI_STALL_MS = 400  # a frame loop that slow now and then  # seconds: a screen that does not change for this long, with a deck playing, has stopped
@@ -165,13 +163,6 @@ class Panel:
             if not seen or seen[-1][1] != c:
                 seen.append((round(time.monotonic() - t0, 2), c))
         return seen
-
-    def cue_out(self, n):
-        """Pad `n`'s take out of the cue, on the PHONES page."""
-        self.press(MUTE)
-        self.pad(n)
-        self.s.pump(0.2)
-        self.press(MUTE)
 
 
 class Log:
@@ -359,16 +350,15 @@ def check_first_take(r, c):
     c.expect(worst < BEAT_LIMIT, "beats are off by %.1f ms" % ms(worst))
     c.measure("main_peak", round(clicks.peak(main), 3))
 
-    # The phase against the master: LINE IN alone in PHONES against the take alone on MAIN, then MAIN in both to
-    # take out the skew between the two outputs. Each take beat must meet the same beat of the bar on LINE IN: a
-    # whole beat off would still look in time.
-    p.cue_out(0)
-    p.shift(LIVE_SAMPLING)
-    c.expect(log.wait("MONITOR on", 3, s.pump), "SHIFT + LIVE SAMPLING does not turn the monitor on")
-    p.shift(strip=STRIP_CUE)
+    # The phase against the master: LINE IN alone in PHONES, as sampling mode has it, against the take alone on MAIN,
+    # then MAIN in both, which must be the same. Each take beat must meet the same beat of the bar on LINE IN: a whole
+    # beat off would still look in time.
+    p.press(LIVE_SAMPLING)
+    s.pump(0.3)
     main, phones = s.record_both(3.0)
     met = line_in_met(c, main, phones, sorted(bar(want)), "the phase")
-    p.shift(strip=STRIP_MAIN)
+    p.press(LIVE_SAMPLING)
+    s.pump(0.3)
     main2, phones2 = s.record_both(3.0)
     skew = offsets(decode(phones2), decode(main2))
     c.expect(len(skew) >= MATCHED, "%d clicks matched between MAIN and its copy in PHONES" % len(skew))
@@ -376,8 +366,8 @@ def check_first_take(r, c):
     c.measure("beats_met", len(met))
     c.expect(not wrong, "the take's beats meet other beats of the bar on LINE IN: %s" % wrong[:4])
     c.measure("phones_skew_frames", median(skew))
-    c.expect(abs(median(skew) - PHONES_SKEW) < SKEW_LIMIT, "PHONES lags MAIN by %d frames" % median(skew))
-    phase = median([a.frame - b.frame for a, b in met]) + median(skew)
+    c.expect(abs(median(skew)) < SKEW_LIMIT, "PHONES lags MAIN by %d frames" % median(skew))
+    phase = median([a.frame - b.frame for a, b in met]) + LINE_IN_LAG
     c.measure("phase_frames", phase)
     c.measure("phase_ms", round(ms(phase), 2))
     c.expect(abs(phase) < PHASE_LIMIT, "the take is %.1f ms off the master" % ms(phase))
@@ -1530,14 +1520,13 @@ def check_grid_loss(r, c):
     c.expect(worst < BEAT_LIMIT, "the take jumps by %.1f ms when the master stops" % ms(worst))
     r.bench.post("api/deck/%d/play/1" % rig.TRACK_DECK)
     s.pump(4.5)
-    p.cue_out(0)
-    p.shift(LIVE_SAMPLING)
-    p.shift(strip=STRIP_CUE)
+    p.press(LIVE_SAMPLING)
+    s.pump(0.3)
     main, phones = s.record_both(3.0)
     met = line_in_met(c, main, phones, take, "after the master came back")
     wrong = [(a.left, b.left) for a, b in met if a.left % 4 != b.left % 4]
     c.expect(not wrong, "after the master came back the take's beats meet other beats: %s" % wrong[:4])
-    phase = median([a.frame - b.frame for a, b in met]) + PHONES_SKEW
+    phase = median([a.frame - b.frame for a, b in met]) + LINE_IN_LAG
     c.measure("realigned_phase_frames", phase)
     c.expect(abs(phase) < PHASE_LIMIT, "the take is %.1f ms off after the master came back" % ms(phase))
 
@@ -1701,16 +1690,18 @@ def deck_at(state, n):
 
 def phase_on_line_in(r, c, take, beats_apart, what):
     """The take alone on MAIN against LINE IN alone in PHONES: the beats of the track they meet, `beats_apart` from
-    the take's own, and the median of MAIN's lead on LINE IN, in frames, the PHONES lag taken out."""
+    the take's own, and the median of MAIN's lead on LINE IN, in frames, LINE IN's lag taken out. Sampling mode is
+    left again."""
     p, s = Panel(r), r.session
-    p.cue_out(0)
-    p.shift(LIVE_SAMPLING)
-    p.shift(strip=STRIP_CUE)
+    p.press(LIVE_SAMPLING)
+    s.pump(0.3)
     main, phones = s.record_both(3.0)
+    p.press(LIVE_SAMPLING)
+    s.pump(0.3)
     met = line_in_met(c, main, phones, take, what)
     wrong = [(a.left, b.left) for a, b in met if (b.left - a.left) % 4 != beats_apart % 4]
     c.expect(not wrong, "%s: the take's beats should meet LINE IN %d beats on: %s" % (what, beats_apart, wrong[:4]))
-    return median([a.frame - b.frame for a, b in met]) + PHONES_SKEW
+    return median([a.frame - b.frame for a, b in met]) + LINE_IN_LAG
 
 
 def check_input_vs_master(r, c):
@@ -1758,78 +1749,63 @@ def check_input_vs_master(r, c):
     c.expect(r.log_text().count("moved back in line") == realigned, "the take was put back in line after its launch")
 
 
+def plays_bar(c, found, take, what):
+    """That these clicks are the take's bar, going round without a jump."""
+    loop = [k.left for k in found]
+    _, worst = spacing(found)
+    c.expect(len(loop) >= 4 and is_bar_loop(loop) and set(loop) <= set(take), "%s does not play %s: %s"
+             % (what, sorted(take), loop))
+    c.expect(worst < BEAT_LIMIT, "%s jumps by %.1f ms" % (what, ms(worst)))
+
+
 def check_cue(r, c):
-    """On the PHONES page a pad takes its take out of the cue and back in at once, without restarting it and
-    without a change on MAIN."""
+    """In CUE MAIN goes on with what it played while the pads change what PHONES has. SHIFT + MUTE goes back to what
+    MAIN plays, and MUTE brings what PHONES has to MAIN on a bar."""
     p, s = Panel(r), r.session
-    log, take = take_on_main(r, c)
-    p.shift(strip=STRIP_CUE)  # PHONES: the cue alone
-    main, phones = s.record_both(2.5)
-    m, ph = decode(main), decode(phones)
-    cued = [k.left for k in ph]
-    c.expect(len(cued) >= 3 and is_bar_loop(cued) and set(cued) <= set(take),
-             "PHONES does not play the new take alone from the cue: %s" % cued)
-    met = pairs(m, ph)
-    c.expect(len(met) >= 3 and all(a.left == b.left for a, b in met), "the cue does not play MAIN's beats: %s"
-             % [(a.left, b.left) for a, b in met])
-    cue_lag = median([b.frame - a.frame for a, b in met]) if met else 0
-    c.measure("cue_lag_frames", cue_lag)
-    c.expect(abs(cue_lag) < SKEW_LIMIT, "the cue plays %.1f ms off MAIN" % ms(cue_lag))
+    log, first = take_on_main(r, c)
+    _, armed = record_take(r, c, 1, log)
+    second = sorted(bar(bar_at(armed) + 1))
+    c.expect(first != second, "the two takes are the same bar")
+    main, phones = s.record_both(3.0)
+    plays_bar(c, decode(main), first, "MAIN with a new take on a pad")
+    plays_bar(c, decode(phones), first, "PHONES with CUE off")
 
-    def out():
-        s.pump(1.2)
+    def swap():
+        p.pad(0)
+        p.pad(1)
+        s.pump(2.5)
+
+    def cue(on):
         p.press(MUTE)
-        pressed.append(s.frames_heard(1) / clicks.RATE)  # the recording's own time, before the pad's hold
-        p.pad(0)
+        c.expect(log.wait("CUE on" if on else "CUE off", 12, s.pump), "CUE does not turn %s" % ("on" if on else "off"))
 
-    pressed = []
+    cue(True)
+    main, phones = s.record_both(8.0, swap)
+    plays_bar(c, decode(main), first, "MAIN in CUE")
+    plays_bar(c, [k for k in decode(phones) if k.frame > 4 * clicks.RATE], second, "PHONES in CUE")
+    met = pairs(decode(main), decode(phones))
+    c.expect(not [1 for a, b in met if a.left % 4 != b.left % 4], "PHONES in CUE is on other beats of the bar than MAIN")
+    lag = median([b.frame - a.frame for a, b in met])
+    c.measure("cue_lag_frames", lag)
+    c.expect(lag is not None and abs(lag) < SKEW_LIMIT, "PHONES in CUE is off MAIN by %s frames" % lag)
+    s.shot(os.path.join(OUT, "cue_on.png"))
 
-    main, phones = s.record_both(5.0, out)
-    m, ph = decode(main), decode(phones)
-    gaps, worst = spacing(m)
-    c.measure("main_indices", [k.left for k in m])
-    c.measure("main_gaps", gaps)
-    c.measure("phones_out_frames", [k.frame for k in ph])
-    c.expect(len(m) >= 9 and is_bar_loop([k.left for k in m]) and sorted(set(k.left for k in m)) == take
-             and worst < BEAT_LIMIT, "MAIN changes when the take leaves the cue: %s" % [k.left for k in m])
-    c.expect(any(k.frame < 1.2 * clicks.RATE for k in ph), "PHONES is silent before the take leaves the cue")
-    out_at = (pressed[0] if pressed else 1.4) + CUE_ANSWER
-    c.measure("out_pressed_seconds", round(pressed[0], 2) if pressed else None)
-    late = [k.frame for k in ph if k.frame > out_at * clicks.RATE]
-    c.expect(not late, "PHONES plays the take after it left the cue: frames %s" % late[:4])
+    p.shift(MUTE)
+    c.expect(log.wait("CUE dropped", 3, s.pump), "SHIFT + MUTE does not drop the changes")
+    s.pump(2.5)
+    main, phones = s.record_both(3.0)
+    plays_bar(c, decode(main), first, "MAIN after the changes are dropped")
+    plays_bar(c, decode(phones), first, "PHONES after the changes are dropped")
 
-    def back():
-        s.pump(0.6)
-        pressed.append(s.frames_heard(1) / clicks.RATE)
-        p.pad(0)
-
-    pressed = []
-    main, phones = s.record_both(4.5, back)
-    p.press(MUTE)
-    m, ph = decode(main), decode(phones)
-    c.measure("main_indices_back", [k.left for k in m])
-    gaps, worst = spacing(m)
-    c.measure("main_gaps_back", gaps)
-    c.expect(len(m) >= 8 and is_bar_loop([k.left for k in m]) and sorted(set(k.left for k in m)) == take
-             and worst < BEAT_LIMIT, "MAIN changes when the take comes back in the cue: %s" % [k.left for k in m])
-    met = pairs(m, ph)
-    # The pad can open PHONES in the middle of a click, which is then heard from there on: it says nothing of the time
-    if met and met[0][1] is ph[0] and SKEW_LIMIT <= ph[0].frame - met[0][0].frame < clicks.CLICK_SECONDS * clicks.RATE:
-        c.notes.append("PHONES opened %d frames into a click" % (ph[0].frame - met[0][0].frame))
-        met = met[1:]
-    c.measure("phones_back_indices", [b.left for a, b in met])
-    c.expect(len(met) >= MATCHED, "the take is not back in the cue: %d clicks in PHONES" % len(ph))
-    back_at = (pressed[0] if pressed else 0.7) + BEAT / clicks.RATE + CUE_ANSWER
-    c.measure("back_pressed_seconds", round(pressed[0], 2) if pressed else None)
-    c.expect(ph and ph[0].frame < back_at * clicks.RATE, "the take comes back in the cue late: first click at %.2f s"
-             % (ph[0].frame / clicks.RATE if ph else -1))
-    restarted = [(a.left, b.left) for a, b in met if a.left != b.left]
-    c.expect(not restarted, "the take restarted in the cue: MAIN and PHONES play other beats %s" % restarted[:4])
-    lags = [b.frame - a.frame - cue_lag for a, b in met]
-    c.measure("cue_lag_back_frames", lags)
-    c.expect(all(abs(l) < SKEW_LIMIT for l in lags), "the take comes back in the cue out of time with MAIN by up to "
-             "%.1f ms" % ms(max(lags, key=abs) if lags else 0))
-    c.expect(*whole([k for pair in met for k in pair], "MAIN and the cue"))
+    swap()
+    main, phones = s.record_both(9.0, lambda: cue(False))
+    found = decode(main)
+    c.measure("main_indices", [k.left for k in found])
+    plays_bar(c, [k for k in found if k.frame > 5 * clicks.RATE], second, "MAIN after CUE")
+    took = next((k.left for k in found if k.left in second), None)
+    c.expect(took is not None and took % 4 == 0, "MAIN does not take over on a bar: beat %s" % took)
+    _, worst = spacing(found)
+    c.expect(worst < BEAT_LIMIT, "MAIN jumps by %.1f ms when it takes over" % ms(worst))
 
 
 def check_half_double(r, c):

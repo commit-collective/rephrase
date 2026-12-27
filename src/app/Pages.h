@@ -1,5 +1,5 @@
 // The pages the screen shows and the way back through them. BACK goes to the page shown before, HOME to the mode's
-// layout with nothing over it. A page is a layout (A, B or C), or a page over it: PHONES, SLICE, HOT SLICE, SCALE,
+// layout with nothing over it. A page is a layout (A, B or C), or a page over it: SLICE, HOT SLICE, SCALE,
 // LOOP, FX, the settings, PROJECT or SCENE. SLICE and HOT SLICE are two sides of one page: going between them is no
 // step. Changing the mode starts the way back anew, as each mode has its own layout.
 //
@@ -16,7 +16,6 @@ namespace app
 enum class PageKind : std::uint8_t
 {
     Layout,
-    Phones,
     Slice,
     Groove, // HOT SLICE
     Stems,  // SCALE

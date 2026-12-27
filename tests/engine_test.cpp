@@ -307,8 +307,6 @@ void everyTakeAtOnce()
         first[static_cast<std::size_t>(slot)] = rig.engine.takes().takes[static_cast<std::size_t>(slot)].id;
         CHECK(rig.engine.takes().takes[static_cast<std::size_t>(slot)].state == engine::TakeState::Playing);
         send(rig, Kind::Main, slot);
-        if (slot % 3 == 0)
-            send(rig, Kind::Phones, slot);
     }
     for (int slot = 12; slot < engine::kTakes; ++slot)
         send(rig, Kind::Retro, slot, &buffers[static_cast<std::size_t>(slot)], capacity);
@@ -367,7 +365,6 @@ void cancelledAgain()
         r->runUntil(9.5 * kFpb);
         send(*r, Kind::Main, 0);
         r->engine.setInputMonitor(true);
-        send(*r, Kind::Phones, 0);
         r->runUntil(13 * kFpb); // on MAIN from beat 12
     }
     const auto played = rig.engine.takes().takes[0];
@@ -445,9 +442,8 @@ bool clicksAt(const std::vector<float>& v, int from, int to, int offset, int tol
 
 // The audio regression: clicks on the deck's beats at 44.1 kHz in periods of 64, with the unit's latencies. A take
 // plays its clicks a round trip ahead of where the input brings them, minus the input's latency, so they are heard on
-// the beat. With the input monitor on, the take in PHONES is held back to land with the input. The input goes quiet
-// once the take is cut, so PHONES has only the take, at the cue's share of the blend in the middle, until it goes to
-// MAIN, which PHONES then carries as well. Copies
+// the beat. PHONES play the same, held back to land with the input while the input monitor is on. The input goes quiet
+// once the take is cut, so PHONES have only the take. It plays nowhere until it is launched. Copies
 // of what came out, each wrong in one way, prove the check sees it.
 void clicksLandOnTheBeat()
 {
@@ -458,26 +454,25 @@ void clicksLandOnTheBeat()
     Rig rig(kInput, kRoundTrip);
     rig.clicks = true;
     rig.inputEnd = static_cast<std::int64_t>(9 * kFpb);
-    rig.engine.setPhonesMix(0.5f);
-    const float cue = engine::phonesBlend(0.5f).cue;
     std::vector<float> buffer(2 * static_cast<std::size_t>(rig.engine.takeCapacity()));
     rig.runUntil(kFpb / 2);
     send(rig, engine::TakeCommand::Kind::Arm, 0, &buffer, rig.engine.takeCapacity());
-    rig.runUntil(10.5 * kFpb); // recorded from beat 4 to 8, then playing in PHONES from beat 9
-    rig.engine.setInputMonitor(true);
-    rig.runUntil(13 * kFpb);
+    rig.runUntil(13 * kFpb); // recorded from beat 4 to 8
     send(rig, engine::TakeCommand::Kind::Main, 0);
-    rig.runUntil(24 * kFpb); // on MAIN from beat 16
+    rig.runUntil(18.5 * kFpb); // on MAIN from beat 16
+    rig.engine.setInputMonitor(true);
+    rig.runUntil(24 * kFpb);
 
-    CHECK(clicksAt(rig.phonesL, 9, 10, kAhead, kTolerance, cue));
-    CHECK(clicksAt(rig.phonesL, 11, 15, kInput, kTolerance, cue));
+    CHECK(clicksAt(rig.phonesL, 16, 18, kAhead, kTolerance));
+    CHECK(clicksAt(rig.phonesL, 19, 23, kInput, kTolerance));
+    CHECK(loudest(rig.phonesL, 9 * kFpb, 16 * kFpb + kAhead - kTolerance) == 0.0f);
     CHECK(clicksAt(rig.mainL, 16, 23, kAhead, kTolerance));
     CHECK(loudest(rig.mainL, 0, 16 * kFpb + kAhead - kTolerance) == 0.0f);
     CHECK(loudest(rig.mainR, 0, static_cast<double>(rig.mainR.size())) == 0.0f);
     CHECK(loudest(rig.phonesR, 0, static_cast<double>(rig.phonesR.size())) == 0.0f);
 
     // Wrong by a period, a click twice, upside down, a beat late, at another gain or cut short: each is caught
-    CHECK(! clicksAt(rig.phonesL, 11, 15, kInput - kPeriod, kTolerance, cue));
+    CHECK(! clicksAt(rig.phonesL, 19, 23, kInput - kPeriod, kTolerance));
     CHECK(! clicksAt(rig.mainL, 16, 23, kAhead + kPeriod, kTolerance));
     const auto wrong = [&](const std::vector<float>& v, auto change, int from, int to, int offset, float gain = 1.0f)
     {
@@ -518,8 +513,8 @@ void clicksLandOnTheBeat()
     CHECK(wrong(rig.mainL, beatLate, 16, 23, kAhead));
     CHECK(wrong(rig.mainL, quieter, 16, 23, kAhead));
     CHECK(wrong(rig.mainL, shorter, 16, 23, kAhead));
-    CHECK(wrong(rig.phonesL, twice, 11, 15, kInput, cue));
-    CHECK(wrong(rig.phonesL, quieter, 11, 15, kInput, cue));
+    CHECK(wrong(rig.phonesL, twice, 19, 23, kInput));
+    CHECK(wrong(rig.phonesL, quieter, 19, 23, kInput));
 }
 // Takes cut from inside Rephrase, with the unit's latencies: a take of MAIN while a take plays there, and a take of
 // one take's sound, heard nowhere, at its LEVEL. Each plays its clicks on the beat as the take it was cut from does.
@@ -571,8 +566,7 @@ void resampledOnTheBeat()
         level.slot = 0;
         level.controls.level10 = -60;
         CHECK(rig.engine.send(level));
-        send(rig, K::Phones, 0);                      // out of the headphones: the first take is heard nowhere
-        source(rig, engine::kSourceTake + 0);         // and recorded from
+        source(rig, engine::kSourceTake + 0);         // the first take plays nowhere, and is recorded from
         send(rig, K::Arm, 1, &second, capacity(rig)); // beats 12 to 16 of its sound
         rig.runUntil(17.5 * kFpb);
         CHECK(loudest(rig.phonesL, 11 * kFpb, 16 * kFpb) == 0.0f);
@@ -584,7 +578,7 @@ void resampledOnTheBeat()
         CHECK(clicksAt(rig.mainL, 20, 27, kAhead, kTolerance, engine::levelGain(-60)));
     }
 }
-// MAIN's effect: on MAIN, in PHONES' MAIN side and in a take of MAIN, and not on the cue
+// MAIN's effect: on MAIN, in PHONES and in a take of MAIN
 void effectOnMain()
 {
     using K = engine::TakeCommand::Kind;
@@ -607,9 +601,7 @@ void effectOnMain()
     fx.fx.value[engine::kFxAmount] = 100;
     fx.fxOn = true;
     CHECK(rig.engine.send(fx));
-    rig.engine.setPhonesMix(1); // the cue alone
     rig.runUntil(18 * kFpb);
-    rig.engine.setPhonesMix(0); // MAIN alone
     engine::TakeCommand source;
     source.kind = K::Source;
     source.source = engine::kSourceMain;
@@ -617,7 +609,7 @@ void effectOnMain()
     send(rig, K::Arm, 1, &second, capacity); // beats 20 to 24 of MAIN
     rig.runUntil(25 * kFpb);
     CHECK(echoes(rig.mainL, 13) < 0.001f && echoes(rig.mainL, 17) > 0.05f);
-    CHECK(echoes(rig.phonesL, 17) < 0.001f && echoes(rig.phonesL, 21) > 0.05f);
+    CHECK(echoes(rig.phonesL, 13) < 0.001f && echoes(rig.phonesL, 17) > 0.05f);
     CHECK(rig.engine.takes().takes[1].state == engine::TakeState::Playing);
     fx.fxOn = false;
     CHECK(rig.engine.send(fx));
@@ -734,6 +726,80 @@ void loopIntoTake()
     CHECK(take(2).state == engine::TakeState::Playing && take(2).beats == 4);
 }
 
+// CUE: MAIN goes on with the sequence it played, and what is done meanwhile is heard in PHONES alone. Off, MAIN has it
+// from the bar. It waits for the sequence to have played whole, and either wait is undone by asking again.
+void cue()
+{
+    using K = engine::TakeCommand::Kind;
+    using Cue = engine::CueState;
+    Rig rig;
+    rig.clicks = true;
+    rig.inputEnd = static_cast<std::int64_t>(9 * kFpb);
+    const auto capacity = rig.engine.takeCapacity();
+    std::vector<float> buffer(2 * static_cast<std::size_t>(capacity));
+    const auto level = [&](const std::vector<float>& v, int beat)
+    { return loudest(v, (beat - 0.1) * kFpb, (beat + 0.1) * kFpb); };
+    const auto plays = [&](const std::vector<float>& v, int from, int to, float gain = 1.0f)
+    {
+        bool all = true;
+        for (int beat = from; beat <= to; ++beat)
+            all = all && std::fabs(level(v, beat) - gain * kClicks[static_cast<std::size_t>(beat % 4)]) < 0.01f;
+        return all;
+    };
+    const auto state = [&rig] { return rig.engine.takes().cue; };
+    rig.runUntil(kFpb / 2);
+    send(rig, K::Arm, 0, &buffer, capacity);
+    rig.runUntil(10 * kFpb);
+    send(rig, K::Main, 0); // on MAIN from beat 12
+    rig.runUntil(13.5 * kFpb);
+    send(rig, K::Cue, 0); // its bar has not played whole
+    rig.runUntil(14 * kFpb);
+    CHECK(state() == Cue::Waits && rig.engine.takes().cueBeats > 1.5f && rig.engine.takes().cueBeats < 2.6f);
+    send(rig, K::Cue, 0); // undone
+    rig.runUntil(18.5 * kFpb);
+    CHECK(state() == Cue::Off && rig.engine.takes().cueBeats < 0);
+    send(rig, K::Cue, 0); // whole now: at once
+    rig.runUntil(18.6 * kFpb);
+    CHECK(state() == Cue::On);
+
+    // Quieter, and STOP: in PHONES alone. MAIN goes on
+    engine::TakeCommand quiet;
+    quiet.kind = K::Controls;
+    quiet.controls.level10 = -60;
+    CHECK(rig.engine.send(quiet));
+    rig.runUntil(26.5 * kFpb);
+    CHECK(plays(rig.mainL, 14, 26));
+    CHECK(plays(rig.phonesL, 14, 18) && plays(rig.phonesL, 20, 26, engine::levelGain(-60)));
+    send(rig, K::Stop, 0);
+    rig.runUntil(34.5 * kFpb);
+    CHECK(plays(rig.mainL, 27, 34) && level(rig.phonesL, 30) == 0.0f && level(rig.phonesL, 33) == 0.0f);
+    send(rig, K::Play, 0); // from beat 36
+    rig.runUntil(41.5 * kFpb);
+
+    // Off, undone before the bar, then for good: on beat 48
+    send(rig, K::Cue, 0);
+    rig.runUntil(42 * kFpb);
+    CHECK(state() == Cue::Leaves && rig.engine.takes().cueBeats > 1 && rig.engine.takes().cueBeats < 2.6f);
+    send(rig, K::Cue, 0);
+    rig.runUntil(45.5 * kFpb);
+    CHECK(state() == Cue::On);
+    send(rig, K::Cue, 0);
+    rig.runUntil(54.5 * kFpb);
+    CHECK(state() == Cue::Off);
+    CHECK(plays(rig.mainL, 35, 47) && plays(rig.mainL, 49, 54, engine::levelGain(-60)));
+    CHECK(plays(rig.phonesL, 37, 47, engine::levelGain(-60)) && plays(rig.phonesL, 49, 54, engine::levelGain(-60)));
+
+    // With nothing on MAIN for a bar it turns on at once, and MAIN stays silent
+    send(rig, K::Stop, 0);
+    rig.runUntil(61 * kFpb);
+    send(rig, K::Cue, 0);
+    rig.runUntil(61.5 * kFpb);
+    CHECK(state() == Cue::On);
+    send(rig, K::Main, 0);
+    rig.runUntil(70.5 * kFpb);
+    CHECK(loudest(rig.mainL, 57 * kFpb, 70 * kFpb) == 0.0f && plays(rig.phonesL, 65, 70, engine::levelGain(-60)));
+}
+
 // The beat the MIDI sync follows: MAIN's place as it is heard, the round trip and all, and again from the top at a
 // new start
 void beatOfMain()
@@ -778,6 +844,7 @@ int main()
     effectOnMain();
     loopOnMain();
     loopIntoTake();
+    cue();
     beatOfMain();
     if (failures != 0)
         return 1;

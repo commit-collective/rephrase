@@ -24,8 +24,8 @@ inline constexpr std::array<StemLook, kStemTypes> kStemLook{{
     {"VOCALS", 0x40E060},
     {"OTHER", 0x20C8FF},
 }};
-// 0 to 255: a stem that is not heard (kGrooveLamp says why not less), and one that is on in the headphones alone
-inline constexpr std::uint8_t kStemOffLamp = 28, kStemCueLamp = 95;
+// 0 to 255: a stem that is not heard (kGrooveLamp says why not less)
+inline constexpr std::uint8_t kStemOffLamp = 28;
 
 inline constexpr float kStemTypeW = 96;
 inline constexpr Box kStemTypesBox{50, 118, kStemTypeW, kContentBottom - 118};

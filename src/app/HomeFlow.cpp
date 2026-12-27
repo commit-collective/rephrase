@@ -209,7 +209,9 @@ void Home::wear(double nowMs)
             continue;
         const bool there = t.state == engine::TakeState::Playing && ! t.clearing;
         const Wear::Heard heard = there ? Wear::Heard{t.id, t.groove, controls_[k].stems} : Wear::Heard{};
-        wear_.update(i, heard, t.onMain && plays && masterBeats_.valid, beats, inBar);
+        // In CUE the room hears MAIN's loop, not this
+        wear_.update(i, heard, t.onMain && view_.cue != gui::home::Cue::On && plays && masterBeats_.valid, beats,
+                     inBar);
         view_.takes.cells[k].heardBars = static_cast<int>(wear_.beats(i) / 4);
         view_.takes.cells[k].stale = wear_.stale(i);
     }

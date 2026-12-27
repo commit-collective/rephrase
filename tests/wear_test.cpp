@@ -74,11 +74,9 @@ void givesWay()
     CHECK(app::padToReuse(t, page, w, 0, 0) == 1);                     // heard longest
     CHECK(app::padToReuse(t, page, w, (1u << 1) | (1u << 6), 0) == 4); // the one no snapshot has
     CHECK(app::padToReuse(t, page, w, 0, 1u << 1) == 6);
-    t[6].inPhones = true;
+    t[6].startWait = true;
     CHECK(app::padToReuse(t, page, w, 0, 1u << 1) == 4);
     t[4].startWait = true;
-    CHECK(app::padToReuse(t, page, w, 0, 1u << 1) == 6); // in the headphones: the last to go
-    t[6].startWait = true;
     CHECK(app::padToReuse(t, page, w, 0, 1u << 1) == -1);
 }
 

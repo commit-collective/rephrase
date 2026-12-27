@@ -4,14 +4,13 @@
 //   SELECT (turn)    the player to follow: MASTER (the tempo master), then each player on the link by number
 //   LIVE SAMPLING    the mode: SAMPLING (lit) records, performing plays (app/Modes.h). SHIFT: the input monitor alone
 //   a pad            empty, in SAMPLING: arm a take, which starts on the input deck's next boundary. Once whole it is
-//   cued: it
-//                    plays on in the headphones straight from its end. Armed or recording: cancel it.
-//                    Cued: send it to MAIN at its next line, in its phase (at once while stopped). On air: take it
-//                    off, cued again from its top on the master's next bar. Again before then: undone
+//                    silent until its pad launches it. Armed or recording: cancel it. A take: launch it from its top on
+//                    the master's next bar, or stop it there when it plays. Again before then: undone
+//   MUTE             CUE: MAIN goes on with a loop of what it played, and all Rephrase does is heard in the headphones
+//                    alone. Again: MAIN has it on the next bar. SHIFT: back to what MAIN plays
 //   REC              arm the first empty pad, in both modes, or with none the pad app/Wear.h picks. Again while it is
 //                    armed or recording: cancel it. SHIFT: a retro take there instead
-//   the strip        plays MAIN's effect: the finger's height is its amount (app/StripFx.h). With SHIFT, or on the
-//                    PHONES page, it is the PHONES blend
+//   the strip        plays MAIN's effect: the finger's height is its amount (app/StripFx.h)
 //   STRIP HOLD       the pads, a step key and the end of MAIN's effect wait. Again: they all drop together
 //                    (app/DropGate.h). The strip's effect stays with no finger until then
 //   SHIFT + HOT SLICE  another variation for the take MAIN heard longest (engine/Groove.h)
@@ -32,8 +31,7 @@
 //   PLAY             stopped: launch the takes on air from their top on the master's next bar (at once without its
 //                    beats), always synced, never MASTER. Playing: pause, the takes on air muted but running on.
 //                    Paused: unmute them at once, where they are then
-//   STOP             stop: takes on air are silent, cued takes still play in the headphones. The next PLAY launches
-//                    from the top
+//   STOP             stop: the takes are silent. The next PLAY launches from the top
 //   BAR 1 to 4       the layout: A one big timeline, B a lane for each deck, C big pads, D the arrangement. So does a
 //   touch on the
 //                    A B C D boxes at the right edge of the screen. The last one is remembered
@@ -46,7 +44,7 @@
 //   SHIFT + NUDGE    held: the own clock runs ahead (+) or falls back (-)
 //   SHIFT + BACK     quit to the boot menu. POWER (handled by Main) is the boot menu's standby
 //
-// Pad lamps: off empty, white blinking armed, red recording, cyan in the headphones, green on air. A change waiting
+// Pad lamps: off empty, white blinking armed, red recording, white stopped, green playing. A change waiting
 // for its line blinks fast in the colour it goes to.
 #pragma once
 
@@ -163,9 +161,9 @@ public:
     void stepDown(int index, bool shift, double nowMs);
     void stepUp(int index, double nowMs);
     void cancelStepHolds() noexcept { stepHolds_.cancel(); }
-    // The layout shown and the PHONES, SLICE, HOT SLICE or FX page over it, for the way back (app/Pages.h)
+    // The layout shown and the SLICE, HOT SLICE or FX page over it, for the way back (app/Pages.h)
     Page page() const noexcept { return {over_, static_cast<int>(view_.layout), view_.sampling}; }
-    // Shows a layout, or the PHONES, SLICE, HOT SLICE or FX page of the mode the app is in
+    // Shows a layout, or the SLICE, HOT SLICE or FX page of the mode the app is in
     void show(const Page& p)
     {
         over_ = overHome(p.kind) ? PageKind::Layout : p.kind;
@@ -225,7 +223,6 @@ public:
         for (int pad = 0; pad < GroovePads::kPads; ++pad) // a fill ends, as if its pad was let go
             groovePadUp(pad, lastFrameMs_);
         ownClock_.nudge(0, lastFrameMs_);
-        stripUse_ = StripUse::None;
         if (stripFx_.lift(gate_.on()))
             mainFxSent_ = false;
     }
@@ -270,6 +267,9 @@ private:
     void settleReplaced(bool undone);
     void unswitch();          // the pads as they were before the snapshot that waited
     bool hasTakes(int index); // whether snapshot `index` has all its audio. It says when not
+    bool hasTakes(const Snapshot& snap, const std::string& name);
+    void followCue();
+    void dropCue();
     // The pads of `which` go from one session to another on the launch quantize, all on the same beat, those of `main`
     // on MAIN from there. Those of `restart` that keep their take on MAIN start it again from its top, the others play
     // on. One bit a pad in the masks. `beats`: a quantize of its own, 0 for the launch quantize
@@ -379,7 +379,6 @@ private:
     void readTitle();
     void setLayout(int index);
     void pickLayout(int index);
-    bool phonesPage() const noexcept { return over_ == PageKind::Phones; }
     bool groovePage() const noexcept { return over_ == PageKind::Groove; } // HOT SLICE
     bool slicePages() const noexcept { return slices(over_); }             // SLICE or HOT SLICE: one waveform
     bool groovePads() const noexcept { return groovePage() && ! shift_; }  // the pads are variations. SHIFT: takes
@@ -455,7 +454,6 @@ private:
     DropGate gate_;
     StripFx stripFx_;
     engine::FxSlot leavingFx_; // MAIN's effect as it plays until the drop lands, NONE otherwise
-    StripUse stripUse_ = StripUse::None;
     Wear wear_;
     std::uint32_t varyRoll_ = 0;
     int scene_ = -1;               // the snapshot armed or stored last
@@ -466,6 +464,7 @@ private:
         Snapshot,
         Stems, // its pads can still add to it
         Arrangement,
+        Cue, // dropped
     };
     SwitchFor switchFor_ = SwitchFor::Snapshot; // what asked for it
     struct Waiting
@@ -481,6 +480,9 @@ private:
         int next = -1;             // the snapshot pressed before the engine answered, -1 for none
     };
     Waiting waiting_;
+    engine::CueState cue_ = engine::CueState::Off;
+    Snapshot cued_;                  // what MAIN goes on with while CUE is on
+    int cuedScene_ = -1;             // and scene_ then
     bool stemStep_ = false;          // the history's last step is a stem switch, and what is added to it amends it
     std::uint32_t stemLaunched_ = 0; // the pads it brings to MAIN, one bit each
     std::string takeName_;
@@ -566,15 +568,14 @@ private:
     Sessions sessions_; // saved on the stick, their takes loaded into audio_
     int madeSlot_ = -1; // the pad whose buffer takeFrames made, logged once its command is sent
     double madeMs_ = 0;
-    std::array<std::uint32_t, 16> seen_{}; // the playing take the pad's knobs are for, 0 for the next one
-    PageKind over_ = PageKind::Layout;     // one of Home's own, over the layout: PHONES, SLICE, HOT SLICE, SCALE, FX
-    std::uint32_t sliceTake_ = 0;          // the take the SLICE page's waveform is of, 0 for none
-    WaveRead sliceParts_;                  // the parts of it drawn so far
-    BrowseCursor browse_;                  // the browse knob's cursor
-    int zoom_ = 0;                         // SHIFT + browse: the timeline's span, zoomedBars()
-    int phonesMix_ = 64;                  // the strip's PHONES blend, 0 MAIN to 127 the cue, in the middle on every run
-    std::array<bool, 16> hitsToLog_{};    // a take just finished: log where its hits fall
-    std::array<bool, 16> overviewDone_{}; // its overview is drawn from its frames
+    std::array<std::uint32_t, 16> seen_{};     // the playing take the pad's knobs are for, 0 for the next one
+    PageKind over_ = PageKind::Layout;         // one of Home's own, over the layout: SLICE, HOT SLICE, SCALE, FX
+    std::uint32_t sliceTake_ = 0;              // the take the SLICE page's waveform is of, 0 for none
+    WaveRead sliceParts_;                      // the parts of it drawn so far
+    BrowseCursor browse_;                      // the browse knob's cursor
+    int zoom_ = 0;                             // SHIFT + browse: the timeline's span, zoomedBars()
+    std::array<bool, 16> hitsToLog_{};         // a take just finished: log where its hits fall
+    std::array<bool, 16> overviewDone_{};      // its overview is drawn from its frames
     std::array<WaveRead, 16> overviewParts_{}; // the parts of it drawn so far, a few each turn
     std::array<float, 16> overviewPeak_{};     // the loudest sample in those parts
     std::array<CutMarks, 16> cuts_{};          // where each take was cut, for the timeline

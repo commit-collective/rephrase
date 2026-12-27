@@ -35,7 +35,7 @@ hal::ControlEvent ev(Control c, K k, int value = 0)
 
 void panel()
 {
-    app::HomeCommandState s;
+    bool s = false; // SHIFT
     CHECK(app::homeCommand(ev(Control::Shift, K::Press), s).kind == H::Shift);
     CHECK(app::homeCommand(ev(Control::Shift, K::Release), s).value == 0);
     CHECK(app::homeCommand(ev(Control::Back, K::Press), s).kind == H::None); // BACK alone does nothing here
@@ -50,7 +50,7 @@ void panel()
     CHECK(app::homeCommand(ev(Control::Bar3, K::Press), s).value == 2);
     CHECK(app::homeCommand(ev(Control::Bar4, K::Press), s).value == 3);
     CHECK(app::homeCommand(ev(Control::Pattern, K::Press), s).kind == H::Arrange);
-    CHECK(app::homeCommand(ev(Control::Pattern, K::Press), {true, false}).kind == H::ArrangeRec);
+    CHECK(app::homeCommand(ev(Control::Pattern, K::Press), true).kind == H::ArrangeRec);
     CHECK(app::homeCommand(ev(Control::Rec, K::Press), s).kind == H::Rec);
     CHECK(app::homeCommand(ev(Control::Rec, K::Release), s).kind == H::None);
     const auto step = app::homeCommand(ev(hal::step(3), K::Press), s); // a step key stores or arms its snapshot
@@ -70,20 +70,17 @@ void panel()
     CHECK(app::homeCommand(ev(Control::TempoReset, K::Press), s).kind == H::TempoReset);
     CHECK(app::homeCommand(ev(Control::Sync, K::Press), s).kind == H::Sync);
     CHECK(app::homeCommand(ev(Control::Sync, K::Release), s).kind == H::None);
-    // The strip is MAIN's effect, and the PHONES blend on the PHONES page or with SHIFT, for as long as the finger
-    // stays
+    // The strip is MAIN's effect
     const auto strip = app::homeCommand(ev(Control::Strip, K::Value, 90), s);
     CHECK(strip.kind == H::StripFx && strip.value == 90);
     CHECK(app::homeCommand(ev(Control::Strip, K::Release), s).kind == H::StripUp);
     CHECK(app::homeCommand(ev(Control::StripHold, K::Press), s).kind == H::StripHold);
     CHECK(app::homeCommand(ev(Control::PadModeHotSlice, K::Press), s).kind == H::None);
     CHECK(app::homeCommand(ev(Control::StripMode, K::Press), s).kind == H::None); // the LOOP page's
-    s.strip = app::StripUse::Phones;                                              // SHIFT went up first
-    CHECK(app::homeCommand(ev(Control::Strip, K::Value, 90), s).kind == H::PhonesMix);
-    s.shift = true;
-    s.strip = app::StripUse::Fx;
-    CHECK(app::homeCommand(ev(Control::Strip, K::Value, 90), s).kind == H::StripFx);
-    s.strip = app::StripUse::None;
+    CHECK(app::homeCommand(ev(Control::PadModeMute, K::Press), s).kind == H::Cue);
+    CHECK(app::homeCommand(ev(Control::PadModeMute, K::Release), s).kind == H::None);
+    s = true;
+    CHECK(app::homeCommand(ev(Control::PadModeMute, K::Press), s).kind == H::CueDrop);
     CHECK(app::homeCommand(ev(Control::PadModeHotSlice, K::Press), s).kind == H::Vary);
     CHECK(app::homeCommand(ev(Control::StripMode, K::Press), s).kind == H::Loop);
     CHECK(app::homeCommand(ev(Control::Rec, K::Press), s).kind == H::RecRetro);
@@ -97,8 +94,8 @@ void panel()
     CHECK(nudge.kind == H::Nudge && nudge.value == -1);
     CHECK(app::homeCommand(ev(Control::ExtNudgeUp, K::Press), s).value == 1);
     CHECK(app::homeCommand(ev(Control::Selector, K::Turn, 1), s).kind == H::Zoom);
-    const auto mix = app::homeCommand(ev(Control::Strip, K::Value, 200), s);
-    CHECK(mix.kind == H::PhonesMix && mix.value == 127);
+    const auto full = app::homeCommand(ev(Control::Strip, K::Value, 200), s);
+    CHECK(full.kind == H::StripFx && full.value == 127);
     CHECK(app::homeCommand(ev(Control::Strip, K::Release), s).kind == H::StripUp);
 }
 
@@ -107,20 +104,18 @@ void pads()
 {
     using app::PadAct;
     using S = engine::TakeState;
-    engine::TakeInfo t;                                            // as the snapshot shows it
-    CHECK(app::padAct(t, false, false, false) == PadAct::Nothing); // performing: an empty pad does nothing
-    CHECK(app::padAct(t, true, false, false) == PadAct::Record);
-    CHECK(app::padAct(t, false, true, false) == PadAct::Retro);
+    engine::TakeInfo t;                                     // as the snapshot shows it
+    CHECK(app::padAct(t, false, false) == PadAct::Nothing); // performing: an empty pad does nothing
+    CHECK(app::padAct(t, true, false) == PadAct::Record);
+    CHECK(app::padAct(t, false, true) == PadAct::Retro);
     t.state = S::Armed;
-    CHECK(app::padAct(t, true, false, false) == PadAct::Cancel);
-    CHECK(app::padAct(t, true, false, true) == PadAct::Nothing);
+    CHECK(app::padAct(t, true, false) == PadAct::Cancel);
     t.state = S::Playing;
-    CHECK(app::padAct(t, false, false, false) == PadAct::Main);
-    CHECK(app::padAct(t, true, false, false) == PadAct::Again);
-    CHECK(app::padAct(t, false, true, false) == PadAct::HoldToDelete);
-    CHECK(app::padAct(t, true, false, true) == PadAct::Phones);
+    CHECK(app::padAct(t, false, false) == PadAct::Main);
+    CHECK(app::padAct(t, true, false) == PadAct::Again);
+    CHECK(app::padAct(t, false, true) == PadAct::HoldToDelete);
     t.next = S::Recording;
-    CHECK(app::padAct(t, true, false, false) == PadAct::CancelAgain);
+    CHECK(app::padAct(t, true, false) == PadAct::CancelAgain);
 }
 
 void page()

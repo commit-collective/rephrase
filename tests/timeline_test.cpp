@@ -213,7 +213,7 @@ void restarting()
     CHECK(near(v.clips[1].from, 2) && near(v.clips[1].roundStart, 2) && ! v.clips[0].silent && ! v.clips[1].silent);
 }
 
-// A take nobody hears stands still at its top. One that waits to start in the headphones begins on its bar.
+// A take nobody hears stands still at its top. One that waits to start begins on its bar.
 void unheard()
 {
     gui::home::TakesView takes;
@@ -228,14 +228,14 @@ void unheard()
     app::fillTimeline(v, in);
     CHECK(! gui::home::showsPlace(c));
     CHECK(v.clipCount == 1 && v.clips[0].silent && near(v.clips[0].roundStart, 0));
-    c.cueWait = true;
-    c.cueBeats = 3;
+    c.startWait = true;
+    c.launchBeats = 3;
     app::fillTimeline(v, in);
     CHECK(! gui::home::showsPlace(c));
     CHECK(v.clipCount == 1 && ! v.clips[0].silent && near(v.clips[0].from, 3) && near(v.clips[0].roundStart, 3));
-    c.cueWait = false;
-    c.cueBeats = -1;
-    c.inPhones = true;
+    c.startWait = false;
+    c.launchBeats = -1;
+    c.onMain = true;
     app::fillTimeline(v, in);
     CHECK(gui::home::showsPlace(c));
     CHECK(v.clipCount == 1 && ! v.clips[0].silent && near(v.clips[0].roundStart, -4));
@@ -249,18 +249,18 @@ void clips()
     air.onMain = true;
     air.beats = 4;
     air.progress = 0.25f;
-    auto& cued = takes.cells[1]; // pad 2: in the headphones, starts in 2 beats
+    auto& cued = takes.cells[1]; // pad 2: starts in 2 beats
     cued.state = TakeCell::State::Playing;
-    cued.inPhones = cued.startWait = true;
+    cued.startWait = true;
     cued.beats = 8;
     cued.launchBeats = 2;
     auto& rec = takes.cells[9]; // pad 10: recording, half of 4 beats
     rec.state = TakeCell::State::Recording;
     rec.beats = 4;
     rec.progress = 0.5f;
-    auto& more = takes.cells[12]; // pad 13: in the headphones, on the last row
+    auto& more = takes.cells[12]; // pad 13: on MAIN, on the last row
     more.state = TakeCell::State::Playing;
-    more.inPhones = true;
+    more.onMain = true;
     more.beats = 4;
 
     gui::home::TimelineView v;
@@ -324,10 +324,10 @@ void clips()
         {
             cell.state = TakeCell::State::Playing;
             cell.beats = 4;
-            cell.inPhones = true;
+            cell.onMain = true;
         }
-    for (int i = 2; i < 16; ++i) // heard: pad 2 cued, pad 5 on MAIN and pad 13
-        takes.cells[static_cast<std::size_t>(i)].inPhones = i == 12;
+    for (int i = 0; i < 16; ++i) // heard: pad 2, which waits to start, pad 5 and pad 13
+        takes.cells[static_cast<std::size_t>(i)].onMain = i == 4 || i == 12;
     takes.cells[15].next = TakeCell::State::Armed; // pad 16 recorded again, not heard
     const int selected = takes.selected;
     takes.selected = 7;
@@ -347,19 +347,19 @@ void clips()
     for (int r = 1; r < gui::home::kShownRows; ++r)
         CHECK(lastRowPad[r] > lastRowPad[r - 1]); // still in pad order
     takes.selected = selected;
-    for (int i = 0; i < 16; ++i) // all heard again but pad 5, which is on MAIN
-        takes.cells[static_cast<std::size_t>(i)].inPhones = i != 4;
+    for (auto& cell : takes.cells) // all heard again
+        cell.onMain = true;
 
-    // Paused, the take on MAIN is silent. Out of the headphones, a stopped take is too.
+    // Paused, all are silent. Playing, a stopped take is
     in.transport.state = gui::home::TransportView::State::Paused;
     app::fillTimeline(v, in);
     for (int k = 0; k < v.clipCount; ++k)
     {
         const auto& c = v.clips[static_cast<std::size_t>(k)];
         if (c.kind == Clip::Kind::Plays)
-            CHECK(c.silent == (c.pad == 5));
+            CHECK(c.silent);
     }
-    takes.cells[12].inPhones = false;
+    takes.cells[12].onMain = false;
     in.transport.state = gui::home::TransportView::State::Playing;
     app::fillTimeline(v, in);
     for (int k = 0; k < v.clipCount; ++k)

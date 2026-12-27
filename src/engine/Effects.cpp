@@ -64,7 +64,7 @@ constexpr std::array<FxDef, static_cast<std::size_t>(FxType::Count)> kDefs{{
      true,
      true,
      {{named("RATE", "BEAT", kDuckNames, 2),
-       {"ATTACK", "MS", 1, 50, 5, nullptr},
+       {"ATTACK", "MS", 1, 50, 1, nullptr},
        {"RELEASE", "%", 5, 100, 60, nullptr},
        {"CURVE", "", -50, 50, 0, nullptr},
        percent("AMOUNT", 100)}}},
@@ -485,7 +485,8 @@ void Repeat::run(const FxBlock& b) noexcept
 void Ducker::run(const FxBlock& b) noexcept
 {
     const double cycle = fxBeats(b.slot);
-    const double beat = b.clock.beat + b.frames * b.clock.perFrame;
+    // One block ahead of what it glides to, so it is all the way down before the block the beat is in
+    const double beat = b.clock.beat + 2.0 * b.frames * b.clock.perFrame;
     const double part = beat / cycle - std::floor(beat / cycle);
     const auto length = static_cast<float>(cycle / std::max(b.clock.perFrame, 1e-9)); // frames
     const float down = duck(static_cast<float>(part), length, b.knob(1) * b.rate / 1000.0f, b.share(2), b.knob(3));

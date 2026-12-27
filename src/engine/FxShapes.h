@@ -71,18 +71,17 @@ inline float reverbIn(float seconds) noexcept
 }
 inline constexpr float kReverbLowHz = 150;
 
-// How far down a ducker pushes, 0 to 1, at `part` (0 to 1) of a cycle `length` long. `attack` is in the unit of
-// `length` and `release` a share of it. The curve is -50 to 50.
+// How far down a ducker pushes, 0 to 1, at `part` (0 to 1) of a cycle `length` long. The attack ends with the cycle, so
+// the sound is out of the way before the beat's hit. `attack` is in the unit of `length` and `release` a share of it.
+// The curve is -50 to 50.
 inline float duck(float part, float length, float attack, float release, float curve) noexcept
 {
     const float at = part * length;
     attack = std::min(attack, 0.5f * length);
     release = std::min(release * length, length - attack);
-    if (at < attack)
-        return at / attack;
-    if (at < attack + release)
-        return std::pow(1.0f - (at - attack) / release, std::exp2(curve / 25.0f));
-    return 0;
+    if (at < release)
+        return std::pow(1.0f - at / release, std::exp2(curve / 25.0f));
+    return std::max(0.0f, 1.0f - (length - at) / attack);
 }
 
 inline float chorusHz(float speed) noexcept

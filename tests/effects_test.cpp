@@ -350,8 +350,8 @@ void ducker()
     for (int beat = 1; beat < 4; ++beat)
     {
         const auto at = static_cast<std::size_t>(beat * kBeat);
-        CHECK(peak(out, at + 200, at + 260) < 0.05f);
-        CHECK(std::fabs(out[at - 200] - 0.5f) < 1e-3f);
+        CHECK(peak(out, at, at + 100) < 0.01f); // out of the way from the beat's first sample
+        CHECK(std::fabs(out[at - 400] - 0.5f) < 1e-3f);
         CHECK(out[at + kBeat / 4] > 0.1f && out[at + kBeat / 4] < 0.4f);
     }
 }

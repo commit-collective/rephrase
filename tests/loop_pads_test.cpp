@@ -1,7 +1,8 @@
-// The LOOP page's pads and knobs (app/LoopPads.h) and its waveform (app/LoopWave.h).
+// The LOOP page's pads and knobs (app/LoopPads.h) and its waveform (app/RoundWave.h).
 #include "app/LoopPads.h"
 
-#include "app/LoopWave.h"
+#include "app/RoundWave.h"
+#include "gui/screens/home/HomeView.h"
 
 #include <cstdio>
 
@@ -86,7 +87,7 @@ void knobs()
 void waveform()
 {
     constexpr int kPerBeat = gui::home::kLoopWave / engine::kLoopRoundBeats;
-    app::LoopWave wave;
+    app::RoundWave<gui::home::kLoopWave> wave;
     const auto at = [&](double beat) { return wave.bins()[static_cast<std::size_t>(beat * kPerBeat)]; };
     const auto loud = [](float peak) { return base::WaveColumn{base::WaveColumn::scaled(peak), 10, 20, 30}; };
     const auto run = [&](double from, double to, float peak, bool hold = false)
@@ -94,7 +95,7 @@ void waveform()
         for (int k = static_cast<int>(from * 48) + 1; k <= static_cast<int>(to * 48); ++k)
         {
             wave.push(loud(peak));
-            wave.place(static_cast<float>(std::fmod(k / 48.0, 16.0)), hold);
+            wave.place(static_cast<float>(std::fmod(k / 48.0, 16.0)), 16, hold);
         }
     };
     run(0, 16, 0.5f);
@@ -107,8 +108,18 @@ void waveform()
     run(26, 27, 0.7f);
     CHECK(at(9.5) == loud(0.5f) && at(10.5) == loud(0.7f));
     wave.push(loud(1));
-    wave.place(2, false); // it jumped
+    wave.place(2, 16, false); // it jumped
     CHECK(at(1.9) == loud(0.2f) && at(11.5) == loud(0.5f));
+
+    wave.clear(1); // a round of 4 beats, with more bins than columns
+    CHECK(wave.bins()[0] == base::WaveColumn{});
+    for (int k = 1; k <= 4 * 48; ++k)
+    {
+        wave.push(loud(0.5f));
+        wave.place(static_cast<float>(std::fmod(1 + k / 48.0, 4.0)), 4, false);
+    }
+    for (const auto& bin : wave.bins())
+        CHECK(bin == loud(0.5f));
 }
 } // namespace
 

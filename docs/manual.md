@@ -645,11 +645,17 @@ the tempo.
 
 ### The FX page
 
-Press **FX** to open the page for the selected take. It lists the take's three effects in the order they play, with
-MAIN's effect below them. Tap one to put it on the knobs. The pads [select a take](#select-a-take-without-launching-it)
+Press **FX** to open the page for the selected take. It shows the take's three effects in the order they play, and
+MAIN's effect apart from them at the right. Press **BAR 1**, **2** or **3**, or tap an effect, to put it on the knobs.
+**BAR 4** is MAIN's. A place without an effect says EMPTY: choose it and turn knob 1 to add one. The pads [select a take](#select-a-take-without-launching-it)
 without launching it while the page is open. Tap MUTE to launch takes from here. FX or BACK closes it.
 
-Each effect has a picture of what its knobs do to the sound, with a bar beside it for the amount. The gray part is the
+The waveform over the take's effects is the part that goes round. The gray one, DRY, is the take as it was recorded, and
+the violet one behind it, WET, is what its effects make of it. So plain violet is what they add, and plain gray is what
+they take away. WET fills in as the take plays, so a change shows once the
+line has passed. It follows FILTER too, but not LEVEL.
+
+Each effect has a picture of what its knobs do to the sound, with a bar under it for the amount. The gray part is the
 sound that comes in, and the colored part is what the effect makes of it:
 
 - ECHO, REVERB, WASH and REPEAT show a hit and what follows it. An echo's left side is above the middle and its right side
@@ -790,7 +796,8 @@ knobs and NUDGE still work with the page open. BACK or PROJECT closes it. Up to 
 ## Screen
 
 Without SHIFT, press **BAR 1**, **2** or **3**, or tap **A**, **B** or **C** in Rephrase's own tile, top right. B and C
-have no tiles, so leave them with a BAR key. BAR 4 has no view. The lit BAR key shows the view, and the small lamps above
+have no tiles, so leave them with a BAR key. BAR 4 has no view. On the [FX page](#the-fx-page) the BAR keys pick an effect
+instead. The lit BAR key shows the view, and the small lamps above
 the keys show the [snapshot page](#snapshots). Rephrase starts on B the first time, then on the view you left.
 
 **BACK** returns to the page you were on before: the previous view, the sampling page, or the view under PROJECT, the snapshot table, the settings,

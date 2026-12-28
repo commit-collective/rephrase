@@ -213,7 +213,10 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         browse_.wake(takesHeld(), nowMs);
         break;
     case H::Layout:
-        pickLayout(c.value);
+        if (fxPage())
+            fxTile_ = c.value;
+        else
+            pickLayout(c.value);
         break;
     case H::SnapshotPage:
         pickSnapshotPage(c.value);
@@ -1801,7 +1804,8 @@ void Home::setTimelineSpan(int backBars, int aheadBars)
     aheadBars_ = std::clamp(aheadBars, 1, 16);
 }
 
-// BAR 1 to 3 and the A B C boxes: the layout, out of SAMPLING and the pages over it. A take being recorded goes on.
+// BAR 1 to 3, but on the FX page, and the A B C boxes: the layout, out of SAMPLING and the pages over it. A take being
+// recorded goes on.
 void Home::pickLayout(int index)
 {
     if (index < 0 || index >= gui::home::kLayouts)
@@ -1947,7 +1951,7 @@ void Home::readTakes(double nowMs)
                             in.next != engine::TakeState::Empty))
             t.focus = i;
     }
-    if (slicePages())
+    if (slicePages() || fxPage())
         readSliceWave(budget);
     fillGroove();
     keepAudio(s);
@@ -2858,7 +2862,7 @@ void Home::adopt(int slot, const engine::TakeInfo& take)
     seen_[i] = take.id;
 }
 
-// The SLICE page's waveform, of the selected take: finer than its overview, a few parts a turn the same way
+// The SLICE and FX pages' waveform, of the selected take: finer than its overview, a few parts a turn the same way
 void Home::readSliceWave(std::uint32_t& budget)
 {
     const int slot = view_.takes.selected;
@@ -2875,6 +2879,34 @@ void Home::readSliceWave(std::uint32_t& budget)
     }
     if (id != 0)
         (void)readParts(in->buffer, in->frames, sampleRate_, wave, sliceParts_, budget);
+}
+
+// The FX page's waveform of the selected take after its effects, where each part was heard in the take's round. LEVEL
+// is taken out of it, so it compares with the take as it was recorded.
+void Home::readWetWave()
+{
+    constexpr float kLeast = 0.03f; // below it there is too little left to draw
+    const int slot = view_.takes.selected;
+    const auto* in = fxPage() && slot >= 0 ? &snap_.takes[static_cast<std::size_t>(slot)] : nullptr;
+    const bool plays = in != nullptr && in->state == engine::TakeState::Playing && in->roundBeats > 0;
+    engine_.watchTake(plays ? slot : -1);
+    const std::uint32_t id = plays ? in->id : 0;
+    const float round = plays ? in->roundBeats : 0, beat = plays ? in->progress * round : 0;
+    base::WaveColumn c;
+    if (id != wetTake_ || round != wetRound_)
+    {
+        wetTake_ = id;
+        wetRound_ = round;
+        while (engine_.popWetColumn(c))
+            continue;
+        wetWave_.clear(beat);
+    }
+    const float gain = plays ? engine::levelGain(shownControls(slot).level10) : 1;
+    while (engine_.popWetColumn(c))
+        wetWave_.push({.level = base::WaveColumn::scaled(gain < kLeast ? 0 : c.loudness() / gain)});
+    if (plays)
+        wetWave_.place(beat, round, false);
+    view_.fxWet = wetWave_.bins();
 }
 
 // A whole take's overview, for its clips on the timeline, a few parts a turn
@@ -3059,16 +3091,19 @@ void Home::lamps(surface::LampFrame& f) const
                              : t == T::Paused   ? M::BlinkSlow
                                                 : M::Off,
                              lc::white};
-    // The BAR keys show the layout, unless SAMPLING or a page is over it. The lamps over them show the step keys' page,
-    // and flash slowly for the page of the snapshot that plays when it is another one.
-    const int layout = over_ != PageKind::Layout || view_.sampling ? -1 : static_cast<int>(view_.layout);
+    // The BAR keys show the layout, unless SAMPLING or a page is over it, and on the FX page its effect. The lamps over
+    // them show the step keys' page, and flash slowly for the page of the snapshot that plays when it is another one.
+    static_assert(gui::home::kFxTiles == kSnapshotPages);
+    const int picked = fxPage()                                      ? fxTile_
+                       : over_ != PageKind::Layout || view_.sampling ? -1
+                                                                     : static_cast<int>(view_.layout);
     const hal::Control keys[] = {hal::Control::Bar1, hal::Control::Bar2, hal::Control::Bar3, hal::Control::Bar4};
     const hal::Control over[] = {hal::Control::BarPosition1, hal::Control::BarPosition2, hal::Control::BarPosition3,
                                  hal::Control::BarPosition4};
     static_assert(std::size(over) == kSnapshotPages);
     for (int i = 0; i < kSnapshotPages; ++i)
     {
-        f[keys[i]] = {layout == i ? M::On : M::Off, lc::white};
+        f[keys[i]] = {picked == i ? M::On : M::Off, lc::white};
         f[over[i]] = {i == snapshotPage_                               ? M::On
                       : scene_ >= 0 && scene_ / kSnapshotsPerPage == i ? M::BlinkSlow
                                                                        : M::Off,
@@ -3181,8 +3216,9 @@ void Home::frame(double nowMs)
         mainHistory_.push(c);
         loopWave_.push(c);
     }
-    loopWave_.place(snap_.loop.beat, view_.loop.loopBeat >= 0);
+    loopWave_.place(snap_.loop.beat, engine::kLoopRoundBeats, view_.loop.loopBeat >= 0);
     view_.loop.wave = loopWave_.bins();
+    readWetWave();
     TimelineInput in;
     in.nowMs = nowMs;
     in.master = {masterBeats_.valid, masterBeats_.beatMs, masterBeats_.barBeat, masterBeats_.bpm};

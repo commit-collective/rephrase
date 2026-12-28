@@ -153,6 +153,9 @@ public:
     // What the takes play, with MAIN's effect, for a file: in PHONES alone while CUE is on. From the next period on,
     // until it is turned off. popMix() gives it in order, and a gap in the blocks' numbers says that some were lost.
     // [UI]
+    // The take whose sound after its effects popWetColumn() gives, -1 for none
+    void watchTake(int slot) noexcept { watched_.store(slot, std::memory_order_relaxed); }
+    bool popWetColumn(base::WaveColumn& out) noexcept { return wetWave_.columns.pop(out); }
     void setMixCopy(bool on) noexcept { mixCopy_.store(on, std::memory_order_relaxed); }
     bool popMix(MixBlock& out) noexcept { return mix_.pop(out); }
 
@@ -213,7 +216,8 @@ private:
         (void)t.columns.push(t.split.take()); // full only when the UI stalls: the column is dropped
         t.filled = 0;
     }
-    WaveTap lineWave_, mainWave_;
+    WaveTap lineWave_, mainWave_, wetWave_;
+    std::atomic<int> watched_{-1};
     std::array<std::atomic<float>, 2> peaks_{};
     std::array<std::atomic<float>, 2> mainPeaks_{};
     void copyMix(std::uint64_t first, int frames, const FxClock& clock) noexcept;
@@ -227,6 +231,7 @@ private:
     std::array<float, kScratchFrames> mainL_{}, mainR_{};     // what plays, then MAIN
     std::array<float, kScratchFrames> phonesL_{}, phonesR_{}; // what plays, for PHONES
     std::array<float, kScratchFrames> tapL_{}, tapR_{};       // the take recorded from, as it sounds
+    std::array<float, kScratchFrames> wetL_{}, wetR_{};       // the take watched, after its effects
     PhonesAlign phonesAlign_;
     std::atomic<float> loadAvg_{0}, loadMax_{0}, meterMax_{0};
     // The sum of the periods' loads in units of 1/10000 and their count. They wrap: the meter takes differences.

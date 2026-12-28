@@ -17,6 +17,7 @@ The screen takes about half the processor time it did.
 - On the FX and SLICE pages the pads select a take instead of launching it, until you tap MUTE.
 - On HOT SLICE, hold MUTE instead of SHIFT to pick another take.
 - The REGROOVE button on the SLICE page is gone. The HOT SLICE key opens the variations.
+- On the FX page BAR 1 to 3 choose the take's effects and BAR 4 MAIN's, so leave the page with FX or BACK.
 - LIVE SAMPLING opens a page of its own instead of a view, and a BAR key leaves it.
 - The large pads are on view B and the decks on view C. Rephrase starts on B until you pick another view.
 - The timeline starts at 8 bars ahead instead of 4, unless you set it yourself.
@@ -34,6 +35,12 @@ The screen takes about half the processor time it did.
 - The sampling page shows the last eight bars of the input and the pads your next take can go to.
 - Touch a bar on it to choose what to keep, then press a pad or REC.
 - BACK leaves the sampling page for the page you came from.
+
+### Effects
+
+- The FX page shows the take's three effects side by side with large pictures, and MAIN's apart from them.
+- A waveform on it shows the take before and after its effects.
+- A place without an effect says EMPTY.
 
 ### Stems
 

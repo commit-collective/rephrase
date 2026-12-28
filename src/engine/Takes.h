@@ -302,6 +302,15 @@ public:
     void process(const CaptureRing& ring, std::uint64_t first, int frames, float* mainL, float* mainR, int tapSlot = -1,
                  float* tapL = nullptr, float* tapR = nullptr) noexcept;
 
+    // Before each period: `slot`'s take, as its effects leave it, is added to `l` and `r`, with what rings on after it.
+    // Nothing is without effects. -1 for no take.
+    void watch(int slot, float* l, float* r) noexcept
+    {
+        watchSlot_ = slot;
+        watchL_ = l;
+        watchR_ = r;
+    }
+
     // The takes' effects: kEffectFloats of memory for them, set before the first period. Without it every
     // take plays dry.
     static constexpr std::size_t kTails =
@@ -524,6 +533,8 @@ private:
     std::uint32_t lastId_ = 0;             // the last id a take was given, recorded or restored
     const CaptureRing* internal_ = nullptr;
     int tapSlot_ = -1; // this period's tapped take, -1 for none
+    int watchSlot_ = -1;
+    float *watchL_ = nullptr, *watchR_ = nullptr;
     float *tapL_ = nullptr, *tapR_ = nullptr;
 };
 } // namespace engine

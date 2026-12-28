@@ -104,19 +104,15 @@ inline gui::home::EncoderView fxEncoder(const engine::FxSlot& s, int knob)
     return {p.name, fxText(p, s.value[k]), s.value[k] == p.def};
 }
 
-// An effect on the FX page: its name, its own knobs in a line, and its amount
+// An effect on the FX page: its name and its amount
 inline gui::home::FxTile fxTile(const engine::FxSlot& s)
 {
     gui::home::FxTile t;
     const auto& d = engine::fxDef(s.type);
     t.name = d.name;
     t.empty = s.type == engine::FxType::None;
-    if (t.empty)
-        return t;
-    for (std::size_t k = 0; k < static_cast<std::size_t>(engine::kFxAmount); ++k)
-        if (*d.params[k].name != '\0')
-            t.knobs += (t.knobs.empty() ? "" : " \xC2\xB7 ") + fxText(d.params[k], s.value[k]);
-    t.amount = static_cast<float>(s.value[engine::kFxAmount]) / 100.0f;
+    if (! t.empty)
+        t.amount = static_cast<float>(s.value[engine::kFxAmount]) / 100.0f;
     return t;
 }
 

@@ -2,12 +2,15 @@
 
 #include "gui/core/Control.h"
 #include "gui/screens/home/HomeLayout.h"
+#include "gui/screens/home/LaneDraw.h"
+#include "gui/screens/home/TakeShares.h"
+#include "gui/screens/home/WaveDraw.h"
 #include "gui/theme/Theme.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <span>
+#include <string>
 
 namespace gui::home
 {
@@ -85,54 +88,132 @@ void picture(DrawList& dl, const Box& b, const FxTile& t, std::uint32_t front, c
     if (t.marker >= 0)
         dl.fill({b.x + std::floor(std::min(t.marker, 1.0f) * (b.w - 2)), b.y, 2, b.h}, p.text);
 }
+
+// The outline of a place with nothing in it
+void dashedFrame(DrawList& dl, const Box& b, std::uint32_t colour)
+{
+    constexpr float kDash = 8, kStep = 14;
+    const auto thin = static_cast<float>(::gui::tokens::borderHairline);
+    const auto dashes = [&](float length, auto&& at)
+    {
+        const float inset = std::round(std::fmod(length - kDash, kStep) / 2);
+        for (float d = inset; d + kDash <= length; d += kStep)
+            at(d);
+    };
+    dashes(b.w,
+           [&](float d)
+           {
+               dl.fill({b.x + d, b.y, kDash, thin}, colour);
+               dl.fill({b.x + d, b.y + b.h - thin, kDash, thin}, colour);
+           });
+    dashes(b.h,
+           [&](float d)
+           {
+               dl.fill({b.x, b.y + d, thin, kDash}, colour);
+               dl.fill({b.x + b.w - thin, b.y + d, thin, kDash}, colour);
+           });
+}
+
+// The round the take plays: behind, what its effects made of it when it was last heard there, and over that the take as
+// it was recorded, which lets it through. So what they add, what they take away and what they leave each have a colour.
+void dryAndWet(DrawList& dl, const HomeView& view, const TakeCell* c, const UiContext& ctx)
+{
+    const auto& p = ctx.palette;
+    const RectF r = rectOf(kFxWaveBox);
+    if (c == nullptr)
+    {
+        dl.text(r.x + r.w / 2, r.y + r.h / 2, Align::Centre, TextStyleId::Label, p.muted, "A PAD SELECTS A TAKE");
+        return;
+    }
+    const bool plays = c->state == TakeCell::State::Playing;
+    const std::span<const base::WaveColumn> dry =
+        plays ? std::span<const base::WaveColumn>(view.sliceWave) : std::span<const base::WaveColumn>(c->overview);
+    const bool wet =
+        plays && ! std::all_of(view.fx.begin(), view.fx.begin() + kFxMainTile, [](const FxTile& t) { return t.empty; });
+    if (wet)
+    {
+        waveIn(dl, r);
+        for (const auto& column : view.fxWet) // one a pixel
+            waveColumn(dl, column, {WaveStyle::Solid, p.accent}, 1.0f);
+    }
+    const float step = roundShare(*c) / r.w;
+    waveIn(dl, r);
+    for (int i = 0; static_cast<float>(i) < r.w; ++i)
+    {
+        const float from = playedShare(*c, static_cast<float>(i) / r.w);
+        takeColumn(dl, dry, from, from + step, {WaveStyle::Solid, p.text}, 0.5f);
+    }
+    if (plays)
+        playhead(dl, r.x + std::round(c->progress * r.w), r.y, r.y + r.h, p.text);
+    float x = r.x + r.w;
+    const auto label = [&](const char* text, std::uint32_t colour)
+    {
+        const float w = ctx.measure(TextStyleId::Label, text);
+        dl.fill({x - w - 8, r.y, w + 8, 18}, p.bg);
+        dl.text(x - 4, r.y + 9, Align::Right, TextStyleId::Label, colour, text);
+        x -= w + 8;
+    };
+    if (wet)
+        label("WET", p.accent);
+    label("DRY", p.muted);
+}
 } // namespace
 
 void fxChainView(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
-    constexpr float kPad = kFxPad;
-    const auto caption = [&](int tile, const char* text, std::uint32_t colour)
-    {
-        const Box b = fxTileBox(tile);
-        dl.text(b.x, b.y - kFxCaptionH + 6, Align::Left, TextStyleId::Label, colour, text);
-    };
-    char text[24] = "NO TAKE";
     const int sel = view.takes.selected;
-    const bool take = sel >= 0 && sel < static_cast<int>(view.takes.cells.size()) &&
-                      view.takes.cells[static_cast<std::size_t>(sel)].state != TakeCell::State::Empty;
-    if (take)
-        std::snprintf(text, sizeof text, "TAKE %d", sel + 1);
-    caption(0, text, take ? p.text : p.muted);
-    caption(kFxMainTile, view.mainFx.on ? "MAIN \xC2\xB7 ON" : "MAIN \xC2\xB7 OFF", view.mainFx.on ? p.on : p.muted);
+    const TakeCell* take = sel >= 0 && sel < static_cast<int>(view.takes.cells.size())
+                               ? &view.takes.cells[static_cast<std::size_t>(sel)]
+                               : nullptr;
+    if (take != nullptr && take->state == TakeCell::State::Empty)
+        take = nullptr;
+    dryAndWet(dl, view, take, ctx);
+
+    const auto thin = static_cast<float>(::gui::tokens::borderHairline);
+    const Box whole = fxTileBox(kFxMainTile);
+    dl.fill({std::round(kFxSplitX), whole.y, thin, whole.h}, p.line);
+    controlFill(dl, {whole.x, whole.y, whole.w, whole.h}, ::gui::theme::withOpacity(p.on, 0.08f));
+    const Box head = fxPictureBox(kFxMainTile);
+    const float headY = whole.y + 26;
+    dl.text(head.x, headY, Align::Left, TextStyleId::Heading, p.text, "MAIN");
+    dl.text(head.x + head.w, headY, Align::Right, TextStyleId::Heading, view.mainFx.on ? p.on : p.muted,
+            view.mainFx.on ? "ON" : "OFF");
 
     for (int i = 0; i < kFxTiles; ++i)
     {
-        const Box b = fxTileBox(i);
-        const RectF box{b.x, b.y, b.w, b.h};
+        const Box b = fxTileBox(i), box = fxPictureBox(i), bar = fxAmountBox(i);
         const auto& t = view.fx[static_cast<std::size_t>(i)];
         const bool main = i == kFxMainTile, chosen = i == view.fxTile;
-        const bool lit = main ? view.mainFx.on : take && ! t.empty;
-        controlFrame(dl, box, chosen ? p.accent : p.line,
-                     static_cast<float>(chosen ? ::gui::tokens::borderFocus : ::gui::tokens::borderHairline));
-        const float top = b.y + b.h * 0.32f, low = b.y + b.h * 0.72f;
+        const bool empty = ! main && (take == nullptr || t.empty);
+        if (chosen || ! empty)
+            controlFrame(dl, {b.x, b.y, b.w, b.h}, chosen ? p.accent : p.line,
+                         static_cast<float>(chosen ? ::gui::tokens::borderFocus : ::gui::tokens::borderHairline));
+        else
+            dashedFrame(dl, b, p.line);
+        const float nameY = box.y - 24;
         if (! main)
+            dl.text(box.x + box.w, nameY, Align::Right, TextStyleId::Label, p.muted, std::to_string(i + 1));
+        if (empty)
         {
-            std::snprintf(text, sizeof text, "%d", i + 1);
-            dl.text(b.x + kPad, top, Align::Left, TextStyleId::Label, p.muted, text);
+            const float x = b.x + b.w / 2, y = b.y + b.h / 2;
+            if (take == nullptr)
+                continue;
+            dl.text(x, y, Align::Centre, TextStyleId::Heading, p.muted, "EMPTY");
+            if (chosen)
+                dl.text(x, y + 26, Align::Centre, TextStyleId::Label, p.muted, "TURN EFFECT");
+            continue;
         }
-        const float x = b.x + kPad + (main ? 0.0f : 20.0f);
-        if (! main && ! take)
-            continue;
-        dl.text(x, top, Align::Left, TextStyleId::Heading, lit ? p.text : p.muted, t.name);
-        if (t.empty)
-            continue;
-        dl.text(x, low, Align::Left, TextStyleId::Label, p.muted, t.knobs);
+        const bool lit = ! main || view.mainFx.on;
+        dl.text(box.x, nameY, Align::Left, TextStyleId::Heading, lit ? p.text : p.muted, t.name);
         const auto colour = lit ? (main ? p.on : p.accent) : p.muted;
-        picture(dl, fxPictureBox(i), t, colour, ctx);
-        const Box bar = fxAmountBox(i);
-        const float full = std::round(bar.h * t.amount);
+        picture(dl, box, t, colour, ctx);
+        const float amountY = bar.y - 16;
+        dl.text(bar.x, amountY, Align::Left, TextStyleId::Label, p.muted, main ? "FX LEVEL" : "AMOUNT");
+        dl.text(bar.x + bar.w, amountY, Align::Right, TextStyleId::Label, p.text,
+                std::to_string(static_cast<int>(std::lround(t.amount * 100))) + "%");
         dl.fill({bar.x, bar.y, bar.w, bar.h}, p.line);
-        dl.fill({bar.x, bar.y + bar.h - full, bar.w, full}, colour);
+        dl.fill({bar.x, bar.y, std::round(bar.w * t.amount), bar.h}, colour);
     }
 }
 } // namespace gui::home

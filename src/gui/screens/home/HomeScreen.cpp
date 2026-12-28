@@ -480,10 +480,10 @@ void selectedTake(DrawList& dl, const HomeView& view, const UiContext& ctx)
     if (const TakeHead head = takeHead(dl, view, ctx, kPanelLeft, y); head.take != nullptr)
         takeName(dl, ctx, *head.take, kPanelLeft, y + 24, kRight - kPanelLeft, true);
 }
-// The same on the one line of a page without the decks' tiles. At the right the note for the DJ, else `aside`.
-void takeRow(DrawList& dl, const HomeView& view, const UiContext& ctx, const std::string& aside = {})
+// The same on the one line of a page without the decks' tiles, up to `right`. There the note for the DJ, else `aside`.
+void takeRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float right, const std::string& aside = {})
 {
-    float right = noteText(dl, view, ctx, kSlimTitleY, kRight);
+    right = noteText(dl, view, ctx, kSlimTitleY, right);
     if (view.note.empty() && ! aside.empty())
     {
         dl.text(right, kSlimTitleY, Align::Right, TextStyleId::Label, ctx.palette.muted, aside);
@@ -635,11 +635,11 @@ void takePage(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     if (view.page == HomePage::Fx)
     {
-        takeRow(dl, view, ctx);
+        takeRow(dl, view, ctx, kFxWaveBox.x + kFxWaveBox.w);
         fxChainView(dl, view, ctx);
         return;
     }
-    takeRow(dl, view, ctx, slicesText(view));
+    takeRow(dl, view, ctx, kRight, slicesText(view));
     if (view.page == HomePage::Slice)
         return sliceViewer(dl, view, ctx, rectOf(kSliceBox));
     sliceViewer(dl, view, ctx, rectOf(kGrooveWaveBox));
@@ -695,7 +695,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         captureBars(dl, view, ctx);
         break;
     case Frame::Stems:
-        takeRow(dl, view, ctx);
+        takeRow(dl, view, ctx, kRight);
         stemPage(dl, view, ctx);
         break;
     case Frame::Pads:

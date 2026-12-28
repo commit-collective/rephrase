@@ -41,20 +41,28 @@ engine::FxSlot with(FxType type, int knob, int value)
     return s;
 }
 
+// A picture's column at a share of its width
+FxSpan column(const gui::home::FxLayer& layer, float at)
+{
+    return layer[static_cast<std::size_t>(std::lround(at * kFxPicturePx))];
+}
+
 // An echo every half beat of the four shown, each lower than the last, and from side to side with PING-PONG
 void echoes()
 {
     auto s = with(FxType::Echo, 0, 3);
     const auto p = app::fxPicture(s, kBeats);
     CHECK(p.parts == 4 && there(p.back[0]) && ! there(p.front[0]));
-    CHECK(there(p.front[16]) && there(p.front[32]) && there(p.front[48]) && ! there(p.front[24]));
-    CHECK(p.front[32].hi < p.front[16].hi && p.front[48].hi < p.front[32].hi);
+    CHECK(there(column(p.front, 0.125f)) && there(column(p.front, 0.25f)) && there(column(p.front, 0.375f)) &&
+          ! there(column(p.front, 0.1875f)));
+    CHECK(column(p.front, 0.25f).hi < column(p.front, 0.125f).hi &&
+          column(p.front, 0.375f).hi < column(p.front, 0.25f).hi);
     s.value[3] = 100;
     const auto side = app::fxPicture(s, kBeats);
-    CHECK(side.front[16].hi > 0.7f && side.front[16].lo == 0.5f);
-    CHECK(side.front[32].hi == 0.5f && side.front[32].lo < 0.4f);
+    CHECK(column(side.front, 0.125f).hi > 0.7f && column(side.front, 0.125f).lo == 0.5f);
+    CHECK(column(side.front, 0.25f).hi == 0.5f && column(side.front, 0.25f).lo < 0.4f);
     s.value[engine::kFxAmount] = 0;
-    CHECK(! there(app::fxPicture(s, kBeats).front[16]));
+    CHECK(! there(column(app::fxPicture(s, kBeats).front, 0.125f)));
 }
 
 void tails()
@@ -104,10 +112,11 @@ void curves()
     for (const auto& c : flat.front)
         CHECK(std::fabs(middle(c) - flat.base) < 0.01f);
     const auto cut = app::fxPicture(with(FxType::Eq, 0, -30), kBeats);
-    CHECK(middle(cut.front[2]) < 0.1f && std::fabs(middle(cut.front[125]) - cut.base) < 0.02f);
+    CHECK(middle(column(cut.front, 0.02f)) < 0.1f && std::fabs(middle(column(cut.front, 0.98f)) - cut.base) < 0.02f);
     // Quiet comes out louder and loud quieter
     const auto comp = app::fxPicture(engine::freshFx(FxType::Compressor), kBeats);
-    CHECK(middle(comp.front[40]) > middle(comp.back[40]) && middle(comp.front[126]) < middle(comp.back[126]));
+    CHECK(middle(column(comp.front, 0.3f)) > middle(column(comp.back, 0.3f)) &&
+          middle(column(comp.front, 0.98f)) < middle(column(comp.back, 0.98f)));
 }
 
 void inside()

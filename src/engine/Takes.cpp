@@ -1306,10 +1306,21 @@ void TakeBank::renderThrough(int slot, std::uint64_t first, int frames, float* m
     const FxClock clock = fxClock(static_cast<std::int64_t>(first) + settings_.roundTripFrames);
     const bool tapped = slot == tapSlot_ && playing;
     float *const outL = tapL_, *const outR = tapR_;
+    const auto watch = [&](const auto& l, const auto& r)
+    {
+        if (slot != watchSlot_)
+            return;
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            watchL_[i] += l[i];
+            watchR_[i] += r[i];
+        }
+    };
     // tailL and tailR through a tail, to where it is heard and to what INPUT records
     const auto ring = [&](Tail& tail)
     {
         tail.effects.chain.process(tailL.data(), tailR.data(), frames, clock, settings_.rate);
+        watch(tailL, tailR);
         for (std::size_t i = 0; i < count; ++i)
         {
             const float l = tailL[i], r = tailR[i];
@@ -1416,6 +1427,7 @@ void TakeBank::renderThrough(int slot, std::uint64_t first, int frames, float* m
     }
 
     e.chain.process(inL.data(), inR.data(), frames, clock, settings_.rate);
+    watch(inL, inR);
     if (tapped)
         for (std::size_t i = 0; i < count; ++i)
         {

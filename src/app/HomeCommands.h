@@ -26,7 +26,7 @@ struct HomeCommand
         Zoom,         // SHIFT + the browse knob: value, the clicks, in when negative
         Browse,       // the browse knob: value, the clicks
         BrowsePush,   // the browse knob pushed
-        Layout,       // BAR 1 to 4: value 0 to 3, the last with no layout
+        Layout,       // BAR 1 to 4: value 0 to 3, the last with no layout. On the FX page, its effect
         SnapshotPage, // SHIFT + BAR 1 to 4: value 0 to 3
         Arrange,      // SHIFT + PATTERN. PATTERN alone is the Navigator's
         Sampling,     // LIVE SAMPLING

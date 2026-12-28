@@ -444,7 +444,7 @@ struct FxSpan
     float lo = 0, hi = 0; // the same: nothing there
     bool operator==(const FxSpan&) const = default;
 };
-inline constexpr int kFxPicturePx = 128;
+inline constexpr int kFxPicturePx = 157;
 enum class FxDraw : std::uint8_t
 {
     Bars, // the columns as they are
@@ -464,13 +464,14 @@ struct FxPicture
 // An effect on the FX page
 struct FxTile
 {
-    std::string name, knobs; // its own knobs' values in a line
-    float amount = 0;        // 0 to 1
-    bool empty = true;       // no effect there
+    std::string name;
+    float amount = 0;  // 0 to 1
+    bool empty = true; // no effect there
     FxPicture picture;
     float marker = -1; // where it is now, a share of the picture's width, below 0 for none
 };
 inline constexpr int kFxMainTile = 3, kFxTiles = kFxMainTile + 1; // a take's three effects, then MAIN's
+inline constexpr std::size_t kFxWave = 559;                       // the columns of the take after its effects
 
 // A page in the layout's place: one of the selected take, or the arrangement's
 enum class HomePage
@@ -633,6 +634,7 @@ struct HomeView
     int fxTile = 0;                       // the one its knobs set
     WaveStyle waveStyle = WaveStyle::Rgb; // every waveform's
     std::array<base::WaveColumn, kSliceWave> sliceWave{};
+    std::array<base::WaveColumn, kFxWave> fxWet{}; // the selected take's round after its effects, only the levels
     GrooveView groove;
     std::array<TakeStems, 16> stems{}; // for the stem page, a take each
     std::array<StemWaves, 16> stemWaves{};

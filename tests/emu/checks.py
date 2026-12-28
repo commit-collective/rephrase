@@ -48,7 +48,7 @@ KNOB_WARP, KNOB_MARKER = 1, 2  # on the SLICE page, MARKER on HOT SLICE too
 KNOB_VARY, KNOB_DISTURB = 1, 3  # on the HOT SLICE page
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
 KNOB_LENGTH = 1  # on the LOOP page
-MAIN_FX_TILE = (300, 377)  # there too
+MAIN_FX_TILE = (695, 250)  # there too
 SNAPSHOT_LINE = (60, 342)  # over the snapshots on view B
 PATTERN = (2, 7)
 BAR1, BAR2, BAR3, STEP2 = (5, 0), (5, 1), (5, 2), (3, 1)
@@ -1642,7 +1642,12 @@ def check_effects(r, c):
     p.shift(FX_SELECT)
     s.pump(0.3)
     p.shift(FX_SELECT)  # ECHO, REVERB, REPEAT
+    p.press(BAR3)  # an empty place of the take's, then MAIN's
+    s.pump(0.3)
+    s.shot(os.path.join(OUT, "effects_empty.png"))
     p.tap(MAIN_FX_TILE)
+    s.pump(0.3)
+    s.shot(os.path.join(OUT, "effects_main.png"))
     s.send("enc %d 2" % KNOB_SIZE)  # a quarter of a beat to a whole one
     s.pump(0.3)
     p.press(FX_ON)

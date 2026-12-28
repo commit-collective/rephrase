@@ -64,7 +64,6 @@
 #include "app/HomeCommands.h"
 #include "app/InputPick.h"
 #include "app/LoopPads.h"
-#include "app/LoopWave.h"
 #include "app/MixFile.h"
 #include "app/Modes.h"
 #include "app/OwnClock.h"
@@ -72,6 +71,7 @@
 #include "app/Pages.h"
 #include "app/Params.h"
 #include "app/PastBars.h"
+#include "app/RoundWave.h"
 #include "app/Sessions.h"
 #include "app/StemSplitter.h"
 #include "app/StemSwap.h"
@@ -524,7 +524,11 @@ private:
     int overTold_ = -1; // the pad the panel said is deleted when let go
     GroovePads groovePads_;
     LoopPads loopPads_;
-    LoopWave loopWave_;
+    RoundWave<gui::home::kLoopWave> loopWave_;
+    RoundWave<gui::home::kFxWave> wetWave_; // the FX page's take, after its effects
+    std::uint32_t wetTake_ = 0;             // that take's id, 0 for none
+    float wetRound_ = 0;                    // and its round in beats
+    void readWetWave();
     int loopLength_ = engine::kLoopBarUnits; // what SHIFT + MODE loops: the last length set
     engine::LoopSpec loopSent_;              // the last press's, until the engine has taken command loopAt_
     std::uint32_t loopAt_ = 0;

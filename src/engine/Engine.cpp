@@ -173,7 +173,7 @@ void Engine::prepare(const hal::AudioFormat& format)
 {
     sampleRate_ = format.rate > 0 ? format.rate : 44100.0;
     waveFrames_ = std::max(1, static_cast<int>(std::lround(sampleRate_ / kWaveColumnsPerSecond)));
-    for (WaveTap* t : {&lineWave_, &mainWave_})
+    for (WaveTap* t : {&lineWave_, &mainWave_, &wetWave_})
     {
         t->split = WaveSplitter(sampleRate_);
         t->filled = 0;
@@ -413,6 +413,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
     // PHONES go through the alignment with the monitor. In parts the scratch buffers hold.
     const bool monitor = monitor_.load(std::memory_order_relaxed);
     const bool takesHeard = phonesTakes_.load(std::memory_order_relaxed);
+    const int watched = watched_.load(std::memory_order_relaxed);
     const auto at = [](float* p, int done) { return p != nullptr ? p + done : nullptr; };
     const auto atIn = [](const float* p, int done) { return p != nullptr ? p + done : nullptr; };
     for (int done = 0; done < io.frames;)
@@ -426,6 +427,12 @@ void Engine::process(const hal::AudioIO& io) noexcept
             std::fill(tapL_.begin(), tapL_.begin() + n, 0.0f);
             std::fill(tapR_.begin(), tapR_.begin() + n, 0.0f);
         }
+        if (watched >= 0)
+        {
+            std::fill(wetL_.begin(), wetL_.begin() + n, 0.0f);
+            std::fill(wetR_.begin(), wetR_.begin() + n, 0.0f);
+        }
+        bank_.watch(watched, wetL_.data(), wetR_.data());
         bank_.process(ring_, first + static_cast<std::uint64_t>(done), n, mainL_.data(), mainR_.data(),
                       source_ - kSourceTake, tap ? tapL_.data() : nullptr, tap ? tapR_.data() : nullptr);
         // MAIN's effect, on everything that plays: the speakers, PHONES and what is recorded from it
@@ -451,6 +458,8 @@ void Engine::process(const hal::AudioIO& io) noexcept
             phonesL_[i] = mainL_[i];
             phonesR_[i] = mainR_[i];
             this->tap(mainWave_, mainL_[i], mainR_[i]);
+            if (watched >= 0)
+                this->tap(wetWave_, wetL_[i], wetR_[i]);
         }
         copyMix(first + static_cast<std::uint64_t>(done), n, clock);
         roomMain(first + static_cast<std::uint64_t>(done), n, clock);

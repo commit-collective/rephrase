@@ -112,24 +112,28 @@ inline constexpr Box kSliceBox{kScreenLeft, kTakeTop, kScreenRight - kScreenLeft
 inline constexpr float kGrooveNamesY = kContentBottom - 9;
 inline constexpr Box kGrooveWaveBox{kScreenLeft, kTakeTop, 450, kGrooveNamesY - 14 - kTakeTop};
 inline constexpr Box kGrooveGridBox{472, kTakeTop, kScreenRight - 472, kContentBottom - kTakeTop};
-// The FX page's tiles, in the timeline's place: a caption, a take's three effects, a caption, and MAIN's
-inline constexpr float kFxCaptionH = 22, kFxTileH = 58, kFxTileGap = 4;
+// The FX page. The take's part: its waveform before and after its effects, and a column for each of the three. Then,
+// behind a line, MAIN's column, over the whole height. Every picture and amount stand at the same height.
+inline constexpr float kFxColumnW = 181, kFxColumnGap = 8, kFxColumnTop = 140, kFxMainW = 189, kFxHeadH = 46;
+inline constexpr Box kFxWaveBox{kScreenLeft, kTakeTop, 3 * kFxColumnW + 2 * kFxColumnGap, 50};
+inline constexpr float kFxMainX = kScreenRight - kFxMainW;
+inline constexpr float kFxSplitX = (kFxWaveBox.x + kFxWaveBox.w + kFxMainX) / 2;
 inline Box fxTileBox(int tile) noexcept
 {
-    const float y = kPageBox.y + kFxCaptionH + static_cast<float>(tile) * (kFxTileH + kFxTileGap);
-    return {kPageBox.x, tile == kFxMainTile ? y + kFxCaptionH : y, kPageBox.w, kFxTileH};
-}
-// Every effect's picture and amount stand at the same place in its tile, at the right
-inline constexpr float kFxPad = 10, kFxAmountW = 6;
-inline Box fxAmountBox(int tile) noexcept
-{
-    const Box b = fxTileBox(tile);
-    return {b.x + b.w - kFxPad - kFxAmountW, b.y + 6, kFxAmountW, b.h - 12};
+    if (tile == kFxMainTile)
+        return {kFxMainX, kSlimTop - 20, kFxMainW, kContentBottom - kSlimTop + 20};
+    return {kScreenLeft + static_cast<float>(tile) * (kFxColumnW + kFxColumnGap), kFxColumnTop, kFxColumnW,
+            kContentBottom - kFxColumnTop};
 }
 inline Box fxPictureBox(int tile) noexcept
 {
-    const Box a = fxAmountBox(tile);
-    return {a.x - 6 - kFxPicturePx, a.y, kFxPicturePx, a.h};
+    const Box b = fxTileBox(tile);
+    return {b.x + (b.w - kFxPicturePx) / 2, kFxColumnTop + kFxHeadH, kFxPicturePx, 162};
+}
+inline Box fxAmountBox(int tile) noexcept
+{
+    const Box a = fxPictureBox(tile);
+    return {a.x, kContentBottom - 20, a.w, 6};
 }
 inline int fxTileAt(int x, int y) noexcept
 {

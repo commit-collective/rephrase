@@ -329,14 +329,13 @@ int run(hal::PlatformSettings settings)
     homeSettings.gridBeats = static_cast<int>(getNumber(settings, "take_grid", homeSettings.gridBeats));
     homeSettings.offsetMs = static_cast<int>(std::lround(getNumber(settings, "take_offset_ms", 0)));
     homeSettings.timelineBackBars = std::atoi(settingOf(settings, "timeline_back").c_str());
-    // The mode, the layout and the input monitor: as last left, kept in the config folder, else from the settings
+    // The layout and the input monitor: as last left, kept in the config folder, else from the settings
     const std::string layoutFile = paths.config.empty() ? std::string{} : paths.config + "/layout.conf";
     {
         hal::PlatformSettings kept;
         if (! layoutFile.empty())
             (void)mergeConfigFile(layoutFile, kept);
         homeSettings.inputMonitor = get(kept, "input_monitor", get(settings, "input_monitor", "0")) == "1";
-        homeSettings.sampling = get(kept, "sampling", "0") == "1";
         homeSettings.mainFx.read([&kept](const std::string& key) { return get(kept, key, ""); });
         homeSettings.layout = app::layoutNamed(get(kept, "view", get(settings, "home_layout", "")));
     }
@@ -416,11 +415,11 @@ int run(hal::PlatformSettings settings)
     home.setStatus(upper(gui.rendererName()));
     crashContext = "running";
 
-    const auto keep = [&] // the mode, the layout, the input monitor and MAIN's effects
+    const auto keep = [&] // the layout, the input monitor and MAIN's effects
     {
         if (! layoutFile.empty())
             files.replace(layoutFile,
-                          app::keptText(home.view().layout, home.view().inputMonitor, home.view().sampling) +
+                          app::keptText(home.view().layout, {home.view().sampling, home.view().inputMonitor}) +
                               home.mainFx().kept());
     };
     StandbyHandoff standby(base::os::environment(StandbyHandoff::kVariable).value_or(""));

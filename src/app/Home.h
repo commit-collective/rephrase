@@ -139,7 +139,6 @@ struct HomeSettings
     int timelineBackBars = 4, timelineAheadBars = 8;            // the timeline's span around now
     gui::home::Layout layout = gui::home::Layout::Pads;         // the one performing starts on
     bool inputMonitor = false;                                  // LINE IN in PHONES
-    bool sampling = false;                                      // the mode, performing on the first run (app/Modes.h)
     int pitchRange = 12;                                        // PITCH's reach, in semitones
     double sampleRate = 44100;                                  // the audio's, for POSITION in ms
     bool halfDouble = false;                                    // TEMPO MATCH HALF/DOUBLE
@@ -451,6 +450,8 @@ private:
     bool record(int slot, bool retro, const std::optional<PastBars::Span>& bars = {});
     // SAMPLING's bars (app/PastBars.h): the input's last ones, those chosen, and the take they become
     void followPast(double nowMs);
+    void fillStart(double nowMs);
+    void press(gui::home::StartCard card);
     void fillCapture(double nowMs);
     void fillLoop(double nowMs);
     void fillComing(double nowMs);
@@ -504,6 +505,9 @@ private:
     {
         return over_ == PageKind::Layout && ! view_.sampling && view_.layout == gui::home::Layout::Loop;
     }
+    // The knobs set the takes to come: SAMPLING and the start screen
+    bool nextTakes() const noexcept { return view_.sampling || onStart(); }
+    bool onStart() const noexcept { return gui::home::frameOf(view_) == gui::home::Frame::Start; }
     // A page in the layout's place, with the selected take's knobs
     bool takePage() const noexcept { return slicePages() || fxPage() || stemsPage(); }
     // PATTERN: the arrangement in the layout's place. The pads and the knobs stay the layout's.
@@ -568,7 +572,10 @@ private:
     bool clockTapped_ = false;     // the own clock was tapped: it counts until STOP
     bool clockRuns_ = false;       // clockUsed() at the last frame
     std::int64_t firstBar_ = 0;    // the timeline's bar that BAR counts from
-    bool seenPlayer_ = false;      // a player was on LINK since the start
+    StartScreen start_;
+    bool listAsked_ = false;  // the sessions, for the start screen
+    double soundMs_ = -1;     // LINE IN last had sound, -1 for never
+    bool seenPlayer_ = false; // a player was on LINK since the start
     DeleteHolds<> holds_;
     int overTold_ = -1; // the pad the panel said is deleted when let go
     GroovePads groovePads_;

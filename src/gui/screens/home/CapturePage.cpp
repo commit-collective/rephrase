@@ -3,10 +3,9 @@
 #include "gui/core/Control.h"
 #include "gui/core/FitText.h"
 #include "gui/screens/home/HomeLayout.h"
+#include "gui/screens/home/InputWave.h"
 #include "gui/screens/home/LaneDraw.h"
-#include "gui/screens/home/LoopView.h"
 #include "gui/screens/home/PadDraw.h"
-#include "gui/screens/home/WaveDraw.h"
 
 #include <algorithm>
 #include <array>
@@ -30,60 +29,13 @@ std::string barsText(int beats)
     return std::to_string(beats / 4) + (beats == 4 ? " BAR" : " BARS");
 }
 
-// The waveform with what a take keeps in red and the input's loop in orange, on the bars of the input
+// The waveform, and what is missing to record from it
 void wave(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
     const auto& v = view.capture;
-    const auto& t = view.timeline;
     const RectF r = rectOf(kCaptureWave);
-    const auto* lane = view.link.internal == 0 ? inputLane(t) : nullptr;
-    const bool ownBeats = lane != nullptr && lane->beats;
-    const Axis a = axisOf(t, r, ownBeats ? lane->intoPx : t.intoPx);
-    const auto xOf = [&](float beats) { return std::clamp(a.x(beats * v.beatScale), r.x, r.x + r.w); };
-    const auto region = [&](float from, float to, std::uint32_t colour)
-    {
-        const float x0 = xOf(from), x1 = xOf(to);
-        if (x1 > x0)
-            dl.fill({x0, r.y, x1 - x0, r.h}, withAlpha(colour, 0.24f));
-    };
-    const auto edges = [&](float from, float to, std::uint32_t colour)
-    {
-        for (const float beats : {from, to})
-            if (const float x = a.x(beats * v.beatScale); to > from && x >= r.x && x <= r.x + r.w - 2)
-                dl.fill({x, r.y, 2, r.h}, colour);
-    };
-    region(v.loopFrom, v.loopTo, opaque(kLoopRgb));
-    region(v.from, v.to, p.danger);
-    if (v.beats)
-    {
-        const float phase = ownBeats ? lane->phase : t.phase;
-        for (int bar = -CaptureView::kBackBars * 4; bar <= CaptureView::kAheadBars * 4; ++bar)
-            if (const float x = a.x((static_cast<float>(4 * bar) - phase) * v.beatScale); x >= r.x && x < r.x + r.w)
-                dl.fill({x, r.y, 1, r.h}, p.lineStrong);
-    }
-
-    // What was heard up to now, and the track's own from there. Rephrase's sound has nothing ahead.
-    const bool drawn = lane != nullptr && lane->hasWave;
-    const bool fromTrack = drawn && v.track;
-    const auto& past = view.link.internal == kInputMain ? t.output : t.past;
-    const bool heard = view.link.internal == 0 || view.link.internal == kInputMain;
-    const float x0 = xOf(v.from), x1 = xOf(v.to);
-    waveIn(dl, r);
-    for (int px = 0; px < std::min(static_cast<int>(r.w), t.widthPx); ++px)
-    {
-        const bool before = px < t.nowPx, track = before ? fromTrack : drawn;
-        if (! track && ! (before && heard))
-            continue;
-        const float x = r.x + static_cast<float>(px);
-        const auto i = static_cast<std::size_t>(px);
-        const float alpha = x >= x0 && x < x1 ? 1.0f : before ? 0.55f : 0.75f;
-        waveColumn(dl, track ? lane->wave[i] : past[i], {view.waveStyle, track ? p.sync : p.text}, alpha);
-    }
-    edges(v.loopFrom, v.loopTo, opaque(kLoopRgb));
-    edges(v.from, v.to, p.danger);
-    playhead(dl, a.nowX, r.y, r.y + r.h, p.text);
-
+    inputWave(dl, view, ctx, r, {v.from, v.to}, {v.loopFrom, v.loopTo});
     if (const char* missing = ! v.beats ? "NO BEATS" : ! v.heard ? "NO SOUND" : nullptr)
     {
         const float w = ctx.measure(TextStyleId::Heading, missing) + 2 * tk::space[4];

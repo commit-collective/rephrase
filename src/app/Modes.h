@@ -55,11 +55,29 @@ inline gui::home::Layout layoutNamed(std::string_view name) noexcept
     return gui::home::Layout::Pads;
 }
 
-// What layout.conf keeps across runs: the layout, the input monitor and the mode. Keys an older file still has are
-// read by no one.
-inline std::string keptText(gui::home::Layout layout, bool inputMonitor, bool sampling)
+// The start screen: shown at the start and on a new session, until there is a take or a view is picked. Emptying the
+// pads does not bring it back.
+class StartScreen
+{
+public:
+    bool shown() const noexcept { return shown_; }
+    void ask() noexcept { asked_ = true; } // a new session: shown once its pads are empty
+    void leave() noexcept { shown_ = asked_ = false; }
+    void follow(bool empty) noexcept
+    {
+        shown_ = empty && (shown_ || asked_);
+        asked_ = asked_ && ! empty;
+    }
+
+private:
+    bool shown_ = true, asked_ = false;
+};
+
+// What layout.conf keeps across runs: the layout and the input monitor. Rephrase starts performing, so the monitor
+// SAMPLING turned on is not kept. Keys an older file still has are read by no one.
+inline std::string keptText(gui::home::Layout layout, ModeState mode)
 {
     return std::string("view=") + gui::home::kLayoutNames[static_cast<std::size_t>(layout)] +
-           "\ninput_monitor=" + (inputMonitor ? "1" : "0") + "\nsampling=" + (sampling ? "1" : "0") + "\n";
+           "\ninput_monitor=" + (mode.monitor && ! mode.sampling ? "1" : "0") + "\n";
 }
 } // namespace app

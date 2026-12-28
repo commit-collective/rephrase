@@ -43,6 +43,26 @@ void samplingButton()
     s = app::samplingPress(s, false);
     CHECK(s.sampling && s.monitor);
 }
+void startScreen()
+{
+    app::StartScreen s;
+    CHECK(s.shown()); // from the first frame
+    s.follow(true);
+    CHECK(s.shown());
+    s.follow(false); // a take
+    CHECK(! s.shown());
+    s.follow(true); // the pads emptied by hand
+    CHECK(! s.shown());
+    s.ask(); // a new session, whose pads are not empty yet
+    s.follow(false);
+    CHECK(! s.shown());
+    s.follow(true);
+    CHECK(s.shown());
+    s.leave(); // a view picked
+    s.follow(true);
+    CHECK(! s.shown());
+}
+
 void layouts()
 {
     using gui::home::Layout;
@@ -50,7 +70,8 @@ void layouts()
     CHECK(app::layoutNamed("") == Layout::Pads && app::layoutNamed("E") == Layout::Pads); // the first run
     CHECK(app::layoutNamed("D") == Layout::Loop);
     // The kept file: the PHONES blend is not in it
-    CHECK(app::keptText(Layout::Grid, true, false) == "view=C\ninput_monitor=1\nsampling=0\n");
+    CHECK(app::keptText(Layout::Grid, {false, true}) == "view=C\ninput_monitor=1\n");
+    CHECK(app::keptText(Layout::Pads, {true, true}) == "view=B\ninput_monitor=0\n"); // SAMPLING's own
 }
 } // namespace
 
@@ -130,6 +151,7 @@ int main()
     padLooks();
     pads();
     samplingButton();
+    startScreen();
     layouts();
     if (failures == 0)
         std::printf("modes: all passed\n");

@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <optional>
 
 namespace gui::home
 {
@@ -47,7 +49,7 @@ inline constexpr bool hasMeters(Frame frame) noexcept
 }
 inline constexpr bool hasTiles(Frame frame) noexcept
 {
-    return frame == Frame::Sequence || frame == Frame::Capture;
+    return frame == Frame::Sequence || frame == Frame::Capture || frame == Frame::Start;
 }
 // A touch on the IN meter, with a finger's width round it, but not into OUT.
 inline bool inMeterAt(Frame frame, int x, int y) noexcept
@@ -61,6 +63,20 @@ inline constexpr Box kCaptureWave{kScreenLeft, 118, kScreenRight - kScreenLeft, 
 inline constexpr Box kCaptureLast{kScreenLeft, 296, 258, 56}, kCaptureNext{kScreenLeft, 358, 258, 56};
 inline constexpr Box kPastPads{275, 295, kScreenRight - 275, kContentBottom - 295};
 static_assert(static_cast<int>(kCaptureWave.w) <= kTimelinePx);
+// The start screen: the waveform, as wide as SAMPLING's, over three cards
+inline constexpr Box kStartWave{kScreenLeft, 104, kCaptureWave.w, 104};
+inline constexpr int kStartCards = 3;
+inline constexpr Box startCardBox(StartCard card) noexcept
+{
+    return {kScreenLeft + static_cast<float>(card) * 263.5f, 218, 253, kContentBottom - 218};
+}
+inline std::optional<StartCard> startCardAt(Frame frame, int x, int y) noexcept
+{
+    for (int i = 0; frame == Frame::Start && i < kStartCards; ++i)
+        if (const auto card = static_cast<StartCard>(i); startCardBox(card).holds(x, y))
+            return card;
+    return std::nullopt;
+}
 // The place under a touch on the waveform, in beats of the input from now
 inline float captureBeatAt(const HomeView& view, int x) noexcept
 {

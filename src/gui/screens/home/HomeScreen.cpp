@@ -13,6 +13,7 @@
 #include "gui/screens/home/PadsView.h"
 #include "gui/screens/home/SequenceLanes.h"
 #include "gui/screens/home/SliceViewer.h"
+#include "gui/screens/home/StartPage.h"
 #include "gui/screens/home/StemsView.h"
 #include "gui/screens/home/TakeShares.h"
 #include "gui/screens/home/WaveDraw.h"
@@ -181,7 +182,8 @@ void layoutSelector(DrawList& dl, const HomeView& view, const UiContext& ctx)
     {
         const Box b = layoutBox(i);
         const RectF box{b.x, b.y, b.w, b.h};
-        const bool on = view.page == HomePage::None && ! view.sampling && static_cast<int>(view.layout) == i;
+        const bool on =
+            view.page == HomePage::None && ! view.sampling && ! view.start.on && static_cast<int>(view.layout) == i;
         if (on)
             controlFill(dl, box, p.accent);
         else
@@ -619,7 +621,8 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
             dl.text(right, kBelowTiles + 5, Align::Right, TextStyleId::Label, p.muted, length);
             right -= ctx.measure(TextStyleId::Label, length) + tk::space[5];
         }
-        titleRow(dl, view, ctx, kBelowTiles + 5, right);
+        if (frame != Frame::Start) // its waveform is there
+            titleRow(dl, view, ctx, kBelowTiles + 5, right);
     }
     switch (frame)
     {
@@ -634,6 +637,9 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         break;
     case Frame::Capture:
         capturePage(dl, view, ctx);
+        break;
+    case Frame::Start:
+        startPage(dl, view, ctx);
         break;
     case Frame::Stems:
         takeRow(dl, view, ctx, kRight, "", "RANDOMIZE");

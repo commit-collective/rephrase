@@ -29,6 +29,7 @@ float toDb(float linear) noexcept
 }
 
 constexpr std::uint32_t kOverviewFramesPerTurn = 1 << 15; // about 0.7 s of a take, a few ms on the unit
+constexpr float kHeardDb = -50;                           // LINE IN over this is a track, not hiss
 constexpr double kMainFxRestMs = 2000;                    // MAIN's effects are kept once their knobs rest that long
 static_assert(gui::home::kGrooveRows == engine::kGrooveRows && gui::home::kGroovePicks == engine::kGroovePicks);
 static_assert(gui::home::kStemTypes == engine::kStems);
@@ -158,7 +159,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     backBars_ = std::clamp(defaults.timelineBackBars, 1, 16);
     view_.layout = defaults.layout;
     aheadBars_ = std::clamp(defaults.timelineAheadBars, 1, 16);
-    view_.sampling = defaults.sampling;
+    view_.start.on = start_.shown();
     askTrack();
     engine_.setPhonesTakes(! view_.sampling);
     setPitchRange(defaults.pitchRange);
@@ -1011,14 +1012,14 @@ void Home::logMade()
 // What the knobs are on the page shown, and whose: the takes to come or the selected take
 const std::array<ParamId, 6>& Home::knobs() const noexcept
 {
-    return groovePage()                      ? kGrooveKnobs
-           : slicePages()                    ? kSliceKnobs
-           : view_.sampling && ! stemsPage() ? kSamplingKnobs
-                                             : kTakeKnobs;
+    return groovePage()                   ? kGrooveKnobs
+           : slicePages()                 ? kSliceKnobs
+           : nextTakes() && ! stemsPage() ? kSamplingKnobs
+                                          : kTakeKnobs;
 }
 int Home::knobTarget() const noexcept
 {
-    return view_.sampling && ! takePage() ? kNextTakes : view_.takes.selected;
+    return nextTakes() && ! takePage() ? kNextTakes : view_.takes.selected;
 }
 
 void Home::turn(int knob, int steps)
@@ -1202,7 +1203,7 @@ void Home::fillEncoders(double nowMs)
     if (loopPage())
         return fillLoopKnobs();
     ParamContext ctx = context();
-    if (! view_.sampling || slicePages())
+    if (! nextTakes() || slicePages())
     {
         if (t.selected < 0 || t.cells[static_cast<std::size_t>(t.selected)].state == gui::home::TakeCell::State::Empty)
             return;
@@ -1669,7 +1670,7 @@ void Home::countBars()
 
 void Home::wakeClock(double leadMs) noexcept
 {
-    if (clockUsed() || (view_.sampling && view_.link.lineIn)) // SAMPLING cuts the past on the beats it shows
+    if (clockUsed() || (nextTakes() && view_.link.lineIn)) // they cut the past on the beats it shows
         return;
     const double nowMs = static_cast<double>(base::os::monotonicNs()) / 1e6;
     if (! ownClock_.restart(nowMs, leadMs))
@@ -1841,6 +1842,8 @@ void Home::touch(int x, int y)
         chooseLast();
     else if (shown == gui::home::Frame::Capture && gui::home::kCaptureNext.holds(x, y))
         past_.letGo();
+    else if (const auto card = gui::home::startCardAt(shown, x, y))
+        press(*card);
     else if (const int range = gui::home::snapshotPageAt(shown, x, y); range >= 0)
         pickSnapshotPage(range);
     else if (const int key = gui::home::snapshotAt(shown, x, y); key >= 0)
@@ -1923,6 +1926,8 @@ void Home::pickLayout(int index)
         return;
     setSampling(false);
     setOver(PageKind::Layout);
+    start_.leave();
+    view_.start.on = false;
     setLayout(index);
 }
 
@@ -2857,6 +2862,8 @@ void Home::newSession()
     else
     {
         sessions_.startNew();
+        setSampling(false);
+        start_.ask();
         notify("NEW SESSION, NUDGE - BRINGS THE LAST ONE BACK");
         APP_LOG_INFO("sessions", "NEW session, undo step %zu", steps_.undoSteps());
     }
@@ -2867,6 +2874,7 @@ bool Home::takeLoaded(const LoadedSession& loaded)
     if (! replaceSession(loaded))
         return false;
     saved_ = {sessions_.loadedNumber(), steps_.revision()};
+    start_.leave();
     notify("LOADED SESSION " + sessionFolderName(sessions_.loadedNumber()) +
            (sessions_.loadedAll() ? "" : ", SOME TAKES ARE DAMAGED"));
     APP_LOG_INFO("sessions", "LOADED session %d, undo step %zu", sessions_.loadedNumber(), steps_.undoSteps());
@@ -3207,9 +3215,9 @@ void Home::lamps(surface::LampFrame& f) const
     // The BAR keys show the layout, unless SAMPLING or a page is over it, and on the FX page its effect. The lamps over
     // them show the step keys' page, and flash slowly for the page of the snapshot that plays when it is another one.
     static_assert(gui::home::kFxTiles == kSnapshotPages);
-    const int picked = fxPage()                                      ? fxTile_
-                       : over_ != PageKind::Layout || view_.sampling ? -1
-                                                                     : static_cast<int>(view_.layout);
+    const int picked = fxPage()                                   ? fxTile_
+                       : over_ != PageKind::Layout || nextTakes() ? -1
+                                                                  : static_cast<int>(view_.layout);
     const hal::Control keys[] = {hal::Control::Bar1, hal::Control::Bar2, hal::Control::Bar3, hal::Control::Bar4};
     const hal::Control over[] = {hal::Control::BarPosition1, hal::Control::BarPosition2, hal::Control::BarPosition3,
                                  hal::Control::BarPosition4};
@@ -3336,13 +3344,22 @@ void Home::frame(double nowMs)
     loopWave_.place(snap_.loop.beat, engine::kLoopRoundBeats, view_.loop.loopBeat >= 0);
     view_.loop.wave = loopWave_.bins();
     readWetWave();
+    using S = gui::home::TakeCell::State;
+    start_.follow(std::ranges::all_of(view_.takes.cells, [](const auto& c) { return c.state == S::Empty; }));
+    view_.start.on = start_.shown();
+    if (view_.start.on && ! sessions_.listed() && ! listAsked_) // for its last session
+    {
+        listAsked_ = true;
+        sessions_.refresh();
+    }
     TimelineInput in;
     in.nowMs = nowMs;
     in.master = {masterBeats_.valid, masterBeats_.beatMs, masterBeats_.barBeat, masterBeats_.bpm};
     in.page = page_;
     in.decks = deckClocks_;
     in.frame = gui::home::frameOf(view_);
-    const bool capture = in.frame == gui::home::Frame::Capture;
+    const bool starts = in.frame == gui::home::Frame::Start;
+    const bool capture = in.frame == gui::home::Frame::Capture || starts; // the same span and width
     in.widthPx = capture ? static_cast<int>(gui::home::kCaptureWave.w) : gui::home::kTimelineWidth;
     in.backBars = capture ? gui::home::CaptureView::kBackBars : zoomedBars(backBars_, zoom_);
     in.aheadBars = capture ? gui::home::CaptureView::kAheadBars : zoomedBars(aheadBars_, zoom_);
@@ -3357,7 +3374,7 @@ void Home::frame(double nowMs)
     in.transport = view_.transport;
     in.cuts = cuts_;
     const auto& snap = snap_;
-    if (view_.sampling && snap.retroWhy < 0 && ! gui::home::internalInput(picked_)) // retro takes are from LINE IN
+    if (starts && snap.retroWhy < 0 && ! gui::home::internalInput(picked_)) // retro takes are from LINE IN
         in.retro = {nowMs - static_cast<double>(snap.retroFromAgoMs), nowMs - static_cast<double>(snap.retroToAgoMs)};
     in.switches = switches_;
     fillTimeline(view_.timeline, in);
@@ -3367,6 +3384,8 @@ void Home::frame(double nowMs)
         fillSequence(view_.sequence, view_.takes, page_,
                      {view_.timeline.beats, view_.timeline.bar, view_.timeline.phase,
                       ! view_.timeline.counting || view_.transport.state == gui::home::TransportView::State::Paused});
+    if (starts)
+        fillStart(nowMs);
     runArranger(nowMs);
     // Instant attack, a fall of 20 dB per meter-release. The peak holds for peak-hold, then follows the level.
     const float fallDb = dtS * 20.0f * 1000.0f / static_cast<float>(tk::motionMeterReleaseMs);
@@ -3375,6 +3394,8 @@ void Home::frame(double nowMs)
         auto& level = ch < 2 ? view_.lineInLevel[static_cast<std::size_t>(ch)]
                              : view_.mainLevel[static_cast<std::size_t>(ch - 2)];
         const float now = toDb(ch < 2 ? engine_.takeLineInPeak(ch) : engine_.takeMainPeak(ch - 2));
+        if (ch < 2 && now > kHeardDb)
+            soundMs_ = nowMs;
         level.db = std::max(now, level.db - fallDb);
         if (level.db < -90.0f)
             level.db = gui::home::kSilentDb;

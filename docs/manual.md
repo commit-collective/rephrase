@@ -6,7 +6,7 @@ recording, called a **take**. Catch a phrase, audition it in headphones, then br
 This manual covers the current DJS-1000 preview. **Takes live in memory. Quitting or powering down clears
 all 16 pads** unless you save them as a session first. Settings, screen layouts and sessions stay on the USB stick.
 
-[Setup](#setup) · [First take](#your-first-take) · [Sampling](#sampling) · [Headphones](#headphones) ·
+[Setup](#setup) · [Start screen](#the-start-screen) · [First take](#your-first-take) · [Sampling](#sampling) · [Headphones](#headphones) ·
 [Performing](#performing) · [Stems](#stems) · [Sessions](#sessions) · [Screen](#screen) · [Things to try](#things-to-try) ·
 [Settings](#settings) · [MIDI](#midi) · [Troubleshooting](#troubleshooting)
 
@@ -31,6 +31,19 @@ from deck 2 while deck 1 keeps the room in time. With no tempo master, or with S
 
 **INPUT selects timing.** If you choose deck 2 but feed deck 1 into LINE IN, you'll record deck 1 on
 deck 2's grid. Match the audio route to your selection, manually or with a [MIDI mapping](#midi).
+
+## The start screen
+
+Rephrase opens on the start screen, and a new session brings it back. It shows what LINE IN gives, and three ways to begin:
+
+- **Catch** keeps the bars that just played, as **SHIFT + REC** does. They are red on the card.
+- **Record** keeps the bars that come next, as **REC** does.
+- **Continue** opens the last session you saved. For the others, press **PROJECT**.
+
+The line on the waveform says what is missing when there is nothing to record yet. The knobs set the next take, as on the
+[sampling page](#sampling).
+
+The start screen makes way for the view as soon as there is a take. A **BAR** key opens a view without one.
 
 ## Your first take
 
@@ -868,7 +881,7 @@ knobs and NUDGE still work with the page open. BACK or PROJECT closes it. Up to 
 Without SHIFT, press **BAR 1** to **BAR 4**, or tap **A** to **D** in Rephrase's own tile, top right. Only A and the
 sampling page have the tile, so leave the others with a BAR key. On the [FX page](#the-fx-page) the BAR keys pick an effect
 instead. The lit BAR key shows the view, and the small lamps above
-the keys show the [snapshot page](#snapshots). Rephrase starts on B the first time, then on the view you left.
+the keys show the [snapshot page](#snapshots). Behind the [start screen](#the-start-screen) is B the first time, then the view you left.
 
 **BACK** returns to the page you were on before: the previous view, the sampling page, or the view under PROJECT, the snapshots, the settings,
 the SLICE and HOT SLICE pages, the stem page, the FX page or the arranger page. Pressing the open

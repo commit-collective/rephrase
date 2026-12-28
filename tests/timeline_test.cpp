@@ -180,7 +180,7 @@ void barsAndPast()
         CHECK(near(at(0.97f), 1) && near(at(2.9f), 0));
         in.decks[2].rate = 1;
     }
-    // Only C and the sampling page draw waveforms along the timeline, so only they get any
+    // Only C, the sampling page and the start screen draw waveforms along the timeline, so only they get any
     {
         using gui::home::Frame;
         auto one = in;
@@ -195,6 +195,7 @@ void barsAndPast()
         CHECK((made(Frame::Grid) == std::array{true, true, true}));
         CHECK((made(Frame::Sequence) == std::array{false, false, false}));
         CHECK((made(Frame::Capture) == std::array{true, true, true}));
+        CHECK((made(Frame::Start) == std::array{true, true, true}));
         CHECK((made(Frame::Arranger) == std::array{false, false, false}));
     }
     in.decks[2].wave = nullptr;
@@ -504,6 +505,11 @@ void deckTouch()
     const int keyX = static_cast<int>(key.x + 2), keyY = static_cast<int>(key.y + 2);
     CHECK(gui::home::snapshotAt(Frame::Pads, keyX, keyY) == 15 && key.x + key.w <= gui::home::kScreenRight);
     CHECK(gui::home::snapshotAt(Frame::Sequence, keyX, keyY) == -1);
+    using gui::home::StartCard;
+    CHECK(gui::home::startCardAt(Frame::Start, 100, 300) == StartCard::Catch);
+    CHECK(gui::home::startCardAt(Frame::Start, 400, 300) == StartCard::Record);
+    CHECK(gui::home::startCardAt(Frame::Start, 700, 300) == StartCard::Continue);
+    CHECK(! gui::home::startCardAt(Frame::Start, 100, 150) && ! gui::home::startCardAt(Frame::Pads, 100, 300));
     CHECK(deckAt(Frame::Sequence, t, mid(4).first, mid(4).second) == 0); // Rephrase's own tile
     CHECK(deckAt(Frame::Sequence, t, mid(0).first, 200) == 0);
     t.laneCount = 2;

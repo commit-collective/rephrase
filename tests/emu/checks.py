@@ -1976,7 +1976,7 @@ def check_midi_sync(r, c):
 
 
 def check_settings(r, c):
-    """The monitor switch and the mode are on the stick after a restart, and gone after a reset."""
+    """The monitor switch is on the stick after a restart, and gone after a reset. A restart never samples."""
     p, s, log = Panel(r), r.session, Log(r)
     c.expect(not monitor_heard(r, c), "PHONES plays LINE IN before the monitor is on")
     # In performing mode the monitor is off unless switched on. Sampling turns it on by itself.
@@ -1997,10 +1997,9 @@ def check_settings(r, c):
     c.measure("conf_lines", len(conf.splitlines()))
     r.reset(keep_data=True)
     s.pump(0.5)
-    c.expect(lamp_level(s.lamps, LIVE_LAMP) > 0, "the restart forgot sampling mode")
+    c.expect(lamp_level(s.lamps, LIVE_LAMP) == 0, "the restart kept sampling mode")
     r.reset()
     s.pump(0.5)
-    c.expect(lamp_level(s.lamps, LIVE_LAMP) == 0, "a reset kept sampling mode")
     c.expect(not monitor_heard(r, c), "a reset kept the monitor")
 
 

@@ -117,7 +117,7 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
     v.intoPx = intoPixel(0, v.bar, v.phase, perBeat);
     using gui::home::Frame;
     const bool grid = in.frame == Frame::Grid;
-    const bool waves = grid || in.frame == Frame::Capture; // the ones that draw them
+    const bool waves = grid || in.frame == Frame::Capture || in.frame == Frame::Start; // the ones that draw them
     // Without a mixer that says what is on air, a deck that plays is taken as heard
     const bool airKnown =
         std::any_of(in.decks.begin(), in.decks.end(), [](const auto& d) { return d.number != 0 && d.onAir; });

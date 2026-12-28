@@ -315,6 +315,30 @@ struct CaptureView
     int beatsTotal = 0;             // and its length
 };
 
+// The start screen, while the session is empty (app/Modes.h), and its three ways to begin
+enum class StartCard : std::uint8_t
+{
+    Catch,
+    Record,
+    Continue,
+};
+struct StartView
+{
+    bool on = false; // shown in the layout's place
+    enum class Input : std::uint8_t
+    {
+        Ready,
+        NoPlayers, // nothing on LINK, and nothing on LINE IN
+        Silent,    // players, but nothing on LINE IN
+        NoBeats,
+    };
+    Input input = Input::NoPlayers;
+    float lastFrom = 0, lastTo = 0; // what SHIFT + REC keeps, in beats of the input from now, none when empty
+    std::string session;            // the last session, empty for none
+    int takes = 0;                  // on its pads
+    std::string progress;           // while it loads
+};
+
 // Where Rephrase stands among the decks: the master's bars across, now fixed, the input's waveform in the past, and
 // the takes as clips, where they were cut and where they play next. Places are in beats from now (app/Timeline.h).
 inline constexpr int kTimelinePx = 780;  // its widest on the screen
@@ -698,6 +722,7 @@ struct HomeView
     TimelineView timeline;
     SequenceView sequence;
     CaptureView capture;
+    StartView start;
     ArrangerView arranger;
     std::array<EncoderView, 6> encoders; // knob 1 first
     SystemView system;
@@ -709,6 +734,7 @@ enum class Frame : std::uint8_t
 {
     Sequence,
     Capture, // SAMPLING
+    Start,
     Pads,
     Grid,
     Take, // SLICE, HOT SLICE and FX: the selected take over the whole width
@@ -733,6 +759,8 @@ inline Frame frameOf(const HomeView& view) noexcept
     }
     if (view.sampling)
         return Frame::Capture;
+    if (view.start.on)
+        return Frame::Start;
     constexpr Frame kFrames[kLayouts] = {Frame::Sequence, Frame::Pads, Frame::Grid, Frame::Loop};
     return kFrames[static_cast<std::size_t>(view.layout)];
 }

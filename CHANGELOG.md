@@ -22,7 +22,8 @@ The screen takes about half the processor time it did.
 - The REGROOVE button on the SLICE page is gone. The HOT SLICE key opens the variations.
 - On the FX page BAR 1 to 3 choose the take's effects and BAR 4 MAIN's, so leave the page with FX or BACK.
 - LIVE SAMPLING opens a page of its own instead of a view, and a BAR key leaves it.
-- The large pads are on view B and the decks on view C. Rephrase starts on B until you pick another view.
+- The large pads are on view B and the decks on view C. The first view is B until you pick another.
+- Rephrase always opens ready to perform. It no longer comes back in SAMPLING.
 - The timeline starts at 8 bars ahead instead of 4, unless you set it yourself.
 - SYNC SOURCE in the settings takes the place of MIDI CLOCK IN: the players' tempo master, or the MIDI clock.
 - The own clock stands still while nothing plays, and starts on beat 1 with the next take.
@@ -32,6 +33,7 @@ The screen takes about half the processor time it did.
 
 ### Views
 
+- A start screen shows what LINE IN gives, and catches bars, records or opens the last session with one touch. A new session starts there too.
 - View A shows the whole sequence of what you hear, standing still, with the loops of each take one after the other.
 - View B has bigger pads that show the whole take, with the part that plays lit between two lines. The decks and MAIN's waveform are no longer on it.
 - On view B only a take you hear has a line that moves, so nothing moves while Rephrase is stopped or paused.

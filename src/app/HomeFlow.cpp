@@ -419,10 +419,46 @@ void Home::followPast(double nowMs)
     past_.follow(in);
     view_.shift = shift_;
     view_.capture.takeBeats = in.lengthBeats;
-    if (gui::home::frameOf(view_) == gui::home::Frame::Capture)
-        fillCapture(nowMs);
-    else
+    const auto frame = gui::home::frameOf(view_);
+    if (frame != gui::home::Frame::Capture)
         past_.letGo(); // a pad would keep bars that no longer show
+    if (frame == gui::home::Frame::Capture || frame == gui::home::Frame::Start)
+        fillCapture(nowMs);
+}
+
+void Home::fillStart(double nowMs)
+{
+    using Input = gui::home::StartView::Input;
+    constexpr double kQuietMs = 5000; // a break in the track is not silence yet
+    auto& v = view_.start;
+    const bool sound =
+        view_.link.direct || gui::home::internalInput(picked_) || (soundMs_ >= 0 && nowMs - soundMs_ < kQuietMs);
+    v.input = ! sound                 ? view_.link.playerCount > 0 ? Input::Silent : Input::NoPlayers
+              : ! view_.capture.beats ? Input::NoBeats
+                                      : Input::Ready;
+    const auto& t = view_.timeline;
+    const float scale = std::max(view_.capture.beatScale, 0.01f); // the timeline's beats are the master's
+    v.lastFrom = t.retroShown ? t.retroFrom / scale : 0.0f;
+    v.lastTo = t.retroShown ? t.retroTo / scale : 0.0f;
+    v.progress = sessions_.progress();
+    const auto& numbers = sessions_.numbers();
+    const auto* info = numbers.empty() ? nullptr : sessions_.info(numbers.front());
+    v.takes = info != nullptr ? info->takes : 0;
+    if (numbers.empty())
+        v.session.clear();
+    else
+        v.session = info != nullptr && ! info->name.empty() ? info->name : sessionFolderName(numbers.front());
+}
+
+void Home::press(gui::home::StartCard card)
+{
+    using Card = gui::home::StartCard;
+    if (card == Card::Catch)
+        (void)recRetro();
+    else if (card == Card::Record)
+        rec();
+    else if (const auto& numbers = sessions_.numbers(); ! numbers.empty())
+        loadSession(numbers.front());
 }
 
 void Home::fillCapture(double nowMs)

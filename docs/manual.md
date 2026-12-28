@@ -563,6 +563,8 @@ beat, or a loop shorter than a bar, the patterns play in a simpler form.
   and MUTE the first click shuffles a slice and the second drops one. The slices between the beats change first.
   It goes up to 15, which changes every slice but the first of a bar with 16. A bar with fewer slices stops changing
   sooner. DISTURB stays where it is when you press another pad.
+- **MODE** picks a variation at random for the selected take. Press it again for another one. **SHIFT + MODE** goes back to
+  the one you had before the first press.
 - To save a variation you like, store a [snapshot](#snapshots). The take starts from its top when you
   arm it.
 
@@ -641,6 +643,11 @@ With a stem chosen:
   blinks until the stems are there.
 
 You can also tap the pads on the screen.
+
+**MODE** gives you a random mix of the split takes on MAIN. Each stem plays from one of them, and every take keeps at least
+one. With more than four takes, some stems play from two or more. With a single take on MAIN, some of its stems drop out.
+Press MODE again for another mix. **SHIFT + MODE** goes back to the stems you had before the first press, unless you
+changed something since. NUDGE − undoes it too.
 
 ### Split takes ahead of time
 

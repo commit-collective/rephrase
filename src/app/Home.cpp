@@ -297,6 +297,12 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::Vary:
         vary(nowMs);
         break;
+    case H::Random:
+        random(nowMs);
+        break;
+    case H::RandomBack:
+        randomBack();
+        break;
     case H::Step:
     case H::StepHold:
         stepDown(snapshotPage_ * kSnapshotsPerPage + c.value, c.kind == H::StepHold, nowMs);
@@ -514,13 +520,7 @@ void Home::swapStem(int slot, engine::Stem stem, StemPress how)
     {
         if (! beginEdit(slot, kStemEdit + static_cast<int>(stem)))
             return;
-        for (int i = 0; i < engine::kTakes; ++i)
-            if ((which & (1u << i)) != 0)
-            {
-                auto k = shownControls(i);
-                k.stems = to.on[static_cast<std::size_t>(i)];
-                setControls(i, k);
-            }
+        setStems(to, was);
     }
     else
     {
@@ -554,6 +554,17 @@ void Home::swapStem(int slot, engine::Stem stem, StemPress how)
     const bool on = (to.on[static_cast<std::size_t>(slot)] & engine::stemBit(stem)) != 0;
     if (const std::uint32_t whole = to.main & ~to.split; on && how == StemPress::Swap && whole != 0)
         notify("TAKE " + std::to_string(std::countr_zero(whole) + 1) + " IS NOT SPLIT, IT PLAYS WHOLE");
+}
+
+void Home::setStems(const StemPads& to, const StemPads& was)
+{
+    for (int slot = 0; slot < engine::kTakes; ++slot)
+        if (const auto i = static_cast<std::size_t>(slot); to.on[i] != was.on[i])
+        {
+            auto k = shownControls(slot);
+            k.stems = to.on[i];
+            setControls(slot, k);
+        }
 }
 
 void Home::splitTake(int slot)

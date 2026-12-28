@@ -12,7 +12,7 @@ The screen takes about half the processor time it did.
 
 - PATTERN opens the arranger page. SHIFT + PATTERN plays and stops the arrangement, and REC on the page records it.
 - BAR 4 shows the loop of MAIN as view D, in place of the arrangement. Press it again to loop the last beats or to let go.
-- MODE and SHIFT + MODE do nothing now.
+- MODE and SHIFT + MODE no longer control the loop. MODE picks a random variation on HOT SLICE and a random mix on the stem page.
 - On the sampling page, SHIFT + a tap on a pad replaces its take. Without SHIFT the pad only selects it.
 - A stopped take and a stored snapshot light dim blue instead of white.
 - MUTE turns TRACK on and off, where the pads select a take without launching it.
@@ -60,6 +60,7 @@ The screen takes about half the processor time it did.
 - The stem page has a row for each stem, with the waveforms of the takes that MAIN plays it from.
 - Each pad on it has a bar for every stem, in the order of the rows, filled while its take plays that stem.
 - With a stem chosen, the pads show the waveform of that stem alone.
+- MODE plays a random mix of the split takes on MAIN, and SHIFT + MODE goes back.
 - They also show which takes are on MAIN without that stem, and the stems each of those plays.
 
 ### Slice and Hot Slice
@@ -68,6 +69,7 @@ The screen takes about half the processor time it did.
 - The gaps that SLICE GAP fills are amber, with the same mark beside the knob's name.
 - The grid of variations on HOT SLICE is larger, and fades while the pads select takes.
 - Knob 2 on the HOT SLICE page is STEP, the size of what the variations rearrange. It follows the take's MARKER until you turn it.
+- MODE picks a random variation for the selected take, and SHIFT + MODE goes back.
 
 ### Settings
 

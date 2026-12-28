@@ -295,15 +295,111 @@ void Home::vary(double nowMs)
     }
     if (switchWaits(slot))
         return;
+    rollGroove(slot, kVaryEdit, nowMs);
+    view_.takes.selected = slot;
+}
+
+void Home::rollGroove(int slot, int what, double nowMs)
+{
     varyRoll_ = varyRoll_ * 1664525u + 1013904223u + static_cast<std::uint32_t>(nowMs);
     const engine::Groove was = shownControls(slot).groove, to = engine::varied(was, varyRoll_ >> 8);
-    setGroove(slot, kVaryEdit, to);
-    view_.takes.selected = slot;
+    setGroove(slot, what, to);
     for (std::size_t row = 0; row < to.pick.size(); ++row)
         if (to.pick[row] != 0 && to.pick[row] != was.pick[row])
             notify("TAKE " + std::to_string(slot + 1) + ": " + gui::home::kGrooveLook[row].name + " " +
                    std::to_string(to.pick[row]));
     APP_LOG_INFO("takes", "TAKE %d varied", slot + 1);
+}
+
+Home::GrooveRoll Home::grooveRoll(int slot) const
+{
+    return {slot, seen_[static_cast<std::size_t>(slot)], shownControls(slot).groove.pick};
+}
+
+Home::StemRoll Home::stemRoll(const StemPads& pads) const
+{
+    StemRoll r;
+    r.takes = pads.main & pads.split;
+    for (std::size_t i = 0; i < r.on.size(); ++i)
+        if ((r.takes & (1u << i)) != 0)
+        {
+            r.ids[i] = seen_[i];
+            r.on[i] = pads.on[i];
+        }
+    return r;
+}
+
+void Home::random(double nowMs)
+{
+    if (groovePage())
+    {
+        const int slot = view_.takes.selected;
+        if (! view_.groove.ready)
+        {
+            notify("HOLD MUTE + PAD: SELECT A TAKE");
+            return;
+        }
+        if (switchWaits(slot))
+            return;
+        const GrooveRoll was = grooveRoll(slot);
+        rollGroove(slot, kRandomEdit, nowMs);
+        grooveBack_.rolled(was, grooveRoll(slot));
+    }
+    else if (stemsPage())
+    {
+        if (switching())
+        {
+            notify(switchText());
+            return;
+        }
+        const StemPads was = stemPads();
+        if ((was.main & was.split) == 0)
+        {
+            notify("NO SPLIT TAKE ON MAIN TO MIX");
+            return;
+        }
+        varyRoll_ += static_cast<std::uint32_t>(nowMs);
+        const StemPads to = mixStems(was, varyRoll_);
+        varyRoll_ = varyRoll_ * 1664525u + 1013904223u;
+        if (! beginEdit(std::countr_zero(was.main & was.split), kStemMixEdit))
+            return;
+        setStems(to, was);
+        stemsBack_.rolled(stemRoll(was), stemRoll(to));
+        APP_LOG_INFO("stems", "STEMS mixed at random");
+    }
+}
+
+void Home::randomBack()
+{
+    constexpr auto kNothing = "NOTHING TO GO BACK TO";
+    if (groovePage())
+    {
+        const int slot = view_.takes.selected;
+        if (! view_.groove.ready || switchWaits(slot))
+            return;
+        const auto to = grooveBack_.back(grooveRoll(slot));
+        if (! to)
+            return notify(kNothing);
+        engine::Groove g = shownControls(slot).groove;
+        g.pick = to->pick;
+        setGroove(slot, kRandomEdit, g);
+        notify("TAKE " + std::to_string(slot + 1) + ": AS IT WAS");
+    }
+    else if (stemsPage())
+    {
+        if (switching())
+            return notify(switchText());
+        const StemPads was = stemPads();
+        const auto to = stemsBack_.back(stemRoll(was));
+        if (! to)
+            return notify(kNothing);
+        StemPads with = was;
+        for (std::size_t i = 0; i < with.on.size(); ++i)
+            if ((to->takes & (1u << i)) != 0)
+                with.on[i] = to->on[i];
+        if (beginEdit(std::countr_zero(to->takes), kStemMixEdit))
+            setStems(with, was);
+    }
 }
 
 void Home::followPast(double nowMs)

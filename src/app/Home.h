@@ -71,6 +71,7 @@
 #include "app/Pages.h"
 #include "app/Params.h"
 #include "app/PastBars.h"
+#include "app/RollBack.h"
 #include "app/RoundWave.h"
 #include "app/Sessions.h"
 #include "app/StemSplitter.h"
@@ -416,6 +417,10 @@ private:
     void padLetGo(int slot, double nowMs); // deletes its take after a second with SHIFT
     void copyPad(int from, int to);
     void act(PadAct what, int slot);
+    void rollGroove(int slot, int what, double nowMs); // another variation, which it names
+    void random(double nowMs);                         // MODE, on HOT SLICE and on the stem page
+    void randomBack();
+    void setStems(const StemPads& to, const StemPads& was);
     void vary(double nowMs);               // SHIFT + HOT SLICE: the one heard longest gets another Regroove
     void groovePad(int pad, double nowMs); // on HOT SLICE: a variation of the selected take
     void groovePadUp(int pad, double nowMs);
@@ -585,6 +590,24 @@ private:
     engine::FxSlot leavingFx_; // MAIN's effect as it plays until the drop lands, NONE otherwise
     Wear wear_;
     std::uint32_t varyRoll_ = 0;
+    struct GrooveRoll // a take's variations, for the way back
+    {
+        int slot = -1;
+        std::uint32_t id = 0;
+        decltype(engine::Groove::pick) pick{};
+        bool operator==(const GrooveRoll&) const = default;
+    };
+    struct StemRoll // the stems of the split takes on MAIN
+    {
+        std::uint32_t takes = 0;
+        std::array<std::uint32_t, engine::kTakes> ids{};
+        std::array<engine::StemMask, engine::kTakes> on{};
+        bool operator==(const StemRoll&) const = default;
+    };
+    GrooveRoll grooveRoll(int slot) const;
+    StemRoll stemRoll(const StemPads& pads) const;
+    RollBack<GrooveRoll> grooveBack_;
+    RollBack<StemRoll> stemsBack_;
     int scene_ = -1;               // the snapshot armed or stored last
     std::uint32_t armedAt_ = 0;    // the engine's command count once the last switch of the pads was sent
     std::uint32_t switchMain_ = 0; // the pads that switch leaves on MAIN, one bit each
@@ -709,7 +732,8 @@ private:
     // The knob last turned on it: a ParamId, or past them all the FX page's knobs, the groove's rows, the stems and
     // VARY
     int editWhat_ = 0;
-    static constexpr int kFxEdit = 1000, kGrooveEdit = 2000, kStemEdit = 3000, kVaryEdit = 4000;
+    static constexpr int kFxEdit = 1000, kGrooveEdit = 2000, kStemEdit = 3000, kVaryEdit = 4000, kRandomEdit = 5000,
+                         kStemMixEdit = 5001;
     MainFx mainFx_;
     bool mainFxOn_ = false, mainFxSent_ = false;
     double mainFxMs_ = -1; // its last change not kept yet

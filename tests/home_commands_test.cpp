@@ -2,6 +2,7 @@
 // app/PadPage.h)
 #include "app/HomeCommands.h"
 #include "app/PadPage.h"
+#include "app/RollBack.h"
 
 #include <array>
 #include <cstdio>
@@ -78,7 +79,7 @@ void panel()
     CHECK(app::homeCommand(ev(Control::Strip, K::Release), s).kind == H::StripUp);
     CHECK(app::homeCommand(ev(Control::StripHold, K::Press), s).kind == H::StripHold);
     CHECK(app::homeCommand(ev(Control::PadModeHotSlice, K::Press), s).kind == H::None);
-    CHECK(app::homeCommand(ev(Control::StripMode, K::Press), s).kind == H::None);
+    CHECK(app::homeCommand(ev(Control::StripMode, K::Press), s).kind == H::Random);
     CHECK(app::homeCommand(ev(Control::StripMode, K::Release), s).kind == H::None);
     CHECK(app::homeCommand(ev(Control::Scene, K::Press), s).kind == H::Cue);
     CHECK(app::homeCommand(ev(Control::Scene, K::Release), s).kind == H::None);
@@ -91,7 +92,7 @@ void panel()
     s = true;
     CHECK(app::homeCommand(ev(Control::Scene, K::Press), s).kind == H::CueDrop);
     CHECK(app::homeCommand(ev(Control::PadModeHotSlice, K::Press), s).kind == H::Vary);
-    CHECK(app::homeCommand(ev(Control::StripMode, K::Press), s).kind == H::None);
+    CHECK(app::homeCommand(ev(Control::StripMode, K::Press), s).kind == H::RandomBack);
     CHECK(app::homeCommand(ev(Control::Rec, K::Press), s).kind == H::RecRetro);
     CHECK(app::homeCommand(ev(Control::Back, K::Press), s).kind == H::Quit);
     CHECK(app::homeCommand(ev(Control::FxSelect, K::Press), s).kind == H::FxPick);
@@ -136,6 +137,20 @@ void pads()
     CHECK(app::tapAct(t, true) == PadAct::CancelAgain);
 }
 
+void rollBack()
+{
+    app::RollBack<int> r;
+    CHECK(! r.back(1));
+    r.rolled(1, 2);
+    r.rolled(2, 3);
+    CHECK(! r.back(4)); // changed by hand since
+    CHECK(r.back(3) == 1);
+    CHECK(! r.back(1)); // once
+    r.rolled(1, 2);
+    r.rolled(5, 6); // rolled again after a change by hand
+    CHECK(r.back(6) == 5);
+}
+
 void page()
 {
     app::PadPage p;
@@ -169,6 +184,7 @@ int main()
 {
     panel();
     pads();
+    rollBack();
     page();
     rec();
     if (failures == 0)

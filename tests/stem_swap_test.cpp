@@ -68,10 +68,37 @@ void adds()
     to = pressStem(p, 1, Stem::Drums, StemPress::Add);
     CHECK(to.on[1] == kNoDrums && to.on[0] == kAllStems && to.main == p.main);
 }
+
+void mixes()
+{
+    using app::mixStems;
+    auto p = pads();
+    for (std::uint32_t roll = 0; roll < 200; ++roll)
+    {
+        p.main = p.heard = 0b1001; // one split take: it loses some
+        auto to = mixStems(p, roll);
+        CHECK(to.on[0] != kAllStems && to.on[0] != 0 && to.on[1] == p.on[1] && to.on[3] == p.on[3]);
+        p.main = p.heard = 0b1111;
+        to = mixStems(p, roll);
+        CHECK(! (to == p) && to.main == p.main && to.on[3] == kAllStems);
+        CHECK((to.on[0] | to.on[1] | to.on[2]) == kAllStems); // every stem once, and a take none is without
+        CHECK((to.on[0] & to.on[1]) == 0 && (to.on[0] & to.on[2]) == 0 && (to.on[1] & to.on[2]) == 0);
+        CHECK(to.on[0] != 0 && to.on[1] != 0 && to.on[2] != 0);
+        CHECK(! (mixStems(to, roll) == to));
+    }
+    app::StemPads many;
+    many.split = many.main = many.heard = 0b111111; // more takes than stems
+    const auto to = mixStems(many, 7);
+    for (std::size_t i = 0; i < 6; ++i)
+        CHECK(to.on[i] != 0 && (to.on[i] & (to.on[i] - 1)) == 0);
+    p.main = 0b1000;
+    CHECK(mixStems(p, 1) == p); // none that is split
+}
 } // namespace
 
 int main()
 {
+    mixes();
     onMain();
     launches();
     adds();

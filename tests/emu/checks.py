@@ -39,6 +39,7 @@ NUDGE_DOWN, NUDGE_UP = (6, 2), (6, 1)
 SYNC, TEMPO_RESET, MASTER = (6, 5), (6, 3), (6, 6)
 TEMPO_FADER_WORD, TEMPO_FADER_MIDDLE, TEMPO_FADER_END = 0x58, 512, 1023
 STEP1, SCENE, SLICE, HOT_SLICE, SCALE = (3, 0), (2, 6), (1, 6), (1, 5), (1, 7)
+MODE = (2, 5)
 STEM_TYPES = ((62, 116), (62, 202), (62, 288), (62, 374))  # on SCALE: DRUMS, BASS, VOCALS and OTHER
 FX_SELECT, FX_ON, FX_LEVEL_WORD = (5, 7), (6, 7), 0x5a  # FX_SELECT: the FX page
 PROJECT, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
@@ -1512,7 +1513,7 @@ def check_stem_swap(r, c):
             p.press(key)
             s.pump(2.8)
             heard(what, swapped)
-        # Two stems for the same beat are one step. The beat can fall between the presses: then once more
+        # Two stems for the same beat are one step. The beat can fall between the presses: then once more, elsewhere in the bar
         for _ in range(3):
             waits = "STEMS wait for the launch of take 2"
             p.stem(0, 1)
@@ -1525,11 +1526,20 @@ def check_stem_swap(r, c):
             for _ in range(2):
                 p.press(NUDGE_DOWN)
                 s.pump(2.8)
+            s.pump(1.0)  # half a bar later than the last time
         c.expect(joined, "the second stem never joins the first")
         heard("both", (0, 2))
         p.press(NUDGE_DOWN)
         s.pump(2.8)
         heard("undo_both", ())
+        p.press(MODE)
+        c.expect(log.wait("STEMS mixed", 2, s.pump), "MODE mixes no stems: %s" % log.recent())
+        s.pump(0.5)
+        left = {k.left for k in decode(s.record(2.5))}
+        c.expect(left < set(first), "a random mix of one take plays all of it: %s" % left)
+        p.shift(MODE)
+        s.pump(0.5)
+        heard("mix_back", ())
 
 
 def take_beat(take, n):
@@ -1540,9 +1550,10 @@ def take_beat(take, n):
 def check_groove(r, c):
     """On HOT SLICE a tapped pad changes the order of the take's beats and a held one stops with the pad. The take
     stays on the beat and comes back in phase. DISTURB changes one beat more, and turned back it gives the variation
-    back. On SLICE the variation plays on and the pads select takes, until TRACK is turned off."""
+    back. On SLICE the variation plays on and the pads select takes, until TRACK is turned off. MODE picks a variation
+    and SHIFT + MODE goes back."""
     p, s = Panel(r), r.session
-    _, take = take_on_main(r, c)
+    log, take = take_on_main(r, c)
     p.press(HOT_SLICE)
     s.pump(0.3)
     s.send("enc %d 1" % KNOB_MARKER)  # a slice a beat
@@ -1559,6 +1570,14 @@ def check_groove(r, c):
     def in_step(found, like):
         """The bar of `found` that is nearest to `like`'s first: a recording starts anywhere in the round."""
         return min((found[i:i + 4] for i in range(4)), key=lambda bar: sum(a != b for a, b in zip(bar, like)))
+
+    p.press(MODE)
+    c.expect(log.wait("TAKE 1 varied", 2, s.pump), "MODE picks no variation: %s" % log.recent())
+    s.shot(os.path.join(OUT, "groove_random.png"))
+    p.shift(MODE)
+    s.pump(1.5)
+    loop = heard("random_back")
+    c.expect(is_bar_loop(loop) and sorted(set(loop)) == take, "SHIFT + MODE leaves %s, not %s" % (loop, take))
 
     p.pad(wild)
     s.pump(1.5)

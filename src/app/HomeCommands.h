@@ -44,6 +44,8 @@ struct HomeCommand
         Rec,        // REC
         RecRetro,   // SHIFT + REC
         Vary,       // SHIFT + HOT SLICE
+        Random,     // MODE: something else at random, on the pages that say so
+        RandomBack, // SHIFT + MODE: what was there before
         Step,       // a step key: value, its place on the page, 0 to 15
         StepHold,   // SHIFT + a step key: value, the same
         StepUp,     // a step key let go: value, the same
@@ -122,6 +124,8 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, bool shift) noexcept
         return {H::Track, press ? 1 : 0};
     if (e.control == C::PadModeHotSlice && press && shift)
         return {H::Vary};
+    if (e.control == C::StripMode && press)
+        return {shift ? H::RandomBack : H::Random};
     if (hal::isPad(e.control) && press)
         return {H::Pad, hal::indexOf(e.control) - 1};
     if (hal::isPad(e.control) && e.kind == K::Release)

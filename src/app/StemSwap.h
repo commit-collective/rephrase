@@ -6,6 +6,7 @@
 #include "engine/Scheduler.h"
 #include "engine/Stems.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -44,6 +45,50 @@ inline StemPads pressStem(StemPads pads, int slot, engine::Stem stem, StemPress 
     for (std::size_t i = 0; i < pads.on.size(); ++i)
         if (static_cast<int>(i) != slot && (pads.main & pads.split & (1u << i)) != 0)
             pads.on[i] = static_cast<engine::StemMask>(pads.on[i] & ~bit);
+    return pads;
+}
+
+// Another mix of the split takes on MAIN: each stem from one of them, and every take keeps at least one. A take alone
+// loses some of its stems. `roll` is any number, and picks which.
+inline StemPads mixStems(StemPads pads, std::uint32_t roll) noexcept
+{
+    std::array<std::size_t, engine::kTakes> takes{};
+    std::uint32_t count = 0;
+    for (std::size_t i = 0; i < pads.on.size(); ++i)
+        if ((pads.main & pads.split & (1u << i)) != 0)
+            takes[count++] = i;
+    if (count == 0)
+        return pads;
+    const auto next = [&roll](std::uint32_t below)
+    {
+        roll = roll * 1664525u + 1013904223u;
+        return (roll >> 16) % below;
+    };
+    const StemPads was = pads;
+    for (int tries = 0; tries < 16 && pads == was; ++tries) // not the mix that plays
+    {
+        if (count == 1)
+        {
+            pads.on[takes[0]] = static_cast<engine::StemMask>(1 + next(engine::kAllStems - 1)); // never all
+            continue;
+        }
+        for (std::uint32_t t = 0; t < count; ++t)
+            pads.on[takes[t]] = 0;
+        std::array<std::uint32_t, engine::kStems> stems{};
+        for (std::uint32_t s = 0; s < stems.size(); ++s)
+        {
+            const std::uint32_t at = next(s + 1);
+            stems[s] = stems[at];
+            stems[at] = s;
+        }
+        const std::uint32_t first = next(count); // more takes than stems: not always the same ones that share
+        for (std::uint32_t n = 0; n < std::max(count, static_cast<std::uint32_t>(stems.size())); ++n)
+        {
+            const std::uint32_t t = n < count ? (first + n) % count : next(count);
+            auto& on = pads.on[takes[t]];
+            on = static_cast<engine::StemMask>(on | (1u << stems[n % stems.size()]));
+        }
+    }
     return pads;
 }
 } // namespace app

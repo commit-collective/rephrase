@@ -534,6 +534,12 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
     dl.text(modeX, loop.y + loop.h * 0.5f, Align::Centre, TextStyleId::Label, view.loop.over() ? p.bg : orange, text);
 }
 // A page of the selected take, under its line
+// What MODE does on the page, or with SHIFT held
+std::string modeHint(const HomeView& view, const char* text)
+{
+    return view.shift ? "SHIFT + MODE: BACK TO WHAT IT WAS" : text;
+}
+
 void takePage(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     if (view.page == HomePage::Fx)
@@ -542,7 +548,10 @@ void takePage(DrawList& dl, const HomeView& view, const UiContext& ctx)
         fxChainView(dl, view, ctx);
         return;
     }
-    takeRow(dl, view, ctx, kRight, slicesText(view));
+    std::string aside = slicesText(view);
+    if (view.page == HomePage::Groove)
+        aside += (aside.empty() ? "" : "   ") + modeHint(view, "PRESS MODE TO RANDOMIZE");
+    takeRow(dl, view, ctx, kRight, aside);
     if (view.page == HomePage::Slice)
         return sliceViewer(dl, view, ctx, rectOf(kSliceBox));
     sliceViewer(dl, view, ctx, rectOf(kGrooveWaveBox));
@@ -623,7 +632,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         captureBars(dl, view, ctx);
         break;
     case Frame::Stems:
-        takeRow(dl, view, ctx, kRight);
+        takeRow(dl, view, ctx, kRight, modeHint(view, "PRESS MODE FOR A RANDOM MIX"));
         stemPage(dl, view, ctx);
         break;
     case Frame::Pads:

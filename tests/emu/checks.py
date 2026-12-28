@@ -49,9 +49,9 @@ KNOB_VARY, KNOB_DISTURB = 1, 3  # on the HOT SLICE page
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
 KNOB_LENGTH = 1  # on the LOOP page
 MAIN_FX_TILE = (300, 377)  # there too
-BAR4, PATTERN = (5, 3), (2, 7)
+PATTERN = (2, 7)
 BAR1, BAR2, STEP2 = (5, 0), (5, 1), (3, 1)
-THREE_BARS_AGO = (440, 200)  # on view B
+THREE_BARS_AGO = (440, 200)  # on the sampling page
 STRIP_HOLD, MODE = (2, 4), (2, 5)
 EXIT_LOOP = (476, 133)  # the LOOP page's button
 # The buttons of the arranger page, which PATTERN opens
@@ -476,9 +476,9 @@ def check_retro(r, c):
 
 
 def check_bars(r, c):
-    """On view B, a touch on a bar chooses it and a pad keeps it, even once the next bar has begun."""
+    """While sampling, a touch on a bar chooses it and a pad keeps it, even once the next bar has begun."""
     p, s, log = Panel(r), r.session, Log(r)
-    p.press(BAR2)
+    p.press(LIVE_SAMPLING)
     s.pump(9)
     touched, _ = r.at_beat(1.5, s.pump)
     p.tap(THREE_BARS_AGO)
@@ -487,6 +487,8 @@ def check_bars(r, c):
     p.pad(1)
     done = log.wait("finished:", 2, s.pump)
     c.expect(done and "TAKE 2" in done and "4 beats" in done, "no take of the chosen bar: %s" % log.recent())
+    p.press(BAR2)  # a view leaves sampling
+    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "BAR 2 does not leave sampling")
     p.pad(1)
     c.expect(log.wait("on air", 3, s.pump), "the kept bar does not go on air")
     found = decode(s.record(4.5))
@@ -1738,10 +1740,7 @@ def check_no_decks(r, c):
         p.pad(0)
         done = log.wait("finished:", 7, s.pump)
         c.expect(done and "4 beats" in done, "LINE IN is not recorded on the own clock: %s" % log.recent())
-        s.shot(os.path.join(OUT, "no_decks_a.png"))
-        p.press(BAR2)
-        s.pump(0.6)
-        s.shot(os.path.join(OUT, "no_decks_b.png"))
+        s.shot(os.path.join(OUT, "no_decks_sampling.png"))
         p.press(LIVE_SAMPLING)
         p.pad(0)
         c.expect(log.wait("on air", 4, s.pump), "the take does not go on MAIN: %s" % log.recent())

@@ -26,7 +26,7 @@ struct HomeCommand
         Zoom,         // SHIFT + the browse knob: value, the clicks, in when negative
         Browse,       // the browse knob: value, the clicks
         BrowsePush,   // the browse knob pushed
-        Layout,       // BAR 1 to 4: value 0 to 3
+        Layout,       // BAR 1 to 4: value 0 to 3, the last with no layout
         SnapshotPage, // SHIFT + BAR 1 to 4: value 0 to 3
         Arrange,      // SHIFT + PATTERN. PATTERN alone is the Navigator's
         Sampling,     // LIVE SAMPLING
@@ -148,7 +148,7 @@ enum class PadAct : std::uint8_t
     Retro,        // SHIFT on an empty pad: cut from what already played
     Main,         // a playing take: on or off MAIN on the next bar
     Cancel,       // an armed or recording take: dropped
-    Keep,         // with bars chosen in layout B: they are its take
+    Keep,         // with bars chosen in SAMPLING: they are its take
 };
 
 inline PadAct padAct(const engine::TakeInfo& take, bool sampling, bool shift, bool barsChosen = false) noexcept

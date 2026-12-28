@@ -39,17 +39,19 @@ void backThroughPages()
     CHECK(! h.back());
 }
 
-// HOME and a change of mode leave nothing to go back to
-void homeAndMode()
+// HOME leaves nothing to go back to. SAMPLING is a page to come back from, to the page it was opened on.
+void homeAndSampling()
 {
     app::PageHistory h;
     h.seen({PageKind::Layout, 0, false});
     h.seen({PageKind::Settings, 0, false});
     h.home({PageKind::Layout, 0, false});
     CHECK(! h.back());
-    h.seen({PageKind::Slice, 0, false});
-    h.seen({PageKind::Layout, 2, true});
-    CHECK(! h.back());
+    const Page slice{PageKind::Slice, 0, false}, sampling{PageKind::Layout, 0, true};
+    h.seen(slice);
+    h.seen(sampling);
+    const auto p = h.back();
+    CHECK(p && *p == slice);
 }
 
 // Going between SLICE and HOT SLICE, however often: BACK leaves both
@@ -81,7 +83,7 @@ void kept()
 int main()
 {
     backThroughPages();
-    homeAndMode();
+    homeAndSampling();
     slicePages();
     kept();
     if (failures == 0)

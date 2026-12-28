@@ -52,8 +52,13 @@ from audio it already heard, even if you were performing.
 
 ## Sampling
 
-**LIVE SAMPLING** switches between sampling and performing. Entering sampling turns the input monitor
-on. Leaving turns it off. The bottom row of the screen shows what the knobs control in each mode.
+**LIVE SAMPLING** opens the sampling page and turns the input monitor on. Press it again, or press **BACK**, to return
+to the page you came from. **BAR 1**, **2** or **3** goes straight to a view. Leaving turns the monitor off, and a take
+that is armed or recording goes on. The bottom row of the screen shows what the knobs control.
+
+The page shows the input's last eight bars, with the current one at the right. What a take records is red as it comes in,
+with the bar it is on under it. The six pads at the bottom hold the one your next take goes to, outlined in red, and
+move along with it. Tap a pad to select it. When the input gives no beats or no sound, the page says so.
 
 ### Set up the next recording
 
@@ -101,11 +106,11 @@ too.** If it is stopped, the new one waits for its pad. Use an empty pad to try 
 empty pad, or over a take you can spare when every pad is full, as REC does. The old take goes only once the new one
 is there.
 
-To choose which bars, open [view B](#screen) and touch one. A stretch as long as LENGTH turns red, from the bar you
-touched when it fits before now, else the last ones that do. Touch another bar to move it. Then press an empty pad, in
-either mode, to put it there. **REC** puts it on the first empty pad, or over a take you can spare. In SAMPLING, a pad
+To choose which bars, press **LIVE SAMPLING** and touch one on the screen. A stretch as long as LENGTH turns red, from the bar you
+touched when it fits before now, else the last ones that do. Touch another bar to move it. Then press an empty pad to
+put it there. **REC** puts it on the first empty pad, or over a take you can spare. A pad
 that plays takes it as its new take. The choice goes with those bars as they move left, and is let go once they leave
-the screen, when you touch it again or when you leave the view. GRID does not matter here: the stretch starts or ends on a bar line.
+the screen, when you touch it again or when you leave the page. GRID does not matter here: the stretch starts or ends on a bar line.
 
 To choose the pad yourself, hold **SHIFT** and press an **empty** pad. This
 works in either mode.
@@ -244,7 +249,7 @@ again. What waited comes in on the launch quantize. The header shows HOLD, then 
 
 While HOLD is on:
 
-- **Press a pad** to bring it in at the drop, or to take it out if it plays on MAIN. It blinks slowly, and layout C
+- **Press a pad** to bring it in at the drop, or to take it out if it plays on MAIN. It blinks slowly, and view B
   says DROPS IN or DROPS OUT. Press it again to leave it as it is.
 - **Press a stored step key** to switch to that snapshot at the drop. Its key blinks. A drop takes pads or a
   snapshot, whichever you pressed last.
@@ -438,7 +443,7 @@ ends.
 
 ### Keep takes fresh
 
-On layout C, a take on MAIN shows how many bars the audience has heard it the same way. It turns amber at 32 bars, on
+On view B, a take on MAIN shows how many bars the audience has heard it the same way. It turns amber at 32 bars, on
 the small pads too. A new variation or a stem you drop or bring back starts the count again.
 
 **SHIFT + HOT SLICE** changes the take MAIN has played the longest to another [variation](#variations), without opening
@@ -763,13 +768,13 @@ knobs and NUDGE still work with the page open. BACK or PROJECT closes it. Up to 
 
 ## Screen
 
-Without SHIFT, press **BAR 1**, **2**, **3** or **4**, or tap **A**, **B**, **C** or **D** in Rephrase's own tile, top right. C and D have
-no tiles, so leave them with a BAR key. The lit BAR key shows the view, and the small lamps above the keys show the [snapshot page](#snapshots). Each mode
-remembers its own view. Sampling starts on A and performing on C.
+Without SHIFT, press **BAR 1**, **2** or **3**, or tap **A**, **B** or **C** in Rephrase's own tile, top right. B and C
+have no tiles, so leave them with a BAR key. BAR 4 has no view. The lit BAR key shows the view, and the small lamps above
+the keys show the [snapshot page](#snapshots). Rephrase starts on B the first time, then on the view you left.
 
-**BACK** returns to the page you were on before: the previous view, or the view under PROJECT, SCENE, the settings,
+**BACK** returns to the page you were on before: the previous view, the sampling page, or the view under PROJECT, SCENE, the settings,
 the SLICE and HOT SLICE pages, the stem page, the FX page, the LOOP page or the arranger page. Pressing the open
-page's own key shows the view again. Only that key is lit. **HOME** closes every page and shows the mode's view. Changing the mode starts afresh.
+page's own key shows the view again. Only that key is lit. **HOME** closes every page, the sampling page too, and shows the view.
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
 paused or about to start, the bar and the beat, the master's tempo or the own clock's, the deck the input follows and
@@ -778,7 +783,7 @@ outlined in red, and filled red while a take records. The bar is Rephrase's own 
 since it started following them, not the bar of the master's track. The beat is the master's beat in the
 bar.
 
-In A and B, four deck tiles sit under it: the deck's number, its tempo, **M** for the tempo master or SYNC, and
+In A and on the sampling page, four deck tiles sit under it: the deck's number, its tempo, **M** for the tempo master or SYNC, and
 four thin segments for the beat in the bar. They light while the deck plays, red on the first beat
 and white on the others, or green while the deck is on air.
 The deck the input follows is framed in red. The fifth tile is Rephrase's own number on Pro DJ Link, or
@@ -787,28 +792,23 @@ why it has none.
 | View | What to look for |
 |---|---|
 | A · Sequence | Everything you hear, from where it starts together to where it does again. Tap a take row to select it. |
-| B · Bars | The input's last eight bars up to now, and the pads a take can go to. Tap a bar to choose what to keep, or a pad to select it. |
-| C · Pads | Large pads with take names, lengths, waveforms and progress, and the snapshots on the step keys. Tap a pad to select it, or a snapshot to do what its step key does. |
-| D · Grid | The decks that play, the takes you hear and MAIN under each other on the master's bars. Tap a deck to pick it as the input, or a take's line to select it. |
+| B · Pads | Large pads with take names, lengths, waveforms and progress, and the snapshots on the step keys. Tap a pad to select it, or a snapshot to do what its step key does. |
+| C · Grid | The decks that play, the takes you hear and MAIN under each other on the master's bars. Tap a deck to pick it as the input, or a take's line to select it. |
 
-B shows what the input played, with the current bar at the right. What a take records is red as it comes in, with the
-bar it is on under it. The six pads at the bottom hold the one your next take goes to, outlined in red, and move along
-with it. When the input gives no beats or no sound, B says so.
-
-C shows the pads as they are on the panel. A pad on MAIN is green and fills up as its loop goes round, a recording fills up
+B shows the pads as they are on the panel. A pad on MAIN is green and fills up as its loop goes round, a recording fills up
 in red, and a pad in white outlines is not on MAIN. Under them are the 16 snapshots of the page on the step keys. Each has
 a small map of the pads: green stays on MAIN, white would come in, and dark red would go out. The one you are on has a
 white frame, and the one armed blinks in amber, with the beats left until it switches in at the right. The marks beside
 SNAPSHOTS are the four pages: the white one is on the step keys, and a brighter outline means the page holds some.
 
-D has a tall lane for each deck that is live: the ones the mixer has on air, or every deck that plays when the mixer does
+C has a tall lane for each deck that is live: the ones the mixer has on air, or every deck that plays when the mixer does
 not say. A deck that plays but is not on air yet is a thin dim lane. Below them, each take on MAIN or about to be, and the selected one, is a numbered line cut where
 its loop starts again. The round that plays is bright, a round that is still to come in is amber and a recording is red.
 MAIN is at the bottom. LINE IN has a lane when no deck is on the link.
 
-A and D show up to eight take rows, in pad order. With more takes, the rows go first to the selected one,
+A and C show up to eight take rows, in pad order. With more takes, the rows go first to the selected one,
 then to those recording or armed, then to those you hear. In A, "N HIDDEN" counts
-the rest. In B the selected take's number, BPM and name sit above small pads at the right. The BPM is the
+the rest. On the sampling page the selected take's number, BPM and name sit above small pads at the right. The BPM is the
 one the take was recorded at, and stays the same when the master's tempo changes. The SLICE, HOT SLICE, stem and FX
 pages show it too.
 
@@ -831,7 +831,7 @@ off it.
 When the player's rekordbox export is readable, Rephrase can show title and artist. With track analysis
 available, the track's waveform extends ahead of the playhead. It is plain blue when rekordbox saved no colours for it.
 
-In B and D each waveform has its name on it.
+On the sampling page and in C each waveform has its name on it.
 
 A stands still while the white line crosses it, then starts over. Its length, at the top right, is how long the takes on
 MAIN need to all start together again: 4 bars at least and 16 at most, or the longest take when they never line up in
@@ -845,7 +845,7 @@ The system figures (CPU, DSP, memory, frame rate, audio dropouts, the processor'
 are at the top of the Settings page.
 
 Turn **SELECT** to reveal the white cursor corners, then browse decks 1 to 4 followed by occupied pads. In
-B the corners frame the deck's lane, or say the deck is not on the link. C names the deck over the snapshots. Push to choose the highlighted input or select a take. The cursor hides after five seconds.
+C the corners frame the deck's lane, or say the deck is not on the link. B names the deck over the snapshots. Push to choose the highlighted input or select a take. The cursor hides after five seconds.
 The first turn or push wakes it at its last position. You can also tap a deck tile directly.
 
 Hold **SHIFT** and turn SELECT right to zoom in or left to zoom out. The visible span ranges from
@@ -928,8 +928,8 @@ The following changes take effect the next time you start Rephrase.
 | AUDIO PERIODS | 2–8 periods. Starts at 2. Larger buffers add latency. |
 | LOG FILE | OFF by default. Turn on to write diagnostics under `rephrase-data/rephrase/logs/`. |
 
-The stick also remembers the last mode, the layout in each mode and the monitor switch.
-To change **INPUT MONITOR**, tap the IN meter on view D or use SHIFT + LIVE SAMPLING.
+The stick also remembers the last view, whether you were sampling and the monitor switch.
+To change **INPUT MONITOR**, tap the IN meter on view C or use SHIFT + LIVE SAMPLING.
 To set recording defaults, edit `take_length`, `take_grid` and `take_offset_ms` in `rephrase.conf`.
 They start at 4 beats, 4 beats and 0 ms. Use one lowercase `key=value` per line.
 

@@ -1,4 +1,4 @@
-// Layout B: the input's last eight bars up to now, those a take is made of in red, and the pads it can go to.
+// SAMPLING: the input's last eight bars up to now, those a take is made of in red, and the pads it can go to.
 #pragma once
 
 #include "gui/core/Widget.h"

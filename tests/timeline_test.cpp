@@ -411,12 +411,12 @@ void output()
     CHECK(at(0.5f) == 0 && at(2) == 200 && at(3.5f) == 0 && v.past[static_cast<std::size_t>(v.nowPx - 30)].level == 0);
 }
 
-// A touch on a deck's tile in A and C, on its lane in B
+// A touch on a deck's tile in A and SAMPLING, on its lane in C
 void deckTouch()
 {
     using gui::home::deckAt;
     using gui::home::Frame;
-    // A touch selects a take: its row in A, its pad in B and C
+    // A touch selects a take: its row in A, its pad in B and SAMPLING
     {
         const auto view = std::make_unique<gui::home::HomeView>();
         const auto takeAt = [&](gui::home::Layout layout, float x, float y)
@@ -432,7 +432,6 @@ void deckTouch()
         CHECK(takeAt(Layout::Sequence, 200, second.y + 2) == 8);
         CHECK(takeAt(Layout::Sequence, 20, gui::home::sequenceRowBox(2, 0).y + 2) == 2); // its name too
         CHECK(takeAt(Layout::Sequence, 200, 125) == -1);                                 // the bars' numbers
-        CHECK(takeAt(Layout::Capture, 200, second.y + 2) == -1);
         const auto last = gui::home::sequenceRowBox(gui::home::kShownRows, gui::home::kShownRows - 1);
         CHECK(last.y + last.h <= gui::home::kContentBottom);
         const auto pad1 = gui::home::bigPadBox(gui::home::kBigPadsBox, 0);
@@ -440,11 +439,13 @@ void deckTouch()
         CHECK(takeAt(Layout::Pads, pad1.x + 5, pad1.y + 5) == 0);
         const auto third = gui::home::pastPadBox(2);
         view->capture.firstPad = 4;
-        CHECK(takeAt(Layout::Capture, third.x + 3, third.y + 3) == 6);
+        view->sampling = true;
+        CHECK(takeAt(Layout::Sequence, third.x + 3, third.y + 3) == 6);
+        CHECK(takeAt(Layout::Sequence, 200, second.y + 2) == -1);
         const auto sixth = gui::home::pastPadBox(5);
         CHECK(sixth.x + sixth.w <= gui::home::kScreenRight);
     }
-    // B: a touch on a bar or on the line under it is that bar's
+    // SAMPLING: a touch on a bar or on the line under it is that bar's
     {
         using gui::home::captureBarAt;
         const auto bar = gui::home::pastBarBox(7);
@@ -484,7 +485,7 @@ void deckTouch()
     t.laneCount = 2;
     t.lanes[0].number = 2;
     t.lanes[1].number = 4;
-    CHECK(deckAt(Frame::Capture, t, mid(1).first, mid(1).second) == 2); // B has the tiles too
+    CHECK(deckAt(Frame::Capture, t, mid(1).first, mid(1).second) == 2); // SAMPLING has the tiles too
     CHECK(deckAt(Frame::Capture, t, mid(1).first, 200) == 0);
     t.lanes[0].live = t.lanes[0].playing = t.lanes[1].live = t.lanes[1].playing = true;
     const auto lanes = gui::home::gridBoxes(t, false).lanes;
@@ -493,7 +494,7 @@ void deckTouch()
 }
 
 // The bars are counted as now passes them, so a bar keeps its shade as it scrolls by
-// D: a tall lane for each deck that is heard, a thin one for a deck that cues, and a line for each take that is heard
+// C: a tall lane for each deck that is heard, a thin one for a deck that cues, and a line for each take that is heard
 void grid()
 {
     using gui::home::Frame;

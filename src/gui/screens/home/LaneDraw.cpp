@@ -71,15 +71,15 @@ const TimelineView::Lane* inputLane(const TimelineView& t)
     return nullptr;
 }
 
-bool showsLineIn(const HomeView& view, const TimelineView::Lane* input)
+bool showsLineIn(const TimelineView::Lane* input)
 {
-    return view.sampling || input == nullptr || ! input->hasWave;
+    return input == nullptr || ! input->hasWave;
 }
 
 void inputWave(DrawList& dl, const HomeView& view, const tk::Palette& p, const TimelineView::Lane* input, const Axis& a,
                const RectF& r)
 {
-    const bool lineIn = showsLineIn(view, input);
+    const bool lineIn = showsLineIn(input);
     if (lineIn)
         pastWave(dl, view, view.timeline.past, p.text, a, r);
     if (input != nullptr)

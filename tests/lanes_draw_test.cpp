@@ -82,15 +82,15 @@ void waveforms(int back, int ahead)
     const auto track = [](TimelineView& v) -> auto& { return v.lanes[0].wave; };
 
     fill(Layout::Grid);
-    eachAtItsPixel("the output in layout D", *view, gui::home::gridBoxes(t, false).main, t.nowPx, output);
+    eachAtItsPixel("the output in layout C", *view, gui::home::gridBoxes(t, false).main, t.nowPx, output);
     t.laneCount = 1;
     t.lanes[0].hasWave = t.lanes[0].live = t.lanes[0].playing = true;
     const auto lane = gui::home::gridBoxes(t, false).lanes[0];
-    eachAtItsPixel("a deck in layout D", *view, lane, t.widthPx, track);
+    eachAtItsPixel("a deck in layout C", *view, lane, t.widthPx, track);
     t.lanes[0].input = true;
-    eachAtItsPixel("the input deck in layout D", *view, lane, t.widthPx, track);
-    view->sampling = true;
-    eachAtItsPixel("LINE IN in layout D", *view, lane, t.nowPx, past);
+    eachAtItsPixel("the input deck in layout C", *view, lane, t.widthPx, track);
+    t.lanes[0].hasWave = false;
+    eachAtItsPixel("LINE IN in layout C", *view, lane, t.nowPx, past);
 }
 } // namespace
 

@@ -1,14 +1,15 @@
 // Rephrase's two modes, picked with LIVE SAMPLING, plain code tested on the host (tests/modes_test.cpp).
 //
-// SAMPLING (recording): the input monitor comes on, the knobs set INPUT, LENGTH, GRID and OFFSET, an empty pad arms a
-// take, and the timeline gives the input's lane more room.
-// PERFORMING: the input monitor goes off, the knobs are for the selected take, an empty pad does nothing, and the
-// takes get the room.
+// SAMPLING (recording): a page of its own with the input's last bars. The input monitor comes on, the knobs set INPUT,
+// LENGTH, GRID and OFFSET, and an empty pad arms a take.
+// PERFORMING: the layouts. The input monitor goes off, the knobs are for the selected take, and an empty pad does
+// nothing.
 // In both, SHIFT + an empty pad is a retro take, and SHIFT + LIVE SAMPLING switches the input monitor on its own.
 #pragma once
 
-#include <algorithm>
-#include <array>
+#include "gui/screens/home/HomeView.h"
+
+#include <cstddef>
 #include <string>
 #include <string_view>
 
@@ -45,44 +46,20 @@ inline ModeState samplingPress(ModeState s, bool shift) noexcept
     return s;
 }
 
-// Each mode keeps its own layout: 0 A, 1 B, 2 C, 3 D. SAMPLING starts on A, performing on C.
-struct ModeLayouts
+// A layout by its letter, as layout.conf and rephrase.conf keep it, or the pads when it names none
+inline gui::home::Layout layoutNamed(std::string_view name) noexcept
 {
-    int sampling = 0, performing = 2;
-
-    int of(bool inSampling) const noexcept { return inSampling ? sampling : performing; }
-    void set(bool inSampling, int layout) noexcept { (inSampling ? sampling : performing) = layout; }
-};
-
-// A layout's letter, or -1 for none.
-inline int layoutIndex(std::string_view name) noexcept
-{
-    if (name.size() != 1)
-        return -1;
-    const char c = static_cast<char>(name[0] | 0x20);
-    return c >= 'a' && c <= 'd' ? c - 'a' : -1;
+    for (int i = 0; i < gui::home::kLayouts; ++i)
+        if (name == gui::home::kLayoutNames[i])
+            return static_cast<gui::home::Layout>(i);
+    return gui::home::Layout::Pads;
 }
 
-// The layouts kept in layout.conf, each -1 when missing. An older file kept one layout for both: it becomes the
-// layout of the mode Rephrase starts in, and the other mode starts on its own default.
-inline ModeLayouts keptLayouts(int sampling, int performing, int single, bool inSampling) noexcept
+// What layout.conf keeps across runs: the layout, the input monitor and the mode. Keys an older file still has are
+// read by no one.
+inline std::string keptText(gui::home::Layout layout, bool inputMonitor, bool sampling)
 {
-    ModeLayouts l;
-    if (single >= 0)
-        l.set(inSampling, single);
-    if (sampling >= 0)
-        l.sampling = sampling;
-    if (performing >= 0)
-        l.performing = performing;
-    return l;
-}
-
-// What layout.conf keeps across runs: each mode's layout, the input monitor and the mode. Keys an older
-// file still has are read by no one.
-inline std::string keptText(const ModeLayouts& layouts, bool inputMonitor, bool sampling)
-{
-    const auto letter = [](int layout) { return std::string(1, static_cast<char>('A' + std::clamp(layout, 0, 3))); };
-    return "layout_sampling=" + letter(layouts.sampling) + "\nlayout_performing=" + letter(layouts.performing) +
+    return std::string("view=") + gui::home::kLayoutNames[static_cast<std::size_t>(layout)] +
            "\ninput_monitor=" + (inputMonitor ? "1" : "0") + "\nsampling=" + (sampling ? "1" : "0") + "\n";
 }
 } // namespace app

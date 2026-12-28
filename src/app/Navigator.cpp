@@ -60,7 +60,7 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
     }
     if (e.control == C::Home && press)
     {
-        show({PageKind::Layout, home_.page().layout, home_.page().sampling});
+        show({PageKind::Layout, home_.page().layout, false});
         history_.home(current());
         return true;
     }
@@ -111,7 +111,7 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
         return true;
     }
     // A layout or the mode picked under PROJECT or SCENE is shown, not left out of sight. Home does the rest.
-    const bool layout = e.control == C::Bar1 || e.control == C::Bar2 || e.control == C::Bar3 || e.control == C::Bar4;
+    const bool layout = e.control == C::Bar1 || e.control == C::Bar2 || e.control == C::Bar3;
     if ((layout || e.control == C::LiveSampling) && press && ! shift_ && overHome(current().kind))
         show({PageKind::Layout, home_.page().layout, home_.page().sampling});
     return project_.control(e, shift_, nowMs) || scene_.control(e, shift_, nowMs);

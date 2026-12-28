@@ -177,7 +177,7 @@ void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const Lin
     }
 }
 
-// The layout selector at the right of Rephrase's own tile: A, B, C, D, the one in use filled.
+// The layout selector at the right of Rephrase's own tile: A, B, C, the one in use filled.
 void layoutSelector(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
@@ -185,7 +185,7 @@ void layoutSelector(DrawList& dl, const HomeView& view, const UiContext& ctx)
     {
         const Box b = layoutBox(i);
         const RectF box{b.x, b.y, b.w, b.h};
-        const bool on = view.page == HomePage::None && static_cast<int>(view.layout) == i;
+        const bool on = view.page == HomePage::None && ! view.sampling && static_cast<int>(view.layout) == i;
         if (on)
             controlFill(dl, box, p.accent);
         else

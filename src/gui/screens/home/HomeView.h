@@ -285,7 +285,7 @@ struct TransportView
     float startBeats = -1; // Starting: beats until it plays
 };
 
-// Layout B: the input's last bars, and the pad they are kept on (app/PastBars.h).
+// SAMPLING: the input's last bars, and the pad they are kept on (app/PastBars.h).
 struct CaptureView
 {
     static constexpr int kBars = 8, kWavePx = 92; // a waveform's pixels: a bar's, inside its frame
@@ -317,7 +317,7 @@ struct CaptureView
 // the takes as clips, where they were cut and where they play next. Places are in beats from now (app/Timeline.h).
 inline constexpr int kTimelinePx = 740;  // its widest on the screen
 inline constexpr int kTimelineRows = 16; // the clips' rows: one for each take, by pad
-inline constexpr int kShownRows = 8;     // the most rows A and D show: the takes that matter most, the rest counted
+inline constexpr int kShownRows = 8;     // the most rows A and C show: the takes that matter most, the rest counted
 // Layout A: all that is heard, from where it starts together to where it does again. It stands still.
 struct SequenceView
 {
@@ -372,7 +372,7 @@ struct TimelineView
     int nowPx = 0;                                      // where now is, from the left
     std::array<base::WaveColumn, kTimelinePx> past{};   // the input's waveform on each pixel left of now
     std::array<base::WaveColumn, kTimelinePx> output{}; // MAIN's, what Rephrase played, the same way
-    // A lane for each deck on the link, as Deckbench draws them (layout B): its own beats on the master's.
+    // A lane for each deck on the link, as Deckbench draws them (layout C): its own beats on the master's.
     struct Lane
     {
         int number = 0;
@@ -496,16 +496,15 @@ struct SystemView
     float celsius = 0;       // the processor's temperature, 0 when not known
 };
 
-// The home screen's four layouts, picked on the screen or with BAR 1 to 4.
+// The home screen's three layouts, picked on the screen or with BAR 1 to 3. SAMPLING has its own screen.
 enum class Layout : std::uint8_t
 {
     Sequence, // A: what MAIN plays as one sequence
-    Capture,  // B: the input, bar by bar, to record from
-    Pads,     // C: big pads
-    Grid,     // D: the decks and the takes on one grid
+    Pads,     // B: big pads
+    Grid,     // C: the decks and the takes on one grid
 };
-inline constexpr int kLayouts = 4;
-inline constexpr const char* kLayoutNames[kLayouts] = {"A", "B", "C", "D"};
+inline constexpr int kLayouts = 3;
+inline constexpr const char* kLayoutNames[kLayouts] = {"A", "B", "C"};
 
 // A length in beats as a CDJ shows a loop's: the number alone, 1/4, 1/2, 1, 2, 4 and so on, and to the sixteenth
 // between them: 3/4, 1 1/2.
@@ -624,7 +623,7 @@ struct ArrangerView
 
 struct HomeView
 {
-    Layout layout = Layout::Sequence;
+    Layout layout = Layout::Sequence;     // under SAMPLING and the pages
     HomePage page = HomePage::None;       // over the layout
     std::array<FxTile, kFxTiles> fx{};    // for the FX page
     int fxTile = 0;                       // the one its knobs set
@@ -662,7 +661,7 @@ struct HomeView
 enum class Frame : std::uint8_t
 {
     Sequence,
-    Capture,
+    Capture, // SAMPLING
     Pads,
     Grid,
     Take, // a page of the selected take, with the miniature pads beside it
@@ -685,7 +684,9 @@ inline Frame frameOf(const HomeView& view) noexcept
     case HomePage::Fx:
         return Frame::Take;
     }
-    constexpr Frame kFrames[kLayouts] = {Frame::Sequence, Frame::Capture, Frame::Pads, Frame::Grid};
+    if (view.sampling)
+        return Frame::Capture;
+    constexpr Frame kFrames[kLayouts] = {Frame::Sequence, Frame::Pads, Frame::Grid};
     return kFrames[static_cast<std::size_t>(view.layout)];
 }
 } // namespace gui::home

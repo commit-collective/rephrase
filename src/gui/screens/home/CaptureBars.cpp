@@ -141,7 +141,7 @@ void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
         text = c.reading ? "READING" : c.state == S::Recording || c.next == S::Recording ? "RECORDING" : "ARMED";
     else if (target && v.mark == Mark::Chosen)
         text = "PRESS TO KEEP";
-    else if (target && view.sampling)
+    else if (target)
         text = "PRESS TO RECORD";
     if (! text.empty())
         dl.text(r.x + r.w * 0.5f, middle, Align::Centre, TextStyleId::Caption, ink,

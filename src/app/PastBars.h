@@ -1,4 +1,4 @@
-// The input's last bars, for layout B: each one from its own downbeat, though the tempo moves, and the ones chosen to
+// The input's last bars, for SAMPLING: each one from its own downbeat, though the tempo moves, and the ones chosen to
 // be kept. Plain code with the time passed in, tested on the host (tests/past_bars_test.cpp).
 #pragma once
 
@@ -26,7 +26,7 @@ public:
         std::int64_t columns = 0;         // the waveform's columns so far
         int lengthBeats = 4;              // a take's
     };
-    // Every frame, whichever layout shows: the bars are there when B is opened
+    // Every frame, whatever shows: the bars are there when SAMPLING is opened
     void follow(const Input& in);
 
     // A bar is touched, 0 to 7 as shown: the take's length from that bar on is chosen, no later than the last whole

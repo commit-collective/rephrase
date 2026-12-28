@@ -1,4 +1,4 @@
-// The takes with a row of their own on A and D: those heard or about to be, those being recorded, and the selected one.
+// The takes with a row of their own on A and C: those heard or about to be, those being recorded, and the selected one.
 #pragma once
 
 #include "app/PadPage.h"

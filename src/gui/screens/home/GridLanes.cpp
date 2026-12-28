@@ -40,7 +40,7 @@ void deckLane(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ti
         if (l.input)
         {
             inputWave(dl, view, p, &l, a, body);
-            if (showsLineIn(view, &l))
+            if (showsLineIn(&l))
                 waveTag(dl, ctx, body, Align::Left, "LINE IN", ctx.palette.text);
         }
         else

@@ -21,7 +21,7 @@ struct Box
 };
 // The screen's edges, the header's rule and the line the content ends on, above the encoder strip.
 inline constexpr float kScreenLeft = 10, kScreenRight = 790, kHeaderBottom = 50, kContentBottom = 414;
-// The tiles under the header, in A and C: decks 1 to 4, then Rephrase's own (4).
+// The tiles under the header, in A and SAMPLING: decks 1 to 4, then Rephrase's own (4).
 inline constexpr float kTilesLeft = kScreenLeft, kTilesRight = kScreenRight, kTilesTop = 54, kTilesHeight = 40,
                        kTilesGap = 7;
 inline constexpr float kTilesWidth = (kTilesRight - kTilesLeft - 4 * kTilesGap) / 5;
@@ -43,7 +43,7 @@ inline constexpr Box meterBox(Frame frame, int which) noexcept // 0 IN, 1 OUT, l
     return {kMeterX + static_cast<float>(which) * kMeterPitch, meterTop(frame), kMeterW,
             kMeterBottom - meterTop(frame)};
 }
-// The frames with the meters, and those with the decks' tiles and the A B C D boxes under the header
+// The frames with the meters, and those with the decks' tiles and the A B C boxes under the header
 inline constexpr bool hasMeters(Frame frame) noexcept
 {
     return frame == Frame::Grid || frame == Frame::Take || frame == Frame::Stems;
@@ -59,7 +59,7 @@ inline bool inMeterAt(Frame frame, int x, int y) noexcept
     return hasMeters(frame) && Box{m.x - 8, m.y - 4, m.w + 13, m.h + 8}.holds(x, y);
 }
 
-// Layout B: the input's last bars side by side, the line under them, and the pads a take can go to
+// SAMPLING: the input's last bars side by side, the line under them, and the pads a take can go to
 inline constexpr float kPastBarPitch = 97.5f, kPastBarGap = 3, kPastPadPitch = 130.5f;
 inline constexpr Box kPastBars{kScreenLeft, 118, kScreenRight - kScreenLeft, 176};
 inline constexpr float kPastLineTop = 299, kPastLineH = 28;
@@ -73,7 +73,7 @@ inline Box pastPadBox(int i) noexcept // 0 to 5, from the first shown
 {
     return {std::round(kPastPads.x + static_cast<float>(i) * kPastPadPitch), kPastPads.y, 127, kPastPads.h};
 }
-// The bar under a touch in B, or the line under it, 0 to 7, or -1
+// The bar under a touch in SAMPLING, or the line under it, 0 to 7, or -1
 inline int captureBarAt(int x, int y) noexcept
 {
     if (! Box{kPastBars.x, kPastBars.y, kPastBars.w, kPastLineTop + kPastLineH - kPastBars.y}.holds(x, y))
@@ -147,7 +147,7 @@ inline Box rowBox(const Box& rows, int count, int row) noexcept
     const float h = (rows.h - static_cast<float>(n - 1) * gap) / static_cast<float>(n);
     return {rows.x, rows.y + static_cast<float>(row) * (h + gap), rows.w, h};
 }
-// Layout D: one grid across its box, from the top: a lane for each deck that is heard, a thin one for each that is only
+// Layout C: one grid across its box, from the top: a lane for each deck that is heard, a thin one for each that is only
 // cueing, a line for each take that matters now, and MAIN at the bottom.
 inline constexpr Box kGridBox{78, 76, kScreenRight - 78, kContentBottom - 76};
 inline constexpr float kGridMainH = 48, kGridThinH = 26, kGridGap = 3;
@@ -198,7 +198,7 @@ inline constexpr int timelineWidth(Frame frame) noexcept
     return static_cast<int>(frame == Frame::Grid ? kGridBox.w : kPageBox.w);
 }
 static_assert(timelineWidth(Frame::Grid) <= kTimelinePx);
-// Layout C's pads, four by four as on the panel (pad 1 bottom left), and the snapshots on the step keys under them
+// Layout B's pads, four by four as on the panel (pad 1 bottom left), and the snapshots on the step keys under them
 inline constexpr Box kBigPadsBox{kScreenLeft, 58, kScreenRight - kScreenLeft, 274};
 inline constexpr float kSnapshotLineY = 346, kSnapshotTop = 360, kSnapshotW = 46, kSnapshotPitch = 48.9f;
 inline Box snapshotBox(int key) noexcept
@@ -206,7 +206,7 @@ inline Box snapshotBox(int key) noexcept
     return {std::round(kScreenLeft + static_cast<float>(key) * kSnapshotPitch), kSnapshotTop, kSnapshotW,
             kContentBottom - kSnapshotTop};
 }
-// The snapshot's step key under a touch in C, 0 to 15, or -1
+// The snapshot's step key under a touch in B, 0 to 15, or -1
 inline int snapshotAt(Frame frame, int x, int y) noexcept
 {
     for (int i = 0; frame == Frame::Pads && i < SnapshotsView::kKeys; ++i)
@@ -244,7 +244,7 @@ inline int miniPadAt(int x, int y) noexcept
     return -1;
 }
 
-// The take under a touch, 0 to 15, or -1: its row in A and D, or its pad in B, C and the miniature ones.
+// The take under a touch, 0 to 15, or -1: its row in A and C, or its pad in B, SAMPLING and the miniature ones.
 inline int takeAt(const HomeView& view, int x, int y) noexcept
 {
     const Frame frame = frameOf(view);
@@ -338,7 +338,7 @@ inline int encoderAt(int x, int y) noexcept
     return std::clamp(k, 1, 6);
 }
 
-// The layout selector, at the right of Rephrase's own tile: four boxes side by side.
+// The layout selector, at the right of Rephrase's own tile: three boxes side by side.
 inline constexpr float kLayoutBoxSize = 20, kLayoutBoxGap = 4;
 inline Box layoutBox(int i) noexcept
 {
@@ -360,7 +360,7 @@ inline int layoutAt(int x, int y) noexcept
     return -1;
 }
 
-// The deck under a touch, 1 to 4, or 0: its tile, or its lane in B and D.
+// The deck under a touch, 1 to 4, or 0: its tile, or its lane in C.
 inline int deckAt(Frame frame, const TimelineView& t, int x, int y) noexcept
 {
     if (frame == Frame::Grid)

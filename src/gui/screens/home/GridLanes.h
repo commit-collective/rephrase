@@ -1,4 +1,4 @@
-// Layout D: the decks that are heard, the takes and MAIN on one grid, the master's bars.
+// Layout C: the decks that are heard, the takes and MAIN on one grid, the master's bars.
 #pragma once
 
 #include "gui/core/Widget.h"

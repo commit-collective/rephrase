@@ -110,7 +110,7 @@ void pads()
     CHECK(app::padAct(t, false, false) == PadAct::Nothing); // performing: an empty pad does nothing
     CHECK(app::padAct(t, true, false) == PadAct::Record);
     CHECK(app::padAct(t, false, true) == PadAct::Retro);
-    CHECK(app::padAct(t, false, false, true) == PadAct::Keep); // bars chosen in layout B
+    CHECK(app::padAct(t, false, false, true) == PadAct::Keep); // bars chosen in SAMPLING
     CHECK(app::padAct(t, false, true, true) == PadAct::Retro);
     t.state = S::Armed;
     CHECK(app::padAct(t, true, false) == PadAct::Cancel);

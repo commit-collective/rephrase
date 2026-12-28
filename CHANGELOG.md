@@ -4,29 +4,35 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
-New views to work from, and the arrangement has its own page on PATTERN. The BAR keys show the view and the snapshot page
+New views to work from, a page for sampling, and the arrangement has its own page on PATTERN. The BAR keys show the view and the snapshot page
 at the same time.
 The screen takes about half the processor time it did.
 
 ### Compatibility changes
 
 - PATTERN opens the arranger page. SHIFT + PATTERN plays and stops the arrangement, and RECORD on the page records it.
-- The arrangement is no longer view D.
+- The arrangement is no longer view D. BAR 4 has no view now.
+- LIVE SAMPLING opens a page of its own instead of a view, and a BAR key leaves it.
+- The large pads are on view B and the decks on view C. Rephrase starts on B until you pick another view.
 - The timeline starts at 8 bars ahead instead of 4, unless you set it yourself.
 
 ### Views
 
 - View A shows the whole sequence of what you hear, standing still, with the loops of each take one after the other.
-- View B shows the last eight bars of the input and the pads your next take can go to. The decks' lanes are on view D.
-- Touch a bar on view B to choose what to keep, then press a pad or REC.
-- View C has bigger pads that fill up as their loops go round. The decks and MAIN's waveform are no longer on it.
-- View D is one grid: the decks that are live, the takes you hear cut at their loops, and MAIN, on the same bars.
+- View B has bigger pads that fill up as their loops go round. The decks and MAIN's waveform are no longer on it.
+- View C is one grid: the decks that are live, the takes you hear cut at their loops, and MAIN, on the same bars.
 - What you can press has round corners, and what only shows something is square.
+
+### Sampling
+
+- The sampling page shows the last eight bars of the input and the pads your next take can go to.
+- Touch a bar on it to choose what to keep, then press a pad or REC.
+- BACK leaves the sampling page for the page you came from.
 
 ### Snapshots
 
-- View C shows the page of snapshots on the step keys. Each has a map of the pads that stay, come in and go out.
-- Tap a snapshot on view C to do what its step key does.
+- View B shows the page of snapshots on the step keys. Each has a map of the pads that stay, come in and go out.
+- Tap a snapshot on view B to do what its step key does.
 - The lamps above the BAR keys show the snapshot page, and flash for the page of the snapshot that plays.
 
 ### Screen

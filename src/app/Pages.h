@@ -1,7 +1,7 @@
-// The pages the screen shows and the way back through them. BACK goes to the page shown before, HOME to the mode's
-// layout with nothing over it. A page is a layout (A, B, C or D), or a page over it: SLICE, HOT SLICE, SCALE,
-// LOOP, FX, PATTERN, the settings, PROJECT or SCENE. SLICE and HOT SLICE are two sides of one page: going between them
-// is no step. Changing the mode starts the way back anew, as each mode has its own layout.
+// The pages the screen shows and the way back through them. BACK goes to the page shown before, HOME to the layout
+// with nothing over it. A page is a layout (A, B or C), SAMPLING in its place, or a page over them: SLICE, HOT SLICE,
+// SCALE, LOOP, FX, PATTERN, the settings, PROJECT or SCENE. SLICE and HOT SLICE are two sides of one page: going
+// between them is no step.
 //
 // Plain code for the UI thread, tested on the host (tests/pages_test.cpp).
 #pragma once
@@ -30,8 +30,8 @@ enum class PageKind : std::uint8_t
 struct Page
 {
     PageKind kind = PageKind::Layout;
-    int layout = 0; // the layout under it
-    bool sampling = false;
+    int layout = 0;        // the layout under it
+    bool sampling = false; // SAMPLING in the layout's place
     bool operator==(const Page&) const noexcept = default;
 };
 
@@ -57,9 +57,7 @@ public:
     {
         if (known_ && now == current_)
             return;
-        if (! known_ || now.sampling != current_.sampling)
-            back_.clear();
-        else if (! slices(now.kind) || ! slices(current_.kind))
+        if (known_ && (! slices(now.kind) || ! slices(current_.kind)))
         {
             if (back_.size() == kKept)
                 back_.erase(back_.begin());

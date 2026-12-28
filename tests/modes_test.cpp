@@ -45,20 +45,11 @@ void samplingButton()
 }
 void layouts()
 {
-    const app::ModeLayouts first;
-    CHECK(app::layoutIndex("D") == 3 && app::layoutIndex("e") == -1);
-    CHECK(first.of(true) == 0 && first.of(false) == 2); // SAMPLING on A, performing on C
-    CHECK(app::layoutIndex("B") == 1 && app::layoutIndex("c") == 2 && app::layoutIndex("") == -1);
-    auto l = app::keptLayouts(-1, -1, 1, false); // an older file, performing: its layout is performing's
-    CHECK(l.sampling == 0 && l.performing == 1);
-    l = app::keptLayouts(-1, -1, 1, true);
-    CHECK(l.sampling == 1 && l.performing == 2);
-    l = app::keptLayouts(2, 0, 1, true); // the new keys win
-    CHECK(l.sampling == 2 && l.performing == 0);
-    l.set(false, 1);
-    CHECK(l.of(false) == 1 && l.of(true) == 2);
+    using gui::home::Layout;
+    CHECK(app::layoutNamed("A") == Layout::Sequence && app::layoutNamed("C") == Layout::Grid);
+    CHECK(app::layoutNamed("") == Layout::Pads && app::layoutNamed("D") == Layout::Pads); // the first run
     // The kept file: the PHONES blend is not in it
-    CHECK(app::keptText(l, true, false) == "layout_sampling=C\nlayout_performing=B\ninput_monitor=1\nsampling=0\n");
+    CHECK(app::keptText(Layout::Grid, true, false) == "view=C\ninput_monitor=1\nsampling=0\n");
 }
 } // namespace
 

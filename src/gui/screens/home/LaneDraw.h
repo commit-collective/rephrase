@@ -47,7 +47,7 @@ void trackWave(DrawList& dl, const HomeView& view, const ::gui::tokens::Palette&
 // The input deck's lane, when it is on the link.
 const TimelineView::Lane* inputLane(const TimelineView& t);
 // Whether the input's waveform is LINE IN up to now: while SAMPLING, or when its track has none
-bool showsLineIn(const HomeView& view, const TimelineView::Lane* input);
+bool showsLineIn(const TimelineView::Lane* input);
 // The input: LINE IN with the track only ahead of now, or its track alone
 void inputWave(DrawList& dl, const HomeView& view, const ::gui::tokens::Palette& p, const TimelineView::Lane* input,
                const Axis& a, const RectF& r);

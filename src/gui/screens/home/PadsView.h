@@ -1,4 +1,4 @@
-// Layout C: the pads as they are on the panel, big, and the page of snapshots on the step keys under them.
+// Layout B: the pads as they are on the panel, big, and the page of snapshots on the step keys under them.
 #pragma once
 
 #include "gui/core/Widget.h"

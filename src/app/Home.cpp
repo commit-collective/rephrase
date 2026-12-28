@@ -153,9 +153,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     startGrid_ = t.gridBeats;
     startOffsetMs_ = t.offsetMs;
     backBars_ = std::clamp(defaults.timelineBackBars, 1, 16);
-    layouts_.sampling = std::clamp(defaults.layouts.sampling, 0, gui::home::kLayouts - 1);
-    layouts_.performing = std::clamp(defaults.layouts.performing, 0, gui::home::kLayouts - 1);
-    view_.layout = static_cast<gui::home::Layout>(layouts_.of(defaults.sampling));
+    view_.layout = defaults.layout;
     aheadBars_ = std::clamp(defaults.timelineAheadBars, 1, 16);
     view_.sampling = defaults.sampling;
     engine_.setPhonesTakes(! view_.sampling);
@@ -219,13 +217,8 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         pickSnapshotPage(c.value);
         break;
     case H::Sampling:
-    {
-        const ModeState s = samplingPress({view_.sampling, view_.inputMonitor}, shift_);
-        setSampling(s.sampling);
-        if (s.monitor != view_.inputMonitor)
-            setInputMonitor(s.monitor);
+        setMode(samplingPress({view_.sampling, view_.inputMonitor}, shift_));
         break;
-    }
     case H::Play:
         transport(engine::TakeCommand::Kind::Play);
         break;
@@ -1476,7 +1469,7 @@ void Home::readLink(double nowMs)
     }
     auto& titles = link_->titles();
     titles.wantWaves(base::os::Ipv4{s.state.address}, keys);
-    for (int n = 1; n <= 4; ++n) // the decks of views B and D
+    for (int n = 1; n <= 4; ++n) // the decks of SAMPLING and view C
     {
         const auto& d = s.link.players[static_cast<std::size_t>(n)];
         auto& c = deckClocks_[static_cast<std::size_t>(n - 1)];
@@ -1768,9 +1761,12 @@ void Home::setTimelineSpan(int backBars, int aheadBars)
     aheadBars_ = std::clamp(aheadBars, 1, 16);
 }
 
-// BAR 1 to 4 and the A B C D boxes: the layout, out of the pages over it
+// BAR 1 to 3 and the A B C boxes: the layout, out of SAMPLING and the pages over it. A take being recorded goes on.
 void Home::pickLayout(int index)
 {
+    if (index < 0 || index >= gui::home::kLayouts)
+        return;
+    setSampling(false);
     over_ = PageKind::Layout;
     setLayout(index);
 }
@@ -1780,22 +1776,30 @@ void Home::setLayout(int index)
     if (index < 0 || index >= gui::home::kLayouts || index == static_cast<int>(view_.layout))
         return;
     view_.layout = static_cast<gui::home::Layout>(index);
-    layouts_.set(view_.sampling, index);
     keptChanged_ = true;
     APP_LOG_INFO("app", "LAYOUT %s", gui::home::kLayoutNames[index]);
 }
 
-// The mode: SAMPLING (recording) or performing (app/Modes.h).
+// The mode, SAMPLING (recording) or performing, and the input monitor with it (app/Modes.h)
+void Home::setMode(ModeState to)
+{
+    if (to.sampling != view_.sampling)
+    {
+        view_.sampling = to.sampling;
+        engine_.setPhonesTakes(! to.sampling); // while sampling, PHONES is the input's alone
+        over_ = PageKind::Layout;              // a page of the other mode does not stay over this one
+        keptChanged_ = true;
+        APP_LOG_INFO("app", "MODE %s", to.sampling ? "SAMPLING" : "PERFORMING");
+    }
+    if (to.monitor != view_.inputMonitor)
+        setInputMonitor(to.monitor);
+}
+
+// Into SAMPLING or out of it, as LIVE SAMPLING does
 void Home::setSampling(bool on)
 {
-    if (on == view_.sampling)
-        return;
-    view_.sampling = on;
-    engine_.setPhonesTakes(! on); // while sampling, PHONES is the input's alone
-    over_ = PageKind::Layout;     // a page of the other mode does not stay over this one
-    keptChanged_ = true;
-    APP_LOG_INFO("app", "MODE %s", on ? "SAMPLING" : "PERFORMING");
-    setLayout(layouts_.of(on)); // each mode has its own
+    if (on != view_.sampling)
+        setMode(samplingPress({view_.sampling, view_.inputMonitor}, false));
 }
 
 // The input monitor: LINE IN in PHONES with the takes. The engine never puts it on MAIN.
@@ -3010,9 +3014,9 @@ void Home::lamps(surface::LampFrame& f) const
                              : t == T::Paused   ? M::BlinkSlow
                                                 : M::Off,
                              lc::white};
-    // The BAR keys show the layout, unless a page is over it. The lamps over them show the step keys' page, and
-    // flash slowly for the page of the snapshot that plays when it is another one.
-    const int layout = over_ != PageKind::Layout ? -1 : static_cast<int>(view_.layout);
+    // The BAR keys show the layout, unless SAMPLING or a page is over it. The lamps over them show the step keys' page,
+    // and flash slowly for the page of the snapshot that plays when it is another one.
+    const int layout = over_ != PageKind::Layout || view_.sampling ? -1 : static_cast<int>(view_.layout);
     const hal::Control keys[] = {hal::Control::Bar1, hal::Control::Bar2, hal::Control::Bar3, hal::Control::Bar4};
     const hal::Control over[] = {hal::Control::BarPosition1, hal::Control::BarPosition2, hal::Control::BarPosition3,
                                  hal::Control::BarPosition4};

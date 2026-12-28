@@ -23,7 +23,7 @@
 //                    SLICE GAP
 //   KNOB 1           INPUT: MASTER, then the deck the input follows, 1 to 4, then MAIN and takes 1 to 16, cut on
 //                    the master's beats. A deck fires input.select for the MIDI mapping, MASTER with each new master.
-//                    A touch on a deck's tile, or its lane in layout B, picks it too
+//                    A touch on a deck's tile, or its lane in layout C, picks it too
 //   KNOB 2           LENGTH: LOOP learns it from the deck's loop, else 1, 2, 4, 8, 16 or 32 beats. Turning it sets it
 //                    by hand, over the loop. Turned down past 1 beat, it learns again
 //   KNOB 3           GRID, the boundaries: every 1, 2, 4, 8 or 16 beats
@@ -32,9 +32,8 @@
 //                    beats), always synced, never MASTER. Playing: pause, the takes on air muted but running on.
 //                    Paused: unmute them at once, where they are then
 //   STOP             stop: the takes are silent. The next PLAY launches from the top
-//   BAR 1 to 4       the layout: A the sequence, B the input to record from, C big pads, D the grid. So does a
-//   touch on the
-//                    A B C D boxes at the right edge of the screen. The last one is remembered
+//   BAR 1 to 3       the layout: A the sequence, B big pads, C the grid. So does a touch on the A B C boxes at the
+//                    right of the screen. It leaves SAMPLING. The last one is remembered
 //   NUDGE -          undo the last edit: a take recorded, re-recorded or deleted, or a knob's turn. It comes back at
 //                    once, in its phase on a playing pad, stopped on an empty one. Refused while a take records
 //   NUDGE +          redo
@@ -127,7 +126,7 @@ struct HomeSettings
     int gridBeats = 4;
     int offsetMs = 0;
     int timelineBackBars = 4, timelineAheadBars = 8;            // the timeline's span around now
-    ModeLayouts layouts;                                        // each mode's layout, A, B or C (gui::home::Layout)
+    gui::home::Layout layout = gui::home::Layout::Pads;         // the one performing starts on
     bool inputMonitor = false;                                  // LINE IN in PHONES
     bool sampling = false;                                      // the mode, performing on the first run (app/Modes.h)
     int pitchRange = 12;                                        // PITCH's reach, in semitones
@@ -185,9 +184,10 @@ public:
     // The layout shown and the SLICE, HOT SLICE or FX page over it, for the way back (app/Pages.h)
     Page page() const noexcept { return {over_, static_cast<int>(view_.layout), view_.sampling}; }
     bool arranging() const noexcept { return arranger_.playing() || arranger_.recording(); }
-    // Shows a layout, or the SLICE, HOT SLICE or FX page of the mode the app is in
+    // Shows a layout or SAMPLING, or the SLICE, HOT SLICE or FX page over them
     void show(const Page& p)
     {
+        setSampling(p.sampling);
         over_ = overHome(p.kind) ? PageKind::Layout : p.kind;
         setLayout(p.layout);
     }
@@ -222,7 +222,7 @@ public:
         warp_ = w;
         sendSettings();
     }
-    // Whether a layout, the mode or the input monitor changed since the last call, for the settings to remember them.
+    // Whether the layout, the mode or the input monitor changed since the last call, for the settings to remember them.
     bool takeKeptChange() { return std::exchange(keptChanged_, false); }
     // The same as the app is about to leave: a change of MAIN's effects that waits for the knob to rest counts too
     bool takeLastKeptChange()
@@ -230,7 +230,6 @@ public:
         const bool waiting = std::exchange(mainFxMs_, -1.0) >= 0;
         return takeKeptChange() || waiting;
     }
-    const ModeLayouts& layouts() const noexcept { return layouts_; }
     const MainFx& mainFx() const noexcept { return mainFx_; }
     void setStatus(std::string status) { view_.status = std::move(status); }
     void notify(std::string text) { view_.note = std::move(text); }
@@ -414,7 +413,7 @@ private:
     StemPads stemPads() const noexcept;                        // as they will be once what waits is through
     void swapStem(int slot, engine::Stem stem, StemPress how); // a pad of a split take (app/StemSwap.h)
     bool record(int slot, bool retro, const std::optional<PastBars::End>& end = {});
-    // Layout B's bars (app/PastBars.h): the input's last ones, those chosen, and the take they become
+    // SAMPLING's bars (app/PastBars.h): the input's last ones, those chosen, and the take they become
     void followPast(double nowMs);
     void fillCapture();
     void touchBar(int bar);
@@ -465,6 +464,7 @@ private:
     int knobTarget() const noexcept;
     void readSliceWave(std::uint32_t& budget);
     void setSampling(bool on);
+    void setMode(ModeState to);
     void overview(int slot, const float* frames, std::uint32_t n, std::uint32_t& budget);
     void event(const engine::TakeEvent& e);
     // A playing take the pad's knobs, overview and cut marks are not for yet: a new take in its place resets them
@@ -475,7 +475,6 @@ private:
     gui::home::HomeView view_;
     std::array<double, 4> peakAt_{}; // IN left, right, OUT left, right
     double lastFrameMs_ = -1;
-    ModeLayouts layouts_;
     // The knobs of a take as last set, in the beats it was counted in then. Shown and turned in its count now.
     std::array<int, engine::kTakes> controlsBeats_{};
     engine::TakeControls shownControls(int slot) const noexcept;

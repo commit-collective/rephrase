@@ -94,6 +94,14 @@ void text()
                                            "pad.2.warp=2\npad.2.slice_gap=x\npad.2.pitch=-2147483648\n"
                                            "pad.2.count_beats=-1\npad.2.deck=?\n");
     CHECK(damaged.pads.size() == 1 && damaged.pads[0].controls == kept.controls && damaged.pads[0].countBeats == 0);
+    // STEP: kept with the take, left out while it follows MARKER, and a size it does not have is none
+    auto stepped = pad(1);
+    stepped.controls.stepQuarters = 0;
+    CHECK(app::sessionText({stepped}).find(".step=") == std::string::npos);
+    const auto oddStep = app::parseSession(app::sessionText({stepped}) + "pad.2.step=3\n");
+    CHECK(oddStep.pads.size() == 1 && oddStep.pads[0] == stepped);
+    stepped.controls.stepQuarters = 4;
+    CHECK(app::parseSession(app::sessionText({stepped})).pads == std::vector{stepped});
     // An effect of a later version: the pad keeps its take, without it
     const auto later = app::parseSession(app::sessionText({pad(1)}) + "pad.2.fx1=granular 1 2 3 4 5\n");
     CHECK(later.pads.size() == 1 && later.pads[0].controls.fx[0] == engine::FxSlot{});

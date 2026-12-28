@@ -1,5 +1,6 @@
 #include "gui/screens/home/SliceViewer.h"
 
+#include "base/SliceCut.h"
 #include "gui/screens/home/GrooveView.h"
 #include "gui/screens/home/TakeShares.h"
 #include "gui/screens/home/WaveDraw.h"
@@ -21,6 +22,20 @@ void markerLine(DrawList& dl, const UiContext& ctx, float x, float y, float h, f
 {
     const bool onBeat = std::fabs(beats - std::round(beats)) < 0.01f;
     dl.fill({std::round(x), y, 1, h}, ::gui::theme::withOpacity(ctx.palette.text, (onBeat ? 0.6f : 0.3f) * opacity));
+}
+
+// HOT SLICE shows its steps, SLICE its markers
+bool steps(const HomeView& view)
+{
+    return view.page == HomePage::Groove;
+}
+float lineBeats(const HomeView& view, const TakeCell& c)
+{
+    return steps(view) ? c.stepBeats : c.markerBeats;
+}
+int linesIn(const TakeCell& c, float size)
+{
+    return std::max(static_cast<int>(std::ceil(c.roundBeats / size - 0.001f)), 1);
 }
 
 // The whole take, with the part START and LENGTH loop lit in it, and where it plays. The loop is drawn as POSITION
@@ -45,9 +60,9 @@ void wholeTake(DrawList& dl, const HomeView& view, const UiContext& ctx, const T
         const auto part = takePart(view.sliceWave, from, from + 1 / r.w);
         waveColumn(dl, part, {view.waveStyle, colour}, in ? 1 : 0.3f);
     }
-    // The slices' markers, from the loop's start. A long take shows every second one, or fewer.
+    // The slices' markers or the steps, from the loop's start. A long take shows every second one, or fewer.
     const float beats = static_cast<float>(c.beats);
-    float step = c.markerBeats;
+    float step = lineBeats(view, c);
     while (step < beats && step * r.w / beats < kGridMin)
         step *= 2;
     for (int i = 0; static_cast<float>(i) * step < beats - 0.001f; ++i)
@@ -75,11 +90,12 @@ const TakeCell* shownTake(const HomeView& view)
     if (sel < 0 || sel >= static_cast<int>(view.takes.cells.size()))
         return nullptr;
     const TakeCell& c = view.takes.cells[static_cast<std::size_t>(sel)];
-    return c.state == TakeCell::State::Playing && c.roundBeats > 0 && c.markerBeats > 0 ? &c : nullptr;
+    return c.state == TakeCell::State::Playing && c.roundBeats > 0 && c.markerBeats > 0 && c.stepBeats > 0 ? &c
+                                                                                                           : nullptr;
 }
-int sliceCount(const TakeCell& c)
+base::SliceGrid<float> gridOf(const TakeCell& c)
 {
-    return std::max(static_cast<int>(std::ceil(c.roundBeats / c.markerBeats - 0.001f)), 1);
+    return {c.sliced ? c.markerBeats : c.stepBeats, c.stepBeats, c.roundBeats, 0.001f};
 }
 } // namespace
 
@@ -88,9 +104,10 @@ std::string slicesText(const HomeView& view)
     const TakeCell* c = shownTake(view);
     if (c == nullptr)
         return {};
-    const int slices = sliceCount(*c);
-    return std::to_string(slices) + (slices == 1 ? " SLICE" : " SLICES") +
-           (c->sliced || view.groove.on() ? "" : " \xC2\xB7 OFF ON REPITCH");
+    const int count = linesIn(*c, lineBeats(view, *c));
+    if (steps(view))
+        return std::to_string(count) + (count == 1 ? " STEP" : " STEPS");
+    return std::to_string(count) + (count == 1 ? " SLICE" : " SLICES") + (c->sliced ? "" : " \xC2\xB7 OFF ON REPITCH");
 }
 
 void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
@@ -111,41 +128,54 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
 
     wholeTake(dl, view, ctx, *c, {r.x, r.y, r.w, kWholeH});
 
-    // On REPITCH the markers do nothing until a variation is on: they show, dim, where SLICE would cut
+    // What it plays, cut as the engine cuts it. On REPITCH only the variations do. With none on, where they would cut
+    // shows dim.
     const auto& g = view.groove;
     const bool grooves = g.on(), cut = c->sliced || grooves;
-    const int slices = sliceCount(*c);
+    const auto grid = gridOf(*c);
+    const auto stepOf = [&](int number)
+    {
+        GrooveView::Slice step;
+        step.from = static_cast<std::uint8_t>(number);
+        return grooves && number < GrooveView::kMaxSlices ? g.slices[static_cast<std::size_t>(number)] : step;
+    };
+    const auto cutAt = [&](float beat)
+    {
+        const int number = grid.stepAt(beat);
+        const auto s = stepOf(number);
+        return grid.cut(beat, number, {s.from, s.parts, s.back, s.row >= 0});
+    };
 
     const float perBeat = box.w / c->roundBeats, progress = std::clamp(c->progress, 0.0f, 1.0f);
-    const auto edge = [&](int slice)
-    { return box.x + std::min(static_cast<float>(slice) * c->markerBeats * perBeat, box.w); };
-    const int now = std::min(static_cast<int>(progress * c->roundBeats / c->markerBeats), slices - 1);
-    const float nowFrom = edge(now), nowTo = edge(now + 1);
+    const auto edge = [&](float beat) { return box.x + std::min(beat * perBeat, box.w); };
+    const float size = lineBeats(view, *c), place = progress * c->roundBeats;
+    const int slices = linesIn(*c, size), now = std::min(static_cast<int>(place / size), slices - 1);
+    const float nowFrom = edge(static_cast<float>(now) * size), nowTo = edge(static_cast<float>(now + 1) * size);
     const std::uint32_t colour = c->onMain ? p.on : p.text;
     if (cut)
         dl.fill({nowFrom, box.y, nowTo - nowFrom, box.h}, faded(colour, 0.22f));
 
     // A gap that LOOP or PING-PONG fills is amber, as the mark at SLICE GAP: what fills it can be too quiet to see
     if (fillsGaps(*c))
-        for (int i = 0; i < slices; ++i)
+        for (float beat = 0; beat < c->roundBeats - grid.close;)
         {
-            const auto step = grooves ? g.slices[static_cast<std::size_t>(std::min(i, GrooveView::kMaxSlices - 1))]
-                                      : GrooveView::Slice{};
-            const float part = (edge(i + 1) - edge(i)) / step.parts, gap = part * (1 - c->speed);
-            for (int k = 1; k <= step.parts && ! step.silent; ++k)
-                dl.fill({edge(i) + static_cast<float>(k) * part - gap, box.y, gap, box.h}, faded(p.warn, 0.28f));
+            const auto slice = cutAt(beat);
+            const float gap = slice.start + slice.length * c->speed, end = slice.start + slice.until;
+            if (const float from = std::max(gap, beat); from < end && ! stepOf(grid.stepAt(beat)).silent)
+                dl.fill({edge(from), box.y, edge(end) - edge(from), box.h}, faded(p.warn, 0.28f));
+            beat = std::max(end, beat + grid.close);
         }
 
-    // What the groove changes, in its row's colour: a band on top, and the slice's background, brighter as it plays
+    // What the groove changes, in its row's colour: a band on top, and the step's background, brighter as it plays
     if (grooves)
-        for (int i = 0; i < std::min(slices, GrooveView::kMaxSlices); ++i)
+        for (int i = 0; i < std::min(grid.steps(), GrooveView::kMaxSlices); ++i)
             if (const auto& s = g.slices[static_cast<std::size_t>(i)]; s.row >= 0)
             {
                 constexpr float kBand = 4;
                 const std::uint32_t row = 0xFF000000u | kGrooveLook[static_cast<std::size_t>(int{s.row})].rgb;
-                const float x = edge(i), w = edge(i + 1) - x;
+                const float x = edge(grid.stepTop(i)), w = edge(grid.stepEnd(i)) - x;
                 dl.fill({x, box.y, w, kBand}, row);
-                dl.fill({x, box.y + kBand, w, box.h - kBand}, faded(row, i == now ? 0.45f : 0.32f));
+                dl.fill({x, box.y + kBand, w, box.h - kBand}, faded(row, i == grid.stepAt(place) ? 0.45f : 0.32f));
             }
 
     const float middle = box.y + box.h * 0.5f, reach = box.h * 0.5f - 4;
@@ -158,27 +188,26 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
         SliceSound sound;
         if (cut)
         {
-            const int slice = std::min(static_cast<int>(beat / c->markerBeats), slices - 1);
-            const float top = static_cast<float>(slice) * c->markerBeats;
-            GrooveView::Slice step;
-            step.from = static_cast<std::uint8_t>(slice);
-            if (grooves && slice < GrooveView::kMaxSlices)
-                step = g.slices[static_cast<std::size_t>(slice)];
+            const auto slice = cutAt(beat);
+            const auto step = stepOf(grid.stepAt(beat));
             const float speed = c->sliced ? c->speed : 1;
-            const float part = std::min(c->markerBeats, c->roundBeats - top) / step.parts;
-            sound = sliceSound(std::fmod(beat - top, part), part, speed, c->sliceGap);
+            sound = sliceSound(std::max(beat - slice.start, 0.0f), slice.length, speed, c->sliceGap);
             if (step.back && speed > 0)
-                sound.at = std::max(std::min(part, part / speed) - sound.at, 0.0f);
+                sound.at = std::max(std::min(slice.length, slice.length / speed) - sound.at, 0.0f);
             sound.silent = sound.silent || step.silent;
-            beat = std::min(step.from * c->markerBeats + sound.at, c->roundBeats);
+            beat = std::min(slice.top + sound.at, c->roundBeats);
         }
         const float from = playedShare(*c, beat / c->roundBeats);
         const auto part = sound.silent ? base::WaveColumn{} : takePart(view.sliceWave, from, from + column);
         waveColumn(dl, part, {view.waveStyle, colour}, sound.filled ? 0.5f : 1.0f);
     }
 
+    const bool shown = steps(view) ? cut : c->sliced;
     for (int i = 0; i < slices; ++i)
-        markerLine(dl, ctx, edge(i), box.y, box.h, static_cast<float>(i) * c->markerBeats, cut ? 1 : 0.4f);
+    {
+        const float beat = static_cast<float>(i) * size;
+        markerLine(dl, ctx, edge(beat), box.y, box.h, beat, shown ? 1 : 0.4f);
+    }
     if (showsPlace(*c))
         dl.fill({box.x + progress * box.w - 1, box.y, 2, box.h}, p.text);
 }

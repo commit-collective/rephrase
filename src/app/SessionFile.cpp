@@ -164,6 +164,8 @@ void setField(SavedPad& p, std::string_view field, std::string_view value)
         (void)parseChoice(value, engine::Warp::Slice, c.warp.mode);
     else if (field == "marker")
         (void)parse(value, c.warp.markerQuarters);
+    else if (field == "step")
+        (void)parse(value, c.stepQuarters);
     else if (field == "slice_gap")
         (void)parseChoice(value, engine::SliceGap::PingPong, c.warp.gap);
     else if (field == "groove")
@@ -215,6 +217,8 @@ void repair(SavedPad& p)
     within(c.lengthQuarters, 0, 4 * 4 * engine::kLongestTake, rest.lengthQuarters);
     if (! engine::isMarker(c.warp.markerQuarters))
         c.warp.markerQuarters = rest.warp.markerQuarters;
+    if (! engine::isMarker(c.stepQuarters))
+        c.stepQuarters = rest.stepQuarters;
 }
 
 void put16(std::string& out, std::uint16_t v)
@@ -254,6 +258,8 @@ std::vector<Field> controlFields(const engine::TakeControls& c, int countBeats)
                          {"warp", std::to_string(static_cast<int>(c.warp.mode))},
                          {"marker", std::to_string(c.warp.markerQuarters)},
                          {"slice_gap", std::to_string(static_cast<int>(c.warp.gap))}};
+    if (c.stepQuarters != 0)
+        f.push_back({"step", std::to_string(c.stepQuarters)});
     if (c.groove.on() || c.groove.disturb != 0)
         f.push_back({"groove", grooveLine(c.groove)});
     if (c.groove.varyBars != 0)

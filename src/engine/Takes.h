@@ -115,6 +115,7 @@ struct TakeInfo
     float waitBeats = 0;      // armed: beats until it starts
     bool clearing = false;    // playing: deleted, it fades out
     TakeWarp warp;            // playing: how it follows the tempo
+    int stepQuarters = 0;     // playing: its groove's steps, in quarter beats
     Groove groove{};          // playing: the one heard now, VARY's too
     double cutFramesPerBeat = 0; // playing: a beat in frames when it was cut, for it to be restored
     // The frames the pad's takes use: its own take's, and its new take's or its old one's as it fades out. nullptr
@@ -400,6 +401,7 @@ private:
         std::uint32_t oldStartAt = 0;
         double position = 0, oldPosition = 0; // POSITION in frames, as it plays and during a jump
         double slice = 0, oldSlice = 0;       // SLICE's frames between markers, 0 for REPITCH, and during a jump
+        double step = 0, oldStep = 0;         // the groove's frames between steps, and during a jump
         SlicePlace sliced, oldSliced;
         bool ownSpeed = false, oldOwnSpeed = false; // its slices at the take's own speed, as on SLICE
         float level = 1;                            // LEVEL's gain now
@@ -427,9 +429,10 @@ private:
     void begin(Take& t, int slot, const Beat& start, std::int64_t startFrame, int beats, double framesPerBeat) noexcept;
     void startTake(Take& t, int slot, const Beat& b, const CaptureRing& ring) noexcept;
     void copy(Take& t, int slot, const CaptureRing& ring) noexcept;
-    void startPlaying(Take& t, int slot) noexcept; // whole, `clock` set: plays on at the master's tempo and bars
-    static double roundOf(const Take& t) noexcept; // a round's frames as it plays, LENGTH's
-    static double sliceOf(const Take& t) noexcept; // a slice's frames as it plays, MARKER's, 0 on a plain REPITCH
+    void startPlaying(Take& t, int slot) noexcept;        // whole, `clock` set: plays on at the master's tempo and bars
+    static double roundOf(const Take& t) noexcept;        // a round's frames as it plays, LENGTH's
+    static double sliceOf(const Take& t) noexcept;        // a slice's frames as it plays, 0 on a plain REPITCH
+    static double stepOf(const Take& t) noexcept;         // a groove step's frames
     static std::uint32_t startOf(const Take& t) noexcept; // where a round starts in its frames, START's
     void render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR) noexcept;
     // The pad's takes through its effects

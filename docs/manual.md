@@ -510,19 +510,19 @@ On SLICE the waveform shows what you hear at the current tempo. A gap that LOOP 
 square beside SLICE GAP, and what fills it is drawn fainter. SILENCE leaves it empty. At the take's own tempo or faster there are no gaps.
 
 The knobs belong to the take, so each pad can have its own. Tap the name or value of WARP, MARKER or SLICE GAP to go
-back to the [settings](#settings), which hold the values new takes start with. SLICE GAP does nothing on REPITCH, and
-MARKER only sets the slices of the variations there.
+back to the [settings](#settings), which hold the values new takes start with. MARKER and
+SLICE GAP do nothing on REPITCH.
 
 ### Variations
 
 Press **HOT SLICE** to play variations of the selected take. The waveform is the one of SLICE, but the pads now
-rearrange the take's slices while it plays. The grid at the right shows them as they lie on the pads. Each row changes them in its own way, gently on the
+rearrange the take's steps while it plays. The grid at the right shows them as they lie on the pads. Each row changes them in its own way, gently on the
 left and wildly on the right. Hold **MUTE** and press a pad to select another take.
 
 Press SLICE to go to the SLICE page, where the pads select takes. The variation plays on there.
 HOT SLICE or BACK closes both.
 
-Knob 1 is **VARY** on this page and knob 3 is **DISTURB**. The other knobs are the same as on SLICE.
+Knob 1 is **VARY** on this page, knob 2 is **STEP** and knob 3 is **DISTURB**. The other knobs are the same as on SLICE.
 
 Each pad is a fixed pattern over a bar, so it always does the same thing:
 
@@ -533,15 +533,16 @@ Each pad is a fixed pattern over a bar, so it always does the same thing:
 | REVERSE | The last half beat plays backward | The last beat | Every offbeat | The second half |
 | MUTE (bottom) | The last half beat drops out | Beat 4 drops out | Only the offbeats play | A few hits are left |
 
-The patterns are cut from the take's slices, so MARKER sets how fine they are. With a slice a beat, or a loop shorter
-than a bar, they play in a simpler form.
+**STEP** sets how fine the patterns are: ¼, ½ or 1 beat. It follows the take's MARKER until you turn it to another size.
+Tap its name or value to follow MARKER again. What a variation leaves alone keeps the slices of MARKER. With a step a
+beat, or a loop shorter than a bar, the patterns play in a simpler form.
 
 - **Tap** a pad to turn its variation on. It replaces the one that was on in its row. Tap it again to turn the row off.
   The pad that is on lights white.
 - **Hold** a pad for a fill. When you let go, its row goes back to what it was.
 - Each row can be on or off by itself, and they add up from the top row down. STUTTER repeats what SHUFFLE put there,
-  REVERSE turns that around, and MUTE takes slices out last. The order you press them in makes no difference.
-- Turn **DISTURB** to move away from the patterns. At 0 they play as they are. Each click changes one more slice of
+  REVERSE turns that around, and MUTE takes steps out last. The order you press them in makes no difference.
+- Turn **DISTURB** to move away from the patterns. At 0 they play as they are. Each click changes one more step of
   every bar, and turning back undoes the same changes. The rows that are on take turns, from the top, so with SHUFFLE
   and MUTE the first click shuffles a slice and the second drops one. The slices between the beats change first.
   It goes up to 15, which changes every slice but the first of a bar with 16. A bar with fewer slices stops changing

@@ -60,6 +60,7 @@ The screen takes about half the processor time it did.
 - The waveforms are larger, and the take you work on is named at the top.
 - The gaps that SLICE GAP fills are amber, with the same mark beside the knob's name.
 - The grid of variations on HOT SLICE is larger, and fades while the pads select takes.
+- Knob 2 on the HOT SLICE page is STEP, the size of what the variations rearrange. It follows the take's MARKER until you turn it.
 
 ### Settings
 

@@ -87,6 +87,16 @@ void specials()
     for (const auto id : {ParamId::Warp, ParamId::Marker, ParamId::SliceGap})
         k = app::editControl(k, {id, 0, app::ParamEdit::Kind::Reset, 0, false}, ctx);
     CHECK(k.warp == ctx.warp);
+    // STEP follows MARKER until it is turned to another size, and again once it is back there
+    ctx.markerQuarters = k.warp.markerQuarters = 2;
+    const auto step = [&](app::ParamEdit::Kind kind, int steps)
+    { return k.stepQuarters = app::editControl(k, {ParamId::Step, 0, kind, steps, false}, ctx).stepQuarters; };
+    CHECK(app::takeValue(k, ParamId::Step) == 0 && app::showParam(ParamId::Step, 0, ctx) == "1/2 BEAT");
+    CHECK(step(app::ParamEdit::Kind::Step, -1) == 1 && app::showParam(ParamId::Step, 1, ctx) == "1/4 BEAT");
+    k.warp.markerQuarters = 4;
+    CHECK(k.stepSize() == 1);
+    CHECK(step(app::ParamEdit::Kind::Reset, 0) == 0 && k.stepSize() == 4);
+    CHECK(step(app::ParamEdit::Kind::Step, 1) == 0); // at the end of the list it moves nowhere
     // DISTURB: from the patterns to every slice, and back
     const auto disturbed = [&](app::ParamEdit::Kind kind, int steps)
     { return app::editControl(k, {ParamId::Disturb, 0, kind, steps, false}, ctx).groove; };

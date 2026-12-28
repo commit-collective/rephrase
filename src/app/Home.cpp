@@ -735,7 +735,7 @@ void Home::fillGroove()
     const auto& c = view_.takes.cells[static_cast<std::size_t>(slot)];
     v.ready = c.state == gui::home::TakeCell::State::Playing;
     const engine::TakeControls k = shownControls(slot);
-    if (! v.ready || c.markerBeats <= 0)
+    if (! v.ready || c.stepBeats <= 0)
         return;
     // With VARY, what it plays now can be a variation of its own. A change on its way shows at once
     const engine::Groove heard =
@@ -744,8 +744,8 @@ void Home::fillGroove()
     std::copy(heard.pick.begin(), heard.pick.end(), v.heard.begin());
     if (! heard.on())
         return;
-    const int slices = std::max(static_cast<int>(std::ceil(c.roundBeats / c.markerBeats - 0.001f)), 1);
-    const int perBeat = static_cast<int>(1 / c.markerBeats);
+    const int slices = std::max(static_cast<int>(std::ceil(c.roundBeats / c.stepBeats - 0.001f)), 1);
+    const int perBeat = static_cast<int>(1 / c.stepBeats);
     for (int i = 0; i < std::min(slices, gui::home::GrooveView::kMaxSlices); ++i)
     {
         using R = engine::GrooveRow;
@@ -1163,12 +1163,13 @@ void Home::fillEncoders(double nowMs)
         return fillFx(nowMs);
     if (loopPage())
         return fillLoopKnobs();
-    const ParamContext ctx = context();
+    ParamContext ctx = context();
     if (! view_.sampling || slicePages())
     {
         if (t.selected < 0 || t.cells[static_cast<std::size_t>(t.selected)].state == gui::home::TakeCell::State::Empty)
             return;
         const auto k = shownControls(t.selected);
+        ctx.markerQuarters = k.warp.markerQuarters;
         for (int knob = 1; knob <= 6; ++knob)
             if (const ParamId id = knobParam(knobs(), knob); id != ParamId::None)
             {
@@ -1998,6 +1999,7 @@ void Home::readTakes(double nowMs)
             overview(i, in.buffer, in.frames, budget);
         c.sliced = in.warp.mode == engine::Warp::Slice;
         c.markerBeats = static_cast<float>(in.warp.markerQuarters) / 4;
+        c.stepBeats = static_cast<float>(in.stepQuarters) / 4;
         c.sliceGap = static_cast<gui::home::TakeCell::SliceGap>(in.warp.gap);
         c.speed = in.rate;
         // Only a take that follows like a record changes pitch

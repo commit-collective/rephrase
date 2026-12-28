@@ -506,6 +506,7 @@ void TakeBank::begin(Take& t, int slot, const Beat& start, std::int64_t startFra
     t.groove.launch(t.controls.groove);
     t.givenBeats = beats;
     t.slice = t.oldSlice = sliceOf(t);
+    t.step = t.oldStep = stepOf(t);
     t.ownSpeed = t.oldOwnSpeed = t.controls.warp.mode == Warp::Slice;
     t.sliced = t.oldSliced = {};
     t.loop = t.oldLoop = beats * framesPerBeat;
@@ -734,6 +735,7 @@ bool TakeBank::restore(int slot, const Restored& r) noexcept
     t.loop = t.oldLoop = roundOf(t);
     t.startAt = t.oldStartAt = startOf(t);
     t.slice = t.oldSlice = sliceOf(t);
+    t.step = t.oldStep = stepOf(t);
     t.ownSpeed = t.oldOwnSpeed = t.controls.warp.mode == Warp::Slice;
     t.position = t.oldPosition = t.controls.position;
     t.level = levelGain(t.controls.level10);
@@ -842,10 +844,14 @@ double TakeBank::roundOf(const Take& t) noexcept
 
 double TakeBank::sliceOf(const Take& t) noexcept
 {
-    // On REPITCH a groove needs the slices too, and its last one ends on its marker once it is taken off
-    const auto& warp = t.controls.warp;
-    const bool grooves = t.groove.now().on() || (t.slice > 0 && t.sliced.changed);
-    return warp.mode == Warp::Slice || grooves ? warp.markerQuarters * t.framesPerBeat / 4 : 0;
+    if (t.controls.warp.mode == Warp::Slice)
+        return t.controls.warp.markerQuarters * t.framesPerBeat / 4;
+    // On REPITCH only a groove cuts it, at its steps, and the last one plays to its end once the groove is taken off
+    return t.groove.now().on() || (t.slice > 0 && t.sliced.changed) ? stepOf(t) : 0;
+}
+double TakeBank::stepOf(const Take& t) noexcept
+{
+    return t.controls.stepSize() * t.framesPerBeat / 4;
 }
 
 std::uint32_t TakeBank::startOf(const Take& t) noexcept
@@ -862,6 +868,7 @@ void TakeBank::beginJump(Take& t) noexcept
         t.oldStartAt = t.startAt;
         t.oldPosition = t.position;
         t.oldSlice = t.slice;
+        t.oldStep = t.step;
         t.oldSliced = t.sliced;
         t.oldOwnSpeed = t.ownSpeed;
         t.oldRate = t.rate;
@@ -896,6 +903,8 @@ void TakeBank::fitControls(Take& t, const TakeControls& c) noexcept
     t.controls.stems = c.stems & kAllStems;
     if (! isMarker(c.warp.markerQuarters))
         t.controls.warp.markerQuarters = TakeWarp{}.markerQuarters;
+    if (! isMarker(c.stepQuarters))
+        t.controls.stepQuarters = 0;
     for (auto& pick : t.controls.groove.pick)
         if (pick > kGroovePicks)
             pick = 0;
@@ -991,9 +1000,9 @@ void TakeBank::followControls(Take& t) noexcept
     const double loop = roundOf(t);
     const std::uint32_t startAt = startOf(t);
     const double position = t.controls.position; // POSITION: the audio moves, the loop stays
-    const double slice = sliceOf(t);
+    const double slice = sliceOf(t), step = stepOf(t);
     const bool ownSpeed = t.controls.warp.mode == Warp::Slice;
-    if ((loop != t.loop || startAt != t.startAt || position != t.position || slice != t.slice ||
+    if ((loop != t.loop || startAt != t.startAt || position != t.position || slice != t.slice || step != t.step ||
          ownSpeed != t.ownSpeed) &&
         t.jumpLeft == 0)
     {
@@ -1003,6 +1012,7 @@ void TakeBank::followControls(Take& t) noexcept
         t.position = position;
         t.sliced.waits = t.slice <= 0 && slice > 0 && ! ownSpeed; // a groove put on waits for a marker
         t.slice = slice;
+        t.step = step;
         t.ownSpeed = ownSpeed;
     }
 }
@@ -1023,8 +1033,9 @@ TakeReader TakeBank::readerOf(Take& t, double speed) noexcept
             t.controls.warp.gap,
             &t.sliced,
             t.ownSpeed ? 1 : speed,
-            4 / t.controls.warp.markerQuarters,
-            t.groove.now()};
+            4 / t.controls.stepSize(),
+            t.groove.now(),
+            t.step};
 }
 
 TakeReader TakeBank::oldReaderOf(Take& t) noexcept
@@ -1038,8 +1049,9 @@ TakeReader TakeBank::oldReaderOf(Take& t) noexcept
             t.controls.warp.gap,
             &t.oldSliced,
             t.oldOwnSpeed ? 1 : t.oldRate,
-            4 / t.controls.warp.markerQuarters,
-            t.groove.now()};
+            4 / t.controls.stepSize(),
+            t.groove.now(),
+            t.oldStep};
 }
 
 void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float* mainL, float* mainR) noexcept
@@ -1617,6 +1629,7 @@ TakeInfo TakeBank::info(int slot) const noexcept
             t.beats > 0 && t.framesPerBeat > 0 ? static_cast<float>(t.startAt / (t.beats * t.framesPerBeat)) : 0;
         i.rate = static_cast<float>(t.rate);
         i.warp = t.controls.warp;
+        i.stepQuarters = t.controls.stepSize();
         i.groove = t.groove.now();
         i.tempoScale = static_cast<float>(t.tempoScale);
         if (t.beats > 0 && t.framesPerBeat > 0)

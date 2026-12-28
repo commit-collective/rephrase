@@ -38,6 +38,7 @@ enum class ParamId : std::uint8_t
     // SLICE and HOT SLICE: the selected take's warp (engine::TakeWarp) and its groove
     Warp,     // engine::Warp
     Marker,   // quarter beats
+    Step,     // quarter beats, 0 as long as MARKER
     SliceGap, // engine::SliceGap
     Disturb,  // how far its groove is from its patterns (engine::Groove)
     Vary,     // bars between a groove and a variation of it (engine::Groove)
@@ -70,6 +71,7 @@ enum class Show : std::uint8_t
     FramesMs,  // frames shown in ms
     Warp,      // REPITCH or SLICE
     Marker,    // a part of a beat
+    Step,      // the same, the take's MARKER at 0
     Gap,       // SILENCE, LOOP or PING-PONG
     Count,     // the number itself
     Bars,      // n BARS, OFF at 0
@@ -153,6 +155,7 @@ inline constexpr std::array<Param, static_cast<std::size_t>(ParamId::Count)> kPa
      Show::FramesMs},
     {ParamId::Warp, "WARP", "", 0, 1, 0, 1, 1, false, Stepper::Linear, {}, Show::Warp},
     {ParamId::Marker, "MARKER", "1/4 beat", 1, 4, 2, 1, 1, false, Stepper::List, engine::kMarkerQuarters, Show::Marker},
+    {ParamId::Step, "STEP", "1/4 beat", 0, 4, 0, 1, 1, false, Stepper::List, engine::kMarkerQuarters, Show::Step},
     {ParamId::SliceGap, "SLICE GAP", "", 0, 2, 1, 1, 1, false, Stepper::Linear, {}, Show::Gap},
     {ParamId::Disturb, "DISTURB", "slices", 0, engine::kDisturbMax, 0, 1, 1, false, Stepper::Linear, {}, Show::Count},
     {ParamId::Vary, "VARY", "bars", 0, 32, 0, 1, 1, false, Stepper::List, engine::kVaryBars, Show::Bars},
@@ -170,8 +173,8 @@ inline constexpr std::array<ParamId, 6> kTakeKnobs{ParamId::Level, ParamId::Pitc
                                                    ParamId::Start, ParamId::Loop,  ParamId::Position};
 inline constexpr std::array<ParamId, 6> kSliceKnobs{ParamId::Warp,  ParamId::Marker, ParamId::SliceGap,
                                                     ParamId::Start, ParamId::Loop,   ParamId::Position};
-inline constexpr std::array<ParamId, 6> kGrooveKnobs{ParamId::Vary,  ParamId::Marker, ParamId::Disturb,
-                                                     ParamId::Start, ParamId::Loop,   ParamId::Position};
+inline constexpr std::array<ParamId, 6> kGrooveKnobs{ParamId::Vary,  ParamId::Step, ParamId::Disturb,
+                                                     ParamId::Start, ParamId::Loop, ParamId::Position};
 inline ParamId knobParam(const std::array<ParamId, 6>& page, int knob) noexcept
 {
     return knob >= 1 && knob <= 6 ? page[static_cast<std::size_t>(knob - 1)] : ParamId::None;
@@ -185,7 +188,8 @@ struct ParamContext
     int loopBeats = 0;
     int lengthBeats = 4; // LENGTH's own when the deck's loop does not set it
     double sampleRate = 44100;
-    engine::TakeWarp warp; // a new take's, from the settings
+    engine::TakeWarp warp;  // a new take's, from the settings
+    int markerQuarters = 2; // the take's MARKER, which STEP starts at
 };
 
 // A fast turn's clicks, for a parameter that accelerates: `sinceMs` since its last click
@@ -280,6 +284,8 @@ inline int takeValue(const engine::TakeControls& k, ParamId id) noexcept
         return static_cast<int>(k.warp.mode);
     case ParamId::Marker:
         return k.warp.markerQuarters;
+    case ParamId::Step:
+        return k.stepQuarters;
     case ParamId::SliceGap:
         return static_cast<int>(k.warp.gap);
     case ParamId::Disturb:
@@ -377,6 +383,12 @@ inline engine::TakeControls editControl(engine::TakeControls k, const ParamEdit&
     case ParamId::Marker:
         k.warp.markerQuarters = editParam(e, takeValue(k, e.id), takeStart(e.id, c), c);
         break;
+    case ParamId::Step: // on from MARKER's size, which it follows until it moves off it
+    {
+        const int to = reset || (e.kind == ParamEdit::Kind::Set && e.value == 0) ? 0 : editParam(e, k.stepSize(), 0, c);
+        k.stepQuarters = k.stepQuarters == 0 && to == k.warp.markerQuarters ? 0 : to;
+        break;
+    }
     case ParamId::SliceGap:
         k.warp.gap = static_cast<engine::SliceGap>(editParam(e, takeValue(k, e.id), takeStart(e.id, c), c));
         break;
@@ -476,6 +488,8 @@ inline std::string showParam(ParamId id, int value, const ParamContext& c)
         return text;
     case Show::Warp:
         return kWarpNames[static_cast<std::size_t>(std::clamp(value, p.min, p.max))];
+    case Show::Step:
+        return showParam(ParamId::Marker, value == 0 ? c.markerQuarters : value, c);
     case Show::Marker:
         return gui::home::beatsText(static_cast<float>(value) / 4) + " BEAT";
     case Show::Count:

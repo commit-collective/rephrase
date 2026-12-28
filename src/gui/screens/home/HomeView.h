@@ -144,6 +144,7 @@ struct TakeCell
     float positionShare = 0;  // playing: POSITION, a share of the whole take, later when positive
     bool sliced = false;      // playing: on SLICE (engine::Warp)
     float markerBeats = 0.5f; // playing: its slices' length
+    float stepBeats = 0.5f;   // playing: its groove's steps
     enum class SliceGap       // what fills a slice that ends before the next marker
     {
         Silence,
@@ -538,7 +539,7 @@ struct GrooveView
     static constexpr int kMaxSlices = 256;
     struct Slice
     {
-        std::uint8_t from = 0;  // the slice it plays
+        std::uint8_t from = 0;  // the step it plays
         std::uint8_t parts = 1; // how many times its start plays
         bool silent = false, back = false;
         std::int8_t row = -1; // the row that changed it, for its colour, -1 when none did

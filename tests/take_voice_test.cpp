@@ -781,6 +781,99 @@ void grooves()
             }
 }
 
+// STEP apart from MARKER: what the groove leaves alone plays in the warp's slices, and what it changes plays its step's
+// audio, cut at the markers where the step is longer than a slice
+void stepsApartFromSlices()
+{
+    constexpr int kFrames = 80000, kBeat = 20000;
+    std::vector<float> audio(kFrames * 2);
+    for (int i = 0; i < kFrames; ++i)
+        audio[static_cast<std::size_t>(2 * i)] = audio[static_cast<std::size_t>(2 * i + 1)] =
+            static_cast<float>(i) / kFrames;
+    const engine::TakeLoop round{{audio.data(), kFrames}, 0, static_cast<float>(kFrames)};
+    for (const auto& [slice, step] : {std::pair{10000, 5000}, {20000, 5000}, {5000, 10000}, {5000, 20000}})
+        for (const double rate : {1.0, 0.8, 1.25})
+            for (int row = 0; row <= engine::kGrooveRows; ++row) // the last with no groove
+            {
+                const engine::Groove g = row < engine::kGrooveRows ? engine::toggled({}, row, 3) : engine::Groove{};
+                const int count = kFrames / step, perBeat = kBeat / step;
+                engine::SlicePlace place;
+                engine::GrainPitch pitch;
+                const engine::TakeReader reader{
+                    round,  kFrames, 0,       rate, static_cast<double>(slice), engine::SliceGap::Silence,
+                    &place, 1,       perBeat, g,    static_cast<double>(step)};
+                double p = 0;
+                reader.rebase(pitch, p);
+                int wrong = 0, checked = 0;
+                for (int i = 0; i < static_cast<int>(2 * kFrames / rate) - 200; ++i)
+                {
+                    float l = 0, r = 0;
+                    reader.readPlain(pitch, p, l, r);
+                    const int number = static_cast<int>(p / step);
+                    const engine::SliceStep s = engine::sliceStep(g, number, count, perBeat);
+                    const bool changed = s != engine::SliceStep{number};
+                    const double part = static_cast<double>(step) / s.parts;
+                    const double each = changed ? std::min<double>(part, slice) : slice;
+                    const double top = changed ? number * static_cast<double>(step) : 0;
+                    const double start = top + std::floor((p - top) / each) * each;
+                    const double into = (p - start) / rate, stepInto = (p - number * static_cast<double>(step)) / rate;
+                    // Away from the crossfades and from the silence of a gap
+                    const double room = engine::kSliceOut + engine::kSliceFade + 4;
+                    const double left = std::min((number + 1.0) * step, start + each) - p;
+                    if (into > 8 && stepInto > 8 && left / rate > room && each - into > room)
+                    {
+                        const double inPart = std::fmod(start - top, part); // the slice inside its part
+                        const double plays = std::min(each - engine::kSliceFade, each / rate);
+                        const double at = ! changed ? start + into
+                                          : s.back
+                                              ? s.from * static_cast<double>(step) + part - inPart - each + plays - into
+                                              : s.from * static_cast<double>(step) + inPart + into;
+                        const double want = s.silent ? 0 : at / kFrames;
+                        ++checked;
+                        wrong += std::fabs(static_cast<double>(l) - want) > 3.0 / kFrames ? 1 : 0;
+                    }
+                    reader.step(pitch, p);
+                }
+                if (wrong != 0)
+                    std::printf("slice %d, step %d, row %d, rate %.2f: %d of %d frames wrong\n", slice, step, row, rate,
+                                wrong, checked);
+                CHECK(wrong == 0 && checked > kFrames / 4);
+            }
+}
+
+// With no groove, a step's end inside a slice changes nothing: the same frames as with no steps at all
+void stepsAloneAreNotHeard()
+{
+    constexpr int kFrames = 80000;
+    std::vector<float> audio(kFrames * 2);
+    for (int i = 0; i < kFrames * 2; ++i)
+        audio[static_cast<std::size_t>(i)] = std::sin(static_cast<float>(i) * 0.013f);
+    const engine::TakeLoop round{{audio.data(), kFrames}, 0, static_cast<float>(kFrames)};
+    for (const double step : {5000.0, 10000.0, 20000.0})
+        for (const auto gap : {engine::SliceGap::Silence, engine::SliceGap::Loop, engine::SliceGap::PingPong})
+            for (const double rate : {0.7, 1.0, 1.3})
+            {
+                engine::SlicePlace a, b;
+                engine::GrainPitch pitchA, pitchB;
+                const engine::TakeReader plain{round, kFrames, 0, rate, 20000, gap, &a};
+                const engine::TakeReader stepped{round, kFrames, 0, rate, 20000, gap, &b, 1, 4, {}, step};
+                double p = 0, q = 0;
+                plain.rebase(pitchA, p);
+                stepped.rebase(pitchB, q);
+                bool same = true;
+                for (int i = 0; i < 3 * kFrames; ++i)
+                {
+                    float l = 0, r = 0, m = 0, n = 0;
+                    plain.read(pitchA, p, 1.2f, l, r);
+                    stepped.read(pitchB, q, 1.2f, m, n);
+                    same = same && std::fabs(l - m) < 1e-6f && std::fabs(r - n) < 1e-6f;
+                    plain.step(pitchA, p);
+                    stepped.step(pitchB, q);
+                }
+                CHECK(same);
+            }
+}
+
 // A slice played backward starts at its end: the hit of the slice after it, or of the round's top, stays out
 void backwardKeepsTheNextHitOut()
 {
@@ -905,6 +998,8 @@ int main()
     sliceResumes();
     sliceHitWithPitch();
     grooves();
+    stepsApartFromSlices();
+    stepsAloneAreNotHeard();
     backwardKeepsTheNextHitOut();
     rollsPlayToTheirEnd();
     bandLimitBackward();

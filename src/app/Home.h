@@ -443,7 +443,7 @@ private:
     void readSplits(); // what the computer sent back
     void readAhead(const StemSplitter::Result& r);
     void fillStems();
-    void readStemWaves(std::uint32_t& budget);
+    void readStemWaves(std::uint32_t budget);
     void pickStemType(int type);
     bool splitting(AudioPool::Handle asset) const noexcept;
     StemPads stemPads() const noexcept;                        // as they will be once what waits is through

@@ -720,24 +720,26 @@ void Home::fillStems()
     }
 }
 
-// The stem page's waveforms, a few parts a turn as the overviews
-void Home::readStemWaves(std::uint32_t& budget)
+// The stem page's waveforms, a few parts a turn as the overviews. They are read before the page opens, slower than on
+// it, from what the overviews leave of the turn.
+void Home::readStemWaves(std::uint32_t budget)
 {
     if (! stemsPage())
-        return;
+        budget /= 2;
     for (std::size_t i = 0; i < stemReads_.size(); ++i)
     {
-        if (view_.stems[i].state != gui::home::TakeStems::State::Split)
+        const auto asset = padAudio_[i].asset;
+        const float* stems = audio_.stems(asset);
+        if (stems == nullptr)
             continue;
         auto& at = stemReads_[i];
         auto& waves = view_.stemWaves[i];
-        const auto asset = padAudio_[i].asset;
         if (at.of != asset)
         {
             at = {asset, 0};
             waves = {};
         }
-        readStemParts(audio_.stems(asset), audio_.length(asset), waves, at.next, budget);
+        readStemParts(stems, audio_.length(asset), waves, at.next, budget);
     }
 }
 

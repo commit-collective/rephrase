@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace gui::home
@@ -28,26 +29,40 @@ inline std::uint32_t opaque(std::uint32_t rgb, float opacity = 1) noexcept
     return ::gui::theme::withOpacity(0xFF000000u | rgb, opacity);
 }
 
-// The selected take's frame, in the violet its number has on the other pages
+// The selected take is white, on the pads as on the screen. Violet is for the app's own controls.
+// Its frame, in the place of the pad's
 inline void selectedMark(DrawList& dl, const RectF& r, const ::gui::tokens::Palette& p)
 {
-    controlMark(dl, r, p.accent, 3);
+    controlOver(dl, r, p.text, 4);
+}
+// Which take it is, where it has no pad: dark on white for the selected one
+inline void takeTag(DrawList& dl, const UiContext& ctx, float x, float y, Align align, std::string_view take,
+                    bool selected, std::uint32_t ink)
+{
+    if (selected)
+    {
+        constexpr float kPad = 3, kHigh = 16;
+        const float w = ctx.measure(TextStyleId::Label, take);
+        dl.fill({std::round(align == Align::Right ? x - w : x) - kPad, y - kHigh / 2, std::round(w) + 2 * kPad, kHigh},
+                ctx.palette.text);
+    }
+    dl.text(x, y, align, TextStyleId::Label, selected ? ctx.palette.bg : ink, take);
 }
 
-// The browse knob's cursor: white corners flush with the box's own corners, apart from the selected take's frame
+// The browse knob's cursor: violet corners flush with the box's own corners, apart from the selected take's frame
 inline void browseMark(DrawList& dl, const RectF& r, const ::gui::tokens::Palette& p)
 {
     constexpr float kLen = 9, kW = 2;
     const float x0 = r.x, y0 = r.y, x1 = r.x + r.w, y1 = r.y + r.h;
     for (const float x : {x0, x1 - kLen})
     {
-        dl.fill({x, y0, kLen, kW}, p.text);
-        dl.fill({x, y1 - kW, kLen, kW}, p.text);
+        dl.fill({x, y0, kLen, kW}, p.accent);
+        dl.fill({x, y1 - kW, kLen, kW}, p.accent);
     }
     for (const float y : {y0, y1 - kLen})
     {
-        dl.fill({x0, y, kW, kLen}, p.text);
-        dl.fill({x1 - kW, y, kW, kLen}, p.text);
+        dl.fill({x0, y, kW, kLen}, p.accent);
+        dl.fill({x1 - kW, y, kW, kLen}, p.accent);
     }
 }
 

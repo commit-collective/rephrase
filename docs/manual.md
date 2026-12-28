@@ -254,7 +254,7 @@ the pads select only:
 - **Hold MUTE** and press a pad for a quick pick. The pads launch again when you let go.
 
 On the SP-16 its TRACK key does the same. While TRACK is on, the key is lit and the box at the top right says TRACK. The
-pads light up in violet for the selected take, dim green for the ones that play and dim blue for the others. Press the
+pads light up in white for the selected take, dim green for the ones that play and dim blue for the others. Press the
 selected pad again to select nothing. An empty pad does nothing.
 
 The FX and SLICE pages turn TRACK on by themselves, since their knobs belong to one take. Your pads launch
@@ -930,7 +930,7 @@ changes.
 
 On a pad the number and the length stay in the top corners. On a big pad the name sits between them, and what the
 take waits for is over its waveform. A long name is cut with "...", but its BPM and number stay at the end. On the selected
-pad it scrolls instead. The selected take has a thick violet frame.
+pad it scrolls instead. The selected take has a thick white frame, and on the other views its number is on white.
 
 The waveforms are coloured by what you hear, as in rekordbox: red for the lows, green for the middle and blue for the highs. A kick is
 red, a hat is blue, and a kick with a clap turns nearly white. LINE IN, MAIN, the players' tracks and the take on the
@@ -964,7 +964,7 @@ IN measures LINE IN, and turns cyan while you monitor it. OUT measures Rephrase'
 The network address and the version are at the top of the Settings page. The processor, memory and temperature
 readings are in its [SYSTEM group](#system).
 
-Turn **SELECT** to reveal the white cursor corners, then browse decks 1 to 4 followed by occupied pads. In
+Turn **SELECT** to reveal the violet cursor corners, then browse decks 1 to 4 followed by occupied pads. In
 C the corners frame the deck's lane, or say the deck is not on the link. B names the deck over the snapshots. Push to choose the highlighted input or select a take. The cursor hides after five seconds.
 The first turn or push wakes it at its last position. You can also tap a deck tile directly.
 

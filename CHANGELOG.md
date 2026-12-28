@@ -42,6 +42,7 @@ The screen takes about half the processor time it did.
 - While MAIN loops, every other view shows it in orange, at the top right and on the takes' moving lines, and BAR 4 flashes.
 - Pick the selected take again to select nothing. SELECTED TAKE in the settings says whether views A and C keep a row for it.
 - The takes' waveforms follow WAVEFORM in the settings. Only the stem page keeps the stems' colours.
+- The selected take is white on the pads and on the screen. Violet is for the app's own controls.
 - What you can press has round corners, and what only shows something is square.
 
 ### Sampling

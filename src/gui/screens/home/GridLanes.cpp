@@ -124,8 +124,7 @@ void takeLines(DrawList& dl, const HomeView& view, const UiContext& ctx, const A
             if (selected)
                 dl.fill({b.x, b.y, b.w, b.h}, p.surface);
             // Beside the grid, where nothing scrolls over it
-            dl.text(b.x - 6, b.y + b.h * 0.5f, Align::Right, TextStyleId::Label, selected ? p.accent : p.text,
-                    std::to_string(c.pad));
+            takeTag(dl, ctx, b.x - 6, b.y + b.h * 0.5f, Align::Right, std::to_string(c.pad), selected, p.text);
         }
         takeClip(dl, ctx, a, c, {b.x, b.y + 2, b.w, b.h - 4});
     }
@@ -142,7 +141,7 @@ void takeLines(DrawList& dl, const HomeView& view, const UiContext& ctx, const A
         const bool selected = c.pad - 1 == view.takes.selected;
         dl.fill({b.x, b.y, kTakeNameW, b.h}, withAlpha(p.bg, 0.8f));
         padName(dl, ctx, title.empty() ? "TAKE " + std::to_string(c.pad) : title, b.x + tk::space[2], b.y + b.h * 0.5f,
-                kTakeNameW - 2 * tk::space[2], selected, selected ? p.accent : p.text, false);
+                kTakeNameW - 2 * tk::space[2], selected, p.text, false);
     }
 }
 } // namespace

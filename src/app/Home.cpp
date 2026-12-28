@@ -3155,7 +3155,7 @@ void Home::lamps(surface::LampFrame& f) const
         const auto look = gui::home::padLook(c);
         if (track_.on() && look != L::Empty && look != L::Armed && look != L::Recording)
         {
-            lamp = slot == view_.takes.selected ? surface::LampState{M::On, lc::violet}
+            lamp = slot == view_.takes.selected ? surface::LampState{M::On, lc::white}
                                                 : surface::LampState{M::Dim, look == L::Stopped ? lc::idle : lc::green};
             continue;
         }

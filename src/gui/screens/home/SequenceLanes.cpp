@@ -145,9 +145,8 @@ void labels(DrawList& dl, const HomeView& view, const SequenceView::Row& row, co
     const float nameW = kSequenceBox.x - tk::space[2] - kNameX;
     const float top = tall ? r.y + r.h * 0.5f - 9 : r.y + r.h * 0.5f, under = r.y + r.h * 0.5f + 11;
     if (selected)
-        dl.fill({kScreenLeft - 6, r.y, 3, r.h}, p.accent);
-    dl.text(kScreenLeft, top, Align::Left, TextStyleId::Label, selected ? p.accent : p.muted,
-            std::to_string(row.pad + 1));
+        dl.fill({kScreenLeft - 8, r.y, 3, r.h}, p.text);
+    takeTag(dl, ctx, kScreenLeft, top, Align::Left, std::to_string(row.pad + 1), selected, p.muted);
     padName(dl, ctx, c.name.empty() ? std::string("TAKE ") + std::to_string(row.pad + 1) : c.name, kNameX, top, nameW,
             selected, p.text, false);
     if (tall && c.tempoOff)

@@ -20,6 +20,12 @@ inline void controlFrame(DrawList& dl, const RectF& r, std::uint32_t argb, float
 {
     dl.stroke(r, argb, width, kControlRadius);
 }
+// An outline over the control's own frame, a pixel past its edge, so nothing of that frame shows around it
+inline void controlOver(DrawList& dl, const RectF& r, std::uint32_t argb, float width)
+{
+    const float in = width * 0.5f - 1;
+    dl.stroke({r.x + in, r.y + in, r.w - 2 * in, r.h - 2 * in}, argb, width, std::max(kControlRadius - in, 0.0f));
+}
 // An outline drawn wholly inside `r`: a stroke grows out by half its width, so it goes in by as much
 inline void controlMark(DrawList& dl, const RectF& r, std::uint32_t argb, float width)
 {

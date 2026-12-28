@@ -352,7 +352,7 @@ TakeHead takeHead(DrawList& dl, const HomeView& view, const UiContext& ctx, floa
     const auto& c = view.takes.cells[static_cast<std::size_t>(sel)];
     char text[24];
     std::snprintf(text, sizeof text, browsed ? "PUSH FOR TAKE %d" : "TAKE %d", sel + 1);
-    dl.text(x, y, Align::Left, TextStyleId::Label, browsed ? p.text : p.accent, text);
+    takeTag(dl, ctx, x, y, Align::Left, text, ! browsed, p.accent);
     x += ctx.measure(TextStyleId::Label, text) + 2 * tk::space[2];
     if (c.bpm > 0)
     {

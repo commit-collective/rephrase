@@ -268,7 +268,9 @@ private:
     bool loopUpTo(Looper& looper, int n, const FxClock& clock, bool heard, std::int64_t left, Change change) noexcept;
     void loopMain(std::uint64_t first, int n, const FxClock& clock) noexcept;
     void changeLoop(const LoopSpec& to, bool last) noexcept;
-    std::vector<float> loopStorage_; // two recordings of MAIN, before its effect
+    bool loopSounds() const noexcept; // though every take under it stopped
+    bool mainSounds() const noexcept; // the takes or the loop
+    std::vector<float> loopStorage_;  // two recordings of MAIN, before its effect
     Looper looper_;
     // CUE
     int sequence() const noexcept;
@@ -281,7 +283,7 @@ private:
     bool fxChanged_ = false;        // MAIN's effect was set
     std::uint32_t mainChanges_ = 0; // the takes' and the loop's, as room_ last knew them
     LoopState mainLoop_;
-    bool roomPlays_ = false; // whether MAIN plays, held or not
+    bool roomPlays_ = false; // whether the room hears MAIN, held or not
     LoopSpec nextLoop_;      // what looper_ becomes on the boundary the bank waits for
     bool mainStopped_ = true;
     static constexpr std::uint32_t kCommands = 64;

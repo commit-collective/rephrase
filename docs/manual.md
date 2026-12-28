@@ -431,7 +431,7 @@ These controls work the own clock. They leave the takes alone while a master lea
 | TEMPO | Changes the tempo, up to 10% each way at first. It takes hold once it passes the current tempo, so nothing jumps. |
 | RANGE | Sets how far TEMPO reaches: 6%, 10%, 16% or 50% each way. Starts at 10%. It skips a range the current tempo is outside of. |
 | RESET | Goes back to the tempo the clock took over at. Lit while it is there. |
-| MASTER | Tap it on the beat to set the tempo. A tapped clock runs until you press STOP. Lit on each beat while the own clock or a MIDI clock runs. |
+| MASTER | Tap it on the beat to set the tempo. A tapped clock counts its bars until you press STOP. Lit on each beat while the own clock or a MIDI clock runs. |
 | SHIFT + NUDGE − or + | Hold to let the beat fall back or run ahead by 3%, as you would nudge a platter. The tempo stays the same. |
 
 The header reads **OWN CLOCK** above the tempo while it runs. The takes, their launches and recordings from

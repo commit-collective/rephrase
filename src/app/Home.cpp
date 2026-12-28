@@ -1612,8 +1612,8 @@ bool Home::clockUsed() const noexcept
 {
     using S = gui::home::TransportView::State;
     return clock_ != gui::home::LinkView::Clock::Own || clockTapped_ || view_.transport.state != S::Stopped ||
-           static_cast<std::int32_t>(clockAsked_ - snap_.applied) > 0 || recording() || arranger_.playing() ||
-           arranger_.recording();
+           snap_.sounds || static_cast<std::int32_t>(clockAsked_ - snap_.applied) > 0 || recording() ||
+           arranger_.playing() || arranger_.recording();
 }
 
 void Home::countBars()

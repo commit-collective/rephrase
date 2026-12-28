@@ -724,6 +724,56 @@ void loopLetsGo()
     CHECK(! now().loop.spec.on() && ! now().loopLeaves);
 }
 
+// The loop goes on once every take under it stopped: MAIN is still heard, so letting go waits for its bar, and CUE
+// leaves the room on it whatever starts in PHONES.
+void loopOutlivesItsTakes()
+{
+    using K = engine::TakeCommand::Kind;
+    for (const bool cue : {false, true})
+    {
+        Rig rig;
+        rig.clicks = true;
+        rig.inputEnd = static_cast<std::int64_t>(9 * kFpb);
+        const auto capacity = rig.engine.takeCapacity();
+        std::vector<float> buffer(2 * static_cast<std::size_t>(capacity));
+        const auto heard = [&rig](int beat)
+        { return loudest(rig.mainL, (beat - 0.1) * kFpb, (beat + 0.1) * kFpb) > 0.05f; };
+        const auto loop = [&rig](engine::LoopSpec to, bool last)
+        {
+            engine::TakeCommand c;
+            c.kind = K::Loop;
+            c.loop = to;
+            c.loopLast = last;
+            CHECK(rig.engine.send(c));
+        };
+        rig.runUntil(kFpb / 2);
+        send(rig, K::Arm, 0, &buffer, capacity);
+        rig.runUntil(10 * kFpb);
+        CHECK(! rig.engine.takes().sounds);
+        send(rig, K::Main, 0); // on MAIN from beat 12
+        rig.runUntil(18.5 * kFpb);
+        loop({8, 0}, true);
+        send(rig, K::Main, 0); // off it from beat 20
+        rig.runUntil(25 * kFpb);
+        CHECK(rig.engine.takes().sounds && rig.engine.beat().playing && heard(22) && heard(24));
+        if (cue)
+        {
+            send(rig, K::Cue, 0);
+            rig.runUntil(29 * kFpb);
+            CHECK(rig.engine.takes().cue == engine::CueState::On);
+            send(rig, K::Stop, 0); // in PHONES alone
+            rig.runUntil(35 * kFpb);
+            CHECK(rig.engine.takes().sounds && rig.engine.beat().playing && heard(33) && heard(34));
+            continue;
+        }
+        loop({}, false);
+        rig.runUntil(25.5 * kFpb);
+        CHECK(rig.engine.takes().loop.spec.on() && rig.engine.takes().loopLeaves);
+        rig.runUntil(31.5 * kFpb);
+        CHECK(heard(27) && ! heard(29) && ! rig.engine.takes().sounds && ! rig.engine.beat().playing);
+    }
+}
+
 // A take cut from MAIN while it loops: as long as the loop and from its first beat, with the unit's latencies. One of
 // less than a beat leaves the length and the grid to the knobs.
 void loopIntoTake()
@@ -897,6 +947,7 @@ int main()
     effectOnMain();
     loopOnMain();
     loopLetsGo();
+    loopOutlivesItsTakes();
     loopIntoTake();
     cue();
     beatOfMain();

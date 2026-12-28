@@ -99,11 +99,22 @@ void Engine::loopMain(std::uint64_t first, int n, const FxClock& clock) noexcept
     }
 }
 
+bool Engine::loopSounds() const noexcept
+{
+    const LoopState loop = looper_.state();
+    return loop.spec.on() && ! loop.waits && bank_.transport() != Transport::Paused;
+}
+
+bool Engine::mainSounds() const noexcept
+{
+    return bank_.transport() == Transport::Playing || loopSounds();
+}
+
 // Letting go of a loop that is heard waits for the launch boundary. Any other change is made at once, and keeps it.
 void Engine::changeLoop(const LoopSpec& to, bool last) noexcept
 {
     const LoopState now = looper_.state();
-    if (! to.on() && now.spec.on() && ! now.waits && bank_.transport() == Transport::Playing)
+    if (! to.on() && loopSounds())
     {
         if (! bank_.leavingLoop())
             bank_.leaveLoop();
@@ -172,7 +183,7 @@ void Engine::roomMain(std::uint64_t first, int n, const FxClock& clock) noexcept
     if (cue == CueState::Off || cue == CueState::Waits) // MAIN is what plays
     {
         room_.countAs(looper_);
-        roomPlays_ = bank_.transport() == Transport::Playing;
+        roomPlays_ = mainSounds();
     }
     if (loopUpTo(room_, n, clock, true, bank_.framesToCueEnd(first), [&] { room_.land({}); }))
         bank_.keepCue();
@@ -528,6 +539,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
                      s.applied = applied_;
                      s.switchCancels = switchCancels_;
                      s.dropping = bank_.dropping();
+                     s.sounds = roomPlays_ || mainSounds();
                      s.loop = looper_.state();
                      s.loopLeaves = bank_.leavingLoop();
                      s.loopBeats = s.loopLeaves ? static_cast<float>(bank_.beatsToLoopEnd()) : -1.0f;

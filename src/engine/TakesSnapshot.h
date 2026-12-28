@@ -35,6 +35,7 @@ struct TakesSnapshot
     int retroWhy = 0;
     float retroFromAgoMs = 0, retroToAgoMs = 0;
     bool dropping = false;           // what STRIP HOLD let go waits for its launch boundary
+    bool sounds = false;             // MAIN is heard, by the room or in PHONES: from the takes, its loop or CUE
     LoopState loop;                  // MAIN's
     bool loopLeaves = false;         // it is let go on the launch boundary
     float loopBeats = -1;            // until then, -1 when it does not wait to

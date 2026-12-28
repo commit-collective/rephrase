@@ -42,7 +42,7 @@ The screen takes about half the processor time it did.
 ### Effects
 
 - The FX page shows the take's three effects side by side with large pictures, and MAIN's apart from them.
-- A waveform on it shows the take before and after its effects.
+- Waveforms on it show the take before and after its effects, and MAIN before and after its own.
 - A place without an effect says EMPTY.
 
 ### Stems

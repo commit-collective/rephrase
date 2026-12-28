@@ -150,6 +150,9 @@ public:
     // The next of MAIN's, what the takes play there. [UI]
     bool popMainColumn(base::WaveColumn& out) noexcept { return mainWave_.columns.pop(out); }
 
+    // The same before MAIN's effect. [UI]
+    bool popMainDryColumn(base::WaveColumn& out) noexcept { return mainDryWave_.columns.pop(out); }
+
     // What the takes play, with MAIN's effect, for a file: in PHONES alone while CUE is on. From the next period on,
     // until it is turned off. popMix() gives it in order, and a gap in the blocks' numbers says that some were lost.
     // [UI]
@@ -216,7 +219,7 @@ private:
         (void)t.columns.push(t.split.take()); // full only when the UI stalls: the column is dropped
         t.filled = 0;
     }
-    WaveTap lineWave_, mainWave_, wetWave_;
+    WaveTap lineWave_, mainWave_, mainDryWave_, wetWave_;
     std::atomic<int> watched_{-1};
     std::array<std::atomic<float>, 2> peaks_{};
     std::array<std::atomic<float>, 2> mainPeaks_{};

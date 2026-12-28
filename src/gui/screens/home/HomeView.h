@@ -640,6 +640,12 @@ struct HomeView
     WaveStyle waveStyle = WaveStyle::Rgb; // every waveform's
     std::array<base::WaveColumn, kSliceWave> sliceWave{};
     std::array<base::WaveColumn, kFxWave> fxWet{}; // the selected take's round after its effects, only the levels
+    struct MainFxWave
+    {
+        std::array<base::WaveColumn, kFxPicturePx> dry{}, wet{};
+        float progress = 0;
+    };
+    MainFxWave fxMain; // MAIN's 16 beats before and after its effect, a column a pixel
     GrooveView groove;
     std::array<TakeStems, 16> stems{}; // for the stem page, a take each
     std::array<StemWaves, 16> stemWaves{};

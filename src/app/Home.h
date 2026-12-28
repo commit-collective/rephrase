@@ -544,9 +544,10 @@ private:
     GroovePads groovePads_;
     LoopPads loopPads_;
     RoundWave<gui::home::kLoopWave> loopWave_;
-    RoundWave<gui::home::kFxWave> wetWave_; // the FX page's take, after its effects
-    std::uint32_t wetTake_ = 0;             // that take's id, 0 for none
-    float wetRound_ = 0;                    // and its round in beats
+    RoundWave<gui::home::kFxWave> wetWave_;                // the FX page's take, after its effects
+    std::uint32_t wetTake_ = 0;                            // that take's id, 0 for none
+    float wetRound_ = 0;                                   // and its round in beats
+    RoundWave<gui::home::kFxPicturePx> mainDry_, mainWet_; // MAIN's 16 beats before and after its effect
     void readWetWave();
     int loopLength_ = engine::kLoopBarUnits; // what SHIFT + MODE loops: the last length set
     engine::LoopSpec loopSent_;              // the last press's, until the engine has taken command loopAt_

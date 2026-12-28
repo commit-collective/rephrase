@@ -114,8 +114,32 @@ void dashedFrame(DrawList& dl, const Box& b, std::uint32_t colour)
            });
 }
 
+// Behind, what effects made of a sound, and over that the sound before them, which lets it through. So what they add,
+// what they take away and what they leave each have a colour.
+constexpr float kDryAlpha = 0.5f;
+void wetWave(DrawList& dl, const RectF& r, std::span<const base::WaveColumn> wet, std::uint32_t colour)
+{
+    waveIn(dl, r);
+    for (const auto& column : wet) // one a pixel
+        waveColumn(dl, column, {WaveStyle::Solid, colour}, 1.0f);
+}
+
+// MAIN's 16 beats. Without the effect both are the same, and one is enough.
+void mainWave(DrawList& dl, const HomeView& view, const UiContext& ctx)
+{
+    const auto& p = ctx.palette;
+    const RectF r = rectOf(fxMainWaveBox());
+    if (view.mainFx.on)
+        wetWave(dl, r, view.fxMain.wet, p.on);
+    waveIn(dl, r);
+    for (const auto& column : view.fxMain.dry)
+        waveColumn(dl, column, {WaveStyle::Solid, p.text}, kDryAlpha);
+    if (view.loop.heard)
+        playhead(dl, r.x + std::round(view.fxMain.progress * r.w), r.y, r.y + r.h, p.text);
+}
+
 // The round the take plays: behind, what its effects made of it when it was last heard there, and over that the take as
-// it was recorded, which lets it through. So what they add, what they take away and what they leave each have a colour.
+// it was recorded.
 void dryAndWet(DrawList& dl, const HomeView& view, const TakeCell* c, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
@@ -131,17 +155,13 @@ void dryAndWet(DrawList& dl, const HomeView& view, const TakeCell* c, const UiCo
     const bool wet =
         plays && ! std::all_of(view.fx.begin(), view.fx.begin() + kFxMainTile, [](const FxTile& t) { return t.empty; });
     if (wet)
-    {
-        waveIn(dl, r);
-        for (const auto& column : view.fxWet) // one a pixel
-            waveColumn(dl, column, {WaveStyle::Solid, p.accent}, 1.0f);
-    }
+        wetWave(dl, r, view.fxWet, p.accent);
     const float step = roundShare(*c) / r.w;
     waveIn(dl, r);
     for (int i = 0; static_cast<float>(i) < r.w; ++i)
     {
         const float from = playedShare(*c, static_cast<float>(i) / r.w);
-        takeColumn(dl, dry, from, from + step, {WaveStyle::Solid, p.text}, 0.5f);
+        takeColumn(dl, dry, from, from + step, {WaveStyle::Solid, p.text}, kDryAlpha);
     }
     if (plays)
         playhead(dl, r.x + std::round(c->progress * r.w), r.y, r.y + r.h, p.text);
@@ -179,6 +199,7 @@ void fxChainView(DrawList& dl, const HomeView& view, const UiContext& ctx)
     dl.text(head.x, headY, Align::Left, TextStyleId::Heading, p.text, "MAIN");
     dl.text(head.x + head.w, headY, Align::Right, TextStyleId::Heading, view.mainFx.on ? p.on : p.muted,
             view.mainFx.on ? "ON" : "OFF");
+    mainWave(dl, view, ctx);
 
     for (int i = 0; i < kFxTiles; ++i)
     {

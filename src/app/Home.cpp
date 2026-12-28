@@ -3268,7 +3268,13 @@ void Home::frame(double nowMs)
     {
         mainHistory_.push(c);
         loopWave_.push(c);
+        mainWet_.push(c);
     }
+    for (base::WaveColumn c; engine_.popMainDryColumn(c);)
+        mainDry_.push(c);
+    for (auto* w : {&mainDry_, &mainWet_})
+        w->place(snap_.loop.beat, engine::kLoopRoundBeats, false);
+    view_.fxMain = {mainDry_.bins(), mainWet_.bins(), snap_.loop.beat / engine::kLoopRoundBeats};
     loopWave_.place(snap_.loop.beat, engine::kLoopRoundBeats, view_.loop.loopBeat >= 0);
     view_.loop.wave = loopWave_.bins();
     readWetWave();

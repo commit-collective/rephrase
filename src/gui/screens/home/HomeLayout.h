@@ -130,6 +130,12 @@ inline Box fxPictureBox(int tile) noexcept
     const Box b = fxTileBox(tile);
     return {b.x + (b.w - kFxPicturePx) / 2, kFxColumnTop + kFxHeadH, kFxPicturePx, 162};
 }
+// MAIN's own waveform, over its effect
+inline Box fxMainWaveBox() noexcept
+{
+    const Box a = fxPictureBox(kFxMainTile);
+    return {a.x, 98, a.w, 46};
+}
 inline Box fxAmountBox(int tile) noexcept
 {
     const Box a = fxPictureBox(tile);

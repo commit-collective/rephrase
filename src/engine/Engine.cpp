@@ -200,7 +200,7 @@ void Engine::prepare(const hal::AudioFormat& format)
 {
     sampleRate_ = format.rate > 0 ? format.rate : 44100.0;
     waveFrames_ = std::max(1, static_cast<int>(std::lround(sampleRate_ / kWaveColumnsPerSecond)));
-    for (WaveTap* t : {&lineWave_, &mainWave_, &wetWave_})
+    for (WaveTap* t : {&lineWave_, &mainWave_, &mainDryWave_, &wetWave_})
     {
         t->split = WaveSplitter(sampleRate_);
         t->filled = 0;
@@ -463,6 +463,8 @@ void Engine::process(const hal::AudioIO& io) noexcept
         // MAIN's effect, on everything that plays: the speakers, PHONES and what is recorded from it
         const FxClock clock = bank_.fxClock(static_cast<std::int64_t>(first) + done + roundTrip_);
         loopMain(first + static_cast<std::uint64_t>(done), n, clock);
+        for (std::size_t i = 0; i < static_cast<std::size_t>(n); ++i)
+            this->tap(mainDryWave_, mainL_[i], mainR_[i]);
         // Up to the drop, MAIN's effect as it was, and from its frame on as the drop leaves it
         const int held = bank_.framesToDrop(first + static_cast<std::uint64_t>(done), n);
         mainFx_.process(mainL_.data(), mainR_.data(), held, clock, sampleRate_);

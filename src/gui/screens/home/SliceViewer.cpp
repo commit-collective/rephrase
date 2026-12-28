@@ -98,12 +98,9 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
 
     const float perBeat = box.w / c->roundBeats, progress = std::clamp(c->progress, 0.0f, 1.0f);
     const auto edge = [&](float beat) { return box.x + std::min(beat * perBeat, box.w); };
-    const float size = lineBeats(view, *c), place = progress * c->roundBeats;
-    const int slices = linesIn(*c, size), now = std::min(static_cast<int>(place / size), slices - 1);
-    const float nowFrom = edge(static_cast<float>(now) * size), nowTo = edge(static_cast<float>(now + 1) * size);
+    const float size = lineBeats(view, *c);
+    const int slices = linesIn(*c, size);
     const std::uint32_t colour = c->onMain ? p.on : p.text;
-    if (cut)
-        dl.fill({nowFrom, box.y, nowTo - nowFrom, box.h}, faded(colour, 0.22f));
 
     // A gap that LOOP or PING-PONG fills is amber, as the mark at SLICE GAP: what fills it can be too quiet to see
     if (fillsGaps(*c))
@@ -116,7 +113,7 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
             beat = std::max(end, beat + grid.close);
         }
 
-    // What the groove changes, in its row's colour: a band on top, and the step's background, brighter as it plays
+    // What the groove changes, in its row's colour: a band on top, and the step's background
     if (grooves)
         for (int i = 0; i < std::min(grid.steps(), GrooveView::kMaxSlices); ++i)
             if (const auto& s = g.slices[static_cast<std::size_t>(i)]; s.row >= 0)
@@ -125,7 +122,7 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
                 const std::uint32_t row = 0xFF000000u | kGrooveLook[static_cast<std::size_t>(int{s.row})].rgb;
                 const float x = edge(grid.stepTop(i)), w = edge(grid.stepEnd(i)) - x;
                 dl.fill({x, box.y, w, kBand}, row);
-                dl.fill({x, box.y + kBand, w, box.h - kBand}, faded(row, i == grid.stepAt(place) ? 0.45f : 0.32f));
+                dl.fill({x, box.y + kBand, w, box.h - kBand}, faded(row, 0.32f));
             }
 
     const float middle = box.y + box.h * 0.5f, reach = box.h * 0.5f - 4;

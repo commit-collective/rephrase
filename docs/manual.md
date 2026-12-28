@@ -887,7 +887,7 @@ that time. Each take has a row with its loops one after the other, and the loop 
 where a waiting take will start. A red one shows where a recording starts and ends, and fills as it goes. At the right
 is how long you have heard the take the same way on MAIN. While paused, the line stays where it was.
 
-**PAD/BUTTON BRIGHTNESS** in the Settings dims all the lamps for a dark booth: NORMAL, or DIMMED 1 to 3, each darker
+**PAD BRIGHTNESS** in the Settings dims all the lamps for a dark booth: NORMAL, or DIM 1 to 3, each darker
 than the one before. It starts at NORMAL and changes at once.
 
 IN measures LINE IN, and turns cyan while you monitor it. OUT measures Rephrase's MAIN mix.
@@ -998,7 +998,7 @@ These take effect the next time you start Rephrase.
 
 | Setting | Choices or starting value |
 |---|---|
-| MIDI SYNC | What DIN sends in time with MAIN: OFF, CLOCK or CLOCK+BEATS. See [MIDI](#midi). Starts at OFF. |
+| MIDI SYNC | What DIN sends in time with MAIN: OFF, CLOCK or + BEATS. See [MIDI](#midi). Starts at OFF. |
 | SYNC SOURCE | What sets the tempo while SYNC is lit: PRO DJ LINK, the players' tempo master, or MIDI CLOCK. See [Follow a MIDI clock](#follow-a-midi-clock). Starts at PRO DJ LINK. |
 | MIDI MAPPING | `midi-map.txt` or OFF. Takes effect at the next start. |
 
@@ -1050,9 +1050,9 @@ from a groovebox. A device that sends the received clock back to Rephrase should
 | Choice | What it sends |
 |---|---|
 | CLOCK | The MIDI clock at the current tempo. Start on the first beat MAIN plays, stop when it stops or pauses. |
-| CLOCK+BEATS | The same, and the beats of MAIN's round of 16 as notes 0–15 on channel 16. CC 103 gives the round's length before each note 0. |
+| + BEATS | The same, and the beats of MAIN's round of 16 as notes 0–15 on channel 16. CC 103 gives the round's length before each note 0. |
 
-Choose CLOCK+BEATS for a BufferBox. Its pads then stand for the same beats as the pads of the LOOP page.
+Choose + BEATS for a BufferBox. Its pads then stand for the same beats as the pads of the LOOP page.
 When a snapshot or a drop starts MAIN's round again, the BufferBox starts again with it.
 The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and the other way around.
 

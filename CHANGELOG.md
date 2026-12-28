@@ -24,6 +24,7 @@ The screen takes about half the processor time it did.
 - SYNC SOURCE in the settings takes the place of MIDI CLOCK IN: the players' tempo master, or the MIDI clock.
 - The own clock stands still while nothing plays, and starts on beat 1 with the next take.
 - EXIT LOOP lets go of MAIN's loop on the next bar.
+- The CLOCK+BEATS choice of MIDI SYNC is called + BEATS.
 
 ### Views
 
@@ -60,7 +61,7 @@ The screen takes about half the processor time it did.
 ### Settings
 
 - The settings are in six groups, with their choices as buttons. Touch one to set it, or use the browse knob as before.
-- PAD/BUTTON BRIGHTNESS dims the pads and buttons in three steps. It starts at NORMAL.
+- PAD BRIGHTNESS dims the pads and buttons in three steps. It starts at NORMAL.
 - The processor, memory and temperature readings are in the SYSTEM group instead of the header.
 
 ### Snapshots

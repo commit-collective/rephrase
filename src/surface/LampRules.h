@@ -48,7 +48,7 @@ struct LampOutput
     std::uint8_t level = 0; // 0 = off … 255 = full
 };
 
-// PAD/BUTTON BRIGHTNESS, in the order of the setting's choices
+// PAD BRIGHTNESS, in the order of the setting's choices
 enum class LampBrightness : std::uint8_t
 {
     Normal,

@@ -15,7 +15,7 @@ namespace
 {
 namespace tk = ::gui::tokens;
 using home::Box;
-constexpr float kPad = 14, kHairline = static_cast<float>(tk::borderHairline);
+constexpr float kPad = 14, kButtonPad = 8, kHairline = static_cast<float>(tk::borderHairline);
 
 RectF rectOf(const Box& b)
 {
@@ -23,15 +23,28 @@ RectF rectOf(const Box& b)
 }
 
 // A button with its text in the middle: filled while it is the one set
-void button(DrawList& dl, const UiContext& ctx, const Box& b, const std::string& text, bool set, std::uint32_t fill)
+void button(DrawList& dl, const UiContext& ctx, const Box& b, const std::string& text, bool set, std::uint32_t fill,
+            TextStyleId style = TextStyleId::Heading)
 {
     const auto& p = ctx.palette;
     const RectF r = rectOf(b);
     if (set)
         controlFill(dl, r, fill);
     controlFrame(dl, r, set ? fill : p.line, kHairline);
-    dl.text(b.x + b.w * 0.5f, b.y + b.h * 0.5f, Align::Centre, TextStyleId::Label, set ? p.bg : p.text,
-            fitted(ctx.measure, TextStyleId::Label, text, b.w - 8));
+    dl.text(b.x + b.w * 0.5f, b.y + b.h * 0.5f, Align::Centre, style, set ? p.bg : p.text,
+            fitted(ctx.measure, style, text, b.w - kButtonPad));
+}
+
+// The largest style all the choices of a row fit in, so they look alike
+TextStyleId choiceStyle(const UiContext& ctx, const SettingRow& row)
+{
+    const auto count = static_cast<int>(row.choices.size());
+    const float room = count > 0 ? choiceBox(0, 0, count).w - kButtonPad : 0;
+    for (const auto style : {TextStyleId::Heading, TextStyleId::HeadingS})
+        if (std::all_of(row.choices.begin(), row.choices.end(),
+                        [&](const std::string& c) { return ctx.measure(style, c) <= room; }))
+            return style;
+    return TextStyleId::BodyStrong;
 }
 
 void groupButton(DrawList& dl, const UiContext& ctx, int at, const SettingGroupView& group, bool chosen)
@@ -41,7 +54,7 @@ void groupButton(DrawList& dl, const UiContext& ctx, int at, const SettingGroupV
     if (chosen)
         controlFill(dl, rectOf(b), p.text);
     controlFrame(dl, rectOf(b), chosen ? p.text : p.line, kHairline);
-    dl.text(b.x + kPad, b.y + b.h * 0.5f, Align::Left, TextStyleId::BodyStrong, chosen ? p.bg : p.text, group.name);
+    dl.text(b.x + kPad, b.y + b.h * 0.5f, Align::Left, TextStyleId::Heading, chosen ? p.bg : p.text, group.name);
 }
 
 // A setting: its name, and its choices as buttons, or its value between two
@@ -55,19 +68,20 @@ void settingRow(DrawList& dl, const UiContext& ctx, int at, const SettingRow& ro
         dl.fill({b.x, b.y, 4, b.h}, p.accent);
     }
     dl.fill({b.x, b.y + kRowPitch - 2, b.w, kHairline}, p.line);
-    dl.text(b.x + kPad + 4, b.y + b.h * 0.5f, Align::Left, TextStyleId::BodyStrong, p.text, row.label);
+    dl.text(b.x + kPad + 4, b.y + b.h * 0.5f, Align::Left, TextStyleId::HeadingS, p.text, row.label);
+    const auto style = choiceStyle(ctx, row);
     const std::uint32_t set = editing ? p.accent : p.text;
     const int count = static_cast<int>(row.choices.size());
     for (int i = 0; i < count; ++i)
-        button(dl, ctx, choiceBox(at, i, count), row.choices[static_cast<std::size_t>(i)], i == row.chosen, set);
+        button(dl, ctx, choiceBox(at, i, count), row.choices[static_cast<std::size_t>(i)], i == row.chosen, set, style);
     if (count > 0)
         return;
     const Box down = stepBox(at, false), up = stepBox(at, true);
     button(dl, ctx, down, "-", false, set);
     button(dl, ctx, up, "+", false, set);
     const float from = down.x + down.w, to = up.x;
-    dl.text((from + to) * 0.5f, b.y + b.h * 0.5f, Align::Centre, TextStyleId::BodyStrong, editing ? p.accent : p.text,
-            fitted(ctx.measure, TextStyleId::BodyStrong, row.value, to - from - 16));
+    dl.text((from + to) * 0.5f, b.y + b.h * 0.5f, Align::Centre, TextStyleId::Heading, editing ? p.accent : p.text,
+            fitted(ctx.measure, TextStyleId::Heading, row.value, to - from - 16));
 }
 
 // One of the system's readings: a bar with a line at its worst, amber then red when high, and the figures

@@ -38,7 +38,7 @@ void dialog(DrawList& dl, const ListDialog& d, const UiContext& ctx)
     dl.stroke(box, p.text, static_cast<float>(tk::borderHairline));
     dl.text(centre, box.y + 36, Align::Centre, TextStyleId::Heading, p.text,
             fitted(ctx.measure, TextStyleId::Heading, d.title, box.w - 2 * kRowPad));
-    dl.text(centre, box.y + 76, Align::Centre, TextStyleId::Label, p.muted, d.text);
+    dl.text(centre, box.y + 76, Align::Centre, TextStyleId::BodyStrong, p.muted, d.text);
     for (std::size_t i = 0; i < d.choices.size(); ++i)
     {
         const bool focus = static_cast<int>(i) == d.focus;
@@ -99,7 +99,7 @@ void ListScreen::build(DrawList& dl, const ListView& view, const home::HomeView&
     {
         const auto at = actionBox(static_cast<int>(i));
         controlFrame(dl, {at.x, at.y, at.w, at.h}, p.line, static_cast<float>(tk::borderHairline));
-        dl.text(at.x + at.w * 0.5f, at.y + at.h * 0.5f, Align::Centre, TextStyleId::Label, p.text, view.actions[i]);
+        dl.text(at.x + at.w * 0.5f, at.y + at.h * 0.5f, Align::Centre, TextStyleId::Heading, p.text, view.actions[i]);
     }
     dl.fill({kRowsLeft, 438, kRowsRight - kRowsLeft, static_cast<float>(tk::borderHairline)}, p.line);
     dl.text(400, 451, Align::Centre, TextStyleId::Label, p.muted, view.hint);

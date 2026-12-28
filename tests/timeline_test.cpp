@@ -473,7 +473,7 @@ void deckTouch()
           gui::home::beatsText(1) == "1" && gui::home::beatsText(32) == "32" && gui::home::beatsText(0.75f) == "3/4" &&
           gui::home::beatsText(1.5f) == "1 1/2" && gui::home::beatsText(2.0625f) == "2 1/16");
     // The IN meter switches the input monitor where it shows, and OUT, beside it, does not
-    for (const Frame l : {Frame::Take, Frame::Grid})
+    for (const Frame l : {Frame::Loop, Frame::Grid})
     {
         const auto in = gui::home::meterBox(l, 0), out = gui::home::meterBox(l, 1);
         const int x = static_cast<int>(in.x + in.w / 2), y = static_cast<int>(in.y + in.h / 2);

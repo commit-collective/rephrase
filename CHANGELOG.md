@@ -16,6 +16,7 @@ The screen takes about half the processor time it did.
 - SCENE turns CUE on and off. The snapshot table opens with a tap on SNAPSHOTS on view B.
 - On the FX and SLICE pages the pads select a take instead of launching it, until you tap MUTE.
 - On HOT SLICE, hold MUTE instead of SHIFT to pick another take.
+- The REGROOVE button on the SLICE page is gone. The HOT SLICE key opens the variations.
 - LIVE SAMPLING opens a page of its own instead of a view, and a BAR key leaves it.
 - The large pads are on view B and the decks on view C. Rephrase starts on B until you pick another view.
 - The timeline starts at 8 bars ahead instead of 4, unless you set it yourself.
@@ -39,6 +40,12 @@ The screen takes about half the processor time it did.
 - The stem page has a row for each stem, with the waveforms of the takes that MAIN plays it from.
 - Each pad on it has a bar for every stem, in the order of the rows, filled while its take plays that stem.
 - With a stem chosen, the pads show the waveform of that stem alone.
+
+### Slice and Hot Slice
+
+- The waveforms are larger, and the take you work on is named at the top.
+- The gaps that SLICE GAP fills are amber, with the same mark beside the knob's name.
+- The grid of variations on HOT SLICE is larger, and fades while the pads select takes.
 
 ### Settings
 

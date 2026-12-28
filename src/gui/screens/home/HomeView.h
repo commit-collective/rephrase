@@ -434,6 +434,7 @@ struct EncoderView
     bool dim = false;      // a value at its default
     bool internal = false; // INPUT inside Rephrase: drawn in its accent
     bool held = false;     // it cannot move while a take records: drawn darker
+    bool mark = false;     // what it does stands in amber in the picture: a square of it beside its name
 };
 
 // What an effect does, as the FX page draws it: a column a pixel, each from `lo` to `hi`, 0 the bottom of the box and 1
@@ -540,7 +541,7 @@ struct GrooveView
         std::int8_t row = -1; // the row that changed it, for its colour, -1 when none did
     };
     bool ready = false;                   // a playing take is selected
-    bool pads = false;                    // the pads are the variations now, not the takes
+    bool pads = false;                    // the pads are the variations now, not the takes: the grid is lit
     std::array<int, kGrooveRows> pick{};  // 0 off, 1 subtle to 4 wild
     std::array<int, kGrooveRows> heard{}; // the same, as it plays now: VARY's variation or its own
     std::array<Slice, kMaxSlices> slices{};
@@ -669,7 +670,8 @@ enum class Frame : std::uint8_t
     Capture, // SAMPLING
     Pads,
     Grid,
-    Take, // a page of the selected take, with the miniature pads beside it
+    Take, // SLICE, HOT SLICE and FX: the selected take over the whole width
+    Loop, // MAIN's loop, with the miniature pads beside it
     Stems,
     Arranger,
 };
@@ -683,9 +685,10 @@ inline Frame frameOf(const HomeView& view) noexcept
         return Frame::Stems;
     case HomePage::Arranger:
         return Frame::Arranger;
+    case HomePage::Loop:
+        return Frame::Loop;
     case HomePage::Slice:
     case HomePage::Groove:
-    case HomePage::Loop:
     case HomePage::Fx:
         return Frame::Take;
     }

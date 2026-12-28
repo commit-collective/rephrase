@@ -5,6 +5,7 @@
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/LoopView.h"
 #include "gui/screens/home/StemsView.h"
+#include "gui/screens/home/TakeShares.h"
 
 #include "base/Log.h"
 #include "base/os/Time.h"
@@ -1164,7 +1165,12 @@ void Home::fillEncoders(double nowMs)
         const auto k = shownControls(t.selected);
         for (int knob = 1; knob <= 6; ++knob)
             if (const ParamId id = knobParam(knobs(), knob); id != ParamId::None)
-                e[static_cast<std::size_t>(knob - 1)] = encoderView(id, takeValue(k, id), ctx, takeStart(id, ctx));
+            {
+                auto& view = e[static_cast<std::size_t>(knob - 1)];
+                view = encoderView(id, takeValue(k, id), ctx, takeStart(id, ctx));
+                view.mark =
+                    id == ParamId::SliceGap && gui::home::fillsGaps(t.cells[static_cast<std::size_t>(t.selected)]);
+            }
         return;
     }
     for (int knob = 1; knob <= 6; ++knob)
@@ -1716,9 +1722,7 @@ void Home::touch(int x, int y)
         setInputMonitor(! view_.inputMonitor);
     else if (const int tile = fxPage() ? gui::home::fxTileAt(x, y) : -1; tile >= 0)
         fxTile_ = tile;
-    else if (slicePages() && gui::home::kGrooveModeBox.holds(x, y))
-        setOver(groovePage() ? PageKind::Slice : PageKind::Groove);
-    else if (const int cell = gui::home::grooveShown(view_) ? gui::home::miniPadAt(x, y) : -1; cell >= 0)
+    else if (const int cell = groovePads() ? gui::home::grooveCellAt(x, y) : -1; cell >= 0)
     {
         groovePad(cell, lastFrameMs_); // a tap: only the panel's pads hold a fill
         groovePadUp(cell, lastFrameMs_);
@@ -1744,10 +1748,7 @@ void Home::touch(int x, int y)
         exitLoop();
     else if (const int loop = loopPage() ? gui::home::loopPadAt(x, y) : -1; loop >= 0)
         loopPress(loop);
-    else if (const int pad = stemsPage()  ? -1
-                             : takePage() ? gui::home::miniPadAt(x, y)
-                                          : gui::home::takeAt(view_, x, y);
-             page_.slotOf(pad) >= 0)
+    else if (const int pad = gui::home::takeAt(view_, x, y); page_.slotOf(pad) >= 0)
         view_.takes.selected = page_.slotOf(pad); // selected only: nothing is cued or switched
     else if (const int deck = gui::home::deckAt(shown, view_.timeline, x, y); deck != 0)
         setInput(deck);
@@ -1864,16 +1865,10 @@ void Home::readTakes(double nowMs)
                  : arrangerPage() ? gui::home::HomePage::Arranger
                                   : gui::home::HomePage::None;
     view_.track = track_.on();
-    t.hint = track_.on()    ? "TRACK \xC2\xB7 A PAD SELECTS ITS TAKE"
-             : gate_.on()   ? "PADS WAIT \xC2\xB7 STRIP HOLD: THE DROP"
-             : groovePage() ? "REGROOVE \xC2\xB7 HOLD A PAD: A FILL"
-             : stemsPage()  ? (view_.stemType < 0 ? "CHOOSE A STEM \xC2\xB7 SHIFT + PAD SPLITS A TAKE"
-                               : shift_           ? "THE PAD'S TAKE JOINS THE OTHERS"
-                                                  : "PAD: WHO PLAYS IT \xC2\xB7 SHIFT: SEVERAL")
-             : loopPage()
-                 ? (loopNow().on() ? "LOOP \xC2\xB7 SHIFT + MODE: EXIT" : "LOOP \xC2\xB7 PADS: MAIN'S 16 BEATS")
-             : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
-                              : "PAD STARTS OR STOPS ON THE BAR";
+    t.hint = track_.on()      ? "TRACK \xC2\xB7 A PAD SELECTS ITS TAKE"
+             : gate_.on()     ? "PADS WAIT \xC2\xB7 STRIP HOLD: THE DROP"
+             : loopNow().on() ? "LOOP \xC2\xB7 SHIFT + MODE: EXIT"
+                              : "LOOP \xC2\xB7 PADS: MAIN'S 16 BEATS";
     t.focus = -1;
     t.deckTempo = static_cast<float>(view_.link.tempo);
     // From MAIN, its own loop comes before the deck's, as in the engine

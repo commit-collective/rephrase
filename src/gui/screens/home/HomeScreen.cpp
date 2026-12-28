@@ -47,8 +47,7 @@ float tileX(int i)
     return tileBox(i).x;
 }
 
-// What the three layouts share. The input's meter is a slim column at the left edge, L and R side by side. In the
-// pages of a take the content sits between it and the miniature pads, with the transport above the pads.
+// The line over the miniature pads
 constexpr float kCaptionY = kMiniTop - 12;
 constexpr float kSideW = kMeterW / 2;
 constexpr float kContentLeft = kPageBox.x, kContentRight = 528;
@@ -260,6 +259,12 @@ void encoders(DrawList& dl, const HomeView& view, const UiContext& ctx)
         const float width = std::min(kKnobPitch - tk::space[3], 2 * edge);
         dl.text(x, kEncNameY, Align::Centre, TextStyleId::Label, p.muted,
                 fitted(ctx.measure, TextStyleId::Label, e.name, width));
+        if (e.mark)
+        {
+            constexpr float kMark = 8;
+            const float left = x - std::min(ctx.measure(TextStyleId::Label, e.name), width) / 2;
+            dl.fill({std::round(left - kMark - tk::space[1]), kEncNameY - kMark / 2, kMark, kMark}, p.warn);
+        }
         const std::string value = fitted(ctx.measure, TextStyleId::Heading, e.value, width);
         dl.text(x - steadyWidth(ctx, TextStyleId::Heading, value) / 2, kEncValueY, Align::Left, TextStyleId::Heading,
                 e.held       ? withAlpha(p.accent, 0.45f)
@@ -431,8 +436,8 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y,
     dl.text(x, y, Align::Left, TextStyleId::Label, p.muted, text);
 }
 
-// The selected take by its number and its own tempo, from `x`. Gives where that ends, and the take, or nullptr with
-// none selected.
+// The selected take by its number and its own tempo, from `x`, or the one the browse knob is on, which a push selects.
+// Gives where that ends, and the take, or nullptr with none selected.
 struct TakeHead
 {
     const TakeCell* take = nullptr;
@@ -441,7 +446,8 @@ struct TakeHead
 TakeHead takeHead(DrawList& dl, const HomeView& view, const UiContext& ctx, float x, float y)
 {
     const auto& p = ctx.palette;
-    const int sel = view.takes.selected;
+    const bool browsed = view.takes.browseTake >= 0 && view.takes.browseTake != view.takes.selected;
+    const int sel = browsed ? view.takes.browseTake : view.takes.selected;
     if (sel < 0 || sel >= static_cast<int>(view.takes.cells.size()) ||
         view.takes.cells[static_cast<std::size_t>(sel)].state == TakeCell::State::Empty)
     {
@@ -449,9 +455,9 @@ TakeHead takeHead(DrawList& dl, const HomeView& view, const UiContext& ctx, floa
         return {};
     }
     const auto& c = view.takes.cells[static_cast<std::size_t>(sel)];
-    char text[16];
-    std::snprintf(text, sizeof text, "TAKE %d", sel + 1);
-    dl.text(x, y, Align::Left, TextStyleId::Label, p.accent, text);
+    char text[24];
+    std::snprintf(text, sizeof text, browsed ? "PUSH FOR TAKE %d" : "TAKE %d", sel + 1);
+    dl.text(x, y, Align::Left, TextStyleId::Label, browsed ? p.text : p.accent, text);
     x += ctx.measure(TextStyleId::Label, text) + 2 * tk::space[2];
     if (c.bpm > 0)
     {
@@ -474,10 +480,15 @@ void selectedTake(DrawList& dl, const HomeView& view, const UiContext& ctx)
     if (const TakeHead head = takeHead(dl, view, ctx, kPanelLeft, y); head.take != nullptr)
         takeName(dl, ctx, *head.take, kPanelLeft, y + 24, kRight - kPanelLeft, true);
 }
-// The same on the one line of a page without the decks' tiles, the note for the DJ at the right
-void takeRow(DrawList& dl, const HomeView& view, const UiContext& ctx)
+// The same on the one line of a page without the decks' tiles. At the right the note for the DJ, else `aside`.
+void takeRow(DrawList& dl, const HomeView& view, const UiContext& ctx, const std::string& aside = {})
 {
-    const float right = noteText(dl, view, ctx, kSlimTitleY, kRight);
+    float right = noteText(dl, view, ctx, kSlimTitleY, kRight);
+    if (view.note.empty() && ! aside.empty())
+    {
+        dl.text(right, kSlimTitleY, Align::Right, TextStyleId::Label, ctx.palette.muted, aside);
+        right -= ctx.measure(TextStyleId::Label, aside) + tk::space[5];
+    }
     if (const TakeHead head = takeHead(dl, view, ctx, kLeft, kSlimTitleY); head.take != nullptr)
         takeName(dl, ctx, *head.take, head.end, kSlimTitleY, right - head.end, false);
 }
@@ -619,26 +630,21 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
                                   : p.on,
                 "LOOP " + view.loop.name);
 }
-// A page of the selected take: the page, and the miniature pads or HOT SLICE's cells beside it
+// A page of the selected take, under its line
 void takePage(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     if (view.page == HomePage::Fx)
+    {
+        takeRow(dl, view, ctx);
         fxChainView(dl, view, ctx);
-    else if (view.page == HomePage::Loop)
-        loopPage(dl, view, ctx);
-    else
-    {
-        sliceViewer(dl, view, ctx, rectOf(kSliceBox));
-        grooveStrip(dl, view, ctx);
+        return;
     }
-    selectedTake(dl, view, ctx);
-    if (grooveShown(view))
-    {
-        takeLine(dl, view.takes, ctx.palette);
-        grooveGrid(dl, view, ctx);
-    }
-    else
-        takes(dl, view.takes, ctx);
+    takeRow(dl, view, ctx, slicesText(view));
+    if (view.page == HomePage::Slice)
+        return sliceViewer(dl, view, ctx, rectOf(kSliceBox));
+    sliceViewer(dl, view, ctx, rectOf(kGrooveWaveBox));
+    grooveNames(dl, view, ctx);
+    grooveGrid(dl, view, ctx);
 }
 } // namespace
 
@@ -679,6 +685,11 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         break;
     case Frame::Take:
         takePage(dl, view, ctx);
+        break;
+    case Frame::Loop:
+        loopPage(dl, view, ctx);
+        selectedTake(dl, view, ctx);
+        takes(dl, view.takes, ctx);
         break;
     case Frame::Capture:
         captureBars(dl, view, ctx);

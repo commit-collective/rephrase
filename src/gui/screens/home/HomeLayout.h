@@ -48,11 +48,11 @@ inline constexpr Box meterBox(Frame frame, int which) noexcept // 0 IN, 1 OUT, l
 // The frames with the meters, and those with the decks' tiles and the A B C boxes under the header
 inline constexpr bool hasMeters(Frame frame) noexcept
 {
-    return frame == Frame::Grid || frame == Frame::Take;
+    return frame == Frame::Grid || frame == Frame::Loop;
 }
 inline constexpr bool hasTiles(Frame frame) noexcept
 {
-    return frame == Frame::Sequence || frame == Frame::Capture || frame == Frame::Take;
+    return frame == Frame::Sequence || frame == Frame::Capture || frame == Frame::Loop;
 }
 // A touch on the IN meter, with a finger's width round it, but not into OUT.
 inline bool inMeterAt(Frame frame, int x, int y) noexcept
@@ -84,7 +84,7 @@ inline int captureBarAt(int x, int y) noexcept
                       CaptureView::kBars - 1);
 }
 
-// The place of the pages of the selected take, beside the miniature pads
+// The place of MAIN's loop, beside the miniature pads
 inline constexpr Box kPageBox{78, 118, 450, kContentBottom - 118};
 // Layout A: the bars' numbers over a row for each take. The loops stand across the box, the rows' labels at its sides.
 inline constexpr float kSequenceBarH = 18, kSequenceMostRowH = 51;
@@ -105,12 +105,13 @@ inline int sequencePadAt(const SequenceView& s, int x, int y) noexcept
             return s.rows[static_cast<std::size_t>(i)].pad;
     return -1;
 }
-// SLICE and HOT SLICE, there: the waveform, and under it the variations that are on and REGROOVE, flush right, to
-// go between the two pages
-inline constexpr float kGrooveStripH = 40, kGrooveStripGap = 8, kGrooveModeW = 96;
-inline constexpr Box kSliceBox{kPageBox.x, kPageBox.y, kPageBox.w, kPageBox.h - kGrooveStripH - kGrooveStripGap};
-inline constexpr Box kGrooveModeBox{kPageBox.x + kPageBox.w - kGrooveModeW, kContentBottom - kGrooveStripH,
-                                    kGrooveModeW, kGrooveStripH};
+// The pages of the selected take, under its line. SLICE: its waveforms. HOT SLICE: the same beside the grid of the
+// variations, with the names of those that are on under them.
+inline constexpr float kTakeTop = kSlimTop + 6;
+inline constexpr Box kSliceBox{kScreenLeft, kTakeTop, kScreenRight - kScreenLeft, kContentBottom - kTakeTop};
+inline constexpr float kGrooveNamesY = kContentBottom - 9;
+inline constexpr Box kGrooveWaveBox{kScreenLeft, kTakeTop, 450, kGrooveNamesY - 14 - kTakeTop};
+inline constexpr Box kGrooveGridBox{472, kTakeTop, kScreenRight - 472, kContentBottom - kTakeTop};
 // The FX page's tiles, in the timeline's place: a caption, a take's three effects, a caption, and MAIN's
 inline constexpr float kFxCaptionH = 22, kFxTileH = 58, kFxTileGap = 4;
 inline Box fxTileBox(int tile) noexcept
@@ -239,6 +240,19 @@ inline Box miniPadBox(int i) noexcept
             std::round(kMiniH)};
 }
 
+// HOT SLICE's cells, as the pads lie, and the one under a touch, 0 to 15, or -1
+inline Box grooveCellBox(int i) noexcept
+{
+    return bigPadBox(kGrooveGridBox, i);
+}
+inline int grooveCellAt(int x, int y) noexcept
+{
+    for (int i = 0; i < 16; ++i)
+        if (grooveCellBox(i).holds(x, y))
+            return i;
+    return -1;
+}
+
 // The miniature pad under a touch, 0 to 15, or -1
 inline int miniPadAt(int x, int y) noexcept
 {
@@ -248,13 +262,13 @@ inline int miniPadAt(int x, int y) noexcept
     return -1;
 }
 
-// The take under a touch, 0 to 15, or -1: its row in A and C, or its pad in B, SAMPLING and the miniature ones.
+// The take under a touch, 0 to 15, or -1: its row in A and C, or its pad in B, SAMPLING and beside MAIN's loop.
 inline int takeAt(const HomeView& view, int x, int y) noexcept
 {
     const Frame frame = frameOf(view);
     const TimelineView& t = view.timeline;
-    if (frame == Frame::Arranger) // arrangerLaneAt
-        return -1;
+    if (frame == Frame::Loop)
+        return miniPadAt(x, y);
     if (frame == Frame::Sequence)
         return sequencePadAt(view.sequence, x, y);
     if (frame == Frame::Pads)
@@ -271,8 +285,8 @@ inline int takeAt(const HomeView& view, int x, int y) noexcept
                 return view.capture.firstPad + i;
         return -1;
     }
-    if (frame != Frame::Grid)
-        return miniPadAt(x, y);
+    if (frame != Frame::Grid) // the arranger's and the stems' are arrangerLaneAt and stemPadAt
+        return -1;
     const Box rows = gridBoxes(t, view.link.lineIn).takes;
     for (int i = 0; i < t.clipCount; ++i)
     {

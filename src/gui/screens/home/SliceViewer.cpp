@@ -7,15 +7,13 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <string>
 
 namespace gui::home
 {
 namespace
 {
-constexpr float kCaptionH = 22;              // the line over the waveforms
-constexpr float kWholeH = 30, kWholeGap = 8; // the whole take, over its loop
+constexpr float kWholeH = 36, kWholeGap = 8; // the whole take, over its loop
 constexpr float kGridMin = 7;                // the least room between two lines of the whole take's grid
 
 // A marker's line in either waveform: the ones on a beat stand out
@@ -69,39 +67,54 @@ void wholeTake(DrawList& dl, const HomeView& view, const UiContext& ctx, const T
     if (showsPlace(c))
         mark(wrapShare(start + std::clamp(c.progress, 0.0f, 1.0f) * share));
 }
+
+// The selected take when it plays, else nullptr
+const TakeCell* shownTake(const HomeView& view)
+{
+    const int sel = view.takes.selected;
+    if (sel < 0 || sel >= static_cast<int>(view.takes.cells.size()))
+        return nullptr;
+    const TakeCell& c = view.takes.cells[static_cast<std::size_t>(sel)];
+    return c.state == TakeCell::State::Playing && c.roundBeats > 0 && c.markerBeats > 0 ? &c : nullptr;
+}
+int sliceCount(const TakeCell& c)
+{
+    return std::max(static_cast<int>(std::ceil(c.roundBeats / c.markerBeats - 0.001f)), 1);
+}
 } // namespace
+
+std::string slicesText(const HomeView& view)
+{
+    const TakeCell* c = shownTake(view);
+    if (c == nullptr)
+        return {};
+    const int slices = sliceCount(*c);
+    return std::to_string(slices) + (slices == 1 ? " SLICE" : " SLICES") +
+           (c->sliced || view.groove.on() ? "" : " \xC2\xB7 OFF ON REPITCH");
+}
 
 void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r)
 {
     const auto& p = ctx.palette;
     const auto faded = [](std::uint32_t c, float a) { return ::gui::theme::withOpacity(c, a); };
-    const float captionY = r.y + 6;
-    const float over = kCaptionH + kWholeH + kWholeGap;
+    const float over = kWholeH + kWholeGap;
     const RectF box{r.x, r.y + over, r.w, r.h - over};
     dl.stroke(box, p.line, static_cast<float>(::gui::tokens::borderHairline));
 
-    const int sel = view.takes.selected;
-    const TakeCell* c = sel >= 0 && sel < static_cast<int>(view.takes.cells.size())
-                            ? &view.takes.cells[static_cast<std::size_t>(sel)]
-                            : nullptr;
-    if (c == nullptr || c->state != TakeCell::State::Playing || c->roundBeats <= 0 || c->markerBeats <= 0)
+    const TakeCell* c = shownTake(view);
+    if (c == nullptr)
     {
         dl.text(box.x + box.w * 0.5f, box.y + box.h * 0.5f, Align::Centre, TextStyleId::Label, p.muted,
                 view.track ? "A PAD SELECTS A PLAYING TAKE" : "HOLD MUTE + PAD: SELECT A TAKE");
         return;
     }
 
-    wholeTake(dl, view, ctx, *c, {r.x, r.y + kCaptionH, r.w, kWholeH});
+    wholeTake(dl, view, ctx, *c, {r.x, r.y, r.w, kWholeH});
 
     // On REPITCH the markers do nothing until a variation is on: they show, dim, where SLICE would cut
     const auto& g = view.groove;
     const bool grooves = g.on(), cut = c->sliced || grooves;
-    const int slices = std::max(static_cast<int>(std::ceil(c->roundBeats / c->markerBeats - 0.001f)), 1);
-    char text[32];
-    std::snprintf(text, sizeof text, slices == 1 ? "%d SLICE" : "%d SLICES", slices);
-    dl.text(r.x, captionY, Align::Left, TextStyleId::Label, cut ? p.text : p.muted, text);
-    if (! cut)
-        dl.text(r.x + r.w, captionY, Align::Right, TextStyleId::Label, p.muted, "OFF ON REPITCH");
+    const int slices = sliceCount(*c);
 
     const float perBeat = box.w / c->roundBeats, progress = std::clamp(c->progress, 0.0f, 1.0f);
     const auto edge = [&](int slice)
@@ -112,15 +125,15 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
     if (cut)
         dl.fill({nowFrom, box.y, nowTo - nowFrom, box.h}, faded(colour, 0.22f));
 
-    // A gap that LOOP or PING-PONG fills is shaded, as what fills it can be too quiet to see
-    if (c->sliced && c->speed < 1 && c->sliceGap != TakeCell::SliceGap::Silence)
+    // A gap that LOOP or PING-PONG fills is amber, as the mark at SLICE GAP: what fills it can be too quiet to see
+    if (fillsGaps(*c))
         for (int i = 0; i < slices; ++i)
         {
             const auto step = grooves ? g.slices[static_cast<std::size_t>(std::min(i, GrooveView::kMaxSlices - 1))]
                                       : GrooveView::Slice{};
             const float part = (edge(i + 1) - edge(i)) / step.parts, gap = part * (1 - c->speed);
             for (int k = 1; k <= step.parts && ! step.silent; ++k)
-                dl.fill({edge(i) + static_cast<float>(k) * part - gap, box.y, gap, box.h}, p.unlit);
+                dl.fill({edge(i) + static_cast<float>(k) * part - gap, box.y, gap, box.h}, faded(p.warn, 0.28f));
         }
 
     // What the groove changes, in its row's colour: a band on top, and the slice's background, brighter as it plays

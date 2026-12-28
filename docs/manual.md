@@ -471,7 +471,7 @@ again.
 
 Press **SLICE** to edit the selected take. The strip at the top shows the whole recording, with the part that loops
 lit in it. The waveform under it shows that loop, cut into its slices. The pads [select a take](#select-a-take-without-launching-it)
-without launching it while the page is open, and the small pads at the right show which one is selected. Tap MUTE to
+without launching it while the page is open, and the line at the top names the one selected. Tap MUTE to
 launch takes from here. SLICE or BACK closes the page.
 
 | Knob | What it changes |
@@ -484,8 +484,8 @@ launch takes from here. SLICE or BACK closes the page.
 SLICE GAP can be SILENCE, LOOP to play the slice again from its start, or PING-PONG to play it backward and forward.
 When the master is faster, each slice stops where the next one starts.
 
-On SLICE the waveform shows what you hear at the current tempo. A gap that LOOP or PING-PONG fills is shaded, and
-what fills it is drawn fainter. SILENCE leaves it empty. At the take's own tempo or faster there are no gaps.
+On SLICE the waveform shows what you hear at the current tempo. A gap that LOOP or PING-PONG fills is amber, like the
+square beside SLICE GAP, and what fills it is drawn fainter. SILENCE leaves it empty. At the take's own tempo or faster there are no gaps.
 
 The knobs belong to the take, so each pad can have its own. Tap the name or value of WARP, MARKER or SLICE GAP to go
 back to the [settings](#settings), which hold the values new takes start with. SLICE GAP does nothing on REPITCH, and
@@ -493,11 +493,11 @@ MARKER only sets the slices of the variations there. A pad on SLICE shows three 
 
 ### Variations
 
-Press **HOT SLICE**, or tap **REGROOVE** on the SLICE page, to play variations of the selected take. The page looks like
-SLICE, but the pads now rearrange the take's slices while it plays. Each row changes them in its own way, gently on the
+Press **HOT SLICE** to play variations of the selected take. The waveform is the one of SLICE, but the pads now
+rearrange the take's slices while it plays. The grid at the right shows them as they lie on the pads. Each row changes them in its own way, gently on the
 left and wildly on the right. Hold **MUTE** and press a pad to select another take.
 
-Press SLICE or tap REGROOVE again to go to the SLICE page, where the pads select takes. The variation plays on there.
+Press SLICE to go to the SLICE page, where the pads select takes. The variation plays on there.
 HOT SLICE or BACK closes both.
 
 Knob 1 is **VARY** on this page and knob 3 is **DISTURB**. The other knobs are the same as on SLICE.
@@ -531,7 +531,8 @@ A change starts with the next slice, and the take stays in phase. The variations
 first slice always plays at its place, unless it is the only one. The waveform shows the result, with each changed
 slice on its row's colour and dropped ones empty.
 
-The selected take must be playing. With none selected the pads stay dim until you hold MUTE and press a take. A
+The selected take must be playing. With none selected the pads stay dim until you hold MUTE and press a take. The grid on the screen fades while MUTE
+makes the pads select takes. A
 variation belongs to its take and keeps playing after you close the page. Snapshots and sessions keep it, and NUDGE −
 undoes a change to it. You can also tap the variations on the screen.
 
@@ -828,9 +829,9 @@ MAIN is at the bottom. LINE IN has a lane when no deck is on the link.
 
 A and C show up to eight take rows, in pad order. With more takes, the rows go first to the selected one,
 then to those recording or armed, then to those you hear. In A, "N HIDDEN" counts
-the rest. On the sampling page the selected take's number, BPM and name sit above small pads at the right. The BPM is the
-one the take was recorded at, and stays the same when the master's tempo changes. The SLICE, HOT SLICE and FX pages show
-it there too, and the stem page at the top.
+the rest. The SLICE, HOT SLICE, FX and stem pages show the selected take's number, BPM and name at the top, and the
+LOOP page above its small pads. The BPM is the one the take was recorded at, and stays the same when the master's tempo
+changes.
 
 On a pad the number and the length stay in the top corners. On a big pad the name sits between them, and what the
 take waits for is over its waveform. A long name is cut with "...", but its BPM and number stay at the end. On the selected

@@ -48,4 +48,9 @@ inline SliceSound sliceSound(float into, float length, float speed, TakeCell::Sl
     const float turn = std::fmod(at, 2 * length); // forward, then backward
     return {turn < length ? turn : 2 * length - turn, true};
 }
+// Whether its slices end early and something fills them
+inline bool fillsGaps(const TakeCell& c) noexcept
+{
+    return c.sliced && c.speed < 1 && c.sliceGap != TakeCell::SliceGap::Silence;
+}
 } // namespace gui::home

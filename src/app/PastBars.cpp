@@ -1,6 +1,5 @@
 #include "app/PastBars.h"
 
-#include "base/WaveColumn.h"
 #include "engine/BeatGrid.h"
 
 #include <algorithm>
@@ -116,28 +115,33 @@ void PastBars::looped(const Input& in) noexcept
     brokenMs_ = std::max(brokenMs_, known);
 }
 
-// Bar `bar` starts at `startMs`, in the waveform and in the track too.
 void PastBars::place(std::int64_t bar, double startMs)
 {
-    const double ago = in_.nowMs - startMs;
-    auto& b = bars_[static_cast<std::size_t>(bar % kHeld)];
-    b.startMs = startMs;
-    b.column = static_cast<double>(in_.columns) - ago / WaveHistory::kColumnMs;
-    b.positionMs = in_.positionMs < 0 ? -1 : in_.positionMs - ago * in_.rate;
-    b.rate = in_.rate;
+    bars_[static_cast<std::size_t>(bar % kHeld)].startMs = startMs;
 }
 
-bool PastBars::touch(int bar)
+bool PastBars::touch(double beats)
 {
-    const auto touched = bar_ - (kShown - 1) + bar;
-    if (! running_ || bar < 0 || bar >= kShown || touched < 0 || at(touched).startMs < sinceMs_)
+    const auto touched = static_cast<std::int64_t>(std::floor((position_ + beats) / 4));
+    if (! running_ || touched > bar_ || touched < std::max<std::int64_t>(bar_ - kShown, 0) ||
+        at(touched).startMs < sinceMs_)
         return false;
     if (chosen() && 4 * touched < chosen_ + length_ && 4 * touched + 4 > chosen_)
     {
         letGo();
         return true;
     }
-    touched_ = touched;
+    return choose(touched);
+}
+
+bool PastBars::last()
+{
+    return running_ && choose(bar_);
+}
+
+bool PastBars::choose(std::int64_t bar) noexcept
+{
+    touched_ = bar;
     latest_ = 4 * bar_;
     choose();
     return chosen();
@@ -177,41 +181,12 @@ std::optional<PastBars::Span> PastBars::span() const noexcept
     return s;
 }
 
-void PastBars::fill(gui::home::CaptureView& v, const WaveHistory* heard, const prolink::TrackWave* track) const
+void PastBars::fill(gui::home::CaptureView& v) const
 {
     using View = gui::home::CaptureView;
     v.beats = running_;
-    for (int i = 0; i < kShown; ++i)
-    {
-        auto& out = v.bars[static_cast<std::size_t>(i)];
-        out = {};
-        const auto bar = bar_ - (kShown - 1) + i;
-        if (! running_ || bar < 0)
-            continue;
-        const auto& b = at(bar);
-        const bool plays = bar == bar_;
-        out.known = b.startMs >= sinceMs_;
-        const double lengthMs = plays ? 4 * msPerBeat() : at(bar + 1).startMs - b.startMs;
-        out.share =
-            plays ? static_cast<float>(std::clamp((position_ - 4 * static_cast<double>(bar)) / 4, 0.0, 1.0)) : 1.0f;
-        const bool reads = track != nullptr && track->perSecond > 0 && b.positionMs >= 0;
-        if (! reads && heard == nullptr)
-            continue;
-        const double perMs = reads ? b.rate * track->perSecond / 1000 : 1 / WaveHistory::kColumnMs;
-        const double from = reads ? b.positionMs * track->perSecond / 1000 : b.column;
-        const double perPx = lengthMs * perMs / View::kWavePx;
-        const auto px = static_cast<int>(std::lround(out.share * static_cast<float>(View::kWavePx)));
-        const auto loudest = [&](std::int64_t a, std::int64_t z)
-        { return reads ? base::loudest<base::WaveColumn>(track->columns, a, z) : heard->loudest(a, z); };
-        // What was heard before the first beat is not on its grid
-        const int first =
-            out.known ? 0 : static_cast<int>(std::lround((sinceMs_ - b.startMs) / lengthMs * View::kWavePx));
-        for (int x = std::max(first, 0); x < px; ++x)
-            out.wave[static_cast<std::size_t>(x)] =
-                base::smoothColumn(from + x * perPx, from + (x + 1) * perPx, loudest);
-    }
-    v.mark = chosen() ? View::Mark::Chosen : View::Mark::None;
-    v.from = static_cast<float>(chosen_ - 4 * (bar_ - (kShown - 1)));
-    v.to = v.from + static_cast<float>(length_);
+    v.mark = chosen() ? View::Mark::Chosen : View::Mark::Coming;
+    v.from = chosen() ? static_cast<float>(static_cast<double>(chosen_) - position_) : 0.0f;
+    v.to = chosen() ? v.from + static_cast<float>(length_) : 0.0f;
 }
 } // namespace app

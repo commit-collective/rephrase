@@ -24,16 +24,16 @@ public:
         std::uint32_t trackBeat = 0, loopBeats = 0, loopFirst = 0;
         int deck = 0;
         std::uint64_t track = 0;
-        double positionMs = -1, rate = 1; // where the deck is in its track, negative when not known
-        std::int64_t columns = 0;         // the waveform's columns so far
-        int lengthBeats = 4;              // a take's
+        int lengthBeats = 4; // a take's
     };
     // Every frame, whatever shows: the bars are there when SAMPLING is opened
     void follow(const Input& in);
 
-    // A bar is touched, 0 to 7 as shown: the take's length from that bar on is chosen, no later than the last whole
-    // bar. A chosen one lets go. False when there is nothing to choose there.
-    bool touch(int bar);
+    // The bar at a place is touched, in beats from now: the take's length from that bar on is chosen, no later than the
+    // last whole bar. A chosen one lets go. False when there is nothing to choose there.
+    bool touch(double beats);
+    // The take's length up to the last whole bar is chosen. False when that has not played.
+    bool last();
     void letGo() noexcept { chosen_ = -1; }
     bool chosen() const noexcept { return chosen_ >= 0; }
 
@@ -52,22 +52,20 @@ public:
     // The deck jumped in its track here: its file does not tell what it played before. 0 when it did not.
     double brokenMs() const noexcept { return brokenMs_; }
 
-    // The bars as shown. Their waveform is `track`'s when given, else `heard`'s, none without either.
-    void fill(gui::home::CaptureView& v, const WaveHistory* heard, const prolink::TrackWave* track) const;
+    // Whether there are beats, and what is chosen
+    void fill(gui::home::CaptureView& v) const;
 
 private:
     struct Bar
     {
         double startMs = 0;
-        double column = 0;                // of the waveform, where it starts
-        double positionMs = -1, rate = 1; // in the track
     };
     struct Heard // a beat
     {
         double ms = 0, bpm = 0;
         std::uint32_t track = 0;
     };
-    static constexpr int kHeld = 12, kShown = gui::home::CaptureView::kBars;
+    static constexpr int kHeld = 12, kShown = gui::home::CaptureView::kBackBars;
     static constexpr std::int64_t kHeardBeats = std::int64_t{4} * kHeld;
 
     void clear() noexcept;
@@ -75,6 +73,7 @@ private:
     void hear(const Input& in, std::int64_t k) noexcept;
     void looped(const Input& in) noexcept;
     void place(std::int64_t bar, double startMs);
+    bool choose(std::int64_t bar) noexcept;
     void choose() noexcept;
     const Bar& at(std::int64_t bar) const noexcept { return bars_[static_cast<std::size_t>(bar % kHeld)]; }
     Heard& heard(std::int64_t beat) noexcept { return beats_[static_cast<std::size_t>(beat % kHeardBeats)]; }
@@ -83,7 +82,7 @@ private:
         return beats_[static_cast<std::size_t>(beat % kHeardBeats)];
     }
     // The first bar a range of `beats` may start in: the oldest one shown, but for a range longer than those
-    std::int64_t oldest(int beats) const noexcept { return bar_ - std::max(kShown - 1, beats / 4); }
+    std::int64_t oldest(int beats) const noexcept { return bar_ - std::max(kShown, beats / 4); }
     double msPerBeat() const noexcept { return 60000.0 / in_.clock.bpm; }
 
     Input in_; // the last frame's

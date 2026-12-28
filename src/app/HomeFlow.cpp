@@ -8,6 +8,7 @@
 #include "engine/Engine.h"
 #include "gui/screens/home/GrooveView.h"
 #include "gui/screens/home/HomeLayout.h"
+#include "gui/screens/home/LaneDraw.h"
 
 #include <algorithm>
 #include <array>
@@ -414,13 +415,6 @@ void Home::followPast(double nowMs)
     in.loopFirst = beats_.loopFirst;
     in.deck = beats_.deck;
     in.track = beats_.track;
-    if (beats_.deck >= 1 && beats_.deck <= static_cast<int>(deckClocks_.size()))
-    {
-        const auto& deck = deckClocks_[static_cast<std::size_t>(beats_.deck - 1)];
-        in.positionMs = deck.positionMs;
-        in.rate = deck.rate;
-    }
-    in.columns = (picked_ == gui::home::kInputMain ? mainHistory_ : history_).count();
     in.lengthBeats = engine::takeBeats(t.learnLength ? static_cast<std::uint32_t>(t.loopBeats) : 0, t.lengthBeats);
     past_.follow(in);
     view_.shift = shift_;
@@ -436,19 +430,21 @@ void Home::fillCapture(double nowMs)
     using View = gui::home::CaptureView;
     using S = gui::home::TakeCell::State;
     auto& v = view_.capture;
-    const auto deck = static_cast<std::size_t>(std::max(view_.link.followed, 1) - 1);
-    const auto* track = view_.link.direct && deck < waves_.size() ? waves_[deck].get() : nullptr;
-    const auto* heard = picked_ == gui::home::kInputMain                      ? &mainHistory_
-                        : gui::home::internalInput(picked_) || ! view_.lineIn ? nullptr
-                                                                              : &history_;
-    past_.fill(v, heard, track);
-    v.heard = heard != nullptr || track != nullptr;
+    past_.fill(v);
+    v.track = view_.link.direct;
+    v.heard = v.track || view_.lineIn || gui::home::internalInput(picked_);
+    const auto* lane = gui::home::internalInput(picked_) ? nullptr : gui::home::inputLane(view_.timeline);
+    v.beatScale = lane != nullptr ? lane->beatScale : 1.0f;
+    fillLoop(nowMs);
 
     const int focus = view_.takes.focus;
     v.target = page_.padOf(focus >= 0 ? focus : recAct(snap_.takes, -1, page_).slot);
     v.held = holds_.down() >= 0 && holds_.held(holds_.down()) ? page_.padOf(holds_.down()) : -1;
     v.heldShare = static_cast<float>(holds_.share(holds_.down(), nowMs));
-    if (focus < 0 || v.mark == View::Mark::Chosen)
+    if (v.mark == View::Mark::Chosen)
+        return;
+    fillComing(nowMs);
+    if (focus < 0)
         return;
     const auto& c = view_.takes.cells[static_cast<std::size_t>(focus)];
     const bool over = c.state == S::Playing; // the new take of a playing pad
@@ -458,15 +454,72 @@ void Home::fillCapture(double nowMs)
     v.beatsTotal = over ? c.nextBeats : c.beats;
     const float done = std::clamp(over ? c.nextProgress : c.progress, 0.0f, 1.0f) * static_cast<float>(v.beatsTotal);
     v.beatsDone = std::min(static_cast<int>(done) + 1, v.beatsTotal);
-    v.to = 4 * (static_cast<float>(View::kBars - 1) + v.bars.back().share);
-    v.from = std::max(v.to - done, 0.0f);
+    v.from = -done;
+    v.to = static_cast<float>(v.beatsTotal) - done;
 }
 
-void Home::touchBar(int bar)
+// The loop the input is in: MAIN's own, or the deck's when its place is known
+void Home::fillLoop(double nowMs)
 {
-    if (gui::home::internalInput(picked_))
-        notify("RETRO TAKES ARE FROM LINE IN");
-    else if (! past_.touch(bar))
+    auto& v = view_.capture;
+    v.loopFrom = v.loopTo = 0;
+    if (const auto& loop = view_.loop; picked_ == gui::home::kInputMain && loop.over())
+    {
+        v.loopFrom = loop.from - loop.loopBeat;
+        v.loopTo = loop.to - loop.loopBeat;
+        return;
+    }
+    const auto beats = static_cast<double>(beats_.loopBeats);
+    if (gui::home::internalInput(picked_) || ! beats_.valid || beats <= 0 || beats_.loopFirst == 0 ||
+        beats_.trackBeat == 0)
+        return;
+    const double since = std::max(nowMs - beats_.beatMs, 0.0) * beats_.bpm / 60000.0;
+    double from = static_cast<double>(beats_.loopFirst) - static_cast<double>(beats_.trackBeat) - since;
+    if (from <= -beats) // it went round, and its next beat is not here yet
+        from += beats;
+    v.loopFrom = static_cast<float>(from);
+    v.loopTo = static_cast<float>(from + beats);
+}
+
+// What the next take records, from the boundary it would wait for
+void Home::fillComing(double nowMs)
+{
+    auto& v = view_.capture;
+    const engine::Grid grid = inputGrid();
+    if (! v.beats || ! grid.valid)
+        return;
+    const bool learnsMain = view_.takes.learnLength && picked_ == gui::home::kInputMain && v.loopTo > v.loopFrom;
+    if (learnsMain)
+        v.from = v.loopTo;
+    else if (const auto start = engine::nextStart(grid, nowMs, view_.takes.gridBeats))
+        v.from = static_cast<float>((start->frame - nowMs) / grid.framesPerBeat);
+    else
+        return;
+    v.to = v.from + static_cast<float>(v.takeBeats);
+}
+
+// The past can be kept from LINE IN and the decks only
+bool Home::pastKept()
+{
+    if (! gui::home::internalInput(picked_))
+        return true;
+    notify("RETRO TAKES ARE FROM LINE IN");
+    return false;
+}
+
+// Before now, a touch chooses the bars from there. After it, what comes next is recorded again.
+void Home::touchWave(int x)
+{
+    const float beats = gui::home::captureBeatAt(view_, x);
+    if (beats > 0)
+        past_.letGo();
+    else if (pastKept() && ! past_.touch(beats))
+        notify("NOT ENOUGH AUDIO YET");
+}
+
+void Home::chooseLast()
+{
+    if (pastKept() && ! past_.last())
         notify("NOT ENOUGH AUDIO YET");
 }
 

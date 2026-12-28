@@ -46,6 +46,23 @@ TrackReader::Track Home::trackOf(int deck) const
     return {base::os::Ipv4{view_.link.address}, keys_[n], link_->titles().portmapPort, waves_[n]};
 }
 
+// The input deck's beats in ms, with the loop LENGTH learns
+engine::Grid Home::inputGrid() const
+{
+    const bool learns = view_.takes.learnLength;
+    engine::Grid deck;
+    deck.valid = beats_.valid && beats_.bpm > 0;
+    if (! deck.valid)
+        return deck;
+    deck.anchor = {beats_.beatMs, beats_.barBeat, beats_.trackBeat};
+    deck.framesPerBeat = 60000.0 / beats_.bpm;
+    deck.loopBeats = learns ? beats_.loopBeats : 0;
+    deck.loopFirst = learns ? beats_.loopFirst : 0;
+    deck.deck = beats_.deck;
+    deck.track = beats_.track;
+    return deck;
+}
+
 // What a pad or REC records, read from the input deck's track: false when it is LINE IN's
 bool Home::direct(int slot, bool retro, bool spare, const std::optional<PastBars::Span>& bars)
 {
@@ -57,14 +74,7 @@ bool Home::direct(int slot, bool retro, bool spare, const std::optional<PastBars
         return false;
     if (learns && view_.loop.on) // MAIN's loop sets the length and the place, which the track knows nothing of
         return false;
-    engine::Grid deck;
-    deck.valid = true;
-    deck.anchor = {beats_.beatMs, beats_.barBeat, beats_.trackBeat};
-    deck.framesPerBeat = 60000.0 / beats_.bpm; // in ms, as everything here
-    deck.loopBeats = learns ? beats_.loopBeats : 0;
-    deck.loopFirst = learns ? beats_.loopFirst : 0;
-    deck.deck = beats_.deck;
-    deck.track = beats_.track;
+    const engine::Grid deck = inputGrid();
     const int beats = bars ? bars->beats : engine::takeBeats(deck.loopBeats, view_.takes.lengthBeats);
     const double now =
         retro ? lastFrameMs_ : std::max(lastFrameMs_ - engine::kGraceMs, beats_.beatMs - deck.framesPerBeat / 4);

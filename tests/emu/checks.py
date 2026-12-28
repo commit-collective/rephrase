@@ -53,7 +53,7 @@ MAIN_FX_TILE = (695, 250)  # there too
 SNAPSHOT_LINE = (60, 342)  # over the snapshots on view B
 PATTERN = (2, 7)
 BAR1, BAR2, BAR3, BAR4, STEP2 = (5, 0), (5, 1), (5, 2), (5, 3), (3, 1)
-THREE_BARS_AGO = (440, 200)  # on the sampling page
+THREE_BARS_AGO = (205, 200)  # on the sampling page
 STRIP_HOLD = (2, 4)
 EXIT_LOOP = (715, 73)  # on view D
 # The buttons of the arranger page, which PATTERN opens

@@ -44,9 +44,10 @@ The screen takes about half the processor time it did.
 
 ### Sampling
 
-- The sampling page shows the last eight bars of the input and all 16 pads, with the free ones outlined in red.
-- A box on it says what a pad does now, and holding SHIFT shows how to replace, delete or copy a take.
-- Touch a bar on it to choose what to keep, then press a pad or REC.
+- The sampling page shows the input's waveform around now and all 16 pads, with the free ones outlined in red.
+- What a pad will keep is red on the waveform, and a loop on the deck or on MAIN is orange.
+- LAST keeps the bars that just played and NEXT the ones that come. Touch the waveform to start from an earlier bar.
+- Holding SHIFT shows which pads replace or delete a take.
 - BACK leaves the sampling page for the page you came from.
 
 ### Effects

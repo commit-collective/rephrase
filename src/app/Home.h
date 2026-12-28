@@ -452,12 +452,17 @@ private:
     // SAMPLING's bars (app/PastBars.h): the input's last ones, those chosen, and the take they become
     void followPast(double nowMs);
     void fillCapture(double nowMs);
-    void touchBar(int bar);
+    void fillLoop(double nowMs);
+    void fillComing(double nowMs);
+    void touchWave(int x);
+    void chooseLast();
+    bool pastKept();
     void keepBars(int slot); // -1: where SHIFT + REC would put them
     // Takes read from the players' tracks (HomeDirect.cpp)
     bool wantsDirect() const noexcept;
     void prepareDirect(); // has the input deck's track opened, and says whether it can be read
     TrackReader::Track trackOf(int deck) const;
+    engine::Grid inputGrid() const;
     bool direct(int slot, bool retro, bool spare, const std::optional<PastBars::Span>& bars);
     bool cancelDirect(int slot); // false when the pad waits for none
     void takeSnapshot();

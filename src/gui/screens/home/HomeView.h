@@ -289,38 +289,35 @@ struct TransportView
     float startBeats = -1; // Starting: beats until it plays
 };
 
-// SAMPLING: the input's last bars, and the pad they are kept on (app/PastBars.h).
+// SAMPLING: what a take keeps of the input, over its waveform on the timeline (app/PastBars.h). Places are in beats of
+// the input from now, `beatScale` of the timeline's to one of them.
 struct CaptureView
 {
-    static constexpr int kBars = 8, kWavePx = 92; // a waveform's pixels: a bar's, inside its frame
-    struct Bar
-    {
-        bool known = false; // the input played it whole, or plays it now
-        float share = 0;    // how much of it has played
-        std::array<base::WaveColumn, kWavePx> wave{};
-    };
-    std::array<Bar, kBars> bars{}; // the last one is playing
-    bool beats = false;            // the input gives beats
-    bool heard = false;            // there is something to show: LINE IN, MAIN or the deck's track
+    static constexpr int kBackBars = 6, kAheadBars = 6; // what shows on each side of now
+    bool beats = false;                                 // the input gives beats
+    bool heard = false;                                 // LINE IN, the deck's track or Rephrase itself can be recorded
+    bool track = false;                                 // takes are read from the deck's track, not from LINE IN
+    float beatScale = 1;
     enum class Mark : std::uint8_t // what the red bars are
     {
-        None,
-        Chosen,
+        Coming, // what the next take would record, or the armed one will
+        Chosen, // the past ones a pad keeps
         Recording,
     };
-    Mark mark = Mark::None;
-    float from = 0, to = 0; // the red bars, in beats from the first bar's start
-    int target = -1;        // the pad the next take goes to, or the one that records: 0 to 15
-    int takeBeats = 4;      // how long the next take is
-    int held = -1;          // SHIFT holds this pad to delete its take
-    float heldShare = 0;    // and how far it is, 1 once it can be let go
-    int beatsDone = 0;      // recording: the beat it is on, from 1
-    int beatsTotal = 0;     // and its length
+    Mark mark = Mark::Coming;
+    float from = 0, to = 0;         // the red bars, none when empty
+    float loopFrom = 0, loopTo = 0; // the input's loop, none when empty
+    int target = -1;                // the pad the next take goes to, or the one that records: 0 to 15
+    int takeBeats = 4;              // how long the next take is
+    int held = -1;                  // SHIFT holds this pad to delete its take
+    float heldShare = 0;            // and how far it is, 1 once it can be let go
+    int beatsDone = 0;              // recording: the beat it is on, from 1
+    int beatsTotal = 0;             // and its length
 };
 
 // Where Rephrase stands among the decks: the master's bars across, now fixed, the input's waveform in the past, and
 // the takes as clips, where they were cut and where they play next. Places are in beats from now (app/Timeline.h).
-inline constexpr int kTimelinePx = 740;  // its widest on the screen
+inline constexpr int kTimelinePx = 780;  // its widest on the screen
 inline constexpr int kTimelineRows = 16; // the clips' rows: one for each take, by pad
 inline constexpr int kShownRows = 8;     // the most rows A and C show: the takes that matter most, the rest counted
 // Layout A: all that is heard, from where it starts together to where it does again. It stands still.

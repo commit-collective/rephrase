@@ -2,7 +2,7 @@
 
 #include "gui/core/FitText.h"
 #include "gui/screens/home/ArrangerLanes.h"
-#include "gui/screens/home/CaptureBars.h"
+#include "gui/screens/home/CapturePage.h"
 #include "gui/screens/home/FxChainView.h"
 #include "gui/screens/home/GridLanes.h"
 #include "gui/screens/home/GrooveView.h"
@@ -619,11 +619,6 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
             dl.text(right, kBelowTiles + 5, Align::Right, TextStyleId::Label, p.muted, length);
             right -= ctx.measure(TextStyleId::Label, length) + tk::space[5];
         }
-        else if (const std::string hint = frame == Frame::Capture ? captureHint(view) : ""; ! hint.empty())
-        {
-            dl.text(right, kBelowTiles + 5, Align::Right, TextStyleId::Label, p.muted, hint);
-            right -= ctx.measure(TextStyleId::Label, hint) + tk::space[5];
-        }
         titleRow(dl, view, ctx, kBelowTiles + 5, right);
     }
     switch (frame)
@@ -638,7 +633,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         loopView(dl, view, ctx);
         break;
     case Frame::Capture:
-        captureBars(dl, view, ctx);
+        capturePage(dl, view, ctx);
         break;
     case Frame::Stems:
         takeRow(dl, view, ctx, kRight, "", "RANDOMIZE");

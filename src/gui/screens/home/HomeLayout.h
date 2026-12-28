@@ -56,24 +56,17 @@ inline bool inMeterAt(Frame frame, int x, int y) noexcept
     return hasMeters(frame) && Box{m.x - 8, m.y - 4, m.w + 13, m.h + 8}.holds(x, y);
 }
 
-// SAMPLING: the input's last bars side by side, the line under them, then what a press does beside the pads
-inline constexpr float kPastBarPitch = 97.5f, kPastBarGap = 3;
-inline constexpr Box kPastBars{kScreenLeft, 118, kScreenRight - kScreenLeft, 140};
-inline constexpr float kPastLineTop = 263, kPastLineH = 24;
-inline constexpr Box kPastTells{kScreenLeft, 295, 258, kContentBottom - 295};
+// SAMPLING: the input's waveform, then LAST and NEXT beside the pads
+inline constexpr Box kCaptureWave{kScreenLeft, 118, kScreenRight - kScreenLeft, 168};
+inline constexpr Box kCaptureLast{kScreenLeft, 296, 258, 56}, kCaptureNext{kScreenLeft, 358, 258, 56};
 inline constexpr Box kPastPads{275, 295, kScreenRight - 275, kContentBottom - 295};
-inline Box pastBarBox(int bar) noexcept // 0 to 7
+static_assert(static_cast<int>(kCaptureWave.w) <= kTimelinePx);
+// The place under a touch on the waveform, in beats of the input from now
+inline float captureBeatAt(const HomeView& view, int x) noexcept
 {
-    return {kPastBars.x + static_cast<float>(bar) * kPastBarPitch, kPastBars.y, kPastBarPitch - kPastBarGap,
-            kPastBars.h};
-}
-// The bar under a touch in SAMPLING, or the line under it, 0 to 7, or -1
-inline int captureBarAt(int x, int y) noexcept
-{
-    if (! Box{kPastBars.x, kPastBars.y, kPastBars.w, kPastLineTop + kPastLineH - kPastBars.y}.holds(x, y))
-        return -1;
-    return std::clamp(static_cast<int>((static_cast<float>(x) - kPastBars.x) / kPastBarPitch), 0,
-                      CaptureView::kBars - 1);
+    const auto& t = view.timeline;
+    const float share = (static_cast<float>(x) - kCaptureWave.x) / kCaptureWave.w;
+    return (share * (t.backBeats + t.aheadBeats) - t.backBeats) / std::max(view.capture.beatScale, 0.01f);
 }
 
 // Layout A: the bars' numbers over a row for each take. The loops stand across the box, the rows' labels at its sides.

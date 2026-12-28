@@ -56,10 +56,16 @@ from audio it already heard, even if you were performing.
 to the page you came from. A **BAR** key goes straight to a view. Leaving turns the monitor off, and a take
 that is armed or recording goes on. The bottom row of the screen shows what the knobs control.
 
-The page shows the input's last eight bars, with the current one at the right. What a take records is red as it comes in,
-with how far it is in the box under it. That box always says what a pad does now. The 16 pads beside it lie as they do
-on the unit. The ones outlined in red are free, and you can record on any of them. Tap a pad on the screen to select its take. When the input gives no beats or no sound,
-the page says so.
+The page shows the input's waveform over 12 bars, with now in the middle. The red part is what a pad will keep, and an
+orange part is the loop the input is in. A deck shows what comes next too, once its track is read. LINE IN and MAIN show
+only what has played.
+
+Two keys on the left choose between the bars that come next and the ones that just played. The page opens on **NEXT**,
+where a pad records. It fills while a take records. **LAST** is for bars that already played, see
+[Catch something that just played](#catch-something-that-just-played). LENGTH sets how many bars they are.
+
+The 16 pads beside them lie as they do on the unit. The ones outlined in red are free, and you can record on any of
+them. Tap a pad on the screen to select its take. The waveform says NO BEATS or NO SOUND when the input gives none.
 
 Hold **SHIFT** to see what else the pads do. The pads that hold a take say REPLACE and are outlined in red too.
 
@@ -90,8 +96,8 @@ With **LIVE SAMPLING** lit, press an empty pad to arm a recording. Aim just befo
 the boundary. A press up to about 60 ms late can still catch it. Press the pad again while it's waiting
 or recording to cancel.
 
-**REC** arms the first empty pad without looking for one, in either mode. The box on the sampling page names it. Press REC again while that take
-is waiting or recording to cancel it.
+**REC** arms the first empty pad without looking for one, in either mode. Press REC again while that take is waiting or
+recording to cancel it.
 
 With no empty pad left, REC records over a take you can spare, and the screen names it. It never picks a take that
 plays on MAIN or is about to. Takes that no snapshot uses go first, then the ones
@@ -112,13 +118,14 @@ Without SHIFT, a pad that holds a take only selects it here, so you can't replac
 empty pad, or over a take you can spare when every pad is full, as REC does. The old take goes only once the new one
 is there.
 
-To choose which bars, press **LIVE SAMPLING** and touch one on the screen. A stretch as long as LENGTH turns red, from the bar you
-touched when it fits before now, else the last ones that do. Touch another bar to move it. Then press an empty pad to
-put it there. **REC** puts it on the first empty pad, or over a take you can spare. SHIFT + a tap on a pad that holds a
+To choose which bars, press **LIVE SAMPLING**, then **LAST** on the screen for the last whole ones. To start from an
+earlier bar, touch the waveform there. A stretch as long as LENGTH turns red, from the bar you touched when it fits
+before now, else the last ones that do. Then press an empty pad to put it there. **REC** puts it on the first empty pad, or over a take you can spare. SHIFT + a tap on a pad that holds a
 take replaces it. When that pad is on MAIN, MAIN changes over as soon as the new take is there, in time with the old one.
 
-The choice goes with those bars as they move left. It is let go once they leave the screen, when you touch it again,
-change the input or leave the page. GRID does not matter here: the stretch starts or ends on a bar line.
+The choice goes with those bars as they move left. It is let go once their start is more than six bars
+back, or further for a long take. It is also let go when you touch the red part again, touch **NEXT**, change the input
+or leave the page. GRID does not matter here: the stretch starts or ends on a bar line.
 
 To choose the pad yourself, hold **SHIFT** and press an **empty** pad. This
 works in either mode.
@@ -928,7 +935,7 @@ has its stem's colour instead.
 When the player's rekordbox export is readable, Rephrase can show title and artist. With track analysis
 available, the track's waveform extends ahead of the playhead. It is plain blue when rekordbox saved no colours for it.
 
-On the sampling page and in C each waveform has its name on it.
+In C each waveform has its name on it.
 
 A stands still while the white line crosses it, then starts over. Its length, at the top right, is how long the takes on
 MAIN need to all start together again: 4 bars at least and 16 at most, or the longest take when they never line up in

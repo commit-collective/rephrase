@@ -1835,8 +1835,12 @@ void Home::touch(int x, int y)
         groovePad(cell, lastFrameMs_); // a tap: only the panel's pads hold a fill
         groovePadUp(cell, lastFrameMs_);
     }
-    else if (const int bar = shown == gui::home::Frame::Capture ? gui::home::captureBarAt(x, y) : -1; bar >= 0)
-        touchBar(bar);
+    else if (shown == gui::home::Frame::Capture && gui::home::kCaptureWave.holds(x, y))
+        touchWave(x);
+    else if (shown == gui::home::Frame::Capture && gui::home::kCaptureLast.holds(x, y))
+        chooseLast();
+    else if (shown == gui::home::Frame::Capture && gui::home::kCaptureNext.holds(x, y))
+        past_.letGo();
     else if (const int range = gui::home::snapshotPageAt(shown, x, y); range >= 0)
         pickSnapshotPage(range);
     else if (const int key = gui::home::snapshotAt(shown, x, y); key >= 0)
@@ -3338,9 +3342,10 @@ void Home::frame(double nowMs)
     in.page = page_;
     in.decks = deckClocks_;
     in.frame = gui::home::frameOf(view_);
-    in.widthPx = gui::home::kTimelineWidth;
-    in.backBars = zoomedBars(backBars_, zoom_);
-    in.aheadBars = zoomedBars(aheadBars_, zoom_);
+    const bool capture = in.frame == gui::home::Frame::Capture;
+    in.widthPx = capture ? static_cast<int>(gui::home::kCaptureWave.w) : gui::home::kTimelineWidth;
+    in.backBars = capture ? gui::home::CaptureView::kBackBars : zoomedBars(backBars_, zoom_);
+    in.aheadBars = capture ? gui::home::CaptureView::kAheadBars : zoomedBars(aheadBars_, zoom_);
     // The browse knob's cursor, while it shows
     const bool browsing = browse_.shown(nowMs);
     const BrowseItem cursor = browse_.item();

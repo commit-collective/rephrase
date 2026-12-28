@@ -180,7 +180,7 @@ void barsAndPast()
         CHECK(near(at(0.97f), 1) && near(at(2.9f), 0));
         in.decks[2].rate = 1;
     }
-    // Only D draws waveforms along the timeline, so only it gets any
+    // Only C and the sampling page draw waveforms along the timeline, so only they get any
     {
         using gui::home::Frame;
         auto one = in;
@@ -194,7 +194,7 @@ void barsAndPast()
         };
         CHECK((made(Frame::Grid) == std::array{true, true, true}));
         CHECK((made(Frame::Sequence) == std::array{false, false, false}));
-        CHECK((made(Frame::Capture) == std::array{false, false, false}));
+        CHECK((made(Frame::Capture) == std::array{true, true, true}));
         CHECK((made(Frame::Arranger) == std::array{false, false, false}));
     }
     in.decks[2].wave = nullptr;
@@ -445,13 +445,14 @@ void deckTouch()
         const auto last16 = gui::home::pastPadBox(15);
         CHECK(last16.x + last16.w <= gui::home::kScreenRight && last16.y < third.y);
     }
-    // SAMPLING: a touch on a bar or on the line under it is that bar's
+    // SAMPLING: a touch on the waveform is a place in the input's own beats
     {
-        using gui::home::captureBarAt;
-        const auto bar = gui::home::pastBarBox(7);
-        CHECK(captureBarAt(static_cast<int>(bar.x) + 4, 200) == 7 && captureBarAt(12, 280) == 0);
-        CHECK(captureBarAt(12, 110) == -1 && captureBarAt(12, 300) == -1);
-        CHECK(bar.x + bar.w <= gui::home::kScreenRight);
+        using gui::home::captureBeatAt;
+        const auto view = std::make_unique<gui::home::HomeView>();
+        view->timeline.backBeats = view->timeline.aheadBeats = 24;
+        CHECK(near(captureBeatAt(*view, 400), 0) && near(captureBeatAt(*view, 10), -24));
+        view->capture.beatScale = 0.5f;
+        CHECK(near(captureBeatAt(*view, 205), -24));
     }
     // The stem page: its pads lie at the right of the rows, and take their place once a stem is chosen
     {

@@ -141,9 +141,10 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, bool shift) noexcept
 enum class PadAct : std::uint8_t
 {
     Nothing,
-    HoldToDelete, // SHIFT on a take: held for a second, it is deleted
-    Again,        // SAMPLING on a playing take: a new take of it, which replaces it once whole
-    CancelAgain,  // the same while that new take is armed or recording: dropped
+    HoldToDelete, // SHIFT on a take: held for a second, it is deleted. A tap in SAMPLING is tapAct
+    Taken,        // SAMPLING on a take: selected, it takes SHIFT to replace it
+    Again,        // SHIFT + a tap in SAMPLING on a take: a new take of it, which replaces it once whole
+    CancelAgain,  // a take whose new take is armed or recording: that one is dropped
     Record,       // an empty pad in SAMPLING: armed for the next boundary
     Retro,        // SHIFT on an empty pad: cut from what already played
     Main,         // a playing take: on or off MAIN on the next bar
@@ -157,7 +158,7 @@ inline PadAct padAct(const engine::TakeInfo& take, bool sampling, bool shift, bo
     if (take.state != S::Empty && shift)
         return PadAct::HoldToDelete;
     if (take.state == S::Playing && sampling)
-        return take.next != S::Empty ? PadAct::CancelAgain : barsChosen ? PadAct::Keep : PadAct::Again;
+        return take.next != S::Empty ? PadAct::CancelAgain : PadAct::Taken;
     if (take.state == S::Empty && barsChosen && ! shift)
         return PadAct::Keep;
     if (take.state == S::Empty)
@@ -171,6 +172,17 @@ inline PadAct padAct(const engine::TakeInfo& take, bool sampling, bool shift, bo
             return PadAct::Record;
         }
     return take.state == S::Playing ? PadAct::Main : PadAct::Cancel;
+}
+
+// SHIFT and a pad let go before the hold that deletes its take, in SAMPLING
+inline PadAct tapAct(const engine::TakeInfo& take, bool barsChosen) noexcept
+{
+    using S = engine::TakeState;
+    if (take.state == S::Empty)
+        return PadAct::Nothing;
+    if (take.state != S::Playing)
+        return PadAct::Cancel;
+    return take.next != S::Empty ? PadAct::CancelAgain : barsChosen ? PadAct::Keep : PadAct::Again;
 }
 
 // REC: the take it armed is cancelled while it is armed or recording, over another one too. Else the first empty pad of

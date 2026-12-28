@@ -79,6 +79,7 @@ void panel()
     CHECK(app::homeCommand(ev(Control::StripHold, K::Press), s).kind == H::StripHold);
     CHECK(app::homeCommand(ev(Control::PadModeHotSlice, K::Press), s).kind == H::None);
     CHECK(app::homeCommand(ev(Control::StripMode, K::Press), s).kind == H::None);
+    CHECK(app::homeCommand(ev(Control::StripMode, K::Release), s).kind == H::None);
     CHECK(app::homeCommand(ev(Control::Scene, K::Press), s).kind == H::Cue);
     CHECK(app::homeCommand(ev(Control::Scene, K::Release), s).kind == H::None);
     for (const auto key : {Control::PadModeMute, Control::PadModeTrack})
@@ -118,16 +119,21 @@ void pads()
     CHECK(app::padAct(t, false, true) == PadAct::Retro);
     CHECK(app::padAct(t, false, false, true) == PadAct::Keep); // bars chosen in SAMPLING
     CHECK(app::padAct(t, false, true, true) == PadAct::Retro);
+    CHECK(app::tapAct(t, true) == PadAct::Nothing);
     t.state = S::Armed;
     CHECK(app::padAct(t, true, false) == PadAct::Cancel);
+    CHECK(app::tapAct(t, false) == PadAct::Cancel);
     t.state = S::Playing;
     CHECK(app::padAct(t, false, false) == PadAct::Main);
-    CHECK(app::padAct(t, true, false) == PadAct::Again);
-    CHECK(app::padAct(t, true, false, true) == PadAct::Keep);
+    CHECK(app::padAct(t, true, false) == PadAct::Taken); // only SHIFT replaces a take
+    CHECK(app::padAct(t, true, false, true) == PadAct::Taken);
+    CHECK(app::tapAct(t, false) == PadAct::Again);
+    CHECK(app::tapAct(t, true) == PadAct::Keep);
     CHECK(app::padAct(t, false, false, true) == PadAct::Main);
     CHECK(app::padAct(t, false, true) == PadAct::HoldToDelete);
     t.next = S::Recording;
     CHECK(app::padAct(t, true, false) == PadAct::CancelAgain);
+    CHECK(app::tapAct(t, true) == PadAct::CancelAgain);
 }
 
 void page()

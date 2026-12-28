@@ -56,19 +56,16 @@ inline bool inMeterAt(Frame frame, int x, int y) noexcept
     return hasMeters(frame) && Box{m.x - 8, m.y - 4, m.w + 13, m.h + 8}.holds(x, y);
 }
 
-// SAMPLING: the input's last bars side by side, the line under them, and the pads a take can go to
-inline constexpr float kPastBarPitch = 97.5f, kPastBarGap = 3, kPastPadPitch = 130.5f;
-inline constexpr Box kPastBars{kScreenLeft, 118, kScreenRight - kScreenLeft, 176};
-inline constexpr float kPastLineTop = 299, kPastLineH = 28;
-inline constexpr Box kPastPads{kScreenLeft, 334, kScreenRight - kScreenLeft, kContentBottom - 334};
+// SAMPLING: the input's last bars side by side, the line under them, then what a press does beside the pads
+inline constexpr float kPastBarPitch = 97.5f, kPastBarGap = 3;
+inline constexpr Box kPastBars{kScreenLeft, 118, kScreenRight - kScreenLeft, 140};
+inline constexpr float kPastLineTop = 263, kPastLineH = 24;
+inline constexpr Box kPastTells{kScreenLeft, 295, 258, kContentBottom - 295};
+inline constexpr Box kPastPads{275, 295, kScreenRight - 275, kContentBottom - 295};
 inline Box pastBarBox(int bar) noexcept // 0 to 7
 {
     return {kPastBars.x + static_cast<float>(bar) * kPastBarPitch, kPastBars.y, kPastBarPitch - kPastBarGap,
             kPastBars.h};
-}
-inline Box pastPadBox(int i) noexcept // 0 to 5, from the first shown
-{
-    return {std::round(kPastPads.x + static_cast<float>(i) * kPastPadPitch), kPastPads.y, 127, kPastPads.h};
 }
 // The bar under a touch in SAMPLING, or the line under it, 0 to 7, or -1
 inline int captureBarAt(int x, int y) noexcept
@@ -245,6 +242,11 @@ inline Box grooveCellBox(int i) noexcept
 {
     return bigPadBox(kGrooveGridBox, i);
 }
+// SAMPLING's pads, all 16
+inline Box pastPadBox(int i) noexcept
+{
+    return bigPadBox(kPastPads, i);
+}
 inline int grooveCellAt(int x, int y) noexcept
 {
     for (int i = 0; i < 16; ++i)
@@ -269,9 +271,9 @@ inline int takeAt(const HomeView& view, int x, int y) noexcept
     }
     if (frame == Frame::Capture)
     {
-        for (int i = 0; i < CaptureView::kPads; ++i)
+        for (int i = 0; i < 16; ++i)
             if (pastPadBox(i).holds(x, y))
-                return view.capture.firstPad + i;
+                return i;
         return -1;
     }
     if (frame != Frame::Grid) // the arranger's and the stems' are arrangerLaneAt and stemPadAt

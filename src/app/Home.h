@@ -415,6 +415,7 @@ private:
     // The take of pad `from`, held with SHIFT, on empty pad `to` too, a take of its own there that waits off MAIN
     void padLetGo(int slot, double nowMs); // deletes its take after a second with SHIFT
     void copyPad(int from, int to);
+    void act(PadAct what, int slot);
     void vary(double nowMs);               // SHIFT + HOT SLICE: the one heard longest gets another Regroove
     void groovePad(int pad, double nowMs); // on HOT SLICE: a variation of the selected take
     void groovePadUp(int pad, double nowMs);
@@ -445,7 +446,7 @@ private:
     bool record(int slot, bool retro, const std::optional<PastBars::Span>& bars = {});
     // SAMPLING's bars (app/PastBars.h): the input's last ones, those chosen, and the take they become
     void followPast(double nowMs);
-    void fillCapture();
+    void fillCapture(double nowMs);
     void touchBar(int bar);
     void keepBars(int slot); // -1: where SHIFT + REC would put them
     // Takes read from the players' tracks (HomeDirect.cpp)

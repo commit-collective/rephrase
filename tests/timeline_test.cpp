@@ -439,19 +439,18 @@ void deckTouch()
         CHECK(pad1.y > gui::home::bigPadBox(gui::home::kBigPadsBox, 12).y); // pad 1 at the bottom
         CHECK(takeAt(Layout::Pads, pad1.x + 5, pad1.y + 5) == 0);
         const auto third = gui::home::pastPadBox(2);
-        view->capture.firstPad = 4;
         view->sampling = true;
-        CHECK(takeAt(Layout::Sequence, third.x + 3, third.y + 3) == 6);
+        CHECK(takeAt(Layout::Sequence, third.x + 3, third.y + 3) == 2);
         CHECK(takeAt(Layout::Sequence, 200, second.y + 2) == -1);
-        const auto sixth = gui::home::pastPadBox(5);
-        CHECK(sixth.x + sixth.w <= gui::home::kScreenRight);
+        const auto last16 = gui::home::pastPadBox(15);
+        CHECK(last16.x + last16.w <= gui::home::kScreenRight && last16.y < third.y);
     }
     // SAMPLING: a touch on a bar or on the line under it is that bar's
     {
         using gui::home::captureBarAt;
         const auto bar = gui::home::pastBarBox(7);
-        CHECK(captureBarAt(static_cast<int>(bar.x) + 4, 200) == 7 && captureBarAt(12, 310) == 0);
-        CHECK(captureBarAt(12, 110) == -1 && captureBarAt(12, 335) == -1);
+        CHECK(captureBarAt(static_cast<int>(bar.x) + 4, 200) == 7 && captureBarAt(12, 280) == 0);
+        CHECK(captureBarAt(12, 110) == -1 && captureBarAt(12, 300) == -1);
         CHECK(bar.x + bar.w <= gui::home::kScreenRight);
     }
     // The stem page: its pads lie at the right of the rows, and take their place once a stem is chosen

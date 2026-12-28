@@ -769,8 +769,13 @@ void Home::fillGroove()
 
 void Home::padLetGo(int slot, double nowMs)
 {
+    const bool tap = holds_.held(slot) && ! holds_.over(slot, nowMs);
     if (! holds_.letGo(slot, nowMs))
+    {
+        if (tap && view_.sampling && ! switchWaits(slot))
+            act(tapAct(snap_.takes[static_cast<std::size_t>(slot)], past_.chosen()), slot);
         return;
+    }
     if (recordedFrom(slot)) // a take started recording from it while the pad was held
     {
         notify(heldText(slot));
@@ -800,32 +805,43 @@ void Home::pad(int slot, double nowMs)
         recSlot_ = -1; // the pad acts on its take now: REC arms the next empty pad
     if (switchWaits(slot))
         return;
-    using C = engine::TakeCommand::Kind;
-    const auto& take = snap_.takes[static_cast<std::size_t>(slot)];
-    engine::TakeCommand c;
-    c.slot = slot;
-    const PadAct act = padAct(take, view_.sampling, shift_, past_.chosen());
-    if ((act == PadAct::HoldToDelete || act == PadAct::Again) && recordedFrom(slot))
+    const PadAct what = padAct(snap_.takes[static_cast<std::size_t>(slot)], view_.sampling, shift_, past_.chosen());
+    if (what != PadAct::HoldToDelete)
+        return act(what, slot);
+    if (recordedFrom(slot))
     {
         notify(heldText(slot));
         return;
     }
-    switch (act)
+    holds_.press(slot, nowMs); // deleted when let go after a second (padLetGo)
+    overTold_ = -1;
+    if (! view_.sampling) // its page says it
+        notify("TAKE " + std::to_string(page_.padOf(slot) + 1) + ": HOLD DELETES, AN EMPTY PAD COPIES");
+}
+
+// What a pad press does, but for the hold that deletes
+void Home::act(PadAct what, int slot)
+{
+    using C = engine::TakeCommand::Kind;
+    const auto& take = snap_.takes[static_cast<std::size_t>(slot)];
+    engine::TakeCommand c;
+    c.slot = slot;
+    if (what == PadAct::Again && recordedFrom(slot))
+    {
+        notify(heldText(slot));
+        return;
+    }
+    switch (what)
     {
     case PadAct::Nothing:
+    case PadAct::HoldToDelete:
+        return;
+    case PadAct::Taken:
+        notify("SHIFT + PAD " + std::to_string(page_.padOf(slot) + 1) + " REPLACES ITS TAKE");
         return;
     case PadAct::Keep:
         keepBars(slot);
         return;
-    case PadAct::HoldToDelete: // deleted when let go after a second (padLetGo)
-    {
-        holds_.press(slot, nowMs);
-        overTold_ = -1;
-        char text[48];
-        std::snprintf(text, sizeof text, "TAKE %d: HOLD DELETES, AN EMPTY PAD COPIES", page_.padOf(slot) + 1);
-        notify(text);
-        return;
-    }
     case PadAct::CancelAgain:
         if (cancelDirect(slot))
             return;
@@ -836,7 +852,7 @@ void Home::pad(int slot, double nowMs)
         return;
     case PadAct::Record:
     case PadAct::Retro:
-        record(slot, act == PadAct::Retro);
+        record(slot, what == PadAct::Retro);
         return;
     case PadAct::Main:
         if (gate_.on()) // it goes with the drop

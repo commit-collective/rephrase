@@ -13,6 +13,7 @@ The screen takes about half the processor time it did.
 - PATTERN opens the arranger page. SHIFT + PATTERN plays and stops the arrangement, and REC on the page records it.
 - BAR 4 shows the loop of MAIN as view D, in place of the arrangement. Press it again to loop the last beats or to let go.
 - MODE and SHIFT + MODE do nothing now.
+- On the sampling page, SHIFT + a tap on a pad replaces its take. Without SHIFT the pad only selects it.
 - A stopped take and a stored snapshot light dim blue instead of white.
 - MUTE turns TRACK on and off, where the pads select a take without launching it.
 - SCENE turns CUE on and off. The snapshots' page opens with a tap on SNAPSHOTS on view B.
@@ -43,7 +44,8 @@ The screen takes about half the processor time it did.
 
 ### Sampling
 
-- The sampling page shows the last eight bars of the input and the pads your next take can go to.
+- The sampling page shows the last eight bars of the input and all 16 pads, with the free ones outlined in red.
+- A box on it says what a pad does now, and holding SHIFT shows how to replace, delete or copy a take.
 - Touch a bar on it to choose what to keep, then press a pad or REC.
 - BACK leaves the sampling page for the page you came from.
 

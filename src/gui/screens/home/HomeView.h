@@ -293,7 +293,6 @@ struct TransportView
 struct CaptureView
 {
     static constexpr int kBars = 8, kWavePx = 92; // a waveform's pixels: a bar's, inside its frame
-    static constexpr int kPads = 6;
     struct Bar
     {
         bool known = false; // the input played it whole, or plays it now
@@ -312,7 +311,9 @@ struct CaptureView
     Mark mark = Mark::None;
     float from = 0, to = 0; // the red bars, in beats from the first bar's start
     int target = -1;        // the pad the next take goes to, or the one that records: 0 to 15
-    int firstPad = 0;       // the first of the pads shown
+    int takeBeats = 4;      // how long the next take is
+    int held = -1;          // SHIFT holds this pad to delete its take
+    float heldShare = 0;    // and how far it is, 1 once it can be let go
     int beatsDone = 0;      // recording: the beat it is on, from 1
     int beatsTotal = 0;     // and its length
 };
@@ -678,7 +679,8 @@ struct HomeView
     GrooveView groove;
     std::array<TakeStems, 16> stems{}; // for the stem page, a take each
     std::array<StemWaves, 16> stemWaves{};
-    int stemType = -1; // the type its pads switch, -1 for none
+    bool shift = false; // held, for what a page says SHIFT does
+    int stemType = -1;  // the type its pads switch, -1 for none
     LoopView loop;
     std::string_view name, version;
     LinkView link;

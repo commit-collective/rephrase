@@ -6,6 +6,7 @@
 
 #include "engine/Scheduler.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 
@@ -49,6 +50,11 @@ public:
     bool over(int slot, double nowMs) const noexcept
     {
         return held(slot) && nowMs - since_[static_cast<std::size_t>(slot)] >= kHoldMs;
+    }
+    // How much of kHoldMs a slot has been held for, 0 to 1
+    double share(int slot, double nowMs) const noexcept
+    {
+        return held(slot) ? std::clamp((nowMs - since_[static_cast<std::size_t>(slot)]) / kHoldMs, 0.0, 1.0) : 0;
     }
     void cancel() noexcept
     {

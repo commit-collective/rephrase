@@ -162,6 +162,11 @@ class Panel:
     def pad(self, n):
         self.s.pad(n)
 
+    def shift_pad(self, n):
+        self.hold(SHIFT, True)
+        self.s.pad(n)
+        self.hold(SHIFT, False)
+
     def pad_colours(self, n, seconds):
         """The colours pad `n` showed over `seconds`, as (seconds from now, (r, g, b)) at each change."""
         seen, t0 = [], time.monotonic()
@@ -566,14 +571,14 @@ def check_stop_play(r, c):
 
 
 def check_rerecord(r, c):
-    """A pad that holds a live take records a replacement: the old one plays on until the new one is whole, which
+    """SHIFT + a tap on a pad that holds a live take records a replacement: the old one plays on until the new one is whole, which
     then plays on MAIN without a gap."""
     p, s = Panel(r), r.session
     log, old = take_on_main(r, c)
     p.press(LIVE_SAMPLING)
     c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
     armed, _ = r.at_beat(0.5, s.pump, lead=rig.RECORD_LEAD)
-    main = s.record(9.0, lambda: p.pad(0))
+    main = s.record(9.0, lambda: p.shift_pad(0))
     c.expect(log.wait("finished:", 2, s.pump), "the replacement does not finish")
     found = decode(main)
     heard = [k.left for k in found]
@@ -610,7 +615,7 @@ def check_undo(r, c):
     p.press(LIVE_SAMPLING)
     c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
     armed, _ = r.at_beat(0.5, s.pump, lead=rig.RECORD_LEAD)
-    p.pad(0)
+    p.shift_pad(0)
     c.expect(log.wait("finished:", 7, s.pump), "the replacement does not finish")
     new = bar(bar_at(armed) + 1)
     c.expect(log.wait("UNDO step 2 kept", 3, s.pump), "the replacement is not a step of the history")
@@ -1326,7 +1331,7 @@ def check_direct(r, c):
     s.pump(1.5)
     s.shot(os.path.join(OUT, "direct_sampling.png"))
     again, _ = r.at_beat(0.5, s.pump)
-    p.pad(0)
+    p.shift_pad(0)
     playing = decode(s.record(7.0))
     c.expect(log.wait("finished:", 3, s.pump), "the take over the one on MAIN does not come: %s" % log.recent())
     _, worst = spacing(playing)

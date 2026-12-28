@@ -74,6 +74,7 @@ void cancelled()
     app::DeleteHolds h;
     h.press(0, 100);
     h.press(7, 200);
+    CHECK(h.share(7, 700) == 0.5 && h.share(7, 9000) == 1 && h.share(3, 700) == 0);
     h.cancel();
     CHECK(h.due(5000) == -1);
     h.press(7, 6000); // a new hold after it works again
@@ -104,7 +105,7 @@ private:
 };
 
 // SHIFT and a pad pressed, then the queue fills and both releases are lost. Neither press is read in that batch:
-// SHIFT + pad would start a hold whose release never comes, and the pad alone would take a new take of a playing one.
+// SHIFT + pad would start a hold whose release never comes, and the pad alone would select its take.
 void releasesLost()
 {
     using K = hal::ControlEvent::Kind;
@@ -154,7 +155,7 @@ void releasesLost()
     CHECK(lost == panel.dropped());
     panel.send(C::Pad3, K::Press); // the next batch reads presses again
     app::drainPanel(panel, seen, dispatch, [&](long) { ++lost; });
-    CHECK(act == app::PadAct::Again);
+    CHECK(act == app::PadAct::Taken);
 }
 
 // SHIFT pressed, its release lost to a full queue, then BACK queued while the app drains it: BACK comes alone, not as

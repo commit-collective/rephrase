@@ -57,8 +57,11 @@ to the page you came from. A **BAR** key goes straight to a view. Leaving turns 
 that is armed or recording goes on. The bottom row of the screen shows what the knobs control.
 
 The page shows the input's last eight bars, with the current one at the right. What a take records is red as it comes in,
-with the bar it is on under it. The six pads at the bottom hold the one your next take goes to, outlined in red, and
-move along with it. Tap a pad to select it. When the input gives no beats or no sound, the page says so.
+with how far it is in the box under it. That box always says what a pad does now. The 16 pads beside it lie as they do
+on the unit. The ones outlined in red are free, and you can record on any of them. Tap a pad on the screen to select its take. When the input gives no beats or no sound,
+the page says so.
+
+Hold **SHIFT** to see what else the pads do. The pads that hold a take say REPLACE and are outlined in red too.
 
 ### Set up the next recording
 
@@ -87,7 +90,7 @@ With **LIVE SAMPLING** lit, press an empty pad to arm a recording. Aim just befo
 the boundary. A press up to about 60 ms late can still catch it. Press the pad again while it's waiting
 or recording to cancel.
 
-**REC** arms the first empty pad without looking for one, in either mode. Press REC again while that take
+**REC** arms the first empty pad without looking for one, in either mode. The box on the sampling page names it. Press REC again while that take
 is waiting or recording to cancel it.
 
 With no empty pad left, REC records over a take you can spare, and the screen names it. It never picks a take that
@@ -96,9 +99,12 @@ MAIN played the longest. The new take waits for its pad. If you launch the old t
 the old one stays and the new one is dropped. **NUDGE −** brings the old take back. If every pad is
 busy, the screen says NO PAD CAN GIVE WAY.
 
-Press a pad that already holds a take to record a replacement. The old take keeps playing until the
+To replace a take, hold **SHIFT** and tap its pad on the sampling page. The recording is armed when you let go of the
+pad, so release it just before the boundary. Press the pad again to cancel. The old take keeps playing until the
 new recording is complete. **If the old take plays, the replacement plays
 too.** If it is stopped, the new one waits for its pad. Use an empty pad to try an alternative.
+
+Without SHIFT, a pad that holds a take only selects it here, so you can't replace one by accident.
 
 ### Catch something that just played
 
@@ -108,8 +114,8 @@ is there.
 
 To choose which bars, press **LIVE SAMPLING** and touch one on the screen. A stretch as long as LENGTH turns red, from the bar you
 touched when it fits before now, else the last ones that do. Touch another bar to move it. Then press an empty pad to
-put it there. **REC** puts it on the first empty pad, or over a take you can spare. A pad that plays takes it as its new
-take. When that pad is on MAIN, MAIN changes over as soon as the new take is there, in time with the old one.
+put it there. **REC** puts it on the first empty pad, or over a take you can spare. SHIFT + a tap on a pad that holds a
+take replaces it. When that pad is on MAIN, MAIN changes over as soon as the new take is there, in time with the old one.
 
 The choice goes with those bars as they move left. It is let go once they leave the screen, when you touch it again,
 change the input or leave the page. GRID does not matter here: the stretch starts or ends on a bar line.
@@ -173,7 +179,9 @@ from it. Recording a take over itself still works, since the old take plays on u
 
 **To delete a take**, hold SHIFT and its occupied pad for one second, then let go. Release early to cancel.
 Check the pad first. SHIFT + holding an occupied pad means delete. A short SHIFT + tap only
-selects the take, as a pad does in [TRACK](#select-a-take-without-launching-it).
+selects the take, as a pad does in [TRACK](#select-a-take-without-launching-it), except on the
+[sampling page](#record-replace-or-cancel), where it replaces it. That page also shows the pad fill up while you hold
+it, and says when you can let go.
 
 **To copy a take**, hold SHIFT and its pad, then press an empty pad before you let go. The copy has the same sound, knobs,
 effects and name, and is selected so you can change it right away. It waits stopped until you launch it. The first take

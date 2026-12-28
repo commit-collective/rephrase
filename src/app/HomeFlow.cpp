@@ -327,13 +327,15 @@ void Home::followPast(double nowMs)
     in.columns = (picked_ == gui::home::kInputMain ? mainHistory_ : history_).count();
     in.lengthBeats = engine::takeBeats(t.learnLength ? static_cast<std::uint32_t>(t.loopBeats) : 0, t.lengthBeats);
     past_.follow(in);
+    view_.shift = shift_;
+    view_.capture.takeBeats = in.lengthBeats;
     if (gui::home::frameOf(view_) == gui::home::Frame::Capture)
-        fillCapture();
+        fillCapture(nowMs);
     else
         past_.letGo(); // a pad would keep bars that no longer show
 }
 
-void Home::fillCapture()
+void Home::fillCapture(double nowMs)
 {
     using View = gui::home::CaptureView;
     using S = gui::home::TakeCell::State;
@@ -348,9 +350,8 @@ void Home::fillCapture()
 
     const int focus = view_.takes.focus;
     v.target = page_.padOf(focus >= 0 ? focus : recAct(snap_.takes, -1, page_).slot);
-    if (v.target >= 0)
-        v.firstPad = std::clamp(v.firstPad, std::max(v.target - (View::kPads - 1), 0),
-                                std::min(v.target, kPadsPerPage - View::kPads));
+    v.held = holds_.down() >= 0 && holds_.held(holds_.down()) ? page_.padOf(holds_.down()) : -1;
+    v.heldShare = static_cast<float>(holds_.share(holds_.down(), nowMs));
     if (focus < 0 || v.mark == View::Mark::Chosen)
         return;
     const auto& c = view_.takes.cells[static_cast<std::size_t>(focus)];

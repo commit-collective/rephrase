@@ -8,7 +8,10 @@
 #include "gui/screens/home/WaveDraw.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <string>
 
 namespace gui::home
@@ -31,6 +34,11 @@ std::string barsText(int beats)
     if (beats % 4 != 0)
         return std::to_string(beats) + (beats == 1 ? " BEAT" : " BEATS");
     return std::to_string(beats / 4) + (beats == 4 ? " BAR" : " BARS");
+}
+
+int chosenBeats(const CaptureView& v)
+{
+    return static_cast<int>(std::lround(v.to - v.from));
 }
 
 void bar(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
@@ -68,7 +76,7 @@ void bar(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
     insideStroke(dl, r, marked ? p.danger : p.line, static_cast<float>(tk::borderHairline));
 }
 
-// Under the bars: which ones were chosen, how far a recording is, or what the bars are
+// Under the bars: which ones were chosen, or what the bars are
 void line(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
@@ -77,8 +85,7 @@ void line(DrawList& dl, const HomeView& view, const UiContext& ctx)
     if (v.mark == Mark::Chosen)
     {
         const float x = beatX(std::max(v.from, 0.0f)), last = beatX(v.to - 0.001f);
-        const int beats = static_cast<int>(std::lround(v.to - v.from));
-        const std::string text = "THESE " + barsText(beats);
+        const std::string text = "THESE " + barsText(chosenBeats(v));
         const float w = std::max(last - x, 0.0f), textW = ctx.measure(TextStyleId::Label, text);
         dl.fill({x, kPastLineTop, w, kPastLineH}, p.danger);
         if (textW + 2 * tk::space[1] <= w)
@@ -93,70 +100,119 @@ void line(DrawList& dl, const HomeView& view, const UiContext& ctx)
     dl.text(kPastBars.x, middle, Align::Left, TextStyleId::Label, missing != nullptr ? p.warn : p.muted,
             missing != nullptr ? std::string(missing)
                                : "THE LAST " + std::to_string(CaptureView::kBars) + " BARS OF " + from);
-    if (v.mark != Mark::Recording || v.beatsTotal <= 0)
-        return;
-    const Box box{kPastBars.x + kPastBars.w * 0.5f, kPastLineTop, kPastBars.w * 0.5f, kPastLineH};
-    const float share = std::clamp((v.to - v.from) / static_cast<float>(v.beatsTotal), 0.0f, 1.0f);
-    dl.fill(rectOf(box), withAlpha(p.danger, 0.22f));
-    dl.fill({box.x, box.y, std::round(box.w * share), box.h}, p.danger);
-    const bool whole = v.beatsTotal % 4 == 0;
-    const int at = whole ? (std::max(v.beatsDone, 1) - 1) / 4 + 1 : v.beatsDone;
-    dl.text(box.x + box.w * 0.5f, middle, Align::Centre, TextStyleId::Label, p.text,
-            (whole ? "BAR " : "BEAT ") + std::to_string(at) + " OF " +
-                std::to_string(whole ? v.beatsTotal / 4 : v.beatsTotal));
 }
 
-// What a pad says under its number: what the target waits for, else its take's waveform
+// What a pad press does now, in lines from the top: the first ones large
+struct Tells
+{
+    std::array<std::string, 4> lines{};
+    int large = 2; // how many of them
+};
+Tells tells(const HomeView& view)
+{
+    const auto& v = view.capture;
+    const auto& cells = view.takes.cells;
+    const auto padText = [](std::ptrdiff_t i) { return "PAD " + std::to_string(i + 1); };
+    const std::string length = barsText(v.mark == Mark::Chosen ? chosenBeats(v) : v.takeBeats);
+    const std::string replace = "SHIFT + PAD REPLACES A TAKE";
+    const bool past = view.link.internal == 0; // Rephrase's own sound is not kept
+    if (view.shift)
+        return {{"TAP A TAKE: REPLACE IT", "HOLD IT 1 S: DELETE IT", "HOLD IT + FREE PAD: COPY IT",
+                 past ? "FREE PAD: KEEP LAST " + length : ""},
+                0};
+    if (v.mark == Mark::Recording && v.target >= 0 && v.beatsTotal > 0)
+    {
+        const bool whole = v.beatsTotal % 4 == 0;
+        const int at = whole ? (std::max(v.beatsDone, 1) - 1) / 4 + 1 : v.beatsDone;
+        return {{padText(v.target) + " RECORDING", (whole ? "BAR " : "BEAT ") + std::to_string(at) + " OF " +
+                                                       std::to_string(whole ? v.beatsTotal / 4 : v.beatsTotal)}};
+    }
+    const auto armed =
+        std::find_if(cells.begin(), cells.end(), [](const TakeCell& c) { return padLook(c) == PadLook::Armed; });
+    if (armed != cells.end())
+        return {{padText(armed - cells.begin()) + " ARMED", "RECORDS " + length, "PRESS IT AGAIN TO CANCEL"}};
+    const std::string rec = v.target >= 0 ? "REC USES " + padText(v.target) : "";
+    if (std::none_of(cells.begin(), cells.end(), [](const TakeCell& c) { return c.state == S::Empty; }))
+        return {{"NO FREE PAD", "", replace, rec}, 1};
+    return {{"PRESS ANY FREE PAD", (v.mark == Mark::Chosen ? "TO KEEP " : "TO RECORD ") + length, replace, rec}};
+}
+
+void tellsBox(DrawList& dl, const HomeView& view, const UiContext& ctx)
+{
+    const auto& p = ctx.palette;
+    const auto& v = view.capture;
+    const RectF r = rectOf(kPastTells);
+    dl.fill(r, p.surface);
+    insideStroke(dl, r, p.line, static_cast<float>(tk::borderHairline));
+    const Tells t = tells(view);
+    const float x = r.x + tk::space[3], room = r.w - 2 * tk::space[3], pitch = r.h / 4;
+    for (int i = 0; i < 4; ++i)
+    {
+        const bool large = i < t.large;
+        const TextStyleId style = large ? TextStyleId::Heading : TextStyleId::Label;
+        dl.text(x, r.y + pitch * (static_cast<float>(i) + 0.5f), Align::Left, style,
+                large || view.shift ? p.text : p.muted,
+                fitted(ctx.measure, style, t.lines[static_cast<std::size_t>(i)], room));
+    }
+    if (view.shift || v.mark != Mark::Recording || v.beatsTotal <= 0)
+        return;
+    const float share = std::clamp((v.to - v.from) / static_cast<float>(v.beatsTotal), 0.0f, 1.0f);
+    const RectF along{x, r.y + pitch * 2.5f, room, pitch * 0.6f};
+    dl.fill(along, withAlpha(p.danger, 0.22f));
+    dl.fill({along.x, along.y, std::round(along.w * share), along.h}, p.danger);
+}
+
+// A pad as it lies on the unit: its number, then its take or what it is doing. A red frame is one a press records on.
 void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
     const auto& v = view.capture;
-    const int n = v.firstPad + i;
-    const auto& c = view.takes.cells[static_cast<std::size_t>(n)];
+    const auto& c = view.takes.cells[static_cast<std::size_t>(i)];
     const RectF r = rectOf(pastPadBox(i));
-    const PadColours k = padColours(padLook(c), ctx, 0.35f);
-    const bool target = n == v.target;
+    const PadLook look = padLook(c);
+    const PadColours k = padColours(look, ctx, 0.35f);
+    const bool empty = look == PadLook::Empty, whole = c.state == S::Playing && c.next == S::Empty;
+    const bool deleting = whole && i == v.held, records = empty || (view.shift && whole);
     if (k.fill != 0)
         controlFill(dl, r, k.fill);
-    controlFrame(dl, r, target ? p.danger : k.frame, target ? static_cast<float>(tk::borderFocus) : k.frameWidth);
+    if (deleting)
+        controlFill(dl, {r.x, r.y, std::round(r.w * v.heldShare), r.h}, withAlpha(p.danger, 0.8f));
+    controlFrame(dl, r, records ? withAlpha(p.danger, empty ? 0.6f : 1.0f) : k.frame, k.frameWidth);
 
-    const float pad2 = tk::space[2], top = r.y + 14;
-    const std::string number = std::to_string(n + 1);
-    dl.text(r.x + pad2, top, Align::Left, TextStyleId::Label, target ? p.text : k.text, number);
-    const float nameX = r.x + pad2 + ctx.measure(TextStyleId::Label, number) + tk::space[2];
-    const float room = r.x + r.w - pad2 - nameX, middle = r.y + r.h - 28;
-    if (! c.name.empty())
-        dl.text(nameX, top, Align::Left, TextStyleId::Caption, k.text,
-                fittedName(ctx.measure, TextStyleId::Caption, c.name, room));
+    const float inset = tk::space[2], middle = r.y + r.h * 0.5f;
+    const std::string number = std::to_string(i + 1);
+    dl.text(r.x + inset, middle, Align::Left, TextStyleId::Label, deleting ? p.text : k.text, number);
+    const float x = r.x + inset + ctx.measure(TextStyleId::Label, "16") + tk::space[2];
+    const float room = r.x + r.w - inset - x;
 
-    const bool making = c.state == S::Armed || c.state == S::Recording || c.next != S::Empty;
-    std::string text;
-    std::uint32_t ink = p.text;
-    if (! c.notice.empty())
+    std::string text = c.title.empty() ? c.name : c.title;
+    std::uint32_t ink = k.text;
+    if (deleting)
+    {
+        text = v.heldShare < 1 ? "DELETE" : "LET GO";
+        ink = p.text;
+    }
+    else if (! c.notice.empty())
     {
         text = c.notice;
         ink = p.warn;
     }
-    else if (target && v.mark == Mark::Recording)
-        text = std::to_string(v.beatsDone) + " / " + std::to_string(v.beatsTotal);
-    else if (making)
-        text = c.reading ? "READING" : c.state == S::Recording || c.next == S::Recording ? "RECORDING" : "ARMED";
-    else if (target && v.mark == Mark::Chosen)
-        text = "PRESS TO KEEP";
-    else if (target)
-        text = "PRESS TO RECORD";
-    if (! text.empty())
-        dl.text(r.x + r.w * 0.5f, middle, Align::Centre, TextStyleId::Caption, ink,
-                fitted(ctx.measure, TextStyleId::Caption, text, r.w - 2 * pad2));
-    else if (c.state == S::Playing)
+    else if (look == PadLook::Recording)
+        text = i == v.target && v.beatsTotal > 0 ? std::to_string(v.beatsDone) + " / " + std::to_string(v.beatsTotal)
+                                                 : "RECORDING";
+    else if (look == PadLook::Armed)
+        text = c.reading ? "READING" : "ARMED";
+    else if (view.shift && whole)
     {
-        const RectF wave{r.x + pad2, r.y + 28, r.w - 2 * pad2, r.h - 36};
-        takeWave(dl, c, c.overview, wave, wave.x, wave.w, {view.waveStyle, c.onMain ? p.on : p.text},
-                 c.onMain ? 1.0f : 0.6f);
+        text = "REPLACE";
+        ink = p.text;
     }
-    if (n == view.takes.selected && c.state != S::Empty)
+    if (! text.empty())
+        dl.text(x, middle, Align::Left, TextStyleId::Label, ink,
+                fittedName(ctx.measure, TextStyleId::Label, text, room));
+    if (i == view.takes.selected && c.state != S::Empty)
         selectedMark(dl, r, p);
-    if (n == view.takes.browseTake)
+    if (i == view.takes.browseTake)
         browseMark(dl, r, p);
 }
 } // namespace
@@ -165,10 +221,8 @@ std::string captureHint(const HomeView& view)
 {
     const auto& v = view.capture;
     if (v.mark == Mark::Chosen)
-        return "A PAD KEEPS THEM \xC2\xB7 TOUCH AGAIN TO LET GO";
-    if (v.mark == Mark::Recording && v.target >= 0)
-        return "PAD " + std::to_string(v.target + 1) + " RECORDS";
-    return view.link.internal == 0 && v.beats && v.heard ? "TOUCH A BAR TO KEEP IT" : "";
+        return "TOUCH AGAIN TO LET GO";
+    return v.mark == Mark::None && view.link.internal == 0 && v.beats && v.heard ? "TOUCH A BAR TO KEEP IT" : "";
 }
 
 void captureBars(DrawList& dl, const HomeView& view, const UiContext& ctx)
@@ -176,7 +230,8 @@ void captureBars(DrawList& dl, const HomeView& view, const UiContext& ctx)
     for (int i = 0; i < CaptureView::kBars; ++i)
         bar(dl, view, i, ctx);
     line(dl, view, ctx);
-    for (int i = 0; i < CaptureView::kPads; ++i)
+    tellsBox(dl, view, ctx);
+    for (int i = 0; i < 16; ++i)
         pad(dl, view, i, ctx);
 }
 } // namespace gui::home

@@ -226,8 +226,6 @@ struct TakesView
 {
     std::array<TakeCell, 16> cells{}; // pad 1 first
     int focus = -1;                   // the armed or recording take, or a new take of a playing pad, else -1
-    std::string_view hint;            // what a pad does now
-    int firstStep = 1, lastStep = 16; // the snapshots on the step keys
     int browseTake = -1;              // the browse knob's cursor on a take, else -1
     int selected = -1;                // the last pad pressed, its name shown in the strip
     float deckTempo = 0;              // the followed deck's
@@ -484,7 +482,6 @@ enum class HomePage
     Slice,
     Groove, // HOT SLICE
     Stems,  // SCALE
-    Loop,   // MODE
     Fx,
     Arranger, // PATTERN
 };
@@ -503,15 +500,16 @@ struct SystemView
     float celsius = 0;       // the processor's temperature, 0 when not known
 };
 
-// The home screen's three layouts, picked on the screen or with BAR 1 to 3. SAMPLING has its own screen.
+// The home screen's four layouts, picked on the screen or with BAR 1 to 4. SAMPLING has its own screen.
 enum class Layout : std::uint8_t
 {
     Sequence, // A: what MAIN plays as one sequence
     Pads,     // B: big pads
     Grid,     // C: the decks and the takes on one grid
+    Loop,     // D: MAIN's loop, on the pads
 };
-inline constexpr int kLayouts = 3;
-inline constexpr const char* kLayoutNames[kLayouts] = {"A", "B", "C"};
+inline constexpr int kLayouts = 4;
+inline constexpr const char* kLayoutNames[kLayouts] = {"A", "B", "C", "D"};
 
 // A length in beats as a CDJ shows a loop's: the number alone, 1/4, 1/2, 1, 2, 4 and so on, and to the sixteenth
 // between them: 3/4, 1 1/2.
@@ -587,7 +585,7 @@ struct TakeStems
 using StemWaves = std::array<std::array<base::WaveColumn, TakeCell::kOverview>, kStemTypes>;
 
 // The 16 beats MAIN goes round in, a pad each, and its loop on them. Places are in beats of the round.
-inline constexpr int kLoopCells = 16, kLoopWave = 28 * kLoopCells; // the waveform's columns
+inline constexpr int kLoopCells = 16, kLoopWave = 48 * kLoopCells; // the waveform's columns
 struct LoopView
 {
     enum class Cell : std::uint8_t
@@ -606,7 +604,7 @@ struct LoopView
     float beat = 0;         // where MAIN is, under the loop too
     float loopBeat = -1;    // where the loop is, -1 while none is heard
     int in = -1;            // the pad that waits for its OUT, -1 for none
-    std::string name;       // the loop's length
+    std::string name;       // the loop's length, or what BAR 4 would loop
     std::array<Cell, kLoopCells> cells{};
     std::array<base::WaveColumn, kLoopWave> wave{};
 
@@ -694,7 +692,7 @@ enum class Frame : std::uint8_t
     Pads,
     Grid,
     Take, // SLICE, HOT SLICE and FX: the selected take over the whole width
-    Loop, // MAIN's loop, with the miniature pads beside it
+    Loop, // MAIN's loop over the whole width
     Stems,
     Arranger,
 };
@@ -708,8 +706,6 @@ inline Frame frameOf(const HomeView& view) noexcept
         return Frame::Stems;
     case HomePage::Arranger:
         return Frame::Arranger;
-    case HomePage::Loop:
-        return Frame::Loop;
     case HomePage::Slice:
     case HomePage::Groove:
     case HomePage::Fx:
@@ -717,7 +713,7 @@ inline Frame frameOf(const HomeView& view) noexcept
     }
     if (view.sampling)
         return Frame::Capture;
-    constexpr Frame kFrames[kLayouts] = {Frame::Sequence, Frame::Pads, Frame::Grid};
+    constexpr Frame kFrames[kLayouts] = {Frame::Sequence, Frame::Pads, Frame::Grid, Frame::Loop};
     return kFrames[static_cast<std::size_t>(view.layout)];
 }
 } // namespace gui::home

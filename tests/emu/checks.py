@@ -47,14 +47,14 @@ KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
 KNOB_WARP, KNOB_MARKER = 1, 2  # on the SLICE page, MARKER on HOT SLICE too
 KNOB_VARY, KNOB_DISTURB = 1, 3  # on the HOT SLICE page
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
-KNOB_LENGTH = 1  # on the LOOP page
+KNOB_LENGTH = 1  # on view D
 MAIN_FX_TILE = (695, 250)  # there too
 SNAPSHOT_LINE = (60, 342)  # over the snapshots on view B
 PATTERN = (2, 7)
-BAR1, BAR2, BAR3, STEP2 = (5, 0), (5, 1), (5, 2), (3, 1)
+BAR1, BAR2, BAR3, BAR4, STEP2 = (5, 0), (5, 1), (5, 2), (5, 3), (3, 1)
 THREE_BARS_AGO = (440, 200)  # on the sampling page
-STRIP_HOLD, MODE = (2, 4), (2, 5)
-EXIT_LOOP = (476, 133)  # the LOOP page's button
+STRIP_HOLD = (2, 4)
+EXIT_LOOP = (715, 73)  # on view D
 # The buttons of the arranger page, which PATTERN opens
 ARRANGER_REC, ARRANGER_LOOP, ARRANGER_WAV, ARRANGER_CLEAR = (243, 390), (400, 390), (557, 390), (714, 390)
 DIALOG_CANCEL, DIALOG_SAVE_OVER = (268, 287), (532, 287)  # the two choices of SAVE OVER's question
@@ -796,7 +796,7 @@ def check_copy(r, c):
 
 
 def check_loop(r, c):
-    """MODE, then a pad for IN and for OUT: MAIN goes round that beat, in time, and the header says so. Another pad moves
+    """BAR 4, then a pad for IN and for OUT: MAIN goes round that beat, in time, and the header says so. Another pad moves
     the OUT, and LENGTH halves it again. A snapshot keeps the loop, letting go brings the take back on its beat, and the
     snapshot loops again. A take of MAIN is as long as its loop."""
     p, s = Panel(r), r.session
@@ -812,7 +812,7 @@ def check_loop(r, c):
         return [k.left for k in found]
 
     s.pump(2.2)
-    p.press(MODE)
+    p.press(BAR4)
     p.pad(12)  # the top left one, the first beat
     s.pump(0.3)
     s.shot(os.path.join(OUT, "loop_in.png"))
@@ -845,24 +845,24 @@ def check_loop(r, c):
     s.pump(2.2)  # on the next bar
     free = heard("let go")
     c.expect(len(free) >= 6 and set(free) == set(want), "let go, MAIN should play the take %s: %s" % (want, free))
-    p.press(MODE)
+    p.press(BAR2)
     p.press(STEP1)
     c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "step 1 does not arm: %s" % log.recent())
     s.pump(4.5)  # its bar, then as much of it as the loop needs
     again = heard("the snapshot")
     c.expect(len(again) >= 6 and len(set(again)) == 1 and again[0] in want, "the snapshot should loop a beat: %s" % again)
     s.shot(os.path.join(OUT, "loop_layout.png"))
-    p.shift(MODE)
-    c.expect(log.wait("LOOP off", 2, s.pump), "SHIFT + MODE does not let go of it: %s" % log.recent())
+    p.press(BAR4)  # to the view, then again for the loop
+    p.press(BAR4)
+    c.expect(log.wait("LOOP off", 2, s.pump), "BAR 4 does not let go of it: %s" % log.recent())
     s.pump(3.2)
-    p.shift(MODE)
-    c.expect(log.wait("LOOP the last 1 BEAT", 2, s.pump), "SHIFT + MODE does not loop: %s" % log.recent())
+    p.press(BAR4)
+    c.expect(log.wait("LOOP the last 1 BEAT", 2, s.pump), "BAR 4 does not loop: %s" % log.recent())
     last = heard("the last beat")
-    c.expect(len(last) >= 6 and len(set(last)) == 1, "SHIFT + MODE should loop the last beat: %s" % last)
-    p.press(MODE)
+    c.expect(len(last) >= 6 and len(set(last)) == 1, "BAR 4 should loop the last beat: %s" % last)
     s.send("enc %d 1" % KNOB_LENGTH)
     c.expect(log.wait("LOOP 2 BEATS", 2, s.pump), "LENGTH does not double it: %s" % log.recent())
-    p.press(MODE)
+    p.press(BAR2)
     input_main(r, c, log)
     s.pump(2.5)  # both its beats have played
     s.shot(os.path.join(OUT, "loop_length.png"))

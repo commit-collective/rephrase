@@ -157,6 +157,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     view_.layout = defaults.layout;
     aheadBars_ = std::clamp(defaults.timelineAheadBars, 1, 16);
     view_.sampling = defaults.sampling;
+    askTrack();
     engine_.setPhonesTakes(! view_.sampling);
     setPitchRange(defaults.pitchRange);
     view_.inputMonitor = defaults.inputMonitor;
@@ -214,6 +215,8 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::Layout:
         if (fxPage())
             fxTile_ = c.value;
+        else if (loopPage() && c.value == static_cast<int>(gui::home::Layout::Loop))
+            toggleLoop();
         else
             pickLayout(c.value);
         break;
@@ -259,9 +262,6 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::StripUp:
         if (stripFx_.lift(gate_.on()))
             sendMainFx();
-        break;
-    case H::Loop:
-        toggleLoop();
         break;
     case H::StripHold:
         stripHold();
@@ -1862,8 +1862,8 @@ void Home::setTimelineSpan(int backBars, int aheadBars)
     aheadBars_ = std::clamp(aheadBars, 1, 16);
 }
 
-// BAR 1 to 3, but on the FX page, and the A B C boxes: the layout, out of SAMPLING and the pages over it. A take being
-// recorded goes on.
+// BAR 1 to 4, but on the FX page, and the layouts' boxes: the layout, out of SAMPLING and the pages over it. A take
+// being recorded goes on.
 void Home::pickLayout(int index)
 {
     if (index < 0 || index >= gui::home::kLayouts)
@@ -1878,6 +1878,7 @@ void Home::setLayout(int index)
     if (index < 0 || index >= gui::home::kLayouts || index == static_cast<int>(view_.layout))
         return;
     view_.layout = static_cast<gui::home::Layout>(index);
+    askTrack();
     keptChanged_ = true;
     APP_LOG_INFO("app", "LAYOUT %s", gui::home::kLayoutNames[index]);
 }
@@ -1891,6 +1892,7 @@ void Home::setMode(ModeState to)
         engine_.setPhonesTakes(! to.sampling); // while sampling, PHONES is the input's alone
         setOver(PageKind::Layout);             // a page of the other mode does not stay over this one
         track_.off();                          // the pads record there, and launch here
+        askTrack();
         keptChanged_ = true;
         APP_LOG_INFO("app", "MODE %s", to.sampling ? "SAMPLING" : "PERFORMING");
     }
@@ -1921,17 +1923,11 @@ void Home::readTakes(double nowMs)
     view_.transport.startBeats = s.startBeats;
     view_.page = fxPage()         ? gui::home::HomePage::Fx
                  : stemsPage()    ? gui::home::HomePage::Stems
-                 : loopPage()     ? gui::home::HomePage::Loop
                  : groovePage()   ? gui::home::HomePage::Groove
                  : slicePages()   ? gui::home::HomePage::Slice
                  : arrangerPage() ? gui::home::HomePage::Arranger
                                   : gui::home::HomePage::None;
     view_.track = track_.on();
-    t.hint = track_.on()      ? "TRACK \xC2\xB7 A PAD SELECTS ITS TAKE"
-             : gate_.on()     ? "PADS WAIT \xC2\xB7 STRIP HOLD: THE DROP"
-             : loopLeaves()   ? "LOOP \xC2\xB7 SHIFT + MODE: KEEP"
-             : loopNow().on() ? "LOOP \xC2\xB7 SHIFT + MODE: EXIT"
-                              : "LOOP \xC2\xB7 PADS: MAIN'S 16 BEATS";
     t.focus = -1;
     t.deckTempo = static_cast<float>(view_.link.tempo);
     // From MAIN, its own loop comes before the deck's, as in the engine
@@ -2020,8 +2016,6 @@ void Home::readTakes(double nowMs)
     readStemWaves(budget);
     fillLoop();
     wear(nowMs);
-    t.firstStep = snapshotPage_ * kSnapshotsPerPage + 1;
-    t.lastStep = t.firstStep + kSnapshotsPerPage - 1;
     fillGate();
     fillSnapshots();
 }
@@ -3196,7 +3190,6 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::PadModeScale] = {stemsPage() ? M::On : M::Off, lc::white};
     f[hal::Control::StripModeRepeat] = {view_.loop.waits || view_.loop.leaves ? M::BlinkFast
                                         : view_.loop.on                       ? M::BlinkSlow
-                                        : loopPage()                          ? M::On
                                                                               : M::Off,
                                         lc::white};
     f[hal::Control::Rec] = {arrangerPage() && arranger_.recording() ? M::On : M::Off, lc::white};
@@ -3291,7 +3284,7 @@ void Home::frame(double nowMs)
     in.page = page_;
     in.decks = deckClocks_;
     in.frame = gui::home::frameOf(view_);
-    in.widthPx = gui::home::timelineWidth(in.frame);
+    in.widthPx = gui::home::kTimelineWidth;
     in.backBars = zoomedBars(backBars_, zoom_);
     in.aheadBars = zoomedBars(aheadBars_, zoom_);
     // The browse knob's cursor, while it shows

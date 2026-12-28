@@ -35,8 +35,6 @@ void Navigator::lamps(surface::LampFrame& f) const
     {
         for (const C key : {C::PadModeSlice, C::PadModeHotSlice, C::PadModeScale, C::FxSelect})
             f[key] = {};
-        if (home_.page().kind == PageKind::Loop && f[C::StripModeRepeat].mode == M::On) // a loop's blink stays
-            f[C::StripModeRepeat] = {};
         if (! home_.arranging())
             f[C::Pattern] = {};
         if (! shift_) // with SHIFT they are the step keys' page
@@ -90,11 +88,6 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
         toggle(PageKind::Stems);
         return true;
     }
-    if (e.control == C::StripMode && press && ! shift_)
-    {
-        toggle(PageKind::Loop);
-        return true;
-    }
     if (e.control == C::FxSelect && press && ! shift_)
     {
         toggle(PageKind::Fx);
@@ -105,10 +98,17 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
         toggle(PageKind::Arranger);
         return true;
     }
-    // A layout or the mode picked under PROJECT or the snapshots is shown, not left out of sight. Home does the rest.
-    const bool layout = e.control == C::Bar1 || e.control == C::Bar2 || e.control == C::Bar3;
-    if ((layout || e.control == C::LiveSampling) && press && ! shift_ && overHome(current().kind))
-        show({PageKind::Layout, home_.page().layout, home_.page().sampling});
+    // A layout or the mode picked under PROJECT or the snapshots is shown, not left out of sight
+    if (press && ! shift_ && overHome(current().kind))
+    {
+        if (e.control >= C::Bar1 && e.control <= C::Bar4)
+        {
+            show({PageKind::Layout, static_cast<int>(e.control) - static_cast<int>(C::Bar1), false});
+            return true;
+        }
+        if (e.control == C::LiveSampling) // Home does the rest
+            show({PageKind::Layout, home_.page().layout, home_.page().sampling});
+    }
     return project_.control(e, shift_, nowMs) || snapshots_.control(e, shift_, nowMs);
 }
 

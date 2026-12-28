@@ -70,7 +70,7 @@ void waveforms(int back, int ahead)
         const Frame frame = gui::home::frameOf(*view);
         app::TimelineInput in;
         in.nowMs = 10000;
-        in.widthPx = gui::home::timelineWidth(frame);
+        in.widthPx = gui::home::kTimelineWidth;
         in.frame = frame;
         in.backBars = back;
         in.aheadBars = ahead;

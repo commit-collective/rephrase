@@ -47,7 +47,8 @@ void layouts()
 {
     using gui::home::Layout;
     CHECK(app::layoutNamed("A") == Layout::Sequence && app::layoutNamed("C") == Layout::Grid);
-    CHECK(app::layoutNamed("") == Layout::Pads && app::layoutNamed("D") == Layout::Pads); // the first run
+    CHECK(app::layoutNamed("") == Layout::Pads && app::layoutNamed("E") == Layout::Pads); // the first run
+    CHECK(app::layoutNamed("D") == Layout::Loop);
     // The kept file: the PHONES blend is not in it
     CHECK(app::keptText(Layout::Grid, true, false) == "view=C\ninput_monitor=1\nsampling=0\n");
 }

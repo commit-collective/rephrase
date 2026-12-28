@@ -413,7 +413,7 @@ private:
     void setGroove(int slot, int what, const engine::Groove& g); // `what`: the edit, for the undo step
     void fillGroove();
     void exitLoop();
-    void loopPress(int beat); // on the LOOP page (HomeLoop.cpp)
+    void loopPress(int beat); // on view D (HomeLoop.cpp)
     void toggleLoop();
     void sendLoop(const engine::LoopSpec& to, bool last = false); // `last`: the last beats played, as many as it has
     void editLoop(int knob, ParamEdit::Kind kind, int value);
@@ -462,21 +462,31 @@ private:
     bool groovePage() const noexcept { return over_ == PageKind::Groove; }     // HOT SLICE
     bool slicePages() const noexcept { return slices(over_); }                 // SLICE or HOT SLICE: one waveform
     bool groovePads() const noexcept { return groovePage() && ! track_.on(); } // the pads are variations
-    // The page over the layout. FX and SLICE set the selected take, so the pads pick it there. The pads of the others
-    // have their own use.
+    // The page over the layout, and what it and view D ask of TRACK. FX and SLICE set the selected take, so the pads
+    // pick it there. The pads of the others have their own use, but the arranger's.
     void setOver(PageKind page) noexcept
     {
         over_ = page;
-        if (page == PageKind::Layout || page == PageKind::Arranger)
-            track_.page({});
+        askTrack();
+    }
+    void askTrack() noexcept
+    {
+        if (loopPage() || groovePage() || stemsPage())
+            track_.page(false);
+        else if (fxPage() || over_ == PageKind::Slice)
+            track_.page(true);
         else
-            track_.page(page == PageKind::Fx || page == PageKind::Slice);
+            track_.page({});
     }
     bool fxPage() const noexcept { return over_ == PageKind::Fx; }
     bool stemsPage() const noexcept { return over_ == PageKind::Stems; } // SCALE
-    bool loopPage() const noexcept { return over_ == PageKind::Loop; }   // MODE
+    // View D: the pads and the knobs are MAIN's loop's
+    bool loopPage() const noexcept
+    {
+        return over_ == PageKind::Layout && ! view_.sampling && view_.layout == gui::home::Layout::Loop;
+    }
     // A page in the layout's place, with the selected take's knobs
-    bool takePage() const noexcept { return slicePages() || fxPage() || stemsPage() || loopPage(); }
+    bool takePage() const noexcept { return slicePages() || fxPage() || stemsPage(); }
     // PATTERN: the arrangement in the layout's place. The pads and the knobs stay the layout's.
     bool arrangerPage() const noexcept { return over_ == PageKind::Arranger; }
     void selectTake(int slot);
@@ -549,7 +559,7 @@ private:
     float wetRound_ = 0;                                   // and its round in beats
     RoundWave<gui::home::kFxPicturePx> mainDry_, mainWet_; // MAIN's 16 beats before and after its effect
     void readWetWave();
-    int loopLength_ = engine::kLoopBarUnits; // what SHIFT + MODE loops: the last length set
+    int loopLength_ = engine::kLoopBarUnits; // what BAR 4 loops: the last length set
     engine::LoopSpec loopSent_;              // the last press's, until the engine has taken command loopAt_
     bool loopLeavesSent_ = false;
     std::uint32_t loopAt_ = 0;

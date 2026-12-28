@@ -1,4 +1,4 @@
-// Home's part of MAIN's loop: its page on MODE and SHIFT + MODE. What a pad and a knob do is in app/LoopPads.h, and the
+// Home's part of MAIN's loop: view D and BAR 4 on it. What a pad and a knob do is in app/LoopPads.h, and the
 // loop itself in engine/Looper.h.
 #include "app/Home.h"
 
@@ -107,7 +107,7 @@ void Home::toggleLoop()
     sendLoop({loopLength_, 0}, true);
 }
 
-// The LOOP page's knobs. LENGTH with no loop is what SHIFT + MODE loops
+// View D's knobs. LENGTH with no loop is what BAR 4 loops
 void Home::editLoop(int knob, ParamEdit::Kind kind, int value)
 {
     const auto now = loopNow();
@@ -149,7 +149,7 @@ bool Home::mainHeard() const noexcept
 
 void Home::fillLoop()
 {
-    if (! loopPage()) // an IN waits for its OUT on the page alone
+    if (! loopPage()) // an IN waits for its OUT on view D alone
         loopPads_.cancel();
     using Cell = gui::home::LoopView::Cell;
     auto& v = view_.loop;
@@ -158,7 +158,7 @@ void Home::fillLoop()
     v.waits = v.on && in.waits;
     v.leaves = v.on && snap_.loopLeaves;
     v.beatsLeft = snap_.loopBeats;
-    v.name = v.on ? lengthName(in.spec.length) : "";
+    v.name = lengthName(v.on ? in.spec.length : loopLength_);
     v.from = static_cast<float>(in.spec.start) / kUnitsPerBeat;
     v.to = static_cast<float>(in.spec.start + in.spec.length) / kUnitsPerBeat;
     v.heard = mainHeard();

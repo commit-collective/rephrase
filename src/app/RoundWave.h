@@ -1,5 +1,5 @@
 // The waveform of something that goes round: each column of what was heard, at the beat of the round it was heard. What
-// lies ahead of the beat now is from the round before. MAIN's 16 beats on the LOOP page, and a take behind its effects
+// lies ahead of the beat now is from the round before. MAIN's 16 beats on view D, and a take behind its effects
 // on the FX page. Plain code, tested on the host (tests/loop_pads_test.cpp).
 #pragma once
 

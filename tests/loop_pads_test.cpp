@@ -1,4 +1,4 @@
-// The LOOP page's pads and knobs (app/LoopPads.h) and its waveform (app/RoundWave.h).
+// View D's pads and knobs (app/LoopPads.h) and its waveform (app/RoundWave.h).
 #include "app/LoopPads.h"
 
 #include "app/RoundWave.h"

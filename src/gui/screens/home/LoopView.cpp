@@ -4,7 +4,10 @@
 #include "gui/screens/home/WaveDraw.h"
 #include "gui/theme/Theme.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
+#include <string>
 
 namespace gui::home
 {
@@ -20,45 +23,59 @@ float beatX(float beat) noexcept
     return kLoopWaveBox.x + beat * kLoopBeatW;
 }
 
-void head(DrawList& dl, const LoopView& loop, const ::gui::tokens::Palette& p)
+// What a press does now, or why there is no loop
+std::string hintOf(const LoopView& loop)
 {
-    const Box& box = kPageBox;
-    char text[48];
-    const char* hint = "PRESS THE BEAT IT STARTS ON";
+    char text[96];
+    if (loop.on && loop.leaves)
+    {
+        const int beats = std::max(static_cast<int>(std::ceil(loop.beatsLeft)), 1);
+        std::snprintf(text, sizeof text, "LETS GO IN %d %s", beats, beats == 1 ? "BEAT" : "BEATS");
+        return text;
+    }
+    if (loop.on && loop.waits)
+        return "STARTS WHEN IT HAS PLAYED";
     if (loop.on)
     {
-        std::snprintf(text, sizeof text, "LOOP %s", loop.name.c_str());
-        hint = loop.leaves  ? "LETS GO ON THE NEXT BAR"
-               : loop.waits ? "STARTS WHEN IT HAS PLAYED"
-                            : "A PAD MOVES THE NEAREST END";
+        const int first = static_cast<int>(loop.from) + 1, last = static_cast<int>(std::ceil(loop.to));
+        std::snprintf(text, sizeof text, last > first ? "FROM BEAT %d TO %d" : "ON BEAT %d", first, last);
+        return text;
     }
-    else if (loop.in >= 0)
-    {
-        std::snprintf(text, sizeof text, "IN ON BEAT %d", loop.in + 1);
-        hint = "PRESS THE BEAT IT ENDS ON";
-    }
-    else
-    {
-        std::snprintf(text, sizeof text, "MAIN IS NOT LOOPED");
-        if (! loop.heard)
-            hint = "NOTHING PLAYS ON MAIN";
-    }
-    const float y = box.y + kLoopExitH * 0.5f;
-    float right = box.x + box.w - 2;
+    if (loop.in >= 0)
+        return "PRESS THE BEAT IT ENDS ON";
+    if (! loop.heard)
+        return "NOTHING PLAYS ON MAIN";
+    return "PRESS THE BEAT IT STARTS ON, OR BAR 4 FOR THE LAST " + loop.name;
+}
+
+void head(DrawList& dl, const HomeView& view, const UiContext& ctx)
+{
+    const LoopView& loop = view.loop;
+    const auto& p = ctx.palette;
+    const Box& exit = kLoopExitBox;
+    const float y = exit.y + exit.h * 0.5f;
+    char in[24];
+    std::snprintf(in, sizeof in, "IN ON BEAT %d", loop.in + 1);
+    const std::string state = loop.on ? loop.name : loop.in >= 0 ? in : "OFF";
+    dl.text(kLoopWaveBox.x, y, Align::Left, TextStyleId::Heading, p.text, "LOOP");
+    dl.text(kLoopWaveBox.x + ctx.measure(TextStyleId::Heading, "LOOP") + 12, y, Align::Left, TextStyleId::Heading,
+            loop.on || loop.in >= 0 ? opaque(kLoopRgb) : p.muted, state);
+    float right = kLoopWaveBox.x + kLoopWaveBox.w;
     if (loop.on)
     {
-        const Box& exit = kLoopExitBox;
         const RectF r{exit.x, exit.y, exit.w, exit.h};
         if (loop.leaves)
             controlMark(dl, r, opaque(kLoopRgb), 2);
         else
             controlFill(dl, r, opaque(kLoopRgb));
-        dl.text(exit.x + exit.w * 0.5f, y, Align::Centre, TextStyleId::Label, loop.leaves ? opaque(kLoopRgb) : p.bg,
+        dl.text(exit.x + exit.w * 0.5f, y, Align::Centre, TextStyleId::HeadingS, loop.leaves ? opaque(kLoopRgb) : p.bg,
                 loop.leaves ? "KEEP LOOP" : "EXIT LOOP");
-        right = exit.x - 8;
+        right = exit.x - 30;
     }
-    dl.text(box.x + 2, y, Align::Left, TextStyleId::Label, loop.on || loop.in >= 0 ? p.text : p.muted, text);
-    dl.text(right, y, Align::Right, TextStyleId::Caption, p.muted, hint);
+    if (! view.note.empty())
+        dl.text(right, y, Align::Right, TextStyleId::Label, p.warn, view.note);
+    else
+        dl.text(right, y, Align::Right, TextStyleId::Label, loop.leaves ? opaque(kLoopRgb) : p.muted, hintOf(loop));
 }
 
 void wave(DrawList& dl, const HomeView& view, const ::gui::tokens::Palette& p)
@@ -101,33 +118,38 @@ void wave(DrawList& dl, const HomeView& view, const ::gui::tokens::Palette& p)
         playhead(dl, now, r.y, r.y + r.h, p.text);
 }
 
-void cells(DrawList& dl, const LoopView& loop, const ::gui::tokens::Palette& p)
+void keys(DrawList& dl, const LoopView& loop, const ::gui::tokens::Palette& p)
 {
     using Cell = LoopView::Cell;
+    const std::uint32_t orange = opaque(kLoopRgb);
     for (int pad = 0; pad < kLoopCells; ++pad)
     {
         const Cell cell = loop.cells[static_cast<std::size_t>(pad)];
         const Box b = loopBox(pad);
+        const RectF r{b.x, b.y, b.w, b.h};
         const bool lit = cell == Cell::Loop || cell == Cell::In;
-        const std::uint32_t ink = lit                   ? opaque(kLoopRgb, loop.waits ? 0.6f : 1.0f)
-                                  : cell == Cell::Ready ? opaque(kLoopBeatRgb, 0.3f)
-                                                        : opaque(kLoopBeatRgb, 0.08f);
-        controlFill(dl, {b.x + 1, b.y + 4, b.w - 2, b.h - 4}, pad == loop.head() ? p.text : ink);
+        const bool full = lit && ! loop.leaves && ! loop.waits; // waiting to start or to let go, it is only tinted
+        controlFill(dl, r, full ? orange : lit ? opaque(kLoopRgb, 0.22f) : p.unlit);
+        if (pad == loop.head())
+            controlMark(dl, r, p.text, 2);
+        else if (! full)
+            controlFrame(dl, r, lit ? orange : pad % 4 == 0 ? p.muted : p.lineStrong, 1);
         char text[16];
         std::snprintf(text, sizeof text, "%d", pad + 1);
-        dl.text(b.x + b.w * 0.5f, b.y + 2 + b.h * 0.5f, Align::Centre, TextStyleId::Label,
-                lit || pad == loop.head() ? p.bg
-                : cell == Cell::Ready     ? p.text
-                                          : p.muted,
+        dl.text(b.x + b.w * 0.5f, b.y + b.h * 0.5f, Align::Centre, TextStyleId::HeadingS,
+                full                  ? p.bg
+                : lit                 ? orange
+                : cell == Cell::Ready ? p.text
+                                      : p.muted,
                 text);
     }
 }
 } // namespace
 
-void loopPage(DrawList& dl, const HomeView& view, const UiContext& ctx)
+void loopView(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
-    head(dl, view.loop, ctx.palette);
+    head(dl, view, ctx);
     wave(dl, view, ctx.palette);
-    cells(dl, view.loop, ctx.palette);
+    keys(dl, view.loop, ctx.palette);
 }
 } // namespace gui::home

@@ -47,10 +47,7 @@ float tileX(int i)
     return tileBox(i).x;
 }
 
-// The line over the miniature pads
-constexpr float kCaptionY = kMiniTop - 12;
 constexpr float kSideW = kMeterW / 2;
-constexpr float kContentLeft = kPageBox.x, kContentRight = 528;
 constexpr float kBelowTiles = kTilesTop + kTilesHeight + 6; // the first free line under the deck tiles
 
 // The takes: the pads as they lie, pad 1 at the bottom left.
@@ -105,7 +102,7 @@ void meters(DrawList& dl, const HomeView& view, const tk::Palette& p)
 {
     for (int which = 0; which < 2; ++which)
     {
-        const Box b = meterBox(frameOf(view), which);
+        const Box b = meterBox(which);
         const bool in = which == 0;
         const Column m{b.y + kMeterLabelH, b.y + b.h};
         const std::uint32_t back = in && ! view.lineIn       ? withAlpha(p.warn, 0.4f)
@@ -176,7 +173,7 @@ void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const Lin
     }
 }
 
-// The layout selector at the right of Rephrase's own tile: A, B, C, the one in use filled.
+// The layout selector at the right of Rephrase's own tile: a letter each, the one in use filled.
 void layoutSelector(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
@@ -275,109 +272,6 @@ void encoders(DrawList& dl, const HomeView& view, const UiContext& ctx)
     }
 }
 
-// What the armed or recording take does, over the pads. Else what a pad does.
-void takeLine(DrawList& dl, const TakesView& t, const tk::Palette& p)
-{
-    using S = TakeCell::State;
-    char text[64];
-    if (t.focus < 0)
-    {
-        std::string line(t.hint);
-        if (t.firstStep > 1) // not the first page of them
-            line = "STEPS " + std::to_string(t.firstStep) + " TO " + std::to_string(t.lastStep) + " \xC2\xB7 " + line;
-        dl.text(kRight, kCaptionY, Align::Right, TextStyleId::Caption, p.muted, line);
-        return;
-    }
-    const auto& f = t.cells[static_cast<std::size_t>(t.focus)];
-    TakeCell c = f; // a new take of a playing pad: as it records
-    if (f.state == S::Playing)
-    {
-        c.state = f.next;
-        c.waiting = f.nextWaiting;
-        c.waitBeats = f.nextWaitBeats;
-        c.progress = f.nextProgress;
-        c.beats = f.nextBeats;
-    }
-    if (c.state == S::Armed && t.cells[static_cast<std::size_t>(t.focus)].reading)
-        std::snprintf(text, sizeof text, "%d \xC2\xB7 READING THE TRACK", t.focus + 1);
-    else if (c.state == S::Armed && c.waiting)
-        std::snprintf(text, sizeof text, "%d \xC2\xB7 WAITING FOR BEATS", t.focus + 1);
-    else if (c.state == S::Armed)
-        std::snprintf(text, sizeof text, "%d \xC2\xB7 IN %.1f BEATS", t.focus + 1, static_cast<double>(c.waitBeats));
-    else
-        std::snprintf(text, sizeof text, "%d \xC2\xB7 REC %.1f / %d", t.focus + 1,
-                      static_cast<double>(c.progress * static_cast<float>(c.beats)), c.beats);
-    dl.text(kRight, kCaptionY, Align::Right, TextStyleId::Caption, p.text, text);
-}
-
-// A pad's progress, inside the selection frame so that the frame never covers it.
-void progressStrip(DrawList& dl, const RectF& r, float progress, float height, std::uint32_t colour)
-{
-    constexpr float kInset = 5; // the selection frame's 3 px and a dark gap
-    dl.fill({r.x + kInset, r.y + r.h - kInset - height, (r.w - 2 * kInset) * std::clamp(progress, 0.0f, 1.0f), height},
-            colour);
-}
-
-// One pad's take: its number and its length in the top corners, its name under them, and its look (PadLook), with
-// a bar at the bottom: how far it recorded, or how far it is through its loop as it plays. A take off the deck's
-// tempo says it in place of its name.
-void cell(DrawList& dl, const TakeCell& c, int pad, const Box& b, const UiContext& ctx)
-{
-    using S = TakeCell::State;
-    const auto& p = ctx.palette;
-    const RectF r{b.x, b.y, b.w, b.h};
-    const PadLook look = padLook(c);
-    const PadColours k = padColours(look, ctx, 0.85f);
-    if (k.fill != 0)
-        controlFill(dl, r, k.fill);
-    controlFrame(dl, r, k.frame, k.frameWidth);
-    const bool again = c.state == S::Playing && c.next != S::Empty;
-    if (look == PadLook::Recording)
-        progressStrip(dl, r, again ? c.nextProgress : c.progress, 4, p.text);
-    else if (c.state == S::Playing && showsPlace(c))
-        progressStrip(dl, r, c.progress, 3, p.text);
-    const float pad2 = tk::space[2], top = r.y + 12;
-    char text[16];
-    std::snprintf(text, sizeof text, "%d", pad);
-    dl.text(r.x + pad2, top, Align::Left, TextStyleId::Label, k.text, text);
-    if (c.state == S::Empty)
-    {
-        if (! c.notice.empty()) // why a take could not be made, for a moment
-            dl.text(r.x + r.w * 0.5f, r.y + r.h * 0.6f, Align::Centre, TextStyleId::Caption, p.warn,
-                    fitted(ctx.measure, TextStyleId::Caption, c.notice, r.w - 2 * pad2));
-        return;
-    }
-    if (c.beats > 0)
-    {
-        std::snprintf(text, sizeof text, "%d", c.beats);
-        dl.text(r.x + r.w - pad2, top, Align::Right, TextStyleId::Label, k.text, text);
-    }
-    const float nameY = r.y + r.h - 16;
-    if (c.tempoOff)
-        dl.text(r.x + pad2, nameY, Align::Left, TextStyleId::Caption, p.warn, "TEMPO");
-    else if (c.onMain && c.stale) // MAIN has heard it for long
-    {
-        std::snprintf(text, sizeof text, "%d BARS", c.heardBars);
-        dl.text(r.x + pad2, nameY, Align::Left, TextStyleId::Caption, p.warn, text);
-    }
-    else if (! c.name.empty())
-        dl.text(r.x + pad2, nameY, Align::Left, TextStyleId::Caption, k.text,
-                fittedName(ctx.measure, TextStyleId::Caption, c.name, r.w - 2 * pad2));
-}
-
-void takes(DrawList& dl, const TakesView& t, const UiContext& ctx)
-{
-    takeLine(dl, t, ctx.palette);
-    for (int i = 0; i < 16; ++i)
-    {
-        const Box b = miniPadBox(i);
-        cell(dl, t.cells[static_cast<std::size_t>(i)], i + 1, b, ctx);
-        if (i == t.selected && t.cells[static_cast<std::size_t>(i)].state != TakeCell::State::Empty)
-            controlMark(dl, {b.x, b.y, b.w, b.h}, ctx.palette.text, 3);
-        if (i == t.browseTake)
-            browseMark(dl, {b.x, b.y, b.w, b.h}, ctx.palette);
-    }
-}
 // The note for the DJ, flush with `right`. Gives where what stands before it has to end.
 float noteText(DrawList& dl, const HomeView& view, const UiContext& ctx, float y, float right)
 {
@@ -472,14 +366,8 @@ void takeName(DrawList& dl, const UiContext& ctx, const TakeCell& c, float x, fl
     padName(dl, ctx, c.name.empty() ? std::string("UNNAMED") : c.name, x, y, width, true,
             c.name.empty() ? ctx.palette.muted : ctx.palette.text, large);
 }
-// The panel over the miniature pads: the selected take on two lines
-void selectedTake(DrawList& dl, const HomeView& view, const UiContext& ctx)
-{
-    const float y = kPanelTop + 6;
-    if (const TakeHead head = takeHead(dl, view, ctx, kPanelLeft, y); head.take != nullptr)
-        takeName(dl, ctx, *head.take, kPanelLeft, y + 24, kRight - kPanelLeft, true);
-}
-// The same on the one line of a page without the decks' tiles, up to `right`. There the note for the DJ, else `aside`.
+// The selected take on the one line of a page without the decks' tiles, up to `right`. There the note for the DJ, else
+// `aside`.
 void takeRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float right, const std::string& aside = {})
 {
     right = noteText(dl, view, ctx, kSlimTitleY, right);
@@ -696,9 +584,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         takePage(dl, view, ctx);
         break;
     case Frame::Loop:
-        loopPage(dl, view, ctx);
-        selectedTake(dl, view, ctx);
-        takes(dl, view.takes, ctx);
+        loopView(dl, view, ctx);
         break;
     case Frame::Capture:
         captureBars(dl, view, ctx);

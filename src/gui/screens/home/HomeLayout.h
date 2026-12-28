@@ -36,28 +36,23 @@ inline constexpr float kSlimTitleY = 63, kSlimTop = 76;
 // label over a column of two thin sides, L and R. They start under the title row and end with the content.
 inline constexpr float kMeterX = 4, kMeterW = 12, kMeterPitch = 26, kMeterLabelH = 16, kMeterBottom = kContentBottom;
 inline constexpr float kMetersRight = kMeterX + kMeterPitch + kMeterW; // the content starts a little right of it
-inline constexpr float meterTop(Frame frame) noexcept
+inline constexpr Box meterBox(int which) noexcept                      // 0 IN, 1 OUT, label included
 {
-    return frame == Frame::Grid ? kSlimTop : 118;
+    return {kMeterX + static_cast<float>(which) * kMeterPitch, kSlimTop, kMeterW, kMeterBottom - kSlimTop};
 }
-inline constexpr Box meterBox(Frame frame, int which) noexcept // 0 IN, 1 OUT, label included
-{
-    return {kMeterX + static_cast<float>(which) * kMeterPitch, meterTop(frame), kMeterW,
-            kMeterBottom - meterTop(frame)};
-}
-// The frames with the meters, and those with the decks' tiles and the A B C boxes under the header
+// The frame with the meters, and those with the decks' tiles and the layouts' boxes under the header
 inline constexpr bool hasMeters(Frame frame) noexcept
 {
-    return frame == Frame::Grid || frame == Frame::Loop;
+    return frame == Frame::Grid;
 }
 inline constexpr bool hasTiles(Frame frame) noexcept
 {
-    return frame == Frame::Sequence || frame == Frame::Capture || frame == Frame::Loop;
+    return frame == Frame::Sequence || frame == Frame::Capture;
 }
 // A touch on the IN meter, with a finger's width round it, but not into OUT.
 inline bool inMeterAt(Frame frame, int x, int y) noexcept
 {
-    const Box m = meterBox(frame, 0);
+    const Box m = meterBox(0);
     return hasMeters(frame) && Box{m.x - 8, m.y - 4, m.w + 13, m.h + 8}.holds(x, y);
 }
 
@@ -84,8 +79,6 @@ inline int captureBarAt(int x, int y) noexcept
                       CaptureView::kBars - 1);
 }
 
-// The place of MAIN's loop, beside the miniature pads
-inline constexpr Box kPageBox{78, 118, 450, kContentBottom - 118};
 // Layout A: the bars' numbers over a row for each take. The loops stand across the box, the rows' labels at its sides.
 inline constexpr float kSequenceBarH = 18, kSequenceMostRowH = 51;
 inline constexpr Box kSequenceBox{170, 118, 520, kContentBottom - 118};
@@ -205,12 +198,9 @@ inline GridBoxes gridBoxes(const TimelineView& t, bool lineIn) noexcept
     return g;
 }
 
-// The timeline's width in each frame, a column of its waveforms for each pixel (app/Home fills it at that width)
-inline constexpr int timelineWidth(Frame frame) noexcept
-{
-    return static_cast<int>(frame == Frame::Grid ? kGridBox.w : kPageBox.w);
-}
-static_assert(timelineWidth(Frame::Grid) <= kTimelinePx);
+// The timeline's width in C, a column of its waveforms for each pixel (app/Home fills it at that width)
+inline constexpr int kTimelineWidth = static_cast<int>(kGridBox.w);
+static_assert(kTimelineWidth <= kTimelinePx);
 // Layout B's pads, four by four as on the panel (pad 1 bottom left), and the snapshots on the step keys under them
 inline constexpr Box kBigPadsBox{kScreenLeft, 58, kScreenRight - kScreenLeft, 274};
 inline constexpr float kSnapshotLineY = 346, kSnapshotTop = 360, kSnapshotW = 46, kSnapshotPitch = 48.9f;
@@ -250,19 +240,6 @@ inline Box bigPadBox(const Box& r, int i) noexcept
     return {std::round(r.x + static_cast<float>(column) * (w + kBigPadGap)),
             std::round(r.y + static_cast<float>(row) * (h + kBigPadGap)), std::round(w), std::round(h)};
 }
-// The panel at the right of the pages: the selected take, then the pads in miniature under it.
-inline constexpr float kPanelLeft = 540, kPanelTop = 118;
-inline constexpr float kMiniLeft = kPanelLeft, kMiniTop = 184, kMiniGap = 5;
-inline constexpr float kMiniW = (kScreenRight - kMiniLeft - 3 * kMiniGap) / 4;
-inline constexpr float kMiniH = (kContentBottom - kMiniTop - 3 * kMiniGap) / 4;
-inline Box miniPadBox(int i) noexcept
-{
-    const int column = i % 4, row = 3 - i / 4;
-    return {std::round(kMiniLeft + static_cast<float>(column) * (kMiniW + kMiniGap)),
-            std::round(kMiniTop + static_cast<float>(row) * (kMiniH + kMiniGap)), std::round(kMiniW),
-            std::round(kMiniH)};
-}
-
 // HOT SLICE's cells, as the pads lie, and the one under a touch, 0 to 15, or -1
 inline Box grooveCellBox(int i) noexcept
 {
@@ -276,22 +253,11 @@ inline int grooveCellAt(int x, int y) noexcept
     return -1;
 }
 
-// The miniature pad under a touch, 0 to 15, or -1
-inline int miniPadAt(int x, int y) noexcept
-{
-    for (int i = 0; i < 16; ++i)
-        if (miniPadBox(i).holds(x, y))
-            return i;
-    return -1;
-}
-
-// The take under a touch, 0 to 15, or -1: its row in A and C, or its pad in B, SAMPLING and beside MAIN's loop.
+// The take under a touch, 0 to 15, or -1: its row in A and C or its pad in B and SAMPLING.
 inline int takeAt(const HomeView& view, int x, int y) noexcept
 {
     const Frame frame = frameOf(view);
     const TimelineView& t = view.timeline;
-    if (frame == Frame::Loop)
-        return miniPadAt(x, y);
     if (frame == Frame::Sequence)
         return sequencePadAt(view.sequence, x, y);
     if (frame == Frame::Pads)
@@ -379,7 +345,7 @@ inline int encoderAt(int x, int y) noexcept
     return std::clamp(k, 1, 6);
 }
 
-// The layout selector, at the right of Rephrase's own tile: three boxes side by side.
+// The layout selector, at the right of Rephrase's own tile: a box for each side by side.
 inline constexpr float kLayoutBoxSize = 20, kLayoutBoxGap = 4;
 inline Box layoutBox(int i) noexcept
 {

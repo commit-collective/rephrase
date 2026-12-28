@@ -11,7 +11,8 @@ The screen takes about half the processor time it did.
 ### Compatibility changes
 
 - PATTERN opens the arranger page. SHIFT + PATTERN plays and stops the arrangement, and REC on the page records it.
-- The arrangement is no longer view D. BAR 4 has no view now.
+- BAR 4 shows the loop of MAIN as view D, in place of the arrangement. Press it again to loop the last beats or to let go.
+- MODE and SHIFT + MODE do nothing now.
 - MUTE turns TRACK on and off, where the pads select a take without launching it.
 - SCENE turns CUE on and off. The snapshot table opens with a tap on SNAPSHOTS on view B.
 - On the FX and SLICE pages the pads select a take instead of launching it, until you tap MUTE.
@@ -31,6 +32,7 @@ The screen takes about half the processor time it did.
 - View A shows the whole sequence of what you hear, standing still, with the loops of each take one after the other.
 - View B has bigger pads that fill up as their loops go round, over the part of the take that plays. The decks and MAIN's waveform are no longer on it.
 - View C is one grid: the decks that are live, the takes you hear by title and cut at their loops, and MAIN, on the same bars.
+- View D is MAIN's loop over the whole width, with large keys for its 16 beats.
 - The takes' waveforms follow WAVEFORM in the settings. Only the stem page keeps the stems' colours.
 - What you can press has round corners, and what only shows something is square.
 

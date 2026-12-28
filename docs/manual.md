@@ -53,7 +53,7 @@ from audio it already heard, even if you were performing.
 ## Sampling
 
 **LIVE SAMPLING** opens the sampling page and turns the input monitor on. Press it again, or press **BACK**, to return
-to the page you came from. **BAR 1**, **2** or **3** goes straight to a view. Leaving turns the monitor off, and a take
+to the page you came from. A **BAR** key goes straight to a view. Leaving turns the monitor off, and a take
 that is armed or recording goes on. The bottom row of the screen shows what the knobs control.
 
 The page shows the input's last eight bars, with the current one at the right. What a take records is red as it comes in,
@@ -226,7 +226,7 @@ pads light up in violet for the selected take, dim green for the ones that play 
 pad does nothing.
 
 The FX and SLICE pages turn TRACK on by themselves, since their knobs belong to one take. Your pads launch
-again when you leave the page, or when you tap MUTE on it. The HOT SLICE, stem and LOOP pages turn it off, because their
+again when you leave the page, or when you tap MUTE on it. The HOT SLICE page, the stem page and view D turn it off, because their
 pads do something else. Hold MUTE there to pick another take. LIVE SAMPLING turns it off too.
 
 You can also tap a clip or a pad on the screen, or tap a pad with **SHIFT** held. Let go of that one within a second,
@@ -737,10 +737,10 @@ always starts with the effect off.
 
 ### Loop MAIN
 
-Hold a part of what Rephrase plays on MAIN and let it go round, to build tension or to stretch a moment. Press **MODE** to
-open the LOOP page, and MODE again to close it.
+Hold a part of what Rephrase plays on MAIN and let it go round, to build tension or to stretch a moment. Press
+**BAR 4** to open view D.
 
-The page shows MAIN's waveform over 16 beats, four bars, with a line where MAIN is. The 16 pads are those beats, a
+The view shows MAIN's waveform over 16 beats, four bars, with a line where MAIN is. The 16 pads are those beats, a
 bar on each row from the top row down, and the white pad moves along with the music. What is ahead of the line is dimmer: it is from the
 four bars before. The top left pad is the first beat of the bar MAIN starts playing in. The count starts there again with
 each snapshot or drop.
@@ -750,17 +750,19 @@ each snapshot or drop.
 - **It starts at once** when those beats have just gone by. If the OUT is still to come, MAIN plays on up to it and the
   loop starts there. Its pads blink until then.
 - **Tap another pad** while it loops to move the end that is nearest, IN or OUT.
-- **EXIT LOOP** on the screen, or **SHIFT + MODE**, lets go of the loop on the next bar, or where LAUNCH QUANTIZE is
-  set. The header counts down to it and MODE's lamp blinks fast. Press again before then to keep the loop. Moving or
-  resizing it keeps it too. Your pads carry on as they were, in time, so there is no need for a snapshot. SHIFT + MODE
-  works on any page. With no loop on, it loops the last beats played, as
-  many as your last loop had, or one bar to begin with.
+- **BAR 4 again**, or **EXIT LOOP** on the screen, lets go of the loop on the next bar, or where LAUNCH QUANTIZE is
+  set. The view counts down to it. Press again before then to keep the loop. Moving or resizing it keeps it too. Your
+  pads carry on as they were, in time, so there is no need for a snapshot.
+- **BAR 4 with no loop on** loops the last beats played, as many as your last loop had, or one bar to begin with. The
+  view says how many.
+
+From another view or page, the first press of BAR 4 only opens the view. The loop goes on when you leave it.
 
 You can touch the beats on the screen too. Two knobs shape the loop:
 
 | Knob | What it does |
 |---|---|
-| 1, LENGTH | Halves or doubles the loop, from 1/8 beat to 16 beats. With no loop on, it sets what SHIFT + MODE loops |
+| 1, LENGTH | Halves or doubles the loop, from 1/8 beat to 16 beats. With no loop on, it sets what BAR 4 loops |
 | 2, MOVE | Moves the loop a beat a click. It always starts on a beat |
 
 Touch LENGTH's value to put it back to one bar.
@@ -779,7 +781,7 @@ To keep a loop as a take, turn INPUT to MAIN and leave LENGTH on LOOP. A loop of
 from its IN.
 With any other length the take has LENGTH's fallback, 4 beats to begin with, and starts on your GRID.
 While a loop is on, the box at the top right shows its length on every page. The word REPEAT next to MODE blinks
-slowly, or fast while the loop waits.
+slowly, or fast while the loop waits to start or to let go.
 
 ## Sessions
 
@@ -815,13 +817,13 @@ knobs and NUDGE still work with the page open. BACK or PROJECT closes it. Up to 
 
 ## Screen
 
-Without SHIFT, press **BAR 1**, **2** or **3**, or tap **A**, **B** or **C** in Rephrase's own tile, top right. B and C
-have no tiles, so leave them with a BAR key. BAR 4 has no view. On the [FX page](#the-fx-page) the BAR keys pick an effect
+Without SHIFT, press **BAR 1** to **BAR 4**, or tap **A** to **D** in Rephrase's own tile, top right. Only A and the
+sampling page have the tile, so leave the others with a BAR key. On the [FX page](#the-fx-page) the BAR keys pick an effect
 instead. The lit BAR key shows the view, and the small lamps above
 the keys show the [snapshot page](#snapshots). Rephrase starts on B the first time, then on the view you left.
 
 **BACK** returns to the page you were on before: the previous view, the sampling page, or the view under PROJECT, the snapshot table, the settings,
-the SLICE and HOT SLICE pages, the stem page, the FX page, the LOOP page or the arranger page. Pressing the open
+the SLICE and HOT SLICE pages, the stem page, the FX page or the arranger page. Pressing the open
 page's own key shows the view again. Only that key is lit. **HOME** closes every page, the sampling page too, and shows the view.
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
@@ -842,6 +844,7 @@ why it has none.
 | A · Sequence | Everything you hear, from where it starts together to where it does again. Tap a take row to select it. |
 | B · Pads | Large pads with take names, lengths, waveforms and progress, and the snapshots on the step keys. Tap a pad to select it, or a snapshot to do what its step key does. |
 | C · Grid | The decks that play, the takes you hear and MAIN under each other on the master's bars. Tap a deck to pick it as the input, or a take's line to select it. |
+| D · Loop | The 16 beats MAIN goes round in, on the pads, to [loop a part of them](#loop-main). |
 
 B shows the pads as they are on the panel. A pad on MAIN is green and fills up as its loop goes round, a recording fills up
 in red, and a pad in white outlines is not on MAIN. Under them are the 16 snapshots of the page on the step keys. Each has
@@ -860,13 +863,13 @@ MAIN is at the bottom. LINE IN has a lane when no deck is on the link.
 
 A and C show up to eight take rows, in pad order. With more takes, the rows go first to the selected one,
 then to those recording or armed, then to those you hear. In A, "N HIDDEN" counts
-the rest. The SLICE, HOT SLICE, FX and stem pages show the selected take's number, BPM and name at the top, and the
-LOOP page above its small pads. The BPM is the one the take was recorded at, and stays the same when the master's tempo
+the rest. The SLICE, HOT SLICE, FX and stem pages show the selected take's number, BPM and name at the top.
+The BPM is the one the take was recorded at, and stays the same when the master's tempo
 changes.
 
 On a pad the number and the length stay in the top corners. On a big pad the name sits between them, and what the
 take waits for is over its waveform. A long name is cut with "...", but its BPM and number stay at the end. On the selected
-pad it scrolls instead, as it does above the small pads. The selected take has a thick white frame.
+pad it scrolls instead. The selected take has a thick white frame.
 
 The waveforms are coloured by what you hear, as in rekordbox: red for the lows, green for the middle and blue for the highs. A kick is
 red, a hat is blue, and a kick with a clap turns nearly white. LINE IN, MAIN, the players' tracks and the take on the
@@ -1057,7 +1060,7 @@ from a groovebox. A device that sends the received clock back to Rephrase should
 | CLOCK | The MIDI clock at the current tempo. Start on the first beat MAIN plays, stop when it stops or pauses. |
 | + BEATS | The same, and the beats of MAIN's round of 16 as notes 0–15 on channel 16. CC 103 gives the round's length before each note 0. |
 
-Choose + BEATS for a BufferBox. Its pads then stand for the same beats as the pads of the LOOP page.
+Choose + BEATS for a BufferBox. Its pads then stand for the same beats as the pads of view D.
 When a snapshot or a drop starts MAIN's round again, the BufferBox starts again with it.
 The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and the other way around.
 

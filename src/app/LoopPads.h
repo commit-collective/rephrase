@@ -1,4 +1,4 @@
-// The pads on the LOOP page: the 16 beats MAIN goes round in, and its loop from one beat to another. With no loop, a
+// The pads on view D: the 16 beats MAIN goes round in, and its loop from one beat to another. With no loop, a
 // press is its IN and the next one its OUT, both in it. With one on, a press moves the end that is nearest. The knobs
 // set its length and move it. Plain code, tested on the host (tests/loop_pads_test.cpp).
 #pragma once

@@ -1,6 +1,6 @@
 // The pages the screen shows and the way back through them. BACK goes to the page shown before, HOME to the layout
-// with nothing over it. A page is a layout (A, B or C), SAMPLING in its place, or a page over them: SLICE, HOT SLICE,
-// SCALE, LOOP, FX, PATTERN, the settings, PROJECT or the snapshots. SLICE and HOT SLICE are two sides of one page:
+// with nothing over it. A page is a layout (A to D), SAMPLING in its place, or a page over them: SLICE, HOT SLICE,
+// SCALE, FX, PATTERN, the settings, PROJECT or the snapshots. SLICE and HOT SLICE are two sides of one page:
 // going between them is no step.
 //
 // Plain code for the UI thread, tested on the host (tests/pages_test.cpp).
@@ -19,7 +19,6 @@ enum class PageKind : std::uint8_t
     Slice,
     Groove, // HOT SLICE
     Stems,  // SCALE
-    Loop,   // MODE
     Fx,
     Arranger, // PATTERN
     Settings,

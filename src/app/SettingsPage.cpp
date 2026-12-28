@@ -21,7 +21,13 @@ SettingsPage::SettingsPage(const hal::PlatformSettings& settings, std::string fi
     const auto defs = settingDefs();
     for (std::size_t i = 0; i < defs.size(); ++i)
         if (defs[i].onPage)
+        {
+            if (rows_.empty() || defs[rows_.back()].group != defs[i].group)
+                view_.groups.push_back({settingGroupName(defs[i].group), static_cast<int>(rows_.size()), 0,
+                                        defs[i].group == SettingGroup::System});
+            ++view_.groups.back().count;
             rows_.push_back(i);
+        }
     const auto slash = file_.rfind('/');
     view_.file = slash == std::string::npos ? file_ : file_.substr(slash + 1);
     fill();
@@ -57,8 +63,7 @@ bool SettingsPage::control(const hal::ControlEvent& e, double nowMs)
     {
         if (shift_ || ! view_.editing) // the navigator's, or SHIFT + BACK quits
             return false;
-        view_.editing = false; // cancelled: the value it had
-        fill();
+        stopEditing(); // the value it had
     }
     else if (e.control == C::Selector && e.kind == K::Turn)
     {
@@ -73,7 +78,7 @@ bool SettingsPage::control(const hal::ControlEvent& e, double nowMs)
     else if (e.control == C::SelectorPush && e.kind == K::Press)
     {
         if (view_.editing)
-            keep(nowMs);
+            keep(editValue_, nowMs);
         else if (const auto* d = focused())
         {
             view_.editing = true;
@@ -82,6 +87,30 @@ bool SettingsPage::control(const hal::ControlEvent& e, double nowMs)
         }
     }
     return true;
+}
+
+void SettingsPage::touch(int x, int y, double nowMs)
+{
+    const auto hit = gui::settings::settingsAt(view_, x, y);
+    if (hit.group < 0 && hit.row < 0)
+        return;
+    stopEditing(); // what the knob was setting is dropped, as with BACK
+    focus(hit.row >= 0 ? hit.row : view_.groups[static_cast<std::size_t>(hit.group)].first);
+    const auto* d = focused();
+    if (d == nullptr)
+        return;
+    if (hit.choice >= 0)
+        keep(d->choices[static_cast<std::size_t>(hit.choice)], nowMs);
+    else if (hit.step != 0)
+        keep(stepSetting(*d, value(d->key), hit.step), nowMs);
+}
+
+void SettingsPage::stopEditing()
+{
+    if (! view_.editing)
+        return;
+    view_.editing = false;
+    fill();
 }
 
 void SettingsPage::frame(double nowMs)
@@ -153,8 +182,7 @@ void SettingsPage::close()
     if (! open_)
         return;
     open_ = false;
-    view_.editing = false; // a change not kept is dropped
-    fill();
+    stopEditing(); // a change not kept is dropped
     if (dirtySinceMs_ >= 0)
         save();
     APP_LOG_INFO("app", "SETTINGS closed");
@@ -164,10 +192,6 @@ void SettingsPage::focus(int row)
 {
     const int count = static_cast<int>(view_.rows.size());
     view_.focus = std::clamp(row, 0, std::max(count - 1, 0));
-    if (view_.focus < view_.top)
-        view_.top = view_.focus;
-    else if (view_.focus >= view_.top + gui::settings::kVisibleRows)
-        view_.top = view_.focus - gui::settings::kVisibleRows + 1;
 }
 
 const SettingDef* SettingsPage::focused() const
@@ -178,21 +202,21 @@ const SettingDef* SettingsPage::focused() const
     return &defs[rows_[static_cast<std::size_t>(view_.focus)]];
 }
 
-// The value set with the browse knob, kept with a push
-void SettingsPage::keep(double nowMs)
+// A value for the setting in focus: set with the browse knob and kept with a push, or touched
+void SettingsPage::keep(const std::string& value, double nowMs)
 {
     view_.editing = false;
     const auto* d = focused();
-    if (d == nullptr || editValue_ == value(d->key))
+    if (d == nullptr || value == this->value(d->key))
     {
         fill();
         return;
     }
-    values_[d->key] = editValue_;
+    values_[d->key] = value;
     edited_[d->key] = true;
     if (! d->atStart)
         changed_.push_back(d->key);
-    APP_LOG_INFO("app", "SETTING %s=%s", d->key, editValue_.c_str());
+    APP_LOG_INFO("app", "SETTING %s=%s", d->key, value.c_str());
     dirtySinceMs_ = nowMs;
     fill();
 }
@@ -208,7 +232,17 @@ void SettingsPage::fill()
         const bool editing = view_.editing && static_cast<int>(i) == view_.focus;
         r.label = d.label;
         r.description = d.description;
-        r.value = settingText(d, editing ? editValue_ : value(d.key));
+        const std::string& now = editing ? editValue_ : value(d.key);
+        r.value = settingText(d, now);
+        r.choices.clear();
+        r.chosen = -1;
+        if (d.kind == SettingDef::Kind::Choice)
+            for (std::size_t c = 0; c < d.choices.size(); ++c)
+            {
+                r.choices.push_back(settingText(d, d.choices[c]));
+                if (d.choices[c] == now)
+                    r.chosen = static_cast<int>(c);
+            }
         r.atStart = d.atStart;
         r.changed = edited_.count(d.key) != 0;
     }

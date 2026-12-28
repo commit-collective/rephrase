@@ -36,6 +36,7 @@ You need a FAT32 USB stick.
 
 **HOME** held for half a second opens the settings page. The browse knob does it all:
 turn it to pick a setting, push it to change that setting, turn it to set the value and push again to keep it.
+Touching a choice on the screen sets it at once.
 **BACK** while changing keeps the old value. **HOME** or **BACK** leaves. The page writes its changes to
 `rephrase.conf` on the stick, so the file and the page are the same settings. A setting marked so is taken at the next
 start.

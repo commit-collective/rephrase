@@ -846,8 +846,8 @@ is how long you have heard the take the same way on MAIN. While paused, the line
 
 IN measures LINE IN, and turns cyan while you monitor it. OUT measures Rephrase's MAIN mix.
 
-The system figures (CPU, DSP, memory, frame rate, audio dropouts, the processor's temperature), the network address and the version
-are at the top of the Settings page.
+The network address and the version are at the top of the Settings page. The processor, memory and temperature
+readings are in its [SYSTEM group](#system).
 
 Turn **SELECT** to reveal the white cursor corners, then browse decks 1 to 4 followed by occupied pads. In
 C the corners frame the deck's lane, or say the deck is not on the link. B names the deck over the snapshots. Push to choose the highlighted input or select a take. The cursor hides after five seconds.
@@ -904,34 +904,68 @@ for small corrections to one take and OFFSET to change where future recordings a
 ## Settings
 
 Hold **HOME** for half a second. Turn SELECT to browse, push to edit, turn to change the value and push
-again to keep it. BACK cancels an edit. HOME or BACK leaves the page. Under the list, a line says what
-the chosen setting does. Settings are written to `rephrase.conf` on the USB stick.
+again to keep it. BACK cancels an edit. HOME or BACK leaves the page.
+
+You can also touch the screen. The groups are at the left. Touch one to see its settings, then touch a choice, or
+**-** and **+** next to a value, to set it at once. SELECT goes through the settings of all the groups in turn.
+
+At the bottom, a line says what the chosen setting does. It also says when a change waits for the next start.
+Settings are written to `rephrase.conf` on the USB stick.
+
+### Playing
 
 | Setting | Choices or starting value |
 |---|---|
-| PITCH RANGE | 1–24 semitones in either direction. Starts at 12. |
+| LAUNCH QUANTIZE | 1 BEAT, 1 BAR, 2 BARS or 4 BARS. Starts at 1 BAR. |
 | TEMPO MATCH | NORMAL or HALF/DOUBLE. Starts at NORMAL. |
+| PITCH RANGE | 1–24 semitones in either direction. Starts at 12. |
+
+### Takes
+
+| Setting | Choices or starting value |
+|---|---|
+| CAPTURE | AUTO, LINE IN or DIRECT. See [Take it straight from the track](#take-it-straight-from-the-track). Starts at AUTO. |
+| TAKE NAME | Starts with `{title} {bpm} {n}`. Choose a preset or edit the template on USB. |
 | WARP | REPITCH or SLICE, for new takes. Starts at REPITCH. |
 | MARKER | 1/4, 1/2 or 1 BEAT, for new takes. Starts at 1/2 BEAT. |
 | SLICE GAP | SILENCE, LOOP or PING-PONG, for new takes. Starts at SILENCE. |
-| LAUNCH QUANTIZE | 1 BEAT, 1 BAR, 2 BARS or 4 BARS. Starts at 1 BAR. |
 | STEMS AHEAD | OFF or ON. ON [splits each new take ahead of time](#split-takes-ahead-of-time). Starts at OFF. |
-| TAKE NAME | Starts with `{title} {bpm} {n}`. Choose a preset or edit the template on USB. |
-| WAVEFORM | SOLID, RGB or 3-BAND. Starts at RGB. |
-| CAPTURE | AUTO, LINE IN or DIRECT. See [Take it straight from the track](#take-it-straight-from-the-track). Starts at AUTO. |
-| MIDI SYNC | What DIN sends in time with MAIN: OFF, CLOCK or CLOCK+BEATS. See [MIDI](#midi). Starts at OFF. |
-| MIDI CLOCK IN | Follows the MIDI clock of a device when no player is on LINK: OFF or ON. See [Follow a MIDI clock](#follow-a-midi-clock). Starts at OFF. |
-| TIMELINE BACK / TIMELINE AHEAD | 1–16 bars each. Starts at 4 bars back and 8 ahead. |
 
-The following changes take effect the next time you start Rephrase.
+### Sound
+
+These take effect the next time you start Rephrase.
 
 | Setting | Choices or starting value |
 |---|---|
 | OUTPUT 2 | MASTER mirrors MAIN, THRU passes LINE IN through, KEEP leaves the switch as it was. Starts at MASTER. |
-| MIDI MAPPING | `midi-map.txt` or OFF |
 | AUDIO PERIOD | 64, 128, 256 or 512 frames. Starts at 64 on the DJS-1000. |
 | AUDIO PERIODS | 2–8 periods. Starts at 2. Larger buffers add latency. |
-| LOG FILE | OFF by default. Turn on to write diagnostics under `rephrase-data/rephrase/logs/`. |
+
+### Screen
+
+| Setting | Choices or starting value |
+|---|---|
+| WAVEFORM | SOLID, RGB or 3-BAND. Starts at RGB. |
+| TIMELINE BACK / TIMELINE AHEAD | 1–16 bars each. Starts at 4 bars back and 8 ahead. |
+
+### MIDI settings
+
+| Setting | Choices or starting value |
+|---|---|
+| MIDI SYNC | What DIN sends in time with MAIN: OFF, CLOCK or CLOCK+BEATS. See [MIDI](#midi). Starts at OFF. |
+| MIDI CLOCK IN | Follows the MIDI clock of a device when no player is on LINK: OFF or ON. See [Follow a MIDI clock](#follow-a-midi-clock). Starts at OFF. |
+| MIDI MAPPING | `midi-map.txt` or OFF. Takes effect at the next start. |
+
+### System
+
+| Setting | Choices or starting value |
+|---|---|
+| LOG FILE | OFF by default. Turn on to write diagnostics under `rephrase-data/rephrase/logs/`. Takes effect at the next start. |
+
+Under it are the readings of the unit: processor, audio, memory, screen, audio dropouts and temperature. The line on
+a bar marks the highest value. A reading turns amber when it gets high.
+
+### Other settings
 
 The stick also remembers the last view, whether you were sampling and the monitor switch.
 To change **INPUT MONITOR**, tap the IN meter on view C or use SHIFT + LIVE SAMPLING.

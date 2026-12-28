@@ -35,6 +35,11 @@ The screen takes about half the processor time it did.
 - Each pad on it has a bar for every stem, in the order of the rows, filled while its take plays that stem.
 - With a stem chosen, the pads show the waveform of that stem alone.
 
+### Settings
+
+- The settings are in six groups, with their choices as buttons. Touch one to set it, or use the browse knob as before.
+- The processor, memory and temperature readings are in the SYSTEM group instead of the header.
+
 ### Snapshots
 
 - View B shows the page of snapshots on the step keys. Each has a map of the pads that stay, come in and go out.

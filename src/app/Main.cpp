@@ -490,9 +490,11 @@ int run(hal::PlatformSettings settings)
         if (auto* touch = platform.touch())
             for (hal::TouchEvent t; touch->pop(t);)
             {
-                if (t.kind != hal::TouchEvent::Kind::Down || settingsPage.isOpen() || scenePage.isOpen())
-                    continue; // a list over the layout is the browse knob's
-                if (projectPage.isOpen())
+                if (t.kind != hal::TouchEvent::Kind::Down || (scenePage.isOpen() && ! settingsPage.isOpen()))
+                    continue; // the scenes are the browse knob's
+                if (settingsPage.isOpen())
+                    settingsPage.touch(t.x, t.y, now);
+                else if (projectPage.isOpen())
                     projectPage.touch(t.x, t.y, navigator.shiftHeld(), now);
                 else
                     home.touch(t.x, t.y);

@@ -1,6 +1,7 @@
 // The settings page (app/SettingsList.h has the list). HOME held for half a second opens it. HOME and BACK go
 // through the navigator (app/Navigator.h), which closes it. The browse knob does it all: turn to pick a setting, push
-// to change it, turn to set it and push to keep it. BACK while changing goes back to the value it had. Changes are
+// to change it, turn to set it and push to keep it. BACK while changing goes back to the value it had. A touch opens a
+// group, picks a setting, or sets one of its choices at once. Changes are
 // written to the settings file (rephrase.conf) a moment after the last one, and when the page closes, by the file
 // writer off the frame loop. A setting taken at once is handed to the app with takeChanged(). UI thread.
 #pragma once
@@ -29,6 +30,7 @@ public:
     void close();
     // A panel event. True when the page took it: while open, all but SHIFT, HOME and a BACK that cancels nothing.
     bool control(const hal::ControlEvent& e, double nowMs);
+    void touch(int x, int y, double nowMs);
     // Panel events were lost: SHIFT and HOME count as released.
     void inputLost() noexcept
     {
@@ -49,7 +51,8 @@ public:
     const gui::settings::SettingsView& view() const noexcept { return view_; }
 
 private:
-    void keep(double nowMs);
+    void keep(const std::string& value, double nowMs);
+    void stopEditing();
     void focus(int row);
     const SettingDef* focused() const;
     void fill();

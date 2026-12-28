@@ -6,6 +6,7 @@
 
 #include "engine/TakeVoice.h"
 
+#include <cstdint>
 #include <map>
 #include <span>
 #include <string>
@@ -15,6 +16,18 @@
 
 namespace app
 {
+// The page's groups, in its order. The settings of one stand together in the list.
+enum class SettingGroup : std::uint8_t
+{
+    Playing,
+    Takes,
+    Sound,
+    Screen,
+    Midi,
+    System,
+};
+const char* settingGroupName(SettingGroup group) noexcept;
+
 struct SettingDef
 {
     enum class Kind
@@ -23,6 +36,7 @@ struct SettingDef
         Number, // a whole number from min to max
         Text,   // one of `choices`, or any other value the file holds
     };
+    SettingGroup group;
     const char* key;
     const char* label;
     const char* description;

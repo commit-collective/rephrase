@@ -74,7 +74,7 @@ void values()
         {"pitch_range", "99"}, {"timeline_back", "x"}, {"tempo_match", "fast"}, {"take_name", "{n}"}};
     CHECK(app::settingOf(s, "pitch_range") == "24");
     CHECK(app::settingOf(s, "timeline_back") == "4");
-    CHECK(app::settingOf(s, "timeline_ahead") == "4");
+    CHECK(app::settingOf(s, "timeline_ahead") == "8");
     CHECK(app::settingOf(s, "tempo_match") == "normal");
     CHECK(app::settingOf(s, "take_name") == "{n}");
     CHECK(app::settingOf({}, "take_name") == app::kDefaultTakeName);

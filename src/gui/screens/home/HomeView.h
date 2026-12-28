@@ -482,7 +482,7 @@ enum class HomePage
     Arranger, // PATTERN
 };
 
-// The system meter in the header, read once a second.
+// The system's readings on the settings page, taken once a second.
 struct SystemView
 {
     bool valid = false;

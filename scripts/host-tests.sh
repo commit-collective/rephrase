@@ -38,6 +38,10 @@ ${CXX:-c++} $flags tests/log_test.cpp src/base/Log.cpp src/base/threads/LogWrite
 ${CXX:-c++} $flags tests/file_writer_test.cpp src/app/FileWriter.cpp src/app/SettingsList.cpp src/app/TakeName.cpp \
     src/base/threads/Spawn.cpp src/base/threads/ThreadMap.cpp src/base/os/linux/Thread.cpp \
     src/base/os/posix/Memory.cpp src/base/os/linux/File.cpp -o "$out/file_writer_test"
+${CXX:-c++} $flags tests/settings_page_test.cpp src/app/SettingsPage.cpp src/app/SettingsList.cpp src/app/TakeName.cpp \
+    src/app/FileWriter.cpp src/base/Log.cpp src/base/threads/Spawn.cpp src/base/threads/ThreadMap.cpp \
+    src/base/os/linux/Thread.cpp src/base/os/linux/File.cpp src/base/os/posix/Memory.cpp src/base/os/posix/Time.cpp \
+    -o "$out/settings_page_test"
 ${CXX:-c++} $flags tests/stem_splitter_test.cpp src/app/StemSplitter.cpp src/app/SessionFile.cpp src/engine/Effects.cpp \
     src/app/SettingsList.cpp src/app/TakeName.cpp src/base/threads/Spawn.cpp src/base/threads/ThreadMap.cpp \
     src/base/os/linux/Thread.cpp src/base/os/linux/Tcp.cpp src/base/os/linux/Udp.cpp src/base/os/posix/Memory.cpp \
@@ -93,6 +97,7 @@ ${CXX:-c++} $flags tests/curve_test.cpp -o "$out/curve_test"
 ${CXX:-c++} $flags tests/wave_shape_test.cpp -o "$out/wave_shape_test"
 ${CXX:-c++} $flags -DAPP_NAME="\"rephrase\"" tests/settings_list_test.cpp src/app/Settings.cpp src/app/SettingsList.cpp src/app/TakeName.cpp \
     src/base/os/linux/File.cpp -o "$out/settings_list_test"
+"$out/settings_page_test"
 "$out/take_name_test"
 ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp src/base/os/linux/Udp.cpp     -o "$out/titles_test"
 "$out/link_test"

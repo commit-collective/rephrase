@@ -4,18 +4,15 @@
 
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/list/ListView.h"
-#include "gui/screens/settings/SettingsView.h"
 #include "gui/theme/Theme.h"
 
 #include <algorithm>
 
 namespace gui::list
 {
-// The rows where the settings page has them, below the column headers
-using settings::kRowH;
-using settings::kRowsLeft;
-using settings::kRowsRight;
-using settings::kRowsTop;
+// The rows, below the column headers
+inline constexpr float kRowsTop = 60, kRowH = 32, kRowsLeft = 40, kRowsRight = 760;
+inline constexpr int kVisibleRows = 10;
 inline constexpr float kHeaderH = 24;
 
 inline float rowsTop(const ListView& v) noexcept
@@ -25,7 +22,7 @@ inline float rowsTop(const ListView& v) noexcept
 // The rows on screen: one less where buttons stand under them
 inline int visibleRows(const ListView& v) noexcept
 {
-    return v.actions.empty() ? settings::kVisibleRows : settings::kVisibleRows - 1;
+    return v.actions.empty() ? kVisibleRows : kVisibleRows - 1;
 }
 // Scrolls for the focus to stay on screen
 inline void keepFocusShown(ListView& v) noexcept

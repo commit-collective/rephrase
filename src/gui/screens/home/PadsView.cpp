@@ -80,7 +80,7 @@ void bigPad(DrawList& dl, const HomeView& view, const UiContext& ctx, int pad)
                     std::to_string(c.heardBars) + (c.heardBars == 1 ? " BAR" : " BARS"), c.stale ? p.warn : p.muted);
     }
     if (pad == takes.selected && c.state != S::Empty)
-        controlMark(dl, r, p.text, 3);
+        selectedMark(dl, r, p);
     if (pad == takes.browseTake)
         browseMark(dl, r, p);
 

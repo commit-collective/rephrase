@@ -23,6 +23,12 @@ inline std::uint32_t withAlpha(std::uint32_t c, float a)
     return ::gui::theme::withOpacity(c, a);
 }
 
+// The selected take's frame, in the violet its number has on the other pages
+inline void selectedMark(DrawList& dl, const RectF& r, const ::gui::tokens::Palette& p)
+{
+    controlMark(dl, r, p.accent, 3);
+}
+
 // The browse knob's cursor: white corners flush with the box's own corners, apart from the selected take's frame
 inline void browseMark(DrawList& dl, const RectF& r, const ::gui::tokens::Palette& p)
 {

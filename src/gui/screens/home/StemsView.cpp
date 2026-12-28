@@ -173,7 +173,7 @@ void smallPad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
     controlFrame(dl, r, k.frame, k.frameWidth);
     splitProgress(dl, s, r, p);
     if (pad == view.takes.selected && c.state != TakeCell::State::Empty)
-        controlMark(dl, r, p.text, 3);
+        selectedMark(dl, r, p);
     constexpr float kPad = 7, kNumberY = 13, kBarsY = 25;
     dl.text(r.x + kPad, r.y + kNumberY, Align::Left, TextStyleId::Label, k.text, std::to_string(pad + 1));
     if (s.state == TakeStems::State::Split)
@@ -207,7 +207,7 @@ void typePad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
                  static_cast<float>(heard || without ? tk::borderFocus : tk::borderHairline));
     splitProgress(dl, s, r, p);
     if (pad == view.takes.selected && c.state != TakeCell::State::Empty)
-        controlMark(dl, r, p.text, 3);
+        selectedMark(dl, r, p);
     constexpr float kPad = 8, kTopY = 13, kNameX = 32, kWaveY = 25;
     dl.text(r.x + kPad, r.y + kTopY, Align::Left, TextStyleId::Label, ink, std::to_string(pad + 1));
     if (! take)

@@ -155,7 +155,7 @@ void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
                  c.onMain ? 1.0f : 0.6f);
     }
     if (n == view.takes.selected && c.state != S::Empty)
-        controlMark(dl, r, p.text, 3);
+        selectedMark(dl, r, p);
     if (n == view.takes.browseTake)
         browseMark(dl, r, p);
 }

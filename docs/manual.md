@@ -883,7 +883,7 @@ changes.
 
 On a pad the number and the length stay in the top corners. On a big pad the name sits between them, and what the
 take waits for is over its waveform. A long name is cut with "...", but its BPM and number stay at the end. On the selected
-pad it scrolls instead. The selected take has a thick white frame.
+pad it scrolls instead. The selected take has a thick violet frame.
 
 The waveforms are coloured by what you hear, as in rekordbox: red for the lows, green for the middle and blue for the highs. A kick is
 red, a hat is blue, and a kick with a clap turns nearly white. LINE IN, MAIN, the players' tracks and the take on the

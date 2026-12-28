@@ -98,7 +98,7 @@ void arrangerLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         const Box b = arrangerLaneBox(count, i);
         const float mid = b.y + b.h * 0.5f;
         const bool selected = view.takes.selected == lane.pad;
-        dl.text(b.x + kArrangerPadW - 6, mid, Align::Right, TextStyleId::Label, selected ? p.text : p.muted,
+        dl.text(b.x + kArrangerPadW - 6, mid, Align::Right, TextStyleId::Label, selected ? p.accent : p.muted,
                 std::to_string(lane.pad + 1));
         if (selected)
             dl.fill({b.x + kArrangerPadW, b.y, b.w - kArrangerPadW, b.h}, p.surface);

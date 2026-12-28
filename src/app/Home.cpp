@@ -1923,6 +1923,7 @@ void Home::readTakes(double nowMs)
     view_.track = track_.on();
     t.hint = track_.on()      ? "TRACK \xC2\xB7 A PAD SELECTS ITS TAKE"
              : gate_.on()     ? "PADS WAIT \xC2\xB7 STRIP HOLD: THE DROP"
+             : loopLeaves()   ? "LOOP \xC2\xB7 SHIFT + MODE: KEEP"
              : loopNow().on() ? "LOOP \xC2\xB7 SHIFT + MODE: EXIT"
                               : "LOOP \xC2\xB7 PADS: MAIN'S 16 BEATS";
     t.focus = -1;
@@ -3184,10 +3185,10 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::PadModeSlice] = {over_ == PageKind::Slice ? M::On : M::Off, lc::white};
     f[hal::Control::PadModeHotSlice] = {groovePage() ? M::On : M::Off, lc::white};
     f[hal::Control::PadModeScale] = {stemsPage() ? M::On : M::Off, lc::white};
-    f[hal::Control::StripModeRepeat] = {view_.loop.waits ? M::BlinkFast
-                                        : view_.loop.on  ? M::BlinkSlow
-                                        : loopPage()     ? M::On
-                                                         : M::Off,
+    f[hal::Control::StripModeRepeat] = {view_.loop.waits || view_.loop.leaves ? M::BlinkFast
+                                        : view_.loop.on                       ? M::BlinkSlow
+                                        : loopPage()                          ? M::On
+                                                                              : M::Off,
                                         lc::white};
     f[hal::Control::StripHold] = {gate_.on() ? M::On : M::Off, lc::white};
     // The strip: how much of the effect it plays, FX LEVEL's when no finger set it, dim while the effect is off

@@ -230,6 +230,12 @@ public:
     // The frames from `first` to there, kNever when nothing is asked for
     static constexpr std::int64_t kNever = INT64_MAX;
     std::int64_t framesToLoop(std::uint64_t first) noexcept;
+    // The loop is let go on the launch boundary, until stayInLoop
+    void leaveLoop() noexcept;
+    void stayInLoop() noexcept { scheduler_.cancelLoopEnd(); }
+    bool leavingLoop() const noexcept { return scheduler_.loopEnding(); }
+    double beatsToLoopEnd() const noexcept; // -1 without the master's tempo
+    std::int64_t framesToLoopEnd(std::uint64_t first) noexcept;
     // The cue ends on the launch boundary (engine/Engine.h), until keepCue
     void leaveCue() noexcept;
     void keepCue() noexcept { scheduler_.cancelCueEnd(); }

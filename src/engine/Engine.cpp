@@ -61,16 +61,17 @@ void Engine::followMainLoop(std::uint64_t first) noexcept
                                          static_cast<double>(first) + roundTrip_ + looper_.framesToStart(), s.waits});
 }
 
-// `looper` over the n frames in mainL_ and mainR_. It becomes `next` `left` frames from the first one: true when that
-// was among them.
+// `looper` over the n frames in mainL_ and mainR_. `change` is made to it `left` frames from the first one: true when
+// that was among them.
+template <class Change>
 bool Engine::loopUpTo(Looper& looper, int n, const FxClock& clock, bool heard, std::int64_t left,
-                      const LoopSpec& next) noexcept
+                      Change change) noexcept
 {
     const int kept = static_cast<int>(std::min<std::int64_t>(left, n));
     looper.process(mainL_.data(), mainR_.data(), kept, clock, heard, left);
     if (kept == n)
         return false;
-    looper.land(next);
+    change();
     looper.process(mainL_.data() + kept, mainR_.data() + kept, n - kept,
                    {clock.beat + kept * clock.perFrame, clock.perFrame}, heard, TakeBank::kNever);
     return true;
@@ -85,8 +86,34 @@ void Engine::loopMain(std::uint64_t first, int n, const FxClock& clock) noexcept
     if (mainStopped_ && ! stopped)
         looper_.begin();
     mainStopped_ = stopped;
-    if (loopUpTo(looper_, n, clock, heard, bank_.framesToLoop(first), nextLoop_))
+    const std::int64_t toLand = bank_.framesToLoop(first), toEnd = bank_.framesToLoopEnd(first);
+    if (toEnd < toLand)
+    {
+        if (loopUpTo(looper_, n, clock, heard, toEnd, [&] { looper_.letGo(); }))
+            bank_.stayInLoop();
+    }
+    else if (loopUpTo(looper_, n, clock, heard, toLand, [&] { looper_.land(nextLoop_); }))
+    {
         bank_.keepLoop();
+        bank_.stayInLoop(); // the one it was asked of is gone
+    }
+}
+
+// Letting go of a loop that is heard waits for the launch boundary. Any other change is made at once, and keeps it.
+void Engine::changeLoop(const LoopSpec& to, bool last) noexcept
+{
+    const LoopState now = looper_.state();
+    if (! to.on() && now.spec.on() && ! now.waits && bank_.transport() == Transport::Playing)
+    {
+        if (! bank_.leavingLoop())
+            bank_.leaveLoop();
+        return;
+    }
+    bank_.stayInLoop();
+    if (last)
+        looper_.last(to.length);
+    else if (to != now.spec)
+        looper_.set(to);
 }
 
 CueState Engine::cueState() const noexcept
@@ -147,7 +174,7 @@ void Engine::roomMain(std::uint64_t first, int n, const FxClock& clock) noexcept
         room_.countAs(looper_);
         roomPlays_ = bank_.transport() == Transport::Playing;
     }
-    if (loopUpTo(room_, n, clock, true, bank_.framesToCueEnd(first), {}))
+    if (loopUpTo(room_, n, clock, true, bank_.framesToCueEnd(first), [&] { room_.land({}); }))
         bank_.keepCue();
 }
 
@@ -285,10 +312,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
             bank_.keepLoop();
         break;
     case K::Loop:
-        if (c.loopLast)
-            looper_.last(c.loop.length);
-        else
-            looper_.set(c.loop);
+        changeLoop(c.loop, c.loopLast);
         break;
     case K::MainFx:
         if (dropFx_.waits && ! c.fxOn)
@@ -320,6 +344,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         else
         {
             bank_.keepLoop();
+            bank_.stayInLoop();
             looper_.set({});
         }
         break;
@@ -498,6 +523,8 @@ void Engine::process(const hal::AudioIO& io) noexcept
                      s.switchCancels = switchCancels_;
                      s.dropping = bank_.dropping();
                      s.loop = looper_.state();
+                     s.loopLeaves = bank_.leavingLoop();
+                     s.loopBeats = s.loopLeaves ? static_cast<float>(bank_.beatsToLoopEnd()) : -1.0f;
                      s.cue = cueState();
                      s.cueBeats = s.cue == CueState::Waits    ? static_cast<float>(room_.beatsToOut())
                                   : s.cue == CueState::Leaves ? static_cast<float>(bank_.beatsToCueEnd())

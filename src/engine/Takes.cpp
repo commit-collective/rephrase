@@ -398,6 +398,24 @@ std::int64_t TakeBank::framesToLoop(std::uint64_t first) noexcept
     return std::max<std::int64_t>(scheduler_.loopAt(static_cast<std::uint64_t>(played)) - played, 0);
 }
 
+void TakeBank::leaveLoop() noexcept
+{
+    scheduler_.requestLoopEnd(static_cast<double>(now_) + settings_.roundTripFrames);
+}
+
+std::int64_t TakeBank::framesToLoopEnd(std::uint64_t first) noexcept
+{
+    if (! scheduler_.loopEnding())
+        return kNever;
+    const auto played = static_cast<std::int64_t>(first) + settings_.roundTripFrames;
+    return std::max<std::int64_t>(scheduler_.loopEndAt(static_cast<std::uint64_t>(played)) - played, 0);
+}
+
+double TakeBank::beatsToLoopEnd() const noexcept
+{
+    return scheduler_.beatsToLoopEnd(static_cast<double>(now_) + settings_.roundTripFrames);
+}
+
 void TakeBank::leaveCue() noexcept
 {
     scheduler_.requestCueEnd(static_cast<double>(now_) + settings_.roundTripFrames);

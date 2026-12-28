@@ -306,6 +306,24 @@ void test_landing()
     assert(! r.looper.state().spec.on());
 }
 
+// Let go on a bar, the takes come whole on it and the round goes on
+void test_let_go()
+{
+    Rig r;
+    r.beats(9);
+    r.looper.last(8);
+    r.landing = 12 * kBeat;
+    r.beats(3);
+    r.landing = INT64_MAX;
+    r.looper.letGo();
+    r.beats(1);
+    r.same(11 * kBeat + 900, 8 * kBeat + 900);
+    for (long f = 12 * kBeat; f < 12 * kBeat + 300; ++f)
+        r.same(f, f);
+    const auto s = r.looper.state();
+    assert(! s.spec.on() && std::fabs(s.beat - 13.0f) < 0.01f);
+}
+
 // It follows the master's tempo, and a master that jumps to another beat
 void test_tempo()
 {
@@ -419,6 +437,7 @@ int main()
     test_hold();
     test_count_as();
     test_landing();
+    test_let_go();
     test_tempo();
     test_far_tempo();
     test_tempo_within();

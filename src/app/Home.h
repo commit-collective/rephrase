@@ -419,6 +419,7 @@ private:
     void editLoop(int knob, ParamEdit::Kind kind, int value);
     void fillLoopKnobs();
     engine::LoopSpec loopNow() const noexcept; // as the last press leaves it
+    bool loopLeaves() const noexcept;          // on the next bar, as the last press leaves it
     bool mainHeard() const noexcept;
     void fillLoop();
     void stemPad(int slot, double nowMs);               // on SCALE: with a type chosen, that stem of the take on or off
@@ -549,6 +550,7 @@ private:
     void readWetWave();
     int loopLength_ = engine::kLoopBarUnits; // what SHIFT + MODE loops: the last length set
     engine::LoopSpec loopSent_;              // the last press's, until the engine has taken command loopAt_
+    bool loopLeavesSent_ = false;
     std::uint32_t loopAt_ = 0;
     int snapshotPage_ = 0; // the step keys'
     DeleteHolds<kSnapshots>

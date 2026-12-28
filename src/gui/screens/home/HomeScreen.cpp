@@ -627,11 +627,17 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
             : view.sampling ? "SAMPLING"
                             : "PERFORM");
     if (view.loop.on)
+    {
+        if (view.loop.leaves)
+            std::snprintf(text, sizeof text, "EXIT %.1f", static_cast<double>(std::max(view.loop.beatsLeft, 0.0f)));
+        else
+            std::snprintf(text, sizeof text, "LOOP %s", view.loop.name.c_str());
         dl.text(modeX, modeY + 9, Align::Centre, TextStyleId::Label,
-                view.track        ? p.onAccent
-                : view.loop.waits ? p.warn
-                                  : p.on,
-                "LOOP " + view.loop.name);
+                view.track                            ? p.onAccent
+                : view.loop.waits || view.loop.leaves ? p.warn
+                                                      : p.on,
+                text);
+    }
 }
 // A page of the selected take, under its line
 void takePage(DrawList& dl, const HomeView& view, const UiContext& ctx)

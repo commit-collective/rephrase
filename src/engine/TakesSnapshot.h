@@ -35,6 +35,8 @@ struct TakesSnapshot
     float retroFromAgoMs = 0, retroToAgoMs = 0;
     bool dropping = false;           // what STRIP HOLD let go waits for its launch boundary
     LoopState loop;                  // MAIN's
+    bool loopLeaves = false;         // it is let go on the launch boundary
+    float loopBeats = -1;            // until then, -1 when it does not wait to
     CueState cue = CueState::Off;    // CUE
     float cueBeats = -1;             // until it turns on or off, -1 when it does not wait to
     std::uint32_t applied = 0;       // the commands the engine has taken so far, to compare with Engine::sent()

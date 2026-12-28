@@ -678,6 +678,52 @@ void loopOnMain()
     rig.runUntil(42 * kFpb);
     CHECK(loops(39, 1) && click(40) < 0.01f && ! rig.engine.takes().loop.spec.on());
 }
+// MAIN's loop is let go on the next bar. Changed or asked for again before it, it stays. One that still waits for its
+// OUT goes at once.
+void loopLetsGo()
+{
+    using K = engine::TakeCommand::Kind;
+    Rig rig;
+    rig.clicks = true;
+    rig.inputEnd = static_cast<std::int64_t>(9 * kFpb);
+    const auto capacity = rig.engine.takeCapacity();
+    std::vector<float> buffer(2 * static_cast<std::size_t>(capacity));
+    const auto loops = [&rig](int beat, std::size_t level)
+    { return std::fabs(loudest(rig.mainL, (beat - 0.1) * kFpb, (beat + 0.1) * kFpb) - kClicks[level]) < 0.01f; };
+    const auto loop = [&rig](engine::LoopSpec to, bool last = false)
+    {
+        engine::TakeCommand c;
+        c.kind = K::Loop;
+        c.loop = to;
+        c.loopLast = last;
+        CHECK(rig.engine.send(c));
+    };
+    const auto now = [&rig] { return rig.engine.takes(); };
+    rig.runUntil(kFpb / 2);
+    send(rig, K::Arm, 0, &buffer, capacity);
+    rig.runUntil(10 * kFpb);
+    send(rig, K::Main, 0); // on MAIN from beat 12
+    rig.runUntil(18.5 * kFpb);
+    loop({8, 0}, true); // the second beat of the bar
+    rig.runUntil(21 * kFpb);
+    loop({});
+    rig.runUntil(21.5 * kFpb);
+    CHECK(now().loop.spec.on() && now().loopLeaves && std::fabs(now().loopBeats - 2.5f) < 0.1f);
+    loop({8, 40}); // kept
+    rig.runUntil(26.5 * kFpb);
+    CHECK(! now().loopLeaves && now().loopBeats < 0 && loops(22, 1) && loops(24, 1) && loops(26, 1));
+    loop({});
+    rig.runUntil(31.5 * kFpb);
+    CHECK(loops(27, 1) && loops(28, 0) && loops(29, 1) && loops(30, 2) && loops(31, 3));
+    CHECK(! now().loop.spec.on() && ! now().loopLeaves);
+    loop({32, 0}); // the next round's first bar
+    rig.runUntil(31.7 * kFpb);
+    CHECK(now().loop.waits);
+    loop({});
+    rig.runUntil(31.9 * kFpb);
+    CHECK(! now().loop.spec.on() && ! now().loopLeaves);
+}
+
 // A take cut from MAIN while it loops: as long as the loop and from its first beat, with the unit's latencies. One of
 // less than a beat leaves the length and the grid to the knobs.
 void loopIntoTake()
@@ -850,6 +896,7 @@ int main()
     resampledOnTheBeat();
     effectOnMain();
     loopOnMain();
+    loopLetsGo();
     loopIntoTake();
     cue();
     beatOfMain();

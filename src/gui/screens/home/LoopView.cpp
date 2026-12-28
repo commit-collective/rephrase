@@ -28,7 +28,9 @@ void head(DrawList& dl, const LoopView& loop, const ::gui::tokens::Palette& p)
     if (loop.on)
     {
         std::snprintf(text, sizeof text, "LOOP %s", loop.name.c_str());
-        hint = loop.waits ? "STARTS WHEN IT HAS PLAYED" : "A PAD MOVES THE NEAREST END";
+        hint = loop.leaves  ? "LETS GO ON THE NEXT BAR"
+               : loop.waits ? "STARTS WHEN IT HAS PLAYED"
+                            : "A PAD MOVES THE NEAREST END";
     }
     else if (loop.in >= 0)
     {
@@ -46,8 +48,13 @@ void head(DrawList& dl, const LoopView& loop, const ::gui::tokens::Palette& p)
     if (loop.on)
     {
         const Box& exit = kLoopExitBox;
-        dl.fill({exit.x, exit.y, exit.w, exit.h}, opaque(kLoopRgb));
-        dl.text(exit.x + exit.w * 0.5f, y, Align::Centre, TextStyleId::Label, p.bg, "EXIT LOOP");
+        const RectF r{exit.x, exit.y, exit.w, exit.h};
+        if (loop.leaves)
+            controlMark(dl, r, opaque(kLoopRgb), 2);
+        else
+            controlFill(dl, r, opaque(kLoopRgb));
+        dl.text(exit.x + exit.w * 0.5f, y, Align::Centre, TextStyleId::Label, loop.leaves ? opaque(kLoopRgb) : p.bg,
+                loop.leaves ? "KEEP LOOP" : "EXIT LOOP");
         right = exit.x - 8;
     }
     dl.text(box.x + 2, y, Align::Left, TextStyleId::Label, loop.on || loop.in >= 0 ? p.text : p.muted, text);

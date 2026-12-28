@@ -19,7 +19,7 @@ inline constexpr std::uint8_t kLoopReadyLamp = 60, kLoopOffLamp = 28, kLoopMainL
 inline constexpr float kLoopHeadH = 36, kLoopCellH = 36, kLoopBeatW = kPageBox.w / kLoopCells;
 inline constexpr Box kLoopWaveBox{kPageBox.x, kPageBox.y + kLoopHeadH, kPageBox.w,
                                   kPageBox.h - kLoopHeadH - kLoopCellH};
-// EXIT LOOP, over the waveform, flush right, while a loop is on
+// EXIT LOOP, over the waveform, flush right, while a loop is on. KEEP LOOP while it waits for its bar to let go
 inline constexpr float kLoopExitW = 104, kLoopExitH = 30;
 inline constexpr Box kLoopExitBox{kPageBox.x + kPageBox.w - kLoopExitW, kPageBox.y, kLoopExitW, kLoopExitH};
 inline constexpr Box loopBox(int pad) noexcept

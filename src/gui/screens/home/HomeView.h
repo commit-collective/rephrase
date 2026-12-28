@@ -589,6 +589,8 @@ struct LoopView
     };
     bool on = false;
     bool waits = false;     // until all of it has played
+    bool leaves = false;    // it is let go on the next bar, in beatsLeft
+    float beatsLeft = -1;   // -1 when not known
     bool heard = false;     // MAIN plays
     float from = 0, to = 0; // the loop
     float beat = 0;         // where MAIN is, under the loop too

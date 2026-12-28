@@ -92,6 +92,12 @@ public:
     bool cueEnding() const noexcept { return cueEnd_.pending; }
     std::int64_t cueEndAt(std::uint64_t base) noexcept { return std::llround(due(cueEnd_, base)); }
     double beatsToCueEnd(double at) const noexcept { return beatsTo(cueEnd_, at); }
+    // The loop alone ends there, the round going on
+    void requestLoopEnd(double from) noexcept { loopEnd_ = {true, from, clock_.packetNs, 0}; }
+    void cancelLoopEnd() noexcept { loopEnd_.pending = false; }
+    bool loopEnding() const noexcept { return loopEnd_.pending; }
+    std::int64_t loopEndAt(std::uint64_t base) noexcept { return std::llround(due(loopEnd_, base)); }
+    double beatsToLoopEnd(double at) const noexcept { return beatsTo(loopEnd_, at); }
     // A launch on the bar the switch falls on, asked as the switch was
     void launchOnSwitch(int slot) noexcept { launch_[index(slot)] = switch_[index(slot)]; }
     // The bar a launch falls on, to the fraction of a frame: launchAt rounded it to the frame it starts at
@@ -121,6 +127,6 @@ private:
     double rate_ = 44100.0;
     int launchBeats_ = 4; // the bar
     std::array<Request, kTakes> launch_{}, stop_{}, switch_{};
-    Request drop_{}, loop_{}, cueEnd_{};
+    Request drop_{}, loop_{}, loopEnd_{}, cueEnd_{};
 };
 } // namespace engine

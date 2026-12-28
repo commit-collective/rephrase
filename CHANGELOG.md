@@ -23,6 +23,7 @@ The screen takes about half the processor time it did.
 - The timeline starts at 8 bars ahead instead of 4, unless you set it yourself.
 - SYNC SOURCE in the settings takes the place of MIDI CLOCK IN: the players' tempo master, or the MIDI clock.
 - The own clock stands still while nothing plays, and starts on beat 1 with the next take.
+- EXIT LOOP lets go of MAIN's loop on the next bar.
 
 ### Views
 

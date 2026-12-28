@@ -152,10 +152,15 @@ void Looper::countAs(const Looper& other) noexcept
 void Looper::land(const LoopSpec& next) noexcept
 {
     origin_ = beatHere();
-    length_ = 0;
-    waits_ = false;
+    letGo();
     if (next.on() && next.valid())
         wait(origin_ + next.start, next.length);
+}
+
+void Looper::letGo() noexcept
+{
+    length_ = 0;
+    waits_ = false;
     if (now_.loop)
         switchTo({}, true);
     else

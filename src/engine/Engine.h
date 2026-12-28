@@ -67,7 +67,7 @@ struct TakeCommand
         SwitchCancel, // what SwitchGo asked for, as long as its bar has not come
         MainFx,       // fx, fxOn: the effect on MAIN. Off waits for a drop that is on its way
         Drop, // pads, fx, fxOn: these go on or off MAIN and its effect is as given, all on the next launch boundary
-        Loop, // loop, loopLast: MAIN's loop
+        Loop, // loop, loopLast: MAIN's loop. None lets go of it on the launch boundary
     };
     Kind kind = Kind::Grid;
     int slot = 0;
@@ -258,9 +258,10 @@ private:
     } dropFx_; // what mainFx_ is set to with the drop
     void settleMainFx() noexcept;
     void followMainLoop(std::uint64_t first) noexcept;
-    bool loopUpTo(Looper& looper, int n, const FxClock& clock, bool heard, std::int64_t left,
-                  const LoopSpec& next) noexcept;
+    template <class Change>
+    bool loopUpTo(Looper& looper, int n, const FxClock& clock, bool heard, std::int64_t left, Change change) noexcept;
     void loopMain(std::uint64_t first, int n, const FxClock& clock) noexcept;
+    void changeLoop(const LoopSpec& to, bool last) noexcept;
     std::vector<float> loopStorage_; // two recordings of MAIN, before its effect
     Looper looper_;
     // CUE

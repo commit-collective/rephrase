@@ -85,9 +85,12 @@ public:
     // before it.
     void land(const LoopSpec& next) noexcept;
 
+    // At the frame the takes underneath come back, whole. The round goes on
+    void letGo() noexcept;
+
     // MAIN's next n frames, replaced by the loop while there is one. `clock` is the first one's beat. Not `heard`
-    // (paused): the loop runs on in silence. land() comes `toLand` frames from the first one, and the loop is over by
-    // then, so its next time round is not heard with the takes that come.
+    // (paused): the loop runs on in silence. land() or letGo() comes `toLand` frames from the first one, and the loop
+    // is over by then, so its next time round is not heard with the takes that come.
     void process(float* left, float* right, int n, const FxClock& clock, bool heard, std::int64_t toLand) noexcept;
 
     LoopState state() const noexcept;

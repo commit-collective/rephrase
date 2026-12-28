@@ -35,6 +35,11 @@ engine::LoopSpec Home::loopNow() const noexcept
     return static_cast<std::int32_t>(snap_.applied - loopAt_) < 0 ? loopSent_ : snap_.loop.spec;
 }
 
+bool Home::loopLeaves() const noexcept
+{
+    return static_cast<std::int32_t>(snap_.applied - loopAt_) < 0 ? loopLeavesSent_ : snap_.loopLeaves;
+}
+
 void Home::sendLoop(const engine::LoopSpec& to, bool last)
 {
     if (to.on() && ! loopNow().on() && ! mainHeard())
@@ -52,12 +57,20 @@ void Home::sendLoop(const engine::LoopSpec& to, bool last)
         notify("TOO MANY PRESSES AT ONCE");
         return;
     }
-    // Until the engine has it, a press that follows counts on this one
-    loopSent_ = to;
+    // Until the engine has it, a press that follows counts on this one. A loop that is heard goes on until its bar
+    const auto before = loopNow();
+    const bool wasLeaving = loopLeaves();
+    loopLeavesSent_ = ! to.on() && before.on();
+    loopSent_ = loopLeavesSent_ ? before : to;
     loopAt_ = engine_.sent();
     if (! to.on())
     {
         APP_LOG_INFO("takes", "LOOP off");
+        return;
+    }
+    if (wasLeaving && to == before)
+    {
+        APP_LOG_INFO("takes", "LOOP kept");
         return;
     }
     loopLength_ = to.length;
@@ -83,7 +96,7 @@ void Home::exitLoop()
 {
     loopPads_.cancel();
     if (loopNow().on())
-        sendLoop({});
+        sendLoop(loopLeaves() ? loopNow() : engine::LoopSpec{});
 }
 
 void Home::toggleLoop()
@@ -143,6 +156,8 @@ void Home::fillLoop()
     const auto& in = snap_.loop;
     v.on = in.spec.on();
     v.waits = v.on && in.waits;
+    v.leaves = v.on && snap_.loopLeaves;
+    v.beatsLeft = snap_.loopBeats;
     v.name = v.on ? lengthName(in.spec.length) : "";
     v.from = static_cast<float>(in.spec.start) / kUnitsPerBeat;
     v.to = static_cast<float>(in.spec.start + in.spec.length) / kUnitsPerBeat;

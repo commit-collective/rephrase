@@ -162,6 +162,12 @@ void atOnce()
     CHECK(s.loopAt(30000) == 30000 && std::fabs(s.beatsFromLoop(30000) - (bar - 30000) / bars().framesPerBeat) < 1e-9);
     s.requestLaunch(3, bar - 1000);
     CHECK(s.launchAt(3, static_cast<std::uint64_t>(bar) - 1000) == std::llround(bar));
+    // Decided as it is asked: a clock that moves the bar away since leaves it waiting
+    s.requestLaunch(4, bar - 3440);
+    auto later = bars();
+    later.anchor.frame += 220;
+    s.setClock(later);
+    CHECK(s.launchAt(4, static_cast<std::uint64_t>(bar) - 3440) >= std::llround(bar));
 }
 
 // The tempo stays when the source stops: what the timeline scales by

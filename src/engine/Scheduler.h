@@ -114,17 +114,13 @@ private:
     struct Request
     {
         bool pending = false;
-        bool atOnce = false; // it does not wait for its boundary
+        bool atOnce = false; // it does not wait for its boundary, as decided when it was asked
         double from = 0;
         std::int64_t packet = 0; // the clock's anchor when it was asked
         int beats = 0;           // where it falls, 0 for LAUNCH QUANTIZE
     };
     static std::size_t index(int slot) noexcept { return static_cast<std::size_t>(slot) % kTakes; }
-    Request asked(double from, int beats) const noexcept
-    {
-        return {true, atOnce_ && beats == 0, from, clock_.packetNs, beats};
-    }
-    bool fallsAtOnce(const Request& r) const noexcept;
+    Request asked(double from, int beats) const noexcept;
     double due(Request& r, std::uint64_t base) const noexcept;      // the frame it falls on
     double boundary(Request& r, std::uint64_t base) const noexcept; // the one it is counted from
     double beatsTo(const Request& r, double at) const noexcept;

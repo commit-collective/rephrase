@@ -1468,9 +1468,10 @@ void Home::readLink(double nowMs)
         d.model = p.name;
     }
     v.autoPick = picked_ == 0;
-    // A take under way keeps its deck. What LINE IN plays says little once the BufferBox or a mapping picks the input
+    // A take under way keeps its deck. What LINE IN plays says little once the BufferBox or a mapping picks the input,
+    // or on a MIDI clock, whose beats are not the deck's
     if (! recording())
-        heardDeck_ = wantsDirect() ? match_.deck() : 0;
+        heardDeck_ = wantsDirect() && syncSource_ == SyncSource::Link ? match_.deck() : 0;
     const bool heard = heardDeck_ != 0 && s.link.players[static_cast<std::size_t>(heardDeck_)].present;
     v.followed = internal != 0 ? leader : ! v.autoPick ? picked_ : heard ? heardDeck_ : leader;
     if (v.autoPick && ! wantsDirect())

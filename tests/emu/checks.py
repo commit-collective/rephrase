@@ -1848,6 +1848,10 @@ def check_clock_in(r, c):
         c.expect(said, "the MIDI clock is not followed with players on LINK: %s" % log.recent())
         p.press(LIVE_SAMPLING)
         c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+        s.pump(6)  # long enough to know which deck LINE IN plays, whose beats are not the ones asked for
+        p.pad(1)
+        done = log.wait("finished:", 9, s.pump)
+        c.expect(done and " at 100" in done, "with a deck on LINE IN a take is not on the MIDI clock: %s" % log.recent())
         r.bench.post("api/loss/100")
         s.pump(6)
         s.shot(os.path.join(OUT, "clock_in.png"))

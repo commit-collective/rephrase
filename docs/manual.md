@@ -850,7 +850,7 @@ it shows where the part lies in the whole take.
 
 C has a tall lane for each deck that is live: the ones the mixer has on air, or every deck that plays when the mixer does
 not say. A deck that plays but is not on air yet is a thin dim lane. Below them, each take on MAIN or about to be, and the selected one, is a line with
-its number and name, cut where its loop starts again. The round that plays is bright, a round that is still to come in is amber and a recording is red.
+its number and title, cut where its loop starts again. The round that plays is bright, a round that is still to come in is amber and a recording is red.
 MAIN is at the bottom. LINE IN has a lane when no deck is on the link.
 
 A and C show up to eight take rows, in pad order. With more takes, the rows go first to the selected one,

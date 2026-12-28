@@ -161,6 +161,7 @@ struct TakeCell
     int heardBars = 0;      // playing: how long MAIN has heard it the same way (app/Wear.h)
     bool stale = false;     // and that is long
     std::string name;       // playing: its name (app/TakeName.h)
+    std::string title;      // its name without the numbers after the title
     // Playing: the waveform of the whole take, for its pad and its clips on the timeline
     static constexpr int kOverview = 384;
     std::array<base::WaveColumn, kOverview> overview{};

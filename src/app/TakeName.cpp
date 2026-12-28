@@ -1,5 +1,6 @@
 #include "app/TakeName.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace app
@@ -50,5 +51,26 @@ std::string takeName(std::string_view pattern, const TakeFields& f)
         out.resize(end);
     }
     return out;
+}
+
+std::string titleOf(std::string_view name, std::string_view pattern)
+{
+    constexpr std::string_view kTitle = "{title}";
+    const auto title = pattern.find(kTitle);
+    if (title == std::string_view::npos)
+        return std::string(name);
+    const auto after = pattern.substr(title + kTitle.size());
+    const auto isDigit = [](char c) { return c >= '0' && c <= '9'; };
+    for (auto fields = std::count(after.begin(), after.end(), '{'); fields > 0; --fields)
+    {
+        const auto space = name.rfind(' ');
+        if (space == std::string_view::npos || space == 0)
+            break;
+        const auto word = name.substr(space);
+        if (std::none_of(word.begin(), word.end(), isDigit)) // renamed, or cut to its longest
+            break;
+        name = name.substr(0, space);
+    }
+    return std::string(name);
 }
 } // namespace app

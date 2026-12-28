@@ -17,7 +17,7 @@ namespace
 {
 namespace tk = ::gui::tokens;
 
-constexpr float kTakeNameW = 200; // the most a take's name covers of its line
+constexpr float kTakeNameW = 170; // every take's name covers as much of its line
 constexpr float kLabelH = 14;     // a lane's caption, over its waveform
 
 void deckLane(DrawList& dl, const HomeView& view, const UiContext& ctx, const TimelineView::Lane& l, const RectF& r)
@@ -136,13 +136,12 @@ void takeLines(DrawList& dl, const HomeView& view, const UiContext& ctx, const A
         if (named == c.row)
             continue;
         named = c.row;
-        const auto& name = view.takes.cells[static_cast<std::size_t>(c.pad - 1)].name;
+        const auto& title = view.takes.cells[static_cast<std::size_t>(c.pad - 1)].title;
         const Box b = rowBox(takes, t.rowCount, c.row);
         const bool selected = c.pad - 1 == view.takes.selected;
-        waveTag(dl, ctx, {b.x, b.y + 3, b.w, b.h - 6}, Align::Left,
-                fittedName(ctx.measure, TextStyleId::Caption, name.empty() ? "TAKE " + std::to_string(c.pad) : name,
-                           kTakeNameW),
-                selected ? p.accent : p.text);
+        dl.fill({b.x, b.y, kTakeNameW, b.h}, withAlpha(p.bg, 0.8f));
+        padName(dl, ctx, title.empty() ? "TAKE " + std::to_string(c.pad) : title, b.x + tk::space[2], b.y + b.h * 0.5f,
+                kTakeNameW - 2 * tk::space[2], selected, selected ? p.accent : p.text, false);
     }
 }
 } // namespace

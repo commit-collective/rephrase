@@ -57,9 +57,21 @@ void keptSource()
     CHECK(f.bpm == 126.4 && f.title.empty() && f.beats == 4 && f.n == 6);
 }
 
+// The title alone, for where the numbers have no room
+void titles()
+{
+    CHECK(app::titleOf("Some Track 128 3", app::kDefaultTakeName) == "Some Track");
+    CHECK(app::titleOf("Track 1999 128 3", app::kDefaultTakeName) == "Track 1999");
+    CHECK(app::titleOf("Track 1999", "{title}") == "Track 1999");
+    CHECK(app::titleOf("128 3", "{bpm} {n}") == "128 3");
+    CHECK(app::titleOf("MY DROP", app::kDefaultTakeName) == "MY DROP"); // renamed
+    CHECK(app::titleOf("", app::kDefaultTakeName).empty());
+}
+
 int main()
 {
     names();
+    titles();
     keptSource();
     if (failures == 0)
         std::printf("take names: all passed\n");

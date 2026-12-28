@@ -1949,6 +1949,7 @@ void Home::readTakes(double nowMs)
         if (in.state != engine::TakeState::Playing && ! undoing)
             names_[static_cast<std::size_t>(i)].clear();
         c.name = names_[static_cast<std::size_t>(i)];
+        c.title = titleOf(c.name, takeName_);
         c.onMain = in.onMain;
         c.startWait = in.startWait;
         c.stopWait = in.stopWait;

@@ -32,6 +32,8 @@ struct TakeFields
 };
 
 std::string takeName(std::string_view pattern, const TakeFields& f);
+// The name without the numbers that `pattern` puts after the title: a word for each of its fields there
+std::string titleOf(std::string_view name, std::string_view pattern);
 
 // Where a take comes from, kept when its cut begins: the track and deck then, whatever the input follows by the end
 struct TakeSource

@@ -5,6 +5,7 @@
 #include "gui/render/DrawList.h"
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/HomeView.h"
+#include "gui/screens/home/WaveDraw.h"
 #include "gui/theme/Theme.h"
 
 #include <array>
@@ -57,8 +58,8 @@ RectF rectOf(const Box& b);
 void waveTag(DrawList& dl, const UiContext& ctx, const RectF& r, Align side, std::string_view text,
              std::uint32_t colour);
 // The take's rounds as it plays them, one after the other from `roundFrom`: each the part of the take its round reads.
-// A round starts on a whole pixel, so its columns stay the same as it scrolls. In one colour, as it is small. `wave` is
+// A round starts on a whole pixel, so its columns stay the same as it scrolls. `wave` is
 // the whole take's, cell.overview or that of one of its stems.
 void takeWave(DrawList& dl, const TakeCell& cell, std::span<const base::WaveColumn> wave, const RectF& r,
-              float roundFrom, float pixelsPerRound, std::uint32_t ink, float alpha);
+              float roundFrom, float pixelsPerRound, const WaveLook& look, float alpha);
 } // namespace gui::home

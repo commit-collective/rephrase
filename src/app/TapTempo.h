@@ -53,6 +53,8 @@ public:
         return Beat{std::round(60000.0 / beat), first() + meanMs + beat * (n - 1 - meanI), (count_ - 1) % 4 + 1};
     }
     int count() const noexcept { return count_; }
+    // Whether the last tap is less than `ms` ago
+    bool within(double ms, double nowMs) const noexcept { return count_ > 0 && nowMs - last() < ms; }
 
 private:
     static constexpr double kShortestMs = 200, kLongestMs = 1500; // 300 and 40 BPM

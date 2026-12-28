@@ -1,5 +1,6 @@
 #include "gui/screens/home/GridLanes.h"
 
+#include "gui/core/FitText.h"
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/LaneDraw.h"
 #include "gui/screens/home/PadDraw.h"
@@ -16,7 +17,8 @@ namespace
 {
 namespace tk = ::gui::tokens;
 
-constexpr float kLabelH = 14; // a lane's caption, over its waveform
+constexpr float kTakeNameW = 200; // the most a take's name covers of its line
+constexpr float kLabelH = 14;     // a lane's caption, over its waveform
 
 void deckLane(DrawList& dl, const HomeView& view, const UiContext& ctx, const TimelineView::Lane& l, const RectF& r)
 {
@@ -125,6 +127,22 @@ void takeLines(DrawList& dl, const HomeView& view, const UiContext& ctx, const A
                     std::to_string(c.pad));
         }
         takeClip(dl, ctx, a, c, {b.x, b.y + 2, b.w, b.h - 4});
+    }
+    // The names last, so no clip of the row covers its own
+    named = -1;
+    for (int i = 0; i < t.clipCount; ++i)
+    {
+        const auto& c = t.clips[static_cast<std::size_t>(i)];
+        if (named == c.row)
+            continue;
+        named = c.row;
+        const auto& name = view.takes.cells[static_cast<std::size_t>(c.pad - 1)].name;
+        const Box b = rowBox(takes, t.rowCount, c.row);
+        const bool selected = c.pad - 1 == view.takes.selected;
+        waveTag(dl, ctx, {b.x, b.y + 3, b.w, b.h - 6}, Align::Left,
+                fittedName(ctx.measure, TextStyleId::Caption, name.empty() ? "TAKE " + std::to_string(c.pad) : name,
+                           kTakeNameW),
+                selected ? p.accent : p.text);
     }
 }
 } // namespace

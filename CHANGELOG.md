@@ -20,7 +20,8 @@ The screen takes about half the processor time it did.
 
 - View A shows the whole sequence of what you hear, standing still, with the loops of each take one after the other.
 - View B has bigger pads that fill up as their loops go round. The decks and MAIN's waveform are no longer on it.
-- View C is one grid: the decks that are live, the takes you hear cut at their loops, and MAIN, on the same bars.
+- View C is one grid: the decks that are live, the takes you hear by name and cut at their loops, and MAIN, on the same bars.
+- The takes' waveforms follow WAVEFORM in the settings. Only the stem page keeps the stems' colours.
 - What you can press has round corners, and what only shows something is square.
 
 ### Sampling

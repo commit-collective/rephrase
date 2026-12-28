@@ -398,7 +398,7 @@ These controls work the own clock. They leave the takes alone while a master lea
 | TEMPO | Changes the tempo, up to 10% each way at first. It takes hold once it passes the current tempo, so nothing jumps. |
 | RANGE | Sets how far TEMPO reaches: 6%, 10%, 16% or 50% each way. Starts at 10%. It skips a range the current tempo is outside of. |
 | RESET | Goes back to the tempo the clock took over at. Lit while it is there. |
-| MASTER | Tap it on the beat to set the tempo. Lit on each beat of the own clock or a MIDI clock. |
+| MASTER | Tap it on the beat to set the tempo. Lit on each beat of a MIDI clock. With the own clock, lit on each beat while a take plays or records, on the sampling page, and for 8 seconds after a tap. |
 | SHIFT + NUDGE − or + | Hold to let the beat fall back or run ahead by 3%, as you would nudge a platter. The tempo stays the same. |
 
 The header reads **OWN CLOCK** above the tempo while it leads. The takes, their launches and recordings from
@@ -807,8 +807,8 @@ white frame, and the one armed blinks in amber, with the beats left until it swi
 SNAPSHOTS are the four pages: the white one is on the step keys, and a brighter outline means the page holds some.
 
 C has a tall lane for each deck that is live: the ones the mixer has on air, or every deck that plays when the mixer does
-not say. A deck that plays but is not on air yet is a thin dim lane. Below them, each take on MAIN or about to be, and the selected one, is a numbered line cut where
-its loop starts again. The round that plays is bright, a round that is still to come in is amber and a recording is red.
+not say. A deck that plays but is not on air yet is a thin dim lane. Below them, each take on MAIN or about to be, and the selected one, is a line with
+its number and name, cut where its loop starts again. The round that plays is bright, a round that is still to come in is amber and a recording is red.
 MAIN is at the bottom. LINE IN has a lane when no deck is on the link.
 
 A and C show up to eight take rows, in pad order. With more takes, the rows go first to the selected one,
@@ -823,15 +823,16 @@ pad it scrolls instead, as it does above the small pads. The selected take has a
 
 The waveforms are coloured by what you hear, as in rekordbox: red for the lows, green for the middle and blue for the highs. A kick is
 red, a hat is blue, and a kick with a clap turns nearly white. LINE IN, MAIN, the players' tracks and the take on the
-SLICE and HOT SLICE pages use these colours. The small waveforms are in one colour: the takes are green on MAIN and white
-off it.
+SLICE and HOT SLICE pages use these colours, and so do the takes and the sampling page. On the stem page each waveform
+has its stem's colour instead.
 
 **WAVEFORM** in the Settings changes how they are coloured, as on the players:
 
 - **RGB** is the one above.
 - **3-BAND** draws the lows in blue, the mids in amber over them and the highs in white in front. Where the lows and
   the mids overlap, they are brown.
-- **SOLID** draws each waveform in one colour: LINE IN in white, MAIN in green, the players' tracks in blue.
+- **SOLID** draws each waveform in one colour: LINE IN in white, MAIN in green, the players' tracks in blue. A take is
+  green on MAIN and white off it.
 
 When the player's rekordbox export is readable, Rephrase can show title and artist. With track analysis
 available, the track's waveform extends ahead of the playhead. It is plain blue when rekordbox saved no colours for it.

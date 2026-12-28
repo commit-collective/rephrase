@@ -33,8 +33,9 @@ std::string barsText(int beats)
     return std::to_string(beats / 4) + (beats == 4 ? " BAR" : " BARS");
 }
 
-void bar(DrawList& dl, const CaptureView& v, int i, const UiContext& ctx)
+void bar(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
 {
+    const auto& v = view.capture;
     const auto& p = ctx.palette;
     const auto& b = v.bars[static_cast<std::size_t>(i)];
     const RectF r = rectOf(pastBarBox(i));
@@ -57,7 +58,8 @@ void bar(DrawList& dl, const CaptureView& v, int i, const UiContext& ctx)
         {
             const float at = first + 4 * static_cast<float>(px) / static_cast<float>(CaptureView::kWavePx);
             const bool in = marked && at >= from && at < to;
-            solidColumn(dl, b.wave[static_cast<std::size_t>(px)], in ? p.danger : p.text, in ? 1.0f : 0.6f);
+            waveColumn(dl, b.wave[static_cast<std::size_t>(px)], {view.waveStyle, in ? p.danger : p.text},
+                       in ? 1.0f : 0.6f);
         }
         if (back == 0)
             playhead(dl, std::round(r.x + 1 + b.share * static_cast<float>(CaptureView::kWavePx)), r.y + 24, r.y + r.h,
@@ -149,7 +151,8 @@ void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
     else if (c.state == S::Playing)
     {
         const RectF wave{r.x + pad2, r.y + 28, r.w - 2 * pad2, r.h - 36};
-        takeWave(dl, c, c.overview, wave, wave.x, wave.w, c.onMain ? p.on : p.text, c.onMain ? 1.0f : 0.6f);
+        takeWave(dl, c, c.overview, wave, wave.x, wave.w, {view.waveStyle, c.onMain ? p.on : p.text},
+                 c.onMain ? 1.0f : 0.6f);
     }
     if (n == view.takes.selected && c.state != S::Empty)
         controlMark(dl, r, p.text, 3);
@@ -171,7 +174,7 @@ std::string captureHint(const HomeView& view)
 void captureBars(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     for (int i = 0; i < CaptureView::kBars; ++i)
-        bar(dl, view.capture, i, ctx);
+        bar(dl, view, i, ctx);
     line(dl, view, ctx);
     for (int i = 0; i < CaptureView::kPads; ++i)
         pad(dl, view, i, ctx);

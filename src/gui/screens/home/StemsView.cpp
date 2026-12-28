@@ -113,7 +113,7 @@ void stemRow(DrawList& dl, const HomeView& view, const UiContext& ctx, int type,
         takeWave(dl, c,
                  split ? std::span<const base::WaveColumn>(view.stemWaves[pad][static_cast<std::size_t>(type)])
                        : std::span<const base::WaveColumn>(c.overview),
-                 wave, wave.x, wave.w, ink, heard ? 0.85f : 0.35f);
+                 wave, wave.x, wave.w, {WaveStyle::Solid, ink}, heard ? 0.85f : 0.35f);
         std::string tag = std::to_string(pad + 1) + "  " + (c.name.empty() ? std::string("UNNAMED") : c.name);
         tag = fittedName(ctx.measure, TextStyleId::Caption, tag, wave.w * 0.6f);
         waveTag(dl, ctx, {wave.x, wave.y, wave.w, kTagH}, Align::Left, tag, heard ? p.text : p.muted);
@@ -203,7 +203,8 @@ void typePad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
         return;
     }
     const RectF wave{r.x + kPad, r.y + kWaveY, r.w - 2 * kPad, r.h - kWaveY - kPad};
-    takeWave(dl, c, view.stemWaves[i][type], wave, wave.x, wave.w, opaque(rgb), plays ? 1.0f : 0.45f);
+    takeWave(dl, c, view.stemWaves[i][type], wave, wave.x, wave.w, {WaveStyle::Solid, opaque(rgb)},
+             plays ? 1.0f : 0.45f);
     if (plays && ! s.waiting)
         dl.fill({std::floor(wave.x + wave.w * std::clamp(c.progress, 0.0f, 1.0f)), wave.y, 1, wave.h},
                 withAlpha(p.text, 0.7f));

@@ -31,7 +31,8 @@ constexpr std::uint32_t kOverviewFramesPerTurn = 1 << 15; // about 0.7 s of a ta
 constexpr double kMainFxRestMs = 2000;                    // MAIN's effects are kept once their knobs rest that long
 static_assert(gui::home::kGrooveRows == engine::kGrooveRows && gui::home::kGroovePicks == engine::kGroovePicks);
 static_assert(gui::home::kStemTypes == engine::kStems);
-constexpr double kBeatLitMs = 90; // how long MASTER is lit on each beat
+constexpr double kBeatLitMs = 90;  // how long MASTER is lit on each beat
+constexpr double kTapLitMs = 8000; // and goes on being, after a tap of the own clock
 constexpr char kNoStemsComputer[] = "STEMS NEED A COMPUTER. SEE THE MANUAL";
 constexpr double kEditRestMs = 600; // a knob resting that long ends its turn: one step of the undo history
 
@@ -1263,6 +1264,12 @@ bool Home::inputSent() const noexcept
 
 // A take armed or recording, or a new one of a playing pad. While one is, INPUT does not move into or out of Rephrase:
 // the take would be cut from two sources.
+bool Home::anyTakePlays() const noexcept
+{
+    return std::any_of(view_.takes.cells.begin(), view_.takes.cells.end(),
+                       [](const auto& c) { return c.state == gui::home::TakeCell::State::Playing; });
+}
+
 bool Home::recording() const noexcept
 {
     using S = engine::TakeState;
@@ -3057,7 +3064,12 @@ void Home::lamps(surface::LampFrame& f) const
                                 lc::white};
     f[hal::Control::Sync] = {ownClock_.synced() ? M::On : M::Off, lc::white};
     // MASTER beats with the own clock, whose tempo it taps, and with a MIDI clock
-    const bool beat = clock_ != gui::home::LinkView::Clock::Master && lastFrameMs_ - masterBeats_.beatMs < kBeatLitMs;
+    // Its own only when it matters: a take plays, one may be cut, or it was just tapped.
+    using Clock = gui::home::LinkView::Clock;
+    const bool counts = clock_ == Clock::Midi ||
+                        (clock_ == Clock::Own &&
+                         (view_.sampling || recording() || anyTakePlays() || taps_.within(kTapLitMs, lastFrameMs_)));
+    const bool beat = counts && lastFrameMs_ - masterBeats_.beatMs < kBeatLitMs;
     f[hal::Control::Master] = {beat ? M::On : M::Off, lc::white};
     f[hal::Control::TempoReset] = {ownClock_.leads() && ownClock_.atReset() ? M::On : M::Off, lc::white};
     f[hal::Control::LiveSampling] = {view_.sampling ? M::On : M::Off, lc::white};

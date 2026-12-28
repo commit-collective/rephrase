@@ -29,10 +29,14 @@ inline void waveColumn(DrawList& dl, const base::WaveColumn& c, const WaveLook& 
     bar.alpha = base::nearest(alpha * 255);
     dl.waveBar(bar);
 }
-// The same of a waveform in one colour
-inline void solidColumn(DrawList& dl, const base::WaveLevel& c, std::uint32_t ink, float alpha)
+// The same for a take's part from `from` to `to`, shares of it. One colour needs no bands, which are slower to gather.
+inline void takeColumn(DrawList& dl, std::span<const base::WaveColumn> wave, float from, float to, const WaveLook& look,
+                       float alpha)
 {
-    waveColumn(dl, {.level = c.level}, {WaveStyle::Solid, ink}, alpha);
+    if (look.style == WaveStyle::Solid)
+        waveColumn(dl, {.level = takePart<base::WaveLevel>(wave, from, to).level}, look, alpha);
+    else
+        waveColumn(dl, takePart(wave, from, to), look, alpha);
 }
 
 inline void playhead(DrawList& dl, float x, float top, float bottom, std::uint32_t ink)

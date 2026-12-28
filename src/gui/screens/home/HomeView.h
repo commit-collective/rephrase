@@ -294,7 +294,7 @@ struct CaptureView
     {
         bool known = false; // the input played it whole, or plays it now
         float share = 0;    // how much of it has played
-        std::array<base::WaveLevel, kWavePx> wave{};
+        std::array<base::WaveColumn, kWavePx> wave{};
     };
     std::array<Bar, kBars> bars{}; // the last one is playing
     bool beats = false;            // the input gives beats
@@ -323,6 +323,7 @@ struct SequenceView
 {
     float beats = 16;              // its length
     float at = 0;                  // the playhead
+    bool moves = false;            // it shows: something plays, waits or records
     enum class Wait : std::uint8_t // what a take waits for or does
     {
         None,

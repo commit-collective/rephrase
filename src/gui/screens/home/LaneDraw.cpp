@@ -102,7 +102,7 @@ void waveTag(DrawList& dl, const UiContext& ctx, const RectF& r, Align side, std
 }
 
 void takeWave(DrawList& dl, const TakeCell& cell, std::span<const base::WaveColumn> wave, const RectF& r,
-              float roundFrom, float pixelsPerRound, std::uint32_t ink, float alpha)
+              float roundFrom, float pixelsPerRound, const WaveLook& look, float alpha)
 {
     const float round = std::max(pixelsPerRound, 1.0f), column = roundShare(cell) / round;
     const auto first = static_cast<int>(std::lround(r.x)), end = static_cast<int>(std::lround(r.x + r.w));
@@ -112,7 +112,7 @@ void takeWave(DrawList& dl, const TakeCell& cell, std::span<const base::WaveColu
         const auto x = static_cast<float>(px);
         const float start = std::round(roundFrom + std::floor((x + 0.5f - roundFrom) / round) * round);
         const float from = playedShare(cell, std::clamp((x - start) / round, 0.0f, 0.9999f));
-        solidColumn(dl, takePart<base::WaveLevel>(wave, from, from + column), ink, alpha);
+        takeColumn(dl, wave, from, from + column, look, alpha);
     }
 }
 } // namespace gui::home

@@ -361,7 +361,8 @@ private:
     void setInput(int number);
     void sendSource();
     bool inputSent() const noexcept; // INPUT's source and its deck's beats are both on their way to the engine
-    bool recording() const noexcept; // a take is armed or recording, a new one of a pad included
+    bool anyTakePlays() const noexcept;
+    bool recording() const noexcept;            // a take is armed or recording, a new one of a pad included
     bool recordedFrom(int slot) const noexcept; // the take INPUT is on while another pad records from it
     void tapTempo(double nowMs);
     void followLink(double nowMs); // the decks' beats, the clock that leads and what the engine gets of them, as one

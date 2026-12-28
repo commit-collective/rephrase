@@ -139,6 +139,7 @@ void fillSequence(SequenceView& v, const gui::home::TakesView& takes, const PadP
     const ShownTakes shown = shownTakes(takes, page);
     v.rowCount = shown.count;
     v.hidden = shown.hidden;
+    v.moves = false;
     for (std::size_t i = 0; i < static_cast<std::size_t>(shown.count); ++i)
     {
         auto& row = v.rows[i];
@@ -160,6 +161,7 @@ void fillSequence(SequenceView& v, const gui::home::TakesView& takes, const PadP
             row.first = static_cast<float>(first > 0 ? first - round : 0);
         }
         fillWait(row, c, v.at, v.beats, takes.lengthBeats);
+        v.moves = v.moves || row.plays || row.wait != SequenceView::Wait::None;
     }
 }
 } // namespace app

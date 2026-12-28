@@ -36,7 +36,7 @@ void bars(DrawList& dl, const SequenceView& s, const UiContext& ctx)
     {
         const float x = beatX(s, static_cast<float>(4 * bar)),
                     right = beatX(s, static_cast<float>(4 * std::min(bar + step, count)));
-        const bool current = now >= bar && now < bar + step;
+        const bool current = s.moves && now >= bar && now < bar + step;
         dl.fill({x, kSequenceBox.y, right - x - 2, kSequenceBarH}, current ? p.text : p.surface);
         dl.text(x + (right - x - 2) * 0.5f, kSequenceBox.y + kSequenceBarH * 0.5f, Align::Centre, TextStyleId::Caption,
                 current ? p.bg : p.muted, std::to_string(bar + 1));
@@ -45,7 +45,7 @@ void bars(DrawList& dl, const SequenceView& s, const UiContext& ctx)
 }
 
 // A take's loops one after the other, each a block of its own. The one that plays now is lit.
-void passes(DrawList& dl, const SequenceView& s, const SequenceView::Row& row, const TakeCell& cell,
+void passes(DrawList& dl, const SequenceView& s, const SequenceView::Row& row, const TakeCell& cell, WaveStyle style,
             const UiContext& ctx, const Box& r)
 {
     const auto& p = ctx.palette;
@@ -56,7 +56,7 @@ void passes(DrawList& dl, const SequenceView& s, const SequenceView::Row& row, c
     {
         dl.fill({kSequenceBox.x, r.y, kSequenceBox.w, r.h}, withAlpha(ink, 0.12f));
         takeWave(dl, cell, cell.overview, {kSequenceBox.x, r.y + kInset, kSequenceBox.w, r.h - 2 * kInset},
-                 beatX(s, row.first), perRound, ink, row.heard ? 0.8f : 0.35f);
+                 beatX(s, row.first), perRound, {style, ink}, row.heard ? 0.8f : 0.35f);
         return;
     }
     const int count = static_cast<int>(std::ceil((s.beats - row.first) / row.round));
@@ -69,7 +69,8 @@ void passes(DrawList& dl, const SequenceView& s, const SequenceView::Row& row, c
         const bool now = row.heard && s.at >= from && s.at < to;
         const RectF block{x0, r.y, x1 - x0, r.h};
         dl.fill(block, withAlpha(ink, now ? 0.35f : 0.1f));
-        takeWave(dl, cell, cell.overview, {x0, r.y + kInset, x1 - x0, r.h - 2 * kInset}, beatX(s, from), perRound, ink,
+        takeWave(dl, cell, cell.overview, {x0, r.y + kInset, x1 - x0, r.h - 2 * kInset}, beatX(s, from), perRound,
+                 {style, ink},
                  now         ? 1.0f
                  : row.heard ? 0.45f
                              : 0.3f);
@@ -180,13 +181,14 @@ void sequenceLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         const auto& c = view.takes.cells[static_cast<std::size_t>(row.pad)];
         const Box r = sequenceRowBox(s.rowCount, i);
         if (row.plays)
-            passes(dl, s, row, c, ctx, r);
+            passes(dl, s, row, c, view.waveStyle, ctx, r);
         waiting(dl, s, row, ctx, r);
         labels(dl, view, row, c, row.pad == view.takes.selected, ctx, r);
     }
     if (s.rowCount == 0)
         dl.text(kSequenceBox.x + kSequenceBox.w * 0.5f, kSequenceRows.y + kSequenceRows.h * 0.5f, Align::Centre,
                 TextStyleId::Label, p.muted, "NO TAKE PLAYS");
-    dl.fill({beatX(s, s.at) - 1, kSequenceBox.y - 4, 3, kContentBottom - kSequenceBox.y + 4}, p.text);
+    if (s.moves)
+        dl.fill({beatX(s, s.at) - 1, kSequenceBox.y - 4, 3, kContentBottom - kSequenceBox.y + 4}, p.text);
 }
 } // namespace gui::home

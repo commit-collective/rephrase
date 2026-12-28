@@ -129,6 +129,7 @@ void paused()
     CHECK(s.row(0)->heard);
     s.clock.paused = true;
     s.at(9);
+    CHECK(s.v.moves);
     CHECK(near(s.v.at, 5) && ! s.row(0)->heard && s.row(0)->plays && near(s.row(0)->first, 0));
     // Without the bars it follows the longest take
     s.clock = {false, 0, 0, false};
@@ -140,6 +141,8 @@ void paused()
 void waits()
 {
     Set s;
+    s.at(3);
+    CHECK(! s.v.moves); // nothing to go through
     s.play(0, 16, 0);
     auto& armed = s.cell(1);
     armed.state = TakeCell::State::Armed;

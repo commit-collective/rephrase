@@ -172,10 +172,7 @@ void PastBars::fill(gui::home::CaptureView& v, const WaveHistory* heard, const p
         const double perPx = lengthMs * perMs / View::kWavePx;
         const auto px = static_cast<int>(std::lround(out.share * static_cast<float>(View::kWavePx)));
         const auto loudest = [&](std::int64_t a, std::int64_t z)
-        {
-            return reads ? base::loudest<base::WaveLevel>(track->columns, a, z)
-                         : base::WaveLevel{heard->loudest(a, z).level};
-        };
+        { return reads ? base::loudest<base::WaveColumn>(track->columns, a, z) : heard->loudest(a, z); };
         // What was heard before the first beat is not on its grid
         const int first =
             out.known ? 0 : static_cast<int>(std::lround((sinceMs_ - b.startMs) / lengthMs * View::kWavePx));

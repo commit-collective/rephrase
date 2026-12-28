@@ -49,8 +49,8 @@ std::string stateText(const TakeCell& c, PadLook look)
     }
 }
 
-// The whole take, its part that plays brighter than the rest, in one colour
-void padWave(DrawList& dl, const TakeCell& cell, const RectF& r, std::uint32_t ink)
+// The whole take, its part that plays brighter than the rest
+void padWave(DrawList& dl, const TakeCell& cell, const RectF& r, const WaveLook& look)
 {
     const float share = roundShare(cell);
     dl.wave(r.x, r.y + r.h * 0.5f, r.h * 0.5f, WaveSide::Both);
@@ -60,15 +60,15 @@ void padWave(DrawList& dl, const TakeCell& cell, const RectF& r, std::uint32_t i
         const float into = wrapShare(at - cell.roundStart);
         const bool plays = into < share;
         const float from = plays ? playedShare(cell, into / share) : at;
-        solidColumn(dl, takePart<base::WaveLevel>(cell.overview, from, from + 1 / std::max(r.w, 1.0f)), ink,
-                    plays ? 0.6f : 0.22f);
+        takeColumn(dl, cell.overview, from, from + 1 / std::max(r.w, 1.0f), look, plays ? 0.8f : 0.3f);
     }
 }
 
 // One pad: its number, its name and its length on the top line, its waveform under them, and a fill that grows as the
 // take goes round or records
-void bigPad(DrawList& dl, const TakesView& takes, const UiContext& ctx, int pad)
+void bigPad(DrawList& dl, const HomeView& view, const UiContext& ctx, int pad)
 {
+    const auto& takes = view.takes;
     using S = TakeCell::State;
     const auto& p = ctx.palette;
     const auto& c = takes.cells[static_cast<std::size_t>(pad)];
@@ -89,7 +89,7 @@ void bigPad(DrawList& dl, const TakesView& takes, const UiContext& ctx, int pad)
     if (c.state == S::Playing)
     {
         const RectF band{r.x + kPad, r.y + kWaveY, r.w - 2 * kPad, r.h - kWaveY - kWaveBottom};
-        padWave(dl, c, band, c.onMain ? p.on : p.text);
+        padWave(dl, c, band, {view.waveStyle, c.onMain ? p.on : p.text});
         if (! c.onMain && showsPlace(c)) // heard in the headphones, or not at all
             dl.fill({r.x + kPad + (r.w - 2 * kPad) * std::clamp(c.progress, 0.0f, 1.0f), band.y, 1, band.h},
                     withAlpha(p.text, 0.5f));
@@ -237,7 +237,7 @@ void snapshotKey(DrawList& dl, const SnapshotsView& s, const UiContext& ctx, int
 void padsView(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     for (int i = 0; i < 16; ++i)
-        bigPad(dl, view.takes, ctx, i);
+        bigPad(dl, view, ctx, i);
     snapshotLine(dl, view, ctx);
     for (int i = 0; i < SnapshotsView::kKeys; ++i)
         snapshotKey(dl, view.snapshots, ctx, i);

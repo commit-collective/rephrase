@@ -128,6 +128,7 @@ struct TakeCell
     };
     State state = State::Empty;
     bool onMain = false;                      // plays on MAIN
+    bool muted = false;                       // PAUSE silences it: it runs on, unheard
     bool reading = false;                     // armed: its track is being read from the player
     bool startWait = false, stopWait = false; // starts or stops on the master's next bar
     // A new take of a playing pad, armed or recording: it replaces this one once whole
@@ -211,7 +212,7 @@ inline constexpr float kTempoOffPercent = 8.0f;
 // Whether a playing take's place in its round is worth showing: only when it is heard.
 inline bool showsPlace(const TakeCell& c) noexcept
 {
-    return c.onMain;
+    return c.onMain && ! c.muted;
 }
 
 // MAIN goes on with a loop of what it played, and what plays is heard in the headphones alone. As engine::CueState
@@ -283,6 +284,7 @@ struct TransportView
         Paused, // the takes on air muted, running on
     };
     State state = State::Stopped;
+    bool stops = false;    // STOP waits for its bar
     float startBeats = -1; // Starting: beats until it plays
 };
 

@@ -30,6 +30,7 @@ struct TakesSnapshot
 {
     std::array<TakeInfo, kTakes> takes{};
     float startBeats = -1; // the transport: beats until it plays, -1 when it does not wait to
+    bool stopping = false; // STOP waits for its bar
     // What SHIFT + an empty pad would take now: from and to, in ms before now, or why it would be refused (-1: not)
     int retroWhy = 0;
     float retroFromAgoMs = 0, retroToAgoMs = 0;
@@ -56,6 +57,7 @@ void publishTakes(TakeBank& bank, base::rt::TripleBuffer<TakesSnapshot>& snapsho
     for (int i = 0; i < kTakes; ++i)
         s.takes[static_cast<std::size_t>(i)] = bank.info(i);
     s.startBeats = bank.startBeats();
+    s.stopping = bank.stopping();
     s.lastId = bank.lastId();
     more(s);
     snapshot.publish();

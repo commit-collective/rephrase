@@ -119,7 +119,7 @@ void stemRow(DrawList& dl, const HomeView& view, const UiContext& ctx, int type,
         waveTag(dl, ctx, {wave.x, wave.y, wave.w, kTagH}, Align::Left, tag, heard ? p.text : p.muted);
         if (! split)
             waveTag(dl, ctx, {wave.x, wave.y, wave.w, kTagH}, Align::Right, "NOT SPLIT", p.muted);
-        if (heard)
+        if (heard && showsPlace(c))
             dl.fill({std::floor(wave.x + wave.w * std::clamp(c.progress, 0.0f, 1.0f)), wave.y, 2, wave.h}, p.text);
     }
 }
@@ -223,7 +223,7 @@ void typePad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
         stemChips(dl, s, {wave.x, r.y + r.h - kPad - kChipH, wave.w, kChipH});
     takeWave(dl, c, view.stemWaves[i][type], wave, wave.x, wave.w, {WaveStyle::Solid, opaque(rgb)},
              plays ? 1.0f : 0.45f);
-    if (onMain && ! s.waiting)
+    if (onMain && ! s.waiting && showsPlace(c))
         dl.fill({std::floor(wave.x + wave.w * std::clamp(c.progress, 0.0f, 1.0f)), wave.y, 1, wave.h},
                 withAlpha(p.text, 0.7f));
 }

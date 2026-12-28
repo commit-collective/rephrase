@@ -64,6 +64,7 @@ CARD_ARM, CARD_DELETE = (138, 386), (662, 386)  # its buttons
 KEYBOARD_OK = ((652, 224), (580, 284))  # O and K
 KEYBOARD_DONE = (700, 404)
 LIVE_LAMP = 0x02
+STOP_LAMP = 0x15
 BEAT = clicks.RATE * 60.0 / clicks.BPM  # frames
 OUT = os.path.join(rig.REPO, "build", "emu-checks")
 UNIT_DATA = "/media/usb1/sda1/rephrase-data"  # the data folder, as the app sees it
@@ -552,6 +553,16 @@ def check_stop_play(r, c):
     c.measure("beat_error_frames_max", round(worst, 1))
     c.expect(worst < BEAT_LIMIT, "beats are off by %.1f ms after PLAY" % ms(worst))
     c.expect(*whole(found, "MAIN after PLAY"))
+    c.expect(lamp_level(s.lamps, STOP_LAMP) == 0, "STOP is lit while the take plays")
+    r.at_beat(0.5, s.pump)
+    p.press(STOP)
+    waiting = set()
+    for _ in range(25):  # 0.75 s: the bar ends in 3.5 beats
+        s.pump(0.03)
+        waiting.add(lamp_level(s.lamps, STOP_LAMP) > 0)
+    c.expect(waiting == {True, False}, "STOP does not flash while it waits for the bar")
+    s.pump(2.5)
+    c.expect(lamp_level(s.lamps, STOP_LAMP) == 0, "STOP stays lit once the take has stopped")
 
 
 def check_rerecord(r, c):

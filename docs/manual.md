@@ -252,7 +252,7 @@ Tap a knob's name or value to reset that parameter. **START** picks a part of th
 |---|---|
 | PLAY while playing | Silence MAIN immediately. The loops keep moving. |
 | PLAY while paused | Hear the loops again where they would have been. |
-| STOP | Cancel queued launches and stop live takes on the next bar. |
+| STOP | Cancel queued launches and stop live takes on the next bar. STOP flashes until then. |
 | PLAY before that stop | Cancel the pending group stop. |
 | STOP again, or STOP while paused | Stop immediately. |
 | PLAY after a stop | Restart the takes that STOP stopped, from the top on the next bar. |
@@ -860,15 +860,15 @@ why it has none.
 | C · Grid | The decks that play, the takes you hear and MAIN under each other on the master's bars. Tap a deck to pick it as the input, or a take's line to select it. |
 | D · Loop | The 16 beats MAIN goes round in, on the pads, to [loop a part of them](#loop-main). |
 
-B shows the pads as they are on the panel. A pad on MAIN is green and fills up as its loop goes round, a recording fills up
-in red, and a pad in white outlines is not on MAIN. Under them are the 16 snapshots of the page on the step keys. Each has
+B shows the pads as they are on the panel. A pad on MAIN is green, with a line where its take plays. A recording fills
+up in red, and a pad in white outlines is not on MAIN. Under them are the 16 snapshots of the page on the step keys. Each has
 a small map of the pads: green stays on MAIN, white would come in, and dark red would go out. The one you are on has a
 white frame, and the one armed blinks in amber, with the beats left until it switches in at the right. The marks beside
 SNAPSHOTS are the four pages: the white one is on the step keys, and a brighter outline means the page holds some. Tap one
 to change the page.
 
-When a take plays only a part of what it holds, the pad's waveform is that part, over the whole width. The thin bar under
-it shows where the part lies in the whole take.
+Each pad shows the whole take. When it plays only a part of it, that part is lit between two lines and the rest is dim,
+as over the waveform on SLICE.
 
 C has a tall lane for each deck that is live: the ones the mixer has on air, or every deck that plays when the mixer does
 not say. A deck that plays but is not on air yet is a thin dim lane. Below them, each take on MAIN or about to be, and the selected one, is a line with
@@ -935,8 +935,7 @@ a quarter to four times the span set in Settings.
 | Green | Playing, in PHONES alone while CUE is on |
 | Fast flash | Waiting to start or stop |
 
-A strip along the bottom of a screen pad shows progress through its loop. Only
-takes that play move on the screen. The others stand still at their top.
+On the screen, only a take you hear has a line that moves. A stopped or paused take has none.
 
 ## Things to try
 

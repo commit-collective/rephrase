@@ -1930,6 +1930,7 @@ void Home::readTakes(double nowMs)
     auto& t = view_.takes;
     const auto& s = snap_;
     view_.transport.startBeats = s.startBeats;
+    view_.transport.stops = s.stopping;
     view_.page = fxPage()         ? gui::home::HomePage::Fx
                  : stemsPage()    ? gui::home::HomePage::Stems
                  : groovePage()   ? gui::home::HomePage::Groove
@@ -1960,6 +1961,7 @@ void Home::readTakes(double nowMs)
         c.name = names_[static_cast<std::size_t>(i)];
         c.title = titleOf(c.name, takeName_);
         c.onMain = in.onMain;
+        c.muted = in.onMain && view_.transport.state == gui::home::TransportView::State::Paused;
         c.startWait = in.startWait;
         c.stopWait = in.stopWait;
         c.next = static_cast<gui::home::TakeCell::State>(in.next);
@@ -3158,6 +3160,7 @@ void Home::lamps(surface::LampFrame& f) const
                              : t == T::Paused   ? M::BlinkSlow
                                                 : M::Off,
                              lc::white};
+    f[hal::Control::Stop] = {view_.transport.stops ? M::BlinkFast : M::Off, lc::white};
     // The BAR keys show the layout, unless SAMPLING or a page is over it, and on the FX page its effect. The lamps over
     // them show the step keys' page, and flash slowly for the page of the snapshot that plays when it is another one.
     static_assert(gui::home::kFxTiles == kSnapshotPages);

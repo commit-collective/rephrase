@@ -163,7 +163,7 @@ void dryAndWet(DrawList& dl, const HomeView& view, const TakeCell* c, const UiCo
         const float from = playedShare(*c, static_cast<float>(i) / r.w);
         takeColumn(dl, dry, from, from + step, {WaveStyle::Solid, p.text}, kDryAlpha);
     }
-    if (plays)
+    if (plays && showsPlace(*c))
         playhead(dl, r.x + std::round(c->progress * r.w), r.y, r.y + r.h, p.text);
     float x = r.x + r.w;
     const auto label = [&](const char* text, std::uint32_t colour)

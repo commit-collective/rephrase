@@ -1136,6 +1136,7 @@ void transportCorners()
         b.runUntil(at(13.5)); // both on MAIN from 12
         b.bank.toggleMain(0); // pad 1 stops on the bar
         b.bank.stop();        // the first STOP: on the bar too, not at once
+        CHECK(b.bank.stopping());
         CHECK(b.bank.info(1).stopWait && b.bank.info(1).onMain);
         b.runUntil(at(15.5));
         CHECK(loudest(b.mainL, at(14.9), at(15.1)) > 0.4f);

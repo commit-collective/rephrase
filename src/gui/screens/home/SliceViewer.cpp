@@ -4,6 +4,7 @@
 #include "gui/screens/home/GrooveView.h"
 #include "gui/screens/home/TakeShares.h"
 #include "gui/screens/home/WaveDraw.h"
+#include "gui/screens/home/WholeTake.h"
 #include "gui/theme/Theme.h"
 
 #include <algorithm>
@@ -15,14 +16,6 @@ namespace gui::home
 namespace
 {
 constexpr float kWholeH = 36, kWholeGap = 8; // the whole take, over its loop
-constexpr float kGridMin = 7;                // the least room between two lines of the whole take's grid
-
-// A marker's line in either waveform: the ones on a beat stand out
-void markerLine(DrawList& dl, const UiContext& ctx, float x, float y, float h, float beats, float opacity)
-{
-    const bool onBeat = std::fabs(beats - std::round(beats)) < 0.01f;
-    dl.fill({std::round(x), y, 1, h}, ::gui::theme::withOpacity(ctx.palette.text, (onBeat ? 0.6f : 0.3f) * opacity));
-}
 
 // HOT SLICE shows its steps, SLICE its markers
 bool steps(const HomeView& view)
@@ -36,51 +29,6 @@ float lineBeats(const HomeView& view, const TakeCell& c)
 int linesIn(const TakeCell& c, float size)
 {
     return std::max(static_cast<int>(std::ceil(c.roundBeats / size - 0.001f)), 1);
-}
-
-// The whole take, with the part START and LENGTH loop lit in it, and where it plays. The loop is drawn as POSITION
-// moves it, so it lines up with the waveform below.
-void wholeTake(DrawList& dl, const HomeView& view, const UiContext& ctx, const TakeCell& c, const RectF& r)
-{
-    const auto& p = ctx.palette;
-    const std::uint32_t colour = c.onMain ? p.on : p.text;
-    const float share = roundShare(c), start = wrapShare(c.roundStart), middle = r.y + r.h * 0.5f;
-    const auto shade = [&](float from, float to)
-    { dl.fill({r.x + from * r.w, r.y, (to - from) * r.w, r.h}, ::gui::theme::withOpacity(colour, 0.16f)); };
-    shade(share >= 1 ? 0 : start, std::min(share >= 1 ? 1 : start + share, 1.0f));
-    if (share < 1 && start + share > 1) // over the take's end
-        shade(0, start + share - 1);
-    dl.wave(r.x, middle, r.h * 0.5f - 2, WaveSide::Both);
-    for (int i = 0; static_cast<float>(i) < r.w; ++i)
-    {
-        const float at = (static_cast<float>(i) + 0.5f) / r.w;
-        const float into = wrapShare(at - start);
-        const bool in = share >= 1 || into < share;
-        const float from = in ? playedShare(c, into / share) : at;
-        const auto part = takePart(view.sliceWave, from, from + 1 / r.w);
-        waveColumn(dl, part, {view.waveStyle, colour}, in ? 1 : 0.3f);
-    }
-    // The slices' markers or the steps, from the loop's start. A long take shows every second one, or fewer.
-    const float beats = static_cast<float>(c.beats);
-    float step = lineBeats(view, c);
-    while (step < beats && step * r.w / beats < kGridMin)
-        step *= 2;
-    for (int i = 0; static_cast<float>(i) * step < beats - 0.001f; ++i)
-    {
-        const float beat = static_cast<float>(i) * step;
-        markerLine(dl, ctx, r.x + wrapShare(start + beat / beats) * r.w, r.y, r.h, beat, 0.6f);
-    }
-    dl.stroke(r, p.line, static_cast<float>(::gui::tokens::borderHairline));
-    const auto mark = [&](float at)
-    { dl.fill({std::min(std::round(r.x + at * r.w), r.x + r.w - 2), r.y, 2, r.h}, p.text); };
-    if (share < 1)
-    {
-        const float end = start + share;
-        mark(start);
-        mark(end > 1.001f ? end - 1 : end);
-    }
-    if (showsPlace(c))
-        mark(wrapShare(start + std::clamp(c.progress, 0.0f, 1.0f) * share));
 }
 
 // The selected take when it plays, else nullptr
@@ -126,7 +74,9 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
         return;
     }
 
-    wholeTake(dl, view, ctx, *c, {r.x, r.y, r.w, kWholeH});
+    const RectF whole{r.x, r.y, r.w, kWholeH};
+    wholeTake(dl, ctx, *c, view.sliceWave, whole, view.waveStyle, lineBeats(view, *c));
+    dl.stroke(whole, p.line, static_cast<float>(::gui::tokens::borderHairline));
 
     // What it plays, cut as the engine cuts it. On REPITCH only the variations do. With none on, where they would cut
     // shows dim.

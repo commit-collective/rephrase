@@ -30,7 +30,8 @@ The screen takes about half the processor time it did.
 ### Views
 
 - View A shows the whole sequence of what you hear, standing still, with the loops of each take one after the other.
-- View B has bigger pads that fill up as their loops go round, over the part of the take that plays. The decks and MAIN's waveform are no longer on it.
+- View B has bigger pads that show the whole take, with the part that plays lit between two lines. The decks and MAIN's waveform are no longer on it.
+- On view B only a take you hear has a line that moves, so nothing moves while Rephrase is stopped or paused.
 - View C is one grid: the decks that are live, the takes you hear by title and cut at their loops, and MAIN, on the same bars.
 - View D is MAIN's loop over the whole width, with large keys for its 16 beats.
 - The takes' waveforms follow WAVEFORM in the settings. Only the stem page keeps the stems' colours.
@@ -87,6 +88,7 @@ The screen takes about half the processor time it did.
 ### Fixes
 
 - Takes stay together when the tempo is far from the one they were cut at.
+- STOP flashes until the takes stop, as PLAY does until they start.
 
 ## v0.15.0
 

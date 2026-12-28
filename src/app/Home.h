@@ -41,7 +41,7 @@
 //   NUDGE +          redo
 //   SYNC             lit: the takes play on the tempo master's beats, and on Rephrase's own clock while there are none.
 //                    Off: on its own clock (app/OwnClock.h)
-//   MIDI CLOCK IN    the setting: with no player on LINK, a device's clock is the master (app/ClockIn.h)
+//   SYNC SOURCE      the setting: the master is the players' on LINK, or a device's MIDI clock (app/ClockIn.h)
 //   TEMPO, RANGE     the own clock's tempo and the fader's reach. RESET: back to the tempo it took over at
 //   SHIFT + NUDGE    held: the own clock runs ahead (+) or falls back (-)
 //   SHIFT + BACK     quit to the boot menu. POWER (handled by Main) is the boot menu's standby
@@ -123,6 +123,13 @@ enum class Capture : std::uint8_t
     Direct,
 };
 
+// What leads while SYNC is lit (SYNC SOURCE, as in the settings' list)
+enum class SyncSource : std::uint8_t
+{
+    Link,
+    Midi,
+};
+
 struct HomeSettings
 {
     int lengthBeats = 4;
@@ -140,7 +147,7 @@ struct HomeSettings
     MainFx mainFx;                                              // the effects on MAIN, as last left
     engine::TakeWarp warp;                                      // a new take's WARP, MARKER and SLICE GAP
     bool stemsAhead = false;                                    // STEMS AHEAD
-    bool clockIn = false;                                       // MIDI CLOCK IN
+    SyncSource syncSource = SyncSource::Link;                   // SYNC SOURCE
     Capture capture = Capture::Auto;                            // CAPTURE
     std::string takeName{kDefaultTakeName};                     // the takes' names (app/TakeName.h)
     std::string arrangementsFolder;                             // where their WAV files go, empty for nowhere
@@ -201,7 +208,7 @@ public:
     void setTimelineSpan(int backBars, int aheadBars);
     void setStemsAhead(bool on) noexcept { stemsAhead_ = on; } // the takes recorded from now on
     void setCapture(Capture capture) noexcept { capture_ = capture; }
-    void setClockIn(bool on) noexcept { followsClockIn_ = on; }
+    void setSyncSource(SyncSource source) noexcept { syncSource_ = source; }
     // A message of a MIDI input, read at `ms`
     void midiIn(std::span<const std::uint8_t> bytes, int port, double ms) noexcept
     {
@@ -366,13 +373,20 @@ private:
     void setInput(int number);
     void sendSource();
     bool inputSent() const noexcept; // INPUT's source and its deck's beats are both on their way to the engine
-    bool anyTakePlays() const noexcept;
-    bool recording() const noexcept;            // a take is armed or recording, a new one of a pad included
+    bool recording() const noexcept; // a take is armed or recording, a new one of a pad included
     bool recordedFrom(int slot) const noexcept; // the take INPUT is on while another pad records from it
     void tapTempo(double nowMs);
     void followLink(double nowMs); // the decks' beats, the clock that leads and what the engine gets of them, as one
     void readLink(double nowMs);
     void leadClock(double nowMs); // the beats the takes play on: the master's, or Rephrase's own
+    void playOn(const ClockBeat& beat) noexcept;
+    // The own clock stands still on the panel while nothing plays, records or waits for its bar, and starts from the
+    // first beat of a bar with the next thing that does. A master's counts all along
+    static constexpr double kWakeMs = 50; // time enough for the beats and the command to reach the engine
+    bool clockUsed() const noexcept;
+    void countBars();                                 // BAR, and whether the clock is seen to run
+    void wakeClock(double leadMs = kWakeMs) noexcept; // starts it, if it stands still, on a bar that far from now
+    bool sendOnBar(const engine::TakeCommand& c);     // a command that waits for a bar
     void pad(int slot, double nowMs);
     void rec();
     // SHIFT + REC: what just played, or ended at `end`, on the first empty pad or over one that gives way
@@ -516,10 +530,14 @@ private:
     TrackMode track_;
     OwnClock ownClock_;
     ClockIn clockIn_;
-    bool followsClockIn_ = false;                                           // the setting MIDI CLOCK IN
+    SyncSource syncSource_ = SyncSource::Link;
     gui::home::LinkView::Clock clock_ = gui::home::LinkView::Clock::Master; // what the takes play on
     TapTempo taps_;                                                         // MASTER's, for the own clock
-    bool seenPlayer_ = false;                                               // a player was on LINK since the start
+    std::uint32_t clockAsked_ = 0; // the commands sent with the last one that waits for a bar
+    bool clockTapped_ = false;     // the own clock was tapped: it counts until STOP
+    bool clockRuns_ = false;       // clockUsed() at the last frame
+    std::int64_t firstBar_ = 0;    // the timeline's bar that BAR counts from
+    bool seenPlayer_ = false;      // a player was on LINK since the start
     DeleteHolds<> holds_;
     int overTold_ = -1; // the pad the panel said is deleted when let go
     GroovePads groovePads_;

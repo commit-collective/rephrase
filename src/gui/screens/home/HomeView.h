@@ -72,8 +72,9 @@ struct LinkView
         Midi,   // a MIDI clock that comes in
         Own,    // Rephrase's own
     };
-    Clock clock = Clock::Master; // what the takes play on
-    double masterTempo = 0;      // the BPM of the one they play on, 0 unknown
+    Clock clock = Clock::Master;  // what the takes play on
+    Clock source = Clock::Master; // what they follow when it is there: SYNC SOURCE, or its own with SYNC off
+    double masterTempo = 0;       // the BPM of the one they play on, 0 unknown
 
     // Decks 1 to 4 for the header, [0] deck 1, whether on the link or not.
     struct Deck
@@ -360,6 +361,8 @@ struct TimelineView
     float phase = 0; // now, in beats from the master's last downbeat: 0 to 4
     // The bar now is in, counted since Rephrase started: a bar's shade is tied to its number, so it travels with it
     std::int64_t bar = 0;
+    bool counting = false;     // the clock is seen to run: not Rephrase's own while nothing uses it
+    std::int64_t barShown = 0; // BAR, from 1 when the playback began, 0 for none
     // The counts, by deck (the master at 0), and the phase each was last seen at. fillTimeline's own
     std::array<std::int64_t, 5> barCount{};
     std::array<float, 5> lastPhase{};

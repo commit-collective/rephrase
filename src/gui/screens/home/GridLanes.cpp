@@ -159,7 +159,7 @@ void gridLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
     {
         const RectF r = rectOf(g.lineIn);
         dl.fill(r, p.unlit);
-        if (t.beats)
+        if (t.counting || (t.beats && view.sampling))
             beatGrid(dl, p, t, a, r, t.phase, t.bar);
         inputWave(dl, view, p, nullptr, a, r);
         waveTag(dl, ctx, r, Align::Left, "LINE IN", ctx.palette.text);
@@ -178,7 +178,7 @@ void gridLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
     takeLines(dl, view, ctx, a, g.takes);
 
     dl.fill(main, p.unlit);
-    if (t.beats)
+    if (t.counting)
         beatGrid(dl, p, t, a, main, t.phase, t.bar);
     pastWave(dl, view, t.output, p.on, a, main);
     waveTag(dl, ctx, main, Align::Left, "MAIN", ctx.palette.text);

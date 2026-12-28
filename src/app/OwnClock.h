@@ -45,7 +45,7 @@ public:
             at_.trackBeat = static_cast<std::uint32_t>(at_.barBeat);
         base_ = tempo_ = master.bpm;
         started_ = sourced_ = true;
-        leads_ = held_ = false;
+        leads_ = held_ = tapped_ = false;
         bend_ = 0;
     }
     // Its last beat at `nowMs`
@@ -63,6 +63,19 @@ public:
             at_.barBeat = static_cast<int>((static_cast<std::uint32_t>(at_.barBeat) - 1 + beats) % 4) + 1;
         }
         return at_;
+    }
+
+    // Its next beat is the first of a bar, `leadMs` from now, for a playback that starts from silence. Not once its
+    // beats were tapped: they are those of the music around it. False then, and while a master leads.
+    bool restart(double nowMs, double leadMs) noexcept
+    {
+        if (! leads_ || tapped_)
+            return false;
+        run(nowMs);
+        at_.beatMs = nowMs + leadMs - 60000.0 / at_.bpm;
+        at_.barBeat = 4;
+        at_.trackBeat = (at_.trackBeat / kLongestQuantize + 1) * kLongestQuantize;
+        return true;
     }
 
     // The tempo fader at `position`, 0 to kFaderMax, slowest at 0. Kept while a master leads too, for where it is.
@@ -113,7 +126,7 @@ public:
     {
         run(nowMs);
         base_ = tempo_ = std::clamp(bpm, kSlowest, kFastest);
-        sourced_ = true;
+        sourced_ = tapped_ = true;
         held_ = false;
         bend_ = 0;
         at_.bpm = tempo_;
@@ -145,6 +158,8 @@ private:
     static constexpr double kNear = 0.15;          // BPM: the fader is at the tempo
     static constexpr int kMiddle = 512, kRest = 8; // the fader's middle, and how far around it counts as it
 
+    static constexpr std::uint32_t kLongestQuantize = 16; // beats, LAUNCH QUANTIZE's most
+
     // The fader's tempo to a tenth of a BPM, as the header shows it, so its noise at rest changes nothing
     double faderBpm(int position) const noexcept
     {
@@ -174,5 +189,6 @@ private:
     bool synced_ = true, leads_ = false, started_ = false;
     bool held_ = false;    // the fader sets the tempo
     bool sourced_ = false; // a master, the fader or a tap gave it a tempo
+    bool tapped_ = false;  // its beats were tapped, and no master led since
 };
 } // namespace app

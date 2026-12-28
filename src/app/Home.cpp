@@ -32,8 +32,7 @@ constexpr std::uint32_t kOverviewFramesPerTurn = 1 << 15; // about 0.7 s of a ta
 constexpr double kMainFxRestMs = 2000;                    // MAIN's effects are kept once their knobs rest that long
 static_assert(gui::home::kGrooveRows == engine::kGrooveRows && gui::home::kGroovePicks == engine::kGroovePicks);
 static_assert(gui::home::kStemTypes == engine::kStems);
-constexpr double kBeatLitMs = 90;  // how long MASTER is lit on each beat
-constexpr double kTapLitMs = 8000; // and goes on being, after a tap of the own clock
+constexpr double kBeatLitMs = 90; // how long MASTER is lit on each beat
 constexpr char kNoStemsComputer[] = "STEMS NEED A COMPUTER. SEE THE MANUAL";
 constexpr double kEditRestMs = 600; // a knob resting that long ends its turn: one step of the undo history
 
@@ -143,7 +142,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     launchBeats_ = defaults.launchBeats;
     warp_ = defaults.warp;
     stemsAhead_ = defaults.stemsAhead;
-    followsClockIn_ = defaults.clockIn;
+    syncSource_ = defaults.syncSource;
     capture_ = defaults.capture;
     mainFx_ = defaults.mainFx;
     // The settings' values, set as any edit sets them. LENGTH starts on the deck's loop: set, then put back to LOOP,
@@ -229,6 +228,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         break;
     case H::Stop:
         endHold();
+        clockTapped_ = false;
         if (transport(engine::TakeCommand::Kind::Stop))
         {
             cancelLaunches();
@@ -845,7 +845,7 @@ void Home::pad(int slot, double nowMs)
         c.kind = C::Cancel;
         break;
     }
-    if (! engine_.send(c))
+    if (! (c.kind == C::Main ? sendOnBar(c) : engine_.send(c)))
         notify("TOO MANY PRESSES AT ONCE");
 }
 
@@ -895,7 +895,7 @@ bool Home::again(int slot, engine::TakeCommand::Kind kind, bool spare, const std
     if (c.buffer == nullptr)
         return false;
     c.capacity = engine_.takeCapacity();
-    const bool sent = engine_.send(c);
+    const bool sent = kind == engine::TakeCommand::Kind::Arm ? sendOnBar(c) : engine_.send(c);
     if (sent)
         armSent_ = engine_.sent();
     else
@@ -931,7 +931,7 @@ bool Home::record(int slot, bool retro, const std::optional<PastBars::End>& end)
     c.kind = retro ? engine::TakeCommand::Kind::Retro : engine::TakeCommand::Kind::Arm;
     endAt(c, end);
     c.capacity = engine_.takeCapacity();
-    const bool sent = engine_.send(c);
+    const bool sent = retro ? engine_.send(c) : sendOnBar(c);
     if (! sent)
         notify("TOO MANY PRESSES AT ONCE");
     else
@@ -1284,12 +1284,6 @@ bool Home::inputSent() const noexcept
 
 // A take armed or recording, or a new one of a playing pad. While one is, INPUT does not move into or out of Rephrase:
 // the take would be cut from two sources.
-bool Home::anyTakePlays() const noexcept
-{
-    return std::any_of(view_.takes.cells.begin(), view_.takes.cells.end(),
-                       [](const auto& c) { return c.state == gui::home::TakeCell::State::Playing; });
-}
-
 bool Home::recording() const noexcept
 {
     using S = engine::TakeState;
@@ -1375,6 +1369,7 @@ void Home::tapTempo(double nowMs)
     if (beat)
     {
         ownClock_.tapped(beat->bpm, beat->beatMs, beat->barBeat, nowMs);
+        clockTapped_ = true;
         std::snprintf(text, sizeof text, "TEMPO %.1f BPM", ownClock_.tempo());
         APP_LOG_INFO("takes", "TAPPED %.1f BPM, beat %d", ownClock_.tempo(), beat->barBeat);
     }
@@ -1445,6 +1440,8 @@ void Home::readLink(double nowMs)
             master = n;
     }
     v.masterNumber = master;
+    // With SYNC SOURCE on a MIDI clock the tempo master gives no beats, to the takes or to INPUT in MASTER
+    const int leader = syncSource_ == SyncSource::Link ? master : 0;
     v.masterTempo = master != 0 ? s.link.players[static_cast<std::size_t>(master)].tempo : 0;
     for (int n = 1; n <= 4; ++n)
     {
@@ -1468,9 +1465,9 @@ void Home::readLink(double nowMs)
     if (! recording())
         heardDeck_ = wantsDirect() ? match_.deck() : 0;
     const bool heard = heardDeck_ != 0 && s.link.players[static_cast<std::size_t>(heardDeck_)].present;
-    v.followed = internal != 0 ? master : ! v.autoPick ? picked_ : heard ? heardDeck_ : master;
+    v.followed = internal != 0 ? leader : ! v.autoPick ? picked_ : heard ? heardDeck_ : leader;
     if (v.autoPick && ! wantsDirect())
-        if (const int deck = autoSelect_.follow(master); deck != 0)
+        if (const int deck = autoSelect_.follow(leader); deck != 0)
         {
             APP_LOG_INFO("takes", "INPUT MASTER deck %d", deck);
             fire({"input.select", deck});
@@ -1545,28 +1542,29 @@ void Home::readLink(double nowMs)
         c.onAir = d.onAir;
         c.model = d.name;
     }
-    masterBeats_ = beatsOf(s.link.players[static_cast<std::size_t>(master)], master, nowMs);
+    masterBeats_ = beatsOf(s.link.players[static_cast<std::size_t>(leader)], leader, nowMs);
     if (wantsDirect())
         match_.look(nowMs, history_, deckClocks_);
     prepareDirect();
+}
+
+void Home::playOn(const ClockBeat& beat) noexcept
+{
+    masterBeats_ = {};
+    masterBeats_.valid = true;
+    masterBeats_.beatMs = beat.beatMs;
+    masterBeats_.barBeat = beat.barBeat;
+    masterBeats_.trackBeat = beat.trackBeat;
+    masterBeats_.bpm = beat.bpm;
+    view_.link.masterTempo = beat.bpm;
 }
 
 void Home::leadClock(double nowMs)
 {
     using Clock = gui::home::LinkView::Clock;
     auto& v = view_.link;
-    const auto playOn = [&](const ClockBeat& b)
-    {
-        masterBeats_ = {};
-        masterBeats_.valid = true;
-        masterBeats_.beatMs = b.beatMs;
-        masterBeats_.barBeat = b.barBeat;
-        masterBeats_.trackBeat = b.trackBeat;
-        masterBeats_.bpm = b.bpm;
-        v.masterTempo = b.bpm;
-    };
-    // The players come before a MIDI clock, also while they are paused: it would pull the takes to another tempo
-    const auto midi = followsClockIn_ && v.playerCount == 0 ? clockIn_.beat(nowMs) : std::nullopt;
+    const bool fromMidi = syncSource_ == SyncSource::Midi;
+    const auto midi = fromMidi ? clockIn_.beat(nowMs) : std::nullopt;
     if (midi && ownClock_.synced())
         playOn(*midi);
     auto clock = midi ? Clock::Midi : Clock::Master;
@@ -1584,11 +1582,14 @@ void Home::leadClock(double nowMs)
                                             : "the master's",
                      masterBeats_.bpm);
     v.clock = clock_ = clock;
-    // With no players, LINE IN is cut on the MIDI clock or the own one. Once there were some the own one waits for
-    // them, unless SYNC is off: it would drift from what they play. A take under way ends on the beats it began on.
+    v.source = ! ownClock_.synced() ? Clock::Own : fromMidi ? Clock::Midi : Clock::Master;
+    // With no players, or none that INPUT follows, LINE IN is cut on the MIDI clock or the own one. Once there were
+    // some the own one waits for them, unless SYNC is off or on MIDI: it would drift from what they play. A take under
+    // way ends on the beats it began on.
     seenPlayer_ = seenPlayer_ || v.playerCount > 0;
-    const bool alone = v.playerCount == 0 &&
-                       (clock == Clock::Midi || (clock == Clock::Own && (! seenPlayer_ || ! ownClock_.synced())));
+    const bool waits = seenPlayer_ && ownClock_.synced() && ! fromMidi;
+    const bool alone = (v.playerCount == 0 || (fromMidi && v.followed == 0)) &&
+                       (clock == Clock::Midi || (clock == Clock::Own && ! waits));
     v.lineIn = v.internal == 0 && (alone || (v.lineIn && recording()));
     if (v.internal == 0 && ! v.lineIn)
         return;
@@ -1597,6 +1598,55 @@ void Home::leadClock(double nowMs)
     beats_.deck = 0;
     beats_.track = 0;
     v.tempo = beats_.bpm;
+}
+
+bool Home::clockUsed() const noexcept
+{
+    using S = gui::home::TransportView::State;
+    return clock_ != gui::home::LinkView::Clock::Own || clockTapped_ || view_.transport.state != S::Stopped ||
+           static_cast<std::int32_t>(clockAsked_ - snap_.applied) > 0 || recording() || arranger_.playing() ||
+           arranger_.recording();
+}
+
+void Home::countBars()
+{
+    using S = gui::home::TransportView::State;
+    auto& t = view_.timeline;
+    const bool own = clock_ == gui::home::LinkView::Clock::Own;
+    const bool used = clockUsed();
+    // What waits for a bar of the own clock begins on the next one, and that one is the first
+    if (used && ! clockRuns_)
+        firstBar_ = own && ! clockTapped_ && t.phase > 0.5f ? t.bar + 1 : t.bar;
+    clockRuns_ = used;
+    t.counting = t.beats && used && ! (own && view_.transport.state == S::Paused && ! recording());
+    t.barShown = t.counting ? std::max<std::int64_t>(t.bar - firstBar_ + 1, 0) : 0;
+}
+
+void Home::wakeClock(double leadMs) noexcept
+{
+    if (clockUsed() || (view_.sampling && view_.link.lineIn)) // SAMPLING cuts the past on the beats it shows
+        return;
+    const double nowMs = static_cast<double>(base::os::monotonicNs()) / 1e6;
+    if (! ownClock_.restart(nowMs, leadMs))
+        return;
+    playOn(ownClock_.run(nowMs));
+    view_.timeline.phase = view_.timeline.lastPhase[0] =
+        static_cast<float>(4 - leadMs * masterBeats_.bpm / 60000.0); // the arranger counts from it
+    if (view_.link.lineIn)                                           // cut on the same beats
+    {
+        beats_ = masterBeats_;
+        view_.link.tempo = beats_.bpm;
+    }
+    sendGrid(nowMs);
+}
+
+bool Home::sendOnBar(const engine::TakeCommand& c)
+{
+    wakeClock();
+    if (! engine_.send(c))
+        return false;
+    clockAsked_ = engine_.sent();
+    return true;
 }
 
 // A player's beats count while it plays a track and the last one is recent (two beats and a little).
@@ -1644,6 +1694,8 @@ void Home::event(const engine::TakeEvent& e)
             fire({"play", 1});
         else if (running(before) && ! running(view_.transport.state))
             fire({"stop", 1});
+        if (before != S::Stopped && view_.transport.state == S::Stopped)
+            clockTapped_ = false;
         APP_LOG_INFO("takes", "TRANSPORT %s", kNames[at]);
         break;
     }
@@ -2044,7 +2096,7 @@ bool Home::transport(engine::TakeCommand::Kind kind)
 {
     engine::TakeCommand t;
     t.kind = kind;
-    const bool sent = engine_.send(t);
+    const bool sent = kind == engine::TakeCommand::Kind::Play ? sendOnBar(t) : engine_.send(t);
     if (! sent)
         notify("TOO MANY PRESSES AT ONCE");
     return sent;
@@ -2650,6 +2702,7 @@ bool Home::switchPads(const Session& from, const Session& to, std::uint32_t main
         go.setLoop = true;
         go.loop = *loop;
     }
+    wakeClock();
     if (! engine_.sendAll(std::span(commands).first(count)))
     {
         notify("TOO MANY PRESSES AT ONCE");
@@ -2662,7 +2715,7 @@ bool Home::switchPads(const Session& from, const Session& to, std::uint32_t main
         const auto i = static_cast<std::size_t>(commands[n].slot);
         took(commands[n].slot, to[i], changes[i]);
     }
-    armedAt_ = engine_.sent();
+    armedAt_ = clockAsked_ = engine_.sent();
     switchMain_ = (switchMain_ & ~which) | (main & which);
     return true;
 }
@@ -3114,12 +3167,8 @@ void Home::lamps(surface::LampFrame& f) const
                                                                         : M::Off,
                                 lc::white};
     f[hal::Control::Sync] = {ownClock_.synced() ? M::On : M::Off, lc::white};
-    // MASTER beats with the own clock, whose tempo it taps, and with a MIDI clock
-    // Its own only when it matters: a take plays, one may be cut, or it was just tapped.
-    using Clock = gui::home::LinkView::Clock;
-    const bool counts = clock_ == Clock::Midi ||
-                        (clock_ == Clock::Own &&
-                         (view_.sampling || recording() || anyTakePlays() || taps_.within(kTapLitMs, lastFrameMs_)));
+    // MASTER beats with the own clock while it runs, whose tempo it taps, and with a MIDI clock
+    const bool counts = clock_ != gui::home::LinkView::Clock::Master && view_.timeline.counting;
     const bool beat = counts && lastFrameMs_ - masterBeats_.beatMs < kBeatLitMs;
     f[hal::Control::Master] = {beat ? M::On : M::Off, lc::white};
     f[hal::Control::TempoReset] = {ownClock_.leads() && ownClock_.atReset() ? M::On : M::Off, lc::white};
@@ -3243,11 +3292,12 @@ void Home::frame(double nowMs)
         in.retro = {nowMs - static_cast<double>(snap.retroFromAgoMs), nowMs - static_cast<double>(snap.retroToAgoMs)};
     in.switches = switches_;
     fillTimeline(view_.timeline, in);
+    countBars();
     followPast(nowMs);
     if (in.frame == gui::home::Frame::Sequence)
         fillSequence(view_.sequence, view_.takes, page_,
                      {view_.timeline.beats, view_.timeline.bar, view_.timeline.phase,
-                      view_.transport.state == gui::home::TransportView::State::Paused});
+                      ! view_.timeline.counting || view_.transport.state == gui::home::TransportView::State::Paused});
     runArranger(nowMs);
     // Instant attack, a fall of 20 dB per meter-release. The peak holds for peak-hold, then follows the level.
     const float fallDb = dtS * 20.0f * 1000.0f / static_cast<float>(tk::motionMeterReleaseMs);

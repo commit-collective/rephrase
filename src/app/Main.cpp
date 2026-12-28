@@ -350,7 +350,8 @@ int run(hal::PlatformSettings settings)
     homeSettings.warp = app::newTakeWarp(settingOf(settings, "warp"), settingOf(settings, "warp_marker"),
                                          settingOf(settings, "slice_gap"));
     homeSettings.stemsAhead = settingOf(settings, "stems_ahead") == "1";
-    homeSettings.clockIn = settingOf(settings, "midi_clock_in") == "1";
+    homeSettings.syncSource =
+        static_cast<app::SyncSource>(app::settingChoice("sync_source", settingOf(settings, "sync_source")));
     homeSettings.capture = static_cast<app::Capture>(app::settingChoice("capture", settingOf(settings, "capture")));
     homeSettings.timelineAheadBars = std::atoi(settingOf(settings, "timeline_ahead").c_str());
     homeSettings.arrangementsFolder = paths.data.empty() ? std::string{} : paths.data + "/" + kArrangementsFolder;
@@ -532,8 +533,8 @@ int run(hal::PlatformSettings settings)
                 home.setStemsAhead(v == "1");
             else if (key == "capture")
                 home.setCapture(static_cast<app::Capture>(app::settingChoice(key, v)));
-            else if (key == "midi_clock_in")
-                home.setClockIn(v == "1");
+            else if (key == "sync_source")
+                home.setSyncSource(static_cast<app::SyncSource>(app::settingChoice(key, v)));
             else if (key == "midi_sync" && midiSync)
                 midiSync->setMode(midiSyncMode(v));
             else if (key == "pitch_range")

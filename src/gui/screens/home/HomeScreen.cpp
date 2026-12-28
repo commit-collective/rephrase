@@ -538,24 +538,28 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
 
     const auto& t = view.timeline;
     dl.text(kBarX, kLabelY, Align::Centre, TextStyleId::Label, p.muted, "BAR");
-    if (t.beats)
-        std::snprintf(text, sizeof text, "%lld.%d", static_cast<long long>(std::max<std::int64_t>(t.bar + 1, 1)),
+    if (t.barShown > 0)
+        std::snprintf(text, sizeof text, "%lld.%d", static_cast<long long>(t.barShown),
                       std::clamp(static_cast<int>(t.phase) + 1, 1, 4));
     else
         std::snprintf(text, sizeof text, "-.-");
-    dl.text(kBarX, kValueY, Align::Centre, TextStyleId::ValueL, t.beats ? p.text : p.muted, text);
+    dl.text(kBarX, kValueY, Align::Centre, TextStyleId::ValueL, t.barShown > 0 ? p.text : p.muted, text);
 
     const int master = view.link.masterNumber;
     const double tempo = view.link.masterTempo;
-    const bool deckLeads = view.link.clock == LinkView::Clock::Master;
+    // While Rephrase's own clock stands still, what it waits to follow
+    const bool waits = view.link.clock == LinkView::Clock::Own && ! t.counting;
+    const LinkView::Clock clock = waits ? view.link.source : view.link.clock;
+    const bool deckLeads = clock == LinkView::Clock::Master;
     if (! deckLeads)
-        std::snprintf(text, sizeof text, view.link.clock == LinkView::Clock::Midi ? "MIDI CLOCK" : "OWN CLOCK");
+        std::snprintf(text, sizeof text, clock == LinkView::Clock::Midi ? "MIDI CLOCK" : "OWN CLOCK");
     else if (master != 0)
         std::snprintf(text, sizeof text, "MASTER %d", master);
     else
         std::snprintf(text, sizeof text, "NO MASTER");
     dl.text(kMasterX, kLabelY, Align::Centre, TextStyleId::Label,
-            ! deckLeads   ? p.text
+            waits         ? p.muted
+            : ! deckLeads ? p.text
             : master != 0 ? p.master
                           : p.muted,
             text);
@@ -565,7 +569,7 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
         std::snprintf(text, sizeof text, "--.-");
     const float tempoW = ctx.measure(TextStyleId::ValueL, text), unitW = ctx.measure(TextStyleId::Caption, "BPM");
     const float tempoX = std::round(kMasterX - (tempoW + tk::space[1] + unitW) / 2);
-    dl.text(tempoX, kValueY, Align::Left, TextStyleId::ValueL, tempo > 0 ? p.text : p.muted, text);
+    dl.text(tempoX, kValueY, Align::Left, TextStyleId::ValueL, tempo > 0 && ! waits ? p.text : p.muted, text);
     dl.text(tempoX + tempoW + tk::space[1], kValueY + 4, Align::Left, TextStyleId::Caption, p.muted, "BPM");
 
     dl.text(kInputX, kLabelY, Align::Centre, TextStyleId::Label, p.muted, view.link.direct ? "DIRECT" : "INPUT");

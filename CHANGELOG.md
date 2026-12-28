@@ -21,6 +21,8 @@ The screen takes about half the processor time it did.
 - LIVE SAMPLING opens a page of its own instead of a view, and a BAR key leaves it.
 - The large pads are on view B and the decks on view C. Rephrase starts on B until you pick another view.
 - The timeline starts at 8 bars ahead instead of 4, unless you set it yourself.
+- SYNC SOURCE in the settings takes the place of MIDI CLOCK IN: the players' tempo master, or the MIDI clock.
+- The own clock stands still while nothing plays, and starts on beat 1 with the next take.
 
 ### Views
 

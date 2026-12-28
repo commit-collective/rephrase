@@ -165,6 +165,26 @@ void tapped() // the clock takes the tapped beat, and its beats never count back
     c.offer(128, 2700); // a session does not change it
     CHECK(near(c.tempo(), 100));
 }
+
+void restarted() // from silence the next beat is the first of a bar, for every LAUNCH QUANTIZE
+{
+    OwnClock c;
+    CHECK(! c.restart(0, 50)); // it does not lead yet
+    c.run(0);
+    c.run(2600);
+    CHECK(c.restart(2600, 50));
+    const auto before = c.run(2600);
+    CHECK(near(before.beatMs, 2150) && before.barBeat == 4 && before.trackBeat == 16);
+    CHECK(c.restart(2600, 50) && c.run(2649).barBeat == 4);
+    const auto first = c.run(2650);
+    CHECK(near(first.beatMs, 2650) && first.barBeat == 1 && first.trackBeat % 16 == 1);
+    c.tapped(100, 2700, 2, 2700);
+    CHECK(! c.restart(2800, 50) && c.run(2800).barBeat == 2); // tapped to the music around it
+    c.follow({3000, 1, 1, 124});
+    CHECK(! c.restart(3100, 50));
+    c.run(3100);
+    CHECK(c.restart(3100, 50));
+}
 } // namespace
 
 int main()
@@ -177,6 +197,7 @@ int main()
     session();
     taps();
     tapped();
+    restarted();
     if (failures == 0)
         std::printf("own clock: all passed\n");
     return failures == 0 ? 0 : 1;

@@ -102,7 +102,7 @@ void Home::drop()
             headedToMain(t) != ((stack.main & bit) != 0))
             c.pads |= bit;
     }
-    if (! engine_.send(c))
+    if (! sendOnBar(c))
     {
         notify("TOO MANY PRESSES AT ONCE");
         mainFxSent_ = false; // the effect ends all the same

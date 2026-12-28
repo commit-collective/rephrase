@@ -1798,19 +1798,18 @@ class ClockDevice:
 
 
 def check_clock_in(r, c):
-    """With MIDI CLOCK IN on and no player on LINK, a device's clock on DIN sets the tempo, and LINE IN is recorded on
-    it. Its tempo is followed, and the own clock goes on when it ends. While the players are there it changes nothing."""
-    r.sh_data("mkdir -p rephrase && printf 'midi_clock_in=1\\n' > rephrase/rephrase.conf")
+    """With SYNC SOURCE on MIDI, a device's clock on DIN sets the tempo, with the players on LINK too, and LINE IN is
+    recorded on it. Its tempo is followed, and the own clock goes on when it ends."""
+    r.sh_data("mkdir -p rephrase && printf 'sync_source=midi\\n' > rephrase/rephrase.conf")
     r.reset(keep_data=True)
     p, s, log = Panel(r), r.session, Log(r)
     device = ClockDevice(s.link, 100)
     try:
+        said = log.wait("CLOCK the MIDI clock's", 8, s.pump)
+        c.expect(said, "the MIDI clock is not followed with players on LINK: %s" % log.recent())
         p.press(LIVE_SAMPLING)
         c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
-        c.expect(not log.wait("CLOCK the MIDI", 3, s.pump), "the MIDI clock leads with the players on LINK")
         r.bench.post("api/loss/100")
-        said = log.wait("CLOCK the MIDI clock's", 25, s.pump)
-        c.expect(said, "the MIDI clock is not followed: %s" % log.recent())
         s.pump(6)
         s.shot(os.path.join(OUT, "clock_in.png"))
         p.pad(0)

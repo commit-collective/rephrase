@@ -206,6 +206,7 @@ bool Home::startArrangement()
         transport(engine::TakeCommand::Kind::Play);
     arrangedPads_ = 0;
     arrangedFirst_ = arrangedFollows_ = false;
+    wakeClock((kLaunchLeadBeats + 0.1) * 60000.0 / masterBeats_.bpm); // its first launches go that much ahead
     arranger_.play(arrangerNow());
     APP_LOG_INFO("arranger", "PLAY, %.0f beats", steps_.arrangement()->beats);
     return true;
@@ -270,6 +271,7 @@ void Home::recordArrangement()
     if (mix_.share() >= 0)
         return notify("THE WAV IS BEING MADE");
     const bool over = arranger_.playing();
+    wakeClock();
     arranger_.record(steps_.arrangement(), arrangerNow());
     notify(over ? "RECORDING OVER THE ARRANGEMENT" : "RECORDING THE ARRANGEMENT");
     APP_LOG_INFO("arranger", "RECORD%s", over ? " over it" : "");

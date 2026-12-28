@@ -902,7 +902,7 @@ double TakeBank::targetRate(const Take& t) const noexcept
 {
     if (! master().valid || master().framesPerBeat <= 0 || t.framesPerBeat <= 0)
         return t.rate;
-    return std::clamp(t.framesPerBeat / master().framesPerBeat, 0.5, 2.0);
+    return std::clamp(t.framesPerBeat / master().framesPerBeat, kSlowestRate, double{kFastestRate});
 }
 
 double TakeBank::stepClock(Take& t, std::int64_t base, int frames) const noexcept

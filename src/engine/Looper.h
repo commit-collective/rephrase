@@ -14,6 +14,7 @@
 #pragma once
 
 #include "base/BeatPoint.h"
+#include "engine/BeatGrid.h"
 #include "engine/BeatMarks.h"
 #include "engine/CaptureRing.h"
 #include "engine/Effects.h"

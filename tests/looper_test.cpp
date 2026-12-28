@@ -324,6 +324,28 @@ void test_tempo()
     r.same(jump + std::lround(0.5 * r.beatFrames), 7 * kBeat + kBeat / 2, 230);
 }
 
+// A tempo far from the one it was recorded at: in its place, and at that speed without a jump
+void test_far_tempo()
+{
+    for (const double tempo : {0.2, 0.4, 2.5, 5.0})
+    {
+        Rig r;
+        r.beats(8);
+        r.looper.last(16);
+        r.beats(2);
+        r.beatFrames = kBeat / tempo;
+        const long from = r.frame;
+        r.beats(6);
+        for (int k = 0; k < 6; ++k)
+        {
+            const long middle = from + std::lround((k + 0.5) * r.beatFrames);
+            r.same(middle, 6 * kBeat + (k % 2) * kBeat + kBeat / 2, 230 * tempo + 230);
+            for (long f = middle - 1000; k > 0 && f < middle + 1000; ++f)
+                assert(std::fabs(r.at(f + 1) - r.at(f) - tempo) < 0.6);
+        }
+    }
+}
+
 // Taken over a change of tempo: each beat is where it was recorded, and goes at the pace of now
 void test_tempo_within()
 {
@@ -398,6 +420,7 @@ int main()
     test_count_as();
     test_landing();
     test_tempo();
+    test_far_tempo();
     test_tempo_within();
     test_pause();
     test_smooth();

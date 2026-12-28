@@ -13,6 +13,11 @@ namespace engine
 {
 inline constexpr int kLongestTake = 32; // beats
 
+// How much slower or faster than recorded audio may play to follow the master. Wider than any two tempos the clocks
+// give, so that everything on MAIN always keeps to one tempo.
+inline constexpr double kSlowestRate = 1.0 / 16;
+inline constexpr int kFastestRate = 16;
+
 struct Beat
 {
     double frame = 0;

@@ -385,6 +385,33 @@ void followsTheTempo()
     CHECK(clicksOnBars(b, 10, 100) == 90);
 }
 
+// A master far from the tempo a take was cut at, as the own clock's widest RANGE goes: the take still keeps its bars
+void followsFarTempos()
+{
+    for (const double tempo : {0.2, 0.45, 2.5, 5.0})
+    {
+        Bench b;
+        b.runUntil(10000 + 5 * 22050 + 300);
+        CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+        b.runUntil(10000 + 13 * 22050);
+        b.masterFpb = Bench::kFpb / tempo;
+        b.deckZero = 10000 + 16 * 22050;
+        b.runUntil(static_cast<std::uint64_t>(b.deckZero + 24 * b.masterFpb));
+        while (! b.events().empty())
+        {
+        }
+        b.runUntil(static_cast<std::uint64_t>(b.deckZero + 80 * b.masterFpb));
+        int bars = 0;
+        for (engine::TakeEvent e; b.bank.popEvent(e);)
+            if (e.kind == engine::TakeEvent::Kind::Bar) // how far it is off the master's bar
+            {
+                ++bars;
+                CHECK(std::fabs(e.value) < 50);
+            }
+        CHECK(bars > 0);
+    }
+}
+
 // A take cut on SLICE under a slower master: its top and its beats on the master's, round after round, its clicks as
 // they were recorded, and moved to REPITCH and back while it plays. The settings only start the takes to come.
 void slicesFollowTheTempo()
@@ -2355,6 +2382,7 @@ int main()
     armAndLoop();
     knobs();
     followsTheTempo();
+    followsFarTempos();
     slicesFollowTheTempo();
     groovesKeepTheBars();
     varies();

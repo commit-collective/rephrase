@@ -241,8 +241,7 @@ void Looper::switchTo(Voice next, bool whole) noexcept
 // n frames of the held recording from v on, silence where it has none, and v moved past them
 void Looper::read(Voice& v, int n, double rate, float* out) const noexcept
 {
-    // twice the speed at most, and the cubic's neighbours
-    std::array<float, 2 * (2 * kRun + 4)> in;
+    std::array<float, std::size_t{2} * (kFastestRate * kRun + 4)> in; // the frames at most, and the cubic's neighbours
     const double base = std::floor(v.at);
     const auto first = static_cast<std::int64_t>(base) - 1;
     const int count = static_cast<int>(std::ceil(n * rate)) + 4;
@@ -324,7 +323,7 @@ void Looper::process(float* left, float* right, int n, const FxClock& clock, boo
     record(left, right, n);
     const bool loops = length_ > 0 && ! waits_ && heard;
     const double pace = loops ? placeOf(static_cast<double>(start_) + phase()).framesPerBeat : anchor_.framesPerBeat;
-    double rate = std::clamp(beatsOf(perFrame_) * pace, 0.5, 2.0);
+    double rate = std::clamp(beatsOf(perFrame_) * pace, kSlowestRate, double{kFastestRate});
     const bool same = std::fabs(rate - 1.0) < kSameRate;
     if (same)
         rate = 1.0;

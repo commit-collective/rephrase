@@ -456,6 +456,14 @@ void deckTouch()
     }
     // The stem page: its pads lie at the right of the rows, and take their place once a stem is chosen
     {
+        gui::home::TakeStems plays;
+        plays.state = gui::home::TakeStems::State::Split;
+        plays.on = {false, true, false, true};
+        CHECK(plays.instead(0) == -1); // off MAIN
+        plays.main = true;
+        CHECK(plays.instead(0) == 1 && plays.instead(1) == -1 && plays.instead(2) == 1);
+        plays.on = {};
+        CHECK(plays.instead(0) == -1); // on MAIN, and silent
         using gui::home::stemPadAt, gui::home::stemTypeAt;
         const auto row = gui::home::stemRowBox(2);
         const int x = static_cast<int>(row.x + 40), y = static_cast<int>(row.y + 40);

@@ -51,6 +51,7 @@ The screen takes about half the processor time it did.
 - The stem page has a row for each stem, with the waveforms of the takes that MAIN plays it from.
 - Each pad on it has a bar for every stem, in the order of the rows, filled while its take plays that stem.
 - With a stem chosen, the pads show the waveform of that stem alone.
+- They also show which takes are on MAIN without that stem, and the stems each of those plays.
 
 ### Slice and Hot Slice
 

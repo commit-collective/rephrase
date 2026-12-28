@@ -139,6 +139,16 @@ void stemBars(DrawList& dl, const TakeStems& s, const RectF& r, const ::gui::tok
     }
 }
 
+// The stems a take on MAIN plays, side by side along the foot of its pad
+void stemChips(DrawList& dl, const TakeStems& s, const RectF& r)
+{
+    constexpr float kGap = 3;
+    const float w = std::floor((r.w - (kStemTypes - 1) * kGap) / kStemTypes);
+    for (std::size_t type = 0; type < s.on.size(); ++type)
+        dl.fill({r.x + static_cast<float>(type) * (w + kGap), r.y, w, r.h},
+                opaque(kStemLook[type].rgb, s.on[type] ? 1.0f : 0.2f));
+}
+
 void splitProgress(DrawList& dl, const TakeStems& s, const RectF& r, const ::gui::tokens::Palette& p)
 {
     if (s.state == TakeStems::State::Splitting && s.percent > 0)
@@ -171,7 +181,8 @@ void smallPad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
         dl.text(r.x + r.w * 0.5f, r.y + r.h * 0.6f, Align::Centre, TextStyleId::Caption, k.text, splitText(s, true));
 }
 
-// A pad once a type is chosen: only that stem of its take counts, in its colour where MAIN plays it
+// A pad once a type is chosen: that stem of its take, in its colour where MAIN plays it. A take on MAIN without it has
+// a pale frame. Every take on MAIN shows the stems it plays and its playhead.
 void typePad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
@@ -184,11 +195,15 @@ void typePad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
     const bool take = s.state != TakeStems::State::NoTake, split = s.state == TakeStems::State::Split;
     const bool plays = split && s.on[type] && s.main;
     const bool heard = plays && (! s.waiting || ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs));
+    const bool onMain = split && s.main, without = onMain && ! s.on[type];
     const std::uint32_t ink = split ? p.text : p.muted;
     if (take)
         controlFill(dl, r, split ? opaque(rgb, heard ? 0.3f : 0.05f) : p.surface);
-    controlFrame(dl, r, split ? opaque(rgb, heard ? 1.0f : 0.4f) : p.line,
-                 static_cast<float>(heard ? tk::borderFocus : tk::borderHairline));
+    controlFrame(dl, r,
+                 without ? withAlpha(p.text, 0.6f)
+                 : split ? opaque(rgb, heard ? 1.0f : 0.4f)
+                         : p.line,
+                 static_cast<float>(heard || without ? tk::borderFocus : tk::borderHairline));
     splitProgress(dl, s, r, p);
     if (pad == view.takes.selected && c.state != TakeCell::State::Empty)
         controlMark(dl, r, p.text, 3);
@@ -202,10 +217,13 @@ void typePad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
         dl.text(r.x + r.w * 0.5f, r.y + r.h * 0.6f, Align::Centre, TextStyleId::Caption, p.muted, splitText(s, false));
         return;
     }
-    const RectF wave{r.x + kPad, r.y + kWaveY, r.w - 2 * kPad, r.h - kWaveY - kPad};
+    constexpr float kChipH = 6, kChipRow = kChipH + 5;
+    const RectF wave{r.x + kPad, r.y + kWaveY, r.w - 2 * kPad, r.h - kWaveY - kPad - (onMain ? kChipRow : 0)};
+    if (onMain)
+        stemChips(dl, s, {wave.x, r.y + r.h - kPad - kChipH, wave.w, kChipH});
     takeWave(dl, c, view.stemWaves[i][type], wave, wave.x, wave.w, {WaveStyle::Solid, opaque(rgb)},
              plays ? 1.0f : 0.45f);
-    if (plays && ! s.waiting)
+    if (onMain && ! s.waiting)
         dl.fill({std::floor(wave.x + wave.w * std::clamp(c.progress, 0.0f, 1.0f)), wave.y, 1, wave.h},
                 withAlpha(p.text, 0.7f));
 }

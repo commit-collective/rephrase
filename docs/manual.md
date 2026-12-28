@@ -604,8 +604,11 @@ With a stem chosen:
 - **A pad** has its take play the stem on MAIN, and the take that played it drops it. Press the pad again to drop the
   stem.
 - **SHIFT + a pad** adds the take to the ones that play the stem.
-- A pad is bright in the stem's colour when you hear that stem from it on MAIN, dim
-  otherwise.
+- A pad is bright in the stem's colour when you hear that stem from it on MAIN.
+- A pad whose take is on MAIN without that stem has a pale frame on the screen. The pad itself lights in the colour of
+  a stem you do hear from it.
+- Every take on MAIN has a moving line, and four marks for the stems it plays. A stem you press there comes in at once.
+- The other pads are dim in the stem's colour. A stem you press there launches its take.
 - A pad whose take isn't split is dim white, and says PRESS TO SPLIT on the screen. Press it to split the take. It
   blinks until the stems are there.
 

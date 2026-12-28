@@ -3059,6 +3059,8 @@ void Home::lamps(surface::LampFrame& f) const
             auto& lamp = f[hal::pad(pad + 1)];
             if (take.state == State::Split && take.on[type] && take.main)
                 lamp = {take.waiting ? M::BlinkFast : M::On, rgb};
+            else if (const int other = take.instead(type); other >= 0) // MAIN plays it, without this stem
+                lamp = {take.waiting ? M::BlinkFast : M::On, gui::home::kStemLook[static_cast<std::size_t>(other)].rgb};
             else if (take.state == State::Split)
                 lamp = {M::Level, rgb, 0, gui::home::kStemOffLamp};
             else if (take.state != State::NoTake)

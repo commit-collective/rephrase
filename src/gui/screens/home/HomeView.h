@@ -573,6 +573,15 @@ struct TakeStems
     std::array<bool, kStemTypes> on{};
     bool main = false;    // on MAIN, or on its way there
     bool waiting = false; // its launch or its stop waits for the launch quantize
+
+    // The first stem MAIN plays, or will play, from a take that does not play `type` there, -1 for none
+    int instead(std::size_t type) const noexcept
+    {
+        if (state != State::Split || ! main || on[type])
+            return -1;
+        const auto first = std::find(on.begin(), on.end(), true);
+        return first == on.end() ? -1 : static_cast<int>(first - on.begin());
+    }
 };
 // The waveforms of a split take's stems, each as its overview is
 using StemWaves = std::array<std::array<base::WaveColumn, TakeCell::kOverview>, kStemTypes>;

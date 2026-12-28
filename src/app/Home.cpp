@@ -365,6 +365,8 @@ void Home::rec()
     const RecAct a = recAct(takes, recSlot_, page_);
     if (a.slot < 0)
     {
+        if (past_.chosen())
+            return keepBars(-1);
         if (const int slot = reusable(); slot < 0)
             notify("NO PAD CAN GIVE WAY");
         else if (again(slot, engine::TakeCommand::Kind::Arm, true))
@@ -374,6 +376,8 @@ void Home::rec()
         }
         return;
     }
+    if (past_.chosen() && ! a.cancel)
+        return keepBars(a.slot);
     view_.takes.selected = a.slot;
     if (a.cancel)
     {
@@ -763,7 +767,7 @@ void Home::pad(int slot, double nowMs)
     const auto& take = snap_.takes[static_cast<std::size_t>(slot)];
     engine::TakeCommand c;
     c.slot = slot;
-    const PadAct act = padAct(take, view_.sampling, shift_);
+    const PadAct act = padAct(take, view_.sampling, shift_, past_.chosen());
     if ((act == PadAct::HoldToDelete || act == PadAct::Again) && recordedFrom(slot))
     {
         notify(heldText(slot));
@@ -772,6 +776,9 @@ void Home::pad(int slot, double nowMs)
     switch (act)
     {
     case PadAct::Nothing:
+        return;
+    case PadAct::Keep:
+        keepBars(slot);
         return;
     case PadAct::HoldToDelete: // deleted when let go after a second (padLetGo)
     {
@@ -828,9 +835,21 @@ std::string Home::memoryNote(std::uint64_t holding)
     return note;
 }
 
-bool Home::again(int slot, engine::TakeCommand::Kind kind, bool spare)
+namespace
 {
-    if (direct(slot, kind == engine::TakeCommand::Kind::Retro, spare))
+// A retro take's end, when it is not the last boundary
+void endAt(engine::TakeCommand& c, const std::optional<PastBars::End>& end) noexcept
+{
+    if (! end)
+        return;
+    c.endNs = static_cast<std::int64_t>(end->ms * 1e6);
+    c.barBeat = end->barBeat;
+}
+} // namespace
+
+bool Home::again(int slot, engine::TakeCommand::Kind kind, bool spare, const std::optional<PastBars::End>& end)
+{
+    if (direct(slot, kind == engine::TakeCommand::Kind::Retro, spare, end))
         return true;
     if (! inputSent()) // the engine would cut it from the old source or on the old deck's beats
     {
@@ -841,6 +860,7 @@ bool Home::again(int slot, engine::TakeCommand::Kind kind, bool spare)
     c.kind = kind;
     c.slot = slot;
     c.spare = spare;
+    endAt(c, end);
     c.buffer = takeFrames(slot);
     if (c.buffer == nullptr)
         return false;
@@ -855,7 +875,7 @@ bool Home::again(int slot, engine::TakeCommand::Kind kind, bool spare)
 }
 
 // A new take on an empty slot: armed, or retro, cut from what LINE IN already played. False when it is refused
-bool Home::record(int slot, bool retro)
+bool Home::record(int slot, bool retro, const std::optional<PastBars::End>& end)
 {
     if (retro && gui::home::internalInput(picked_))
     {
@@ -864,7 +884,7 @@ bool Home::record(int slot, bool retro)
     }
     if (switchWaits(slot))
         return false;
-    if (direct(slot, retro, false))
+    if (direct(slot, retro, false, end))
         return true;
     if (! inputSent()) // the engine would cut it from the old source or on the old deck's beats
     {
@@ -879,6 +899,7 @@ bool Home::record(int slot, bool retro)
     if (c.buffer == nullptr)
         return false;
     c.kind = retro ? engine::TakeCommand::Kind::Retro : engine::TakeCommand::Kind::Arm;
+    endAt(c, end);
     c.capacity = engine_.takeCapacity();
     const bool sent = engine_.send(c);
     if (! sent)
@@ -1670,6 +1691,8 @@ void Home::touch(int x, int y)
         groovePad(cell, lastFrameMs_); // a tap: only the panel's pads hold a fill
         groovePadUp(cell, lastFrameMs_);
     }
+    else if (const int bar = shown == gui::home::Frame::Capture ? gui::home::captureBarAt(x, y) : -1; bar >= 0)
+        touchBar(bar);
     else if (const int key = gui::home::snapshotAt(shown, x, y); key >= 0)
     {
         const int index = snapshotPage_ * kSnapshotsPerPage + key;
@@ -3128,6 +3151,7 @@ void Home::frame(double nowMs)
         in.retro = {nowMs - static_cast<double>(snap.retroFromAgoMs), nowMs - static_cast<double>(snap.retroToAgoMs)};
     in.switches = switches_;
     fillTimeline(view_.timeline, in);
+    followPast(nowMs);
     if (in.frame == gui::home::Frame::Sequence)
         fillSequence(view_.sequence, view_.takes, page_,
                      {view_.timeline.beats, view_.timeline.bar, view_.timeline.phase,

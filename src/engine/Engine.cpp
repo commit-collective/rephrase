@@ -233,8 +233,13 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         break;
     }
     case K::Retro:
-        (void)bank_.retro(c.slot, c.buffer, c.capacity, ring_, c.spare);
+    {
+        std::optional<RetroEnd> end;
+        if (c.endNs != 0 && clockSet_)
+            end = {.frame = frameAt(c.endNs) + inputLatency_, .barBeat = c.barBeat};
+        (void)bank_.retro(c.slot, c.buffer, c.capacity, ring_, c.spare, end);
         break;
+    }
     case K::Cancel:
         bank_.cancel(c.slot);
         break;

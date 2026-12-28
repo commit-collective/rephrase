@@ -36,7 +36,7 @@ inline constexpr float kMeterX = 4, kMeterW = 12, kMeterPitch = 26, kMeterLabelH
 inline constexpr float kMetersRight = kMeterX + kMeterPitch + kMeterW; // the content starts a little right of it
 inline constexpr float meterTop(Frame frame) noexcept
 {
-    return frame == Frame::Grid ? 76 : frame == Frame::Capture ? 86 : 118;
+    return frame == Frame::Grid ? 76 : 118;
 }
 inline constexpr Box meterBox(Frame frame, int which) noexcept // 0 IN, 1 OUT, label included
 {
@@ -46,11 +46,11 @@ inline constexpr Box meterBox(Frame frame, int which) noexcept // 0 IN, 1 OUT, l
 // The frames with the meters, and those with the decks' tiles and the A B C D boxes under the header
 inline constexpr bool hasMeters(Frame frame) noexcept
 {
-    return frame == Frame::Capture || frame == Frame::Grid || frame == Frame::Take || frame == Frame::Stems;
+    return frame == Frame::Grid || frame == Frame::Take || frame == Frame::Stems;
 }
 inline constexpr bool hasTiles(Frame frame) noexcept
 {
-    return frame == Frame::Sequence || (hasMeters(frame) && frame != Frame::Grid);
+    return frame == Frame::Sequence || frame == Frame::Capture || frame == Frame::Take || frame == Frame::Stems;
 }
 // A touch on the IN meter, with a finger's width round it, but not into OUT.
 inline bool inMeterAt(Frame frame, int x, int y) noexcept
@@ -59,24 +59,27 @@ inline bool inMeterAt(Frame frame, int x, int y) noexcept
     return hasMeters(frame) && Box{m.x - 8, m.y - 4, m.w + 13, m.h + 8}.holds(x, y);
 }
 
-// Layout B's lanes: a lane for each deck on the link, then Rephrase's output at the bottom.
-inline constexpr Box kLanesBox{78, 86, 450, kContentBottom - 86};
-inline constexpr float kLanesGap = 4;
-inline float outputLaneHeight() noexcept
+// Layout B: the input's last bars side by side, the line under them, and the pads a take can go to
+inline constexpr float kPastBarPitch = 97.5f, kPastBarGap = 3, kPastPadPitch = 130.5f;
+inline constexpr Box kPastBars{kScreenLeft, 118, kScreenRight - kScreenLeft, 176};
+inline constexpr float kPastLineTop = 299, kPastLineH = 28;
+inline constexpr Box kPastPads{kScreenLeft, 334, kScreenRight - kScreenLeft, kContentBottom - 334};
+inline Box pastBarBox(int bar) noexcept // 0 to 7
 {
-    return std::clamp(kLanesBox.h * 0.26f, 52.0f, 90.0f);
+    return {kPastBars.x + static_cast<float>(bar) * kPastBarPitch, kPastBars.y, kPastBarPitch - kPastBarGap,
+            kPastBars.h};
 }
-inline Box laneBox(int i, int count) noexcept
+inline Box pastPadBox(int i) noexcept // 0 to 5, from the first shown
 {
-    const float decks = kLanesBox.h - outputLaneHeight() - kLanesGap;
-    const float h =
-        count <= 0 ? 0
-                   : std::min(90.0f, (decks - static_cast<float>(count - 1) * kLanesGap) / static_cast<float>(count));
-    return {kLanesBox.x, kLanesBox.y + static_cast<float>(i) * (h + kLanesGap), kLanesBox.w, h};
+    return {std::round(kPastPads.x + static_cast<float>(i) * kPastPadPitch), kPastPads.y, 127, kPastPads.h};
 }
-inline Box outputLaneBox() noexcept
+// The bar under a touch in B, or the line under it, 0 to 7, or -1
+inline int captureBarAt(int x, int y) noexcept
 {
-    return {kLanesBox.x, kLanesBox.y + kLanesBox.h - outputLaneHeight(), kLanesBox.w, outputLaneHeight()};
+    if (! Box{kPastBars.x, kPastBars.y, kPastBars.w, kPastLineTop + kPastLineH - kPastBars.y}.holds(x, y))
+        return -1;
+    return std::clamp(static_cast<int>((static_cast<float>(x) - kPastBars.x) / kPastBarPitch), 0,
+                      CaptureView::kBars - 1);
 }
 
 // The place of the pages of the selected take, beside the miniature pads
@@ -192,7 +195,7 @@ inline GridBoxes gridBoxes(const TimelineView& t, bool lineIn) noexcept
 // The timeline's width in each frame, a column of its waveforms for each pixel (app/Home fills it at that width)
 inline constexpr int timelineWidth(Frame frame) noexcept
 {
-    return static_cast<int>(frame == Frame::Grid ? kGridBox.w : kLanesBox.w);
+    return static_cast<int>(frame == Frame::Grid ? kGridBox.w : kPageBox.w);
 }
 static_assert(timelineWidth(Frame::Grid) <= kTimelinePx);
 // Layout C's pads, four by four as on the panel (pad 1 bottom left), and the snapshots on the step keys under them
@@ -219,7 +222,7 @@ inline Box bigPadBox(const Box& r, int i) noexcept
     return {std::round(r.x + static_cast<float>(column) * (w + kBigPadGap)),
             std::round(r.y + static_cast<float>(row) * (h + kBigPadGap)), std::round(w), std::round(h)};
 }
-// A and B's panel at the right of the content: the selected take, then the pads in miniature under it.
+// The panel at the right of the pages: the selected take, then the pads in miniature under it.
 inline constexpr float kPanelLeft = 540, kPanelTop = 118;
 inline constexpr float kMiniLeft = kPanelLeft, kMiniTop = 184, kMiniGap = 5;
 inline constexpr float kMiniW = (kScreenRight - kMiniLeft - 3 * kMiniGap) / 4;
@@ -241,7 +244,7 @@ inline int miniPadAt(int x, int y) noexcept
     return -1;
 }
 
-// The take under a touch, 0 to 15, or -1: its row in A and D, its pad in C, or its miniature pad in B.
+// The take under a touch, 0 to 15, or -1: its row in A and D, or its pad in B, C and the miniature ones.
 inline int takeAt(const HomeView& view, int x, int y) noexcept
 {
     const Frame frame = frameOf(view);
@@ -255,6 +258,13 @@ inline int takeAt(const HomeView& view, int x, int y) noexcept
         for (int i = 0; i < 16; ++i)
             if (bigPadBox(kBigPadsBox, i).holds(x, y))
                 return i;
+        return -1;
+    }
+    if (frame == Frame::Capture)
+    {
+        for (int i = 0; i < CaptureView::kPads; ++i)
+            if (pastPadBox(i).holds(x, y))
+                return view.capture.firstPad + i;
         return -1;
     }
     if (frame != Frame::Grid)
@@ -363,13 +373,6 @@ inline int deckAt(Frame frame, const TimelineView& t, int x, int y) noexcept
     }
     if (! hasTiles(frame))
         return 0;
-    if (frame == Frame::Capture)
-    {
-        for (int i = 0; i < t.laneCount; ++i)
-            if (laneBox(i, t.laneCount).holds(x, y))
-                return t.lanes[static_cast<std::size_t>(i)].number;
-        return 0;
-    }
     for (int i = 0; i < 4; ++i)
         if (tileBox(i).holds(x, y))
             return i + 1;

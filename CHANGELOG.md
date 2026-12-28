@@ -17,6 +17,8 @@ The screen takes about half the processor time it did.
 ### Views
 
 - View A shows the whole sequence of what you hear, standing still, with the loops of each take one after the other.
+- View B shows the last eight bars of the input and the pads your next take can go to. The decks' lanes are on view D.
+- Touch a bar on view B to choose what to keep, then press a pad or REC.
 - View C has bigger pads that fill up as their loops go round. The decks and MAIN's waveform are no longer on it.
 - View D is one grid: the decks that are live, the takes you hear cut at their loops, and MAIN, on the same bars.
 - What you can press has round corners, and what only shows something is square.

@@ -195,31 +195,32 @@ int Home::reusable() const
     return padToReuse(snap_.takes, page_, wear_, stored, kept);
 }
 
-void Home::recRetro()
+bool Home::recRetro(const std::optional<PastBars::End>& end)
 {
     if (gui::home::internalInput(picked_))
     {
         notify("RETRO TAKES ARE FROM LINE IN");
-        return;
+        return false;
     }
     if (const RecAct a = recAct(snap_.takes, -1, page_); a.slot >= 0)
     {
-        if (record(a.slot, true))
-            view_.takes.selected = a.slot;
-        return;
+        if (! record(a.slot, true, end))
+            return false;
+        view_.takes.selected = a.slot;
+        return true;
     }
     const int slot = reusable();
     if (slot < 0)
     {
         notify("NO PAD CAN GIVE WAY");
-        return;
+        return false;
     }
-    if (again(slot, engine::TakeCommand::Kind::Retro, true))
-    {
-        view_.takes.selected = slot;
-        notify("RETRO OVER TAKE " + std::to_string(slot + 1));
-        APP_LOG_INFO("takes", "TAKE %d gives way to a retro take", slot + 1);
-    }
+    if (! again(slot, engine::TakeCommand::Kind::Retro, true, end))
+        return false;
+    view_.takes.selected = slot;
+    notify("RETRO OVER TAKE " + std::to_string(slot + 1));
+    APP_LOG_INFO("takes", "TAKE %d gives way to a retro take", slot + 1);
+    return true;
 }
 
 void Home::wear(double nowMs)
@@ -303,5 +304,90 @@ void Home::vary(double nowMs)
             notify("TAKE " + std::to_string(slot + 1) + ": " + gui::home::kGrooveLook[row].name + " " +
                    std::to_string(to.pick[row]));
     APP_LOG_INFO("takes", "TAKE %d varied", slot + 1);
+}
+
+void Home::followPast(double nowMs)
+{
+    const auto& t = view_.takes;
+    PastBars::Input in;
+    in.nowMs = nowMs;
+    in.source = picked_;
+    in.clock = {beats_.valid, beats_.beatMs, beats_.barBeat, beats_.bpm};
+    in.trackBeat = beats_.trackBeat;
+    in.loopBeats = beats_.loopBeats;
+    in.loopFirst = beats_.loopFirst;
+    in.deck = beats_.deck;
+    in.track = beats_.track;
+    if (beats_.deck >= 1 && beats_.deck <= static_cast<int>(deckClocks_.size()))
+    {
+        const auto& deck = deckClocks_[static_cast<std::size_t>(beats_.deck - 1)];
+        in.positionMs = deck.positionMs;
+        in.rate = deck.rate;
+    }
+    in.columns = (picked_ == gui::home::kInputMain ? mainHistory_ : history_).count();
+    in.lengthBeats = engine::takeBeats(t.learnLength ? static_cast<std::uint32_t>(t.loopBeats) : 0, t.lengthBeats);
+    past_.follow(in);
+    if (gui::home::frameOf(view_) == gui::home::Frame::Capture)
+        fillCapture();
+    else
+        past_.letGo(); // a pad would keep bars that no longer show
+}
+
+void Home::fillCapture()
+{
+    using View = gui::home::CaptureView;
+    using S = gui::home::TakeCell::State;
+    auto& v = view_.capture;
+    const auto deck = static_cast<std::size_t>(std::max(view_.link.followed, 1) - 1);
+    const auto* track = view_.link.direct && deck < waves_.size() ? waves_[deck].get() : nullptr;
+    const auto* heard = picked_ == gui::home::kInputMain                      ? &mainHistory_
+                        : gui::home::internalInput(picked_) || ! view_.lineIn ? nullptr
+                                                                              : &history_;
+    past_.fill(v, heard, track);
+    v.heard = heard != nullptr || track != nullptr;
+
+    const int focus = view_.takes.focus;
+    v.target = page_.padOf(focus >= 0 ? focus : recAct(snap_.takes, -1, page_).slot);
+    if (v.target >= 0)
+        v.firstPad = std::clamp(v.firstPad, std::max(v.target - (View::kPads - 1), 0),
+                                std::min(v.target, kPadsPerPage - View::kPads));
+    if (focus < 0 || v.mark == View::Mark::Chosen)
+        return;
+    const auto& c = view_.takes.cells[static_cast<std::size_t>(focus)];
+    const bool over = c.state == S::Playing; // the new take of a playing pad
+    if ((over ? c.next : c.state) != S::Recording)
+        return;
+    v.mark = View::Mark::Recording;
+    v.beatsTotal = over ? c.nextBeats : c.beats;
+    const float done = std::clamp(over ? c.nextProgress : c.progress, 0.0f, 1.0f) * static_cast<float>(v.beatsTotal);
+    v.beatsDone = std::min(static_cast<int>(done) + 1, v.beatsTotal);
+    v.to = 4 * (static_cast<float>(View::kBars - 1) + v.bars.back().share);
+    v.from = std::max(v.to - done, 0.0f);
+}
+
+void Home::touchBar(int bar)
+{
+    if (gui::home::internalInput(picked_))
+        notify("RETRO TAKES ARE FROM LINE IN");
+    else if (! past_.touch(bar))
+        notify("NOT ENOUGH AUDIO YET");
+}
+
+void Home::keepBars(int slot)
+{
+    const auto end = past_.end();
+    using K = engine::TakeCommand::Kind;
+    bool kept = false;
+    if (slot < 0)
+        kept = recRetro(end);
+    else
+    {
+        const bool empty = snap_.takes[static_cast<std::size_t>(slot)].state == engine::TakeState::Empty;
+        kept = empty ? record(slot, true, end) : again(slot, K::Retro, true, end);
+        if (kept)
+            view_.takes.selected = slot;
+    }
+    if (kept)
+        past_.letGo();
 }
 } // namespace app

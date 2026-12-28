@@ -514,39 +514,40 @@ void TakeBank::startTake(Take& t, int slot, const Beat& b, const CaptureRing& ri
           beats);
 }
 
-TakeBank::RetroRange TakeBank::retroRange(std::uint32_t capacityFrames, const CaptureRing& ring) const noexcept
+TakeBank::RetroRange TakeBank::retroRange(std::uint32_t capacityFrames, const CaptureRing& ring,
+                                          const std::optional<RetroEnd>& end) const noexcept
 {
     RetroRange r;
     // The last boundary whose cut is already in the ring.
     const double now = static_cast<double>(ring.written()) - settings_.offsetFrames;
-    const auto end = lastStart(grid_, now, settings_.gridBeats);
-    if (! end)
+    Take sized{};
+    sized.capacity = capacityFrames;
+    r.beats = grid_.valid ? fittingBeats(sized) : 0;
+    const auto beats = retroBeats(grid_, now, settings_.gridBeats, r.beats, end);
+    if (! beats)
     {
         r.why = 0;
         return r;
     }
-    Take sized{};
-    sized.capacity = capacityFrames;
-    r.beats = fittingBeats(sized);
-    const auto k = std::llround((end->frame - grid_.anchor.frame) / grid_.framesPerBeat);
-    r.start = grid_.beatAt(k - r.beats);
+    r.start = beats->start;
     r.startFrame = std::llround(r.start.frame) + settings_.offsetFrames;
-    r.endFrame = std::llround(end->frame) + settings_.offsetFrames;
-    if (r.beats == 0 || r.startFrame < static_cast<std::int64_t>(ring.oldest()))
+    r.endFrame = std::llround(beats->endFrame) + settings_.offsetFrames;
+    if (r.beats == 0 || r.startFrame < static_cast<std::int64_t>(ring.oldest()) ||
+        beats->endFrame > now + grid_.framesPerBeat)
         r.why = 1;
     else if (r.start.frame < playingSince_ - grid_.framesPerBeat * 0.25 || r.startFrame < audioSince_)
         r.why = 2;
     return r;
 }
 
-bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring,
-                     bool spare) noexcept
+bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring, bool spare,
+                     const std::optional<RetroEnd>& end) noexcept
 {
     const bool over = spare && takes_[index(slot)].state == TakeState::Playing;
     auto& t = over ? next_[index(slot)] : takes_[index(slot)];
     if (t.state != TakeState::Empty || buffer == nullptr || capacityFrames == 0 || inUse(slot, buffer))
         return false;
-    const auto r = retroRange(capacityFrames, ring);
+    const auto r = retroRange(capacityFrames, ring, end);
     if (r.why >= 0)
     {
         push(TakeEvent::Kind::Refused, slot, r.why);

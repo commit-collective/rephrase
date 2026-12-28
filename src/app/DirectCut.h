@@ -56,17 +56,29 @@ inline double beatMs(std::span<const prolink::GridBeat> grid, std::uint32_t beat
 }
 
 // The take a pad hit at `now` would record from the deck of `deck`, whose frames and `now` are in the same unit. A
-// `retro` one is the `beats` that ended on the last boundary. None when the deck's place in its track is not known, or
-// the take is longer than `longestMs`.
+// `retro` one is the `beats` that ended at `end`, or on the last boundary. None when the deck's place in its track is
+// not known, or the take is longer than `longestMs`.
 inline std::optional<DirectCut> directCut(const engine::Grid& deck, double now, int gridBeats, int beats, bool retro,
-                                          std::span<const prolink::GridBeat> grid, double longestMs)
+                                          std::span<const prolink::GridBeat> grid, double longestMs,
+                                          const std::optional<engine::RetroEnd>& end = {})
 {
     if (grid.empty() || grid.back().bpm100 == 0 || beats <= 0)
         return std::nullopt;
-    const auto start = retro ? engine::lastStart(deck, now, gridBeats) : engine::nextStart(deck, now, gridBeats);
-    if (! start)
-        return std::nullopt;
-    const auto first = std::llround((start->frame - deck.anchor.frame) / deck.framesPerBeat) - (retro ? beats : 0);
+    std::int64_t first = 0;
+    if (retro)
+    {
+        const auto past = engine::retroBeats(deck, now, gridBeats, beats, end);
+        if (! past)
+            return std::nullopt;
+        first = past->first;
+    }
+    else
+    {
+        const auto start = engine::nextStart(deck, now, gridBeats);
+        if (! start)
+            return std::nullopt;
+        first = std::llround((start->frame - deck.anchor.frame) / deck.framesPerBeat);
+    }
     DirectCut cut;
     cut.beats = beats;
     std::uint32_t last = 0;

@@ -101,6 +101,12 @@ too.** If it is stopped, the new one waits for its pad. Use an empty pad to try 
 empty pad, or over a take you can spare when every pad is full, as REC does. The old take goes only once the new one
 is there.
 
+To choose which bars, open [view B](#screen) and touch one. A stretch as long as LENGTH turns red, from the bar you
+touched when it fits before now, else the last ones that do. Touch another bar to move it. Then press an empty pad, in
+either mode, to put it there. **REC** puts it on the first empty pad, or over a take you can spare. In SAMPLING, a pad
+that plays takes it as its new take. The choice goes with those bars as they move left, and is let go once they leave
+the screen, when you touch it again or when you leave the view. GRID does not matter here: the stretch starts or ends on a bar line.
+
 To choose the pad yourself, hold **SHIFT** and press an **empty** pad. This
 works in either mode.
 A retro take ends at the last available grid boundary. With LENGTH 8 and GRID 4, you get the two bars
@@ -772,18 +778,22 @@ outlined in red, and filled red while a take records. The bar is Rephrase's own 
 since it started following them, not the bar of the master's track. The beat is the master's beat in the
 bar.
 
-In A, four deck tiles sit under it: the deck's number, its tempo, **M** for the tempo master or SYNC, and
+In A and B, four deck tiles sit under it: the deck's number, its tempo, **M** for the tempo master or SYNC, and
 four thin segments for the beat in the bar. They light while the deck plays, red on the first beat
 and white on the others, or green while the deck is on air.
 The deck the input follows is framed in red. The fifth tile is Rephrase's own number on Pro DJ Link, or
-why it has none. B shows the players in lanes instead, and Rephrase's own tile beside them.
+why it has none.
 
 | View | What to look for |
 |---|---|
 | A · Sequence | Everything you hear, from where it starts together to where it does again. Tap a take row to select it. |
-| B · Deck lanes | Players 1–4, their bars and the MAIN lane. The input is outlined in red. Tap a player lane to pick it. |
+| B · Bars | The input's last eight bars up to now, and the pads a take can go to. Tap a bar to choose what to keep, or a pad to select it. |
 | C · Pads | Large pads with take names, lengths, waveforms and progress, and the snapshots on the step keys. Tap a pad to select it, or a snapshot to do what its step key does. |
 | D · Grid | The decks that play, the takes you hear and MAIN under each other on the master's bars. Tap a deck to pick it as the input, or a take's line to select it. |
+
+B shows what the input played, with the current bar at the right. What a take records is red as it comes in, with the
+bar it is on under it. The six pads at the bottom hold the one your next take goes to, outlined in red, and move along
+with it. When the input gives no beats or no sound, B says so.
 
 C shows the pads as they are on the panel. A pad on MAIN is green and fills up as its loop goes round, a recording fills up
 in red, and a pad in white outlines is not on MAIN. Under them are the 16 snapshots of the page on the step keys. Each has
@@ -919,7 +929,7 @@ The following changes take effect the next time you start Rephrase.
 | LOG FILE | OFF by default. Turn on to write diagnostics under `rephrase-data/rephrase/logs/`. |
 
 The stick also remembers the last mode, the layout in each mode and the monitor switch.
-To change **INPUT MONITOR**, tap the IN meter on view B or D or use SHIFT + LIVE SAMPLING.
+To change **INPUT MONITOR**, tap the IN meter on view D or use SHIFT + LIVE SAMPLING.
 To set recording defaults, edit `take_length`, `take_grid` and `take_offset_ms` in `rephrase.conf`.
 They start at 4 beats, 4 beats and 0 ms. Use one lowercase `key=value` per line.
 

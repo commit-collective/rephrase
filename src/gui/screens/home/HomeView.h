@@ -285,6 +285,34 @@ struct TransportView
     float startBeats = -1; // Starting: beats until it plays
 };
 
+// Layout B: the input's last bars, and the pad they are kept on (app/PastBars.h).
+struct CaptureView
+{
+    static constexpr int kBars = 8, kWavePx = 92; // a waveform's pixels: a bar's, inside its frame
+    static constexpr int kPads = 6;
+    struct Bar
+    {
+        bool known = false; // the input played it whole, or plays it now
+        float share = 0;    // how much of it has played
+        std::array<base::WaveLevel, kWavePx> wave{};
+    };
+    std::array<Bar, kBars> bars{}; // the last one is playing
+    bool beats = false;            // the input gives beats
+    bool heard = false;            // there is something to show: LINE IN, MAIN or the deck's track
+    enum class Mark : std::uint8_t // what the red bars are
+    {
+        None,
+        Chosen,
+        Recording,
+    };
+    Mark mark = Mark::None;
+    float from = 0, to = 0; // the red bars, in beats from the first bar's start
+    int target = -1;        // the pad the next take goes to, or the one that records: 0 to 15
+    int firstPad = 0;       // the first of the pads shown
+    int beatsDone = 0;      // recording: the beat it is on, from 1
+    int beatsTotal = 0;     // and its length
+};
+
 // Where Rephrase stands among the decks: the master's bars across, now fixed, the input's waveform in the past, and
 // the takes as clips, where they were cut and where they play next. Places are in beats from now (app/Timeline.h).
 inline constexpr int kTimelinePx = 740;  // its widest on the screen
@@ -623,6 +651,7 @@ struct HomeView
     MainFxView mainFx;
     TimelineView timeline;
     SequenceView sequence;
+    CaptureView capture;
     ArrangerView arranger;
     std::array<EncoderView, 6> encoders; // knob 1 first
     SystemView system;

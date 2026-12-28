@@ -179,7 +179,7 @@ void barsAndPast()
         CHECK(near(at(0.97f), 1) && near(at(2.9f), 0));
         in.decks[2].rate = 1;
     }
-    // Only B and D draw waveforms, so only they get any
+    // Only D draws waveforms along the timeline, so only it gets any
     {
         using gui::home::Frame;
         auto one = in;
@@ -191,8 +191,9 @@ void barsAndPast()
             app::fillTimeline(v, one);
             return std::array{v.lanes[0].hasWave, v.lanes[1].hasWave, v.past[200].level == 20};
         };
-        CHECK((made(Frame::Capture) == std::array{true, true, true}));
+        CHECK((made(Frame::Grid) == std::array{true, true, true}));
         CHECK((made(Frame::Sequence) == std::array{false, false, false}));
+        CHECK((made(Frame::Capture) == std::array{false, false, false}));
         CHECK((made(Frame::Arranger) == std::array{false, false, false}));
     }
     in.decks[2].wave = nullptr;
@@ -415,7 +416,7 @@ void deckTouch()
 {
     using gui::home::deckAt;
     using gui::home::Frame;
-    // A touch selects a take: its row in A, its pad in C, its miniature pad in B
+    // A touch selects a take: its row in A, its pad in B and C
     {
         const auto view = std::make_unique<gui::home::HomeView>();
         const auto takeAt = [&](gui::home::Layout layout, float x, float y)
@@ -437,15 +438,26 @@ void deckTouch()
         const auto pad1 = gui::home::bigPadBox(gui::home::kBigPadsBox, 0);
         CHECK(pad1.y > gui::home::bigPadBox(gui::home::kBigPadsBox, 12).y); // pad 1 at the bottom
         CHECK(takeAt(Layout::Pads, pad1.x + 5, pad1.y + 5) == 0);
-        const auto mini = gui::home::miniPadBox(5);
-        CHECK(takeAt(Layout::Capture, mini.x + 3, mini.y + 3) == 5);
+        const auto third = gui::home::pastPadBox(2);
+        view->capture.firstPad = 4;
+        CHECK(takeAt(Layout::Capture, third.x + 3, third.y + 3) == 6);
+        const auto sixth = gui::home::pastPadBox(5);
+        CHECK(sixth.x + sixth.w <= gui::home::kScreenRight);
+    }
+    // B: a touch on a bar or on the line under it is that bar's
+    {
+        using gui::home::captureBarAt;
+        const auto bar = gui::home::pastBarBox(7);
+        CHECK(captureBarAt(static_cast<int>(bar.x) + 4, 200) == 7 && captureBarAt(12, 310) == 0);
+        CHECK(captureBarAt(12, 110) == -1 && captureBarAt(12, 335) == -1);
+        CHECK(bar.x + bar.w <= gui::home::kScreenRight);
     }
     // Lengths in beats, the number alone
     CHECK(gui::home::beatsText(0.25f) == "1/4" && gui::home::beatsText(0.5f) == "1/2" &&
           gui::home::beatsText(1) == "1" && gui::home::beatsText(32) == "32" && gui::home::beatsText(0.75f) == "3/4" &&
           gui::home::beatsText(1.5f) == "1 1/2" && gui::home::beatsText(2.0625f) == "2 1/16");
     // The IN meter switches the input monitor where it shows, and OUT, beside it, does not
-    for (const Frame l : {Frame::Capture, Frame::Take, Frame::Grid})
+    for (const Frame l : {Frame::Stems, Frame::Take, Frame::Grid})
     {
         const auto in = gui::home::meterBox(l, 0), out = gui::home::meterBox(l, 1);
         const int x = static_cast<int>(in.x + in.w / 2), y = static_cast<int>(in.y + in.h / 2);
@@ -472,10 +484,12 @@ void deckTouch()
     t.laneCount = 2;
     t.lanes[0].number = 2;
     t.lanes[1].number = 4;
-    const auto second = gui::home::laneBox(1, 2);
-    CHECK(deckAt(Frame::Capture, t, 300, static_cast<int>(second.y + 5)) == 4);
-    CHECK(deckAt(Frame::Capture, t, 300, static_cast<int>(gui::home::laneBox(0, 2).y + 5)) == 2);
-    CHECK(deckAt(Frame::Capture, t, 300, static_cast<int>(gui::home::outputLaneBox().y + 5)) == 0);
+    CHECK(deckAt(Frame::Capture, t, mid(1).first, mid(1).second) == 2); // B has the tiles too
+    CHECK(deckAt(Frame::Capture, t, mid(1).first, 200) == 0);
+    t.lanes[0].live = t.lanes[0].playing = t.lanes[1].live = t.lanes[1].playing = true;
+    const auto lanes = gui::home::gridBoxes(t, false).lanes;
+    CHECK(deckAt(Frame::Grid, t, 300, static_cast<int>(lanes[1].y + 5)) == 4);
+    CHECK(deckAt(Frame::Grid, t, 300, static_cast<int>(lanes[0].y + 5)) == 2);
 }
 
 // The bars are counted as now passes them, so a bar keeps its shade as it scrolls by

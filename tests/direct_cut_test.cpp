@@ -60,6 +60,9 @@ void cuts()
     // The beats that ended on beat 5
     cut = app::directCut(deck(6), 1010, 4, 4, true, g, kLongest);
     assert(cut && near(cut->stretches[0].fromMs, 100) && near(cut->stretches[0].toMs, 2100));
+    // Those that ended on beat 9, two beats ago by now, though the tempo has moved since
+    cut = app::directCut(deck(11), 1010, 4, 4, true, g, kLongest, engine::RetroEnd{1000 - 2 * 480 - 300, 1});
+    assert(cut && near(cut->stretches[0].fromMs, 100 + 4 * 500) && near(cut->stretches[0].toMs, 100 + 8 * 500));
     // More beats than the track had before that
     assert(! app::directCut(deck(6), 1010, 4, 8, true, g, kLongest));
     // Past the analysed beats it goes on at the last tempo

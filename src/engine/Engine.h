@@ -48,7 +48,7 @@ struct TakeCommand
     enum class Kind : std::uint8_t
     {
         Arm,        // slot, buffer, capacity, spare: an empty pad, or a new take of a playing one
-        Retro,      // slot, buffer, capacity, spare: the beats that just played
+        Retro,      // slot, buffer, capacity, spare: the beats that just played, or that ended at endNs on barBeat
         Cancel,     // slot
         Main,       // slot: starts from its top or stops, on the master's next bar
         Cue,        // on, once MAIN's sequence is recorded whole, or off on the launch boundary. Undone while it waits
@@ -74,6 +74,7 @@ struct TakeCommand
     float* buffer = nullptr;
     std::uint32_t capacity = 0;   // frames
     bool spare = false;           // Arm, Retro: over a playing take only if MAIN can spare it
+    std::int64_t endNs = 0;       // Retro: when its end played, 0 for the last boundary
     const float* stems = nullptr; // Rebind
     // Grid: whether the deck plays and beats, its last beat (when, place in the bar and in the track), tempo, loop.
     bool valid = false;

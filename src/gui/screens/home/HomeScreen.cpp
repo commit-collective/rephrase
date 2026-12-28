@@ -2,6 +2,7 @@
 
 #include "gui/core/FitText.h"
 #include "gui/screens/home/ArrangerLanes.h"
+#include "gui/screens/home/CaptureBars.h"
 #include "gui/screens/home/FxChainView.h"
 #include "gui/screens/home/GridLanes.h"
 #include "gui/screens/home/GrooveView.h"
@@ -46,13 +47,12 @@ float tileX(int i)
     return tileBox(i).x;
 }
 
-// What the three layouts share. The input's meter is a slim column at the left edge, L and R side by side. In A and
-// B the content sits between it and the miniature pads, with the transport above the pads.
+// What the three layouts share. The input's meter is a slim column at the left edge, L and R side by side. In the
+// pages of a take the content sits between it and the miniature pads, with the transport above the pads.
 constexpr float kCaptionY = kMiniTop - 12;
 constexpr float kSideW = kMeterW / 2;
-constexpr float kContentLeft = kLanesBox.x, kContentRight = 528;
+constexpr float kContentLeft = kPageBox.x, kContentRight = 528;
 constexpr float kBelowTiles = kTilesTop + kTilesHeight + 6; // the first free line under the deck tiles
-constexpr float kLanesTop = 60;                             // B has no tiles
 
 // The takes: the pads as they lie, pad 1 at the bottom left.
 
@@ -427,89 +427,6 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y,
     dl.text(x, y, Align::Left, TextStyleId::Label, p.muted, text);
 }
 
-// B: a lane for each deck on the link, its own bars on the master's time, then Rephrase's output in a lane of its own:
-// what it plays on MAIN. Each lane shows its deck's track, and the input deck's lane LINE IN up to now while SAMPLING.
-// A touch on a deck's lane makes it the input (app/Home).
-void lanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
-{
-    const auto& p = ctx.palette;
-    const auto& t = view.timeline;
-    const RectF r{kLanesBox.x, kLanesBox.y, kLanesBox.w, kLanesBox.h};
-    const Axis a = axisOf(t, r, t.intoPx);
-    constexpr float kLabelH = 14;
-    const int n = t.laneCount;
-    if (n == 0 && view.link.lineIn && view.sampling) // LINE IN takes the decks' place
-    {
-        const RectF lane = rectOf(laneBox(0, 1));
-        dl.fill(lane, p.unlit);
-        if (t.beats)
-            beatGrid(dl, p, t, a, lane, t.phase, t.bar);
-        inputWave(dl, view, p, nullptr, a, lane);
-        waveTag(dl, ctx, lane, Align::Left, "LINE IN", ctx.palette.text);
-    }
-    else if (n == 0)
-        dl.text(r.x + r.w * 0.5f, r.y + (r.h - outputLaneHeight()) * 0.5f, Align::Centre, TextStyleId::Label, p.muted,
-                "NO DECKS ON THE LINK");
-    char text[48];
-    bool browsedShown = false;
-    for (int i = 0; i < n; ++i)
-    {
-        const auto& l = t.lanes[static_cast<std::size_t>(i)];
-        const auto& d = view.link.decks[static_cast<std::size_t>(l.number - 1)];
-        const Box b = laneBox(i, n);
-        const RectF lane{b.x, b.y, b.w, b.h};
-        dl.fill(lane, p.unlit);
-        const RectF body{lane.x, lane.y + kLabelH, lane.w, lane.h - kLabelH};
-        if (l.beats)
-            beatGrid(dl, p, t, axisOf(t, r, l.intoPx), body, l.phase, l.bar, l.beatScale);
-        if (l.input)
-        {
-            inputWave(dl, view, p, &l, a, body);
-            if (showsLineIn(view, &l))
-                waveTag(dl, ctx, body, Align::Left, "LINE IN", ctx.palette.text);
-            insideStroke(dl, lane, p.danger, static_cast<float>(tk::borderFocus)); // the input deck: red, as REC
-        }
-        else
-            trackWave(dl, view, p, l, a, body);
-        if (d.tempo > 0)
-            std::snprintf(text, sizeof text, "%d  %s  %.1f", l.number, d.model.data(), d.tempo);
-        else
-            std::snprintf(text, sizeof text, "%d  %s", l.number, d.model.data());
-        dl.text(lane.x + 4, lane.y + kLabelH * 0.5f + 1, Align::Left, TextStyleId::Caption,
-                d.playing ? p.text : p.muted, text);
-        const float tagRight = lane.x + lane.w - 4;
-        if (d.master)
-            dl.text(tagRight, lane.y + kLabelH * 0.5f + 1, Align::Right, TextStyleId::Caption, p.master, "MASTER");
-        if (d.onAir)
-            dl.fill({lane.x + 1, lane.y + lane.h - 2, lane.w - 2, 2}, p.on);
-        if (view.browseDeck == l.number)
-        {
-            browseMark(dl, lane, p);
-            browsedShown = true;
-        }
-    }
-    // A deck the cursor is on but not on the link has no lane: say so where the lanes are.
-    if (view.browseDeck != 0 && ! browsedShown)
-    {
-        std::snprintf(text, sizeof text, "DECK %d IS NOT ON THE LINK", view.browseDeck);
-        const float w = ctx.measure(TextStyleId::Label, text) + 2 * tk::space[3];
-        const RectF tag{r.x + (r.w - w) * 0.5f, r.y + (r.h - outputLaneHeight()) * 0.5f - 12, w, 24};
-        dl.fill(tag, p.bg);
-        dl.text(tag.x + tag.w * 0.5f, tag.y + tag.h * 0.5f, Align::Centre, TextStyleId::Label, p.text, text);
-        browseMark(dl, tag, p);
-    }
-    // Rephrase's output: what it played on MAIN, up to now
-    const Box o = outputLaneBox();
-    const RectF out{o.x, o.y, o.w, o.h};
-    dl.fill(out, p.unlit);
-    const RectF body{out.x, out.y + kLabelH, out.w, out.h - kLabelH};
-    if (t.beats)
-        beatGrid(dl, p, t, a, body, t.phase, t.bar);
-    pastWave(dl, view, t.output, p.on, a, body);
-    dl.text(out.x + 4, out.y + kLabelH * 0.5f + 1, Align::Left, TextStyleId::Caption, p.text, "REPHRASE ON MAIN");
-    playhead(dl, a.nowX, r.y, r.y + r.h, p.text);
-}
-
 // The panel over the miniature pads: the selected take by its number, its own tempo and its name, which scrolls when
 // too long.
 void selectedTake(DrawList& dl, const HomeView& view, const UiContext& ctx)
@@ -700,7 +617,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
     const Frame frame = frameOf(view);
     if (hasMeters(frame))
         meters(dl, view, p);
-    if (hasTiles(frame) && frame != Frame::Capture)
+    if (hasTiles(frame))
     {
         decks(dl, view, ctx);
         float right = kRight;
@@ -711,6 +628,11 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
                 length = std::to_string(view.sequence.hidden) + " HIDDEN   " + length;
             dl.text(right, kBelowTiles + 5, Align::Right, TextStyleId::Label, p.muted, length);
             right -= ctx.measure(TextStyleId::Label, length) + tk::space[5];
+        }
+        else if (const std::string hint = frame == Frame::Capture ? captureHint(view) : ""; ! hint.empty())
+        {
+            dl.text(right, kBelowTiles + 5, Align::Right, TextStyleId::Label, p.muted, hint);
+            right -= ctx.measure(TextStyleId::Label, hint) + tk::space[5];
         }
         titleRow(dl, view, ctx, kBelowTiles + 5, right);
     }
@@ -723,11 +645,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         takePage(dl, view, ctx);
         break;
     case Frame::Capture:
-        ownTile(dl, view, ctx, tileX(4));
-        titleRow(dl, view, ctx, kLanesTop + 10, tileX(4) - tk::space[4]);
-        lanes(dl, view, ctx);
-        selectedTake(dl, view, ctx);
-        takes(dl, view.takes, ctx);
+        captureBars(dl, view, ctx);
         break;
     case Frame::Stems:
         stemPage(dl, view, ctx);
@@ -736,7 +654,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         padsView(dl, view, ctx);
         break;
     case Frame::Grid:
-        titleRow(dl, view, ctx, kLanesTop + 3);
+        titleRow(dl, view, ctx, 63);
         gridLanes(dl, view, ctx);
         break;
     case Frame::Arranger:

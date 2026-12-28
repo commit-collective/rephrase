@@ -70,6 +70,7 @@
 #include "app/PadPage.h"
 #include "app/Pages.h"
 #include "app/Params.h"
+#include "app/PastBars.h"
 #include "app/Sessions.h"
 #include "app/StemSplitter.h"
 #include "app/StemSwap.h"
@@ -369,10 +370,12 @@ private:
     void leadClock(double nowMs); // the beats the takes play on: the master's, or Rephrase's own
     void pad(int slot, double nowMs);
     void rec();
-    void recRetro();      // SHIFT + REC: what just played, on the first empty pad or over one that gives way
+    // SHIFT + REC: what just played, or ended at `end`, on the first empty pad or over one that gives way
+    bool recRetro(const std::optional<PastBars::End>& end = {});
     int reusable() const; // the pad that gives way to a new take when none is empty, -1 for none
     // A new take over a playing one, which plays on until it is whole. `spare`: only if MAIN can spare it by then
-    bool again(int slot, engine::TakeCommand::Kind kind = engine::TakeCommand::Kind::Arm, bool spare = false);
+    bool again(int slot, engine::TakeCommand::Kind kind = engine::TakeCommand::Kind::Arm, bool spare = false,
+               const std::optional<PastBars::End>& end = {});
     void stripHold(); // the gate before a drop (app/DropGate.h)
     void drop();      // it is off: what waited lands on the launch quantize
     void checkHold(); // what changed since it was pressed leaves the drop
@@ -410,12 +413,17 @@ private:
     bool splitting(AudioPool::Handle asset) const noexcept;
     StemPads stemPads() const noexcept;                        // as they will be once what waits is through
     void swapStem(int slot, engine::Stem stem, StemPress how); // a pad of a split take (app/StemSwap.h)
-    bool record(int slot, bool retro);
+    bool record(int slot, bool retro, const std::optional<PastBars::End>& end = {});
+    // Layout B's bars (app/PastBars.h): the input's last ones, those chosen, and the take they become
+    void followPast(double nowMs);
+    void fillCapture();
+    void touchBar(int bar);
+    void keepBars(int slot); // -1: where SHIFT + REC would put them
     // Takes read from the players' tracks (HomeDirect.cpp)
     bool wantsDirect() const noexcept;
     void prepareDirect(); // has the input deck's track opened, and says whether it can be read
     TrackReader::Track trackOf(int deck) const;
-    bool direct(int slot, bool retro, bool spare);
+    bool direct(int slot, bool retro, bool spare, const std::optional<PastBars::End>& end);
     bool cancelDirect(int slot); // false when the pad waits for none
     void takeSnapshot();
     void coverDirects();
@@ -572,6 +580,7 @@ private:
     };
     static Beats beatsOf(const prolink::Player& p, int number, double nowMs);
     Beats beats_, masterBeats_; // the input's, and those the takes play on
+    PastBars past_;             // the input's last bars
     struct Sent
     {
         Beats beats;

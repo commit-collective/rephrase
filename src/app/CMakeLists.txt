@@ -25,6 +25,7 @@ add_executable(${APP_NAME}
     MidiSync.cpp
     MixFile.cpp
     Navigator.cpp
+    PastBars.cpp
     ProjectPage.cpp
     ScenePage.cpp
     Sequence.cpp

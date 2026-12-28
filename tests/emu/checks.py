@@ -51,6 +51,7 @@ KNOB_LENGTH = 1  # on the LOOP page
 MAIN_FX_TILE = (300, 377)  # there too
 BAR4, PATTERN = (5, 3), (2, 7)
 BAR1, BAR2, STEP2 = (5, 0), (5, 1), (3, 1)
+THREE_BARS_AGO = (440, 200)  # on view B
 STRIP_HOLD, MODE = (2, 4), (2, 5)
 EXIT_LOOP = (476, 133)  # the LOOP page's button
 # The buttons of the arranger page, which PATTERN opens
@@ -471,6 +472,29 @@ def check_retro(r, c):
     c.measure("expected_bar", bar(want))
     c.expect(len(loop) >= 6 and loops_bar(loop, want), "the retro take is not the bar that ended %s: %s"
              % (bar(want), loop))
+    c.expect(*whole(found, "MAIN"))
+
+
+def check_bars(r, c):
+    """On view B, a touch on a bar chooses it and a pad keeps it, even once the next bar has begun."""
+    p, s, log = Panel(r), r.session, Log(r)
+    p.press(BAR2)
+    s.pump(9)
+    touched, _ = r.at_beat(1.5, s.pump)
+    p.tap(THREE_BARS_AGO)
+    s.shot(os.path.join(OUT, "bars_chosen.png"))
+    r.at_beat(1.5, s.pump)
+    p.pad(1)
+    done = log.wait("finished:", 2, s.pump)
+    c.expect(done and "TAKE 2" in done and "4 beats" in done, "no take of the chosen bar: %s" % log.recent())
+    p.pad(1)
+    c.expect(log.wait("on air", 3, s.pump), "the kept bar does not go on air")
+    found = decode(s.record(4.5))
+    loop = [k.left for k in found[:8]]
+    want = bar_at(touched) - 3
+    c.measure("indices", loop)
+    c.measure("expected_bar", bar(want))
+    c.expect(len(loop) >= 6 and loops_bar(loop, want), "the take is not the bar touched %s: %s" % (bar(want), loop))
     c.expect(*whole(found, "MAIN"))
 
 
@@ -2241,7 +2265,7 @@ def check_standby(r, c):
         c.expect(False, "the boot menu ends the standby otherwise: %s" % runner)
 
 
-CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro),
+CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro), ("bars", check_bars),
           ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("rearm", check_rearm), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("arranger_wav", check_arranger_wav), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("vary", check_vary), ("waves", check_waves), ("direct", check_direct), ("stems", check_stems), ("stems_ahead", check_stems_ahead), ("stem_swap", check_stem_swap), ("effects", check_effects),
           ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("no_decks", check_no_decks), ("clock_in", check_clock_in), ("settings", check_settings), ("midi_sync", check_midi_sync), ("input_vs_master", check_input_vs_master),
           ("drop", check_drop), ("catch", check_catch), ("cue", check_cue), ("half_double", check_half_double),

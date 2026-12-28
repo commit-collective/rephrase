@@ -200,9 +200,10 @@ public:
     void attachInternal(const CaptureRing* ring) noexcept { internal_ = ring; }
     // Cuts an empty slot's take from what already played: the take's length of beats that ended on the deck's last
     // boundary. Refused (an event) without the deck's beats, when the ring does not hold them all, or when the deck
-    // has not played them all since it last started. `spare`: over a playing take, as arm does.
-    bool retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring,
-               bool spare = false) noexcept;
+    // has not played them all since it last started. `spare`: over a playing take, as arm does. `end`: they ended there
+    // instead.
+    bool retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring, bool spare = false,
+               const std::optional<RetroEnd>& end = {}) noexcept;
     // What a retro take would take now, in a buffer of `capacityFrames`: its first beat, its beats and its frames in
     // the capture, or why it would be refused (TakeEvent::Kind::Refused's value), -1 when it would not be.
     struct RetroRange
@@ -212,7 +213,8 @@ public:
         int beats = 0;
         std::int64_t startFrame = 0, endFrame = 0;
     };
-    RetroRange retroRange(std::uint32_t capacityFrames, const CaptureRing& ring) const noexcept;
+    RetroRange retroRange(std::uint32_t capacityFrames, const CaptureRing& ring,
+                          const std::optional<RetroEnd>& end = {}) const noexcept;
     void cancel(int slot) noexcept; // an armed or recording take, or a playing one's new take: dropped
     // A stopped take starts from its top on the master's next bar, on MAIN. A take on MAIN leaves it on that bar.
     // Again before that: undone.

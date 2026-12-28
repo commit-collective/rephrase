@@ -47,7 +47,7 @@ TrackReader::Track Home::trackOf(int deck) const
 }
 
 // What a pad or REC records, read from the input deck's track: false when it is LINE IN's
-bool Home::direct(int slot, bool retro, bool spare)
+bool Home::direct(int slot, bool retro, bool spare, const std::optional<PastBars::End>& end)
 {
     const auto& v = view_.link;
     if (! v.direct || ! beats_.valid || beats_.deck != v.followed)
@@ -69,7 +69,17 @@ bool Home::direct(int slot, bool retro, bool spare)
     const double now =
         retro ? lastFrameMs_ : std::max(lastFrameMs_ - engine::kGraceMs, beats_.beatMs - deck.framesPerBeat / 4);
     const auto n = static_cast<std::size_t>(v.followed - 1);
-    auto cut = directCut(deck, now, view_.takes.gridBeats, beats, retro, waves_[n]->grid, kLongestMs);
+    std::optional<engine::RetroEnd> until;
+    if (end)
+        until = {.frame = end->ms, .barBeat = end->barBeat};
+    if (retro && past_.brokenMs() > 0)
+        if (const auto b = engine::retroBeats(deck, now, view_.takes.gridBeats, beats, until);
+            b && b->start.frame < past_.brokenMs() - deck.framesPerBeat / 4)
+        {
+            APP_LOG_INFO("direct", "TAKE %d from LINE IN: deck %d jumped in its track", slot + 1, v.followed);
+            return false;
+        }
+    auto cut = directCut(deck, now, view_.takes.gridBeats, beats, retro, waves_[n]->grid, kLongestMs, until);
     if (! cut)
     {
         APP_LOG_INFO("direct", "TAKE %d from LINE IN: no place in deck %d's track", slot + 1, v.followed);

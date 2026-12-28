@@ -736,6 +736,16 @@ void retro()
         const auto r = b.bank.retroRange(44100 * 20, b.ring);
         CHECK(r.why == -1 && r.beats == 4 && r.startFrame == 10000 + 4 * 22050 && r.endFrame == 10000 + 8 * 22050);
     }
+    {
+        // Ended where it is asked to, a beat of its own place in the bar though its time is off by most of a beat
+        const auto r = b.bank.retroRange(44100 * 20, b.ring, engine::RetroEnd{10000 + 5 * 22050 + 15000, 2});
+        CHECK(r.why == -1 && r.start.barBeat == 2 &&
+              r.start.trackBeat == b.bank.retroRange(44100 * 20, b.ring).start.trackBeat - 3);
+        CHECK(r.endFrame == 10000 + 5 * 22050 + 15000 && r.startFrame == r.endFrame - 4 * 22050);
+        // Not before the ring, and not what is still to come
+        CHECK(b.bank.retroRange(44100 * 20, b.ring, engine::RetroEnd{10000 + 3 * 22050, 4}).why == 1);
+        CHECK(b.bank.retroRange(44100 * 20, b.ring, engine::RetroEnd{10000 + 12 * 22050, 1}).why == 1);
+    }
     CHECK(b.bank.retro(0, b.take.data(), 44100 * 20, b.ring));
     ev = b.events();
     CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Started && ev[0].value == 1);

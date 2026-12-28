@@ -26,6 +26,17 @@ bool startsTake(const Grid& g, const Beat& b, int gridBeats) noexcept
     const auto away = std::llround((b.frame - *g.loopAt) / g.framesPerBeat); // its IN is on a beat, a little off here
     return mod(away, g.loopBeats) == 0 && (away >= 0 || ! g.loopWaits);
 }
+
+// The beat nearest to `frame` that has this place in the bar, counted from the anchor
+std::int64_t beatNear(const Grid& g, double frame, int barBeat) noexcept
+{
+    const auto nearest = std::llround((frame - g.anchor.frame) / g.framesPerBeat);
+    const auto away = mod(barBeat - g.beatAt(nearest).barBeat, 4); // 3 beats on is 1 back
+    if (barBeat < 1 || away == 0)
+        return nearest;
+    const bool onward = away < 2 || (away == 2 && g.beatAt(nearest).frame < frame);
+    return nearest + (onward ? away : away - 4);
+}
 } // namespace
 
 Beat Grid::beatAt(std::int64_t k) const noexcept
@@ -90,6 +101,32 @@ std::optional<Beat> lastStart(const Grid& g, double frame, int gridBeats) noexce
         if (const Beat b = g.beatAt(k); startsTake(g, b, gridBeats))
             return b;
     return std::nullopt;
+}
+
+std::optional<RetroBeats> retroBeats(const Grid& g, double frame, int gridBeats, int beats,
+                                     const std::optional<RetroEnd>& end) noexcept
+{
+    RetroBeats r;
+    std::int64_t last = 0;
+    if (end)
+    {
+        if (! g.valid || g.framesPerBeat <= 0)
+            return std::nullopt;
+        last = beatNear(g, end->frame, end->barBeat);
+        r.endFrame = end->frame;
+    }
+    else
+    {
+        const auto at = lastStart(g, frame, gridBeats);
+        if (! at)
+            return std::nullopt;
+        last = std::llround((at->frame - g.anchor.frame) / g.framesPerBeat);
+        r.endFrame = at->frame;
+    }
+    r.first = last - beats;
+    r.start = g.beatAt(r.first);
+    r.start.frame = r.endFrame - beats * g.framesPerBeat;
+    return r;
 }
 
 int takeBeatOf(const Beat& deck, const Beat& start, int beats, double nearBeat) noexcept

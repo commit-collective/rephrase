@@ -115,9 +115,9 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
     v.phase = beats ? phaseOf(in.master) : 0.0f;
     v.bar = count(0, v.phase);
     v.intoPx = intoPixel(0, v.bar, v.phase, perBeat);
-    // The waveforms are B's and D's
+    // The waveforms are D's
     using gui::home::Frame;
-    const bool grid = in.frame == Frame::Grid, waves = grid || in.frame == Frame::Capture;
+    const bool grid = in.frame == Frame::Grid;
     // Without a mixer that says what is on air, a deck that plays is taken as heard
     const bool airKnown =
         std::any_of(in.decks.begin(), in.decks.end(), [](const auto& d) { return d.number != 0 && d.onAir; });
@@ -143,7 +143,7 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
         l.intoPx = intoPixel(deck, l.bar, l.phase, perBeat * static_cast<double>(l.beatScale));
         l.model = d.model;
         // Its track: now at its position, time at its pitch
-        l.hasWave = waves && d.wave != nullptr && d.wave->perSecond > 0 && d.positionMs >= 0 && d.rate > 0;
+        l.hasWave = grid && d.wave != nullptr && d.wave->perSecond > 0 && d.positionMs >= 0 && d.rate > 0;
         if (! l.hasWave)
             continue;
         const double perMs = d.wave->perSecond / 1000;
@@ -161,7 +161,7 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
         [&](const WaveHistory* h, std::int64_t& held, std::array<base::WaveColumn, gui::home::kTimelinePx>& out)
     {
         out.fill({});
-        if (h == nullptr || ! waves)
+        if (h == nullptr || ! grid)
             return;
         constexpr double kLate = 2; // columns: they come a few at a time
         const double perPx = beatMs / perBeat / WaveHistory::kColumnMs;

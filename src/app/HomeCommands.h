@@ -148,15 +148,18 @@ enum class PadAct : std::uint8_t
     Retro,        // SHIFT on an empty pad: cut from what already played
     Main,         // a playing take: on or off MAIN on the next bar
     Cancel,       // an armed or recording take: dropped
+    Keep,         // with bars chosen in layout B: they are its take
 };
 
-inline PadAct padAct(const engine::TakeInfo& take, bool sampling, bool shift) noexcept
+inline PadAct padAct(const engine::TakeInfo& take, bool sampling, bool shift, bool barsChosen = false) noexcept
 {
     using S = engine::TakeState;
     if (take.state != S::Empty && shift)
         return PadAct::HoldToDelete;
     if (take.state == S::Playing && sampling)
-        return take.next != S::Empty ? PadAct::CancelAgain : PadAct::Again;
+        return take.next != S::Empty ? PadAct::CancelAgain : barsChosen ? PadAct::Keep : PadAct::Again;
+    if (take.state == S::Empty && barsChosen && ! shift)
+        return PadAct::Keep;
     if (take.state == S::Empty)
         switch (emptyPad(sampling, shift))
         {

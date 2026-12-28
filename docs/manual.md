@@ -935,7 +935,7 @@ a quarter to four times the span set in Settings.
 | Green | Playing, in PHONES alone while CUE is on |
 | Fast flash | Waiting to start or stop |
 
-On the screen, only a take you hear has a line that moves. A stopped or paused take has none.
+On the screen, a white line with a small handle on top shows where a sound plays. Only a take you hear has one, a stopped or paused take has none.
 
 ## Things to try
 

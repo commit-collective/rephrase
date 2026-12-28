@@ -4,6 +4,7 @@
 #include "gui/render/DrawList.h"
 #include "gui/screens/home/WaveInk.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 
@@ -43,5 +44,12 @@ inline void playhead(DrawList& dl, float x, float top, float bottom, std::uint32
 {
     dl.fill({x - 1, top, 2, bottom - top}, ink);
     dl.fill({x - 4, top, 8, 3}, ink);
+}
+
+// The playhead at a share of a waveform's box, kept inside it
+inline void playheadIn(DrawList& dl, const RectF& r, float share, std::uint32_t ink)
+{
+    const float x = std::round(r.x + std::clamp(share, 0.0f, 1.0f) * r.w);
+    playhead(dl, std::clamp(x, r.x + 1, r.x + r.w - 1), r.y, r.y + r.h, ink);
 }
 } // namespace gui::home

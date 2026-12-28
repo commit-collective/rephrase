@@ -55,9 +55,6 @@ void wholeTake(DrawList& dl, const UiContext& ctx, const TakeCell& c, std::span<
         mark(end > 1.001f ? end - 1 : end);
     }
     if (showsPlace(c))
-    {
-        const float at = wrapShare(start + std::clamp(c.progress, 0.0f, 1.0f) * share);
-        playhead(dl, std::clamp(std::round(r.x + at * r.w), r.x + 1, r.x + r.w - 1), r.y, r.y + r.h, p.text);
-    }
+        playheadIn(dl, r, wrapShare(start + std::clamp(c.progress, 0.0f, 1.0f) * share), p.text);
 }
 } // namespace gui::home

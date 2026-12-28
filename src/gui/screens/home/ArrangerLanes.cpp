@@ -4,6 +4,7 @@
 #include "gui/core/FitText.h"
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/PadDraw.h"
+#include "gui/screens/home/WaveDraw.h"
 #include "gui/theme/Theme.h"
 
 #include <algorithm>
@@ -121,6 +122,6 @@ void arrangerLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
             dl.fill({xOf(v, beat), b.y + b.h - 4, 2, 3}, p.warn);
     }
     if ((v.playing || v.recording) && v.at >= 0)
-        dl.fill({xOf(v, v.at) - 1, lanes.y, 2, lanes.h}, v.recording ? p.danger : p.text);
+        playhead(dl, std::round(xOf(v, v.at)), lanes.y, lanes.y + lanes.h, v.recording ? p.danger : p.text);
 }
 } // namespace gui::home

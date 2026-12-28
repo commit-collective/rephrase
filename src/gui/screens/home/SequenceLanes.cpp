@@ -189,6 +189,6 @@ void sequenceLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         dl.text(kSequenceBox.x + kSequenceBox.w * 0.5f, kSequenceRows.y + kSequenceRows.h * 0.5f, Align::Centre,
                 TextStyleId::Label, p.muted, "NO TAKE PLAYS");
     if (s.moves)
-        dl.fill({beatX(s, s.at) - 1, kSequenceBox.y - 4, 3, kContentBottom - kSequenceBox.y + 4}, p.text);
+        playhead(dl, std::round(beatX(s, s.at)), kSequenceBox.y - 4, kContentBottom, p.text);
 }
 } // namespace gui::home

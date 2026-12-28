@@ -135,7 +135,7 @@ void mainWave(DrawList& dl, const HomeView& view, const UiContext& ctx)
     for (const auto& column : view.fxMain.dry)
         waveColumn(dl, column, {WaveStyle::Solid, p.text}, kDryAlpha);
     if (view.loop.heard)
-        playhead(dl, r.x + std::round(view.fxMain.progress * r.w), r.y, r.y + r.h, p.text);
+        playheadIn(dl, r, view.fxMain.progress, p.text);
 }
 
 // The round the take plays: behind, what its effects made of it when it was last heard there, and over that the take as
@@ -164,7 +164,7 @@ void dryAndWet(DrawList& dl, const HomeView& view, const TakeCell* c, const UiCo
         takeColumn(dl, dry, from, from + step, {WaveStyle::Solid, p.text}, kDryAlpha);
     }
     if (plays && showsPlace(*c))
-        playhead(dl, r.x + std::round(c->progress * r.w), r.y, r.y + r.h, p.text);
+        playheadIn(dl, r, c->progress, p.text);
     float x = r.x + r.w;
     const auto label = [&](const char* text, std::uint32_t colour)
     {

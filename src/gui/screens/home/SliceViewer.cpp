@@ -96,7 +96,7 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
         return grid.cut(beat, number, {s.from, s.parts, s.back, s.row >= 0});
     };
 
-    const float perBeat = box.w / c->roundBeats, progress = std::clamp(c->progress, 0.0f, 1.0f);
+    const float perBeat = box.w / c->roundBeats;
     const auto edge = [&](float beat) { return box.x + std::min(beat * perBeat, box.w); };
     const float size = lineBeats(view, *c);
     const int slices = linesIn(*c, size);
@@ -156,6 +156,6 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
         markerLine(dl, ctx, edge(beat), box.y, box.h, beat, shown ? 1 : 0.4f);
     }
     if (showsPlace(*c))
-        dl.fill({box.x + progress * box.w - 1, box.y, 2, box.h}, p.text);
+        playheadIn(dl, box, c->progress, p.text);
 }
 } // namespace gui::home

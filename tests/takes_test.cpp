@@ -170,6 +170,7 @@ struct Bench
     std::vector<float> take = std::vector<float>(2 * 44100 * 20);
     std::uint64_t at = 0;
     double deckZero = 10000; // the frame of beat 1 (barBeat 1) of the track
+    double fpb = kFpb;       // the deck's tempo
     bool playing = true;
     bool resend = false; // each downbeat's packet comes twice, the second with its frame estimated 0.4 beat later
     std::vector<float> mainL;
@@ -212,8 +213,8 @@ struct Bench
     }
     float click(std::uint64_t f) const
     {
-        const double k = (static_cast<double>(f) - deckZero) / kFpb;
-        if (k < 0 || std::fabs(k - std::round(k)) * kFpb > 0.5)
+        const double k = (static_cast<double>(f) - deckZero) / fpb;
+        if (k < 0 || std::fabs(k - std::round(k)) * fpb > 0.5)
             return 0.0f;
         return static_cast<long>(std::llround(k)) % 4 == 0 ? 1.0f : 0.5f;
     }
@@ -225,11 +226,11 @@ struct Bench
             l[i] = r[i] = click(at + i);
         ring.write(l.data(), r.data(), n);
         // The packet of each beat that began by the end of this period.
-        const double beat = std::floor((static_cast<double>(at + n) - deckZero) / kFpb);
+        const double beat = std::floor((static_cast<double>(at + n) - deckZero) / fpb);
         engine::Grid g;
         g.valid = playing && beat >= 0;
-        g.framesPerBeat = kFpb;
-        g.anchor.frame = deckZero + beat * kFpb;
+        g.framesPerBeat = fpb;
+        g.anchor.frame = deckZero + beat * fpb;
         g.anchor.barBeat = static_cast<int>(static_cast<long>(beat) % 4) + 1;
         g.anchor.trackBeat = static_cast<std::uint32_t>(beat) + 1;
         g.packetNs = static_cast<std::int64_t>(g.anchor.frame * 1e9 / 44100.0) + 1;
@@ -802,6 +803,31 @@ void retro()
     CHECK(ev.size() == 1 && ev[0].kind == engine::TakeEvent::Kind::Refused && ev[0].value == 2);
     b.runUntil(10000 + 24 * 22050 + 300);
     CHECK(b.bank.retro(1, b.take.data(), 44100 * 20, b.ring));
+}
+
+// A bar of the past, kept after the tempo went up: it plays on the beat the deck is on, not where its own tempo
+// would have been by now.
+void retroAfterTheTempoMoved()
+{
+    Bench b;
+    b.runUntil(10000 + 8 * 22050);
+    b.deckZero = 10000 + 8 * Bench::kFpb - 8 * 20045.0; // beat 8 stays, and 132 BPM from there
+    b.fpb = 20045.0;
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 20.3 * b.fpb));
+    b.events();
+    engine::RetroSpan span{{10000 + 4 * Bench::kFpb, 1, 5}, 10000 + 8 * Bench::kFpb, 4};
+    span.lastFrame = b.deckZero + 20 * b.fpb;
+    span.after = 12;
+    CHECK(b.bank.retro(0, b.take.data(), 44100 * 20, b.ring, false, span));
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 30 * b.fpb));
+    CHECK(b.bank.info(0).state == engine::TakeState::Playing);
+    const auto loudest = [&b](int beat)
+    {
+        const auto at = static_cast<std::size_t>(b.deckZero + beat * b.fpb);
+        return *std::max_element(b.tappedL.begin() + static_cast<std::ptrdiff_t>(at - 200),
+                                 b.tappedL.begin() + static_cast<std::ptrdiff_t>(at + 200));
+    };
+    CHECK(loudest(24) > 1.5f * loudest(25) && loudest(28) > 1.5f * loudest(27) && loudest(25) > 0.2f);
 }
 
 // A new take over one MAIN can spare: the old one stays until the new one is whole, and for good when it is refused.
@@ -2427,6 +2453,7 @@ int main()
     playWaitsForTheNextBar();
     playsOnTheMastersBars();
     playsOnFromItsEnd();
+    retroAfterTheTempoMoved();
     retroAfterASwitch();
     retroAfterATrackChange(1, 2, true);
     retroAfterATrackChange(1, 1, false);

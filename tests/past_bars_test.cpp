@@ -151,6 +151,8 @@ void tempo()
     CHECK(d.bars.touch(5) && d.bars.touch(4)); // the one before it, all at the old tempo
     s = d.bars.span();
     CHECK(near(s->startMs, 1000 + 4 * 500) && near(s->endMs, 1000 + 8 * 500) && s->track[0] == 5);
+    // And it is known how many beats ago that was: the last one is beat 16, eight after its end
+    CHECK(s->after == 8 && near(s->lastMs, 1000 + 9 * 500 + 7 * 60000 / 126.0, 0.5));
 }
 
 // Round a loop, and with packets lost: the beats the deck really played

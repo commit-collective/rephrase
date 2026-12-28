@@ -265,7 +265,9 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         if (c.endNs != 0 && clockSet_)
             span = {.start = {frameAt(c.startNs) + inputLatency_, c.barBeat, c.trackBeat},
                     .endFrame = frameAt(c.endNs) + inputLatency_,
-                    .beats = c.lengthBeats};
+                    .beats = c.lengthBeats,
+                    .lastFrame = frameAt(c.beatNs) + inputLatency_,
+                    .after = c.beatsAfter};
         (void)bank_.retro(c.slot, c.buffer, c.capacity, ring_, c.spare, span);
         break;
     }

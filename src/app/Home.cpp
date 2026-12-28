@@ -874,6 +874,8 @@ void setBars(engine::TakeCommand& c, const std::optional<PastBars::Span>& bars) 
         return;
     c.startNs = static_cast<std::int64_t>(bars->startMs * 1e6);
     c.endNs = static_cast<std::int64_t>(bars->endMs * 1e6);
+    c.beatNs = static_cast<std::int64_t>(bars->lastMs * 1e6);
+    c.beatsAfter = bars->after;
     c.lengthBeats = bars->beats;
     c.barBeat = bars->barBeat;
     c.trackBeat = bars->track[0];

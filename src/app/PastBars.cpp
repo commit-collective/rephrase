@@ -162,6 +162,8 @@ std::optional<PastBars::Span> PastBars::span() const noexcept
     s.beats = length_;
     s.barBeat = static_cast<int>(chosen_ % 4) + 1;
     s.endMs = msOf(end);
+    s.lastMs = in_.clock.beatMs;
+    s.after = static_cast<int>(beat_ - end);
     const double bpm = end <= beat_ ? heard(end).bpm : in_.clock.bpm;
     bool steady = true;
     for (int i = 0; i < length_; ++i)

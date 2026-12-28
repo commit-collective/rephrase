@@ -49,7 +49,8 @@ struct TakeCommand
     {
         Arm,        // slot, buffer, capacity, spare: an empty pad, or a new take of a playing one
         Retro,      // slot, buffer, capacity, spare: the beats that just played, or those from startNs to endNs, which
-                    // are lengthBeats and start on barBeat and trackBeat
+                    // are lengthBeats and start on barBeat and trackBeat. The input's last beat was at beatNs,
+                    // beatsAfter their end
         Cancel,     // slot
         Main,       // slot: starts from its top or stops, on the master's next bar
         Cue,        // on, once MAIN's sequence is recorded whole, or off on the launch boundary. Undone while it waits
@@ -76,6 +77,7 @@ struct TakeCommand
     std::uint32_t capacity = 0;          // frames
     bool spare = false;                  // Arm, Retro: over a playing take only if MAIN can spare it
     std::int64_t startNs = 0, endNs = 0; // Retro: when its beats played, 0 for those up to the last boundary
+    int beatsAfter = 0;                  // Retro, with endNs
     const float* stems = nullptr;        // Rebind
     // Grid: whether the deck plays and beats, its last beat (when, place in the bar and in the track), tempo, loop.
     bool valid = false;

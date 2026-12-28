@@ -370,7 +370,10 @@ private:
         std::uint64_t armedAt = 0;
         std::uint32_t copied = 0;
         bool internal = false; // cut from the internal ring
-        bool spare = false;    // took the place of a take MAIN could spare
+        // A retro take of a RetroSpan: the input was on this beat, counted from the take's start, at this frame
+        int passedBeats = 0; // 0 for any other take
+        double passedFrame = 0;
+        bool spare = false; // took the place of a take MAIN could spare
     };
     // How it plays once whole. Its launches and stops wait in the scheduler.
     struct PlaybackVoice
@@ -429,6 +432,8 @@ private:
     void begin(Take& t, int slot, const Beat& start, std::int64_t startFrame, int beats, double framesPerBeat) noexcept;
     void startTake(Take& t, int slot, const Beat& b, const CaptureRing& ring) noexcept;
     void copy(Take& t, int slot, const CaptureRing& ring) noexcept;
+    // Where a take just whole would be at `frame`, had it played on with the input: its frames since its top
+    double ranOn(const Take& t, double frame) const noexcept;
     void startPlaying(Take& t, int slot) noexcept;        // whole, `clock` set: plays on at the master's tempo and bars
     static double roundOf(const Take& t) noexcept;        // a round's frames as it plays, LENGTH's
     static double sliceOf(const Take& t) noexcept;        // a slice's frames as it plays, 0 on a plain REPITCH

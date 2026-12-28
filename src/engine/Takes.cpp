@@ -604,8 +604,21 @@ bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, cons
     t.buffer = buffer;
     t.capacity = capacityFrames;
     begin(t, slot, r.start, r.startFrame, r.beats, r.framesPerBeat); // copied in the period, with the other jobs
+    if (span)
+    {
+        t.passedBeats = span->beats + span->after;
+        t.passedFrame = span->lastFrame + settings_.offsetFrames;
+    }
     (void)ring;
     return true;
+}
+
+double TakeBank::ranOn(const Take& t, double frame) const noexcept
+{
+    if (t.passedBeats <= 0 || ! grid_.valid || grid_.framesPerBeat <= 0)
+        return frame - static_cast<double>(t.startFrame);
+    // The input's tempo may have moved since the take's beats played: its beats count, not the time
+    return (t.passedBeats + (frame - t.passedFrame) / grid_.framesPerBeat) * t.framesPerBeat;
 }
 
 void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept
@@ -637,9 +650,9 @@ void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept
         return;
     }
     blendSeam(t.buffer, t.buffer + 2 * static_cast<std::size_t>(t.length));
-    // It runs on from its top at its own pace so far, unheard: the master's tempo takes over from here
+    // It runs on from its top with the input so far, unheard: the master's tempo takes over from here
     t.clockFrame = static_cast<std::int64_t>(now_) + settings_.roundTripFrames;
-    t.clock = t.oldClock = static_cast<double>(t.clockFrame - t.startFrame);
+    t.clock = t.oldClock = ranOn(t, static_cast<double>(t.clockFrame));
     startPlaying(t, slot);
     push(TakeEvent::Kind::Finished, slot, t.beats);
 }

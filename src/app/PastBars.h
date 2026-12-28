@@ -41,6 +41,8 @@ public:
     struct Span
     {
         double startMs = 0, endMs = 0;
+        double lastMs = 0; // the input's last beat, `after` beats after their end
+        int after = 0;
         int beats = 0;
         int barBeat = 0;                                         // the first one's
         std::array<std::uint32_t, engine::kLongestTake> track{}; // each one's in the track, 0 when not known

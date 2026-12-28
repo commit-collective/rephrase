@@ -68,6 +68,8 @@ struct RetroSpan
     Beat start;
     double endFrame = 0;
     int beats = 0;
+    double lastFrame = 0; // the input's last beat, `after` beats after their end
+    int after = 0;
 };
 
 // The `beats` a retro take is made of. The first one is `beats` before their end, at the grid's tempo.

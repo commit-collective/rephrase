@@ -413,6 +413,12 @@ std::int64_t TakeBank::framesToLoop(std::uint64_t first) noexcept
     return std::max<std::int64_t>(scheduler_.loopAt(static_cast<std::uint64_t>(played)) - played, 0);
 }
 
+double TakeBank::beatsFromLoop(std::uint64_t first) noexcept
+{
+    const auto played = static_cast<std::int64_t>(first) + settings_.roundTripFrames;
+    return scheduler_.beatsFromLoop(static_cast<std::uint64_t>(played));
+}
+
 void TakeBank::leaveLoop() noexcept
 {
     scheduler_.requestLoopEnd(static_cast<double>(now_) + settings_.roundTripFrames);
@@ -1019,7 +1025,9 @@ void TakeBank::followVary(Take& t, int slot, int frames) noexcept
     // A slice takes its groove as it starts, a fade before its marker: the turn is there by then. The slice that plays
     // ends as it began.
     const double ahead = (frames + 2 * kSliceFade) * t.rate;
-    t.groove.follow(t.controls.groove, static_cast<std::int64_t>(std::floor((t.clock + ahead) / (4 * t.framesPerBeat))),
+    // A launch that did not wait for its bar plays up to it first: VARY counts from the bar
+    const double bars = std::max(0.0, std::floor((t.clock + ahead) / (4 * t.framesPerBeat)));
+    t.groove.follow(t.controls.groove, static_cast<std::int64_t>(bars),
                     static_cast<std::uint32_t>(slot)); // the pad and not the take's id, which a session does not keep
 }
 
@@ -1110,7 +1118,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     const auto rate = static_cast<float>(settings_.rate);
     bool launch = mine && scheduler_.launching(slot), stopWait = mine && scheduler_.stopping(slot);
     const double launchBar = launch ? scheduler_.launchBar(slot, static_cast<std::uint64_t>(base)) : 0;
-    const std::int64_t launchAt = std::llround(launchBar);
+    const std::int64_t launchAt = launch ? scheduler_.launchAt(slot, static_cast<std::uint64_t>(base)) : 0;
     const std::int64_t stopAt = stopWait ? scheduler_.stopAt(slot, static_cast<std::uint64_t>(base)) : 0;
     // Heard nowhere for the whole period, and no launch or stop due in it: only its clocks move on. Its grains start
     // again where it plays once it is heard, as they do on a launch from silence.

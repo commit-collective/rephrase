@@ -187,9 +187,13 @@ keeps hearing what MAIN played before.
 - **SCENE** turns CUE on. MAIN goes on with a loop of what it just played, long enough to hold every take on it once, up
   to 32 beats. Everything else works as before: pads, snapshots, PLAY, STOP, knobs, effects and loops. You just hear
   it in PHONES alone.
-- **SCENE again** brings what you hear in PHONES to MAIN on the next launch boundary, as a snapshot would.
-- **SHIFT + SCENE** drops your changes. On the next boundary the pads go back to what they were when CUE came on, and CUE
-  stays on. MAIN's effect keeps its settings.
+- **Nothing waits for the bar.** Takes, snapshots, PLAY, STOP and a loop's exit take effect as you press. A take starts
+  part of the way in, so it is just where it would be if it had waited for the bar. Turn **CUE QUANTIZE** on in the settings
+  if you want everything to wait as it does on MAIN. Recordings still start on GRID.
+- **SCENE again** brings what you hear in PHONES to MAIN on the next launch boundary, as a snapshot would. This always
+  waits.
+- **SHIFT + SCENE** drops your changes. The pads go back to what they were when CUE came on, and CUE stays on. MAIN's effect
+  keeps its settings.
 - **SHIFT + LIVE SAMPLING** adds LINE IN to PHONES without changing modes. Tapping the IN meter does the same on
   the views that show it. The meter lights up when monitoring is on.
 
@@ -992,6 +996,7 @@ Settings are written to `rephrase.conf` on the USB stick.
 | Setting | Choices or starting value |
 |---|---|
 | LAUNCH QUANTIZE | 1 BEAT, 1 BAR, 2 BARS or 4 BARS. Starts at 1 BAR. |
+| CUE QUANTIZE | OFF lets takes start and stop as you press while CUE is on, in time. ON makes them wait for LAUNCH QUANTIZE. Starts at OFF. |
 | TEMPO MATCH | NORMAL or HALF/DOUBLE. Starts at NORMAL. |
 | PITCH RANGE | 1–24 semitones in either direction. Starts at 12. |
 

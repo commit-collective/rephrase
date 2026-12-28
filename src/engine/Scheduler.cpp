@@ -39,10 +39,32 @@ double Scheduler::nextBar(double frame, std::int64_t packetNs, int beats) const 
     return b ? b->frame : frame;
 }
 
+// Not with its boundary this near: it waits, unheard, rather than play the end of a round first. A clock just started
+// has its first bar about as near (app/Home.h).
+bool Scheduler::fallsAtOnce(const Request& r) const noexcept
+{
+    constexpr double kNearSeconds = 0.08;
+    return r.atOnce && nextBar(r.from, r.packet, r.beats) - r.from > kNearSeconds * rate_;
+}
+
+double Scheduler::boundary(Request& r, std::uint64_t base) const noexcept
+{
+    return r.pending && fallsAtOnce(r) ? nextBar(r.from, r.packet, r.beats) : due(r, base);
+}
+
+double Scheduler::beatsFromLoop(std::uint64_t base) noexcept
+{
+    if (! loop_.pending || clock_.framesPerBeat <= 0)
+        return 0;
+    return std::max(0.0, (boundary(loop_, base) - due(loop_, base)) / clock_.framesPerBeat);
+}
+
 double Scheduler::due(Request& r, std::uint64_t base) const noexcept
 {
     if (! r.pending)
         return 0;
+    if (fallsAtOnce(r))
+        return std::max(r.from, static_cast<double>(base));
     // Compared as the frame it falls on, as the period plays it. One that rounds to a frame before the period fell in
     // a period that did not play it: another master's bar, or a request left over without bars. Without bars it falls
     // at once, at the period's first frame, so a take starts from its top.
@@ -60,6 +82,6 @@ double Scheduler::beatsTo(const Request& r, double at) const noexcept
 {
     if (clock_.framesPerBeat <= 0)
         return -1;
-    return std::max(0.0, (nextBar(r.from, r.packet, r.beats) - at) / clock_.framesPerBeat);
+    return fallsAtOnce(r) ? 0 : std::max(0.0, (nextBar(r.from, r.packet, r.beats) - at) / clock_.framesPerBeat);
 }
 } // namespace engine

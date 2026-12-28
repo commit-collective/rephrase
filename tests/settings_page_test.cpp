@@ -73,15 +73,15 @@ void touches()
     p.tap(gui::settings::choiceBox(0, 2, 4)); // already so
     CHECK(p.page.takeChanged().empty());
     // A value without choices has a button on each side
-    p.tap(gui::settings::stepBox(2, true));
+    p.tap(gui::settings::stepBox(3, true));
     CHECK(p.row().label == "PITCH RANGE" && p.row().choices.empty() && p.page.value("pitch_range") == "13");
-    p.tap(gui::settings::stepBox(2, false));
+    p.tap(gui::settings::stepBox(3, false));
     CHECK(p.page.value("pitch_range") == "12");
     // What the knob was setting is dropped by a touch elsewhere
     p.push();
     p.turn(5);
     CHECK(p.view.editing && p.row().value == "17 ST");
-    p.tap(gui::settings::choiceBox(1, 1, 2));
+    p.tap(gui::settings::choiceBox(2, 1, 2));
     CHECK(! p.view.editing && p.page.value("pitch_range") == "12" && p.page.value("tempo_match") == "halfdouble");
     p.push();
     p.turn(-1);

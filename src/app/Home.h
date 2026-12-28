@@ -143,6 +143,7 @@ struct HomeSettings
     double sampleRate = 44100;                                  // the audio's, for POSITION in ms
     bool halfDouble = false;                                    // TEMPO MATCH HALF/DOUBLE
     int launchBeats = 4;                                        // LAUNCH QUANTIZE
+    bool cueQuantize = false;                                   // CUE QUANTIZE
     gui::home::WaveStyle waveStyle = gui::home::WaveStyle::Rgb; // WAVEFORM
     bool showSelected = true;                                   // SELECTED TAKE
     MainFx mainFx;                                              // the effects on MAIN, as last left
@@ -231,6 +232,11 @@ public:
     void setLaunchQuantize(int beats)
     {
         launchBeats_ = beats;
+        sendSettings();
+    }
+    void setCueQuantize(bool on)
+    {
+        cueQuantize_ = on;
         sendSettings();
     }
     void setWarp(const engine::TakeWarp& w) // the takes to come
@@ -526,7 +532,8 @@ private:
     std::array<engine::TakeControls, engine::kTakes> controls_{}; // performing mode's knobs, each take's
     int pitchRange_ = 12;
     bool halfDouble_ = false;
-    int launchBeats_ = 4;   // LAUNCH QUANTIZE
+    int launchBeats_ = 4; // LAUNCH QUANTIZE
+    bool cueQuantize_ = false;
     engine::TakeWarp warp_; // the takes to come: WARP, MARKER and SLICE GAP
     void setControls(int slot, const engine::TakeControls& c);
     int picked_ = 0; // the player picked with SELECT, 0 for MASTER

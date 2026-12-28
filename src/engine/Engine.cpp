@@ -92,7 +92,8 @@ void Engine::loopMain(std::uint64_t first, int n, const FxClock& clock) noexcept
         if (loopUpTo(looper_, n, clock, heard, toEnd, [&] { looper_.letGo(); }))
             bank_.stayInLoop();
     }
-    else if (loopUpTo(looper_, n, clock, heard, toLand, [&] { looper_.land(nextLoop_); }))
+    else if (loopUpTo(looper_, n, clock, heard, toLand,
+                      [&, early = bank_.beatsFromLoop(first)] { looper_.land(nextLoop_, early); }))
     {
         bank_.keepLoop();
         bank_.stayInLoop(); // the one it was asked of is gone
@@ -386,6 +387,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         settings_.halfDouble = c.halfDouble;
         settings_.warp = c.warp;
         settings_.launchBeats = std::clamp(c.launchBeats, 1, 16);
+        settings_.cueQuantize = c.cueQuantize;
         settings_.gridBeats = std::clamp(c.gridBeats, 1, 16);
         settings_.offsetFrames = static_cast<int>(std::lround(c.offsetMs * sampleRate_ / 1000.0));
         bank_.setSettings(settings_);
@@ -442,6 +444,9 @@ void Engine::process(const hal::AudioIO& io) noexcept
     bank_.startPeriod();
     for (TakeCommand c; commands_.pop(c);)
     {
+        // With MAIN on its own sequence, nobody else hears what is asked for: CUE QUANTIZE says whether it waits
+        const CueState cue = cueState();
+        bank_.setAtOnce(! settings_.cueQuantize && (cue == CueState::On || cue == CueState::Leaves));
         command(c, first);
         ++applied_;
     }

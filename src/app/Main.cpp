@@ -349,6 +349,7 @@ int run(hal::PlatformSettings settings)
         app::settingChoice("pad_brightness", settingOf(settings, "pad_brightness")));
     homeSettings.halfDouble = settingOf(settings, "tempo_match") == "halfdouble";
     homeSettings.launchBeats = std::atoi(settingOf(settings, "launch_quantize").c_str());
+    homeSettings.cueQuantize = settingOf(settings, "cue_quantize") == "1";
     homeSettings.warp = app::newTakeWarp(settingOf(settings, "warp"), settingOf(settings, "warp_marker"),
                                          settingOf(settings, "slice_gap"));
     homeSettings.stemsAhead = settingOf(settings, "stems_ahead") == "1";
@@ -534,6 +535,8 @@ int run(hal::PlatformSettings settings)
                 lampBrightness = static_cast<surface::LampBrightness>(app::settingChoice(key, v));
             else if (key == "launch_quantize")
                 home.setLaunchQuantize(std::atoi(v.c_str()));
+            else if (key == "cue_quantize")
+                home.setCueQuantize(v == "1");
             else if (key == "warp" || key == "warp_marker" || key == "slice_gap")
                 home.setWarp(app::newTakeWarp(settingsPage.value("warp"), settingsPage.value("warp_marker"),
                                               settingsPage.value("slice_gap")));

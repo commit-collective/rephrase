@@ -79,8 +79,9 @@ struct TakeSettings
     // top picks half, its own or double its tempo, whichever is nearest the master's, and keeps it until it launches
     // again.
     bool halfDouble = false;
-    int launchBeats = 4; // LAUNCH QUANTIZE: launches, stops and switches fall every 1, 4 (the bar), 8 or 16 beats
-    TakeWarp warp;       // a new take's
+    int launchBeats = 4;     // LAUNCH QUANTIZE: launches, stops and switches fall every 1, 4 (the bar), 8 or 16 beats
+    bool cueQuantize = true; // and in CUE too. Off, they fall at once there, in time all the same
+    TakeWarp warp;           // a new take's
 };
 
 // What the UI shows of a take.
@@ -238,7 +239,10 @@ public:
     void leaveLoop() noexcept;
     void stayInLoop() noexcept { scheduler_.cancelLoopEnd(); }
     bool leavingLoop() const noexcept { return scheduler_.loopEnding(); }
-    double beatsToLoopEnd() const noexcept; // -1 without the master's tempo
+    // What is asked from now on falls at once instead of on LAUNCH QUANTIZE (engine/Scheduler.h)
+    void setAtOnce(bool on) noexcept { scheduler_.setAtOnce(on); }
+    double beatsFromLoop(std::uint64_t first) noexcept; // from the frame it changes to its round, when it did not wait
+    double beatsToLoopEnd() const noexcept;             // -1 without the master's tempo
     std::int64_t framesToLoopEnd(std::uint64_t first) noexcept;
     // The cue ends on the launch boundary (engine/Engine.h), until keepCue
     void leaveCue() noexcept;

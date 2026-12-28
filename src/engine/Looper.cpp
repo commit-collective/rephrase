@@ -149,9 +149,9 @@ void Looper::countAs(const Looper& other) noexcept
     origin_ = other.origin_ + static_cast<std::int64_t>(bars) * kLoopBarUnits;
 }
 
-void Looper::land(const LoopSpec& next) noexcept
+void Looper::land(const LoopSpec& next, double early) noexcept
 {
-    origin_ = beatHere();
+    origin_ = static_cast<std::int64_t>(std::llround(unit_ / kLoopUnitsPerBeat + early)) * kLoopUnitsPerBeat;
     letGo();
     if (next.on() && next.valid())
         wait(origin_ + next.start, next.length);

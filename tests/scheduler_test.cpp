@@ -140,6 +140,30 @@ void ownQuantize()
     CHECK(s.launchAt(2, 0) > s.stopAt(1, 0));
 }
 
+// Asked at once: it falls where it is asked, and its top stays on the bar. Beats of its own, the cue's end and a bar
+// that is nearly there still wait.
+void atOnce()
+{
+    engine::Scheduler s;
+    s.setClock(bars());
+    s.requestLaunch(0, 30000);
+    const double bar = s.launchBar(0, 30000);
+    s.setAtOnce(true);
+    s.requestLaunch(1, 30000);
+    CHECK(s.launchAt(1, 30000) == 30000 && s.launchBar(1, 30000) == bar && s.beatsToLaunch(1, 30000) == 0);
+    CHECK(s.launchAt(1, 30064) == 30064 && s.launchBar(1, 30064) == bar);
+    CHECK(s.launchAt(0, 30000) == std::llround(bar)); // asked before
+    s.requestStop(1, 30000);
+    s.requestStop(2, 30000, 1);
+    CHECK(s.stopAt(1, 30000) == 30000 && s.stopAt(2, 30000) > 30000);
+    s.requestCueEnd(30000);
+    CHECK(s.cueEndAt(30000) == std::llround(bar));
+    s.requestLoop(30000);
+    CHECK(s.loopAt(30000) == 30000 && std::fabs(s.beatsFromLoop(30000) - (bar - 30000) / bars().framesPerBeat) < 1e-9);
+    s.requestLaunch(3, bar - 1000);
+    CHECK(s.launchAt(3, static_cast<std::uint64_t>(bar) - 1000) == std::llround(bar));
+}
+
 // The tempo stays when the source stops: what the timeline scales by
 void keptTempo()
 {
@@ -168,6 +192,7 @@ int main()
     newMaster();
     ownQuantize();
     keptTempo();
+    atOnce();
     fractionalDownbeat();
     masterGone();
     if (failures == 0)

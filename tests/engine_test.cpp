@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <memory>
 #include <span>
 #include <vector>
 
@@ -961,6 +962,80 @@ void cue()
     CHECK(loudest(rig.mainL, 57 * kFpb, 70 * kFpb) == 0.0f && plays(rig.phonesL, 65, 70, engine::levelGain(-60)));
 }
 
+// CUE QUANTIZE off: what is asked for in the cue is heard in PHONES at once, and from the bar on it is to the sample
+// what it is when it waits. MAIN goes on, and the end of the cue still waits.
+void cueAtOnce()
+{
+    using K = engine::TakeCommand::Kind;
+    using Cue = engine::CueState;
+    const auto run = [](bool quantize, int launchBeats)
+    {
+        auto rig = std::make_unique<Rig>();
+        rig->clicks = true;
+        rig->inputEnd = static_cast<std::int64_t>(9 * kFpb);
+        const auto capacity = rig->engine.takeCapacity();
+        std::vector<float> buffer(2 * static_cast<std::size_t>(capacity));
+        const auto command = [&rig](K kind, auto&& set)
+        {
+            engine::TakeCommand c;
+            c.kind = kind;
+            set(c);
+            CHECK(rig->engine.send(c));
+        };
+        const auto heard = [&rig](double beat)
+        { return loudest(rig->phonesL, (beat - 0.1) * kFpb, (beat + 0.1) * kFpb) > 0.01f; };
+        rig->runUntil(kFpb / 2);
+        command(K::Settings,
+                [&](auto& c)
+                {
+                    c.cueQuantize = quantize;
+                    c.launchBeats = launchBeats;
+                });
+        send(*rig, K::Arm, 0, &buffer, capacity);
+        rig->runUntil(10 * kFpb);
+        send(*rig, K::Main, 0); // MAIN waits for its boundary, 12 or 16, whatever the setting
+        rig->runUntil(10.5 * kFpb);
+        CHECK(rig->engine.takes().takes[0].startWait);
+        rig->runUntil(21.5 * kFpb);
+        send(*rig, K::Cue, 0);
+        rig->runUntil(22.5 * kFpb);
+        CHECK(rig->engine.takes().cue == Cue::On);
+        send(*rig, K::Stop, 0); // by beat 24 or 32
+        rig->runUntil(34.4 * kFpb);
+        CHECK(heard(23) == quantize && ! heard(33));
+        send(*rig, K::Main, 0); // its top on beat 36 or 48
+        rig->runUntil(35.5 * kFpb);
+        CHECK(heard(35) != quantize && rig->engine.takes().takes[0].startWait == quantize);
+        rig->runUntil(50.4 * kFpb);
+        command(K::SwitchGo, // a snapshot's loop: its round starts on beat 52 or 64
+                [](auto& c)
+                {
+                    c.setLoop = true;
+                    c.loop = {16, 16};
+                });
+        rig->runUntil(65.4 * kFpb);
+        send(*rig, K::Cue, 0);
+        rig->runUntil(65.5 * kFpb);
+        CHECK(rig->engine.takes().cue == Cue::Leaves);
+        rig->runUntil(84 * kFpb);
+        CHECK(rig->engine.takes().cue == Cue::Off);
+        return rig;
+    };
+    for (const int launchBeats : {4, 16})
+    {
+        const auto waits = run(true, launchBeats), now = run(false, launchBeats);
+        const auto same = [](const std::vector<float>& a, const std::vector<float>& b, double from, double to)
+        {
+            float off = 0;
+            for (auto i = static_cast<std::size_t>(from * kFpb); i < static_cast<std::size_t>(to * kFpb); ++i)
+                off = std::max(off, std::fabs(a[i] - b[i]));
+            return off < 1e-4f;
+        };
+        CHECK(same(waits->mainL, now->mainL, 0, 83));
+        CHECK(same(waits->phonesL, now->phonesL, launchBeats == 4 ? 36.1 : 48.1, 83));
+    }
+}
+
 // The beat the MIDI sync follows: MAIN's place as it is heard, the round trip and all, and again from the top at a
 // new start
 void beatOfMain()
@@ -1009,6 +1084,7 @@ int main()
     loopAloneOnTheKeys();
     loopIntoTake();
     cue();
+    cueAtOnce();
     beatOfMain();
     if (failures != 0)
         return 1;

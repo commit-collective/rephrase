@@ -141,6 +141,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     view_.waveStyle = defaults.waveStyle;
     view_.takes.showSelected = defaults.showSelected;
     launchBeats_ = defaults.launchBeats;
+    cueQuantize_ = defaults.cueQuantize;
     warp_ = defaults.warp;
     stemsAhead_ = defaults.stemsAhead;
     syncSource_ = defaults.syncSource;
@@ -1240,6 +1241,7 @@ void Home::sendSettings()
     c.offsetMs = view_.takes.offsetMs;
     c.halfDouble = halfDouble_;
     c.launchBeats = launchBeats_;
+    c.cueQuantize = cueQuantize_;
     c.warp = warp_;
     settingsSent_ = engine_.send(c); // the queue holds 64: full only if the audio stopped. frame() sends it again
 }

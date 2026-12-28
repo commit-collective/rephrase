@@ -83,7 +83,8 @@ public:
     // At the frame new takes come on MAIN: the round starts there, the loop before is gone, and one asked for is taken
     // once its part of them has played. The takes' first frame is whole, even when there was no time to end the loop
     // before it.
-    void land(const LoopSpec& next) noexcept;
+    // `early`: beats before that round starts, for takes that did not wait for it.
+    void land(const LoopSpec& next, double early = 0) noexcept;
 
     // At the frame the takes underneath come back, whole. The round goes on
     void letGo() noexcept;

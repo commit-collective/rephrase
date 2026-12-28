@@ -331,12 +331,15 @@ An arrangement is a recording of what you do with the pads. It keeps the launche
 the knobs you turn, not the sound. Playing it back does the same things again on the beat, with the takes still open to
 change.
 
-1. Press **PATTERN** to open the arranger page, and tap **RECORD**. PATTERN blinks. The first bar is the one where a take
-   first plays on MAIN.
+1. Press **PATTERN** to open the arranger page, then press **REC** or tap **RECORD**. PATTERN blinks and REC lights. The
+   first bar is the one where a take first plays on MAIN.
 2. Play the pads and the snapshots as usual. You can close the page with PATTERN or BACK, the recording goes on.
-3. Press **SHIFT + PATTERN** to stop, or tap **STOP REC**. The recording ends on a whole bar.
+3. Press **REC** on the page again to stop, or **SHIFT + PATTERN** from anywhere. The recording ends on a whole bar.
 4. Press **SHIFT + PATTERN** again, or tap **PLAY**, to play it from the next bar, or the one after when the bar is less
    than half a beat away. PATTERN stays lit. The same again stops it. A launch less than half a beat away still comes.
+
+On the arranger page REC records the arrangement, not a take. SHIFT + REC still catches a take of what just played, and
+anywhere else REC works as usual, also while an arrangement records.
 
 On the page each pad has a lane, with a block where its take plays on MAIN and a small mark where a knob is turned. The
 numbers above are the bars. PLAY, RECORD, LOOP, SAVE WAV and CLEAR are at the bottom. Tap a lane to select its pad.

@@ -974,14 +974,14 @@ def check_session(r, c):
 
 
 def check_arranger(r, c):
-    """RECORD on the arranger page keeps what the pads do. SHIFT + PATTERN ends it and plays it back: the take is on
+    """REC on the arranger page keeps what the pads do. SHIFT + PATTERN ends it and plays it back: the take is on
     MAIN, then off, as recorded. CLEAR drops the arrangement and NUDGE - brings it back. A round recorded over with nothing done keeps
     every change, a knob's too."""
     p, s = Panel(r), r.session
     log, _ = take_on_main(r, c)
     p.press(PATTERN)
-    p.tap(ARRANGER_REC)
-    c.expect(log.wait("RECORD", 2, s.pump), "RECORD does not record: %s" % log.recent())
+    p.press(REC)
+    c.expect(log.wait("RECORD", 2, s.pump), "REC does not record the arrangement: %s" % log.recent())
     s.pump(1.0)
     s.send("enc 1 -5")  # LEVEL
     s.pump(1.0)

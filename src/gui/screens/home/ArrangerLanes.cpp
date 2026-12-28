@@ -95,7 +95,7 @@ void arrangerLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         dl.text(x, y - 12, Align::Centre, TextStyleId::Heading, p.muted,
                 v.recording ? "PLAY YOUR SET, IT IS BEING RECORDED" : "NOTHING ARRANGED YET");
         dl.text(x, y + 14, Align::Centre, TextStyleId::Label, p.muted,
-                v.recording ? "SHIFT + PATTERN ENDS IT" : "RECORD KEEPS WHAT THE PADS DO");
+                v.recording ? "REC ENDS IT" : "REC KEEPS WHAT THE PADS DO");
         return;
     }
     barLines(dl, v, p);

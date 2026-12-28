@@ -286,8 +286,8 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::Knob:
         turn(c.knob, c.value);
         break;
-    case H::Rec:
-        rec();
+    case H::Rec: // on the arranger page, what its RECORD button does
+        arrangerPage() ? recordArrangement() : rec();
         break;
     case H::RecRetro:
         recRetro();
@@ -3190,6 +3190,7 @@ void Home::lamps(surface::LampFrame& f) const
                                         : loopPage()                          ? M::On
                                                                               : M::Off,
                                         lc::white};
+    f[hal::Control::Rec] = {arrangerPage() && arranger_.recording() ? M::On : M::Off, lc::white};
     f[hal::Control::StripHold] = {gate_.on() ? M::On : M::Off, lc::white};
     // The strip: how much of the effect it plays, FX LEVEL's when no finger set it, dim while the effect is off
     const auto strip =

@@ -10,7 +10,7 @@ The screen takes about half the processor time it did.
 
 ### Compatibility changes
 
-- PATTERN opens the arranger page. SHIFT + PATTERN plays and stops the arrangement, and RECORD on the page records it.
+- PATTERN opens the arranger page. SHIFT + PATTERN plays and stops the arrangement, and REC on the page records it.
 - The arrangement is no longer view D. BAR 4 has no view now.
 - MUTE turns TRACK on and off, where the pads select a take without launching it.
 - SCENE turns CUE on and off. The snapshot table opens with a tap on SNAPSHOTS on view B.

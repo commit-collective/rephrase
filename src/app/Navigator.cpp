@@ -112,10 +112,10 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
     return project_.control(e, shift_, nowMs) || snapshots_.control(e, shift_, nowMs);
 }
 
-// The line over layout B's snapshots opens their table
+// SNAPSHOTS over view B's step keys opens the table of them all
 bool Navigator::touch(int x, int y)
 {
-    if (gui::home::frameOf(home_.view()) != gui::home::Frame::Pads || ! gui::home::kSnapshotLine.holds(x, y))
+    if (gui::home::frameOf(home_.view()) != gui::home::Frame::Pads || ! gui::home::kSnapshotsName.holds(x, y))
         return false;
     toggle(PageKind::SnapshotTable);
     return true;

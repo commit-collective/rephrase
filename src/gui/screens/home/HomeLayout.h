@@ -213,8 +213,21 @@ inline Box snapshotBox(int key) noexcept
     return {std::round(kScreenLeft + static_cast<float>(key) * kSnapshotPitch), kSnapshotTop, kSnapshotW,
             kContentBottom - kSnapshotTop};
 }
-// The line over them, which opens the table of all the snapshots
-inline constexpr Box kSnapshotLine{kScreenLeft, 334, 340, kSnapshotTop - 334};
+// The line over them: SNAPSHOTS, which opens the table of them all, then a button for each page of the step keys
+inline constexpr Box kSnapshotsName{0, 333, 100, kSnapshotTop - 333};
+inline constexpr Box snapshotPageBox(int page) noexcept
+{
+    constexpr float kW = 74;
+    return {kSnapshotsName.w + static_cast<float>(page) * kW, kSnapshotsName.y, kW, kSnapshotsName.h};
+}
+// The page whose button is under a touch in B, or -1
+inline int snapshotPageAt(Frame frame, int x, int y) noexcept
+{
+    for (int i = 0; frame == Frame::Pads && i < SnapshotsView::kPages; ++i)
+        if (snapshotPageBox(i).holds(x, y))
+            return i;
+    return -1;
+}
 // The snapshot's step key under a touch in B, 0 to 15, or -1
 inline int snapshotAt(Frame frame, int x, int y) noexcept
 {

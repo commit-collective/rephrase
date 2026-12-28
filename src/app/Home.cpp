@@ -1784,6 +1784,8 @@ void Home::touch(int x, int y)
     }
     else if (const int bar = shown == gui::home::Frame::Capture ? gui::home::captureBarAt(x, y) : -1; bar >= 0)
         touchBar(bar);
+    else if (const int range = gui::home::snapshotPageAt(shown, x, y); range >= 0)
+        pickSnapshotPage(range);
     else if (const int key = gui::home::snapshotAt(shown, x, y); key >= 0)
     {
         const int index = snapshotPage_ * kSnapshotsPerPage + key;

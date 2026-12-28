@@ -840,7 +840,11 @@ B shows the pads as they are on the panel. A pad on MAIN is green and fills up a
 in red, and a pad in white outlines is not on MAIN. Under them are the 16 snapshots of the page on the step keys. Each has
 a small map of the pads: green stays on MAIN, white would come in, and dark red would go out. The one you are on has a
 white frame, and the one armed blinks in amber, with the beats left until it switches in at the right. The marks beside
-SNAPSHOTS are the four pages: the white one is on the step keys, and a brighter outline means the page holds some.
+SNAPSHOTS are the four pages: the white one is on the step keys, and a brighter outline means the page holds some. Tap one
+to change the page.
+
+When a take plays only a part of what it holds, the pad's waveform is that part, over the whole width. The thin bar under
+it shows where the part lies in the whole take.
 
 C has a tall lane for each deck that is live: the ones the mixer has on air, or every deck that plays when the mixer does
 not say. A deck that plays but is not on air yet is a thin dim lane. Below them, each take on MAIN or about to be, and the selected one, is a line with

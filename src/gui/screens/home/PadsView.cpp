@@ -49,19 +49,26 @@ std::string stateText(const TakeCell& c, PadLook look)
     }
 }
 
-// The whole take, its part that plays brighter than the rest
+// The round the take plays, over the whole width, as the fill that shows its place goes over it
 void padWave(DrawList& dl, const TakeCell& cell, const RectF& r, const WaveLook& look)
 {
-    const float share = roundShare(cell);
+    const float step = roundShare(cell) / r.w;
     dl.wave(r.x, r.y + r.h * 0.5f, r.h * 0.5f, WaveSide::Both);
     for (int i = 0; static_cast<float>(i) < r.w; ++i)
     {
-        const float at = static_cast<float>(i) / std::max(r.w, 1.0f);
-        const float into = wrapShare(at - cell.roundStart);
-        const bool plays = into < share;
-        const float from = plays ? playedShare(cell, into / share) : at;
-        takeColumn(dl, cell.overview, from, from + 1 / std::max(r.w, 1.0f), look, plays ? 0.8f : 0.3f);
+        const float from = playedShare(cell, static_cast<float>(i) / r.w);
+        takeColumn(dl, cell.overview, from, from + step, look, 0.8f);
     }
+}
+
+// Which part of the whole take that round is, which may go on from its end to its start
+void partBar(DrawList& dl, const TakeCell& cell, const RectF& r, std::uint32_t rest, std::uint32_t part)
+{
+    const float from = wrapShare(cell.roundStart), to = from + roundShare(cell);
+    dl.fill(r, rest);
+    dl.fill({r.x + from * r.w, r.y, (std::min(to, 1.0f) - from) * r.w, r.h}, part);
+    if (to > 1)
+        dl.fill({r.x, r.y, (to - 1) * r.w, r.h}, part);
 }
 
 // One pad: its number, its name and its length on the top line, its waveform under them, and a fill that grows as the
@@ -75,7 +82,9 @@ void bigPad(DrawList& dl, const HomeView& view, const UiContext& ctx, int pad)
     const RectF r = rectOf(bigPadBox(kBigPadsBox, pad));
     const PadLook look = padLook(c);
     const PadColours k = padColours(look, ctx, 0.2f);
-    constexpr float kPad = 8, kTopY = 13, kWaveY = 25, kWaveBottom = 5, kNameX = 32, kInside = 2;
+    constexpr float kPad = 8, kTopY = 13, kWaveY = 25, kNameX = 32, kInside = 2, kPartH = 3;
+    const bool part = roundShare(c) < 0.999f;
+    const float waveBottom = part ? 12 : 5;
     if (k.fill != 0)
         controlFill(dl, r, k.fill);
     const bool again = c.state == S::Playing && c.next != S::Empty; // a new take of it records
@@ -88,13 +97,15 @@ void bigPad(DrawList& dl, const HomeView& view, const UiContext& ctx, int pad)
     controlFrame(dl, r, k.frame, k.frameWidth);
     if (c.state == S::Playing)
     {
-        const RectF band{r.x + kPad, r.y + kWaveY, r.w - 2 * kPad, r.h - kWaveY - kWaveBottom};
+        const RectF band{r.x + kInside, r.y + kWaveY, r.w - 2 * kInside, r.h - kWaveY - waveBottom};
         padWave(dl, c, band, {view.waveStyle, c.onMain ? p.on : p.text});
         if (! c.onMain && showsPlace(c)) // heard in the headphones, or not at all
-            dl.fill({r.x + kPad + (r.w - 2 * kPad) * std::clamp(c.progress, 0.0f, 1.0f), band.y, 1, band.h},
-                    withAlpha(p.text, 0.5f));
+            dl.fill({band.x + band.w * std::clamp(c.progress, 0.0f, 1.0f), band.y, 1, band.h}, withAlpha(p.text, 0.5f));
+        if (part)
+            partBar(dl, c, {r.x + kPad, r.y + r.h - 5 - kPartH, r.w - 2 * kPad, kPartH}, withAlpha(p.text, 0.25f),
+                    c.onMain ? p.on : p.text);
         if (c.onMain && c.heardBars > 0)
-            waveTag(dl, ctx, {band.x, band.y + band.h - 11, band.w, 11}, Align::Right,
+            waveTag(dl, ctx, {r.x + kPad, band.y + band.h - 11, r.w - 2 * kPad, 11}, Align::Right,
                     std::to_string(c.heardBars) + (c.heardBars == 1 ? " BAR" : " BARS"), c.stale ? p.warn : p.muted);
     }
     if (pad == takes.selected && c.state != S::Empty)
@@ -148,22 +159,22 @@ void snapshotLine(DrawList& dl, const HomeView& view, const UiContext& ctx)
     const auto& s = view.snapshots;
     const float y = kSnapshotLineY;
     dl.text(kScreenLeft, y, Align::Left, TextStyleId::Label, p.text, "SNAPSHOTS");
-    constexpr float kMarkX = 100, kMarkW = 58, kMarkH = 18;
-    float right = kMarkX;
+    float right = 0;
     for (int i = 0; i < SnapshotsView::kPages; ++i)
     {
-        const RectF r{kMarkX + static_cast<float>(i) * (kMarkW + 4), y - kMarkH * 0.5f, kMarkW, kMarkH};
-        right = r.x + r.w;
+        const Box b = snapshotPageBox(i);
+        const RectF r{b.x + 2, b.y + 2, b.w - 4, b.h - 4};
+        right = b.x + b.w;
         const bool shown = i == s.page, armed = s.armed >= 0 && s.armed / SnapshotsView::kKeys == i;
         if (shown)
-            dl.fill(r, p.text);
-        dl.stroke(r,
-                  armed                                ? p.warn
-                  : s.any[static_cast<std::size_t>(i)] ? p.muted
-                                                       : p.line,
-                  static_cast<float>(armed ? tk::borderFocus : tk::borderHairline));
+            controlFill(dl, r, p.text);
+        controlFrame(dl, r,
+                     armed                                ? p.warn
+                     : s.any[static_cast<std::size_t>(i)] ? p.muted
+                                                          : p.line,
+                     static_cast<float>(armed ? tk::borderFocus : tk::borderHairline));
         const int first = i * SnapshotsView::kKeys + 1;
-        dl.text(r.x + r.w * 0.5f, y, Align::Centre, TextStyleId::Caption,
+        dl.text(r.x + r.w * 0.5f, y, Align::Centre, TextStyleId::Label,
                 shown                                ? p.bg
                 : s.any[static_cast<std::size_t>(i)] ? p.text
                                                      : p.muted,

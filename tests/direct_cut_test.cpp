@@ -60,9 +60,16 @@ void cuts()
     // The beats that ended on beat 5
     cut = app::directCut(deck(6), 1010, 4, 4, true, g, kLongest);
     assert(cut && near(cut->stretches[0].fromMs, 100) && near(cut->stretches[0].toMs, 2100));
-    // Those that ended on beat 9, two beats ago by now, though the tempo has moved since
-    cut = app::directCut(deck(11), 1010, 4, 4, true, g, kLongest, engine::RetroEnd{1000 - 2 * 480 - 300, 1});
-    assert(cut && near(cut->stretches[0].fromMs, 100 + 4 * 500) && near(cut->stretches[0].toMs, 100 + 8 * 500));
+    // Those it played, one after the other: twice round a loop of two. None when one of them is not known
+    const std::uint32_t round[] = {5, 6, 5, 6};
+    cut = app::cutOf(round, g, kLongest);
+    assert(cut && cut->beats == 4 && cut->stretches.size() == 2 && near(cut->lengthMs(), 2000));
+    assert(near(cut->stretches[1].fromMs, 100 + 4 * 500) && near(cut->stretches[1].toMs, 100 + 6 * 500));
+    const std::uint32_t unknown[] = {5, 0, 7, 8};
+    assert(! app::cutOf(unknown, g, kLongest));
+    // A length of its own on a deck that loops 4 beats from beat 5: it starts on the bar and has the loop's rounds
+    cut = app::directCut(deck(6), 1010, 4, 8, false, g, kLongest, 4, 5);
+    assert(cut && cut->beats == 8 && cut->stretches.size() == 2 && near(cut->stretches[0].fromMs, 100 + 4 * 500));
     // More beats than the track had before that
     assert(! app::directCut(deck(6), 1010, 4, 8, true, g, kLongest));
     // Past the analysed beats it goes on at the last tempo

@@ -47,13 +47,13 @@ TrackReader::Track Home::trackOf(int deck) const
 }
 
 // What a pad or REC records, read from the input deck's track: false when it is LINE IN's
-bool Home::direct(int slot, bool retro, bool spare, const std::optional<PastBars::End>& end)
+bool Home::direct(int slot, bool retro, bool spare, const std::optional<PastBars::Span>& bars)
 {
     const auto& v = view_.link;
     if (! v.direct || ! beats_.valid || beats_.deck != v.followed)
         return false;
     const bool learns = view_.takes.learnLength;
-    if (learns && v.looping && v.loopBeats == 0) // it loops, and does not say over what
+    if (v.looping && v.loopBeats == 0) // it loops, and does not say over what
         return false;
     if (learns && view_.loop.on) // MAIN's loop sets the length and the place, which the track knows nothing of
         return false;
@@ -65,21 +65,24 @@ bool Home::direct(int slot, bool retro, bool spare, const std::optional<PastBars
     deck.loopFirst = learns ? beats_.loopFirst : 0;
     deck.deck = beats_.deck;
     deck.track = beats_.track;
-    const int beats = engine::takeBeats(deck.loopBeats, view_.takes.lengthBeats);
+    const int beats = bars ? bars->beats : engine::takeBeats(deck.loopBeats, view_.takes.lengthBeats);
     const double now =
         retro ? lastFrameMs_ : std::max(lastFrameMs_ - engine::kGraceMs, beats_.beatMs - deck.framesPerBeat / 4);
     const auto n = static_cast<std::size_t>(v.followed - 1);
-    std::optional<engine::RetroEnd> until;
-    if (end)
-        until = {.frame = end->ms, .barBeat = end->barBeat};
     if (retro && past_.brokenMs() > 0)
-        if (const auto b = engine::retroBeats(deck, now, view_.takes.gridBeats, beats, until);
-            b && b->start.frame < past_.brokenMs() - deck.framesPerBeat / 4)
+    {
+        const auto last = engine::retroBeats(deck, now, view_.takes.gridBeats, beats);
+        const double startMs = bars ? bars->startMs : last ? last->start.frame : lastFrameMs_;
+        if (startMs < past_.brokenMs() - deck.framesPerBeat / 4)
         {
             APP_LOG_INFO("direct", "TAKE %d from LINE IN: deck %d jumped in its track", slot + 1, v.followed);
             return false;
         }
-    auto cut = directCut(deck, now, view_.takes.gridBeats, beats, retro, waves_[n]->grid, kLongestMs, until);
+    }
+    const std::span<const prolink::GridBeat> grid{waves_[n]->grid};
+    auto cut = bars ? cutOf(std::span{bars->track}.first(static_cast<std::size_t>(beats)), grid, kLongestMs)
+                    : directCut(deck, now, view_.takes.gridBeats, beats, retro, grid, kLongestMs, beats_.loopBeats,
+                                beats_.loopFirst);
     if (! cut)
     {
         APP_LOG_INFO("direct", "TAKE %d from LINE IN: no place in deck %d's track", slot + 1, v.followed);
@@ -96,6 +99,7 @@ bool Home::direct(int slot, bool retro, bool spare, const std::optional<PastBars
     if (const auto start = engine::nextStart(deck, now, view_.takes.gridBeats); start && ! retro)
     {
         d.atMs = lastFrameMs_;
+        d.bpm = beats_.bpm;
         d.beatsLeft = (start->frame - lastFrameMs_) / deck.framesPerBeat + beats;
     }
     d.source = {v.titleState == gui::home::LinkView::Title::Found ? v.title : std::string{},
@@ -159,8 +163,14 @@ void Home::landDirects(double nowMs)
 {
     if (reader_ == nullptr)
         return;
-    for (auto& d : directs_) // counted in beats, the tempo may change meanwhile
-        d.beatsLeft -= (nowMs - std::exchange(d.atMs, nowMs)) * masterBeats_.bpm / 60000;
+    for (auto& d : directs_) // counted in the deck's beats, its tempo may change meanwhile
+    {
+        if (d.ticket == 0)
+            continue;
+        d.beatsLeft -= (nowMs - std::exchange(d.atMs, nowMs)) * d.bpm / 60000;
+        if (const auto& c = deckClocks_[static_cast<std::size_t>(d.source.deck - 1)].clock; c.valid && c.bpm > 0)
+            d.bpm = c.bpm;
+    }
     for (TrackReader::Result r; reader_->popResult(r);)
     {
         const auto at = std::find_if(directs_.begin(), directs_.end(),
@@ -205,8 +215,7 @@ bool Home::landDirect(int slot, double nowMs)
         APP_LOG_INFO("direct", "%s dropped: its pad changed", pad.c_str());
         return true;
     }
-    if (main &&
-        d.beatsLeft * 60000 > kEarlyMs * masterBeats_.bpm) // MAIN keeps the old one until the new one would be whole
+    if (main && d.beatsLeft * 60000 > kEarlyMs * d.bpm) // MAIN keeps the old one until the new one would be whole
         return false;
     // As for a step of the history (canStep), without a word: it goes in as soon as it can
     if (recording() || switching() || ! engine_.editsApplied(snap_.applied) || ! keepSteps(nowMs, true))

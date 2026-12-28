@@ -200,10 +200,10 @@ public:
     void attachInternal(const CaptureRing* ring) noexcept { internal_ = ring; }
     // Cuts an empty slot's take from what already played: the take's length of beats that ended on the deck's last
     // boundary. Refused (an event) without the deck's beats, when the ring does not hold them all, or when the deck
-    // has not played them all since it last started. `spare`: over a playing take, as arm does. `end`: they ended there
+    // has not played them all since it last started. Over a playing take, and `spare`, as arm does. `span`: these beats
     // instead.
     bool retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring, bool spare = false,
-               const std::optional<RetroEnd>& end = {}) noexcept;
+               const std::optional<RetroSpan>& span = {}) noexcept;
     // What a retro take would take now, in a buffer of `capacityFrames`: its first beat, its beats and its frames in
     // the capture, or why it would be refused (TakeEvent::Kind::Refused's value), -1 when it would not be.
     struct RetroRange
@@ -211,10 +211,11 @@ public:
         int why = -1;
         Beat start;
         int beats = 0;
+        double framesPerBeat = 0;
         std::int64_t startFrame = 0, endFrame = 0;
     };
     RetroRange retroRange(std::uint32_t capacityFrames, const CaptureRing& ring,
-                          const std::optional<RetroEnd>& end = {}) const noexcept;
+                          const std::optional<RetroSpan>& span = {}) const noexcept;
     void cancel(int slot) noexcept; // an armed or recording take, or a playing one's new take: dropped
     // A stopped take starts from its top on the master's next bar, on MAIN. A take on MAIN leaves it on that bar.
     // Again before that: undone.
@@ -423,7 +424,7 @@ private:
     bool canSpare(int slot) const noexcept;
     void push(TakeEvent::Kind kind, int slot, double value = 0, double aux = 0) noexcept;
     int fittingBeats(const Take& t) const noexcept;
-    void begin(Take& t, int slot, const Beat& start, std::int64_t startFrame, int beats) noexcept;
+    void begin(Take& t, int slot, const Beat& start, std::int64_t startFrame, int beats, double framesPerBeat) noexcept;
     void startTake(Take& t, int slot, const Beat& b, const CaptureRing& ring) noexcept;
     void copy(Take& t, int slot, const CaptureRing& ring) noexcept;
     void startPlaying(Take& t, int slot) noexcept; // whole, `clock` set: plays on at the master's tempo and bars

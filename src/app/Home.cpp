@@ -867,19 +867,22 @@ std::string Home::memoryNote(std::uint64_t holding)
 
 namespace
 {
-// A retro take's end, when it is not the last boundary
-void endAt(engine::TakeCommand& c, const std::optional<PastBars::End>& end) noexcept
+// The beats a retro take is made of, when they are not those up to the last boundary
+void setBars(engine::TakeCommand& c, const std::optional<PastBars::Span>& bars) noexcept
 {
-    if (! end)
+    if (! bars)
         return;
-    c.endNs = static_cast<std::int64_t>(end->ms * 1e6);
-    c.barBeat = end->barBeat;
+    c.startNs = static_cast<std::int64_t>(bars->startMs * 1e6);
+    c.endNs = static_cast<std::int64_t>(bars->endMs * 1e6);
+    c.lengthBeats = bars->beats;
+    c.barBeat = bars->barBeat;
+    c.trackBeat = bars->track[0];
 }
 } // namespace
 
-bool Home::again(int slot, engine::TakeCommand::Kind kind, bool spare, const std::optional<PastBars::End>& end)
+bool Home::again(int slot, engine::TakeCommand::Kind kind, bool spare, const std::optional<PastBars::Span>& bars)
 {
-    if (direct(slot, kind == engine::TakeCommand::Kind::Retro, spare, end))
+    if (direct(slot, kind == engine::TakeCommand::Kind::Retro, spare, bars))
         return true;
     if (! inputSent()) // the engine would cut it from the old source or on the old deck's beats
     {
@@ -890,7 +893,7 @@ bool Home::again(int slot, engine::TakeCommand::Kind kind, bool spare, const std
     c.kind = kind;
     c.slot = slot;
     c.spare = spare;
-    endAt(c, end);
+    setBars(c, bars);
     c.buffer = takeFrames(slot);
     if (c.buffer == nullptr)
         return false;
@@ -905,7 +908,7 @@ bool Home::again(int slot, engine::TakeCommand::Kind kind, bool spare, const std
 }
 
 // A new take on an empty slot: armed, or retro, cut from what LINE IN already played. False when it is refused
-bool Home::record(int slot, bool retro, const std::optional<PastBars::End>& end)
+bool Home::record(int slot, bool retro, const std::optional<PastBars::Span>& bars)
 {
     if (retro && gui::home::internalInput(picked_))
     {
@@ -914,7 +917,7 @@ bool Home::record(int slot, bool retro, const std::optional<PastBars::End>& end)
     }
     if (switchWaits(slot))
         return false;
-    if (direct(slot, retro, false, end))
+    if (direct(slot, retro, false, bars))
         return true;
     if (! inputSent()) // the engine would cut it from the old source or on the old deck's beats
     {
@@ -929,7 +932,7 @@ bool Home::record(int slot, bool retro, const std::optional<PastBars::End>& end)
     if (c.buffer == nullptr)
         return false;
     c.kind = retro ? engine::TakeCommand::Kind::Retro : engine::TakeCommand::Kind::Arm;
-    endAt(c, end);
+    setBars(c, bars);
     c.capacity = engine_.takeCapacity();
     const bool sent = retro ? engine_.send(c) : sendOnBar(c);
     if (! sent)
@@ -1354,6 +1357,7 @@ void Home::setInput(int number)
         APP_LOG_INFO("takes", "INPUT deck %d", number);
     if (number >= 1 && number <= 4 && ! wantsDirect())
         fire({"input.select", number});
+    past_.letGo(); // they were the old input's
     sendSource();
     followLink(lastFrameMs_); // before any take on the new deck
 }
@@ -1796,7 +1800,7 @@ void Home::touch(int x, int y)
         pickStemType(type);
     else if (const int slot = stemsPage() ? page_.slotOf(gui::home::stemPadAt(view_.stemType, x, y)) : -1; slot >= 0)
     {
-        if (view_.stemType >= 0 || shift_)
+        if ((view_.stemType >= 0 && ! track_.on()) || shift_) // as its pad does
             stemPad(slot, lastFrameMs_);
         else
             view_.takes.selected = slot; // selected only, as on the other pages

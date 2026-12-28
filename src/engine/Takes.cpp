@@ -491,15 +491,16 @@ int TakeBank::fittingBeats(const Take& t) const noexcept
     return frames() > static_cast<std::int64_t>(t.capacity) ? 0 : beats;
 }
 
-void TakeBank::begin(Take& t, int slot, const Beat& start, std::int64_t startFrame, int beats) noexcept
+void TakeBank::begin(Take& t, int slot, const Beat& start, std::int64_t startFrame, int beats,
+                     double framesPerBeat) noexcept
 {
     t.state = TakeState::Recording;
     t.id = ++lastId_ == 0 ? ++lastId_ : lastId_; // 0 stays for none
     t.start = start;
     t.beats = t.cutBeats = beats;
-    t.framesPerBeat = t.cutFramesPerBeat = grid_.framesPerBeat;
+    t.framesPerBeat = t.cutFramesPerBeat = framesPerBeat;
     t.tempoScale = 1;
-    t.length = static_cast<std::uint32_t>(std::llround(beats * grid_.framesPerBeat));
+    t.length = static_cast<std::uint32_t>(std::llround(beats * framesPerBeat));
     t.copied = 0;
     t.controls = t.given = freshControls(settings_.warp);
     t.groove.launch(t.controls.groove);
@@ -507,7 +508,7 @@ void TakeBank::begin(Take& t, int slot, const Beat& start, std::int64_t startFra
     t.slice = t.oldSlice = sliceOf(t);
     t.ownSpeed = t.oldOwnSpeed = t.controls.warp.mode == Warp::Slice;
     t.sliced = t.oldSliced = {};
-    t.loop = t.oldLoop = beats * grid_.framesPerBeat;
+    t.loop = t.oldLoop = beats * framesPerBeat;
     t.startAt = t.oldStartAt = 0;
     t.level = 1;
     t.rate = t.oldRate = 1;
@@ -529,49 +530,65 @@ void TakeBank::startTake(Take& t, int slot, const Beat& b, const CaptureRing& ri
     begin(t, slot, b,
           std::max<std::int64_t>(std::llround(b.frame) + settings_.offsetFrames,
                                  static_cast<std::int64_t>(ring.oldest())),
-          beats);
+          beats, grid_.framesPerBeat);
 }
 
 TakeBank::RetroRange TakeBank::retroRange(std::uint32_t capacityFrames, const CaptureRing& ring,
-                                          const std::optional<RetroEnd>& end) const noexcept
+                                          const std::optional<RetroSpan>& span) const noexcept
 {
     RetroRange r;
+    r.why = 0;
+    if (! grid_.valid)
+        return r;
     // The last boundary whose cut is already in the ring.
     const double now = static_cast<double>(ring.written()) - settings_.offsetFrames;
-    Take sized{};
-    sized.capacity = capacityFrames;
-    r.beats = grid_.valid ? fittingBeats(sized) : 0;
-    const auto beats = retroBeats(grid_, now, settings_.gridBeats, r.beats, end);
-    if (! beats)
+    double end = 0;
+    if (span)
     {
-        r.why = 0;
-        return r;
+        r.start = span->start;
+        end = span->endFrame;
+        r.beats = span->beats;
+        r.framesPerBeat = r.beats > 0 ? (end - r.start.frame) / r.beats : 0;
     }
-    r.start = beats->start;
+    else
+    {
+        Take sized{};
+        sized.capacity = capacityFrames;
+        r.beats = fittingBeats(sized);
+        r.framesPerBeat = grid_.framesPerBeat;
+        const auto beats = retroBeats(grid_, now, settings_.gridBeats, r.beats);
+        if (! beats)
+            return r;
+        r.start = beats->start;
+        end = beats->endFrame;
+    }
     r.startFrame = std::llround(r.start.frame) + settings_.offsetFrames;
-    r.endFrame = std::llround(beats->endFrame) + settings_.offsetFrames;
-    if (r.beats == 0 || r.startFrame < static_cast<std::int64_t>(ring.oldest()) ||
-        beats->endFrame > now + grid_.framesPerBeat)
+    r.endFrame = std::llround(end) + settings_.offsetFrames;
+    r.why = -1;
+    if (r.beats == 0 || r.framesPerBeat <= 0 || r.startFrame < static_cast<std::int64_t>(ring.oldest()) ||
+        end > now + grid_.framesPerBeat ||
+        std::llround(r.beats * r.framesPerBeat) + kSeamFrames > static_cast<std::int64_t>(capacityFrames))
         r.why = 1;
-    else if (r.start.frame < playingSince_ - grid_.framesPerBeat * 0.25 || r.startFrame < audioSince_)
+    else if (r.start.frame < playingSince_ - r.framesPerBeat * 0.25 || r.startFrame < audioSince_)
         r.why = 2;
     return r;
 }
 
 bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring, bool spare,
-                     const std::optional<RetroEnd>& end) noexcept
+                     const std::optional<RetroSpan>& span) noexcept
 {
-    const bool over = spare && takes_[index(slot)].state == TakeState::Playing;
+    const bool over = takes_[index(slot)].state == TakeState::Playing;
     auto& t = over ? next_[index(slot)] : takes_[index(slot)];
-    if (t.state != TakeState::Empty || buffer == nullptr || capacityFrames == 0 || inUse(slot, buffer))
+    if (t.state != TakeState::Empty || buffer == nullptr || capacityFrames == 0 || inUse(slot, buffer) ||
+        (over && takes_[index(slot)].clearing))
         return false;
-    const auto r = retroRange(capacityFrames, ring, end);
+    const auto r = retroRange(capacityFrames, ring, span);
     if (r.why >= 0)
     {
         push(TakeEvent::Kind::Refused, slot, r.why);
         return false;
     }
-    if (over && ! canSpare(slot))
+    if (over && spare && ! canSpare(slot))
     {
         push(TakeEvent::Kind::Refused, slot, kRefusedOnMain);
         return false;
@@ -585,7 +602,7 @@ bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, cons
     }
     t.buffer = buffer;
     t.capacity = capacityFrames;
-    begin(t, slot, r.start, r.startFrame, r.beats); // copied in the period, with the other jobs
+    begin(t, slot, r.start, r.startFrame, r.beats, r.framesPerBeat); // copied in the period, with the other jobs
     (void)ring;
     return true;
 }

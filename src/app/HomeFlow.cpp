@@ -195,7 +195,7 @@ int Home::reusable() const
     return padToReuse(snap_.takes, page_, wear_, stored, kept);
 }
 
-bool Home::recRetro(const std::optional<PastBars::End>& end)
+bool Home::recRetro(const std::optional<PastBars::Span>& bars)
 {
     if (gui::home::internalInput(picked_))
     {
@@ -204,7 +204,7 @@ bool Home::recRetro(const std::optional<PastBars::End>& end)
     }
     if (const RecAct a = recAct(snap_.takes, -1, page_); a.slot >= 0)
     {
-        if (! record(a.slot, true, end))
+        if (! record(a.slot, true, bars))
             return false;
         view_.takes.selected = a.slot;
         return true;
@@ -215,7 +215,7 @@ bool Home::recRetro(const std::optional<PastBars::End>& end)
         notify("NO PAD CAN GIVE WAY");
         return false;
     }
-    if (! again(slot, engine::TakeCommand::Kind::Retro, true, end))
+    if (! again(slot, engine::TakeCommand::Kind::Retro, true, bars))
         return false;
     view_.takes.selected = slot;
     notify("RETRO OVER TAKE " + std::to_string(slot + 1));
@@ -375,15 +375,15 @@ void Home::touchBar(int bar)
 
 void Home::keepBars(int slot)
 {
-    const auto end = past_.end();
+    const auto bars = past_.span();
     using K = engine::TakeCommand::Kind;
     bool kept = false;
     if (slot < 0)
-        kept = recRetro(end);
+        kept = recRetro(bars);
     else
     {
         const bool empty = snap_.takes[static_cast<std::size_t>(slot)].state == engine::TakeState::Empty;
-        kept = empty ? record(slot, true, end) : again(slot, K::Retro, true, end);
+        kept = empty ? record(slot, true, bars) : again(slot, K::Retro, false, bars);
         if (kept)
             view_.takes.selected = slot;
     }

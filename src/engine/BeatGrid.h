@@ -61,15 +61,16 @@ std::optional<Beat> nextStart(const Grid& g, double frame, int gridBeats) noexce
 // The last beat at or before `frame` that may start a take, within 64 beats: where a retro take ends.
 std::optional<Beat> lastStart(const Grid& g, double frame, int gridBeats) noexcept;
 
-// Where a retro take is asked to end, when it is not the last boundary: the time a beat played and its place in the
-// bar. The place tells which beat it was, though the tempo may have moved since.
-struct RetroEnd
+// The beats a retro take is asked for, when they are not those that ended on the last boundary: from when the first one
+// played to when the last one ended. The tempo may have moved since, and within them.
+struct RetroSpan
 {
-    double frame = 0;
-    int barBeat = 0;
+    Beat start;
+    double endFrame = 0;
+    int beats = 0;
 };
 
-// A retro take of `beats`. Its first beat is `beats` before its end, at the grid's tempo.
+// The `beats` a retro take is made of. The first one is `beats` before their end, at the grid's tempo.
 struct RetroBeats
 {
     std::int64_t first = 0; // counted from the grid's anchor, as Grid::beatAt does
@@ -77,9 +78,8 @@ struct RetroBeats
     double endFrame = 0;
 };
 
-// The `beats` that ended at `end`, or on the last boundary at or before `frame`. None when the grid is not valid.
-std::optional<RetroBeats> retroBeats(const Grid& g, double frame, int gridBeats, int beats,
-                                     const std::optional<RetroEnd>& end) noexcept;
+// The `beats` that ended on the last boundary at or before `frame`. None when the grid is not valid.
+std::optional<RetroBeats> retroBeats(const Grid& g, double frame, int gridBeats, int beats) noexcept;
 
 // The beat of a take that a beat of the deck falls on: a take of `beats` that started on `start`. From the track's
 // beat numbers when both are known. Else the take's beat nearest to `nearBeat` (where it plays now, 0 to beats) that

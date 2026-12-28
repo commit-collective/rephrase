@@ -108,9 +108,11 @@ is there.
 
 To choose which bars, press **LIVE SAMPLING** and touch one on the screen. A stretch as long as LENGTH turns red, from the bar you
 touched when it fits before now, else the last ones that do. Touch another bar to move it. Then press an empty pad to
-put it there. **REC** puts it on the first empty pad, or over a take you can spare. A pad
-that plays takes it as its new take. The choice goes with those bars as they move left, and is let go once they leave
-the screen, when you touch it again or when you leave the page. GRID does not matter here: the stretch starts or ends on a bar line.
+put it there. **REC** puts it on the first empty pad, or over a take you can spare. A pad that plays takes it as its new
+take. When that pad is on MAIN, MAIN changes over as soon as the new take is there, in time with the old one.
+
+The choice goes with those bars as they move left. It is let go once they leave the screen, when you touch it again,
+change the input or leave the page. GRID does not matter here: the stretch starts or ends on a bar line.
 
 To choose the pad yourself, hold **SHIFT** and press an **empty** pad. This
 works in either mode.

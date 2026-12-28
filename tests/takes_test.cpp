@@ -764,14 +764,17 @@ void retro()
         CHECK(r.why == -1 && r.beats == 4 && r.startFrame == 10000 + 4 * 22050 && r.endFrame == 10000 + 8 * 22050);
     }
     {
-        // Ended where it is asked to, a beat of its own place in the bar though its time is off by most of a beat
-        const auto r = b.bank.retroRange(44100 * 20, b.ring, engine::RetroEnd{10000 + 5 * 22050 + 15000, 2});
-        CHECK(r.why == -1 && r.start.barBeat == 2 &&
-              r.start.trackBeat == b.bank.retroRange(44100 * 20, b.ring).start.trackBeat - 3);
-        CHECK(r.endFrame == 10000 + 5 * 22050 + 15000 && r.startFrame == r.endFrame - 4 * 22050);
-        // Not before the ring, and not what is still to come
-        CHECK(b.bank.retroRange(44100 * 20, b.ring, engine::RetroEnd{10000 + 3 * 22050, 4}).why == 1);
-        CHECK(b.bank.retroRange(44100 * 20, b.ring, engine::RetroEnd{10000 + 12 * 22050, 1}).why == 1);
+        // The beats it is asked for, at the tempo they had
+        const auto range = [&b](double from, double to, int beats)
+        { return b.bank.retroRange(44100 * 20, b.ring, engine::RetroSpan{{from, 2, 6}, to, beats}); };
+        const double from = 10000 + 2 * 22050;
+        const auto r = range(from, from + 4 * 24000, 4);
+        CHECK(r.why == -1 && r.start.barBeat == 2 && r.start.trackBeat == 6 && r.beats == 4);
+        CHECK(r.startFrame == 10000 + 2 * 22050 && r.endFrame == r.startFrame + 4 * 24000 && r.framesPerBeat == 24000);
+        // Not before the ring, not what is still to come, not more than the pad holds
+        CHECK(range(-22050, from, 4).why == 1);
+        CHECK(range(from, 10000 + 12 * 22050, 4).why == 1);
+        CHECK(b.bank.retroRange(22050 * 2, b.ring, engine::RetroSpan{{from, 1, 0}, from + 4 * 22050, 4}).why == 1);
     }
     CHECK(b.bank.retro(0, b.take.data(), 44100 * 20, b.ring));
     ev = b.events();
@@ -786,7 +789,6 @@ void retro()
     b.runUntil(10000 + 13 * 22050);
     const auto downbeat = static_cast<std::size_t>(10000 + 12 * 22050);
     CHECK(near(b.tappedL[downbeat], 1.0f, 1e-3) && near(b.tappedL[downbeat + 22050], 0.5f, 1e-3));
-    CHECK(! b.bank.retro(0, b.take.data(), 44100 * 20, b.ring)); // not empty
 
     // The deck paused and started again: only what it played since.
     b.playing = false;
@@ -844,6 +846,22 @@ void overASpareTake()
     CHECK(now.state == S::Playing && now.id != old.id && now.buffer == second.data());
     CHECK(! now.onMain && ! now.startWait); // it plays once launched
 
+    // Asked for by its own pad: it gives way on MAIN too, once the new one is whole
+    b.bank.toggleMain(0);
+    b.runUntil(10000 + 25 * 22050 + 500);
+    CHECK(b.bank.info(0).onMain);
+    CHECK(b.bank.retro(0, b.take.data(), kRoom, b.ring));
+    for (int i = 0; i < 16; ++i)
+        b.period();
+    CHECK(b.bank.info(0).id != now.id && b.bank.info(0).onMain && b.bank.info(0).buffer == b.take.data());
+    b.bank.toggleMain(0);
+    b.runUntil(10000 + 29 * 22050 + 500);
+    CHECK(! b.bank.info(0).onMain);
+    CHECK(b.bank.retro(0, second.data(), kRoom, b.ring, true));
+    for (int i = 0; i < 16; ++i)
+        b.period();
+    const auto third = b.bank.info(0);
+
     // Launched while its replacement records: it stays, and nothing unheard goes to MAIN
     b.events();
     CHECK(b.bank.retro(0, b.take.data(), kRoom, b.ring, true));
@@ -854,13 +872,13 @@ void overASpareTake()
     const auto is = [](engine::TakeEvent::Kind k) { return [k](const engine::TakeEvent& e) { return e.kind == k; }; };
     CHECK(std::ranges::count_if(ev, is(engine::TakeEvent::Kind::Refused)) == 1);
     CHECK(std::ranges::count_if(ev, is(engine::TakeEvent::Kind::Finished)) == 0);
-    CHECK(b.bank.info(0).id == now.id && b.bank.info(0).next == S::Empty && b.bank.info(0).startWait);
+    CHECK(b.bank.info(0).id == third.id && b.bank.info(0).next == S::Empty && b.bank.info(0).startWait);
 
     // Stopped with STOP, then replaced: PLAY does not start the new one
-    b.runUntil(10000 + 25 * 22050);
+    b.runUntil(10000 + 33 * 22050);
     CHECK(b.bank.info(0).onMain);
     b.bank.stop();
-    b.runUntil(10000 + 29 * 22050);
+    b.runUntil(10000 + 37 * 22050);
     CHECK(! b.bank.info(0).onMain);
     CHECK(b.bank.retro(0, b.take.data(), kRoom, b.ring, true));
     for (int i = 0; i < 16; ++i)

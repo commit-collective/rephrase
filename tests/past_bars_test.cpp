@@ -94,12 +94,13 @@ void chosen()
 {
     Deck d;
     d.beats(26); // beat 2 of bar 7
-    CHECK(! d.bars.chosen() && ! d.bars.end());
+    CHECK(! d.bars.chosen() && ! d.bars.span());
     CHECK(d.bars.touch(4)); // bar 4: a take of a bar
     auto v = d.view();
     CHECK(v.mark == View::Mark::Chosen && v.from == 16 && v.to == 20);
-    auto end = d.bars.end();
-    CHECK(end && near(end->ms, 1000 + 16 * 500) && end->barBeat == 1);
+    const auto s = d.bars.span();
+    CHECK(s && near(s->startMs, 1000 + 12 * 500) && near(s->endMs, 1000 + 16 * 500) && s->beats == 4);
+    CHECK(s && s->barBeat == 1 && s->track[0] == 13 && s->track[3] == 16);
     CHECK(d.bars.touch(4) && ! d.bars.chosen()); // again: let go
 
     // Two bars from the last whole one: they end where it does
@@ -110,19 +111,25 @@ void chosen()
     CHECK(v.from == 20 && v.to == 28);
     // The one that plays cannot be in it, and what is chosen moves on with its bars
     CHECK(d.bars.touch(6) && d.bars.touch(7));
-    CHECK(near(d.bars.end()->ms, 1000 + 24 * 500));
+    CHECK(near(d.bars.span()->endMs, 1000 + 24 * 500));
     d.beats(4);
     v = d.view();
-    CHECK(v.from == 16 && v.to == 24 && near(d.bars.end()->ms, 1000 + 24 * 500));
+    CHECK(v.from == 16 && v.to == 24 && near(d.bars.span()->endMs, 1000 + 24 * 500));
     // Another length: from the same bar
     CHECK(d.bars.touch(6) && d.view().from == 20);
     d.in.lengthBeats = 2;
     d.frame();
     v = d.view();
-    CHECK(v.from == 24 && v.to == 26 && d.bars.end()->barBeat == 3);
+    CHECK(v.from == 24 && v.to == 26 && d.bars.span()->barBeat == 1);
     // Out of what is shown: gone
     d.beats(36);
     CHECK(! d.bars.chosen());
+    // The oldest bar shown is still one, the next beat lets it go
+    Deck old;
+    old.beats(40); // beat 4 of bar 10
+    CHECK(old.bars.touch(0) && old.view().from == 0);
+    old.beats(1);
+    CHECK(! old.bars.chosen());
     // Longer than what has played
     Deck young;
     young.in.lengthBeats = 16;
@@ -138,8 +145,38 @@ void tempo()
     d.bpm = 126;
     d.beats(8);
     CHECK(d.bars.touch(5)); // the first at the new tempo, from the second beat on
-    const auto end = d.bars.end();
-    CHECK(near(end->ms, 1000 + 9 * 500 + 3 * 60000 / 126.0, 0.5) && end->barBeat == 1);
+    auto s = d.bars.span();
+    const double endMs = 1000 + 9 * 500 + 3 * 60000 / 126.0;
+    CHECK(near(s->endMs, endMs, 0.5) && near(s->startMs, 1000 + 8 * 500, 0.5) && s->track[0] == 9);
+    CHECK(d.bars.touch(5) && d.bars.touch(4)); // the one before it, all at the old tempo
+    s = d.bars.span();
+    CHECK(near(s->startMs, 1000 + 4 * 500) && near(s->endMs, 1000 + 8 * 500) && s->track[0] == 5);
+}
+
+// Round a loop, and with packets lost: the beats the deck really played
+void track()
+{
+    Deck d;
+    d.in.loopBeats = 2;
+    d.in.loopFirst = 5;
+    d.beats(6);
+    d.nextTrack = 5;
+    d.beats(2);
+    d.nextTrack = 5;
+    d.beats(3);
+    CHECK(d.bars.touch(6));
+    auto s = d.bars.span();
+    CHECK(s && s->track[0] == 5 && s->track[1] == 6 && s->track[2] == 5 && s->track[3] == 6);
+
+    Deck lost;
+    lost.beats(5);
+    lost.nextMs += 2 * 500; // two of them
+    lost.nextTrack += 2;
+    lost.nextBar = (lost.nextBar + 1) % 4 + 1;
+    lost.beats(3);
+    CHECK(lost.bars.touch(6));
+    s = lost.bars.span();
+    CHECK(s && s->track[0] == 5 && s->track[1] == 6 && s->track[3] == 8);
 }
 
 void jumps()
@@ -198,6 +235,7 @@ int main()
     theBars();
     chosen();
     tempo();
+    track();
     jumps();
     waves();
     if (failures == 0)

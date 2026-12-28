@@ -8,6 +8,11 @@
 
 namespace app
 {
+namespace
+{
+constexpr double kSteady = 2e-4; // of a tempo: less is the same one, reported again
+} // namespace
+
 void PastBars::clear() noexcept
 {
     running_ = false;
@@ -39,6 +44,7 @@ void PastBars::follow(const Input& in)
         bar_ = 0;
         sinceMs_ = c.beatMs;
         place(0, c.beatMs - static_cast<double>(beat_) * msPerBeat());
+        heard(beat_) = {c.beatMs, c.bpm, in.trackBeat};
     }
     position_ = static_cast<double>(beat_) + std::max(0.0, in.nowMs - c.beatMs) / msPerBeat();
     const auto now = static_cast<std::int64_t>(position_ / 4);
@@ -47,9 +53,9 @@ void PastBars::follow(const Input& in)
         ++bar_;
         place(bar_, c.beatMs + static_cast<double>(4 * bar_ - beat_) * msPerBeat());
     }
-    if (chosen() && in.lengthBeats != beats_)
+    if (chosen() && in.lengthBeats != length_)
         choose();
-    if (chosen() && chosen_ < 4 * (bar_ - kShown))
+    if (chosen() && chosen_ < 4 * oldest(length_))
         letGo();
 }
 
@@ -62,8 +68,8 @@ void PastBars::beat(const Input& in)
         clear();
         return;
     }
+    hear(in, k);
     beat_ += k;
-    jumped(in, k);
     if (in.clock.barBeat != 1)
         return;
     // It says when the bar really started
@@ -79,16 +85,24 @@ void PastBars::beat(const Input& in)
     in_ = last;
 }
 
-void PastBars::jumped(const Input& in, std::int64_t k)
+// The k beats up to this packet's. Those whose packets were lost are where the deck went, if it went on as it was.
+void PastBars::hear(const Input& in, std::int64_t k) noexcept
 {
-    if (in.trackBeat == 0 || in_.trackBeat == 0)
-        return;
     engine::Grid due;
     due.anchor = {.frame = 0, .barBeat = in_.clock.barBeat, .trackBeat = in_.trackBeat};
     due.loopBeats = in_.loopBeats;
     due.loopFirst = in_.loopFirst;
-    if (due.beatAt(k).trackBeat != in.trackBeat)
+    const bool knows = in.trackBeat != 0 && in_.trackBeat != 0;
+    const bool jumped = knows && due.beatAt(k).trackBeat != in.trackBeat;
+    if (jumped)
         brokenMs_ = in.clock.beatMs;
+    for (auto i = std::max<std::int64_t>(1, k - kHeardBeats + 1); i < k; ++i)
+    {
+        const double share = static_cast<double>(i) / static_cast<double>(k);
+        heard(beat_ + i) = {std::lerp(in_.clock.beatMs, in.clock.beatMs, share), in.clock.bpm,
+                            knows && ! jumped ? due.beatAt(i).trackBeat : 0};
+    }
+    heard(beat_ + k) = {in.clock.beatMs, in.clock.bpm, in.trackBeat};
 }
 
 // Into a loop or out of one: the beats of its last round are known, not those before.
@@ -118,7 +132,7 @@ bool PastBars::touch(int bar)
     const auto touched = bar_ - (kShown - 1) + bar;
     if (! running_ || bar < 0 || bar >= kShown || touched < 0 || at(touched).startMs < sinceMs_)
         return false;
-    if (chosen() && 4 * touched < chosen_ + beats_ && 4 * touched + 4 > chosen_)
+    if (chosen() && 4 * touched < chosen_ + length_ && 4 * touched + 4 > chosen_)
     {
         letGo();
         return true;
@@ -131,20 +145,34 @@ bool PastBars::touch(int bar)
 
 void PastBars::choose() noexcept
 {
-    beats_ = in_.lengthBeats;
-    chosen_ = std::min(4 * touched_, latest_ - beats_);
-    if (chosen_ < 0 || chosen_ < 4 * (bar_ - kShown) || at(chosen_ / 4).startMs < sinceMs_)
+    length_ = in_.lengthBeats;
+    chosen_ = std::min(4 * touched_, latest_ - length_);
+    if (chosen_ < 0 || chosen_ < 4 * oldest(length_) || at(chosen_ / 4).startMs < sinceMs_)
         letGo();
 }
 
-std::optional<PastBars::End> PastBars::end() const noexcept
+std::optional<PastBars::Span> PastBars::span() const noexcept
 {
-    if (! chosen())
+    if (! chosen() || length_ > engine::kLongestTake)
         return std::nullopt;
-    const auto beat = chosen_ + beats_, bar = beat / 4;
-    const auto into = static_cast<double>(beat % 4);
-    const double perBeat = bar < bar_ ? (at(bar + 1).startMs - at(bar).startMs) / 4 : msPerBeat();
-    return End{.ms = at(bar).startMs + into * perBeat, .barBeat = static_cast<int>(beat % 4) + 1};
+    const auto end = chosen_ + length_;
+    const auto msOf = [&](std::int64_t beat)
+    { return beat <= beat_ ? heard(beat).ms : in_.clock.beatMs + static_cast<double>(beat - beat_) * msPerBeat(); };
+    Span s;
+    s.beats = length_;
+    s.barBeat = static_cast<int>(chosen_ % 4) + 1;
+    s.endMs = msOf(end);
+    const double bpm = end <= beat_ ? heard(end).bpm : in_.clock.bpm;
+    bool steady = true;
+    for (int i = 0; i < length_; ++i)
+    {
+        const auto& b = heard(chosen_ + i);
+        s.track[static_cast<std::size_t>(i)] = chosen_ + i <= beat_ ? b.track : 0;
+        steady = steady && std::fabs(b.bpm - bpm) <= kSteady * bpm;
+    }
+    // At one tempo it tells their length better than two packets do
+    s.startMs = steady ? s.endMs - length_ * 60000.0 / bpm : msOf(chosen_);
+    return s;
 }
 
 void PastBars::fill(gui::home::CaptureView& v, const WaveHistory* heard, const prolink::TrackWave* track) const
@@ -182,6 +210,6 @@ void PastBars::fill(gui::home::CaptureView& v, const WaveHistory* heard, const p
     }
     v.mark = chosen() ? View::Mark::Chosen : View::Mark::None;
     v.from = static_cast<float>(chosen_ - 4 * (bar_ - (kShown - 1)));
-    v.to = v.from + static_cast<float>(beats_);
+    v.to = v.from + static_cast<float>(length_);
 }
 } // namespace app

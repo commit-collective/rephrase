@@ -261,10 +261,12 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
     }
     case K::Retro:
     {
-        std::optional<RetroEnd> end;
+        std::optional<RetroSpan> span;
         if (c.endNs != 0 && clockSet_)
-            end = {.frame = frameAt(c.endNs) + inputLatency_, .barBeat = c.barBeat};
-        (void)bank_.retro(c.slot, c.buffer, c.capacity, ring_, c.spare, end);
+            span = {.start = {frameAt(c.startNs) + inputLatency_, c.barBeat, c.trackBeat},
+                    .endFrame = frameAt(c.endNs) + inputLatency_,
+                    .beats = c.lengthBeats};
+        (void)bank_.retro(c.slot, c.buffer, c.capacity, ring_, c.spare, span);
         break;
     }
     case K::Cancel:

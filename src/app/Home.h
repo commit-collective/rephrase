@@ -266,13 +266,13 @@ public:
         ownClock_.nudge(0, lastFrameMs_);
         if (stripFx_.lift(gate_.on()))
             mainFxSent_ = false;
+        track_.letGo();
     }
     // Panel events were lost: a release may be among them, so no hold goes on and SHIFT counts as up
     void inputLost()
     {
         cancelHolds();
         shift_ = false;
-        track_.letGo();
     }
     // A parameter's change: every knob's turn and tap comes here, and a setting or MIDI can send one
     void edit(const ParamEdit& e);
@@ -390,11 +390,11 @@ private:
     void pad(int slot, double nowMs);
     void rec();
     // SHIFT + REC: what just played, or ended at `end`, on the first empty pad or over one that gives way
-    bool recRetro(const std::optional<PastBars::End>& end = {});
+    bool recRetro(const std::optional<PastBars::Span>& bars = {});
     int reusable() const; // the pad that gives way to a new take when none is empty, -1 for none
     // A new take over a playing one, which plays on until it is whole. `spare`: only if MAIN can spare it by then
     bool again(int slot, engine::TakeCommand::Kind kind = engine::TakeCommand::Kind::Arm, bool spare = false,
-               const std::optional<PastBars::End>& end = {});
+               const std::optional<PastBars::Span>& bars = {});
     void stripHold(); // the gate before a drop (app/DropGate.h)
     void drop();      // it is off: what waited lands on the launch quantize
     void checkHold(); // what changed since it was pressed leaves the drop
@@ -434,7 +434,7 @@ private:
     bool splitting(AudioPool::Handle asset) const noexcept;
     StemPads stemPads() const noexcept;                        // as they will be once what waits is through
     void swapStem(int slot, engine::Stem stem, StemPress how); // a pad of a split take (app/StemSwap.h)
-    bool record(int slot, bool retro, const std::optional<PastBars::End>& end = {});
+    bool record(int slot, bool retro, const std::optional<PastBars::Span>& bars = {});
     // SAMPLING's bars (app/PastBars.h): the input's last ones, those chosen, and the take they become
     void followPast(double nowMs);
     void fillCapture();
@@ -444,7 +444,7 @@ private:
     bool wantsDirect() const noexcept;
     void prepareDirect(); // has the input deck's track opened, and says whether it can be read
     TrackReader::Track trackOf(int deck) const;
-    bool direct(int slot, bool retro, bool spare, const std::optional<PastBars::End>& end);
+    bool direct(int slot, bool retro, bool spare, const std::optional<PastBars::Span>& bars);
     bool cancelDirect(int slot); // false when the pad waits for none
     void takeSnapshot();
     void coverDirects();
@@ -651,6 +651,7 @@ private:
         int beats = 0;
         double beatsLeft = 0; // until the deck has played it, as of `atMs`
         double atMs = 0;
+        double bpm = 0; // the deck's, which may be another than the master's
         prolink::TrackKey key;
         TakeSource source;
         std::vector<float> audio; // read, on its way into the pad

@@ -1,6 +1,6 @@
-// The SCALE page: the 16 takes as they lie on the pads, each with a chip in the colour of every stem it plays, and the
-// four stem types in a column at their left. With a type chosen the pads switch that stem. The types' names and colours
-// are here once, for the screen and the pads' lamps.
+// The SCALE page: a row for each of the four stem types, with the takes MAIN hears it from, and the 16 pads in small,
+// each with a bar for every stem its take plays, in the rows' order. With a type chosen the pads take the rows' place
+// and switch that stem. The types' names and colours are here once, for the screen and the pads' lamps.
 #pragma once
 
 #include "gui/core/Widget.h"
@@ -27,14 +27,25 @@ inline constexpr std::array<StemLook, kStemTypes> kStemLook{{
 // 0 to 255: a stem that is not heard (kGrooveLamp says why not less)
 inline constexpr std::uint8_t kStemOffLamp = 28;
 
-inline constexpr float kStemTypeW = 96;
-inline constexpr Box kStemTypesBox{50, 118, kStemTypeW, kContentBottom - 118};
-inline constexpr Box kStemPadsBox{50 + kStemTypeW + 10, 118, kScreenRight - 60 - kStemTypeW, kContentBottom - 118};
+// The pads, in small beside the rows, and across the page once a type is chosen
+inline constexpr float kStemTypeW = 104, kStemRowX = kScreenLeft + kStemTypeW + 4;
+inline constexpr Box kStemMapBox{530, kSlimTop, kScreenRight - 530, kContentBottom - kSlimTop};
+inline constexpr Box kStemPadsBox{kStemRowX + 2, kSlimTop, kScreenRight - kStemRowX - 2, kContentBottom - kSlimTop};
+inline Box stemPadBox(int chosenType, int pad) noexcept
+{
+    return bigPadBox(chosenType < 0 ? kStemMapBox : kStemPadsBox, pad);
+}
 // The types beside the pads' rows, DRUMS at the top
 inline Box stemTypeBox(int type) noexcept
 {
     const Box row = bigPadBox(kStemPadsBox, 4 * (3 - type));
-    return {kStemTypesBox.x, row.y, kStemTypesBox.w, row.h};
+    return {kScreenLeft, row.y, kStemTypeW, row.h};
+}
+// Where the stem is heard from
+inline Box stemRowBox(int type) noexcept
+{
+    const Box b = stemTypeBox(type);
+    return {kStemRowX, b.y, kStemMapBox.x - 8 - kStemRowX, b.h};
 }
 // The type at a point, -1 for none
 inline int stemTypeAt(int x, int y) noexcept
@@ -45,10 +56,10 @@ inline int stemTypeAt(int x, int y) noexcept
     return -1;
 }
 // The pad at a point, -1 for none
-inline int stemPadAt(int x, int y) noexcept
+inline int stemPadAt(int chosenType, int x, int y) noexcept
 {
     for (int pad = 0; pad < 16; ++pad)
-        if (bigPadBox(kStemPadsBox, pad).holds(x, y))
+        if (stemPadBox(chosenType, pad).holds(x, y))
             return pad;
     return -1;
 }

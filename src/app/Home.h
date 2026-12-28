@@ -408,6 +408,7 @@ private:
     void readSplits(); // what the computer sent back
     void readAhead(const StemSplitter::Result& r);
     void fillStems();
+    void readStemWaves(std::uint32_t& budget);
     void pickStemType(int type);
     bool splitting(AudioPool::Handle asset) const noexcept;
     StemPads stemPads() const noexcept;                        // as they will be once what waits is through
@@ -656,10 +657,16 @@ private:
     MixFile mix_;       // the arrangement's WAV, at the sessions' rate
     int madeSlot_ = -1; // the pad whose buffer takeFrames made, logged once its command is sent
     double madeMs_ = 0;
-    std::array<std::uint32_t, 16> seen_{};     // the playing take the pad's knobs are for, 0 for the next one
-    PageKind over_ = PageKind::Layout;         // one of Home's own, over the layout: SLICE, HOT SLICE, SCALE, FX
-    std::uint32_t sliceTake_ = 0;              // the take the SLICE page's waveform is of, 0 for none
-    WaveRead sliceParts_;                      // the parts of it drawn so far
+    std::array<std::uint32_t, 16> seen_{}; // the playing take the pad's knobs are for, 0 for the next one
+    PageKind over_ = PageKind::Layout;     // one of Home's own, over the layout: SLICE, HOT SLICE, SCALE, FX
+    std::uint32_t sliceTake_ = 0;          // the take the SLICE page's waveform is of, 0 for none
+    WaveRead sliceParts_;                  // the parts of it drawn so far
+    struct StemRead
+    {
+        AudioPool::Handle of; // the split take the stems' waveforms are of
+        std::size_t next = 0; // the part that comes next
+    };
+    std::array<StemRead, engine::kTakes> stemReads_{};
     BrowseCursor browse_;                      // the browse knob's cursor
     int zoom_ = 0;                             // SHIFT + browse: the timeline's span, zoomedBars()
     std::array<bool, 16> hitsToLog_{};         // a take just finished: log where its hits fall

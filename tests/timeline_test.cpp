@@ -1,6 +1,7 @@
 // The timeline's contents: the master's bars around now, the input's loudness in the past, the takes as clips.
 #include "app/Timeline.h"
 #include "gui/screens/home/HomeLayout.h"
+#include "gui/screens/home/StemsView.h"
 
 #include <array>
 #include <cmath>
@@ -453,12 +454,26 @@ void deckTouch()
         CHECK(captureBarAt(12, 110) == -1 && captureBarAt(12, 335) == -1);
         CHECK(bar.x + bar.w <= gui::home::kScreenRight);
     }
+    // The stem page: its pads lie at the right of the rows, and take their place once a stem is chosen
+    {
+        using gui::home::stemPadAt, gui::home::stemTypeAt;
+        const auto row = gui::home::stemRowBox(2);
+        const int x = static_cast<int>(row.x + 40), y = static_cast<int>(row.y + 40);
+        CHECK(stemPadAt(-1, x, y) == -1 && stemPadAt(2, x, y) == 4);
+        CHECK(stemTypeAt(x, y) == -1 && stemTypeAt(20, y) == 2);
+        for (const int chosen : {-1, 0})
+        {
+            const auto last = gui::home::stemPadBox(chosen, 3);
+            CHECK(last.x + last.w <= gui::home::kScreenRight && last.y + last.h <= gui::home::kContentBottom);
+            CHECK(stemPadAt(chosen, static_cast<int>(last.x + 5), static_cast<int>(last.y + 5)) == 3);
+        }
+    }
     // Lengths in beats, the number alone
     CHECK(gui::home::beatsText(0.25f) == "1/4" && gui::home::beatsText(0.5f) == "1/2" &&
           gui::home::beatsText(1) == "1" && gui::home::beatsText(32) == "32" && gui::home::beatsText(0.75f) == "3/4" &&
           gui::home::beatsText(1.5f) == "1 1/2" && gui::home::beatsText(2.0625f) == "2 1/16");
     // The IN meter switches the input monitor where it shows, and OUT, beside it, does not
-    for (const Frame l : {Frame::Stems, Frame::Take, Frame::Grid})
+    for (const Frame l : {Frame::Take, Frame::Grid})
     {
         const auto in = gui::home::meterBox(l, 0), out = gui::home::meterBox(l, 1);
         const int x = static_cast<int>(in.x + in.w / 2), y = static_cast<int>(in.y + in.h / 2);

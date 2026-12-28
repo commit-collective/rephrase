@@ -6,6 +6,8 @@
 #include "engine/WaveSplitter.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -37,5 +39,26 @@ inline float readParts(const float* buffer, std::size_t frames, double rate, std
         budget -= std::min(budget, static_cast<std::uint32_t>(to - from));
     }
     return loudest;
+}
+
+// The same of a split take's stems (engine/Stems.h), a waveform each, from the part `next`. They are drawn in one
+// colour, so only their levels are read. A frame of them is several times the size of a take's, and counts for two.
+template <std::size_t Parts, std::size_t Stems>
+void readStemParts(const float* stems, std::size_t frames,
+                   std::array<std::array<base::WaveColumn, Parts>, Stems>& waves, std::size_t& next,
+                   std::uint32_t& budget)
+{
+    constexpr std::size_t kChannels = 2 * Stems; // left and right of each stem
+    for (; next < Parts && budget > 0; ++next)
+    {
+        const std::size_t from = frames * next / Parts, to = frames * (next + 1) / Parts;
+        std::array<float, kChannels> peaks{};
+        for (const float* at = stems + from * kChannels; at != stems + to * kChannels; at += kChannels)
+            for (std::size_t c = 0; c < kChannels; ++c)
+                peaks[c] = std::max(peaks[c], std::fabs(at[c]));
+        for (std::size_t s = 0; s < Stems; ++s)
+            waves[s][next] = {.level = base::WaveColumn::scaled(std::max(peaks[2 * s], peaks[2 * s + 1]))};
+        budget -= std::min(budget, static_cast<std::uint32_t>(2 * (to - from)));
+    }
 }
 } // namespace app

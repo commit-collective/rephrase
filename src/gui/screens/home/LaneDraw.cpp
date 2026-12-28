@@ -101,8 +101,8 @@ void waveTag(DrawList& dl, const UiContext& ctx, const RectF& r, Align side, std
     dl.text(x + kPad, r.y + h * 0.5f, Align::Left, TextStyleId::Caption, colour, text);
 }
 
-void takeWave(DrawList& dl, const TakeCell& cell, const RectF& r, float roundFrom, float pixelsPerRound,
-              std::uint32_t ink, float alpha)
+void takeWave(DrawList& dl, const TakeCell& cell, std::span<const base::WaveColumn> wave, const RectF& r,
+              float roundFrom, float pixelsPerRound, std::uint32_t ink, float alpha)
 {
     const float round = std::max(pixelsPerRound, 1.0f), column = roundShare(cell) / round;
     const auto first = static_cast<int>(std::lround(r.x)), end = static_cast<int>(std::lround(r.x + r.w));
@@ -112,7 +112,7 @@ void takeWave(DrawList& dl, const TakeCell& cell, const RectF& r, float roundFro
         const auto x = static_cast<float>(px);
         const float start = std::round(roundFrom + std::floor((x + 0.5f - roundFrom) / round) * round);
         const float from = playedShare(cell, std::clamp((x - start) / round, 0.0f, 0.9999f));
-        solidColumn(dl, takePart<base::WaveLevel>(cell.overview, from, from + column), ink, alpha);
+        solidColumn(dl, takePart<base::WaveLevel>(wave, from, from + column), ink, alpha);
     }
 }
 } // namespace gui::home

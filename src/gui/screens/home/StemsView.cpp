@@ -2,11 +2,15 @@
 
 #include "gui/core/Control.h"
 #include "gui/core/FitText.h"
+#include "gui/screens/home/LaneDraw.h"
 #include "gui/screens/home/PadDraw.h"
 #include "gui/theme/Theme.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
+#include <span>
 #include <string>
 
 namespace gui::home
@@ -20,115 +24,203 @@ std::uint32_t opaque(std::uint32_t rgb, float opacity = 1) noexcept
     return ::gui::theme::withOpacity(0xFF000000u | rgb, opacity);
 }
 
-std::string stateText(const TakeStems& s)
+// How the take's split goes, in a word or two when `small`. Empty once it is split.
+std::string splitText(const TakeStems& s, bool small)
 {
-    switch (s.state)
-    {
-    case TakeStems::State::NoTake:
-        return "";
-    case TakeStems::State::Whole:
-        return "NOT SPLIT";
-    case TakeStems::State::Queued:
-        return "NEXT TO SPLIT";
-    case TakeStems::State::Splitting:
-        return s.percent < 0 ? "SPLITTING" : "SPLITTING " + std::to_string(s.percent) + "%";
-    case TakeStems::State::Split:
-        return s.waiting ? (s.main ? "STARTING" : "STOPPING") : s.main ? "PLAYING" : "";
-    }
+    using State = TakeStems::State;
+    const std::string percent = s.percent < 0 ? "" : std::to_string(s.percent) + "%";
+    if (s.state == State::Whole)
+        return small ? "WHOLE" : "PRESS TO SPLIT";
+    if (s.state == State::Queued)
+        return small ? "NEXT" : "NEXT TO SPLIT";
+    if (s.state == State::Splitting)
+        return small ? (percent.empty() ? "SPLITS" : percent) : "SPLITTING " + percent;
     return "";
 }
 
-// The name on two lines when it needs them, broken between words
-void nameLines(DrawList& dl, const UiContext& ctx, const std::string& name, const Box& b, std::uint32_t ink)
+// The takes MAIN hears a stem from, or is about to: a split one that plays it, and a whole one, which can't drop it
+struct Players
 {
-    constexpr TextStyleId kStyle = TextStyleId::BodyStrong;
-    const float x = b.x + tk::space[2], width = b.w - 2 * tk::space[2];
-    if (ctx.measure(kStyle, name) <= width)
+    std::array<int, 16> pads{};
+    int count = 0;
+};
+Players playersOf(const HomeView& view, int type)
+{
+    Players found;
+    for (int pad = 0; pad < 16; ++pad)
     {
-        dl.text(x, b.y + 35, Align::Left, kStyle, ink, name);
+        const auto& s = view.stems[static_cast<std::size_t>(pad)];
+        const bool plays = s.state != TakeStems::State::Split || s.on[static_cast<std::size_t>(type)];
+        if ((s.main || s.waiting) && plays)
+            found.pads[static_cast<std::size_t>(found.count++)] = pad;
+    }
+    return found;
+}
+std::string fromText(const Players& from, const UiContext& ctx, float width)
+{
+    if (from.count == 0)
+        return "SILENT";
+    std::string text = "FROM ";
+    for (int i = 0; i < from.count; ++i)
+        text += (i == 0 ? "" : " + ") + std::to_string(from.pads[static_cast<std::size_t>(i)] + 1);
+    return ctx.measure(TextStyleId::Caption, text) <= width ? text : "FROM " + std::to_string(from.count) + " TAKES";
+}
+
+// A stem type's button: its name, and the takes it is heard from
+void typeButton(DrawList& dl, const HomeView& view, const UiContext& ctx, int type, const Players& from)
+{
+    const auto& p = ctx.palette;
+    const auto& look = kStemLook[static_cast<std::size_t>(type)];
+    const Box b = stemTypeBox(type);
+    const RectF r{b.x, b.y, b.w, b.h};
+    const bool chosen = type == view.stemType, lit = chosen || (view.stemType < 0 && from.count > 0);
+    controlFill(dl, r, opaque(look.rgb, lit ? 1.0f : 0.15f));
+    controlFrame(dl, r, opaque(look.rgb), static_cast<float>(tk::borderHairline));
+    if (chosen)
+        controlMark(dl, r, p.text, 3);
+    const std::uint32_t ink = lit ? p.bg : p.text;
+    constexpr float kPad = 10;
+    dl.text(b.x + kPad, b.y + 27, Align::Left, TextStyleId::BodyStrong, ink, look.name);
+    dl.text(b.x + kPad, b.y + 53, Align::Left, TextStyleId::Caption, ink, fromText(from, ctx, b.w - 2 * kPad));
+}
+
+// Where a stem is heard from: a waveform for each of its takes, under each other, as their loops go round
+void stemRow(DrawList& dl, const HomeView& view, const UiContext& ctx, int type, const Players& from)
+{
+    const auto& p = ctx.palette;
+    const std::uint32_t rgb = kStemLook[static_cast<std::size_t>(type)].rgb;
+    const Box b = stemRowBox(type);
+    if (from.count == 0)
+    {
+        dl.stroke({b.x, b.y, b.w, b.h}, opaque(rgb, 0.25f), static_cast<float>(tk::borderHairline));
         return;
     }
-    std::size_t at = 0;
-    for (std::size_t i = name.find(' '); i != std::string::npos; i = name.find(' ', i + 1))
-        if (ctx.measure(kStyle, name.substr(0, i)) <= width)
-            at = i;
-    if (at != 0)
-        dl.text(x, b.y + 27, Align::Left, kStyle, ink, name.substr(0, at));
-    dl.text(x, at != 0 ? b.y + 44 : b.y + 35, Align::Left, kStyle, ink,
-            fittedName(ctx.measure, kStyle, at != 0 ? name.substr(at + 1) : name, width));
-}
-
-// A block for each stem, in its colour while the take plays it
-void chips(DrawList& dl, const TakeStems& s, const Box& b, const ::gui::tokens::Palette& p)
-{
-    constexpr float kChipH = 8, kGap = 3;
-    const float left = b.x + tk::space[2], w = (b.w - 2 * tk::space[2] - (kStemTypes - 1) * kGap) / kStemTypes;
-    for (std::size_t type = 0; type < s.on.size(); ++type)
+    constexpr int kMostLanes = 3; // more would be too thin: the button counts them all
+    constexpr float kGap = 2, kTagH = 11;
+    const int lanes = std::min(from.count, kMostLanes);
+    const float h = (b.h - static_cast<float>(lanes - 1) * kGap) / static_cast<float>(lanes);
+    for (int i = 0; i < lanes; ++i)
     {
-        const RectF chip{left + static_cast<float>(type) * (w + kGap), b.y + b.h - kChipH - 6, w, kChipH};
-        dl.fill(chip, p.bg); // stands out of a pad in its own colour
-        if (s.on[type])
-            dl.fill(chip, opaque(kStemLook[type].rgb));
-        dl.stroke(chip, opaque(kStemLook[type].rgb, 0.45f), static_cast<float>(tk::borderHairline));
+        const auto pad = static_cast<std::size_t>(from.pads[static_cast<std::size_t>(i)]);
+        const auto& c = view.takes.cells[pad];
+        const auto& s = view.stems[pad];
+        const bool split = s.state == TakeStems::State::Split, heard = s.main != s.waiting;
+        const std::uint32_t ink = split ? opaque(rgb) : p.muted;
+        const float top = std::round(b.y + static_cast<float>(i) * (h + kGap));
+        const RectF r{b.x, top, b.w, std::round(h)};
+        dl.stroke(r, withAlpha(ink, 0.5f), static_cast<float>(tk::borderHairline));
+        const RectF wave{r.x + 2, r.y + 2, r.w - 4, r.h - 4};
+        takeWave(dl, c,
+                 split ? std::span<const base::WaveColumn>(view.stemWaves[pad][static_cast<std::size_t>(type)])
+                       : std::span<const base::WaveColumn>(c.overview),
+                 wave, wave.x, wave.w, ink, heard ? 0.85f : 0.35f);
+        std::string tag = std::to_string(pad + 1) + "  " + (c.name.empty() ? std::string("UNNAMED") : c.name);
+        tag = fittedName(ctx.measure, TextStyleId::Caption, tag, wave.w * 0.6f);
+        waveTag(dl, ctx, {wave.x, wave.y, wave.w, kTagH}, Align::Left, tag, heard ? p.text : p.muted);
+        if (! split)
+            waveTag(dl, ctx, {wave.x, wave.y, wave.w, kTagH}, Align::Right, "NOT SPLIT", p.muted);
+        if (heard)
+            dl.fill({std::floor(wave.x + wave.w * std::clamp(c.progress, 0.0f, 1.0f)), wave.y, 2, wave.h}, p.text);
     }
 }
 
-void stemPad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
+// A bar for each stem under each other, as the rows are, in its colour while the take plays it. Dimmer off MAIN.
+void stemBars(DrawList& dl, const TakeStems& s, const RectF& r, const ::gui::tokens::Palette& p)
 {
-    using State = TakeStems::State;
+    constexpr float kGap = 3;
+    const float h = std::floor((r.h - (kStemTypes - 1) * kGap) / kStemTypes);
+    for (std::size_t type = 0; type < s.on.size(); ++type)
+    {
+        const RectF bar{r.x, r.y + static_cast<float>(type) * (h + kGap), r.w, h};
+        dl.fill(bar, p.bg); // stands out of a pad in its own colour
+        if (s.on[type])
+            dl.fill(bar, opaque(kStemLook[type].rgb, s.main ? 1.0f : 0.45f));
+        dl.stroke(bar, opaque(kStemLook[type].rgb, 0.45f), static_cast<float>(tk::borderHairline));
+    }
+}
+
+void splitProgress(DrawList& dl, const TakeStems& s, const RectF& r, const ::gui::tokens::Palette& p)
+{
+    if (s.state == TakeStems::State::Splitting && s.percent > 0)
+        dl.fill(
+            {r.x + kControlRadius, r.y + r.h - 3, (r.w - 2 * kControlRadius) * static_cast<float>(s.percent) / 100, 3},
+            p.cue);
+}
+
+// A pad beside the rows: its number, and which stems its take plays
+void smallPad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
+{
     const auto& p = ctx.palette;
     const auto i = static_cast<std::size_t>(pad);
     const auto& s = view.stems[i];
     const auto& c = view.takes.cells[i];
-    const Box b = bigPadBox(kStemPadsBox, pad);
+    const Box b = stemPadBox(-1, pad);
     const RectF r{b.x, b.y, b.w, b.h};
-    const bool split = s.state == State::Split;
-    PadColours k = padColours(padLook(c), ctx, 0.35f);
-    if (view.stemType >= 0 && s.state != State::NoTake)
-    {
-        // Only the stem chosen counts: in its colour where MAIN plays it
-        const auto type = static_cast<std::size_t>(view.stemType);
-        const auto rgb = kStemLook[type].rgb;
-        const bool heard =
-            split && s.on[type] && s.main && (! s.waiting || ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs));
-        k.fill = ! split ? p.surface : opaque(rgb, heard ? 0.75f : 0.08f);
-        k.frame = split ? opaque(rgb, heard ? 1.0f : 0.4f) : p.line;
-        k.text = heard ? p.bg : split ? p.text : p.muted;
-    }
+    const PadColours k = padColours(padLook(c), ctx, 0.35f);
     if (k.fill != 0)
         controlFill(dl, r, k.fill);
     controlFrame(dl, r, k.frame, k.frameWidth);
-    if (s.state == State::Splitting && s.percent > 0)
-        dl.fill(
-            {r.x + kControlRadius, r.y + r.h - 3, (r.w - 2 * kControlRadius) * static_cast<float>(s.percent) / 100, 3},
-            p.cue);
+    splitProgress(dl, s, r, p);
     if (pad == view.takes.selected && c.state != TakeCell::State::Empty)
         controlMark(dl, r, p.text, 3);
-    const float top = b.y + 11;
-    dl.text(b.x + tk::space[2], top, Align::Left, TextStyleId::Label, k.text, std::to_string(pad + 1));
-    if (s.state == State::NoTake)
+    constexpr float kPad = 7, kNumberY = 13, kBarsY = 25;
+    dl.text(r.x + kPad, r.y + kNumberY, Align::Left, TextStyleId::Label, k.text, std::to_string(pad + 1));
+    if (s.state == TakeStems::State::Split)
+        stemBars(dl, s, {r.x + kPad, r.y + kBarsY, r.w - 2 * kPad, r.h - kBarsY - kPad}, p);
+    else if (s.state != TakeStems::State::NoTake)
+        dl.text(r.x + r.w * 0.5f, r.y + r.h * 0.6f, Align::Centre, TextStyleId::Caption, k.text, splitText(s, true));
+}
+
+// A pad once a type is chosen: only that stem of its take counts, in its colour where MAIN plays it
+void typePad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
+{
+    const auto& p = ctx.palette;
+    const auto i = static_cast<std::size_t>(pad), type = static_cast<std::size_t>(view.stemType);
+    const auto& s = view.stems[i];
+    const auto& c = view.takes.cells[i];
+    const Box b = stemPadBox(view.stemType, pad);
+    const RectF r{b.x, b.y, b.w, b.h};
+    const std::uint32_t rgb = kStemLook[type].rgb;
+    const bool take = s.state != TakeStems::State::NoTake, split = s.state == TakeStems::State::Split;
+    const bool plays = split && s.on[type] && s.main;
+    const bool heard = plays && (! s.waiting || ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkFastMs));
+    const std::uint32_t ink = split ? p.text : p.muted;
+    if (take)
+        controlFill(dl, r, split ? opaque(rgb, heard ? 0.3f : 0.05f) : p.surface);
+    controlFrame(dl, r, split ? opaque(rgb, heard ? 1.0f : 0.4f) : p.line,
+                 static_cast<float>(heard ? tk::borderFocus : tk::borderHairline));
+    splitProgress(dl, s, r, p);
+    if (pad == view.takes.selected && c.state != TakeCell::State::Empty)
+        controlMark(dl, r, p.text, 3);
+    constexpr float kPad = 8, kTopY = 13, kNameX = 32, kWaveY = 25;
+    dl.text(r.x + kPad, r.y + kTopY, Align::Left, TextStyleId::Label, ink, std::to_string(pad + 1));
+    if (! take)
         return;
-    dl.text(b.x + b.w - tk::space[2] - 10, top, Align::Right, TextStyleId::Caption, k.text, stateText(s));
-    nameLines(dl, ctx, c.name, b, k.text);
-    if (split)
-        chips(dl, s, b, p);
+    padName(dl, ctx, c.name, r.x + kNameX, r.y + kTopY, r.w - kNameX - kPad, pad == view.takes.selected, ink, false);
+    if (! split)
+    {
+        dl.text(r.x + r.w * 0.5f, r.y + r.h * 0.6f, Align::Centre, TextStyleId::Caption, p.muted, splitText(s, false));
+        return;
+    }
+    const RectF wave{r.x + kPad, r.y + kWaveY, r.w - 2 * kPad, r.h - kWaveY - kPad};
+    takeWave(dl, c, view.stemWaves[i][type], wave, wave.x, wave.w, opaque(rgb), plays ? 1.0f : 0.45f);
+    if (plays && ! s.waiting)
+        dl.fill({std::floor(wave.x + wave.w * std::clamp(c.progress, 0.0f, 1.0f)), wave.y, 1, wave.h},
+                withAlpha(p.text, 0.7f));
 }
 } // namespace
 
 void stemPage(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
-    const auto& p = ctx.palette;
+    const bool chosen = view.stemType >= 0;
     for (int type = 0; type < kStemTypes; ++type)
     {
-        const auto& look = kStemLook[static_cast<std::size_t>(type)];
-        const Box b = stemTypeBox(type);
-        const bool on = type == view.stemType;
-        controlFill(dl, {b.x, b.y, b.w, b.h}, opaque(look.rgb, on ? 1.0f : 0.15f));
-        controlFrame(dl, {b.x, b.y, b.w, b.h}, opaque(look.rgb), static_cast<float>(tk::borderHairline));
-        dl.text(b.x + b.w * 0.5f, b.y + b.h * 0.5f, Align::Centre, TextStyleId::BodyStrong, on ? p.bg : p.text,
-                look.name);
+        const Players from = playersOf(view, type);
+        typeButton(dl, view, ctx, type, from);
+        if (! chosen)
+            stemRow(dl, view, ctx, type, from);
     }
     for (int pad = 0; pad < 16; ++pad)
-        stemPad(dl, view, pad, ctx);
+        chosen ? typePad(dl, view, pad, ctx) : smallPad(dl, view, pad, ctx);
 }
 } // namespace gui::home

@@ -55,8 +55,8 @@ void passes(DrawList& dl, const SequenceView& s, const SequenceView::Row& row, c
     if (perRound < 6) // too short to tell apart
     {
         dl.fill({kSequenceBox.x, r.y, kSequenceBox.w, r.h}, withAlpha(ink, 0.12f));
-        takeWave(dl, cell, {kSequenceBox.x, r.y + kInset, kSequenceBox.w, r.h - 2 * kInset}, beatX(s, row.first),
-                 perRound, ink, row.heard ? 0.8f : 0.35f);
+        takeWave(dl, cell, cell.overview, {kSequenceBox.x, r.y + kInset, kSequenceBox.w, r.h - 2 * kInset},
+                 beatX(s, row.first), perRound, ink, row.heard ? 0.8f : 0.35f);
         return;
     }
     const int count = static_cast<int>(std::ceil((s.beats - row.first) / row.round));
@@ -69,7 +69,7 @@ void passes(DrawList& dl, const SequenceView& s, const SequenceView::Row& row, c
         const bool now = row.heard && s.at >= from && s.at < to;
         const RectF block{x0, r.y, x1 - x0, r.h};
         dl.fill(block, withAlpha(ink, now ? 0.35f : 0.1f));
-        takeWave(dl, cell, {x0, r.y + kInset, x1 - x0, r.h - 2 * kInset}, beatX(s, from), perRound, ink,
+        takeWave(dl, cell, cell.overview, {x0, r.y + kInset, x1 - x0, r.h - 2 * kInset}, beatX(s, from), perRound, ink,
                  now         ? 1.0f
                  : row.heard ? 0.45f
                              : 0.3f);

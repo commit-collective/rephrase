@@ -30,13 +30,15 @@ inline Box tileBox(int i) noexcept
     return {std::round(kTilesLeft + static_cast<float>(i) * (kTilesWidth + kTilesGap)), kTilesTop, kTilesWidth,
             kTilesHeight};
 }
+// The pages without the decks' tiles have one line under the header, and their content starts under it
+inline constexpr float kSlimTitleY = 63, kSlimTop = 76;
 // The meters at the left edge, a pair: IN (LINE IN) then OUT (MAIN, what Rephrase plays). Each is a
 // label over a column of two thin sides, L and R. They start under the title row and end with the content.
 inline constexpr float kMeterX = 4, kMeterW = 12, kMeterPitch = 26, kMeterLabelH = 16, kMeterBottom = kContentBottom;
 inline constexpr float kMetersRight = kMeterX + kMeterPitch + kMeterW; // the content starts a little right of it
 inline constexpr float meterTop(Frame frame) noexcept
 {
-    return frame == Frame::Grid ? 76 : 118;
+    return frame == Frame::Grid ? kSlimTop : 118;
 }
 inline constexpr Box meterBox(Frame frame, int which) noexcept // 0 IN, 1 OUT, label included
 {
@@ -46,11 +48,11 @@ inline constexpr Box meterBox(Frame frame, int which) noexcept // 0 IN, 1 OUT, l
 // The frames with the meters, and those with the decks' tiles and the A B C boxes under the header
 inline constexpr bool hasMeters(Frame frame) noexcept
 {
-    return frame == Frame::Grid || frame == Frame::Take || frame == Frame::Stems;
+    return frame == Frame::Grid || frame == Frame::Take;
 }
 inline constexpr bool hasTiles(Frame frame) noexcept
 {
-    return frame == Frame::Sequence || frame == Frame::Capture || frame == Frame::Take || frame == Frame::Stems;
+    return frame == Frame::Sequence || frame == Frame::Capture || frame == Frame::Take;
 }
 // A touch on the IN meter, with a finger's width round it, but not into OUT.
 inline bool inMeterAt(Frame frame, int x, int y) noexcept

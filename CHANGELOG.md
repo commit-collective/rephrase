@@ -29,6 +29,12 @@ The screen takes about half the processor time it did.
 - Touch a bar on it to choose what to keep, then press a pad or REC.
 - BACK leaves the sampling page for the page you came from.
 
+### Stems
+
+- The stem page has a row for each stem, with the waveforms of the takes that MAIN plays it from.
+- Each pad on it has a bar for every stem, in the order of the rows, filled while its take plays that stem.
+- With a stem chosen, the pads show the waveform of that stem alone.
+
 ### Snapshots
 
 - View B shows the page of snapshots on the step keys. Each has a map of the pads that stay, come in and go out.

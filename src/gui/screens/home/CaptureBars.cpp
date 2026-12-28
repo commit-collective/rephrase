@@ -149,7 +149,7 @@ void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
     else if (c.state == S::Playing)
     {
         const RectF wave{r.x + pad2, r.y + 28, r.w - 2 * pad2, r.h - 36};
-        takeWave(dl, c, wave, wave.x, wave.w, c.onMain ? p.on : p.text, c.onMain ? 1.0f : 0.6f);
+        takeWave(dl, c, c.overview, wave, wave.x, wave.w, c.onMain ? p.on : p.text, c.onMain ? 1.0f : 0.6f);
     }
     if (n == view.takes.selected && c.state != S::Empty)
         controlMark(dl, r, p.text, 3);

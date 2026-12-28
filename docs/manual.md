@@ -557,16 +557,20 @@ Split takes play without it.
 
 ### The stem page
 
-Press **SCALE** to open the page, and SCALE or BACK to close it. It shows the 16 takes as they lie on the pads. Under
-each name, a split take has a chip for every stem, filled in the stem's colour while the take plays it: orange for DRUMS,
-red for BASS, green for VOCALS and blue for OTHER.
+Press **SCALE** to open the page, and SCALE or BACK to close it. It has a row for each stem: orange for DRUMS, red for
+BASS, green for VOCALS and blue for OTHER. A row shows the waveform of the take that plays the stem on MAIN, as its loop
+goes round, and the button at its left says which pad it comes from. Takes that play the same stem share the row, up to
+three of them. A take that isn't split is in every row, in grey, since it plays all of its stems.
+
+At the right are the 16 pads. A split take has a bar for each stem, in the same order as the rows, filled while the take
+plays it. The bars are dimmer when the take isn't on MAIN. The line at the top names the selected take.
 
 With no stem chosen, the pads start and stop their takes as on the other pages. A tap on the screen only selects a take.
 
 - **SHIFT + a pad** splits its take. The take keeps playing, and its pad on the screen shows how far the split is. You
   can ask for several takes. They are split one after the other.
 - **Tap a stem** at the left of the screen to choose it. The 16 pads then stand for that stem alone. Tap it again to
-  let it go, or tap another one.
+  let it go, or tap another one. The pads grow over the page and show the waveform of that stem for each take.
 
 With a stem chosen:
 
@@ -575,7 +579,8 @@ With a stem chosen:
 - **SHIFT + a pad** adds the take to the ones that play the stem.
 - A pad is bright in the stem's colour when you hear that stem from it on MAIN, dim
   otherwise.
-- A pad whose take isn't split is dim white. Press it to split the take. It blinks until the stems are there.
+- A pad whose take isn't split is dim white, and says PRESS TO SPLIT on the screen. Press it to split the take. It
+  blinks until the stems are there.
 
 You can also tap the pads on the screen.
 
@@ -809,8 +814,8 @@ MAIN is at the bottom. LINE IN has a lane when no deck is on the link.
 A and C show up to eight take rows, in pad order. With more takes, the rows go first to the selected one,
 then to those recording or armed, then to those you hear. In A, "N HIDDEN" counts
 the rest. On the sampling page the selected take's number, BPM and name sit above small pads at the right. The BPM is the
-one the take was recorded at, and stays the same when the master's tempo changes. The SLICE, HOT SLICE, stem and FX
-pages show it too.
+one the take was recorded at, and stays the same when the master's tempo changes. The SLICE, HOT SLICE and FX pages show
+it there too, and the stem page at the top.
 
 On a pad the number and the length stay in the top corners. On a big pad the name sits between them, and what the
 take waits for is over its waveform. A long name is cut with "...", but its BPM and number stay at the end. On the selected

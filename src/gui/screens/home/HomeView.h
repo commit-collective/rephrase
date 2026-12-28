@@ -567,6 +567,8 @@ struct TakeStems
     bool main = false;    // on MAIN, or on its way there
     bool waiting = false; // its launch or its stop waits for the launch quantize
 };
+// The waveforms of a split take's stems, each as its overview is
+using StemWaves = std::array<std::array<base::WaveColumn, TakeCell::kOverview>, kStemTypes>;
 
 // The 16 beats MAIN goes round in, a pad each, and its loop on them. Places are in beats of the round.
 inline constexpr int kLoopCells = 16, kLoopWave = 28 * kLoopCells; // the waveform's columns
@@ -631,7 +633,8 @@ struct HomeView
     std::array<base::WaveColumn, kSliceWave> sliceWave{};
     GrooveView groove;
     std::array<TakeStems, 16> stems{}; // for the stem page, a take each
-    int stemType = -1;                 // the type its pads switch, -1 for none
+    std::array<StemWaves, 16> stemWaves{};
+    int stemType = -1; // the type its pads switch, -1 for none
     LoopView loop;
     std::string_view name, version;
     LinkView link;

@@ -70,7 +70,7 @@ ${CXX:-c++} $flags tests/mix_file_test.cpp src/app/MixFile.cpp src/app/SessionFi
     src/app/SettingsList.cpp src/app/TakeName.cpp src/base/Log.cpp src/base/threads/Spawn.cpp \
     src/base/threads/ThreadMap.cpp src/base/os/linux/Thread.cpp src/base/os/posix/Memory.cpp \
     src/base/os/posix/Time.cpp src/base/os/linux/File.cpp -o "$out/mix_file_test"
-${CXX:-c++} $flags tests/timeline_test.cpp src/app/Timeline.cpp src/app/ShownTakes.cpp src/link/Analysis.cpp -o "$out/timeline_test"
+${CXX:-c++} $flags -I"$out" tests/timeline_test.cpp src/app/Timeline.cpp src/app/ShownTakes.cpp src/link/Analysis.cpp -o "$out/timeline_test"
 ${CXX:-c++} $flags tests/sequence_test.cpp src/app/Sequence.cpp src/app/ShownTakes.cpp -o "$out/sequence_test"
 ${CXX:-c++} $flags tests/past_bars_test.cpp src/app/PastBars.cpp src/app/Timeline.cpp src/app/ShownTakes.cpp src/engine/BeatGrid.cpp \
     src/link/Analysis.cpp -o "$out/past_bars_test"

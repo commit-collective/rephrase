@@ -141,6 +141,30 @@ void takesInTurns()
     CHECK(turns == once);
 }
 
+// A split take's stems: each its own waveform, the louder of its sides, and the same whatever the turns
+void partsOfStems()
+{
+    constexpr std::size_t kFrames = 1000;
+    std::vector<float> stems(8 * kFrames);
+    stems[8 * 10 + 1] = -0.5f; // the first stem, at the right
+    stems[8 * 999 + 6] = 1.0f; // the last one, at the left
+    std::array<std::array<base::WaveColumn, 10>, 4> once{}, turns{};
+    std::size_t next = 0;
+    std::uint32_t budget = 1u << 20;
+    app::readStemParts(stems.data(), kFrames, once, next, budget);
+    CHECK(next == 10 && once[0][0].level == base::WaveColumn::scaled(0.5f) && once[3][9].level == 255);
+    CHECK(once[0][1].level == 0 && once[1][0].level == 0 && once[3][8].level == 0);
+    next = 0;
+    int count = 0;
+    for (; next < 10 && count < 100; ++count)
+    {
+        budget = 250;
+        app::readStemParts(stems.data(), kFrames, turns, next, budget);
+        CHECK(budget == 0);
+    }
+    CHECK(count == 5 && turns == once);
+}
+
 void partsOfATake()
 {
     std::array<base::WaveColumn, 8> w{};
@@ -170,6 +194,7 @@ int main()
     styles();
     takesInTurns();
     partsOfATake();
+    partsOfStems();
     if (failures == 0)
         std::printf("wave test: ok\n");
     return failures == 0 ? 0 : 1;

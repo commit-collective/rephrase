@@ -686,6 +686,27 @@ void Home::fillStems()
     }
 }
 
+// The stem page's waveforms, a few parts a turn as the overviews
+void Home::readStemWaves(std::uint32_t& budget)
+{
+    if (! stemsPage())
+        return;
+    for (std::size_t i = 0; i < stemReads_.size(); ++i)
+    {
+        if (view_.stems[i].state != gui::home::TakeStems::State::Split)
+            continue;
+        auto& at = stemReads_[i];
+        auto& waves = view_.stemWaves[i];
+        const auto asset = padAudio_[i].asset;
+        if (at.of != asset)
+        {
+            at = {asset, 0};
+            waves = {};
+        }
+        readStemParts(audio_.stems(asset), audio_.length(asset), waves, at.next, budget);
+    }
+}
+
 // What the selected take's slices play, worked out once a frame for the screen as the engine does for the sound
 void Home::fillGroove()
 {
@@ -1694,7 +1715,7 @@ void Home::touch(int x, int y)
     }
     else if (const int type = stemsPage() ? gui::home::stemTypeAt(x, y) : -1; type >= 0)
         pickStemType(type);
-    else if (const int slot = stemsPage() ? page_.slotOf(gui::home::stemPadAt(x, y)) : -1; slot >= 0)
+    else if (const int slot = stemsPage() ? page_.slotOf(gui::home::stemPadAt(view_.stemType, x, y)) : -1; slot >= 0)
     {
         if (view_.stemType >= 0 || shift_)
             stemPad(slot, lastFrameMs_);
@@ -1918,6 +1939,7 @@ void Home::readTakes(double nowMs)
     keepAudio(s);
     readSplits();
     fillStems();
+    readStemWaves(budget);
     fillLoop();
     wear(nowMs);
     t.firstStep = snapshotPage_ * kSnapshotsPerPage + 1;

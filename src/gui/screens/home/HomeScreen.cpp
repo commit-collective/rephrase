@@ -374,6 +374,14 @@ void takes(DrawList& dl, const TakesView& t, const UiContext& ctx)
             browseMark(dl, {b.x, b.y, b.w, b.h}, ctx.palette);
     }
 }
+// The note for the DJ, flush with `right`. Gives where what stands before it has to end.
+float noteText(DrawList& dl, const HomeView& view, const UiContext& ctx, float y, float right)
+{
+    if (view.note.empty())
+        return right;
+    dl.text(right, y, Align::Right, TextStyleId::Caption, ctx.palette.warn, view.note);
+    return right - ctx.measure(TextStyleId::Caption, view.note) - tk::space[5];
+}
 // The input deck and its track, as the drive it is on names it, or the input inside Rephrase, centred on `y`. The
 // note for the DJ at the right.
 void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y, float right = kRight)
@@ -381,11 +389,7 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y,
     using T = LinkView::Title;
     const auto& p = ctx.palette;
     const auto& link = view.link;
-    if (! view.note.empty())
-    {
-        dl.text(right, y, Align::Right, TextStyleId::Caption, p.warn, view.note);
-        right -= ctx.measure(TextStyleId::Caption, view.note) + tk::space[5];
-    }
+    right = noteText(dl, view, ctx, y, right);
     if (link.internal != 0) // cut from Rephrase itself: no deck, no track
     {
         dl.text(kLeft, y, Align::Left, TextStyleId::Caption, p.accent, inputText(link.internal));
@@ -427,31 +431,55 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y,
     dl.text(x, y, Align::Left, TextStyleId::Label, p.muted, text);
 }
 
-// The panel over the miniature pads: the selected take by its number, its own tempo and its name, which scrolls when
-// too long.
-void selectedTake(DrawList& dl, const HomeView& view, const UiContext& ctx)
+// The selected take by its number and its own tempo, from `x`. Gives where that ends, and the take, or nullptr with
+// none selected.
+struct TakeHead
+{
+    const TakeCell* take = nullptr;
+    float end = 0;
+};
+TakeHead takeHead(DrawList& dl, const HomeView& view, const UiContext& ctx, float x, float y)
 {
     const auto& p = ctx.palette;
     const int sel = view.takes.selected;
-    const float y = kPanelTop + 6;
     if (sel < 0 || sel >= static_cast<int>(view.takes.cells.size()) ||
         view.takes.cells[static_cast<std::size_t>(sel)].state == TakeCell::State::Empty)
     {
-        dl.text(kPanelLeft, y, Align::Left, TextStyleId::Label, p.muted, "NO TAKE SELECTED");
-        return;
+        dl.text(x, y, Align::Left, TextStyleId::Label, p.muted, "NO TAKE SELECTED");
+        return {};
     }
     const auto& c = view.takes.cells[static_cast<std::size_t>(sel)];
     char text[16];
     std::snprintf(text, sizeof text, "TAKE %d", sel + 1);
-    dl.text(kPanelLeft, y, Align::Left, TextStyleId::Label, p.accent, text);
+    dl.text(x, y, Align::Left, TextStyleId::Label, p.accent, text);
+    x += ctx.measure(TextStyleId::Label, text) + 2 * tk::space[2];
     if (c.bpm > 0)
     {
-        const float x = kPanelLeft + ctx.measure(TextStyleId::Label, text) + 2 * tk::space[2];
         std::snprintf(text, sizeof text, "%.1f BPM", static_cast<double>(c.bpm));
         dl.text(x, y, Align::Left, TextStyleId::Label, p.muted, text);
+        x += ctx.measure(TextStyleId::Label, text) + 2 * tk::space[2];
     }
-    padName(dl, ctx, c.name.empty() ? std::string("UNNAMED") : c.name, kPanelLeft, y + 24, kRight - kPanelLeft, true,
-            c.name.empty() ? p.muted : p.text, true);
+    return {&c, x};
+}
+// Its name, which scrolls when too long
+void takeName(DrawList& dl, const UiContext& ctx, const TakeCell& c, float x, float y, float width, bool large)
+{
+    padName(dl, ctx, c.name.empty() ? std::string("UNNAMED") : c.name, x, y, width, true,
+            c.name.empty() ? ctx.palette.muted : ctx.palette.text, large);
+}
+// The panel over the miniature pads: the selected take on two lines
+void selectedTake(DrawList& dl, const HomeView& view, const UiContext& ctx)
+{
+    const float y = kPanelTop + 6;
+    if (const TakeHead head = takeHead(dl, view, ctx, kPanelLeft, y); head.take != nullptr)
+        takeName(dl, ctx, *head.take, kPanelLeft, y + 24, kRight - kPanelLeft, true);
+}
+// The same on the one line of a page without the decks' tiles, the note for the DJ at the right
+void takeRow(DrawList& dl, const HomeView& view, const UiContext& ctx)
+{
+    const float right = noteText(dl, view, ctx, kSlimTitleY, kRight);
+    if (const TakeHead head = takeHead(dl, view, ctx, kLeft, kSlimTitleY); head.take != nullptr)
+        takeName(dl, ctx, *head.take, head.end, kSlimTitleY, right - head.end, false);
 }
 
 // The header, each value centred under its label: Rephrase's transport, the master's bar and tempo, the input deck,
@@ -648,13 +676,14 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         captureBars(dl, view, ctx);
         break;
     case Frame::Stems:
+        takeRow(dl, view, ctx);
         stemPage(dl, view, ctx);
         break;
     case Frame::Pads:
         padsView(dl, view, ctx);
         break;
     case Frame::Grid:
-        titleRow(dl, view, ctx, 63);
+        titleRow(dl, view, ctx, kSlimTitleY);
         gridLanes(dl, view, ctx);
         break;
     case Frame::Arranger:

@@ -27,7 +27,7 @@ add_executable(${APP_NAME}
     Navigator.cpp
     PastBars.cpp
     ProjectPage.cpp
-    ScenePage.cpp
+    SnapshotsPage.cpp
     Sequence.cpp
     SessionFile.cpp
     Sessions.cpp

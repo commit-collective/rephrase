@@ -2,8 +2,9 @@
 
 #include "app/Home.h"
 #include "app/ProjectPage.h"
-#include "app/ScenePage.h"
 #include "app/SettingsPage.h"
+#include "app/SnapshotsPage.h"
+#include "gui/screens/home/HomeLayout.h"
 
 namespace app
 {
@@ -14,8 +15,8 @@ Page Navigator::current() const
         p.kind = PageKind::Settings;
     else if (project_.isOpen())
         p.kind = PageKind::Project;
-    else if (scene_.isOpen())
-        p.kind = PageKind::Scene;
+    else if (snapshots_.isOpen())
+        p.kind = PageKind::SnapshotTable;
     return p;
 }
 
@@ -32,7 +33,7 @@ void Navigator::lamps(surface::LampFrame& f) const
     const PageKind shown = current().kind;
     if (overHome(shown)) // Home's page is still open under this one, out of sight
     {
-        for (const C key : {C::PadModeMute, C::PadModeSlice, C::PadModeHotSlice, C::PadModeScale, C::FxSelect})
+        for (const C key : {C::PadModeSlice, C::PadModeHotSlice, C::PadModeScale, C::FxSelect})
             f[key] = {};
         if (home_.page().kind == PageKind::Loop && f[C::StripModeRepeat].mode == M::On) // a loop's blink stays
             f[C::StripModeRepeat] = {};
@@ -43,7 +44,6 @@ void Navigator::lamps(surface::LampFrame& f) const
                 f[key] = {};
     }
     f[C::ExtProject] = {shown == PageKind::Project ? M::On : M::Off, surface::lampcolour::white};
-    f[C::Scene] = {shown == PageKind::Scene ? M::On : M::Off, surface::lampcolour::white};
 }
 
 bool Navigator::control(const hal::ControlEvent& e, double nowMs)
@@ -73,11 +73,6 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
     if (e.control == C::ExtProject && press)
     {
         toggle(PageKind::Project);
-        return true;
-    }
-    if (e.control == C::Scene && press)
-    {
-        toggle(PageKind::Scene);
         return true;
     }
     if (e.control == C::PadModeSlice && press)
@@ -110,11 +105,20 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
         toggle(PageKind::Arranger);
         return true;
     }
-    // A layout or the mode picked under PROJECT or SCENE is shown, not left out of sight. Home does the rest.
+    // A layout or the mode picked under PROJECT or the snapshots is shown, not left out of sight. Home does the rest.
     const bool layout = e.control == C::Bar1 || e.control == C::Bar2 || e.control == C::Bar3;
     if ((layout || e.control == C::LiveSampling) && press && ! shift_ && overHome(current().kind))
         show({PageKind::Layout, home_.page().layout, home_.page().sampling});
-    return project_.control(e, shift_, nowMs) || scene_.control(e, shift_, nowMs);
+    return project_.control(e, shift_, nowMs) || snapshots_.control(e, shift_, nowMs);
+}
+
+// The line over layout B's snapshots opens their table
+bool Navigator::touch(int x, int y)
+{
+    if (gui::home::frameOf(home_.view()) != gui::home::Frame::Pads || ! gui::home::kSnapshotLine.holds(x, y))
+        return false;
+    toggle(PageKind::SnapshotTable);
+    return true;
 }
 
 // A page's key: it opens the page over the layout, or shows the layout again, whatever was shown before the page
@@ -141,10 +145,10 @@ void Navigator::show(const Page& p)
         project_.open();
     else
         project_.close();
-    if (p.kind == PageKind::Scene)
-        scene_.open();
+    if (p.kind == PageKind::SnapshotTable)
+        snapshots_.open();
     else
-        scene_.close();
+        snapshots_.close();
     Page under = p;
     if (overHome(p.kind))
         under.kind = home_.page().kind; // Home's page stays as it was under this one

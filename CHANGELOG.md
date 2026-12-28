@@ -12,6 +12,10 @@ The screen takes about half the processor time it did.
 
 - PATTERN opens the arranger page. SHIFT + PATTERN plays and stops the arrangement, and RECORD on the page records it.
 - The arrangement is no longer view D. BAR 4 has no view now.
+- MUTE turns TRACK on and off, where the pads select a take without launching it.
+- SCENE turns CUE on and off. The snapshot table opens with a tap on SNAPSHOTS on view B.
+- On the FX and SLICE pages the pads select a take instead of launching it, until you tap MUTE.
+- On HOT SLICE, hold MUTE instead of SHIFT to pick another take.
 - LIVE SAMPLING opens a page of its own instead of a view, and a BAR key leaves it.
 - The large pads are on view B and the decks on view C. Rephrase starts on B until you pick another view.
 - The timeline starts at 8 bars ahead instead of 4, unless you set it yourself.

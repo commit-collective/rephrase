@@ -32,8 +32,9 @@ struct HomeCommand
         Sampling,     // LIVE SAMPLING
         Play,
         Stop,
-        Cue,        // MUTE
-        CueDrop,    // SHIFT + MUTE: back to what MAIN plays
+        Cue,        // SCENE
+        CueDrop,    // SHIFT + SCENE: back to what MAIN plays
+        Track,      // MUTE, or TRACK where there is one: value 1 down, 0 up
         StripFx,    // the strip: value 0 to 127, how much of MAIN's effect
         StripUp,    // the finger off the strip
         StripHold,  // STRIP HOLD
@@ -116,8 +117,10 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, bool shift) noexcept
         return {H::StripUp};
     if (e.control == C::StripHold && press)
         return {H::StripHold};
-    if (e.control == C::PadModeMute && press)
+    if (e.control == C::Scene && press)
         return {shift ? H::CueDrop : H::Cue};
+    if ((e.control == C::PadModeMute || e.control == C::PadModeTrack) && (press || e.kind == K::Release))
+        return {H::Track, press ? 1 : 0};
     if (e.control == C::PadModeHotSlice && press && shift)
         return {H::Vary};
     if (e.control == C::StripMode && press && shift)

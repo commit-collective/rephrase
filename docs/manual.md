@@ -42,7 +42,7 @@ Start with a playing deck, a steady beat and no active CDJ loop. Check that the 
 3. Press an empty pad before the next downbeat. It blinks red while waiting and stays red for one bar.
 4. When the pad dims, the take is recorded. Press **LIVE SAMPLING** to turn it off.
 5. The take waits in silence, and the six knobs now control it. To hear it before the audience does, press
-   **MUTE** to turn CUE on. See [Headphones](#headphones).
+   **SCENE** to turn CUE on. See [Headphones](#headphones).
 6. Press the pad. It flashes, then turns green as the take starts from the top on the master's next bar.
    Bring up the Rephrase channel on the mixer.
 7. Press the pad again to stop it on the next bar. Press it once more before the bar to cancel the stop.
@@ -171,7 +171,7 @@ from it. Recording a take over itself still works, since the old take plays on u
 
 **To delete a take**, hold SHIFT and its occupied pad for one second, then let go. Release early to cancel.
 Check the pad first. SHIFT + holding an occupied pad means delete. A short SHIFT + tap only
-selects the take.
+selects the take, as a pad does in [TRACK](#select-a-take-without-launching-it).
 
 **To copy a take**, hold SHIFT and its pad, then press an empty pad before you let go. The copy has the same sound, knobs,
 effects and name, and is selected so you can change it right away. It waits stopped until you launch it. The first take
@@ -182,20 +182,20 @@ is not deleted, and you can press more empty pads while you still hold it. A cop
 PHONES plays what MAIN plays, until you turn on **CUE**. Then what you do is heard in PHONES only, and the audience
 keeps hearing what MAIN played before.
 
-- **MUTE** turns CUE on. MAIN goes on with a loop of what it just played, long enough to hold every take on it once, up
+- **SCENE** turns CUE on. MAIN goes on with a loop of what it just played, long enough to hold every take on it once, up
   to 32 beats. Everything else works as before: pads, snapshots, PLAY, STOP, knobs, effects and loops. You just hear
   it in PHONES alone.
-- **MUTE again** brings what you hear in PHONES to MAIN on the next launch boundary, as a snapshot would.
-- **SHIFT + MUTE** drops your changes. On the next boundary the pads go back to what they were when CUE came on, and CUE
+- **SCENE again** brings what you hear in PHONES to MAIN on the next launch boundary, as a snapshot would.
+- **SHIFT + SCENE** drops your changes. On the next boundary the pads go back to what they were when CUE came on, and CUE
   stays on. MAIN's effect keeps its settings.
 - **SHIFT + LIVE SAMPLING** adds LINE IN to PHONES without changing modes. Tapping the IN meter does the same on
   the views that show it. The meter lights up when monitoring is on.
 
-CUE comes on at once when MAIN has already played its takes through since the last change. If not, MUTE blinks and the
-header counts the beats until it has. What you launch before that still goes to MAIN. Press MUTE again to call it off.
+CUE comes on at once when MAIN has already played its takes through since the last change. If not, SCENE blinks and the
+header counts the beats until it has. What you launch before that still goes to MAIN. Press SCENE again to call it off.
 With nothing on MAIN, MAIN stays silent while you work.
 
-MUTE stays lit while CUE is on, and the header shows PHONES under CUE. MAIN's loop has its effect in it, so the strip and
+SCENE stays lit while CUE is on, and the header shows PHONES under CUE. MAIN's loop has its effect in it, so the strip and
 the FX knobs change only what you hear. The OUT meter shows what the audience gets.
 
 While **LIVE SAMPLING** is lit you hear the input in PHONES and none of the takes. They come back when you turn it off.
@@ -211,9 +211,24 @@ track. When the master loops fewer beats than that, they fall on the loop's firs
 leads, they wait for its bars in the same way.
 It is not GRID: GRID says where a recording can begin, and LAUNCH QUANTIZE says when a pad you press takes effect.
 
-To edit a take without launching it, tap its clip or pad on the screen. Look for the outline around
-the selected take. Pressing a physical pad also selects it, but runs that pad's action. To only select it from the
-pads, tap the pad with **SHIFT** held. Let go within a second, since holding it deletes the take.
+### Select a take without launching it
+
+The knobs work on the selected take. Pressing a pad selects its take, but it also launches or stops it. **TRACK** makes
+the pads select only:
+
+- **Tap MUTE** to turn TRACK on, and again to turn it off.
+- **Hold MUTE** and press a pad for a quick pick. The pads launch again when you let go.
+
+On the SP-16 its TRACK key does the same. While TRACK is on, the key is lit and the box at the top right says TRACK. The
+pads light up in violet for the selected take, dim green for the ones that play and dim violet for the others. An empty
+pad does nothing.
+
+The FX and SLICE pages turn TRACK on by themselves, since their knobs belong to one take. Your pads launch
+again when you leave the page, or when you tap MUTE on it. The HOT SLICE, stem and LOOP pages turn it off, because their
+pads do something else. Hold MUTE there to pick another take. LIVE SAMPLING turns it off too.
+
+You can also tap a clip or a pad on the screen, or tap a pad with **SHIFT** held. Let go of that one within a second,
+since holding it deletes the take. Look for the outline around the selected take.
 
 ### Shape the selected take
 
@@ -301,9 +316,9 @@ while it waits for its bar, and slowly between green and white once the pads no 
 started or stopped. [VARY](#takes-that-vary-by-themselves) does it too: the key blinks while a variation plays that the
 snapshot does not have, and stops when the take is back. A snapshot whose take was lost is refused whole.
 
-Press **SCENE** to open the SCENE page, a table of the 64 snapshots with how many takes each holds and how many play
+Tap **SNAPSHOTS** on view B to open a table of the 64 snapshots with how many takes each holds and how many play
 on MAIN. Turn SELECT to choose one, and the step keys follow to its page. The push works like the step key: it stores into an empty snapshot and arms a
-stored one. SHIFT + push stores over it, and SHIFT + holding the push deletes it. BACK or SCENE closes the page. The
+stored one. SHIFT + push stores over it, and SHIFT + holding the push deletes it. BACK closes the page. The
 pads and the knobs still work with it open.
 
 Storing a snapshot is one edit, and so is arming one when it changes a take or a knob. What plays on MAIN is never
@@ -455,9 +470,9 @@ again.
 ### The SLICE page
 
 Press **SLICE** to edit the selected take. The strip at the top shows the whole recording, with the part that loops
-lit in it. The waveform under it shows that loop, cut into its slices. The pads keep launching and selecting takes
-while the page is open, and the small pads at the right show which one is selected. Tap one there to select a take
-without launching it. SLICE or BACK closes the page.
+lit in it. The waveform under it shows that loop, cut into its slices. The pads [select a take](#select-a-take-without-launching-it)
+without launching it while the page is open, and the small pads at the right show which one is selected. Tap MUTE to
+launch takes from here. SLICE or BACK closes the page.
 
 | Knob | What it changes |
 |---|---|
@@ -480,9 +495,9 @@ MARKER only sets the slices of the variations there. A pad on SLICE shows three 
 
 Press **HOT SLICE**, or tap **REGROOVE** on the SLICE page, to play variations of the selected take. The page looks like
 SLICE, but the pads now rearrange the take's slices while it plays. Each row changes them in its own way, gently on the
-left and wildly on the right. Hold SHIFT to see the takes again and press a pad to select another one.
+left and wildly on the right. Hold **MUTE** and press a pad to select another take.
 
-Press SLICE or tap REGROOVE again to go to the SLICE page, where the pads launch takes. The variation plays on there.
+Press SLICE or tap REGROOVE again to go to the SLICE page, where the pads select takes. The variation plays on there.
 HOT SLICE or BACK closes both.
 
 Knob 1 is **VARY** on this page and knob 3 is **DISTURB**. The other knobs are the same as on SLICE.
@@ -516,7 +531,7 @@ A change starts with the next slice, and the take stays in phase. The variations
 first slice always plays at its place, unless it is the only one. The waveform shows the result, with each changed
 slice on its row's colour and dropped ones empty.
 
-The selected take must be playing. With none selected the pads stay dim until you hold SHIFT and press a take. A
+The selected take must be playing. With none selected the pads stay dim until you hold MUTE and press a take. A
 variation belongs to its take and keeps playing after you close the page. Snapshots and sessions keep it, and NUDGE −
 undoes a change to it. You can also tap the variations on the screen.
 
@@ -630,8 +645,8 @@ the tempo.
 ### The FX page
 
 Press **FX** to open the page for the selected take. It lists the take's three effects in the order they play, with
-MAIN's effect below them. Tap one to put it on the knobs. The pads keep launching and selecting takes while the page is
-open. FX or BACK closes it.
+MAIN's effect below them. Tap one to put it on the knobs. The pads [select a take](#select-a-take-without-launching-it)
+without launching it while the page is open. Tap MUTE to launch takes from here. FX or BACK closes it.
 
 Each effect has a picture of what its knobs do to the sound, with a bar beside it for the amount. The gray part is the
 sound that comes in, and the colored part is what the effect makes of it:
@@ -777,13 +792,13 @@ Without SHIFT, press **BAR 1**, **2** or **3**, or tap **A**, **B** or **C** in 
 have no tiles, so leave them with a BAR key. BAR 4 has no view. The lit BAR key shows the view, and the small lamps above
 the keys show the [snapshot page](#snapshots). Rephrase starts on B the first time, then on the view you left.
 
-**BACK** returns to the page you were on before: the previous view, the sampling page, or the view under PROJECT, SCENE, the settings,
+**BACK** returns to the page you were on before: the previous view, the sampling page, or the view under PROJECT, the snapshot table, the settings,
 the SLICE and HOT SLICE pages, the stem page, the FX page, the LOOP page or the arranger page. Pressing the open
 page's own key shows the view again. Only that key is lit. **HOME** closes every page, the sampling page too, and shows the view.
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
 paused or about to start, the bar and the beat, the master's tempo or the own clock's, the deck the input follows and
-whether CUE is on. The box on the right reads PERFORM or SAMPLING. SAMPLING is
+whether CUE is on. The box on the right reads PERFORM or SAMPLING, or TRACK in violet while the pads only select. SAMPLING is
 outlined in red, and filled red while a take records. The bar is Rephrase's own count of the master's bars
 since it started following them, not the bar of the master's track. The beat is the master's beat in the
 bar.
@@ -892,13 +907,13 @@ Try ½ or ¼ beat for the last part of the bar. Tap LENGTH and START to return t
 
 ### Build the next part while MAIN goes on
 
-Press MUTE. MAIN loops what it was playing. Launch the new takes, swap a stem and shape the filters until it sounds
-right in the headphones. Store it on a step key if you want to keep it. Press MUTE again just before the bar, and
+Press SCENE. MAIN loops what it was playing. Launch the new takes, swap a stem and shape the filters until it sounds
+right in the headphones. Store it on a step key if you want to keep it. Press SCENE again just before the bar, and
 the audience hears it all at once.
 
 ### Compare two takes without sending either to MAIN
 
-Record the same passage on two empty pads with different OFFSET values. Press MUTE to
+Record the same passage on two empty pads with different OFFSET values. Press SCENE to
 turn CUE on, and switch between the takes. Listen against LINE IN with the input monitor on. Use POSITION
 for small corrections to one take and OFFSET to change where future recordings are cut.
 
@@ -1030,7 +1045,7 @@ The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and t
 | TOO SOON | The deck hasn't played for the requested duration. Let it play through another boundary. |
 | IN moves but you hear nothing | Turn on the input monitor with SHIFT + LIVE SAMPLING. |
 | A pad records instead of launching | Turn LIVE SAMPLING off. |
-| You hear a take but OUT doesn't show it | Turn CUE off with MUTE. |
+| You hear a take but OUT doesn't show it | Turn CUE off with SCENE. |
 | The wrong track was recorded | Check the mixer send and INPUT together. LINK carries no audio. |
 | No waveform ahead of the playhead | Check whether the player's media has a readable rekordbox export with analysis. |
 | STEMS NEED A COMPUTER | Set `stems_host` as in [Connect a computer](#connect-a-computer) and start Rephrase again. |

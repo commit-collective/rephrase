@@ -79,10 +79,16 @@ void panel()
     CHECK(app::homeCommand(ev(Control::StripHold, K::Press), s).kind == H::StripHold);
     CHECK(app::homeCommand(ev(Control::PadModeHotSlice, K::Press), s).kind == H::None);
     CHECK(app::homeCommand(ev(Control::StripMode, K::Press), s).kind == H::None); // the LOOP page's
-    CHECK(app::homeCommand(ev(Control::PadModeMute, K::Press), s).kind == H::Cue);
-    CHECK(app::homeCommand(ev(Control::PadModeMute, K::Release), s).kind == H::None);
+    CHECK(app::homeCommand(ev(Control::Scene, K::Press), s).kind == H::Cue);
+    CHECK(app::homeCommand(ev(Control::Scene, K::Release), s).kind == H::None);
+    for (const auto key : {Control::PadModeMute, Control::PadModeTrack})
+    {
+        const auto pressed = app::homeCommand(ev(key, K::Press), s), let = app::homeCommand(ev(key, K::Release), s);
+        CHECK(pressed.kind == H::Track && pressed.value == 1);
+        CHECK(let.kind == H::Track && let.value == 0);
+    }
     s = true;
-    CHECK(app::homeCommand(ev(Control::PadModeMute, K::Press), s).kind == H::CueDrop);
+    CHECK(app::homeCommand(ev(Control::Scene, K::Press), s).kind == H::CueDrop);
     CHECK(app::homeCommand(ev(Control::PadModeHotSlice, K::Press), s).kind == H::Vary);
     CHECK(app::homeCommand(ev(Control::StripMode, K::Press), s).kind == H::Loop);
     CHECK(app::homeCommand(ev(Control::Rec, K::Press), s).kind == H::RecRetro);

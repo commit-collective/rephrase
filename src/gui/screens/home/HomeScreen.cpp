@@ -597,7 +597,9 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
         recording = recording || padLook(c) == PadLook::Recording;
     const Box own = tileBox(4);
     const RectF mode{own.x, 8, kRight - own.x, kHeaderBottom - 14};
-    if (! view.sampling)
+    if (view.track) // over either mode: a pad does something else now
+        dl.fill(mode, p.accent);
+    else if (! view.sampling)
         dl.stroke(mode, p.lineStrong, static_cast<float>(tk::borderHairline));
     else if (recording)
         dl.fill(mode, p.danger);
@@ -606,9 +608,15 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
     // MAIN's loop shows on every page: with one on, the takes are not what is heard
     const float modeX = mode.x + mode.w * 0.5f, modeY = mode.y + mode.h * 0.5f;
     dl.text(modeX, view.loop.on ? modeY - 8 : modeY, Align::Centre,
-            view.loop.on ? TextStyleId::Label : TextStyleId::Heading, p.text, view.sampling ? "SAMPLING" : "PERFORM");
+            view.loop.on ? TextStyleId::Label : TextStyleId::Heading, view.track ? p.onAccent : p.text,
+            view.track      ? "TRACK"
+            : view.sampling ? "SAMPLING"
+                            : "PERFORM");
     if (view.loop.on)
-        dl.text(modeX, modeY + 9, Align::Centre, TextStyleId::Label, view.loop.waits ? p.warn : p.on,
+        dl.text(modeX, modeY + 9, Align::Centre, TextStyleId::Label,
+                view.track        ? p.onAccent
+                : view.loop.waits ? p.warn
+                                  : p.on,
                 "LOOP " + view.loop.name);
 }
 // A page of the selected take: the page, and the miniature pads or HOT SLICE's cells beside it

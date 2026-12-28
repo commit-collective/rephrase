@@ -54,6 +54,7 @@ ${CXX:-c++} $flags -isystem third_party/dr_libs tests/direct_cut_test.cpp src/ap
     -o "$out/direct_cut_test"
 ${CXX:-c++} $flags tests/deck_match_test.cpp src/app/DeckMatch.cpp src/app/Timeline.cpp src/app/ShownTakes.cpp src/link/Analysis.cpp \
     -o "$out/deck_match_test"
+${CXX:-c++} $flags tests/track_mode_test.cpp -o "$out/track_mode_test"
 ${CXX:-c++} $flags tests/home_commands_test.cpp -o "$out/home_commands_test"
 ${CXX:-c++} $flags tests/delete_holds_test.cpp -o "$out/delete_holds_test"
 ${CXX:-c++} $flags tests/history_test.cpp -o "$out/history_test"
@@ -123,6 +124,7 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/lanes_draw_test"
 "$out/wave_test"
 "$out/home_commands_test"
+"$out/track_mode_test"
 "$out/delete_holds_test"
 "$out/history_test"
 "$out/mix_file_test"

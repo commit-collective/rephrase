@@ -1,4 +1,4 @@
-// What a list page shows (app/ProjectPage and app/ScenePage fill it, ListScreen draws it): its title, the columns,
+// What a list page shows (app/ProjectPage and app/SnapshotsPage fill it, ListScreen draws it): its title, the columns,
 // the rows, the row in focus, the first row on screen, what the keys do and what is going on.
 #pragma once
 
@@ -37,7 +37,7 @@ struct ListDialog
 
 struct ListView
 {
-    std::string title;                       // PROJECT, SCENE
+    std::string title;                       // PROJECT, SNAPSHOTS
     std::vector<ListColumn> columns;         // none: one column, without a header
     std::vector<std::vector<ListCell>> rows; // a cell each column, or a single one over them all: SAVE NEW
     int focus = 0, top = 0;                  // the row in focus, the first row on screen

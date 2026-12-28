@@ -1,4 +1,4 @@
-// The SCENE page: the snapshots, what each holds and the one armed last. The browse knob picks one and its push
+// The snapshots page: the 64 of them, what each holds and the one armed last. The browse knob picks one and its push
 // does what the snapshot's step key does (Home::stepDown). The pads and the other controls still play while it is
 // open. UI thread.
 #pragma once
@@ -10,10 +10,10 @@ namespace app
 {
 class Home;
 
-class ScenePage
+class SnapshotsPage
 {
 public:
-    explicit ScenePage(Home& home) : home_(home) {}
+    explicit SnapshotsPage(Home& home) : home_(home) {}
 
     bool isOpen() const noexcept { return open_; }
     void open();

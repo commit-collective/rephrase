@@ -245,6 +245,9 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::CueDrop:
         dropCue();
         break;
+    case H::Track:
+        c.value != 0 ? track_.press(nowMs) : track_.release(nowMs);
+        break;
     case H::StripFx:
         if (stripFx_.touch(c.value)) // not when the finger stayed on after the drop
             sendMainFx();
@@ -260,10 +263,11 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         stripHold();
         break;
     case H::Pad:
-        if (groovePads())
+        track_.pad();
+        if (track_.on() && ! shift_) // selected only: nothing is launched, recorded or switched
+            selectTake(page_.slotOf(c.value));
+        else if (groovePads())
             groovePad(c.value, nowMs);
-        else if (groovePage()) // selected only: nothing is launched, recorded or deleted
-            view_.takes.selected = page_.slotOf(c.value);
         else if (stemsPage())
             stemPad(page_.slotOf(c.value), nowMs);
         else if (loopPage())
@@ -393,7 +397,7 @@ void Home::groovePad(int pad, double nowMs)
     const int slot = view_.takes.selected;
     if (! view_.groove.ready)
     {
-        notify("SHIFT + PAD SELECTS A TAKE");
+        notify("HOLD MUTE + PAD: SELECT A TAKE");
         return;
     }
     if (switchWaits(slot))
@@ -429,6 +433,13 @@ void Home::pickStemType(int type)
 bool Home::splitting(AudioPool::Handle asset) const noexcept
 {
     return std::find(splits_.begin(), splits_.end(), asset) != splits_.end();
+}
+
+// TRACK's pads. An empty one leaves the take that is selected.
+void Home::selectTake(int slot)
+{
+    if (slot >= 0 && view_.takes.cells[static_cast<std::size_t>(slot)].state != gui::home::TakeCell::State::Empty)
+        view_.takes.selected = slot;
 }
 
 // With no type chosen a pad does what it does on the other pages, but SHIFT splits its take
@@ -1706,7 +1717,7 @@ void Home::touch(int x, int y)
     else if (const int tile = fxPage() ? gui::home::fxTileAt(x, y) : -1; tile >= 0)
         fxTile_ = tile;
     else if (slicePages() && gui::home::kGrooveModeBox.holds(x, y))
-        over_ = groovePage() ? PageKind::Slice : PageKind::Groove;
+        setOver(groovePage() ? PageKind::Slice : PageKind::Groove);
     else if (const int cell = gui::home::grooveShown(view_) ? gui::home::miniPadAt(x, y) : -1; cell >= 0)
     {
         groovePad(cell, lastFrameMs_); // a tap: only the panel's pads hold a fill
@@ -1795,7 +1806,7 @@ void Home::pickLayout(int index)
     if (index < 0 || index >= gui::home::kLayouts)
         return;
     setSampling(false);
-    over_ = PageKind::Layout;
+    setOver(PageKind::Layout);
     setLayout(index);
 }
 
@@ -1815,7 +1826,8 @@ void Home::setMode(ModeState to)
     {
         view_.sampling = to.sampling;
         engine_.setPhonesTakes(! to.sampling); // while sampling, PHONES is the input's alone
-        over_ = PageKind::Layout;              // a page of the other mode does not stay over this one
+        setOver(PageKind::Layout);             // a page of the other mode does not stay over this one
+        track_.off();                          // the pads record there, and launch here
         keptChanged_ = true;
         APP_LOG_INFO("app", "MODE %s", to.sampling ? "SAMPLING" : "PERFORMING");
     }
@@ -1851,15 +1863,15 @@ void Home::readTakes(double nowMs)
                  : slicePages()   ? gui::home::HomePage::Slice
                  : arrangerPage() ? gui::home::HomePage::Arranger
                                   : gui::home::HomePage::None;
-    t.hint = gate_.on()     ? "PADS WAIT \xC2\xB7 STRIP HOLD: THE DROP"
-             : groovePage() ? (shift_ ? "REGROOVE \xC2\xB7 PAD SELECTS A TAKE" : "REGROOVE \xC2\xB7 HOLD A PAD: A FILL")
+    view_.track = track_.on();
+    t.hint = track_.on()    ? "TRACK \xC2\xB7 A PAD SELECTS ITS TAKE"
+             : gate_.on()   ? "PADS WAIT \xC2\xB7 STRIP HOLD: THE DROP"
+             : groovePage() ? "REGROOVE \xC2\xB7 HOLD A PAD: A FILL"
              : stemsPage()  ? (view_.stemType < 0 ? "CHOOSE A STEM \xC2\xB7 SHIFT + PAD SPLITS A TAKE"
                                : shift_           ? "THE PAD'S TAKE JOINS THE OTHERS"
                                                   : "PAD: WHO PLAYS IT \xC2\xB7 SHIFT: SEVERAL")
              : loopPage()
                  ? (loopNow().on() ? "LOOP \xC2\xB7 SHIFT + MODE: EXIT" : "LOOP \xC2\xB7 PADS: MAIN'S 16 BEATS")
-             : slicePages()   ? "SLICE \xC2\xB7 THE LAST PAD PRESSED"
-             : fxPage()       ? "FX \xC2\xB7 THE LAST PAD PRESSED"
              : view_.sampling ? "PAD RECORDS \xC2\xB7 SHIFT: RETRO"
                               : "PAD STARTS OR STOPS ON THE BAR";
     t.focus = -1;
@@ -2953,7 +2965,8 @@ void Home::lamps(surface::LampFrame& f) const
                                         gui::home::kGrooveLamp[static_cast<std::size_t>(pick - 1)]};
             continue;
         }
-        if (const int stemSlot = stemsPage() && view_.stemType >= 0 ? page_.slotOf(pad) : -1; stemSlot >= 0)
+        if (const int stemSlot = stemsPage() && ! track_.on() && view_.stemType >= 0 ? page_.slotOf(pad) : -1;
+            stemSlot >= 0)
         {
             using State = gui::home::TakeStems::State;
             const auto& take = view_.stems[static_cast<std::size_t>(stemSlot)];
@@ -2991,7 +3004,15 @@ void Home::lamps(surface::LampFrame& f) const
             continue;
         const auto& c = view_.takes.cells[static_cast<std::size_t>(slot)];
         auto& lamp = f[hal::pad(pad + 1)];
-        switch (gui::home::padLook(c))
+        const auto look = gui::home::padLook(c);
+        if (track_.on() && look != L::Empty && look != L::Armed && look != L::Recording)
+        {
+            lamp = slot == view_.takes.selected
+                       ? surface::LampState{M::On, lc::violet}
+                       : surface::LampState{M::Dim, look == L::Stopped ? lc::violet : lc::green};
+            continue;
+        }
+        switch (look)
         {
         case L::Empty:
             break;
@@ -3073,10 +3094,12 @@ void Home::lamps(surface::LampFrame& f) const
     f[hal::Control::Master] = {beat ? M::On : M::Off, lc::white};
     f[hal::Control::TempoReset] = {ownClock_.leads() && ownClock_.atReset() ? M::On : M::Off, lc::white};
     f[hal::Control::LiveSampling] = {view_.sampling ? M::On : M::Off, lc::white};
-    f[hal::Control::PadModeMute] = {cue_ == engine::CueState::Off  ? M::Off
-                                    : cue_ == engine::CueState::On ? M::On
-                                                                   : M::BlinkFast,
-                                    lc::white};
+    for (const auto key : {hal::Control::PadModeMute, hal::Control::PadModeTrack})
+        f[key] = {track_.on() ? M::On : M::Off, lc::white};
+    f[hal::Control::Scene] = {cue_ == engine::CueState::Off  ? M::Off
+                              : cue_ == engine::CueState::On ? M::On
+                                                             : M::BlinkFast,
+                              lc::white};
     f[hal::Control::FxSelect] = {fxPage() ? M::On : M::Off, lc::white};
     f[hal::Control::FxOn] = {mainFxLeaves() ? M::BlinkFast : mainFxPlays() ? M::BlinkSlow : M::Off, lc::white};
     f[hal::Control::PadModeSlice] = {over_ == PageKind::Slice ? M::On : M::Off, lc::white};

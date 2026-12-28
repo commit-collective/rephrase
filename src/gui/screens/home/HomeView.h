@@ -646,6 +646,7 @@ struct HomeView
     Cue cue = Cue::Off;
     float cueBeats = -1;   // until it turns on or off
     int browseDeck = 0;    // the browse knob's cursor on a deck tile, 1 to 4, else 0
+    bool track = false;    // the pads select a take and launch nothing (app/TrackMode.h)
     bool sampling = false; // the mode: SAMPLING (recording) or performing (app/Modes.h)
     TakesView takes;
     TransportView transport;

@@ -1,7 +1,7 @@
 // The pages the screen shows and the way back through them. BACK goes to the page shown before, HOME to the layout
 // with nothing over it. A page is a layout (A, B or C), SAMPLING in its place, or a page over them: SLICE, HOT SLICE,
-// SCALE, LOOP, FX, PATTERN, the settings, PROJECT or SCENE. SLICE and HOT SLICE are two sides of one page: going
-// between them is no step.
+// SCALE, LOOP, FX, PATTERN, the settings, PROJECT or the snapshots. SLICE and HOT SLICE are two sides of one page:
+// going between them is no step.
 //
 // Plain code for the UI thread, tested on the host (tests/pages_test.cpp).
 #pragma once
@@ -24,7 +24,7 @@ enum class PageKind : std::uint8_t
     Arranger, // PATTERN
     Settings,
     Project,
-    Scene,
+    SnapshotTable,
 };
 
 struct Page
@@ -38,7 +38,7 @@ struct Page
 // The pages with a screen of their own, over Home's. The others are Home's.
 inline constexpr bool overHome(PageKind k) noexcept
 {
-    return k == PageKind::Settings || k == PageKind::Project || k == PageKind::Scene;
+    return k == PageKind::Settings || k == PageKind::Project || k == PageKind::SnapshotTable;
 }
 // The pages that edit the selected take's slices
 inline constexpr bool slices(PageKind k) noexcept

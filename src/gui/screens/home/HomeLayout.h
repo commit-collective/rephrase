@@ -208,6 +208,8 @@ inline Box snapshotBox(int key) noexcept
     return {std::round(kScreenLeft + static_cast<float>(key) * kSnapshotPitch), kSnapshotTop, kSnapshotW,
             kContentBottom - kSnapshotTop};
 }
+// The line over them, which opens the table of all the snapshots
+inline constexpr Box kSnapshotLine{kScreenLeft, 334, 340, kSnapshotTop - 334};
 // The snapshot's step key under a touch in B, 0 to 15, or -1
 inline int snapshotAt(Frame frame, int x, int y) noexcept
 {

@@ -87,7 +87,7 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
     if (c == nullptr || c->state != TakeCell::State::Playing || c->roundBeats <= 0 || c->markerBeats <= 0)
     {
         dl.text(box.x + box.w * 0.5f, box.y + box.h * 0.5f, Align::Centre, TextStyleId::Label, p.muted,
-                view.page == HomePage::Groove ? "SHIFT + PAD SELECTS A TAKE" : "A PAD SELECTS A TAKE");
+                view.track ? "A PAD SELECTS A PLAYING TAKE" : "HOLD MUTE + PAD: SELECT A TAKE");
         return;
     }
 

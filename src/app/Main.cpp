@@ -16,11 +16,11 @@
 #include "app/Navigator.h"
 #include "app/PanelInput.h"
 #include "app/ProjectPage.h"
-#include "app/ScenePage.h"
 #include "app/SessionFile.h"
 #include "app/Settings.h"
 #include "app/SettingsList.h"
 #include "app/SettingsPage.h"
+#include "app/SnapshotsPage.h"
 #include "app/StandbyHandoff.h"
 #include "app/StripInput.h"
 #include "app/SystemMeter.h"
@@ -394,10 +394,10 @@ int run(hal::PlatformSettings settings)
                               files);
     gui::settings::SettingsScreen settingsScreen;
     ProjectPage projectPage(home);
-    ScenePage scenePage(home);
+    SnapshotsPage snapshotsPage(home);
     gui::list::ListScreen listScreen;
     gui::keyboard::KeyboardScreen keyboardScreen;
-    Navigator navigator(home, settingsPage, projectPage, scenePage);
+    Navigator navigator(home, settingsPage, projectPage, snapshotsPage);
     Gui gui;
     std::unique_ptr<hal::RenderSurface> surface;
     if (auto* display = platform.display())
@@ -490,21 +490,21 @@ int run(hal::PlatformSettings settings)
         if (auto* touch = platform.touch())
             for (hal::TouchEvent t; touch->pop(t);)
             {
-                if (t.kind != hal::TouchEvent::Kind::Down || (scenePage.isOpen() && ! settingsPage.isOpen()))
+                if (t.kind != hal::TouchEvent::Kind::Down || (snapshotsPage.isOpen() && ! settingsPage.isOpen()))
                     continue; // the scenes are the browse knob's
                 if (settingsPage.isOpen())
                     settingsPage.touch(t.x, t.y, now);
                 else if (projectPage.isOpen())
                     projectPage.touch(t.x, t.y, navigator.shiftHeld(), now);
-                else
+                else if (! navigator.touch(t.x, t.y))
                     home.touch(t.x, t.y);
             }
         settingsPage.set("input_monitor", home.view().inputMonitor ? "1" : "0"); // one state: the live one
         settingsPage.frame(now);
         if (projectPage.isOpen())
             projectPage.frame(now, navigator.shiftHeld());
-        if (scenePage.isOpen())
-            scenePage.frame();
+        if (snapshotsPage.isOpen())
+            snapshotsPage.frame();
         navigator.frame();
         if (settingsPage.isOpen())
             home.cancelHolds();
@@ -593,8 +593,8 @@ int run(hal::PlatformSettings settings)
                         keyboardScreen.build(dl, *projectPage.keyboard(), home.view(), ctx);
                     else if (projectPage.isOpen())
                         listScreen.build(dl, projectPage.view(), home.view(), ctx);
-                    else if (scenePage.isOpen())
-                        listScreen.build(dl, scenePage.view(), home.view(), ctx);
+                    else if (snapshotsPage.isOpen())
+                        listScreen.build(dl, snapshotsPage.view(), home.view(), ctx);
                     else
                         screen.build(dl, home.view(), ctx);
                 }))

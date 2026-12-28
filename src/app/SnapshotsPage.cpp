@@ -1,4 +1,4 @@
-#include "app/ScenePage.h"
+#include "app/SnapshotsPage.h"
 
 #include "app/Home.h"
 #include "base/Log.h"
@@ -10,7 +10,7 @@
 
 namespace app
 {
-void ScenePage::open()
+void SnapshotsPage::open()
 {
     if (open_)
         return;
@@ -20,10 +20,10 @@ void ScenePage::open()
     if (home_.scene() / kSnapshotsPerPage == page_)
         view_.focus = std::max(home_.scene(), view_.focus);
     frame();
-    APP_LOG_INFO("app", "SCENE open");
+    APP_LOG_INFO("app", "SNAPSHOTS open");
 }
 
-void ScenePage::close()
+void SnapshotsPage::close()
 {
     if (! open_)
         return;
@@ -31,10 +31,10 @@ void ScenePage::close()
     if (pushed_ >= 0) // its release goes elsewhere now
         home_.cancelStepHolds();
     pushed_ = -1;
-    APP_LOG_INFO("app", "SCENE closed");
+    APP_LOG_INFO("app", "SNAPSHOTS closed");
 }
 
-bool ScenePage::control(const hal::ControlEvent& e, bool shift, double nowMs)
+bool SnapshotsPage::control(const hal::ControlEvent& e, bool shift, double nowMs)
 {
     using K = hal::ControlEvent::Kind;
     using C = hal::Control;
@@ -63,7 +63,7 @@ bool ScenePage::control(const hal::ControlEvent& e, bool shift, double nowMs)
     return true;
 }
 
-void ScenePage::frame()
+void SnapshotsPage::frame()
 {
     if (page_ != home_.snapshotPage()) // SHIFT + BAR
     {
@@ -72,7 +72,7 @@ void ScenePage::frame()
     }
     const auto& snapshots = home_.snapshots();
     using gui::Align;
-    view_.title = "SCENE";
+    view_.title = "SNAPSHOTS";
     view_.columns = {{"SNAPSHOT", 130, Align::Centre}, {"TAKES", 400, Align::Centre}, {"ON MAIN", 640, Align::Centre}};
     view_.rows.clear();
     for (int i = 0; i < kSnapshots; ++i)

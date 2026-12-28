@@ -11,19 +11,21 @@ namespace app
 {
 class Home;
 class ProjectPage;
-class ScenePage;
+class SnapshotsPage;
 class SettingsPage;
 
 class Navigator
 {
 public:
-    Navigator(Home& home, SettingsPage& settings, ProjectPage& project, ScenePage& scene)
-        : home_(home), settings_(settings), project_(project), scene_(scene)
+    Navigator(Home& home, SettingsPage& settings, ProjectPage& project, SnapshotsPage& snapshots)
+        : home_(home), settings_(settings), project_(project), snapshots_(snapshots)
     {
     }
 
     // A panel event the settings page did not take. True when it was a page's.
     bool control(const hal::ControlEvent& e, double nowMs);
+    // A touch on Home's screen. True when it opened a page.
+    bool touch(int x, int y);
     void inputLost() noexcept;
     // Once per frame, after the pages': notes the page shown
     void frame() { history_.seen(current()); }
@@ -40,7 +42,7 @@ private:
     Home& home_;
     SettingsPage& settings_;
     ProjectPage& project_;
-    ScenePage& scene_;
+    SnapshotsPage& snapshots_;
     PageHistory history_;
     bool shift_ = false;
 };

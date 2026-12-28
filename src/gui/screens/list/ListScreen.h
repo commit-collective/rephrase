@@ -1,5 +1,5 @@
-// A list page, PROJECT or SCENE: its rows as the settings page draws its own, what the keys do, and what is going on
-// or the last note below.
+// A list page, PROJECT or the snapshots: its rows as the settings page draws its own, what the keys do, and what is
+// going on or the last note below.
 #pragma once
 
 #include "gui/core/Widget.h"

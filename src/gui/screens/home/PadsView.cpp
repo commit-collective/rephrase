@@ -148,7 +148,7 @@ void snapshotLine(DrawList& dl, const HomeView& view, const UiContext& ctx)
     const auto& p = ctx.palette;
     const auto& s = view.snapshots;
     const float y = kSnapshotLineY;
-    dl.text(kScreenLeft, y, Align::Left, TextStyleId::Label, p.muted, "SNAPSHOTS");
+    dl.text(kScreenLeft, y, Align::Left, TextStyleId::Label, p.text, "SNAPSHOTS");
     constexpr float kMarkX = 100, kMarkW = 58, kMarkH = 18;
     float right = kMarkX;
     for (int i = 0; i < SnapshotsView::kPages; ++i)

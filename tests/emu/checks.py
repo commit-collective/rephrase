@@ -49,6 +49,7 @@ KNOB_VARY, KNOB_DISTURB = 1, 3  # on the HOT SLICE page
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
 KNOB_LENGTH = 1  # on the LOOP page
 MAIN_FX_TILE = (300, 377)  # there too
+SNAPSHOT_LINE = (60, 342)  # over the snapshots on view B
 PATTERN = (2, 7)
 BAR1, BAR2, BAR3, STEP2 = (5, 0), (5, 1), (5, 2), (3, 1)
 THREE_BARS_AGO = (440, 200)  # on the sampling page
@@ -635,8 +636,8 @@ def check_gesture(r, c):
 
 def check_snapshot(r, c):
     """Step 1, empty, stores the pads, the take on MAIN. With the take off MAIN, step 1 brings it back on the next
-    bar, from its top. Pressed again before the bar it is cancelled, and another key takes its place. SCENE lists the snapshots: a push arms the one in focus, and BACK leaves. With the pads
-    changed, SHIFT + a tap on step 1 stores over it, and SHIFT + holding it deletes it."""
+    bar, from its top. Pressed again before the bar it is cancelled, and another key takes its place. A tap on SNAPSHOTS lists them: a push arms the one in focus,
+    and BACK leaves. With the pads changed, SHIFT + a tap on step 1 stores over it, and SHIFT + holding it deletes it."""
     p, s = Panel(r), r.session
     log, want = take_on_main(r, c)
     p.press(STEP1)
@@ -672,12 +673,12 @@ def check_snapshot(r, c):
     p.press(STEP1)  # the one that plays: it starts over
     c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "step 1 does not arm the snapshot that plays: %s" % log.recent())
     c.expect(log.wait("on air", 3, s.pump), "the snapshot does not start over: %s" % log.recent())
-    p.press(SCENE)
-    c.expect(log.wait("SCENE open", 2, s.pump), "SCENE does not open its page")
+    p.tap(SNAPSHOT_LINE)
+    c.expect(log.wait("SNAPSHOTS open", 2, s.pump), "a tap on SNAPSHOTS does not open their page")
     p.press(BROWSE_PUSH)  # snapshot 1, the one armed, in focus
-    c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "a push on SCENE does not arm: %s" % log.recent())
+    c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "a push on the snapshots page does not arm: %s" % log.recent())
     p.press(BACK)
-    c.expect(log.wait("SCENE closed", 2, s.pump), "BACK does not leave the page")
+    c.expect(log.wait("SNAPSHOTS closed", 2, s.pump), "BACK does not leave the page")
     s.pump(2.5)  # until the bar the pads refuse presses
     p.pad(0)  # a change to store: the take off MAIN on the next bar
     s.pump(2.5)
@@ -1494,7 +1495,7 @@ def take_beat(take, n):
 def check_groove(r, c):
     """On HOT SLICE a tapped pad changes the order of the take's beats and a held one stops with the pad. The take
     stays on the beat and comes back in phase. DISTURB changes one beat more, and turned back it gives the variation
-    back. On SLICE the variation plays on and the pads launch takes again."""
+    back. On SLICE the variation plays on and the pads select takes, until TRACK is turned off."""
     p, s = Panel(r), r.session
     _, take = take_on_main(r, c)
     p.press(HOT_SLICE)
@@ -1552,8 +1553,21 @@ def check_groove(r, c):
     c.expect(not is_bar_loop(heard("on_slice")), "the variation does not play on while SLICE is open")
     p.pad(0)
     s.pump(2.5)
+    c.expect(decode(s.record(2.0)), "on SLICE a pad stops its take instead of selecting it")
+    p.press(MUTE)  # TRACK off: the pads launch again
+    s.pump(0.3)
+    p.pad(0)
+    s.pump(2.5)
     left = decode(s.record(2.0))
-    c.expect(not left, "on SLICE the pad does not stop its take: %s" % [k.left for k in left])
+    c.expect(not left, "with TRACK off the pad does not stop its take: %s" % [k.left for k in left])
+    p.press(BACK)
+    s.pump(0.3)
+    p.press(MUTE)  # and on over a view
+    s.pump(0.3)
+    p.pad(0)
+    s.pump(2.5)
+    s.shot(os.path.join(OUT, "track_mode.png"))
+    c.expect(not decode(s.record(2.0)), "with TRACK on the pad launches its take")
 
 
 def check_vary(r, c):
@@ -1997,8 +2011,8 @@ def plays_bar(c, found, take, what):
 
 
 def check_cue(r, c):
-    """In CUE MAIN goes on with what it played while the pads change what PHONES has. SHIFT + MUTE goes back to what
-    MAIN plays, and MUTE brings what PHONES has to MAIN on a bar."""
+    """In CUE MAIN goes on with what it played while the pads change what PHONES has. SHIFT + SCENE goes back to what
+    MAIN plays, and SCENE brings what PHONES has to MAIN on a bar."""
     p, s = Panel(r), r.session
     log, first = take_on_main(r, c)
     _, armed = record_take(r, c, 1, log)
@@ -2014,7 +2028,7 @@ def check_cue(r, c):
         s.pump(2.5)
 
     def cue(on):
-        p.press(MUTE)
+        p.press(SCENE)
         c.expect(log.wait("CUE on" if on else "CUE off", 12, s.pump), "CUE does not turn %s" % ("on" if on else "off"))
 
     cue(True)
@@ -2028,8 +2042,8 @@ def check_cue(r, c):
     c.expect(lag is not None and abs(lag) < SKEW_LIMIT, "PHONES in CUE is off MAIN by %s frames" % lag)
     s.shot(os.path.join(OUT, "cue_on.png"))
 
-    p.shift(MUTE)
-    c.expect(log.wait("CUE dropped", 3, s.pump), "SHIFT + MUTE does not drop the changes")
+    p.shift(SCENE)
+    c.expect(log.wait("CUE dropped", 3, s.pump), "SHIFT + SCENE does not drop the changes")
     s.pump(2.5)
     main, phones = s.record_both(3.0)
     plays_bar(c, decode(main), first, "MAIN after the changes are dropped")

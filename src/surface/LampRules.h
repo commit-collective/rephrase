@@ -58,7 +58,8 @@ enum class LampBrightness : std::uint8_t
 
 namespace lampcolour // fixed signal colours
 {
-inline constexpr std::uint32_t white = 0xFFFFFF, blue = 0x2050FF, red = 0xFF1E28, green = 0x28F03C, amber = 0xFFB020;
+inline constexpr std::uint32_t white = 0xFFFFFF, blue = 0x2050FF, red = 0xFF1E28, green = 0x28F03C, amber = 0xFFB020,
+                               violet = 0x9040FF;
 }
 
 inline constexpr double kBlinkSlowHz = 2.0, kBlinkFastHz = 6.0;

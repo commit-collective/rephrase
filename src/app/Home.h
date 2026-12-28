@@ -6,7 +6,9 @@
 //   a pad            empty, in SAMPLING: arm a take, which starts on the input deck's next boundary. Once whole it is
 //                    silent until its pad launches it. Armed or recording: cancel it. A take: launch it from its top on
 //                    the master's next bar, or stop it there when it plays. Again before then: undone
-//   MUTE             CUE: MAIN goes on with a loop of what it played, and all Rephrase does is heard in the headphones
+//   MUTE             TRACK, as TRACK does on the SP-16: the pads select a take and launch nothing (app/TrackMode.h).
+//                    The FX and SLICE pages turn it on
+//   SCENE            CUE: MAIN goes on with a loop of what it played, and all Rephrase does is heard in the headphones
 //                    alone. Again: MAIN has it on the next bar. SHIFT: back to what MAIN plays
 //   REC              arm the first empty pad, in both modes, or with none the pad app/Wear.h picks. Again while it is
 //                    armed or recording: cancel it. SHIFT: a retro take there instead
@@ -79,6 +81,7 @@
 #include "app/TakeWave.h"
 #include "app/TapTempo.h"
 #include "app/Timeline.h"
+#include "app/TrackMode.h"
 #include "app/TrackReader.h"
 #include "app/Wear.h"
 #include "engine/Engine.h"
@@ -169,14 +172,15 @@ public:
     void newSession();              // empty pads, no snapshots and no arrangement, one step to undo
     void removeSession(int number); // deleted from the stick, not undone
     void renameSession(int number, std::string name);
-    // The snapshots, for SCENE and the step keys: the one armed last, -1 for none, and whether it waits for its bar
+    // The snapshots, for their page and the step keys: the one armed last, -1 for none, and whether it waits for its
+    // bar
     const Snapshots& snapshots() const noexcept { return steps_.snapshots(); }
     int scene() const noexcept { return scene_; }
     // The page of snapshots on the step keys, from 0
     int snapshotPage() const noexcept { return snapshotPage_; }
     void setSnapshotPage(int page) noexcept { snapshotPage_ = page; }
     bool sceneWaits() const noexcept { return switching(); }
-    // A step key, or the SCENE page's push, on snapshot `index`. Where there is none, the pads are stored in
+    // A step key, or the push on their page, on snapshot `index`. Where there is none, the pads are stored in
     // it. Pressed, it arms the one there. With SHIFT, a tap stores the pads over it and a hold of a second deletes it.
     void stepDown(int index, bool shift, double nowMs);
     void stepUp(int index, double nowMs);
@@ -188,7 +192,7 @@ public:
     void show(const Page& p)
     {
         setSampling(p.sampling);
-        over_ = overHome(p.kind) ? PageKind::Layout : p.kind;
+        setOver(overHome(p.kind) ? PageKind::Layout : p.kind);
         setLayout(p.layout);
     }
     // The settings page's changes that are taken at once
@@ -261,6 +265,7 @@ public:
     {
         cancelHolds();
         shift_ = false;
+        track_.letGo();
     }
     // A parameter's change: every knob's turn and tap comes here, and a setting or MIDI can send one
     void edit(const ParamEdit& e);
@@ -439,9 +444,19 @@ private:
     void readTitle();
     void setLayout(int index);
     void pickLayout(int index);
-    bool groovePage() const noexcept { return over_ == PageKind::Groove; } // HOT SLICE
-    bool slicePages() const noexcept { return slices(over_); }             // SLICE or HOT SLICE: one waveform
-    bool groovePads() const noexcept { return groovePage() && ! shift_; }  // the pads are variations. SHIFT: takes
+    bool groovePage() const noexcept { return over_ == PageKind::Groove; }     // HOT SLICE
+    bool slicePages() const noexcept { return slices(over_); }                 // SLICE or HOT SLICE: one waveform
+    bool groovePads() const noexcept { return groovePage() && ! track_.on(); } // the pads are variations
+    // The page over the layout. FX and SLICE set the selected take, so the pads pick it there. The pads of the others
+    // have their own use.
+    void setOver(PageKind page) noexcept
+    {
+        over_ = page;
+        if (page == PageKind::Layout || page == PageKind::Arranger)
+            track_.page({});
+        else
+            track_.page(page == PageKind::Fx || page == PageKind::Slice);
+    }
     bool fxPage() const noexcept { return over_ == PageKind::Fx; }
     bool stemsPage() const noexcept { return over_ == PageKind::Stems; } // SCALE
     bool loopPage() const noexcept { return over_ == PageKind::Loop; }   // MODE
@@ -449,6 +464,7 @@ private:
     bool takePage() const noexcept { return slicePages() || fxPage() || stemsPage() || loopPage(); }
     // PATTERN: the arrangement in the layout's place. The pads and the knobs stay the layout's.
     bool arrangerPage() const noexcept { return over_ == PageKind::Arranger; }
+    void selectTake(int slot);
     bool beginEdit(int slot, int what); // a playing take's knob moves: false when it cannot
     void editFx(int knob, ParamEdit::Kind kind, int value, bool fine); // the FX page's knobs
     FxNow fxNow(double nowMs) const;
@@ -497,6 +513,7 @@ private:
     AutoSelect autoSelect_;                 // input.select in MASTER
     bool shift_ = false, quit_ = false;
     PadPage page_; // the pads' slots
+    TrackMode track_;
     OwnClock ownClock_;
     ClockIn clockIn_;
     bool followsClockIn_ = false;                                           // the setting MIDI CLOCK IN

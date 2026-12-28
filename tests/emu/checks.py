@@ -879,7 +879,8 @@ def check_loop(r, c):
     again = heard("the snapshot")
     c.expect(len(again) >= 6 and len(set(again)) == 1 and again[0] in want, "the snapshot should loop a beat: %s" % again)
     s.shot(os.path.join(OUT, "loop_layout.png"))
-    p.press(BAR4)  # to the view, then again for the loop
+    p.press(BAR4)  # to the view, then again for the loop: with no gap the panel can miss the release
+    c.expect(log.wait("LAYOUT D", 2, s.pump), "BAR 4 does not open its view: %s" % log.recent())
     p.press(BAR4)
     c.expect(log.wait("LOOP off", 2, s.pump), "BAR 4 does not let go of it: %s" % log.recent())
     s.pump(3.2)

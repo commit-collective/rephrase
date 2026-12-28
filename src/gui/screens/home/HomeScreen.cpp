@@ -507,25 +507,31 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
         dl.fill(mode, p.danger);
     else
         insideStroke(dl, mode, p.danger, static_cast<float>(tk::borderFocus));
-    // MAIN's loop shows on every page: with one on, the takes are not what is heard
     const float modeX = mode.x + mode.w * 0.5f, modeY = mode.y + mode.h * 0.5f;
-    dl.text(modeX, view.loop.on ? modeY - 8 : modeY, Align::Centre,
+    dl.text(modeX, view.loop.on ? modeY - 9 : modeY, Align::Centre,
             view.loop.on ? TextStyleId::Label : TextStyleId::Heading, view.track ? p.onAccent : p.text,
             view.track      ? "TRACK"
             : view.sampling ? "SAMPLING"
                             : "PERFORM");
-    if (view.loop.on)
+    if (! view.loop.on)
+        return;
+    // MAIN's loop shows on every page, under the mode: orange while it is heard instead of the takes, and brighter up
+    // to where it is. Only its outline while it waits.
+    const RectF loop{mode.x, modeY, mode.w, mode.h * 0.5f};
+    const std::uint32_t orange = opaque(kLoopRgb);
+    dl.fill(loop, p.bg);
+    if (view.loop.over())
     {
-        if (view.loop.leaves)
-            std::snprintf(text, sizeof text, "EXIT %.1f", static_cast<double>(std::max(view.loop.beatsLeft, 0.0f)));
-        else
-            std::snprintf(text, sizeof text, "LOOP %s", view.loop.name.c_str());
-        dl.text(modeX, modeY + 9, Align::Centre, TextStyleId::Label,
-                view.track                            ? p.onAccent
-                : view.loop.waits || view.loop.leaves ? p.warn
-                                                      : p.on,
-                text);
+        dl.fill(loop, opaque(kLoopRgb, 0.7f));
+        dl.fill({loop.x, loop.y, loop.w * std::clamp(view.loop.share(), 0.0f, 1.0f), loop.h}, orange);
     }
+    else
+        insideStroke(dl, loop, orange, static_cast<float>(tk::borderHairline));
+    if (view.loop.leaves)
+        std::snprintf(text, sizeof text, "EXIT %.1f", static_cast<double>(std::max(view.loop.beatsLeft, 0.0f)));
+    else
+        std::snprintf(text, sizeof text, "LOOP %s", view.loop.name.c_str());
+    dl.text(modeX, loop.y + loop.h * 0.5f, Align::Centre, TextStyleId::Label, view.loop.over() ? p.bg : orange, text);
 }
 // A page of the selected take, under its line
 void takePage(DrawList& dl, const HomeView& view, const UiContext& ctx)

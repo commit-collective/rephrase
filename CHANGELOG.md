@@ -35,6 +35,8 @@ The screen takes about half the processor time it did.
 - On view B only a take you hear has a line that moves, so nothing moves while Rephrase is stopped or paused.
 - View C is one grid: the decks that are live, the takes you hear by title and cut at their loops, and MAIN, on the same bars.
 - View D is MAIN's loop over the whole width, with large keys for its 16 beats.
+- While MAIN loops, every other view shows it in orange, at the top right and on the takes' moving lines, and BAR 4 flashes.
+- Pick the selected take again to select nothing. SELECTED TAKE in the settings says whether views A and C keep a row for it.
 - The takes' waveforms follow WAVEFORM in the settings. Only the stem page keeps the stems' colours.
 - What you can press has round corners, and what only shows something is square.
 

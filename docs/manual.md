@@ -768,6 +768,10 @@ each snapshot or drop.
 
 From another view or page, the first press of BAR 4 only opens the view. The loop goes on when you leave it.
 
+Every other view and page shows that MAIN loops. Under the mode at the top right, an orange bar has the loop's length
+and fills as the loop goes round. The lines that move in the takes turn orange too: the takes go on in time, but you
+hear the loop. BAR 4 flashes slowly until you open view D or let go of the loop, except on the FX page.
+
 You can touch the beats on the screen too. Two knobs shape the loop:
 
 | Knob | What it does |

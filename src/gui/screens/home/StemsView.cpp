@@ -3,6 +3,7 @@
 #include "gui/core/Control.h"
 #include "gui/core/FitText.h"
 #include "gui/screens/home/LaneDraw.h"
+#include "gui/screens/home/LoopView.h"
 #include "gui/screens/home/PadDraw.h"
 #include "gui/screens/home/WaveDraw.h"
 #include "gui/theme/Theme.h"
@@ -19,11 +20,6 @@ namespace gui::home
 namespace
 {
 namespace tk = ::gui::tokens;
-
-std::uint32_t opaque(std::uint32_t rgb, float opacity = 1) noexcept
-{
-    return ::gui::theme::withOpacity(0xFF000000u | rgb, opacity);
-}
 
 // How the take's split goes, in a word or two when `small`. Empty once it is split.
 std::string splitText(const TakeStems& s, bool small)
@@ -121,7 +117,7 @@ void stemRow(DrawList& dl, const HomeView& view, const UiContext& ctx, int type,
         if (! split)
             waveTag(dl, ctx, {wave.x, wave.y, wave.w, kTagH}, Align::Right, "NOT SPLIT", p.muted);
         if (heard && showsPlace(c))
-            playheadIn(dl, wave, c.progress, p.text);
+            playheadIn(dl, wave, c.progress, takeHeadInk(view, p));
     }
 }
 
@@ -225,7 +221,7 @@ void typePad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
     takeWave(dl, c, view.stemWaves[i][type], wave, wave.x, wave.w, {WaveStyle::Solid, opaque(rgb)},
              plays ? 1.0f : 0.45f);
     if (onMain && ! s.waiting && showsPlace(c))
-        playheadIn(dl, wave, c.progress, p.text);
+        playheadIn(dl, wave, c.progress, takeHeadInk(view, p));
 }
 } // namespace
 

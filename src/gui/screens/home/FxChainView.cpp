@@ -3,6 +3,7 @@
 #include "gui/core/Control.h"
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/LaneDraw.h"
+#include "gui/screens/home/LoopView.h"
 #include "gui/screens/home/TakeShares.h"
 #include "gui/screens/home/WaveDraw.h"
 #include "gui/theme/Theme.h"
@@ -164,7 +165,7 @@ void dryAndWet(DrawList& dl, const HomeView& view, const TakeCell* c, const UiCo
         takeColumn(dl, dry, from, from + step, {WaveStyle::Solid, p.text}, kDryAlpha);
     }
     if (plays && showsPlace(*c))
-        playheadIn(dl, r, c->progress, p.text);
+        playheadIn(dl, r, c->progress, takeHeadInk(view, p));
     float x = r.x + r.w;
     const auto label = [&](const char* text, std::uint32_t colour)
     {

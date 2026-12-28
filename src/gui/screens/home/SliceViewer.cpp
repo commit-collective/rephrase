@@ -2,6 +2,7 @@
 
 #include "base/SliceCut.h"
 #include "gui/screens/home/GrooveView.h"
+#include "gui/screens/home/LoopView.h"
 #include "gui/screens/home/TakeShares.h"
 #include "gui/screens/home/WaveDraw.h"
 #include "gui/screens/home/WholeTake.h"
@@ -75,7 +76,7 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
     }
 
     const RectF whole{r.x, r.y, r.w, kWholeH};
-    wholeTake(dl, ctx, *c, view.sliceWave, whole, view.waveStyle, lineBeats(view, *c));
+    wholeTake(dl, ctx, *c, view.sliceWave, whole, view.waveStyle, lineBeats(view, *c), takeHeadInk(view, p));
     dl.stroke(whole, p.line, static_cast<float>(::gui::tokens::borderHairline));
 
     // What it plays, cut as the engine cuts it. On REPITCH only the variations do. With none on, where they would cut
@@ -156,6 +157,6 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
         markerLine(dl, ctx, edge(beat), box.y, box.h, beat, shown ? 1 : 0.4f);
     }
     if (showsPlace(*c))
-        playheadIn(dl, box, c->progress, p.text);
+        playheadIn(dl, box, c->progress, takeHeadInk(view, p));
 }
 } // namespace gui::home

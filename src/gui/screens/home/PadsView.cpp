@@ -2,6 +2,7 @@
 
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/LaneDraw.h"
+#include "gui/screens/home/LoopView.h"
 #include "gui/screens/home/PadDraw.h"
 #include "gui/screens/home/SnapshotDraw.h"
 #include "gui/screens/home/WaveDraw.h"
@@ -74,7 +75,7 @@ void bigPad(DrawList& dl, const HomeView& view, const UiContext& ctx, int pad)
     if (c.state == S::Playing)
     {
         const RectF band{r.x + kPad, r.y + kWaveY, r.w - 2 * kPad, r.h - kWaveY - kWaveBottom};
-        wholeTake(dl, ctx, c, c.overview, band, view.waveStyle, 0);
+        wholeTake(dl, ctx, c, c.overview, band, view.waveStyle, 0, takeHeadInk(view, p));
         if (c.onMain && c.heardBars > 0)
             waveTag(dl, ctx, {band.x, band.y + band.h - 11, band.w, 11}, Align::Right,
                     std::to_string(c.heardBars) + (c.heardBars == 1 ? " BAR" : " BARS"), c.stale ? p.warn : p.muted);

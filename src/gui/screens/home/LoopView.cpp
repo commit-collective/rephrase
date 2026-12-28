@@ -1,4 +1,5 @@
 #include "gui/screens/home/LoopView.h"
+#include "gui/screens/home/PadDraw.h"
 
 #include "gui/core/Control.h"
 #include "gui/screens/home/WaveDraw.h"
@@ -13,11 +14,6 @@ namespace gui::home
 {
 namespace
 {
-std::uint32_t opaque(std::uint32_t rgb, float opacity = 1) noexcept
-{
-    return ::gui::theme::withOpacity(0xFF000000u | rgb, opacity);
-}
-
 float beatX(float beat) noexcept
 {
     return kLoopWaveBox.x + beat * kLoopBeatW;
@@ -145,6 +141,11 @@ void keys(DrawList& dl, const LoopView& loop, const ::gui::tokens::Palette& p)
     }
 }
 } // namespace
+
+std::uint32_t takeHeadInk(const HomeView& view, const ::gui::tokens::Palette& p)
+{
+    return view.loop.over() ? opaque(kLoopRgb, 0.7f) : p.text;
+}
 
 void loopView(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {

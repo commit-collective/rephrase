@@ -3,6 +3,7 @@
 #include "gui/core/FitText.h"
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/LaneDraw.h"
+#include "gui/screens/home/LoopView.h"
 #include "gui/screens/home/PadDraw.h"
 #include "gui/screens/home/WaveDraw.h"
 
@@ -181,7 +182,14 @@ void gridLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         beatGrid(dl, p, t, a, main, t.phase, t.bar);
     pastWave(dl, view, t.output, p.on, a, main);
     waveTag(dl, ctx, main, Align::Left, "MAIN", ctx.palette.text);
-    playhead(dl, a.nowX, all.y, all.y + all.h, p.text);
+    if (view.loop.over()) // the decks and MAIN are heard, the takes are not
+    {
+        playhead(dl, a.nowX, all.y, g.takes.y, p.text);
+        dl.fill({a.nowX - 1, g.takes.y, 2, g.takes.h}, takeHeadInk(view, p));
+        playhead(dl, a.nowX, main.y, main.y + main.h, p.text);
+    }
+    else
+        playhead(dl, a.nowX, all.y, all.y + all.h, p.text);
 
     if (view.browseDeck != 0 && ! browsed) // the cursor is on a deck without a lane
     {

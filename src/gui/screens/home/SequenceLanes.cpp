@@ -2,6 +2,7 @@
 
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/LaneDraw.h"
+#include "gui/screens/home/LoopView.h"
 #include "gui/screens/home/PadDraw.h"
 #include "gui/screens/home/WaveDraw.h"
 
@@ -189,6 +190,6 @@ void sequenceLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         dl.text(kSequenceBox.x + kSequenceBox.w * 0.5f, kSequenceRows.y + kSequenceRows.h * 0.5f, Align::Centre,
                 TextStyleId::Label, p.muted, "NO TAKE PLAYS");
     if (s.moves)
-        playhead(dl, std::round(beatX(s, s.at)), kSequenceBox.y - 4, kContentBottom, p.text);
+        playhead(dl, std::round(beatX(s, s.at)), kSequenceBox.y - 4, kContentBottom, takeHeadInk(view, p));
 }
 } // namespace gui::home

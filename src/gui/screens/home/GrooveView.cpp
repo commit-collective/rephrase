@@ -2,6 +2,7 @@
 
 #include "gui/core/Control.h"
 #include "gui/screens/home/HomeLayout.h"
+#include "gui/screens/home/PadDraw.h"
 #include "gui/theme/Theme.h"
 
 namespace gui::home
@@ -12,10 +13,6 @@ namespace tk = ::gui::tokens;
 
 constexpr float kFaint = 0.06f; // a cell the pads do not play now
 
-std::uint32_t opaque(std::uint32_t rgb, float opacity = 1) noexcept
-{
-    return ::gui::theme::withOpacity(0xFF000000u | rgb, opacity);
-}
 } // namespace
 
 void grooveGrid(DrawList& dl, const HomeView& view, const UiContext& ctx)

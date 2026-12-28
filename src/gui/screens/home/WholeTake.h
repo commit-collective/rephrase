@@ -15,5 +15,5 @@ void markerLine(DrawList& dl, const UiContext& ctx, float x, float y, float h, f
 // The part START and LENGTH loop is lit between two lines, the rest is dim, and the playhead moves in it while the take
 // is heard. The loop is drawn as POSITION moves it. `lineBeats` is the size of the slices to mark in it, 0 for none.
 void wholeTake(DrawList& dl, const UiContext& ctx, const TakeCell& c, std::span<const base::WaveColumn> wave,
-               const RectF& r, WaveStyle style, float lineBeats);
+               const RectF& r, WaveStyle style, float lineBeats, std::uint32_t headInk);
 } // namespace gui::home

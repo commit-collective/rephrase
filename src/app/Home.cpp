@@ -3175,7 +3175,9 @@ void Home::lamps(surface::LampFrame& f) const
     static_assert(std::size(over) == kSnapshotPages);
     for (int i = 0; i < kSnapshotPages; ++i)
     {
-        f[keys[i]] = {picked == i ? M::On : M::Off, lc::white};
+        // BAR 4 flashes while MAIN loops with its view closed: a press opens it, the next lets go of the loop
+        const bool loops = i == static_cast<int>(gui::home::Layout::Loop) && view_.loop.on && ! fxPage();
+        f[keys[i]] = {picked == i ? M::On : loops ? M::BlinkSlow : M::Off, lc::white};
         f[over[i]] = {i == snapshotPage_                               ? M::On
                       : scene_ >= 0 && scene_ / kSnapshotsPerPage == i ? M::BlinkSlow
                                                                        : M::Off,

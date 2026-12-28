@@ -616,6 +616,9 @@ struct LoopView
         return loopBeat >= 0 ? static_cast<int>(loopBeat) % kLoopCells : heard ? main() : -1;
     }
     int main() const noexcept { return static_cast<int>(beat) % kLoopCells; }
+    // It is what is heard. The takes go on under it.
+    bool over() const noexcept { return loopBeat >= 0; }
+    float share() const noexcept { return over() && to > from ? (loopBeat - from) / (to - from) : 0; }
 };
 
 // The arrangement: a lane for each pad it has, where the pad is heard on MAIN and where a knob of it is turned. Places

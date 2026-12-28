@@ -22,6 +22,11 @@ inline std::uint32_t withAlpha(std::uint32_t c, float a)
 {
     return ::gui::theme::withOpacity(c, a);
 }
+// A lamp's colour (RGB) on the screen
+inline std::uint32_t opaque(std::uint32_t rgb, float opacity = 1) noexcept
+{
+    return ::gui::theme::withOpacity(0xFF000000u | rgb, opacity);
+}
 
 // The selected take's frame, in the violet its number has on the other pages
 inline void selectedMark(DrawList& dl, const RectF& r, const ::gui::tokens::Palette& p)

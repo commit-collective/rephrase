@@ -16,7 +16,7 @@ void markerLine(DrawList& dl, const UiContext& ctx, float x, float y, float h, f
 }
 
 void wholeTake(DrawList& dl, const UiContext& ctx, const TakeCell& c, std::span<const base::WaveColumn> wave,
-               const RectF& r, WaveStyle style, float lineBeats)
+               const RectF& r, WaveStyle style, float lineBeats, std::uint32_t headInk)
 {
     const auto& p = ctx.palette;
     const std::uint32_t colour = c.onMain ? p.on : p.text;
@@ -55,6 +55,6 @@ void wholeTake(DrawList& dl, const UiContext& ctx, const TakeCell& c, std::span<
         mark(end > 1.001f ? end - 1 : end);
     }
     if (showsPlace(c))
-        playheadIn(dl, r, wrapShare(start + std::clamp(c.progress, 0.0f, 1.0f) * share), p.text);
+        playheadIn(dl, r, wrapShare(start + std::clamp(c.progress, 0.0f, 1.0f) * share), headInk);
 }
 } // namespace gui::home

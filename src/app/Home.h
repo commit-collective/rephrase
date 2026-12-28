@@ -46,7 +46,7 @@
 //   SHIFT + NUDGE    held: the own clock runs ahead (+) or falls back (-)
 //   SHIFT + BACK     quit to the boot menu. POWER (handled by Main) is the boot menu's standby
 //
-// Pad lamps: off empty, white blinking armed, red recording, white stopped, green playing. A change waiting
+// Pad lamps: off empty, white blinking armed, red recording, dim blue stopped, green playing. A change waiting
 // for its line blinks fast in the colour it goes to.
 #pragma once
 

@@ -222,7 +222,7 @@ the pads select only:
 - **Hold MUTE** and press a pad for a quick pick. The pads launch again when you let go.
 
 On the SP-16 its TRACK key does the same. While TRACK is on, the key is lit and the box at the top right says TRACK. The
-pads light up in violet for the selected take, dim green for the ones that play and dim violet for the others. An empty
+pads light up in violet for the selected take, dim green for the ones that play and dim blue for the others. An empty
 pad does nothing.
 
 The FX and SLICE pages turn TRACK on by themselves, since their knobs belong to one take. Your pads launch
@@ -313,8 +313,8 @@ Cancelling puts the pads, their knobs and MAIN's loop back as they were, with no
 start or stop when you armed the snapshot no longer waits, so press it again. A snapshot brought in by a drop cannot be
 cancelled.
 
-The step keys light white for a stored snapshot and green for the one armed or stored last. That one blinks fast
-while it waits for its bar, and slowly between green and white once the pads no longer match it, after a knob turn, a new take or a pad
+The step keys light dim blue for a stored snapshot and green for the one armed or stored last. That one blinks fast
+while it waits for its bar, and slowly between green and blue once the pads no longer match it, after a knob turn, a new take or a pad
 started or stopped. [VARY](#takes-that-vary-by-themselves) does it too: the key blinks while a variation plays that the
 snapshot does not have, and stops when the take is back. A snapshot whose take was lost is refused whole.
 
@@ -931,7 +931,7 @@ a quarter to four times the span set in Settings.
 | Dark | Empty |
 | Blinking red | Armed |
 | Solid red | Recording |
-| Dim | Recorded and stopped |
+| Dim blue | Recorded and stopped |
 | Green | Playing, in PHONES alone while CUE is on |
 | Fast flash | Waiting to start or stop |
 

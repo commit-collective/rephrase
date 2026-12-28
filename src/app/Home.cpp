@@ -3103,9 +3103,8 @@ void Home::lamps(surface::LampFrame& f) const
         const auto look = gui::home::padLook(c);
         if (track_.on() && look != L::Empty && look != L::Armed && look != L::Recording)
         {
-            lamp = slot == view_.takes.selected
-                       ? surface::LampState{M::On, lc::violet}
-                       : surface::LampState{M::Dim, look == L::Stopped ? lc::violet : lc::green};
+            lamp = slot == view_.takes.selected ? surface::LampState{M::On, lc::violet}
+                                                : surface::LampState{M::Dim, look == L::Stopped ? lc::idle : lc::green};
             continue;
         }
         switch (look)
@@ -3119,7 +3118,7 @@ void Home::lamps(surface::LampFrame& f) const
             lamp = {M::On, lc::red};
             break;
         case L::Stopped:
-            lamp = {M::Dim, lc::white};
+            lamp = {M::Dim, lc::idle};
             break;
         case L::Starting:
         case L::Stopping:
@@ -3146,11 +3145,11 @@ void Home::lamps(surface::LampFrame& f) const
                             : waiting              ? M::BlinkFast
                             : ! (*s == heardNow()) ? M::BlinkSlow
                                                    : M::On,
-                            i == scene_ ? lc::green : lc::white};
+                            i == scene_ ? lc::green : lc::idle};
     }
-    // A snapshot no longer as the pads are blinks between green and the white of the others
+    // A snapshot no longer as the pads are blinks between green and the colour of the others
     if (onPage(scene_) && f[stepOf(scene_)].mode == M::BlinkSlow)
-        f[stepOf(scene_)].offRgb = lc::white;
+        f[stepOf(scene_)].offRgb = lc::idle;
     if (const int stacked = gate_.stack().snapshot; onPage(stacked))
         f[stepOf(stacked)] = {M::BlinkFast, lc::green};
     using T = gui::home::TransportView::State;

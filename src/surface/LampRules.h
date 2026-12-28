@@ -61,7 +61,8 @@ namespace lampcolour // fixed signal colours
 {
 inline constexpr std::uint32_t white = 0xFFFFFF, blue = 0x2050FF, red = 0xFF1E28, green = 0x28F03C, amber = 0xFFB020,
                                violet = 0x9040FF;
-}
+inline constexpr std::uint32_t idle = blue; // a take stopped, a snapshot stored: white is kept for what stands out
+} // namespace lampcolour
 
 inline constexpr double kBlinkSlowHz = 2.0, kBlinkFastHz = 6.0;
 inline constexpr double kFlashMs = 1000.0;         // a flash is back to its base colour in about 1 s

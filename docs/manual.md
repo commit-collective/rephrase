@@ -489,7 +489,7 @@ square beside SLICE GAP, and what fills it is drawn fainter. SILENCE leaves it e
 
 The knobs belong to the take, so each pad can have its own. Tap the name or value of WARP, MARKER or SLICE GAP to go
 back to the [settings](#settings), which hold the values new takes start with. SLICE GAP does nothing on REPITCH, and
-MARKER only sets the slices of the variations there. A pad on SLICE shows three short bars after its number.
+MARKER only sets the slices of the variations there.
 
 ### Variations
 

@@ -137,8 +137,7 @@ void bigPad(DrawList& dl, const HomeView& view, const UiContext& ctx, int pad)
         dl.text(tag.x + tk::space[2], tag.y + tag.h * 0.5f, Align::Left, TextStyleId::BodyStrong,
                 records ? p.text : colour, shown);
     }
-    const float mark = sliceMark(dl, c, r.x + kNameX, top, k.text);
-    const float nameX = r.x + kNameX + mark;
+    const float nameX = r.x + kNameX;
     padName(dl, ctx, c.name, nameX, top, right - tk::space[1] - nameX, pad == takes.selected, p.text, false);
 }
 

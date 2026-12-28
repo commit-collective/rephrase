@@ -340,7 +340,6 @@ void cell(DrawList& dl, const TakeCell& c, int pad, const Box& b, const UiContex
     char text[16];
     std::snprintf(text, sizeof text, "%d", pad);
     dl.text(r.x + pad2, top, Align::Left, TextStyleId::Label, k.text, text);
-    sliceMark(dl, c, r.x + pad2 + ctx.measure(TextStyleId::Label, text) + tk::space[1], top, k.text);
     if (c.state == S::Empty)
     {
         if (! c.notice.empty()) // why a take could not be made, for a moment

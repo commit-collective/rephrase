@@ -182,6 +182,8 @@ public:
         bool waits = false; // it has not played yet: `at` is the first time
     };
     void setMainLoop(const std::optional<MainLoop>& loop) noexcept;
+    // MAIN's loop plays, even with no take left under it: PLAY pauses it and STOP waits for its bar, as for the takes
+    void setLoopPlays(bool plays) noexcept;
     // LINE IN may carry another deck from now: what it held before is no longer the deck's or track's that play.
     void lineInChanged() noexcept;
     // The master's beats: where takes play. A new anchor on the first beat of a bar brings them back in line.
@@ -373,7 +375,8 @@ private:
         // A retro take of a RetroSpan: the input was on this beat, counted from the take's start, at this frame
         int passedBeats = 0; // 0 for any other take
         double passedFrame = 0;
-        bool spare = false; // took the place of a take MAIN could spare
+        double passedFpb = 0; // the input's frames per beat then: it can stop before the copy is done
+        bool spare = false;   // took the place of a take MAIN could spare
     };
     // How it plays once whole. Its launches and stops wait in the scheduler.
     struct PlaybackVoice
@@ -485,6 +488,7 @@ private:
     Grid inputGrid_;      // the input deck's grid as it came: grid_ is it with the loop that takes follow, if any
     std::optional<MainLoop> mainLoop_;
     Transport transport_ = Transport::Stopped;
+    bool loopPlays_ = false;
     bool paused_ = false;
     bool stopping_ = false;                        // STOP waits for its bar: a second STOP is at once, PLAY undoes it
     std::array<Switch, kTakes> switch_{};          // what each pad's switch does on its bar

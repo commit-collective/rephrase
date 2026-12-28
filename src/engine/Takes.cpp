@@ -69,7 +69,7 @@ void TakeBank::setTransport(Transport t) noexcept
 
 void TakeBank::updateTransport() noexcept
 {
-    bool on = false, starting = false, waiting = false;
+    bool on = loopPlays_, starting = false, waiting = loopPlays_ && scheduler_.looping();
     for (int i = 0; i < kTakes; ++i)
         if (const auto& t = takes_[index(i)]; t.state == TakeState::Playing && ! t.clearing)
         {
@@ -85,6 +85,14 @@ void TakeBank::updateTransport() noexcept
                  : on       ? Transport::Playing
                  : starting ? Transport::Starting
                             : Transport::Stopped);
+}
+
+void TakeBank::setLoopPlays(bool plays) noexcept
+{
+    if (plays == loopPlays_)
+        return;
+    loopPlays_ = plays;
+    updateTransport();
 }
 
 void TakeBank::play() noexcept
@@ -147,6 +155,13 @@ void TakeBank::stop() noexcept
                 scheduler_.requestStop(slot, here);
             stopping_ = true;
         }
+    }
+    if (now)
+        keepLoop(); // it ends at once with them, not on the bar the first STOP asked for
+    else if (loopPlays_)
+    {
+        landLoop();
+        stopping_ = true;
     }
     paused_ = false;
     updateTransport();
@@ -608,6 +623,7 @@ bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, cons
     {
         t.passedBeats = span->beats + span->after;
         t.passedFrame = span->lastFrame + settings_.offsetFrames;
+        t.passedFpb = grid_.framesPerBeat;
     }
     (void)ring;
     return true;
@@ -615,10 +631,10 @@ bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, cons
 
 double TakeBank::ranOn(const Take& t, double frame) const noexcept
 {
-    if (t.passedBeats <= 0 || ! grid_.valid || grid_.framesPerBeat <= 0)
+    if (t.passedBeats <= 0 || t.passedFpb <= 0)
         return frame - static_cast<double>(t.startFrame);
     // The input's tempo may have moved since the take's beats played: its beats count, not the time
-    return (t.passedBeats + (frame - t.passedFrame) / grid_.framesPerBeat) * t.framesPerBeat;
+    return (t.passedBeats + (frame - t.passedFrame) / t.passedFpb) * t.framesPerBeat;
 }
 
 void TakeBank::copy(Take& t, int slot, const CaptureRing& ring) noexcept

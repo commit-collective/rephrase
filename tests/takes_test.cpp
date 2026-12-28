@@ -807,7 +807,8 @@ void retro()
 
 // A bar of the past, kept after the tempo went up: it plays on the beat the deck is on, not where its own tempo
 // would have been by now.
-void retroAfterTheTempoMoved()
+// `stops`: the input stops while the take is copied
+void retroAfterTheTempoMoved(bool stops)
 {
     Bench b;
     b.runUntil(10000 + 8 * 22050);
@@ -819,6 +820,8 @@ void retroAfterTheTempoMoved()
     span.lastFrame = b.deckZero + 20 * b.fpb;
     span.after = 12;
     CHECK(b.bank.retro(0, b.take.data(), 44100 * 20, b.ring, false, span));
+    if (stops)
+        b.bank.setGrid({});
     b.runUntil(static_cast<std::uint64_t>(b.deckZero + 30 * b.fpb));
     CHECK(b.bank.info(0).state == engine::TakeState::Playing);
     const auto loudest = [&b](int beat)
@@ -2453,7 +2456,8 @@ int main()
     playWaitsForTheNextBar();
     playsOnTheMastersBars();
     playsOnFromItsEnd();
-    retroAfterTheTempoMoved();
+    for (const bool stops : {false, true})
+        retroAfterTheTempoMoved(stops);
     retroAfterASwitch();
     retroAfterATrackChange(1, 2, true);
     retroAfterATrackChange(1, 1, false);

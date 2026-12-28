@@ -268,9 +268,8 @@ private:
     bool loopUpTo(Looper& looper, int n, const FxClock& clock, bool heard, std::int64_t left, Change change) noexcept;
     void loopMain(std::uint64_t first, int n, const FxClock& clock) noexcept;
     void changeLoop(const LoopSpec& to, bool last) noexcept;
-    bool loopSounds() const noexcept; // though every take under it stopped
-    bool mainSounds() const noexcept; // the takes or the loop
-    std::vector<float> loopStorage_;  // two recordings of MAIN, before its effect
+    bool loopPlays() const noexcept; // though every take under it stopped, and paused or not
+    std::vector<float> loopStorage_; // two recordings of MAIN, before its effect
     Looper looper_;
     // CUE
     int sequence() const noexcept;

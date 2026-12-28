@@ -366,10 +366,28 @@ void takeName(DrawList& dl, const UiContext& ctx, const TakeCell& c, float x, fl
     padName(dl, ctx, c.name.empty() ? std::string("UNNAMED") : c.name, x, y, width, true,
             c.name.empty() ? ctx.palette.muted : ctx.palette.text, large);
 }
-// The selected take on the one line of a page without the decks' tiles, up to `right`. There the note for the DJ, else
-// `aside`.
-void takeRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float right, const std::string& aside = {})
+// A key of the panel in a frame, and what it does here, flush right. Gives back where the rest of the row may end.
+float keyHint(DrawList& dl, const UiContext& ctx, float right, const char* key, const char* does)
 {
+    const auto& p = ctx.palette;
+    constexpr auto kStyle = TextStyleId::Label;
+    constexpr float kHigh = 18;
+    dl.text(right, kSlimTitleY, Align::Right, kStyle, p.text, does);
+    const float w = ctx.measure(kStyle, key) + 2 * tk::space[2];
+    const RectF frame{std::round(right - ctx.measure(kStyle, does) - tk::space[2] - w), kSlimTitleY - kHigh / 2, w,
+                      kHigh};
+    insideStroke(dl, frame, p.text, static_cast<float>(tk::borderHairline));
+    dl.text(frame.x + w * 0.5f, kSlimTitleY, Align::Centre, kStyle, p.text, key);
+    return frame.x - tk::space[5];
+}
+
+// The selected take on the one line of a page without the decks' tiles, up to `right`. There the note for the DJ, else
+// `aside`. `modeDoes` is what the MODE key does on the page, shown whatever the note says.
+void takeRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float right, const std::string& aside = {},
+             const char* modeDoes = nullptr)
+{
+    if (modeDoes != nullptr)
+        right = keyHint(dl, ctx, right, "MODE", view.shift ? "UNDO" : modeDoes);
     right = noteText(dl, view, ctx, kSlimTitleY, right);
     if (view.note.empty() && ! aside.empty())
     {
@@ -534,12 +552,6 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
     dl.text(modeX, loop.y + loop.h * 0.5f, Align::Centre, TextStyleId::Label, view.loop.over() ? p.bg : orange, text);
 }
 // A page of the selected take, under its line
-// What MODE does on the page, or with SHIFT held
-std::string modeHint(const HomeView& view, const char* text)
-{
-    return view.shift ? "SHIFT + MODE: BACK TO WHAT IT WAS" : text;
-}
-
 void takePage(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     if (view.page == HomePage::Fx)
@@ -548,10 +560,7 @@ void takePage(DrawList& dl, const HomeView& view, const UiContext& ctx)
         fxChainView(dl, view, ctx);
         return;
     }
-    std::string aside = slicesText(view);
-    if (view.page == HomePage::Groove)
-        aside += (aside.empty() ? "" : "   ") + modeHint(view, "PRESS MODE TO RANDOMIZE");
-    takeRow(dl, view, ctx, kRight, aside);
+    takeRow(dl, view, ctx, kRight, slicesText(view), view.page == HomePage::Groove ? "RANDOMIZE" : nullptr);
     if (view.page == HomePage::Slice)
         return sliceViewer(dl, view, ctx, rectOf(kSliceBox));
     sliceViewer(dl, view, ctx, rectOf(kGrooveWaveBox));
@@ -632,7 +641,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         captureBars(dl, view, ctx);
         break;
     case Frame::Stems:
-        takeRow(dl, view, ctx, kRight, modeHint(view, "PRESS MODE FOR A RANDOM MIX"));
+        takeRow(dl, view, ctx, kRight, "", "RANDOMIZE");
         stemPage(dl, view, ctx);
         break;
     case Frame::Pads:

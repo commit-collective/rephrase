@@ -3142,8 +3142,7 @@ void Home::lamps(surface::LampFrame& f) const
         if (track_.on() && look != L::Empty && look != L::Armed && look != L::Recording)
         {
             lamp = slot == view_.takes.selected ? surface::LampState{M::On, lc::violet}
-                                                : surface::LampState{look == L::Stopped ? M::Faint : M::Dim,
-                                                                     look == L::Stopped ? lc::idle : lc::green};
+                                                : surface::LampState{M::Dim, look == L::Stopped ? lc::idle : lc::green};
             continue;
         }
         switch (look)

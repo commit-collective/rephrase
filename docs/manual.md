@@ -234,7 +234,7 @@ the pads select only:
 - **Hold MUTE** and press a pad for a quick pick. The pads launch again when you let go.
 
 On the SP-16 its TRACK key does the same. While TRACK is on, the key is lit and the box at the top right says TRACK. The
-pads light up in violet for the selected take, dim green for the ones that play and a faint blue for the others. Press the
+pads light up in violet for the selected take, dim green for the ones that play and dim blue for the others. Press the
 selected pad again to select nothing. An empty pad does nothing.
 
 The FX and SLICE pages turn TRACK on by themselves, since their knobs belong to one take. Your pads launch
@@ -564,7 +564,7 @@ beat, or a loop shorter than a bar, the patterns play in a simpler form.
   It goes up to 15, which changes every slice but the first of a bar with 16. A bar with fewer slices stops changing
   sooner. DISTURB stays where it is when you press another pad.
 - **MODE** picks a variation at random for the selected take. Press it again for another one. **SHIFT + MODE** goes back to
-  the one you had before the first press.
+  the one you had before the first press. The line over the pads shows what MODE does.
 - To save a variation you like, store a [snapshot](#snapshots). The take starts from its top when you
   arm it.
 

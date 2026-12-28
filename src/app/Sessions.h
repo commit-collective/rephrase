@@ -47,6 +47,8 @@ public:
     bool available() const noexcept { return ! folder_.empty(); }
     // Reads the list again
     void refresh();
+    // The number a new session is saved under
+    int nextNumber() const noexcept;
     // The saved sessions' numbers, newest first, once listed
     const std::vector<int>& numbers() const noexcept { return numbers_; }
     bool listed() const noexcept { return listed_; }

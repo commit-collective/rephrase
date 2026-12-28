@@ -543,15 +543,42 @@ void takePage(DrawList& dl, const HomeView& view, const UiContext& ctx)
     grooveNames(dl, view, ctx);
     grooveGrid(dl, view, ctx);
 }
+// The header, the knobs' strip and the lines that part them from the content
+void around(DrawList& dl, const HomeView& view, const UiContext& ctx)
+{
+    const auto& p = ctx.palette;
+    constexpr auto kLine = static_cast<float>(tk::borderHairline);
+    dl.fill({0, 0, static_cast<float>(tk::canvasWidth), static_cast<float>(tk::canvasHeight)}, p.bg);
+    header(dl, view, ctx);
+    dl.fill({kLeft, kHeaderBottom, kRight - kLeft, kLine}, p.line);
+    dl.fill({kLeft, kFooterRuleY, kRight - kLeft, kLine}, p.line);
+    encoders(dl, view, ctx);
+}
 } // namespace
+
+void pageAround(DrawList& dl, const HomeView& view, const PageTitle& title, const UiContext& ctx)
+{
+    const auto& p = ctx.palette;
+    constexpr float kY = 74;
+    around(dl, view, ctx);
+    dl.text(kLeft, kY, Align::Left, TextStyleId::Heading, p.text, title.title);
+    const float left = kLeft + ctx.measure(TextStyleId::Heading, title.title) + tk::space[4];
+    const bool busy = ! title.status.empty(), noted = ! view.note.empty();
+    dl.text(title.right, kY, Align::Right, TextStyleId::Label,
+            busy    ? p.accent
+            : noted ? p.warn
+                    : p.muted,
+            fitted(ctx.measure, TextStyleId::Label,
+                   busy    ? title.status
+                   : noted ? view.note
+                           : title.rest,
+                   title.right - left));
+}
 
 void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx) const
 {
     const auto& p = ctx.palette;
-    dl.fill({0, 0, static_cast<float>(tk::canvasWidth), static_cast<float>(tk::canvasHeight)}, p.bg);
-
-    header(dl, view, ctx);
-    dl.fill({kLeft, kHeaderBottom, kRight - kLeft, static_cast<float>(tk::borderHairline)}, p.line);
+    around(dl, view, ctx);
 
     const Frame frame = frameOf(view);
     if (hasMeters(frame))
@@ -604,8 +631,5 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         arrangerLanes(dl, view, ctx);
         break;
     }
-
-    dl.fill({kLeft, kFooterRuleY, kRight - kLeft, static_cast<float>(tk::borderHairline)}, p.line);
-    encoders(dl, view, ctx);
 }
 } // namespace gui::home

@@ -3,6 +3,7 @@
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/LaneDraw.h"
 #include "gui/screens/home/PadDraw.h"
+#include "gui/screens/home/SnapshotDraw.h"
 #include "gui/screens/home/TakeShares.h"
 #include "gui/screens/home/WaveDraw.h"
 
@@ -173,12 +174,11 @@ void snapshotLine(DrawList& dl, const HomeView& view, const UiContext& ctx)
                      : s.any[static_cast<std::size_t>(i)] ? p.muted
                                                           : p.line,
                      static_cast<float>(armed ? tk::borderFocus : tk::borderHairline));
-        const int first = i * SnapshotsView::kKeys + 1;
         dl.text(r.x + r.w * 0.5f, y, Align::Centre, TextStyleId::Label,
                 shown                                ? p.bg
                 : s.any[static_cast<std::size_t>(i)] ? p.text
                                                      : p.muted,
-                std::to_string(first) + "-" + std::to_string(first + SnapshotsView::kKeys - 1));
+                snapshotRange(i));
     }
     right += tk::space[4];
     std::string text;
@@ -191,18 +191,7 @@ void snapshotLine(DrawList& dl, const HomeView& view, const UiContext& ctx)
     else if (! view.note.empty())
         text = view.note;
     else if (s.armed >= 0)
-    {
-        text = "SNAPSHOT " + std::to_string(s.armed + 1);
-        if (s.drops)
-            text += " DROPS IN";
-        else if (s.waitBeats < 0)
-            text += " ARMED";
-        else
-        {
-            const int beats = std::max(static_cast<int>(std::ceil(s.waitBeats)), 1);
-            text += " IN " + std::to_string(beats) + (beats == 1 ? " BEAT" : " BEATS");
-        }
-    }
+        text = "SNAPSHOT " + std::to_string(s.armed + 1) + " " + snapshotWait(s);
     if (! text.empty())
         dl.text(kScreenRight, y, Align::Right, TextStyleId::Label, colour,
                 fitted(ctx.measure, TextStyleId::Label, text, kScreenRight - right));
@@ -230,17 +219,7 @@ void snapshotKey(DrawList& dl, const SnapshotsView& s, const UiContext& ctx, int
     if (! c.stored)
         return;
     constexpr float kDot = 7, kPitch = 9;
-    const float x0 = r.x + std::floor((r.w - 3 * kPitch - kDot) * 0.5f), y0 = r.y + 16;
-    for (int pad = 0; pad < 16; ++pad)
-    {
-        const auto bit = 1u << pad;
-        const int column = pad % 4, row = 3 - pad / 4; // pad 1 bottom left
-        const std::uint32_t colour = (c.stays & bit) != 0     ? p.on
-                                     : (c.comesIn & bit) != 0 ? p.text
-                                     : (c.goesOut & bit) != 0 ? withAlpha(p.danger, 0.6f)
-                                                              : p.line;
-        dl.fill({x0 + static_cast<float>(column) * kPitch, y0 + static_cast<float>(row) * kPitch, kDot, kDot}, colour);
-    }
+    snapshotPads(dl, c, p, r.x + std::floor((r.w - 3 * kPitch - kDot) * 0.5f), r.y + 16, kDot, kPitch);
 }
 } // namespace
 

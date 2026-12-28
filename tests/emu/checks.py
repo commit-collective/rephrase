@@ -58,7 +58,9 @@ EXIT_LOOP = (715, 73)  # on view D
 # The buttons of the arranger page, which PATTERN opens
 ARRANGER_REC, ARRANGER_LOOP, ARRANGER_WAV, ARRANGER_CLEAR = (243, 390), (400, 390), (557, 390), (714, 390)
 DIALOG_CANCEL, DIALOG_SAVE_OVER = (268, 287), (532, 287)  # the two choices of SAVE OVER's question
-LIST_RENAME = (292, 406)  # the second button under a list
+PROJECT_NEW, PROJECT_ROW_1, PROJECT_RENAME = (103, 146), (490, 120), (500, 386)
+CARD_1, RANGE_1, RANGE_2 = (57, 160), (438, 74), (539, 74)  # on the SNAPSHOTS page
+CARD_ARM, CARD_DELETE = (138, 386), (662, 386)  # its buttons
 KEYBOARD_OK = ((652, 224), (580, 284))  # O and K
 KEYBOARD_DONE = (700, 404)
 LIVE_LAMP = 0x02
@@ -636,8 +638,8 @@ def check_gesture(r, c):
 
 def check_snapshot(r, c):
     """Step 1, empty, stores the pads, the take on MAIN. With the take off MAIN, step 1 brings it back on the next
-    bar, from its top. Pressed again before the bar it is cancelled, and another key takes its place. A tap on SNAPSHOTS lists them: a push arms the one in focus,
-    and BACK leaves. With the pads changed, SHIFT + a tap on step 1 stores over it, and SHIFT + holding it deletes it."""
+    bar, from its top. Pressed again before the bar it is cancelled, and another key takes its place. A tap on SNAPSHOTS shows them as cards: a push arms the one
+    in focus, a touch goes to another page, stores, deletes and arms, and BACK leaves. With the pads changed, SHIFT + a tap on step 1 stores over it, and SHIFT + holding it deletes it."""
     p, s = Panel(r), r.session
     log, want = take_on_main(r, c)
     p.press(STEP1)
@@ -677,6 +679,20 @@ def check_snapshot(r, c):
     c.expect(log.wait("SNAPSHOTS open", 2, s.pump), "a tap on SNAPSHOTS does not open their page")
     p.press(BROWSE_PUSH)  # snapshot 1, the one armed, in focus
     c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "a push on the snapshots page does not arm: %s" % log.recent())
+    c.expect(log.wait("on air", 3, s.pump), "the snapshot armed on its page does not play: %s" % log.recent())
+    s.pump(0.5)
+    p.tap(RANGE_2)
+    p.tap(CARD_1)
+    p.tap(CARD_ARM)  # empty: it stores
+    c.expect(log.wait("SNAPSHOT 17 stored", 3, s.pump), "a tap on STORE does not store: %s" % log.recent())
+    p.tap(CARD_DELETE)
+    c.expect(log.wait("SNAPSHOT 17 deleted", 3, s.pump), "a tap on DELETE does not delete: %s" % log.recent())
+    p.tap(RANGE_1)
+    p.tap(CARD_1)
+    s.pump(0.3)
+    s.shot(os.path.join(OUT, "snapshots.png"))
+    p.tap(CARD_ARM)
+    c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "a tap on ARM does not arm: %s" % log.recent())
     p.press(BACK)
     c.expect(log.wait("SNAPSHOTS closed", 2, s.pump), "BACK does not leave the page")
     s.pump(2.5)  # until the bar the pads refuse presses
@@ -949,7 +965,7 @@ def check_session(r, c):
     c.expect(log.wait("LOADED session", 10, s.pump), "the session saved over is not loaded: %s" % log.recent())
     p.hold(SHIFT, True)  # SHIFT + holding the push deletes, but not once RENAME is touched
     p.hold(BROWSE_PUSH, True)
-    p.tap(LIST_RENAME)
+    p.tap(PROJECT_RENAME)
     c.expect(not log.wait("DELETE session", 1.5, s.pump), "the session is deleted under the keyboard")
     p.hold(BROWSE_PUSH, False)
     p.hold(SHIFT, False)
@@ -961,6 +977,12 @@ def check_session(r, c):
     c.expect(log.wait("RENAMED SESSION", 5, s.pump), "the session is not renamed: %s" % log.recent())
     s.pump(0.3)
     s.shot(os.path.join(OUT, "sessions.png"))
+    p.tap(PROJECT_NEW)
+    c.expect(log.wait("NEW session", 2, s.pump), "a tap on NEW does not start a new session: %s" % log.recent())
+    p.tap(PROJECT_ROW_1)
+    c.expect(not log.wait("LOADED session", 1, s.pump), "a tap on a session loads it")
+    p.press(BROWSE_PUSH)
+    c.expect(log.wait("LOADED session", 10, s.pump), "a tap on a session does not pick it: %s" % log.recent())
     p.press(BACK)
     c.expect(log.wait("PROJECT closed", 2, s.pump), "BACK does not leave the page")
     p.press(STEP1)

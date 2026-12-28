@@ -318,10 +318,19 @@ while it waits for its bar, and slowly between green and white once the pads no 
 started or stopped. [VARY](#takes-that-vary-by-themselves) does it too: the key blinks while a variation plays that the
 snapshot does not have, and stops when the take is back. A snapshot whose take was lost is refused whole.
 
-Tap **SNAPSHOTS** on view B to open a table of the 64 snapshots with how many takes each holds and how many play
-on MAIN. Turn SELECT to choose one, and the step keys follow to its page. The push works like the step key: it stores into an empty snapshot and arms a
-stored one. SHIFT + push stores over it, and SHIFT + holding the push deletes it. BACK closes the page. The
-pads and the knobs still work with it open.
+Tap **SNAPSHOTS** on view B to open them as large cards, 16 at a time, laid out as the step keys are. Each card has the
+map of its pads, as on view B, and how many of them play on MAIN. The green card is the snapshot armed or stored last. The
+amber one waits, and counts the beats until it switches in.
+
+Tap a card to choose it, or turn SELECT. The chosen card has a white frame. Then use the buttons under the cards:
+
+- **ARM** does what the step key does. It says CANCEL on the snapshot that waits, and STORE on an empty card.
+- **STORE OVER** stores the pads over the snapshot.
+- **DELETE** deletes it. NUDGE − brings it back.
+
+Tap 1-16 to 49-64 to go to another page, and the step keys follow. SELECT's push works like the step key too: SHIFT + push
+stores over the snapshot, and SHIFT + holding the push deletes it. BACK closes the page. The pads and the knobs still
+work with it open.
 
 Storing a snapshot is one edit, and so is arming one when it changes a take or a knob. What plays on MAIN is never
 undone. A take that only a snapshot holds keeps its memory. When memory runs out, the oldest edits are forgotten
@@ -471,8 +480,8 @@ the device's beats. You can still pick a deck with INPUT to record it on its own
 
 ### Keep takes fresh
 
-On view B, a take on MAIN shows how many bars the audience has heard it the same way. It turns amber at 32 bars, on
-the small pads too. A new variation or a stem you drop or bring back starts the count again.
+On view B, a take on MAIN shows how many bars the audience has heard it the same way. It turns amber at 32 bars.
+A new variation or a stem you drop or bring back starts the count again.
 
 **SHIFT + HOT SLICE** changes the take MAIN has played the longest to another [variation](#variations), without opening
 a page. The screen names the take and the change. Press it again for the next one, and NUDGE − to go back.
@@ -788,22 +797,26 @@ slowly, or fast while the loop waits to start or to let go.
 A session is the 16 pads saved to the USB stick: each take's audio and its knobs, and the snapshots and the arrangement with
 their takes. Rephrase starts with empty pads, and you load a session when you want one back.
 
-Press **PROJECT** to open the PROJECT page. It lists **NEW SESSION**, **SAVE NEW**, **SAVE OVER** once you have saved or
-loaded a session, then the saved sessions, newest first. Each shows its tracks and how many takes are on its pads, or the name
-you gave it. Turn SELECT to choose and push it, or tap a row and use the buttons under the list:
+Press **PROJECT** to open the PROJECT page. At the left are three buttons: **NEW**, **SAVE NEW** and **SAVE OVER**. At the
+right are the saved sessions, newest first, each with how many takes are on its pads and its tracks, or the name you gave it.
+The one you last saved or loaded is green.
 
-- On **NEW SESSION**, the pads, the snapshots and the arrangement are emptied, and MAIN goes silent. When something
+Tap a button to use it. Tap a session to choose it, then **LOAD**, **RENAME** or **DELETE** under the list. SELECT goes
+through the three buttons and then the sessions, and its push presses the button or loads the session.
+
+- **NEW** starts a new session: the pads, the snapshots and the arrangement are emptied, and MAIN goes silent. When something
   has changed since you last saved or loaded, Rephrase asks first. **NUDGE −** brings everything back, and nothing
   changes on the stick.
-- On **SAVE NEW**, which is in focus when the page opens, the pads are saved as a new session, numbered 0001, 0002
-  and so on. The pads keep playing while it saves, and the line at the bottom shows how far it got.
-- On **SAVE OVER 0004**, the pads replace the session you last saved or loaded, here number 0004. Rephrase asks first.
+- **SAVE NEW**, which SELECT is on when the page opens, saves the pads as a new session. The button shows the number it
+  gets. The pads keep playing while it saves, and the top right shows how far it got.
+- **SAVE OVER** replaces the session you last saved or loaded with the pads. The button shows its number, and is grey when
+  there is none. Rephrase asks first.
   Tap SAVE OVER on the screen, or turn SELECT to it and push, to go ahead. CANCEL or BACK changes nothing. This cannot
   be undone. The old session stays on the stick until the new one is complete, so the stick needs room for both.
-- On a session, its takes replace the pads, stopped, and its snapshots and arrangement replace yours. Loading counts as one edit, so
+- **LOAD** opens a session: its takes replace the pads, stopped, and its snapshots and arrangement replace yours. Loading counts as one edit, so
   **NUDGE −** brings back the pads you had. If Rephrase says SOME TAKES ARE DAMAGED, it loaded the rest. SAVE OVER is
   then not offered for that session, so nothing in it is lost. Use SAVE NEW.
-- SHIFT + a push, or **RENAME**, gives a session a name. SHIFT + holding the push for a second deletes it from the
+- **RENAME**, or SHIFT + a push, gives a session a name. It works on SAVE OVER's session too. SHIFT + holding the push for a second deletes it from the
   stick, and **DELETE** does the same after asking. This cannot be undone.
 
 RENAME opens a keyboard on the screen. Tap the keys, or turn SELECT and push. The first letter is a capital. CAPS turns
@@ -822,7 +835,7 @@ sampling page have the tile, so leave the others with a BAR key. On the [FX page
 instead. The lit BAR key shows the view, and the small lamps above
 the keys show the [snapshot page](#snapshots). Rephrase starts on B the first time, then on the view you left.
 
-**BACK** returns to the page you were on before: the previous view, the sampling page, or the view under PROJECT, the snapshot table, the settings,
+**BACK** returns to the page you were on before: the previous view, the sampling page, or the view under PROJECT, the snapshots, the settings,
 the SLICE and HOT SLICE pages, the stem page, the FX page or the arranger page. Pressing the open
 page's own key shows the view again. Only that key is lit. **HOME** closes every page, the sampling page too, and shows the view.
 

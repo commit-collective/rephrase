@@ -1769,14 +1769,22 @@ void Home::event(const engine::TakeEvent& e)
 
 // A touch on the screen: the layout selector, the IN meter for the input monitor, or a deck to make the input, as
 // knob 1 does.
+bool Home::touchKnob(int x, int y)
+{
+    const int knob = gui::home::encoderAt(x, y);
+    if (knob > 0)
+        resetKnob(knob);
+    return knob > 0;
+}
+
 void Home::touch(int x, int y)
 {
     APP_LOG_DEBUG("app", "TOUCH %d %d", x, y);
     const auto shown = gui::home::frameOf(view_);
     if (const int at = gui::home::hasTiles(shown) ? gui::home::layoutAt(x, y) : -1; at >= 0)
         pickLayout(at);
-    else if (const int knob = gui::home::encoderAt(x, y); knob > 0)
-        resetKnob(knob);
+    else if (touchKnob(x, y))
+        return;
     else if (gui::home::inMeterAt(shown, x, y))
         setInputMonitor(! view_.inputMonitor);
     else if (const int tile = fxPage() ? gui::home::fxTileAt(x, y) : -1; tile >= 0)

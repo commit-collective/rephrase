@@ -169,6 +169,7 @@ public:
     const gui::home::HomeView& view() const noexcept { return view_; }
     bool quitRequested() const noexcept { return quit_; }
     void touch(int x, int y);
+    bool touchKnob(int x, int y); // the knobs' strip, the same on every page: false off it
     // The saved sessions, for PROJECT. A save keeps the pads as they are, a load is one undo step.
     const Sessions& sessions() const noexcept { return sessions_; }
     void refreshSessions() { sessions_.refresh(); }
@@ -186,7 +187,9 @@ public:
     // The page of snapshots on the step keys, from 0
     int snapshotPage() const noexcept { return snapshotPage_; }
     void setSnapshotPage(int page) noexcept { snapshotPage_ = page; }
-    bool sceneWaits() const noexcept { return switching(); }
+    void pickSnapshotPage(int page); // SHIFT + BAR: a step key held does nothing more
+    void store(int index);           // the pads as they are, in snapshot `index`
+    void removeSnapshot(int index);  // a step of its own
     // A step key, or the push on their page, on snapshot `index`. Where there is none, the pads are stored in
     // it. Pressed, it arms the one there. With SHIFT, a tap stores the pads over it and a hold of a second deletes it.
     void stepDown(int index, bool shift, double nowMs);
@@ -300,7 +303,6 @@ private:
         Empty,
     };
     void took(int slot, const PadTake& want, Took what);
-    void store(int index);         // the pads as they are, in snapshot `index`
     bool snapshotReady(int index); // whether it can switch in now. It says why not
     // The pads switch to snapshot `index` on the launch quantize, with `drop` as HOLD ends. False when refused
     bool arm(int index, bool drop = false);
@@ -349,7 +351,6 @@ private:
     void fillArranger(const Arrangement* a, double nowMs);
     bool transport(engine::TakeCommand::Kind kind); // PLAY or STOP, false when it could not be sent
     const char* switchText() const noexcept;        // why a press is refused while they wait
-    void removeSnapshot(int index);                 // a step of its own
     bool switching() const noexcept;                // a snapshot armed waits for its bar
     bool switchWaits(int slot);                     // the pad's part of a snapshot waits for its bar: a note says so
     void cancelLaunches();                          // STOP: what waits still switches, off MAIN
@@ -406,7 +407,6 @@ private:
     // The take of pad `from`, held with SHIFT, on empty pad `to` too, a take of its own there that waits off MAIN
     void padLetGo(int slot, double nowMs); // deletes its take after a second with SHIFT
     void copyPad(int from, int to);
-    void pickSnapshotPage(int page);       // SHIFT + BAR: a step key held does nothing more
     void vary(double nowMs);               // SHIFT + HOT SLICE: the one heard longest gets another Regroove
     void groovePad(int pad, double nowMs); // on HOT SLICE: a variation of the selected take
     void groovePadUp(int pad, double nowMs);

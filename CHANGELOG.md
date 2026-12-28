@@ -14,7 +14,7 @@ The screen takes about half the processor time it did.
 - BAR 4 shows the loop of MAIN as view D, in place of the arrangement. Press it again to loop the last beats or to let go.
 - MODE and SHIFT + MODE do nothing now.
 - MUTE turns TRACK on and off, where the pads select a take without launching it.
-- SCENE turns CUE on and off. The snapshot table opens with a tap on SNAPSHOTS on view B.
+- SCENE turns CUE on and off. The snapshots' page opens with a tap on SNAPSHOTS on view B.
 - On the FX and SLICE pages the pads select a take instead of launching it, until you tap MUTE.
 - On HOT SLICE, hold MUTE instead of SHIFT to pick another take.
 - The REGROOVE button on the SLICE page is gone. The HOT SLICE key opens the variations.
@@ -71,7 +71,13 @@ The screen takes about half the processor time it did.
 
 - View B shows the page of snapshots on the step keys. Each has a map of the pads that stay, come in and go out.
 - Tap a snapshot on view B to do what its step key does, or 1-16 to 49-64 to change the page.
+- Tap SNAPSHOTS for a page of large cards, with buttons to arm, store over and delete the one you choose.
 - The lamps above the BAR keys show the snapshot page, and flash for the page of the snapshot that plays.
+
+### Sessions
+
+- The PROJECT page has large buttons for NEW, SAVE NEW and SAVE OVER beside the sessions, and larger text.
+- The session you last saved or loaded is green in the list.
 
 ### Screen
 

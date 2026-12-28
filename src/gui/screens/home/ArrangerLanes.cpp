@@ -1,6 +1,6 @@
 #include "gui/screens/home/ArrangerLanes.h"
 
-#include "gui/core/Control.h"
+#include "gui/core/Button.h"
 #include "gui/core/FitText.h"
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/PadDraw.h"
@@ -27,16 +27,7 @@ float xOf(const ArrangerView& v, double beat)
 void button(DrawList& dl, const tk::Palette& p, ArrangerPart part, const char* name, std::uint32_t fill, bool there)
 {
     const Box b = arrangerPartBox(part);
-    const RectF r{b.x, b.y, b.w, b.h};
-    if (fill != 0)
-        controlFill(dl, r, fill);
-    else
-        controlFrame(dl, r, there ? p.lineStrong : p.line, static_cast<float>(tk::borderHairline));
-    dl.text(b.x + b.w * 0.5f, b.y + b.h * 0.5f, Align::Centre, TextStyleId::Heading,
-            fill != 0 ? p.bg
-            : there   ? p.text
-                      : p.muted,
-            name);
+    ::gui::button(dl, p, {b.x, b.y, b.w, b.h}, name, {fill, 0, there});
 }
 
 std::string placeText(const ArrangerView& v)

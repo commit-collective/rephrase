@@ -35,8 +35,9 @@
 #include "engine/Engine.h"
 #include "gui/screens/home/HomeScreen.h"
 #include "gui/screens/keyboard/KeyboardScreen.h"
-#include "gui/screens/list/ListScreen.h"
+#include "gui/screens/project/ProjectScreen.h"
 #include "gui/screens/settings/SettingsScreen.h"
+#include "gui/screens/snapshots/SnapshotsScreen.h"
 #include "gui/theme/Theme.h"
 #include "hal/Platform.h"
 #include "link/Link.h"
@@ -398,7 +399,6 @@ int run(hal::PlatformSettings settings)
     gui::settings::SettingsScreen settingsScreen;
     ProjectPage projectPage(home);
     SnapshotsPage snapshotsPage(home);
-    gui::list::ListScreen listScreen;
     gui::keyboard::KeyboardScreen keyboardScreen;
     Navigator navigator(home, settingsPage, projectPage, snapshotsPage);
     Gui gui;
@@ -493,12 +493,17 @@ int run(hal::PlatformSettings settings)
         if (auto* touch = platform.touch())
             for (hal::TouchEvent t; touch->pop(t);)
             {
-                if (t.kind != hal::TouchEvent::Kind::Down || (snapshotsPage.isOpen() && ! settingsPage.isOpen()))
-                    continue; // the scenes are the browse knob's
+                if (t.kind != hal::TouchEvent::Kind::Down)
+                    continue;
                 if (settingsPage.isOpen())
                     settingsPage.touch(t.x, t.y, now);
-                else if (projectPage.isOpen())
-                    projectPage.touch(t.x, t.y, navigator.shiftHeld(), now);
+                else if (projectPage.isOpen() || snapshotsPage.isOpen())
+                {
+                    const bool taken = projectPage.isOpen() ? projectPage.touch(t.x, t.y, navigator.shiftHeld(), now)
+                                                            : snapshotsPage.touch(t.x, t.y, now);
+                    if (! taken) // the knobs' strip is Home's
+                        home.touchKnob(t.x, t.y);
+                }
                 else if (! navigator.touch(t.x, t.y))
                     home.touch(t.x, t.y);
             }
@@ -597,9 +602,9 @@ int run(hal::PlatformSettings settings)
                     else if (projectPage.isOpen() && projectPage.keyboard() != nullptr)
                         keyboardScreen.build(dl, *projectPage.keyboard(), home.view(), ctx);
                     else if (projectPage.isOpen())
-                        listScreen.build(dl, projectPage.view(), home.view(), ctx);
+                        gui::project::build(dl, projectPage.view(), home.view(), ctx);
                     else if (snapshotsPage.isOpen())
-                        listScreen.build(dl, snapshotsPage.view(), home.view(), ctx);
+                        gui::snapshots::build(dl, snapshotsPage.focus(), home.view(), ctx);
                     else
                         screen.build(dl, home.view(), ctx);
                 }))

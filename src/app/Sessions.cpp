@@ -140,6 +140,11 @@ void Sessions::renamed(const FileWriter::Result& r, std::uint32_t sent)
     }
 }
 
+int Sessions::nextNumber() const noexcept
+{
+    return std::max(numbers_.empty() ? 0 : numbers_.front(), tried_) + 1;
+}
+
 bool Sessions::hasNumber(int number) const noexcept
 {
     return std::find(numbers_.begin(), numbers_.end(), number) != numbers_.end();
@@ -160,14 +165,14 @@ bool Sessions::save(const Session& pads, const Snapshots& snapshots, int over, c
         note_ = "WAIT FOR THE LAST ONE";
     else if (over != 0 && ! hasNumber(over))
         note_ = numbered("", over, " IS NOT THERE");
-    else if (over == 0 && std::max(numbers_.empty() ? 0 : numbers_.front(), tried_) >= kSessionsMax)
+    else if (over == 0 && nextNumber() > kSessionsMax)
         note_ = "NO ROOM FOR MORE SESSIONS";
     else if (holdsNothing(pads, snapshots, arrangement))
         note_ = "NO TAKES TO SAVE";
     else
     {
         if (over == 0)
-            tried_ = std::max(numbers_.empty() ? 0 : numbers_.front(), tried_) + 1;
+            tried_ = nextNumber();
         number_ = over == 0 ? tried_ : over;
         const auto* kept = over == 0 ? nullptr : info(over);
         name_ = kept != nullptr ? kept->name : std::string{};

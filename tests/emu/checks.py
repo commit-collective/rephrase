@@ -50,7 +50,7 @@ KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
 KNOB_LENGTH = 1  # on the LOOP page
 MAIN_FX_TILE = (300, 377)  # there too
 PATTERN = (2, 7)
-BAR1, BAR2, STEP2 = (5, 0), (5, 1), (3, 1)
+BAR1, BAR2, BAR3, STEP2 = (5, 0), (5, 1), (5, 2), (3, 1)
 THREE_BARS_AGO = (440, 200)  # on the sampling page
 STRIP_HOLD, MODE = (2, 4), (2, 5)
 EXIT_LOOP = (476, 133)  # the LOOP page's button
@@ -1312,19 +1312,17 @@ def check_direct(r, c):
 
 
 def check_waves(r, c):
-    """SAMPLING shows the deck's track ahead of now in rekordbox's colours, and in WAVEFORM's others. Performing, MAIN's
-    waveform is large under it."""
+    """The grid shows the deck's track ahead of now in rekordbox's colours, and in WAVEFORM's others."""
     bench_analysis(r)
     seen = {}
     for style in ("rgb", "3band", "solid"):
         r.sh_data("printf 'bench_analysis=%s/rephrase/bench\\nwaveform=%s\\n' > rephrase/rephrase.conf" % (UNIT_DATA, style))
         r.reset(keep_data=True)
         s = r.session
-        log, _ = take_on_main(r, c)
+        take_on_main(r, c)
         s.pump(2)
         s.shot(os.path.join(OUT, "waves_%s_main.png" % style))
-        Panel(r).press(LIVE_SAMPLING)
-        c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+        Panel(r).press(BAR3)
         s.pump(1)
         s.shot(os.path.join(OUT, "waves_%s.png" % style))
         seen[style] = wave_colours(s)

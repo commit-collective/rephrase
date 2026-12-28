@@ -139,6 +139,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     sampleRate_ = defaults.sampleRate > 0 ? defaults.sampleRate : 44100;
     halfDouble_ = defaults.halfDouble;
     view_.waveStyle = defaults.waveStyle;
+    view_.takes.showSelected = defaults.showSelected;
     launchBeats_ = defaults.launchBeats;
     warp_ = defaults.warp;
     stemsAhead_ = defaults.stemsAhead;
@@ -208,7 +209,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
             if (a.input >= 0)
                 setInput(a.input);
             if (a.select >= 0)
-                view_.takes.selected = a.select;
+                selectTake(a.select);
         }
         browse_.wake(takesHeld(), nowMs);
         break;
@@ -439,11 +440,16 @@ bool Home::splitting(AudioPool::Handle asset) const noexcept
     return std::find(splits_.begin(), splits_.end(), asset) != splits_.end();
 }
 
-// TRACK's pads. An empty one leaves the take that is selected.
+// A press that only selects: TRACK's pads, a tap on the screen and the browse knob. The selected take is let go, but
+// not on a page that is about it alone. An empty pad leaves the take that is selected.
 void Home::selectTake(int slot)
 {
-    if (slot >= 0 && view_.takes.cells[static_cast<std::size_t>(slot)].state != gui::home::TakeCell::State::Empty)
+    if (slot < 0 || view_.takes.cells[static_cast<std::size_t>(slot)].state == gui::home::TakeCell::State::Empty)
+        return;
+    if (slot != view_.takes.selected)
         view_.takes.selected = slot;
+    else if (! slicePages() && ! fxPage())
+        view_.takes.selected = -1;
 }
 
 // With no type chosen a pad does what it does on the other pages, but SHIFT splits its take
@@ -1815,14 +1821,14 @@ void Home::touch(int x, int y)
         if ((view_.stemType >= 0 && ! track_.on()) || shift_) // as its pad does
             stemPad(slot, lastFrameMs_);
         else
-            view_.takes.selected = slot; // selected only, as on the other pages
+            selectTake(slot); // as on the other pages
     }
     else if (loopPage() && view_.loop.on && gui::home::kLoopExitBox.holds(x, y))
         exitLoop();
     else if (const int loop = loopPage() ? gui::home::loopPadAt(x, y) : -1; loop >= 0)
         loopPress(loop);
     else if (const int pad = gui::home::takeAt(view_, x, y); page_.slotOf(pad) >= 0)
-        view_.takes.selected = page_.slotOf(pad); // selected only: nothing is cued or switched
+        selectTake(page_.slotOf(pad)); // nothing is cued or switched
     else if (const int deck = gui::home::deckAt(shown, view_.timeline, x, y); deck != 0)
         setInput(deck);
     else if (shown == gui::home::Frame::Arranger)
@@ -3107,7 +3113,8 @@ void Home::lamps(surface::LampFrame& f) const
         if (track_.on() && look != L::Empty && look != L::Armed && look != L::Recording)
         {
             lamp = slot == view_.takes.selected ? surface::LampState{M::On, lc::violet}
-                                                : surface::LampState{M::Dim, look == L::Stopped ? lc::idle : lc::green};
+                                                : surface::LampState{look == L::Stopped ? M::Faint : M::Dim,
+                                                                     look == L::Stopped ? lc::idle : lc::green};
             continue;
         }
         switch (look)

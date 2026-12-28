@@ -144,6 +144,7 @@ struct HomeSettings
     bool halfDouble = false;                                    // TEMPO MATCH HALF/DOUBLE
     int launchBeats = 4;                                        // LAUNCH QUANTIZE
     gui::home::WaveStyle waveStyle = gui::home::WaveStyle::Rgb; // WAVEFORM
+    bool showSelected = true;                                   // SELECTED TAKE
     MainFx mainFx;                                              // the effects on MAIN, as last left
     engine::TakeWarp warp;                                      // a new take's WARP, MARKER and SLICE GAP
     bool stemsAhead = false;                                    // STEMS AHEAD
@@ -226,6 +227,7 @@ public:
         sendSettings();
     }
     void setWaveStyle(gui::home::WaveStyle style) noexcept { view_.waveStyle = style; }
+    void setShowSelected(bool on) noexcept { view_.takes.showSelected = on; }
     void setLaunchQuantize(int beats)
     {
         launchBeats_ = beats;

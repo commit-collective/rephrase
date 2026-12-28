@@ -352,7 +352,7 @@ void Home::touchArranger(int x, int y)
         break;
     case P::None:
         if (const int pad = gui::home::arrangerLaneAt(view_.arranger, x, y); pad >= 0)
-            view_.takes.selected = pad;
+            selectTake(pad);
         break;
     }
 }

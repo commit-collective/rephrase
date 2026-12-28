@@ -193,6 +193,12 @@ void waits()
     s.takes->selected = 7;
     s.at(14);
     CHECK(s.row(7) != nullptr && ! s.row(7)->heard);
+    s.takes->showSelected = false; // SELECTED TAKE off: only once it is about to be heard
+    s.at(14);
+    CHECK(s.row(7) == nullptr);
+    s.cell(7).launchBeats = 2;
+    s.at(14);
+    CHECK(s.row(7) != nullptr);
 }
 } // namespace
 

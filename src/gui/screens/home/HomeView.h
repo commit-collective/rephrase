@@ -230,6 +230,7 @@ struct TakesView
     int focus = -1;                   // the armed or recording take, or a new take of a playing pad, else -1
     int browseTake = -1;              // the browse knob's cursor on a take, else -1
     int selected = -1;                // the last pad pressed, its name shown in the strip
+    bool showSelected = true;         // SELECTED TAKE: it has a row on A and C while it is not heard
     float deckTempo = 0;              // the followed deck's
     int lengthBeats = 4;              // KNOB 2: a take's length when the deck has no loop, or always when set by hand
     bool learnLength = true;          // the deck's loop sets it

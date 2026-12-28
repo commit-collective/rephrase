@@ -18,15 +18,16 @@ int rank(const gui::home::TakesView& takes, int slot)
     const auto& c = takes.cells[static_cast<std::size_t>(slot)];
     if (c.state == TakeCell::State::Empty)
         return kLeftOut;
-    if (slot == takes.selected)
+    const bool selected = slot == takes.selected;
+    if (selected && takes.showSelected)
         return 0;
     const auto recording = [](TakeCell::State s)
     { return s == TakeCell::State::Recording || s == TakeCell::State::Armed; };
     if (recording(c.state) || recording(c.next)) // or recorded again
-        return 1;
-    return (c.state == TakeCell::State::Playing && c.onMain) || c.startWait || c.launchBeats >= 0 || c.stacked
-               ? 2
-               : kLeftOut;
+        return selected ? 0 : 1;
+    const bool heard =
+        (c.state == TakeCell::State::Playing && c.onMain) || c.startWait || c.launchBeats >= 0 || c.stacked;
+    return ! heard ? kLeftOut : selected ? 0 : 2;
 }
 } // namespace
 

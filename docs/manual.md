@@ -222,15 +222,19 @@ the pads select only:
 - **Hold MUTE** and press a pad for a quick pick. The pads launch again when you let go.
 
 On the SP-16 its TRACK key does the same. While TRACK is on, the key is lit and the box at the top right says TRACK. The
-pads light up in violet for the selected take, dim green for the ones that play and dim blue for the others. An empty
-pad does nothing.
+pads light up in violet for the selected take, dim green for the ones that play and a faint blue for the others. Press the
+selected pad again to select nothing. An empty pad does nothing.
 
 The FX and SLICE pages turn TRACK on by themselves, since their knobs belong to one take. Your pads launch
 again when you leave the page, or when you tap MUTE on it. The HOT SLICE page, the stem page and view D turn it off, because their
 pads do something else. Hold MUTE there to pick another take. LIVE SAMPLING turns it off too.
 
 You can also tap a clip or a pad on the screen, or tap a pad with **SHIFT** held. Let go of that one within a second,
-since holding it deletes the take. Look for the outline around the selected take.
+since holding it deletes the take. Look for the outline around the selected take. A second tap on the same take on the
+screen, or a second push of the browse knob on it, lets it go. The FX, SLICE and HOT SLICE pages always keep their take.
+
+Views A and C keep a row for the selected take even when you do not hear it. Turn that off with **SELECTED TAKE** in
+the settings.
 
 ### Shape the selected take
 
@@ -1017,6 +1021,8 @@ These take effect the next time you start Rephrase.
 | Setting | Choices or starting value |
 |---|---|
 | WAVEFORM | SOLID, RGB or 3-BAND. Starts at RGB. |
+| SELECTED TAKE | ON keeps a row for the selected take on views A and C, OFF shows only what you hear or are about to. Starts at ON. |
+| PAD BRIGHTNESS | NORMAL, or DIM 1 to DIM 3 for a dark booth. Starts at NORMAL. |
 | TIMELINE BACK / TIMELINE AHEAD | 1–16 bars each. Starts at 4 bars back and 8 ahead. |
 
 ### MIDI settings

@@ -344,6 +344,7 @@ int run(hal::PlatformSettings settings)
     homeSettings.pitchRange = std::atoi(settingOf(settings, "pitch_range").c_str());
     homeSettings.waveStyle =
         static_cast<gui::home::WaveStyle>(app::settingChoice("waveform", settingOf(settings, "waveform")));
+    homeSettings.showSelected = settingOf(settings, "selected_take") == "1";
     auto lampBrightness = static_cast<surface::LampBrightness>(
         app::settingChoice("pad_brightness", settingOf(settings, "pad_brightness")));
     homeSettings.halfDouble = settingOf(settings, "tempo_match") == "halfdouble";
@@ -527,6 +528,8 @@ int run(hal::PlatformSettings settings)
                 home.setTempoMatch(v == "halfdouble");
             else if (key == "waveform")
                 home.setWaveStyle(static_cast<gui::home::WaveStyle>(app::settingChoice(key, v)));
+            else if (key == "selected_take")
+                home.setShowSelected(v == "1");
             else if (key == "pad_brightness")
                 lampBrightness = static_cast<surface::LampBrightness>(app::settingChoice(key, v));
             else if (key == "launch_quantize")

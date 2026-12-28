@@ -48,6 +48,7 @@ struct LampOutput
     std::uint8_t level = 0; // 0 = off … 255 = full
 };
 
+// PAD/BUTTON BRIGHTNESS, in the order of the setting's choices
 enum class LampBrightness : std::uint8_t
 {
     Normal,
@@ -63,10 +64,11 @@ inline constexpr std::uint32_t white = 0xFFFFFF, blue = 0x2050FF, red = 0xFF1E28
 }
 
 inline constexpr double kBlinkSlowHz = 2.0, kBlinkFastHz = 6.0;
-inline constexpr double kFlashMs = 1000.0;     // a flash is back to its base colour in about 1 s
-inline constexpr double kPulseMs = 1500.0;     // one breath of a pulsing lamp
-inline constexpr std::uint8_t kDimLevel = 45;  // "dim", soft enough for a full panel of white
-inline constexpr std::uint8_t kFaintLevel = 6; // the smallest light that still shows
+inline constexpr double kFlashMs = 1000.0;         // a flash is back to its base colour in about 1 s
+inline constexpr double kPulseMs = 1500.0;         // one breath of a pulsing lamp
+inline constexpr std::uint8_t kDimLevel = 45;      // "dim" of a colour
+inline constexpr std::uint8_t kDimWhiteLevel = 17; // "dim" of white, which looks far brighter than a colour
+inline constexpr std::uint8_t kFaintLevel = 6;     // the smallest light that still shows
 
 LampOutput resolve(const LampState&, double nowMs, LampBrightness = LampBrightness::Normal) noexcept;
 

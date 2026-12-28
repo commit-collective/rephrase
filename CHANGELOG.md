@@ -57,6 +57,7 @@ The screen takes about half the processor time it did.
 ### Settings
 
 - The settings are in six groups, with their choices as buttons. Touch one to set it, or use the browse knob as before.
+- PAD/BUTTON BRIGHTNESS dims the pads and buttons in three steps. It starts at NORMAL.
 - The processor, memory and temperature readings are in the SYSTEM group instead of the header.
 
 ### Snapshots

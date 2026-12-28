@@ -343,6 +343,8 @@ int run(hal::PlatformSettings settings)
     homeSettings.pitchRange = std::atoi(settingOf(settings, "pitch_range").c_str());
     homeSettings.waveStyle =
         static_cast<gui::home::WaveStyle>(app::settingChoice("waveform", settingOf(settings, "waveform")));
+    auto lampBrightness = static_cast<surface::LampBrightness>(
+        app::settingChoice("pad_brightness", settingOf(settings, "pad_brightness")));
     homeSettings.halfDouble = settingOf(settings, "tempo_match") == "halfdouble";
     homeSettings.launchBeats = std::atoi(settingOf(settings, "launch_quantize").c_str());
     homeSettings.warp = app::newTakeWarp(settingOf(settings, "warp"), settingOf(settings, "warp_marker"),
@@ -519,6 +521,8 @@ int run(hal::PlatformSettings settings)
                 home.setTempoMatch(v == "halfdouble");
             else if (key == "waveform")
                 home.setWaveStyle(static_cast<gui::home::WaveStyle>(app::settingChoice(key, v)));
+            else if (key == "pad_brightness")
+                lampBrightness = static_cast<surface::LampBrightness>(app::settingChoice(key, v));
             else if (key == "launch_quantize")
                 home.setLaunchQuantize(std::atoi(v.c_str()));
             else if (key == "warp" || key == "warp_marker" || key == "slice_gap")
@@ -610,7 +614,7 @@ int run(hal::PlatformSettings settings)
         {
             home.lamps(lampFrame);
             navigator.lamps(lampFrame);
-            surface::apply(lampFrame, now, surface::LampBrightness::Normal, *panel);
+            surface::apply(lampFrame, now, lampBrightness, *panel);
         }
         base::Log::instance().drainRealtime();
 

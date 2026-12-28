@@ -34,7 +34,7 @@ constexpr int kPadPressureOffset = 0x06, kPadContactOffset = 0x3f;
 constexpr int kTouchXOffset = 0x2c, kTouchYOffset = 0x2e;
 constexpr int kTxMarkerOffset = 0x77;
 constexpr std::uint8_t kTxMarker = 0xaa;
-constexpr int kTxBrightnessOffset = 0x6e; // PAD/BUTTON BRIGHTNESS 1…4 (NORMAL = 4); the lamp levels carry ours
+constexpr int kTxBrightnessOffset = 0x6e; // PAD/BUTTON BRIGHTNESS 1…4 (NORMAL = 4), which dims the mono lamps
 // Standby: TX 0x67 bit 0 — once set, the power MCU (M1) cuts the power. HardMute: TX 0x66 bit 0 mutes the analog
 // outputs at once (the M2 echoes it as RX byte 62 bit 0, which is therefore no key).
 constexpr int kTxStandbyOffset = 0x67;

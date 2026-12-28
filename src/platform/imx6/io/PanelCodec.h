@@ -142,7 +142,8 @@ public:
     // A logical lamp: colour × level (0 = off … 255 = full) scaled to the panel's full scale; mono lamps light for any
     // non-zero colour and level, dim below kMonoDimBelow where the channel has a dim flag. False: no such lamp.
     bool setLamp(Control c, hal::Rgb rgb, std::uint8_t level) noexcept;
-    void finish() noexcept; // brightness, marker, CRC
+    void setBrightness(std::uint8_t step) noexcept; // 1 to hal::kPanelBrightnessFull
+    void finish() noexcept;                         // marker, CRC
     const std::uint8_t* data() const noexcept { return bytes_.data(); }
     const std::array<std::uint8_t, kFrameBytes>& bytes() const noexcept { return bytes_; }
     bool operator==(const TxFrame& o) const noexcept { return bytes_ == o.bytes_; }

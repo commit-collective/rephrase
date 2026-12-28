@@ -868,6 +868,9 @@ that time. Each take has a row with its loops one after the other, and the loop 
 where a waiting take will start. A red one shows where a recording starts and ends, and fills as it goes. At the right
 is how long you have heard the take the same way on MAIN. While paused, the line stays where it was.
 
+**PAD/BUTTON BRIGHTNESS** in the Settings dims all the lamps for a dark booth: NORMAL, or DIMMED 1 to 3, each darker
+than the one before. It starts at NORMAL and changes at once.
+
 IN measures LINE IN, and turns cyan while you monitor it. OUT measures Rephrase's MAIN mix.
 
 The network address and the version are at the top of the Settings page. The processor, memory and temperature

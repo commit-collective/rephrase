@@ -237,6 +237,7 @@ void TxFrame::clear() noexcept
 {
     bytes_.fill(0);
     bytes_[0] = kTxHeader;
+    setBrightness(hal::kPanelBrightnessFull);
 }
 
 void TxFrame::setRgb(int channel, std::uint8_t r, std::uint8_t g, std::uint8_t b) noexcept
@@ -321,10 +322,14 @@ void TxFrame::setStartup(bool on) noexcept
     }
 }
 
+void TxFrame::setBrightness(std::uint8_t step) noexcept
+{
+    bytes_[djs_ ? djs1000::kTxBrightnessOffset : kTxBrightnessOffset] = step;
+}
+
 void TxFrame::finish() noexcept
 {
     bytes_[0] = kTxHeader;
-    bytes_[djs_ ? djs1000::kTxBrightnessOffset : kTxBrightnessOffset] = 4;
     if (! djs_)
         bytes_[kTxMarkerOffset] = kTxMarker;
     sealFrame(bytes_.data());

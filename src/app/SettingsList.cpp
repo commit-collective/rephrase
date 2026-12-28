@@ -171,6 +171,15 @@ const std::vector<SettingDef>& defs()
          {"solid", "rgb", "3band"}, // gui::home::WaveStyle
          {"SOLID", "RGB", "3-BAND"}},
         {G::Screen,
+         "pad_brightness",
+         "PAD/BUTTON BRIGHTNESS",
+         "How bright the pads and buttons light: NORMAL, or dimmed for a dark booth",
+         K::Choice,
+         "normal",
+         false,
+         {"normal", "dimmed1", "dimmed2", "dimmed3"}, // surface::LampBrightness
+         {"NORMAL", "DIMMED 1", "DIMMED 2", "DIMMED 3"}},
+        {G::Screen,
          "timeline_back",
          "TIMELINE BACK",
          "Bars of the past on the timeline",

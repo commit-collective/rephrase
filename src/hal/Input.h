@@ -66,6 +66,8 @@ struct PanelCaps
     bool hardMute = false;
 };
 
+inline constexpr int kPanelBrightnessFull = 4; // Panel::setBrightness: 1 to 4
+
 class Panel
 {
 public:
@@ -77,6 +79,7 @@ public:
     virtual bool pop(ControlEvent& out) noexcept = 0; // [ui]
     // Lamps are staged with setLamp and sent together by commitLamps. [ui]
     virtual void setLamp(Control, Rgb, std::uint8_t /*level*/) noexcept {}
+    virtual void setBrightness(std::uint8_t /*step*/) noexcept {} // of the lamps without a level, staged too
     virtual void commitLamps() noexcept {}
     // Mutes the analog outputs in hardware (the unit) at once. [any]
     virtual void hardMute(bool /*on*/) noexcept {}

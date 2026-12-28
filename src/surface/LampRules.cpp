@@ -51,6 +51,11 @@ double pulse(double nowMs) noexcept // 0 … 1 … 0 over kPulseMs, the same pha
     return 0.5 - 0.5 * std::cos(kTwoPi * std::fmod(std::max(0.0, nowMs), kPulseMs) / kPulseMs);
 }
 
+int dimLevel(std::uint32_t rgb) noexcept
+{
+    return rgb == lampcolour::white ? kDimWhiteLevel : kDimLevel;
+}
+
 int steadyLevel(const LampState& s, double nowMs) noexcept // every state but Flash, unscaled
 {
     switch (s.mode)
@@ -60,7 +65,7 @@ int steadyLevel(const LampState& s, double nowMs) noexcept // every state but Fl
     case LampMode::On:
         return 255;
     case LampMode::Dim:
-        return kDimLevel;
+        return dimLevel(s.rgb);
     case LampMode::Faint:
         return kFaintLevel;
     case LampMode::Level:
@@ -100,7 +105,7 @@ LampOutput resolve(const LampState& s, double nowMs, LampBrightness b) noexcept
     if (level == 0 && s.offRgb != 0 && (s.mode == LampMode::BlinkSlow || s.mode == LampMode::BlinkFast))
     {
         rgb = s.offRgb;
-        level = kDimLevel;
+        level = dimLevel(rgb);
     }
     if (rgb == 0)
         level = 0;
@@ -114,14 +119,17 @@ void apply(const LampFrame& frame, double nowMs, LampBrightness b, hal::Panel& p
     for (std::size_t i = 0; i < hal::kControlCount; ++i)
     {
         const auto c = static_cast<Control>(i);
-        if (hal::info(c).lamp == hal::LampKind::None)
+        const auto kind = hal::info(c).lamp;
+        if (kind == hal::LampKind::None)
             continue;
-        const auto out = resolve(frame.lamps[i], nowMs, b);
+        // The panel dims the mono lamps by its own step, and leaves the colours to the levels sent
+        const auto out = resolve(frame.lamps[i], nowMs, kind == hal::LampKind::Rgb ? b : LampBrightness::Normal);
         panel.setLamp(c,
                       hal::Rgb{static_cast<std::uint8_t>(out.rgb >> 16), static_cast<std::uint8_t>(out.rgb >> 8),
                                static_cast<std::uint8_t>(out.rgb)},
                       out.level);
     }
+    panel.setBrightness(static_cast<std::uint8_t>(hal::kPanelBrightnessFull - static_cast<int>(b)));
     panel.commitLamps();
 }
 } // namespace surface

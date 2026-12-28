@@ -80,6 +80,7 @@ public:
     void stop() override;
     bool pop(hal::ControlEvent& out) noexcept override { return queue_.pop(out); }
     void setLamp(hal::Control c, hal::Rgb rgb, std::uint8_t level) noexcept override { staged_.setLamp(c, rgb, level); }
+    void setBrightness(std::uint8_t step) noexcept override { staged_.setBrightness(step); }
     void commitLamps() noexcept override;
     void hardMute(bool on) noexcept override;
     long dropped() const noexcept override { return dropped_.load(std::memory_order_relaxed); }

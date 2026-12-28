@@ -21,8 +21,7 @@ namespace tk = ::gui::tokens;
 float xOf(const ArrangerView& v, double beat)
 {
     const Box b = kArrangerLanes;
-    return b.x + kArrangerPadW +
-           static_cast<float>(std::clamp(beat / std::max(v.beats, 4.0), 0.0, 1.0)) * (b.w - kArrangerPadW);
+    return b.x + kArrangerPadW + static_cast<float>(std::clamp(beat / v.span(), 0.0, 1.0)) * (b.w - kArrangerPadW);
 }
 
 void button(DrawList& dl, const tk::Palette& p, ArrangerPart part, const char* name, std::uint32_t fill, bool there)
@@ -41,7 +40,8 @@ std::string placeText(const ArrangerView& v)
         return of;
     if (v.at < 0)
         return "FROM THE NEXT BAR";
-    return "BAR " + std::to_string(static_cast<long>(v.at / 4) + 1) + " OF " + std::to_string(bars);
+    const std::string bar = "BAR " + std::to_string(static_cast<long>(v.at / 4) + 1);
+    return v.grows() ? bar : bar + " OF " + std::to_string(bars);
 }
 
 // A line at each bar, further apart in a long one, a brighter one each four of them, with its number over it
@@ -51,7 +51,7 @@ void barLines(DrawList& dl, const ArrangerView& v, const tk::Palette& p)
     int step = 1;
     while (xOf(v, 4.0 * step) - xOf(v, 0) < 8)
         step *= 2;
-    for (int bar = 0; 4.0 * bar < v.beats; bar += step)
+    for (int bar = 0; 4.0 * bar < v.span(); bar += step)
     {
         const float x = xOf(v, 4.0 * bar);
         dl.fill({x, b.y, 1, b.h}, ::gui::theme::withOpacity(p.muted, bar % (4 * step) == 0 ? 0.6f : 0.25f));
@@ -105,9 +105,9 @@ void arrangerLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         dl.fill({b.x, b.y + b.h, b.w, 1}, p.line);
         for (const auto& c : lane.blocks)
         {
-            const float x0 = xOf(v, c.from), x1 = xOf(v, c.to);
+            const float x0 = xOf(v, c.from), x1 = xOf(v, v.endOf(c));
             const RectF r{x0 + 1, b.y + 1, std::max(x1 - x0 - 2, 2.0f), b.h - 2};
-            const bool now = (v.playing || v.recording) && v.at >= c.from && v.at < c.to;
+            const bool now = (v.playing || v.recording) && v.at >= c.from && (v.at < c.to || v.goesOn(c));
             dl.fill(r, ::gui::theme::withOpacity(p.on, now ? 0.5f : 0.28f));
             if (now)
                 insideStroke(dl, r, p.on, static_cast<float>(tk::borderFocus));

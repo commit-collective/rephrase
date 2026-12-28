@@ -640,6 +640,20 @@ struct ArrangerView
     bool playing = false, recording = false;
     double at = 0;  // playing or recording: where it is, below 0 until its first bar
     float wav = -1; // how much of its WAV is written, 0 to 1, below 0 for none being made
+
+    bool grows() const noexcept { return recording && ! loop; }
+    // The beats its lanes are wide. A recording that grows has room ahead, twice as much each time it is full, so
+    // where it is moves on evenly.
+    double span() const noexcept
+    {
+        double wide = grows() ? 32 : 4;
+        while (grows() && (wide < beats || wide <= at))
+            wide *= 2;
+        return grows() ? wide : std::max(wide, beats);
+    }
+    // Where a block ends: one still going on is recorded up to where it is
+    bool goesOn(const Block& b) const noexcept { return grows() && b.to >= beats && at > beats - 4; }
+    double endOf(const Block& b) const noexcept { return goesOn(b) ? std::max(at, b.from) : b.to; }
 };
 
 struct HomeView

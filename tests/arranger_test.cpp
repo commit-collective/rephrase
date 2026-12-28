@@ -305,6 +305,21 @@ void shown()
     CHECK(v.beats == 12 && v.lanes.size() == 2);
     CHECK(v.lanes[0].pad == 0 && v.lanes[0].blocks.size() == 1 && v.lanes[0].blocks[0].to == 8);
     CHECK(v.lanes[1].blocks.size() == 1 && v.lanes[1].blocks[0].from == 4 && v.lanes[1].blocks[0].to == 12);
+    CHECK(v.span() == 12);
+    // While it is recorded the lanes keep their width bar after bar, and what still plays ends where it is
+    v.recording = true;
+    const auto& ended = v.lanes[0].blocks[0];
+    const auto& on = v.lanes[1].blocks[0];
+    for (const double at : {8.5, 11.9, 12.2})
+    {
+        v.at = at;
+        CHECK(v.span() == 32 && v.endOf(on) == at && v.endOf(ended) == 8);
+    }
+    v.at = 32;
+    CHECK(v.span() == 64);
+    v.loop = true; // over an arrangement that goes round: its length stays
+    v.at = 2;
+    CHECK(v.span() == 12 && v.endOf(on) == 12);
 }
 
 void held()

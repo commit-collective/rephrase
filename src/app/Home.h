@@ -179,7 +179,9 @@ public:
     void sessionInfoFirst(int number) noexcept { sessions_.infoFirst(number); }
     void saveSession(int over = 0); // as a new one, or over session `over`
     void loadSession(int number);
-    bool unsaved();                 // the pads, the snapshots or the arrangement are not all in a saved session
+    // The pads, the snapshots or the arrangement are not all in a saved session, as the last step has them
+    bool changed() const;
+    bool unsaved();                 // the same with a knob still being turned, which becomes a step first
     void newSession();              // empty pads, no snapshots and no arrangement, one step to undo
     void removeSession(int number); // deleted from the stick, not undone
     void renameSession(int number, std::string name);

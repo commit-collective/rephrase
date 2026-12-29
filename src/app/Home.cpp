@@ -2868,11 +2868,16 @@ void Home::saveSession(int over)
     }
 }
 
+bool Home::changed() const
+{
+    return ! holdsNothing(steps_.current(), steps_.snapshots(), steps_.arrangement()) &&
+           (steps_.revision() != saved_.revision || ! sessions_.hasNumber(saved_.number));
+}
+
 bool Home::unsaved()
 {
     const bool kept = keepEdits();
-    return ! holdsNothing(steps_.current(), steps_.snapshots(), steps_.arrangement()) &&
-           (! kept || steps_.revision() != saved_.revision || ! sessions_.hasNumber(saved_.number));
+    return changed() || (! kept && ! holdsNothing(steps_.current(), steps_.snapshots(), steps_.arrangement()));
 }
 
 void Home::removeSession(int number)

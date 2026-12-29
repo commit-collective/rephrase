@@ -314,6 +314,7 @@ void ProjectPage::frame(double nowMs, bool shift)
     view_.under = {"EMPTY PADS", "AS SESSION " + sessionFolderName(s.nextNumber()),
                    current != 0 ? "SESSION " + sessionFolderName(current) : "NONE LOADED YET"};
     view_.count = std::to_string(numbers.size()) + (numbers.size() == 1 ? " SESSION" : " SESSIONS") + " ON THE STICK";
+    view_.unsaved = home_.changed();
     buildQuestion();
     buildKeyboard(shift);
     gui::project::keepFocusShown(view_);

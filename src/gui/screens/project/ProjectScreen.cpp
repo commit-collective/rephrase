@@ -54,7 +54,7 @@ void sessions(DrawList& dl, const ProjectView& view, const UiContext& ctx)
 void build(DrawList& dl, const ProjectView& view, const home::HomeView& home, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
-    home::pageAround(dl, home, {"PROJECT", view.status, view.count, home::kScreenRight}, ctx);
+    home::pageAround(dl, home, {"PROJECT", view.status, view.count, home::kScreenRight, view.unsaved}, ctx);
     constexpr std::array<const char*, kKeys> kNames{"NEW", "SAVE NEW", "SAVE OVER", "LOAD", "RENAME", "DELETE"};
     for (int i = 0; i < kKeys; ++i)
     {

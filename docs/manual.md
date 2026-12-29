@@ -865,7 +865,7 @@ their takes. Rephrase starts with empty pads, and you load a session when you wa
 
 Press **PROJECT** to open the PROJECT page. At the left are three buttons: **NEW**, **SAVE NEW** and **SAVE OVER**. At the
 right are the saved sessions, newest first, each with how many takes are on its pads and its tracks, or the name you gave it.
-The one you last saved or loaded is green.
+The one you last saved or loaded is green. A white dot after PROJECT means that something has changed since then.
 
 Tap a button to use it. Tap a session to choose it, then **LOAD**, **RENAME** or **DELETE** under the list. SELECT goes
 through the three buttons and then the sessions, and its push presses the button or loads the session.

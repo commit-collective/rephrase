@@ -602,7 +602,13 @@ void pageAround(DrawList& dl, const HomeView& view, const PageTitle& title, cons
     constexpr float kY = 74;
     around(dl, view, ctx);
     dl.text(kLeft, kY, Align::Left, TextStyleId::Heading, p.text, title.title);
-    const float left = kLeft + ctx.measure(TextStyleId::Heading, title.title) + tk::space[4];
+    float left = kLeft + ctx.measure(TextStyleId::Heading, title.title) + tk::space[4];
+    if (title.dot)
+    {
+        constexpr float kDot = 8;
+        dl.fill({left - tk::space[2], kY - kDot / 2, kDot, kDot}, p.text, kDot / 2);
+        left += kDot + tk::space[2];
+    }
     const bool busy = ! title.status.empty(), noted = ! view.note.empty();
     dl.text(title.right, kY, Align::Right, TextStyleId::Label,
             busy    ? p.accent

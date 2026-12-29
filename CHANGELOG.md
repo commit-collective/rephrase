@@ -95,7 +95,7 @@ with its key, and the screen takes about half the processor time it did.
 ### Sessions
 
 - The PROJECT page has large buttons for NEW, SAVE NEW and SAVE OVER beside the sessions, and larger text.
-- The session you last saved or loaded is green in the list.
+- The session you last saved or loaded is green in the list, and a dot after PROJECT says you have changes to save.
 
 ### Screen
 

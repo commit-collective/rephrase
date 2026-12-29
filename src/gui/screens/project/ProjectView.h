@@ -44,6 +44,7 @@ struct ProjectView
     std::array<std::string, 3> under; // under the names of those at the left: AS SESSION 0015
     std::string count;                // 14 SESSIONS ON THE STICK
     std::string status;               // SAVING 3/8, LOADING 2/5, or why there is no list
+    bool unsaved = false;             // something changed since the last save or load
     std::optional<dialog::DialogView> dialog;
 };
 } // namespace gui::project

@@ -420,6 +420,7 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
     const auto& p = ctx.palette;
     char text[48];
     const float pad = tk::space[2];
+    constexpr float kCueLow = 0.55f; // the flash's low half, still read as on
     // The middle of each column
     constexpr float kStateX = 64, kBarX = 169, kMasterX = 282, kInputX = 389, kCueX = 490, kFxX = 591;
     dl.text(kStateX, kLabelY, Align::Centre, TextStyleId::Label, p.muted, "REPHRASE");
@@ -505,12 +506,14 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
     else
         dl.text(kInputX, kValueY, Align::Centre, TextStyleId::Heading, p.muted, "NONE");
 
-    // CUE: filled while what plays is heard in the headphones alone, and the beats until it turns on or off
+    // CUE: filled while what plays is heard in the headphones alone, and flashing softly so it is not forgotten. The
+    // beats until it turns on or off
     dl.text(kCueX, kLabelY, Align::Centre, TextStyleId::Label, view.cue == Cue::Off ? p.muted : p.cue, "CUE");
     if (view.cue == Cue::Off)
         dl.text(kCueX, kValueY, Align::Centre, TextStyleId::Heading, p.muted, "OFF");
     else if (view.cue == Cue::On)
-        boxed(kCueX, "PHONES", p.bg, p.cue, true);
+        boxed(kCueX, "PHONES", p.bg,
+              ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkSlowMs) ? p.cue : withAlpha(p.cue, kCueLow), true);
     else
     {
         std::snprintf(text, sizeof text, "%s %.1f", view.cue == Cue::Waits ? "IN" : "OUT",
@@ -586,11 +589,7 @@ void around(DrawList& dl, const HomeView& view, const UiContext& ctx)
     constexpr auto kLine = static_cast<float>(tk::borderHairline);
     dl.fill({0, 0, static_cast<float>(tk::canvasWidth), static_cast<float>(tk::canvasHeight)}, p.bg);
     header(dl, view, ctx);
-    // While CUE is on, what you do is heard in PHONES only
-    if (view.cue == Cue::On || view.cue == Cue::Leaves)
-        dl.fill({kLeft, kHeaderBottom - 1, kRight - kLeft, 2}, p.cue);
-    else
-        dl.fill({kLeft, kHeaderBottom, kRight - kLeft, kLine}, p.line);
+    dl.fill({kLeft, kHeaderBottom, kRight - kLeft, kLine}, p.line);
     dl.fill({kLeft, kFooterRuleY, kRight - kLeft, kLine}, p.line);
     encoders(dl, view, ctx);
 }

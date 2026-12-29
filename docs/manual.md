@@ -247,7 +247,7 @@ CUE comes on at once when MAIN has already played its takes through since the la
 header counts the beats until it has. What you launch before that still goes to MAIN. Press SCENE again to call it off.
 With nothing on MAIN, MAIN stays silent while you work.
 
-SCENE stays lit while CUE is on. The header shows PHONES under CUE, and the line under it is cyan. MAIN's loop has its effect in it, so the strip and
+SCENE stays lit while CUE is on. The header shows PHONES in a cyan box that flashes softly. MAIN's loop has its effect in it, so the strip and
 the FX knobs change only what you hear. The OUT meter shows what the audience gets.
 
 While **SAMPLING** is lit you hear the input in PHONES and none of the takes. They come back when you turn it off.

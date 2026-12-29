@@ -1,4 +1,4 @@
-// The input's waveform around now, with what a take keeps from it, for SAMPLING and the start screen.
+// The input's waveform around now, with what a take keeps from it, for SAMPLING and the start page.
 #pragma once
 
 #include "gui/core/Widget.h"

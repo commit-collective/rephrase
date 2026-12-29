@@ -139,7 +139,7 @@ struct HomeSettings
     int timelineBackBars = 4, timelineAheadBars = 8;            // the timeline's span around now
     gui::home::Layout layout = gui::home::Layout::Pads;         // the one performing starts on
     bool inputMonitor = false;                                  // LINE IN in PHONES
-    int lastSaved = 0;                                          // the session saved last, 0 for none
+    std::vector<int> lastSessions;                              // those used last, the last one first
     int pitchRange = 12;                                        // PITCH's reach, in semitones
     double sampleRate = 44100;                                  // the audio's, for POSITION in ms
     bool halfDouble = false;                                    // TEMPO MATCH HALF/DOUBLE
@@ -251,6 +251,8 @@ public:
     }
     // Whether the layout, the mode or the input monitor changed since the last call, for the settings to remember them.
     bool takeKeptChange() { return std::exchange(keptChanged_, false); }
+    // A new session was started or a saved one loaded since the last call
+    bool takeSessionChange() { return std::exchange(sessionChanged_, false); }
     // The same as the app is about to leave: a change of MAIN's effects that waits for the knob to rest counts too
     bool takeLastKeptChange()
     {
@@ -465,8 +467,9 @@ private:
     // SAMPLING's bars (app/PastBars.h): the input's last ones, those chosen, and the take they become
     void followPast(double nowMs);
     std::pair<float, float> lastBars() const noexcept;
+    int startSessions() const noexcept;
     void fillStart(double nowMs);
-    void press(gui::home::StartCard card);
+    void loadShown(int row);
     void fillCapture(double nowMs);
     void fillLoop(double nowMs);
     gui::home::CaptureView::Bars nextBars(double nowMs, int focus);
@@ -502,6 +505,7 @@ private:
     void setOver(PageKind page) noexcept
     {
         over_ = page;
+        startFocus_ = 0;
         askTrack();
     }
     void askTrack() noexcept
@@ -520,9 +524,9 @@ private:
     {
         return over_ == PageKind::Layout && gui::home::frameOf(view_) == gui::home::Frame::Loop;
     }
-    // The knobs set the takes to come: SAMPLING and the start screen
+    // About the takes to come: SAMPLING and the start page
     bool nextTakes() const noexcept { return view_.sampling || onStart(); }
-    bool onStart() const noexcept { return gui::home::frameOf(view_) == gui::home::Frame::Start; }
+    bool onStart() const noexcept { return over_ == PageKind::Start; }
     // A page in the layout's place, with the selected take's knobs
     bool takePage() const noexcept { return slicePages() || fxPage() || stemsPage(); }
     // PATTERN: the arrangement in the layout's place. The pads and the knobs stay the layout's.
@@ -587,8 +591,10 @@ private:
     bool clockTapped_ = false;     // the own clock was tapped: it counts until STOP
     bool clockRuns_ = false;       // clockUsed() at the last frame
     std::int64_t firstBar_ = 0;    // the timeline's bar that BAR counts from
-    StartScreen start_;
-    bool listAsked_ = false;  // the sessions, for the start screen
+    int startFocus_ = 0;           // the start page's session in focus
+    bool noTakes_ = true;          // the first one closes the start page
+    bool sessionChanged_ = false;
+    bool listAsked_ = false;  // the sessions, for the start page
     double soundMs_ = -1;     // LINE IN last had sound, -1 for never
     bool seenPlayer_ = false; // a player was on LINK since the start
     DeleteHolds<> holds_;
@@ -777,7 +783,7 @@ private:
     int madeSlot_ = -1; // the pad whose buffer takeFrames made, logged once its command is sent
     double madeMs_ = 0;
     std::array<std::uint32_t, 16> seen_{}; // the playing take the pad's knobs are for, 0 for the next one
-    PageKind over_ = PageKind::Layout;     // one of Home's own, over the layout: SLICE, HOT SLICE, SCALE, FX
+    PageKind over_ = PageKind::Start;      // one of Home's own, over the layout: SLICE, HOT SLICE, SCALE, FX
     std::uint32_t sliceTake_ = 0;          // the take the SLICE page's waveform is of, 0 for none
     WaveRead sliceParts_;                  // the parts of it drawn so far
     struct StemRead

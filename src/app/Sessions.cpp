@@ -142,7 +142,39 @@ void Sessions::renamed(const FileWriter::Result& r, std::uint32_t sent)
 
 int Sessions::nextNumber() const noexcept
 {
-    return std::max(numbers_.empty() ? 0 : numbers_.front(), tried_) + 1;
+    int highest = tried_;
+    for (const int n : numbers_)
+        highest = std::max(highest, n);
+    return highest + 1;
+}
+
+void Sessions::setUsed(std::vector<int> numbers)
+{
+    used_ = std::move(numbers);
+    order();
+}
+
+// Session `number` was saved or loaded: the first of the list from now on
+void Sessions::use(int number)
+{
+    constexpr std::size_t kKept = 100; // the rest go by their numbers
+    std::erase(used_, number);
+    used_.push_back(number); // and to the front: GCC 13 misreads an insert there as a null dereference
+    std::rotate(used_.begin(), used_.end() - 1, used_.end());
+    used_.resize(std::min(used_.size(), kKept));
+    order();
+}
+
+void Sessions::order()
+{
+    std::sort(numbers_.begin(), numbers_.end(), std::greater<>());
+    auto next = numbers_.begin();
+    for (const int n : used_)
+        if (const auto at = std::find(next, numbers_.end(), n); at != numbers_.end())
+        {
+            std::rotate(next, at, at + 1);
+            ++next;
+        }
 }
 
 bool Sessions::hasNumber(int number) const noexcept
@@ -347,12 +379,9 @@ void Sessions::saveNext(std::uint32_t sent)
     else
     {
         if (! hasNumber(number_))
-        {
-            numbers_.push_back(
-                number_); // the newest first: GCC 13 misreads an insert at the front as a null dereference
-            std::rotate(numbers_.begin(), numbers_.end() - 1, numbers_.end());
-        }
-        current_ = savedNumber_ = lastSaved_ = number_;
+            numbers_.push_back(number_);
+        current_ = savedNumber_ = number_;
+        use(number_);
         infos_.insert_or_assign(number_, sessionInfo(name_, saved_));
         stop(numbered("SAVED ", number_, ""), sent);
         return;
@@ -397,7 +426,7 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
                 numbers_.push_back(n);
             at = end + 1;
         }
-        std::sort(numbers_.begin(), numbers_.end(), std::greater<>());
+        order();
         listed_ = r.ok;
         listFailed_ = ! r.ok;
         if (! r.ok)
@@ -410,11 +439,14 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
     if (state_ == State::Removing)
     {
         if (r.ok)
+        {
             infos_.erase(number_);
+            std::erase(used_, number_);
+        }
         else
         {
             numbers_.push_back(number_);
-            std::sort(numbers_.begin(), numbers_.end(), std::greater<>());
+            order();
             APP_LOG_WARN("sessions", "DELETE %s failed: %s", r.path.c_str(), r.error.c_str());
         }
         stop(numbered("", number_, r.ok ? " DELETED" : " NOT DELETED"), sent);

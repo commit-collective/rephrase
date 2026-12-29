@@ -1,6 +1,7 @@
 // Which page the screen shows, and the panel keys that move between them: BACK goes to the page shown before, HOME
-// closes the pages over the mode's layout. A page's key opens it, and pressed again it shows the layout. Only the key
-// of the page on the screen is lit. SHIFT + BACK still quits, in Home. The way back is kept by app/Pages.h. UI thread.
+// closes every page, SAMPLING and the start page for the layout picked last, and SHIFT + HOME opens the start page. A
+// page's key opens it, and pressed again it shows the layout. Only the key of the page on the screen is lit. SHIFT +
+// BACK still quits, in Home. The way back is kept by app/Pages.h. UI thread.
 #pragma once
 
 #include "app/Pages.h"
@@ -30,7 +31,7 @@ public:
     void open(const Page& p);
     void inputLost() noexcept;
     // Once per frame, after the pages': notes the page shown
-    void frame() { history_.seen(current()); }
+    void frame();
     Page current() const;
     // Home's lamps are in `f`: the page keys' become those of the page shown
     void lamps(surface::LampFrame& f) const;
@@ -39,6 +40,7 @@ public:
 private:
     void show(const Page& p);
     void back();
+    void home();
     void toggle(PageKind kind);
 
     Home& home_;

@@ -49,7 +49,7 @@ public:
     void refresh();
     // The number a new session is saved under
     int nextNumber() const noexcept;
-    // The saved sessions' numbers, newest first, once listed
+    // The saved sessions' numbers, once listed: the last used first, then those never used here, newest first
     const std::vector<int>& numbers() const noexcept { return numbers_; }
     bool listed() const noexcept { return listed_; }
     bool listFailed() const noexcept { return listFailed_; }
@@ -62,7 +62,7 @@ public:
     // What is going on, for the page: "SAVING 3/8", "LOADING 2/5", empty when idle
     std::string progress() const;
 
-    // What session `number` holds, null until it is read: one session.txt at a time, the newest first, when nothing
+    // What session `number` holds, null until it is read: one session.txt at a time, in their order, when nothing
     // else goes on. One that could not be read stays null, and is tried again when the list is read again.
     const SessionInfo* info(int number) const;
     bool infoFailed(int number) const { return unread_.count(number) != 0; }
@@ -95,7 +95,11 @@ public:
     bool loadedAll() const noexcept { return whole_; }
     // Home has the loaded session on the pads: it is the current one. One with something left out is not, as a save
     // over it would delete that.
-    void tookLoaded() noexcept { current_ = whole_ ? number_ : 0; }
+    void tookLoaded()
+    {
+        current_ = whole_ ? number_ : 0;
+        use(number_);
+    }
     // The pads start empty, as no session's
     void startNew() noexcept { current_ = 0; }
     // Lets go of the loaded session's references, once Home holds its own or gives up
@@ -103,11 +107,9 @@ public:
 
     // The session a save has just written whole, once, else 0
     int takeSaved() noexcept { return std::exchange(savedNumber_, 0); }
-    // The number a save wrote last, in this run or, set at the start, in one before. 0 for none
-    int lastSaved() const noexcept { return lastSaved_; }
-    void setLastSaved(int number) noexcept { lastSaved_ = infoFirst_ = number; }
-    // The one to go on with: the one saved last, else the newest listed. 0 for none
-    int latest() const noexcept { return hasNumber(lastSaved_) ? lastSaved_ : numbers_.empty() ? 0 : numbers_.front(); }
+    // The sessions saved or loaded, the last one first, in this run and, set at the start, in those before
+    const std::vector<int>& used() const noexcept { return used_; }
+    void setUsed(std::vector<int> numbers);
     // Whether session `number` is on the stick
     bool hasNumber(int number) const noexcept;
 
@@ -135,6 +137,8 @@ private:
         int stem;
     };
     std::string folderOf(int number) const;
+    void use(int number);
+    void order();
     void result(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory);
     void describeNext();
     void described(const FileWriter::Result& r);
@@ -155,7 +159,7 @@ private:
     FileWriter& files_;
     AudioPool& pool_;
     std::uint32_t rate_;
-    std::vector<int> numbers_;
+    std::vector<int> numbers_, used_;
     std::map<int, SessionInfo> infos_; // by number, those read, saved or loaded
     std::set<int> unread_;             // those whose session.txt could not be read, until the list is read again
     int describing_ = 0;               // the session whose session.txt is being read for it, 0 for none
@@ -168,8 +172,7 @@ private:
     State state_ = State::Idle;
     int number_ = 0, current_ = 0;
     int savedNumber_ = 0; // for takeSaved()
-    int lastSaved_ = 0;
-    bool whole_ = true; // the loaded session has all its takes
+    bool whole_ = true;   // the loaded session has all its takes
     // A save over a session: its files are listed first, and its old takes deleted last
     enum class Over
     {

@@ -2,6 +2,7 @@
 
 #include "app/Home.h"
 #include "app/SessionFile.h"
+#include "app/SessionRows.h"
 #include "base/Log.h"
 #include "gui/screens/project/ProjectLayout.h"
 
@@ -9,29 +10,12 @@
 
 namespace app
 {
-namespace
-{
-constexpr std::size_t kTitlesShown = 2; // in a row, how many more after them
-
-std::string joined(const std::vector<std::string>& titles, std::size_t most)
-{
-    std::string out;
-    for (std::size_t i = 0; i < std::min(titles.size(), most); ++i)
-        out += (i == 0 ? "" : ", ") + titles[i];
-    return out;
-}
-// "+3" for the titles not shown
-std::string moreOf(const std::vector<std::string>& titles)
-{
-    return titles.size() > kTitlesShown ? " +" + std::to_string(titles.size() - kTitlesShown) : std::string();
-}
-} // namespace
-
 void ProjectPage::open()
 {
     if (open_)
         return;
     open_ = true;
+    focused_ = kSaveNew;
     home_.refreshSessions();
     holds_.cancel();
     question_.reset();
@@ -229,22 +213,6 @@ std::string ProjectPage::labelOf(int session) const
     return sessionFolderName(session) + (info != nullptr && ! info->name.empty() ? "  " + info->name : std::string());
 }
 
-gui::project::SessionRow ProjectPage::rowFor(int session) const
-{
-    gui::project::SessionRow row;
-    row.number = sessionFolderName(session);
-    row.current = session == home_.sessions().current();
-    const auto* info = home_.sessions().info(session);
-    if (info == nullptr) // not read yet
-        return row;
-    row.named = ! info->name.empty();
-    row.name = row.named ? info->name : joined(info->titles, kTitlesShown);
-    if (! row.named)
-        row.end = moreOf(info->titles);
-    row.takes = std::to_string(info->takes) + (info->takes == 1 ? " TAKE" : " TAKES");
-    return row;
-}
-
 void ProjectPage::buildQuestion()
 {
     view_.dialog.reset();
@@ -276,7 +244,7 @@ void ProjectPage::buildKeyboard(bool shift)
     const auto* info = home_.sessions().info(typing_->session);
     keyboard_.title = "NAME OF SESSION " + sessionFolderName(typing_->session);
     keyboard_.text = entry.text();
-    keyboard_.placeholder = info == nullptr ? std::string() : joined(info->titles, kTitlesShown) + moreOf(info->titles);
+    keyboard_.placeholder = info == nullptr ? std::string() : shownTitles(info->titles) + moreTitles(info->titles);
     keyboard_.focus = entry.focus();
     keyboard_.capitals = entry.capitals(shift);
 }
@@ -299,7 +267,7 @@ void ProjectPage::frame(double nowMs, bool shift)
     items_.insert(items_.end(), numbers.begin(), numbers.end());
     view_.sessions.clear();
     for (const int n : numbers)
-        view_.sessions.push_back(rowFor(n));
+        view_.sessions.push_back(sessionRow(s, n));
     if (placeOf(focused_) < 0)
         focused_ = kSaveNew; // gone from the list
     const bool session = focused_ > 0;

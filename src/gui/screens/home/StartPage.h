@@ -1,4 +1,4 @@
-// The start screen, while the session is empty: what the input gives, and the three ways to begin.
+// The start page, shown when Rephrase starts and with SHIFT + HOME: the ways to the pages a set begins on.
 #pragma once
 
 #include "gui/core/Widget.h"

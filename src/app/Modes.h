@@ -9,9 +9,13 @@
 
 #include "gui/screens/home/HomeView.h"
 
+#include <algorithm>
+#include <charconv>
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <system_error>
+#include <vector>
 
 namespace app
 {
@@ -43,30 +47,29 @@ inline gui::home::Layout layoutNamed(std::string_view name) noexcept
     return gui::home::Layout::Pads;
 }
 
-// The start screen: shown at the start and on a new session, until there is a take or a view is picked. Emptying the
-// pads does not bring it back.
-class StartScreen
+// What layout.conf keeps across runs: the layout, the input monitor and the sessions used last, the last one first.
+// Rephrase starts performing, so the monitor SAMPLING turned on is not kept. Keys an older file still has are read by
+// no one.
+inline std::string keptText(gui::home::Layout layout, ModeState mode, const std::vector<int>& sessions)
 {
-public:
-    bool shown() const noexcept { return shown_; }
-    void ask() noexcept { asked_ = true; } // a new session: shown once its pads are empty
-    void leave() noexcept { shown_ = asked_ = false; }
-    void follow(bool empty) noexcept
-    {
-        shown_ = empty && (shown_ || asked_);
-        asked_ = asked_ && ! empty;
-    }
-
-private:
-    bool shown_ = true, asked_ = false;
-};
-
-// What layout.conf keeps across runs: the layout, the input monitor and the session saved last. Rephrase starts
-// performing, so the monitor SAMPLING turned on is not kept. Keys an older file still has are read by no one.
-inline std::string keptText(gui::home::Layout layout, ModeState mode, int session)
-{
+    std::string used;
+    for (const int n : sessions)
+        used += (used.empty() ? "" : ",") + std::to_string(n);
     return std::string("view=") + gui::home::kLayoutNames[static_cast<std::size_t>(layout)] +
-           "\ninput_monitor=" + (mode.monitor && ! mode.sampling ? "1" : "0") +
-           "\nlast_session=" + std::to_string(session) + "\n";
+           "\ninput_monitor=" + (mode.monitor && ! mode.sampling ? "1" : "0") + "\nlast_session=" + used + "\n";
+}
+// The sessions of its last_session line, which held one number before v0.16.0
+inline std::vector<int> keptSessions(std::string_view line)
+{
+    std::vector<int> out;
+    while (! line.empty())
+    {
+        const auto one = line.substr(0, line.find(','));
+        int n = 0;
+        if (std::from_chars(one.data(), one.data() + one.size(), n).ec == std::errc{} && n > 0)
+            out.push_back(n);
+        line.remove_prefix(std::min(one.size() + 1, line.size()));
+    }
+    return out;
 }
 } // namespace app

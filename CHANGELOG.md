@@ -31,11 +31,12 @@ with its key, and the screen takes about half the processor time it did.
 - EXIT LOOP lets go of MAIN's loop on the next bar.
 - The CLOCK+BEATS choice of MIDI SYNC is called + BEATS.
 - In CUE, takes, snapshots and STOP take effect as you press and stay in time. CUE QUANTIZE in the settings makes them wait.
+- PROJECT lists the sessions you used last first, and closes once a session is loaded or started.
 - In CUE, STOP again once PHONES is silent turns CUE off and stops MAIN.
 
 ### Views
 
-- A start screen shows what LINE IN gives, and catches bars, records or opens the last session with one touch. A new session starts there too.
+- Rephrase opens on a start page that leads to sampling, the sessions you used last and the settings. SHIFT + HOME brings it back.
 - View A shows the whole sequence of what you hear, standing still, with the loops of each take one after the other.
 - View B has bigger pads that show the whole take, with the part that plays lit between two lines. The decks and MAIN's waveform are no longer on it.
 - On view B only a take you hear has a line that moves, so nothing moves while Rephrase is stopped or paused.

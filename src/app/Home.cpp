@@ -158,9 +158,8 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     startOffsetMs_ = t.offsetMs;
     backBars_ = std::clamp(defaults.timelineBackBars, 1, 16);
     view_.layout = defaults.layout;
-    sessions_.setLastSaved(defaults.lastSaved);
+    sessions_.setUsed(defaults.lastSessions);
     aheadBars_ = std::clamp(defaults.timelineAheadBars, 1, 16);
-    view_.start.on = start_.shown();
     askTrack();
     engine_.setPhonesTakes(! view_.sampling);
     setPitchRange(defaults.pitchRange);
@@ -205,6 +204,8 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::BrowsePush:
         if (gui::home::frameOf(view_) == gui::home::Frame::Grid)
             zoom_ = 0;
+        else if (onStart())
+            loadShown(startFocus_);
         break;
     case H::Layout:
         if (fxPage())
@@ -1082,6 +1083,8 @@ void Home::turn(int knob, int steps)
         return editFx(knob, ParamEdit::Kind::Step, steps, shift_);
     if (loopPage())
         return editLoop(knob, ParamEdit::Kind::Step, steps);
+    if (onStart()) // it does not show them
+        return;
     const ParamId id = knobParam(knobs(), knob);
     if (id == ParamId::None)
         return;
@@ -1878,7 +1881,7 @@ void Home::touch(int x, int y)
     const auto shown = gui::home::frameOf(view_);
     if (const int at = gui::home::hasTiles(shown) ? gui::home::layoutAt(x, y) : -1; at >= 0)
         pickLayout(at);
-    else if (touchKnob(x, y))
+    else if (gui::home::hasKnobs(shown) && touchKnob(x, y))
         return;
     else if (gui::home::inMeterAt(shown, x, y))
         setInputMonitor(! view_.inputMonitor);
@@ -1891,8 +1894,8 @@ void Home::touch(int x, int y)
     }
     else if (shown == gui::home::Frame::Capture && gui::home::kCaptureWave.holds(x, y))
         touchWave(x, y);
-    else if (const auto card = gui::home::startCardAt(shown, x, y))
-        press(*card);
+    else if (const int row = gui::home::startSessionAt(shown, x, y); row >= 0)
+        loadShown(row);
     else if (const int range = gui::home::snapshotPageAt(shown, x, y); range >= 0)
         pickSnapshotPage(range);
     else if (const int key = gui::home::snapshotAt(shown, x, y); key >= 0)
@@ -1975,8 +1978,6 @@ void Home::pickLayout(int index)
         return;
     setSampling(false);
     setOver(PageKind::Layout);
-    start_.leave();
-    view_.start.on = false;
     setLayout(index);
 }
 
@@ -2030,6 +2031,7 @@ void Home::readTakes(double nowMs)
     view_.transport.startBeats = s.startBeats;
     view_.transport.stops = s.stopping;
     view_.page = fxPage()         ? gui::home::HomePage::Fx
+                 : onStart()      ? gui::home::HomePage::Start
                  : stemsPage()    ? gui::home::HomePage::Stems
                  : groovePage()   ? gui::home::HomePage::Groove
                  : slicePages()   ? gui::home::HomePage::Slice
@@ -2918,7 +2920,7 @@ void Home::newSession()
     {
         sessions_.startNew();
         setSampling(false);
-        start_.ask();
+        sessionChanged_ = true;
         notify("NEW SESSION, NUDGE - BRINGS THE LAST ONE BACK");
         APP_LOG_INFO("sessions", "NEW session, undo step %zu", steps_.undoSteps());
     }
@@ -2929,7 +2931,7 @@ bool Home::takeLoaded(const LoadedSession& loaded)
     if (! replaceSession(loaded))
         return false;
     saved_ = {sessions_.loadedNumber(), steps_.revision()};
-    start_.leave();
+    sessionChanged_ = true;
     notify("LOADED SESSION " + sessionFolderName(sessions_.loadedNumber()) +
            (sessions_.loadedAll() ? "" : ", SOME TAKES ARE DAMAGED"));
     APP_LOG_INFO("sessions", "LOADED session %d, undo step %zu", sessions_.loadedNumber(), steps_.undoSteps());
@@ -3346,6 +3348,7 @@ void Home::frame(double nowMs)
         if (takeLoaded(*loaded))
         {
             sessions_.tookLoaded();
+            keptChanged_ = true;
             sessions_.dropLoaded(engine_.sent());
         }
         // A playing take memory cannot copy, with no step left to let go: the load gives way, its audio freed
@@ -3403,9 +3406,11 @@ void Home::frame(double nowMs)
     view_.loop.wave = loopWave_.bins();
     readWetWave();
     using S = gui::home::TakeCell::State;
-    start_.follow(std::ranges::all_of(view_.takes.cells, [](const auto& c) { return c.state == S::Empty; }));
-    view_.start.on = start_.shown();
-    if (view_.start.on && ! sessions_.listed() && ! listAsked_) // for its last session
+    const bool empty = std::ranges::all_of(view_.takes.cells, [](const auto& c) { return c.state == S::Empty; });
+    if (onStart() && noTakes_ && ! empty)
+        setOver(PageKind::Layout);
+    noTakes_ = empty;
+    if (onStart() && ! sessions_.listed() && ! listAsked_) // for its list
     {
         listAsked_ = true;
         sessions_.refresh();

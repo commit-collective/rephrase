@@ -58,8 +58,10 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
     }
     if (e.control == C::Home && press)
     {
-        show({PageKind::Layout, home_.page().layout, false});
-        history_.home(current());
+        if (shift_)
+            open({PageKind::Start});
+        else
+            home();
         return true;
     }
     if (e.control == C::Back && press && ! shift_)
@@ -112,9 +114,24 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
     return project_.control(e, shift_, nowMs) || snapshots_.control(e, shift_, nowMs);
 }
 
-// SNAPSHOTS over view B's step keys opens the table of them all
+// The start page's cards, and SNAPSHOTS over view B's step keys, which opens the table of them all
 bool Navigator::touch(int x, int y)
 {
+    if (const auto card = gui::home::startCardAt(gui::home::frameOf(home_.view()), x, y))
+    {
+        using Card = gui::home::StartCard;
+        if (*card == Card::Sampling)
+            open({PageKind::Layout, 0, true});
+        else if (*card == Card::Sessions)
+            open({PageKind::Project});
+        else if (*card == Card::View)
+            home();
+        else
+            open({PageKind::Settings});
+        if (*card == Card::Controls)
+            settings_.showControls();
+        return true;
+    }
     if (gui::home::frameOf(home_.view()) != gui::home::Frame::Pads || ! gui::home::kSnapshotsName.holds(x, y))
         return false;
     toggle(PageKind::SnapshotTable);
@@ -132,15 +149,30 @@ void Navigator::open(const Page& p)
 {
     const Page under = home_.page();
     if (p.kind != PageKind::Layout)
-        return show({p.kind, under.layout, under.sampling});
+        return show({p.kind, under.layout, under.sampling && p.kind != PageKind::Start});
     show({p.kind, p.sampling ? under.layout : p.layout, p.sampling});
     if (! p.sampling)
-        home_.pickLayout(p.layout); // as its key: the start screen goes
+        home_.pickLayout(p.layout); // as its key
+}
+
+// The layout picked last with nothing over it, and no way back
+void Navigator::home()
+{
+    open({PageKind::Layout, home_.page().layout, false});
+    history_.home(current());
+}
+
+void Navigator::frame()
+{
+    const PageKind shown = current().kind;
+    if (home_.takeSessionChange() && (shown == PageKind::Project || shown == PageKind::Start)) // their job is done
+        home();
+    history_.seen(current());
 }
 
 void Navigator::back()
 {
-    frame(); // a page opened since the last frame counts
+    history_.seen(current()); // a page opened since the last frame counts
     if (const auto p = history_.back())
         show(*p);
 }

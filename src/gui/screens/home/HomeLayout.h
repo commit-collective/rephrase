@@ -51,6 +51,11 @@ inline constexpr bool hasTiles(Frame frame) noexcept
 {
     return frame == Frame::Sequence || frame == Frame::Capture || frame == Frame::Start;
 }
+// The knobs' strip: under every page but the start page
+inline constexpr bool hasKnobs(Frame frame) noexcept
+{
+    return frame != Frame::Start;
+}
 // A touch on the IN meter, with a finger's width round it, but not into OUT.
 inline bool inMeterAt(Frame frame, int x, int y) noexcept
 {
@@ -62,12 +67,27 @@ inline bool inMeterAt(Frame frame, int x, int y) noexcept
 inline constexpr Box kCaptureWave{kScreenLeft, 118, kScreenRight - kScreenLeft, 140};
 inline constexpr Box kPastPads{kScreenLeft, 267, kScreenRight - kScreenLeft, kContentBottom - 267};
 static_assert(static_cast<int>(kCaptureWave.w) <= kTimelinePx);
-// The start screen: the waveform, as wide as SAMPLING's, over three cards
-inline constexpr Box kStartWave{kScreenLeft, 104, kCaptureWave.w, 104};
-inline constexpr int kStartCards = 3;
+// The start page: SAMPLING at the left, the sessions used last at the right over the way to the others, and a row to
+// the other pages in the knobs' place
+inline constexpr int kStartSessions = 4;
+inline constexpr float kStartTop = 110, kStartBottom = 400, kStartRight = 406;
 inline constexpr Box startCardBox(StartCard card) noexcept
 {
-    return {kScreenLeft + static_cast<float>(card) * 263.5f, 218, 253, kContentBottom - 218};
+    switch (card)
+    {
+    case StartCard::Sampling:
+        return {kScreenLeft, kStartTop, 384, kStartBottom - kStartTop};
+    case StartCard::Sessions:
+        return {kStartRight, 350, kScreenRight - kStartRight, kStartBottom - 350};
+    default:
+        break;
+    }
+    const auto place = static_cast<float>(static_cast<int>(card) - static_cast<int>(StartCard::View));
+    return {kScreenLeft + place * 264, 414, 252, 50};
+}
+inline constexpr Box startSessionBox(int row) noexcept
+{
+    return {kStartRight, 138 + static_cast<float>(row) * 53, kScreenRight - kStartRight, 47};
 }
 inline std::optional<StartCard> startCardAt(Frame frame, int x, int y) noexcept
 {
@@ -75,6 +95,13 @@ inline std::optional<StartCard> startCardAt(Frame frame, int x, int y) noexcept
         if (const auto card = static_cast<StartCard>(i); startCardBox(card).holds(x, y))
             return card;
     return std::nullopt;
+}
+inline int startSessionAt(Frame frame, int x, int y) noexcept
+{
+    for (int i = 0; frame == Frame::Start && i < kStartSessions; ++i)
+        if (startSessionBox(i).holds(x, y))
+            return i;
+    return -1;
 }
 // The place under a touch on the waveform, in beats of the input from now
 inline float captureBeatAt(const HomeView& view, int x) noexcept

@@ -30,6 +30,7 @@ add_executable(${APP_NAME}
     SnapshotsPage.cpp
     Sequence.cpp
     SessionFile.cpp
+    SessionRows.cpp
     Sessions.cpp
     ShownTakes.cpp
     StemSplitter.cpp

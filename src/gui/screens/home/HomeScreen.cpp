@@ -182,8 +182,7 @@ void layoutSelector(DrawList& dl, const HomeView& view, const UiContext& ctx)
     {
         const Box b = layoutBox(i);
         const RectF box{b.x, b.y, b.w, b.h};
-        const bool on =
-            view.page == HomePage::None && ! view.sampling && ! view.start.on && static_cast<int>(view.layout) == i;
+        const bool on = view.page == HomePage::None && ! view.sampling && static_cast<int>(view.layout) == i;
         if (on)
             controlFill(dl, box, p.accent);
         else
@@ -586,13 +585,15 @@ void takePage(DrawList& dl, const HomeView& view, const UiContext& ctx)
     grooveGrid(dl, view, ctx);
 }
 // The header, the knobs' strip and the lines that part them from the content
-void around(DrawList& dl, const HomeView& view, const UiContext& ctx)
+void around(DrawList& dl, const HomeView& view, const UiContext& ctx, bool knobs = true)
 {
     const auto& p = ctx.palette;
     constexpr auto kLine = static_cast<float>(tk::borderHairline);
     dl.fill({0, 0, static_cast<float>(tk::canvasWidth), static_cast<float>(tk::canvasHeight)}, p.bg);
     header(dl, view, ctx);
     dl.fill({kLeft, kHeaderBottom, kRight - kLeft, kLine}, p.line);
+    if (! knobs)
+        return;
     dl.fill({kLeft, kFooterRuleY, kRight - kLeft, kLine}, p.line);
     encoders(dl, view, ctx);
 }
@@ -620,9 +621,9 @@ void pageAround(DrawList& dl, const HomeView& view, const PageTitle& title, cons
 void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx) const
 {
     const auto& p = ctx.palette;
-    around(dl, view, ctx);
-
     const Frame frame = frameOf(view);
+    around(dl, view, ctx, hasKnobs(frame));
+
     if (hasMeters(frame))
         meters(dl, view, p);
     if (hasTiles(frame))

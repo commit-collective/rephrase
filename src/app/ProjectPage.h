@@ -68,8 +68,7 @@ private:
     void rename();
     void typed(TextEntry::Outcome outcome);
     void press(gui::project::Key key);
-    int focusedSession() const; // SAVE OVER's too, 0 for SAVE NEW and NEW
-    gui::project::SessionRow rowFor(int session) const;
+    int focusedSession() const;             // SAVE OVER's too, 0 for SAVE NEW and NEW
     std::string labelOf(int session) const; // "0004 Friday warmup", or its number alone
     void buildQuestion();
     void buildKeyboard(bool shift);

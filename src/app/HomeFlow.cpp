@@ -1,6 +1,7 @@
 // Home's part of keeping a set moving: STRIP HOLD and its drop, catching a phrase with every pad full, and the takes
 // MAIN has heard for long. What decides is in app/DropGate.h, app/Wear.h and engine/Groove.h.
 #include "app/Home.h"
+#include "app/SessionRows.h"
 #include "app/SnapshotMap.h"
 #include "app/TakeNotice.h"
 
@@ -257,7 +258,9 @@ void Home::wear(double nowMs)
 void Home::browse(int clicks)
 {
     const auto frame = gui::home::frameOf(view_);
-    if (frame == gui::home::Frame::Grid)
+    if (frame == gui::home::Frame::Start)
+        startFocus_ = std::clamp(startFocus_ + clicks, 0, std::max(startSessions() - 1, 0));
+    else if (frame == gui::home::Frame::Grid)
         zoom_ = std::clamp(zoom_ - clicks, kZoomMin, kZoomMax);
     else if (const int page = std::clamp(snapshotPage_ + clicks, 0, kSnapshotPages - 1);
              frame == gui::home::Frame::Pads && page != snapshotPage_)
@@ -467,26 +470,28 @@ void Home::fillStart(double nowMs)
     v.input = ! sound                 ? view_.link.playerCount > 0 ? Input::Silent : Input::NoPlayers
               : ! view_.capture.beats ? Input::NoBeats
                                       : Input::Ready;
-    std::tie(v.lastFrom, v.lastTo) = lastBars();
     v.progress = sessions_.progress();
-    const int number = sessions_.latest();
-    const auto* info = number == 0 ? nullptr : sessions_.info(number);
-    v.takes = info != nullptr ? info->takes : 0;
-    if (number == 0)
-        v.session.clear();
-    else
-        v.session = info != nullptr && ! info->name.empty() ? info->name : sessionFolderName(number);
+    v.sessions.clear();
+    for (int i = 0; i < startSessions(); ++i)
+        v.sessions.push_back(sessionRow(sessions_, sessions_.numbers()[static_cast<std::size_t>(i)]));
+    v.focus = startFocus_;
+    v.message = ! sessions_.available()  ? "No stick to read sessions from"
+                : sessions_.listFailed() ? "The sessions could not be read"
+                : ! sessions_.listed()   ? "Reading the sessions"
+                : v.sessions.empty()     ? "No sessions yet"
+                                         : "";
 }
 
-void Home::press(gui::home::StartCard card)
+// How many sessions the start page lists: those used last
+int Home::startSessions() const noexcept
 {
-    using Card = gui::home::StartCard;
-    if (card == Card::Catch)
-        (void)recRetro();
-    else if (card == Card::Record)
-        rec();
-    else if (const int number = sessions_.latest(); number != 0)
-        loadSession(number);
+    return std::min(static_cast<int>(sessions_.numbers().size()), gui::home::kStartSessions);
+}
+
+void Home::loadShown(int row)
+{
+    if (row < startSessions())
+        loadSession(sessions_.numbers()[static_cast<std::size_t>(row)]);
 }
 
 void Home::fillCapture(double nowMs)

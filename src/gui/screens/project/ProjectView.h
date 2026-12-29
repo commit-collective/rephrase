@@ -3,6 +3,7 @@
 #pragma once
 
 #include "gui/screens/dialog/Dialog.h"
+#include "gui/screens/project/SessionRow.h"
 
 #include <array>
 #include <cstdint>
@@ -24,16 +25,6 @@ enum class Key : std::uint8_t
     None,
 };
 inline constexpr int kKeys = 6;
-
-struct SessionRow
-{
-    std::string number; // 0004
-    std::string name;   // or its tracks
-    std::string end;    // after the name, kept when that is cut: +3
-    std::string takes;  // 12 TAKES
-    bool named = false; // the name is one it was given
-    bool current = false;
-};
 
 struct ProjectView
 {

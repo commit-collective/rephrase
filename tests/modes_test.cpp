@@ -34,25 +34,6 @@ void samplingButton()
     s = app::samplingPress(s, false);
     CHECK(s.sampling && s.monitor);
 }
-void startScreen()
-{
-    app::StartScreen s;
-    CHECK(s.shown()); // from the first frame
-    s.follow(true);
-    CHECK(s.shown());
-    s.follow(false); // a take
-    CHECK(! s.shown());
-    s.follow(true); // the pads emptied by hand
-    CHECK(! s.shown());
-    s.ask(); // a new session, whose pads are not empty yet
-    s.follow(false);
-    CHECK(! s.shown());
-    s.follow(true);
-    CHECK(s.shown());
-    s.leave(); // a view picked
-    s.follow(true);
-    CHECK(! s.shown());
-}
 
 void layouts()
 {
@@ -61,9 +42,11 @@ void layouts()
     CHECK(app::layoutNamed("") == Layout::Pads && app::layoutNamed("E") == Layout::Pads); // the first run
     CHECK(app::layoutNamed("D") == Layout::Loop);
     // The kept file: the PHONES blend is not in it
-    CHECK(app::keptText(Layout::Grid, {false, true}, 0) == "view=C\ninput_monitor=1\nlast_session=0\n");
-    CHECK(app::keptText(Layout::Pads, {true, true}, 12) ==
-          "view=B\ninput_monitor=0\nlast_session=12\n"); // SAMPLING's own
+    CHECK(app::keptText(Layout::Grid, {false, true}, {}) == "view=C\ninput_monitor=1\nlast_session=\n");
+    CHECK(app::keptText(Layout::Pads, {true, true}, {12, 3}) ==
+          "view=B\ninput_monitor=0\nlast_session=12,3\n"); // SAMPLING's own
+    CHECK(app::keptSessions("12,3") == std::vector<int>({12, 3}) && app::keptSessions("7") == std::vector<int>({7}));
+    CHECK(app::keptSessions("").empty() && app::keptSessions("0,x,,4") == std::vector<int>({4}));
 }
 } // namespace
 
@@ -118,7 +101,6 @@ int main()
     zoom();
     padLooks();
     samplingButton();
-    startScreen();
     layouts();
     if (failures == 0)
         std::printf("modes: all passed\n");

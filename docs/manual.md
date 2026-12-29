@@ -6,7 +6,7 @@ recording, called a **take**. Catch a phrase, audition it in headphones, then br
 This manual covers the current DJS-1000 preview. **Takes live in memory. Quitting or powering down clears
 all 16 pads** unless you save them as a session first. Settings, screen layouts and sessions stay on the USB stick.
 
-[Setup](#setup) · [Start screen](#the-start-screen) · [First take](#your-first-take) · [Sampling](#sampling) · [Headphones](#headphones) ·
+[Setup](#setup) · [Start page](#the-start-page) · [First take](#your-first-take) · [Sampling](#sampling) · [Headphones](#headphones) ·
 [Performing](#performing) · [Stems](#stems) · [Sessions](#sessions) · [Screen](#screen) · [Things to try](#things-to-try) ·
 [Settings](#settings) · [MIDI](#midi) · [Troubleshooting](#troubleshooting)
 
@@ -32,18 +32,18 @@ from deck 2 while deck 1 keeps the room in time. With no tempo master, or with S
 **INPUT selects timing.** If you choose deck 2 but feed deck 1 into LINE IN, you'll record deck 1 on
 deck 2's grid. Match the audio route to your selection, manually or with a [MIDI mapping](#midi).
 
-## The start screen
+## The start page
 
-Rephrase opens on the start screen, and a new session brings it back. It shows what LINE IN gives, and three ways to begin:
+Rephrase opens on the start page, which leads to the pages a set begins on. **SHIFT + HOME** brings it back at any time.
 
-- **Catch** keeps the bars that just played, as **SHIFT + REC** does. They are red on the card.
-- **Record** keeps the bars that come next, as **REC** does.
-- **Continue** opens the last session you saved. For the others, press **PROJECT**.
+- **Sampling** opens the [sampling page](#sampling), where you record takes. It shows what LINE IN gives, or what to
+  connect when there is nothing to record yet.
+- **RECENT SESSIONS** lists the four sessions you last saved or loaded. Tap one to load it, or turn SELECT to it and push.
+  Loading replaces the pads and stops them, and **NUDGE −** brings back what you had.
+- **All sessions** opens [PROJECT](#sessions).
+- At the bottom are the view you used last, the [settings](#settings), and the list of the controls.
 
-The line on the waveform says what is missing when there is nothing to record yet. The knobs set the next take, as on the
-[sampling page](#sampling).
-
-The start screen makes way for the view as soon as there is a take. A **BAR** key opens a view without one.
+The knobs do nothing on the start page. It makes way for the view when you load a session or record your first take.
 
 ## Your first take
 
@@ -869,7 +869,7 @@ A session is the 16 pads saved to the USB stick: each take's audio and its knobs
 their takes. Rephrase starts with empty pads, and you load a session when you want one back.
 
 Press **PROJECT** to open the PROJECT page. At the left are three buttons: **NEW**, **SAVE NEW** and **SAVE OVER**. At the
-right are the saved sessions, newest first, each with how many takes are on its pads and its tracks, or the name you gave it.
+right are the saved sessions, the last one you saved or loaded first, each with how many takes are on its pads and its tracks, or the name you gave it.
 The one you last saved or loaded is green. An asterisk after PROJECT means that something has changed since then.
 
 Tap a button to use it. Tap a session to choose it, then **LOAD**, **RENAME** or **DELETE** under the list. SELECT goes
@@ -877,14 +877,14 @@ through the three buttons and then the sessions, and its push presses the button
 
 - **NEW** starts a new session: the pads, the snapshots and the arrangement are emptied, and MAIN goes silent. When something
   has changed since you last saved or loaded, Rephrase asks first. **NUDGE −** brings everything back, and nothing
-  changes on the stick.
+  changes on the stick. The page closes and the view is back.
 - **SAVE NEW**, which SELECT is on when the page opens, saves the pads as a new session. The button shows the number it
   gets. The pads keep playing while it saves, and the top right shows how far it got.
 - **SAVE OVER** replaces the session you last saved or loaded with the pads. The button shows its number, and is grey when
   there is none. Rephrase asks first.
   Tap SAVE OVER on the screen, or turn SELECT to it and push, to go ahead. CANCEL or BACK changes nothing. This cannot
   be undone. The old session stays on the stick until the new one is complete, so the stick needs room for both.
-- **LOAD** opens a session: its takes replace the pads, stopped, and its snapshots and arrangement replace yours. Loading counts as one edit, so
+- **LOAD** opens a session: its takes replace the pads, stopped, and its snapshots and arrangement replace yours. The page closes once it is loaded. Loading counts as one edit, so
   **NUDGE −** brings back the pads you had. If Rephrase says SOME TAKES ARE DAMAGED, it loaded the rest. SAVE OVER is
   then not offered for that session, so nothing in it is lost. Use SAVE NEW.
 - **RENAME**, or SHIFT + a push, gives a session a name. It works on SAVE OVER's session too. SHIFT + holding the push for a second deletes it from the
@@ -904,11 +904,12 @@ knobs and NUDGE still work with the page open. BACK or PROJECT closes it. Up to 
 Without SHIFT, press **BAR 1** to **BAR 4**, or tap **A** to **D** in Rephrase's own tile, top right. Only A and the
 sampling page have the tile, so leave the others with a BAR key. On the [FX page](#the-fx-page) the BAR keys pick an effect
 instead. The lit BAR key shows the view, and the small lamps above
-the keys show the [snapshot page](#snapshots). Behind the [start screen](#the-start-screen) is B the first time, then the view you left.
+the keys show the [snapshot page](#snapshots). Rephrase starts on view B the first time, then on the view you left, behind the [start page](#the-start-page).
 
 **BACK** returns to the page you were on before: the previous view, the sampling page, or the view under PROJECT, the snapshots, the settings,
 the SLICE and Regroove pages, the stem page, the FX page or the arranger page. Pressing the open
-page's own key shows the view again. Only that key is lit. **HOME** closes every page, the sampling page too, and shows the view.
+page's own key shows the view again. Only that key is lit. **HOME** closes every page, the sampling page too, and shows
+the view you used last. **SHIFT + HOME** opens the [start page](#the-start-page), and holding HOME opens the [settings](#settings).
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
 paused or about to start, the bar and the beat, the master's tempo or the own clock's, the deck the input follows and
@@ -994,7 +995,7 @@ The **SELECT** knob follows the view:
   one set in Settings, between 1 and 16 bars. Push the knob to go back to the span in Settings.
 - On views A and D and in SAMPLING it does nothing.
 
-In the settings, the projects and the snapshots page it moves through the choices, and a push takes one.
+On the start page, in the settings, the projects and the snapshots page it moves through the choices, and a push takes one.
 
 ### Pad colours
 

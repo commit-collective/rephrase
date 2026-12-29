@@ -60,6 +60,7 @@ EXIT_LOOP = (715, 73)  # on view D
 ARRANGER_REC, ARRANGER_LOOP, ARRANGER_WAV, ARRANGER_CLEAR = (243, 390), (400, 390), (557, 390), (714, 390)
 DIALOG_CANCEL, DIALOG_SAVE_OVER = (268, 287), (532, 287)  # the two choices of SAVE OVER's question
 PROJECT_NEW, PROJECT_ROW_1, PROJECT_RENAME = (103, 146), (490, 120), (500, 386)
+START_ROW_1 = (600, 160)
 CARD_1, RANGE_1, RANGE_2 = (57, 160), (438, 74), (539, 74)  # on the SNAPSHOTS page
 CARD_ARM, CARD_DELETE = (138, 386), (662, 386)  # its buttons
 KEYBOARD_OK = ((652, 224), (580, 284))  # O and K
@@ -941,17 +942,28 @@ def check_loop(r, c):
 def check_session(r, c):
     """PROJECT saves the pads and a snapshot as a new session. Once both are undone, loading that session brings
     them back, and arming the snapshot plays the take's beats on MAIN again. NEW SESSION empties the pads, asking
-    first only when they are not saved, and an undo brings them back. BACK leaves the page."""
+    first only when they are not saved, and an undo brings them back. A load, a new session and BACK leave the page. The
+    start page loads the session used last."""
     p, s = Panel(r), r.session
     log, take = take_on_main(r, c)
     p.shift(STEP1)
     c.expect(log.wait("SNAPSHOT 1 stored", 3, s.pump), "SHIFT + step 1 does not store: %s" % log.recent())
     p.pad(0)
     s.pump(2.5)  # off MAIN on the next bar
-    p.press(PROJECT)
-    c.expect(log.wait("PROJECT open", 2, s.pump), "PROJECT does not open its page")
-    s.pump(0.5)  # the list of sessions read
-    s.send("enc %d -1" % BROWSE)  # NEW SESSION, with a take that is not saved
+
+    def turn_from_save_new(clicks):
+        """Opens PROJECT, which starts on SAVE NEW, and turns SELECT"""
+        p.press(PROJECT)
+        c.expect(log.wait("PROJECT open", 2, s.pump), "PROJECT does not open its page")
+        s.pump(0.5)  # the list of sessions read
+        if clicks:
+            s.send("enc %d %d" % (BROWSE, clicks))
+            s.pump(0.2)
+
+    def closed(what):
+        c.expect(log.wait("PROJECT closed", 2, s.pump), "%s does not close PROJECT" % what)
+
+    turn_from_save_new(-1)  # NEW SESSION, with a take that is not saved
     s.pump(0.2)
     p.press(BROWSE_PUSH)
     s.pump(0.3)
@@ -964,10 +976,10 @@ def check_session(r, c):
     s.pump(0.2)
     p.press(BROWSE_PUSH)
     c.expect(log.wait("NEW session", 2, s.pump), "START does not start a new session: %s" % log.recent())
+    closed("a new session")
     p.press(NUDGE_DOWN)
     c.expect(log.wait("UNDO,", 2, s.pump), "NUDGE - does not undo the new session: %s" % log.recent())
-    s.send("enc %d 1" % BROWSE)  # SAVE NEW
-    s.pump(0.2)
+    turn_from_save_new(0)
     p.press(BROWSE_PUSH)
     c.expect(log.wait("SAVED SESSION", 10, s.pump), "the session is not saved: %s" % log.recent())
     p.press(NUDGE_DOWN)
@@ -978,19 +990,19 @@ def check_session(r, c):
     s.pump(0.2)
     p.press(BROWSE_PUSH)
     c.expect(log.wait("LOADED session", 10, s.pump), "the session is not loaded: %s" % log.recent())
-    s.send("enc %d -3" % BROWSE)  # NEW SESSION
-    s.pump(0.2)
+    closed("a load")
+    turn_from_save_new(-1)  # NEW SESSION
     s.shot(os.path.join(OUT, "new_session.png"))
     p.press(BROWSE_PUSH)
     c.expect(log.wait("NEW session", 2, s.pump), "NEW SESSION does not start one: %s" % log.recent())
+    closed("a new session")
     p.press(NUDGE_DOWN)
     c.expect(log.wait("UNDO,", 2, s.pump), "NUDGE - does not undo the new session: %s" % log.recent())
-    s.send("enc %d 2" % BROWSE)  # with no session current, SAVE OVER is gone: the saved one again
-    s.pump(0.2)
+    turn_from_save_new(1)  # with no session current, SAVE OVER is gone: the saved one again
     p.press(BROWSE_PUSH)
     c.expect(log.wait("LOADED session", 10, s.pump), "the session is not loaded again: %s" % log.recent())
-    s.send("enc %d -1" % BROWSE)  # SAVE OVER
-    s.pump(0.2)
+    closed("a load")
+    turn_from_save_new(1)  # SAVE OVER
     p.press(BROWSE_PUSH)
     s.pump(0.3)
     s.shot(os.path.join(OUT, "save_over.png"))
@@ -1014,6 +1026,8 @@ def check_session(r, c):
     s.pump(0.2)
     p.press(BROWSE_PUSH)
     c.expect(log.wait("LOADED session", 10, s.pump), "the session saved over is not loaded: %s" % log.recent())
+    closed("a load")
+    turn_from_save_new(2)  # the session
     p.hold(SHIFT, True)  # SHIFT + holding the push deletes, but not once RENAME is touched
     p.hold(BROWSE_PUSH, True)
     p.tap(PROJECT_RENAME)
@@ -1030,12 +1044,23 @@ def check_session(r, c):
     s.shot(os.path.join(OUT, "sessions.png"))
     p.tap(PROJECT_NEW)
     c.expect(log.wait("NEW session", 2, s.pump), "a tap on NEW does not start a new session: %s" % log.recent())
+    closed("a new session")
+    turn_from_save_new(0)
     p.tap(PROJECT_ROW_1)
     c.expect(not log.wait("LOADED session", 1, s.pump), "a tap on a session loads it")
     p.press(BROWSE_PUSH)
     c.expect(log.wait("LOADED session", 10, s.pump), "a tap on a session does not pick it: %s" % log.recent())
+    closed("a load")
+    turn_from_save_new(0)
     p.press(BACK)
-    c.expect(log.wait("PROJECT closed", 2, s.pump), "BACK does not leave the page")
+    closed("BACK")
+    p.shift(HOME)
+    s.pump(0.3)
+    s.shot(os.path.join(OUT, "start_page.png"))
+    p.tap(START_ROW_1)
+    c.expect(log.wait("LOADED session", 10, s.pump), "the start page does not load a session: %s" % log.recent())
+    s.pump(0.3)
+    s.shot(os.path.join(OUT, "after_start.png"))
     p.press(STEP1)
     c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "the loaded snapshot is not armed: %s" % log.recent())
     c.expect(log.wait("on air", 3, s.pump), "the snapshot does not bring the take on MAIN: %s" % log.recent())

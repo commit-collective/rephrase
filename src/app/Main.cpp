@@ -337,7 +337,7 @@ int run(hal::PlatformSettings settings)
             (void)mergeConfigFile(layoutFile, kept);
         homeSettings.inputMonitor = get(kept, "input_monitor", get(settings, "input_monitor", "0")) == "1";
         homeSettings.mainFx.read([&kept](const std::string& key) { return get(kept, key, ""); });
-        homeSettings.lastSaved = std::atoi(get(kept, "last_session", "0").c_str());
+        homeSettings.lastSessions = app::keptSessions(get(kept, "last_session", ""));
         homeSettings.layout = app::layoutNamed(get(kept, "view", get(settings, "home_layout", "")));
     }
     homeSettings.takeName = settingOf(settings, "take_name");
@@ -416,12 +416,12 @@ int run(hal::PlatformSettings settings)
     home.setStatus(upper(gui.rendererName()));
     crashContext = "running";
 
-    const auto keep = [&] // the layout, the input monitor, the session saved last and MAIN's effects
+    const auto keep = [&] // the layout, the input monitor, the sessions used last and MAIN's effects
     {
         if (! layoutFile.empty())
             files.replace(layoutFile,
                           app::keptText(home.view().layout, {home.view().sampling, home.view().inputMonitor},
-                                        home.sessions().lastSaved()) +
+                                        home.sessions().used()) +
                               home.mainFx().kept());
     };
     StandbyHandoff standby(base::os::environment(StandbyHandoff::kVariable).value_or(""));

@@ -43,10 +43,11 @@ inline constexpr std::array<Page, kPageLinks.size()> kPageTargets{{
 
 namespace shortcut_group
 {
-inline constexpr const char *kTakes = "TAKES", *kRecording = "RECORDING", *kSnapshots = "SNAPSHOTS", *kMix = "MIX",
-                            *kMode = "HOT SLICE AND STEMS", *kClock = "OWN CLOCK", *kLeave = "LEAVING";
+inline constexpr const char *kPages = "PAGES", *kTakes = "TAKES", *kRecording = "RECORDING", *kSnapshots = "SNAPSHOTS",
+                            *kMix = "MIX", *kMode = "HOT SLICE AND STEMS", *kClock = "OWN CLOCK", *kLeave = "LEAVING";
 }
-inline constexpr std::array<gui::settings::Shortcut, 21> kShortcuts{{
+inline constexpr std::array<gui::settings::Shortcut, 22> kShortcuts{{
+    {shortcut_group::kPages, {"SHIFT", "+", "HOME"}, "Start page"},
     {shortcut_group::kTakes, {"SHIFT", "+", "PAD"}, "Select without playing"},
     {shortcut_group::kTakes, {"SHIFT", "+", "PAD", "then", "FREE PAD"}, "Copy the take"},
     {shortcut_group::kTakes, {"SHIFT", "+", "HOLD PAD 1 S"}, "Delete the take"},

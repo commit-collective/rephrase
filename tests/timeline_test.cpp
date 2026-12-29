@@ -506,10 +506,15 @@ void deckTouch()
     CHECK(gui::home::snapshotAt(Frame::Pads, keyX, keyY) == 15 && key.x + key.w <= gui::home::kScreenRight);
     CHECK(gui::home::snapshotAt(Frame::Sequence, keyX, keyY) == -1);
     using gui::home::StartCard;
-    CHECK(gui::home::startCardAt(Frame::Start, 100, 300) == StartCard::Catch);
-    CHECK(gui::home::startCardAt(Frame::Start, 400, 300) == StartCard::Record);
-    CHECK(gui::home::startCardAt(Frame::Start, 700, 300) == StartCard::Continue);
-    CHECK(! gui::home::startCardAt(Frame::Start, 100, 150) && ! gui::home::startCardAt(Frame::Pads, 100, 300));
+    CHECK(gui::home::startCardAt(Frame::Start, 100, 300) == StartCard::Sampling);
+    CHECK(gui::home::startCardAt(Frame::Start, 600, 380) == StartCard::Sessions);
+    CHECK(gui::home::startCardAt(Frame::Start, 100, 440) == StartCard::View);
+    CHECK(gui::home::startCardAt(Frame::Start, 700, 440) == StartCard::Controls);
+    CHECK(gui::home::startSessionAt(Frame::Start, 600, 150) == 0 &&
+          gui::home::startSessionAt(Frame::Start, 600, 320) == 3);
+    CHECK(gui::home::startSessionAt(Frame::Start, 100, 150) == -1 &&
+          gui::home::startSessionAt(Frame::Pads, 600, 150) == -1);
+    CHECK(! gui::home::startCardAt(Frame::Start, 600, 200) && ! gui::home::startCardAt(Frame::Pads, 100, 300));
     CHECK(deckAt(Frame::Sequence, t, mid(4).first, mid(4).second) == 0); // Rephrase's own tile
     CHECK(deckAt(Frame::Sequence, t, mid(0).first, 200) == 0);
     t.laneCount = 2;

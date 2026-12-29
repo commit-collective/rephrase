@@ -57,7 +57,7 @@ bool SettingsPage::control(const hal::ControlEvent& e, double nowMs)
     if (e.control == C::Home) // held, it opens the page. The navigator closes it (app/Navigator.h).
     {
         if (e.kind == K::Press)
-            homeDownMs_ = open_ ? -1 : nowMs;
+            homeDownMs_ = open_ || shift_ ? -1 : nowMs; // with SHIFT it opens the start page
         else if (e.kind == K::Release)
             homeDownMs_ = -1;
         return false;
@@ -215,6 +215,12 @@ void SettingsPage::open()
     open_ = true;
     homeDownMs_ = -1;
     APP_LOG_INFO("app", "SETTINGS open");
+}
+
+void SettingsPage::showControls()
+{
+    stopEditing();
+    focus(static_cast<int>(rows_.size())); // after the settings
 }
 
 void SettingsPage::close()

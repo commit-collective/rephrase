@@ -31,6 +31,7 @@ public:
 
     bool isOpen() const noexcept { return open_; }
     void open();
+    void showControls(); // its list of the pages and the shortcuts
     void close();
     // A panel event. True when the page took it: while open, all but SHIFT, HOME and a BACK that cancels nothing.
     bool control(const hal::ControlEvent& e, double nowMs);

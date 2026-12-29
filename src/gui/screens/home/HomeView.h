@@ -5,6 +5,7 @@
 
 #include "base/WaveColumn.h"
 #include "gui/screens/home/WaveInk.h"
+#include "gui/screens/project/SessionRow.h"
 
 #include <algorithm>
 #include <array>
@@ -322,16 +323,18 @@ struct CaptureView
     int beatsTotal = 0;             // and its length
 };
 
-// The start screen, while the session is empty (app/Modes.h), and its three ways to begin
+// The start page: the ways to begin
 enum class StartCard : std::uint8_t
 {
-    Catch,
-    Record,
-    Continue,
+    Sampling,
+    Sessions, // PROJECT
+    View,
+    Settings,
+    Controls,
 };
+inline constexpr int kStartCards = 5;
 struct StartView
 {
-    bool on = false; // shown in the layout's place
     enum class Input : std::uint8_t
     {
         Ready,
@@ -340,10 +343,10 @@ struct StartView
         NoBeats,
     };
     Input input = Input::NoPlayers;
-    float lastFrom = 0, lastTo = 0; // what SHIFT + REC keeps, in beats of the input from now, none when empty
-    std::string session;            // the last session, empty for none
-    int takes = 0;                  // on its pads
-    std::string progress;           // while it loads
+    std::vector<project::SessionRow> sessions; // those used last
+    int focus = 0;                             // the one a push of SELECT loads
+    std::string message;                       // why there are none
+    std::string progress;                      // while one loads
 };
 
 // Where Rephrase stands among the decks: the master's bars across, now fixed, the input's waveform in the past, and
@@ -512,6 +515,7 @@ inline constexpr std::size_t kFxWave = 559;                       // the columns
 enum class HomePage
 {
     None,
+    Start,
     Slice,
     Groove, // HOT SLICE
     Stems,  // SCALE
@@ -754,6 +758,8 @@ inline Frame frameOf(const HomeView& view) noexcept
     {
     case HomePage::None:
         break;
+    case HomePage::Start:
+        return Frame::Start;
     case HomePage::Stems:
         return Frame::Stems;
     case HomePage::Arranger:
@@ -765,8 +771,6 @@ inline Frame frameOf(const HomeView& view) noexcept
     }
     if (view.sampling)
         return Frame::Capture;
-    if (view.start.on)
-        return Frame::Start;
     constexpr Frame kFrames[kLayouts] = {Frame::Sequence, Frame::Pads, Frame::Grid, Frame::Loop};
     return kFrames[static_cast<std::size_t>(view.layout)];
 }

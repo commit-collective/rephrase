@@ -742,7 +742,7 @@ def check_snapshot(r, c):
     s.pump(0.3)
     s.shot(os.path.join(OUT, "snapshots.png"))
     p.tap(CARD_ARM)
-    c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "a tap on ARM does not arm: %s" % log.recent())
+    c.expect(log.wait("SNAPSHOT 1 armed", 3, s.pump), "a tap on RECALL does not arm: %s" % log.recent())
     p.press(BACK)
     c.expect(log.wait("SNAPSHOTS closed", 2, s.pump), "BACK does not leave the page")
     s.pump(2.5)  # until the bar the pads refuse presses

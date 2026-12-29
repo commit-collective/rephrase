@@ -2,10 +2,10 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.14.0
 
 CUE lets you prepare the next part in the headphones while MAIN goes on, and stems can be ready before you ask for them.
-Waveforms show what is in the sound, in the colours you know from the players, and scroll without flickering.
+Waveforms show what is in the sound, in the colours you know from the players.
 
 ### Compatibility changes
 

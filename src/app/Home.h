@@ -606,7 +606,9 @@ private:
     bool sourceSent_ = true;    // whether the engine has INPUT's source
     std::uint32_t armSent_ = 0; // Engine::sent() after the last new take: INPUT holds until the engine has it
     RecKey recKey_;
-    int recSlot_ = -1; // the take REC armed last
+    double recMs_ = -1;   // when REC was pressed
+    double askedMs_ = -1; // REC's press, while its release arms a take from the track. -1: now
+    int recSlot_ = -1;    // the take REC armed last
     DropGate gate_;
     StripFx stripFx_;
     engine::FxSlot leavingFx_; // MAIN's effect as it plays until the drop lands, NONE otherwise

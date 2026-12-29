@@ -76,8 +76,9 @@ bool Home::direct(int slot, bool retro, bool spare, const std::optional<PastBars
         return false;
     const engine::Grid deck = inputGrid();
     const int beats = bars ? bars->beats : engine::takeBeats(deck.loopBeats, view_.takes.lengthBeats);
+    const double asked = askedMs_ >= 0 ? askedMs_ : lastFrameMs_;
     const double now =
-        retro ? lastFrameMs_ : std::max(lastFrameMs_ - engine::kGraceMs, beats_.beatMs - deck.framesPerBeat / 4);
+        retro ? lastFrameMs_ : std::max(asked - engine::kGraceMs, beats_.beatMs - deck.framesPerBeat / 4);
     const auto n = static_cast<std::size_t>(v.followed - 1);
     if (retro && past_.brokenMs() > 0)
     {

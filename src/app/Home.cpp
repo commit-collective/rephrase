@@ -409,14 +409,18 @@ void Home::cancelTake(int slot)
         notify("TOO MANY PRESSES AT ONCE");
 }
 
-// The REC key. It arms the next empty pad at once, and a pad pressed before it is let go takes that recording (recPad)
+// The REC key. It arms the next empty pad, at once from the input, and a pad pressed before it is let go takes that
+// recording (recPad)
 void Home::recPress(bool retro)
 {
     using Late = RecKey::Late;
+    recMs_ = lastFrameMs_;
     if (! retro && recAct(snap_.takes, recSlot_, page_).cancel)
         recKey_.press(Late::Cancel, false);
     else if (retro || past_.chosen())
         recKey_.press(Late::Keep, retro);
+    else if (view_.link.direct && ! gui::home::internalInput(picked_))
+        recKey_.press(Late::Arm, false);
     else
         recKey_.press(Late::None, false, rec());
 }
@@ -427,6 +431,11 @@ void Home::recLetGo()
     switch (recKey_.release())
     {
     case RecKey::Late::None:
+        break;
+    case RecKey::Late::Arm:
+        askedMs_ = recMs_;
+        rec();
+        askedMs_ = -1;
         break;
     case RecKey::Late::Keep:
         if (! retro && past_.chosen())

@@ -218,13 +218,14 @@ inline RecAct recAct(std::span<const engine::TakeInfo> takes, int armed, const P
 }
 
 // REC held: a pad pressed meanwhile takes the recording. What REC does alone cannot always be moved to that pad, so
-// only arming a take is done at once. The rest waits for REC to be let go without a pad.
+// only arming a take from the input is done at once. The rest waits for REC to be let go without a pad.
 class RecKey
 {
 public:
     enum class Late : std::uint8_t
     {
         None,
+        Arm,    // a take read from the track, which may be whole before a pad is pressed
         Keep,   // the bars that just played, or the chosen ones
         Cancel, // the take REC armed is dropped
     };

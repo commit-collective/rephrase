@@ -1359,6 +1359,7 @@ def check_direct(r, c):
     _, worst = spacing(playing)
     c.measure("over_gap_ms", ms(worst))
     c.expect(len(playing) >= 12 and worst < BEAT_LIMIT, "MAIN is not whole while its take is replaced: %s" % playing)
+    c.expect("TAKE 2 finished:" not in r.log_text(), "REC + a pad reads a take on the free pad too")
     heard("over", bar_at(again) + 1)
     # What the deck just played
     late, _ = r.at_beat(0.5, s.pump)

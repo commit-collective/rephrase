@@ -2,11 +2,10 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.13.0
 
-A take can change by itself every few bars, so a loop you leave playing does not wear out.
-Loop any part of MAIN's last four bars, and move its ends while it goes round.
-Keep four times as many snapshots, and copy a take to build on it.
+Loops you leave playing keep moving: a take can change by itself every few bars, and MAIN can loop any part of its last
+four bars. There are four times as many snapshots, and you can copy a take to build on it.
 
 ### Compatibility changes
 

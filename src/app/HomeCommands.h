@@ -225,26 +225,42 @@ public:
     {
         None,
         Arm,    // the next bars, on the next free pad
-        Keep,   // the bars that just played, or the chosen ones
+        Retro,  // the bars that just played
+        Keep,   // the ones chosen in SAMPLING
+        Gone,   // they were chosen when REC was pressed and no longer are: nothing else takes their place
         Cancel, // the take REC armed is dropped
     };
 
-    void press(Late late, bool retro) noexcept
-    {
-        down_ = true;
-        retro_ = retro;
-        late_ = late;
-    }
+    // `retro`: with SHIFT. `chosen`: bars are chosen in SAMPLING. `cancels`: it is there to drop the take REC armed
+    void press(bool retro, bool chosen, bool cancels) noexcept { *this = {true, retro, chosen, cancels, false}; }
     bool down() const noexcept { return down_; }
-    bool retro() const noexcept { return retro_; }
-    void pad() noexcept { late_ = Late::None; } // a pad takes the recording
+    // The last bars, with SHIFT now or as REC was pressed: what shows and what records ask here
+    bool retro(bool shift) const noexcept { return shift || (down_ && retro_); }
+    bool gone(bool shift, bool chosen) const noexcept { return down_ && chosen_ && ! chosen && ! retro(shift); }
+    void pad() noexcept { padTook_ = true; } // a pad takes the recording
     // REC let go: what is still to do
-    Late release() noexcept { return std::exchange(*this, {}).late_; }
+    Late release(bool shift, bool chosen) noexcept
+    {
+        const RecKey was = std::exchange(*this, {});
+        if (! was.down_ || was.padTook_)
+            return Late::None;
+        if (was.cancels_)
+            return Late::Cancel;
+        if (was.retro(shift))
+            return Late::Retro;
+        if (was.gone(shift, chosen))
+            return Late::Gone;
+        return chosen ? Late::Keep : Late::Arm;
+    }
     void letGo() noexcept { *this = {}; } // its release was lost
 
+    RecKey() = default;
+
 private:
-    bool down_ = false;
-    bool retro_ = false;
-    Late late_ = Late::None;
+    RecKey(bool down, bool retro, bool chosen, bool cancels, bool padTook) noexcept
+        : down_(down), retro_(retro), chosen_(chosen), cancels_(cancels), padTook_(padTook)
+    {
+    }
+    bool down_ = false, retro_ = false, chosen_ = false, cancels_ = false, padTook_ = false;
 };
 } // namespace app

@@ -103,6 +103,11 @@ public:
 
     // The session a save has just written whole, once, else 0
     int takeSaved() noexcept { return std::exchange(savedNumber_, 0); }
+    // The number a save wrote last, in this run or, set at the start, in one before. 0 for none
+    int lastSaved() const noexcept { return lastSaved_; }
+    void setLastSaved(int number) noexcept { lastSaved_ = infoFirst_ = number; }
+    // The one to go on with: the one saved last, else the newest listed. 0 for none
+    int latest() const noexcept { return hasNumber(lastSaved_) ? lastSaved_ : numbers_.empty() ? 0 : numbers_.front(); }
     // Whether session `number` is on the stick
     bool hasNumber(int number) const noexcept;
 
@@ -163,7 +168,8 @@ private:
     State state_ = State::Idle;
     int number_ = 0, current_ = 0;
     int savedNumber_ = 0; // for takeSaved()
-    bool whole_ = true;   // the loaded session has all its takes
+    int lastSaved_ = 0;
+    bool whole_ = true; // the loaded session has all its takes
     // A save over a session: its files are listed first, and its old takes deleted last
     enum class Over
     {

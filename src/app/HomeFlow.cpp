@@ -367,6 +367,9 @@ void Home::random(double nowMs)
             return;
         }
         const StemPads was = stemPads();
+        for (std::size_t i = 0; i < snap_.takes.size(); ++i)
+            if (const auto& t = snap_.takes[i]; (was.split & (1u << i)) != 0 && (t.startWait || t.stopWait))
+                return notify("WAIT, TAKE " + std::to_string(i + 1) + (t.startWait ? " STARTS" : " STOPS"));
         if ((was.main & was.split) == 0)
         {
             notify("NO SPLIT TAKE ON MAIN TO MIX");
@@ -461,13 +464,13 @@ void Home::fillStart(double nowMs)
                                       : Input::Ready;
     std::tie(v.lastFrom, v.lastTo) = lastBars();
     v.progress = sessions_.progress();
-    const auto& numbers = sessions_.numbers();
-    const auto* info = numbers.empty() ? nullptr : sessions_.info(numbers.front());
+    const int number = sessions_.latest();
+    const auto* info = number == 0 ? nullptr : sessions_.info(number);
     v.takes = info != nullptr ? info->takes : 0;
-    if (numbers.empty())
+    if (number == 0)
         v.session.clear();
     else
-        v.session = info != nullptr && ! info->name.empty() ? info->name : sessionFolderName(numbers.front());
+        v.session = info != nullptr && ! info->name.empty() ? info->name : sessionFolderName(number);
 }
 
 void Home::press(gui::home::StartCard card)
@@ -477,8 +480,8 @@ void Home::press(gui::home::StartCard card)
         (void)recRetro();
     else if (card == Card::Record)
         rec();
-    else if (const auto& numbers = sessions_.numbers(); ! numbers.empty())
-        loadSession(numbers.front());
+    else if (const int number = sessions_.latest(); number != 0)
+        loadSession(number);
 }
 
 void Home::fillCapture(double nowMs)
@@ -500,7 +503,7 @@ void Home::fillCapture(double nowMs)
     const View::Bars next = nextBars(nowMs, focus);
     View::Bars last{View::Mark::Chosen};
     std::tie(last.from, last.to) = lastBars();
-    if (view_.sampling && view_.shift && last.shown()) // what a pad keeps with SHIFT held
+    if (view_.sampling && recKey_.retro(shift_) && last.shown()) // what a pad keeps with SHIFT held
     {
         v.kept = last;
         v.other = next;

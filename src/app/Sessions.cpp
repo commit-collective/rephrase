@@ -352,7 +352,7 @@ void Sessions::saveNext(std::uint32_t sent)
                 number_); // the newest first: GCC 13 misreads an insert at the front as a null dereference
             std::rotate(numbers_.begin(), numbers_.end() - 1, numbers_.end());
         }
-        current_ = savedNumber_ = number_;
+        current_ = savedNumber_ = lastSaved_ = number_;
         infos_.insert_or_assign(number_, sessionInfo(name_, saved_));
         stop(numbered("SAVED ", number_, ""), sent);
         return;

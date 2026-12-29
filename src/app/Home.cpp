@@ -158,6 +158,7 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     startOffsetMs_ = t.offsetMs;
     backBars_ = std::clamp(defaults.timelineBackBars, 1, 16);
     view_.layout = defaults.layout;
+    sessions_.setLastSaved(defaults.lastSaved);
     aheadBars_ = std::clamp(defaults.timelineAheadBars, 1, 16);
     view_.start.on = start_.shown();
     askTrack();
@@ -406,23 +407,18 @@ void Home::cancelTake(int slot)
         notify("TOO MANY PRESSES AT ONCE");
 }
 
+constexpr auto kBarsGone = "THE CHOSEN BARS ARE GONE";
+
 // The REC key. It arms the next empty pad once it is let go, unless a pad took the recording meanwhile (recPad)
 void Home::recPress(bool retro)
 {
-    using Late = RecKey::Late;
     recMs_ = lastFrameMs_;
-    if (! retro && recAct(snap_.takes, recSlot_, page_).cancel)
-        recKey_.press(Late::Cancel, false);
-    else if (retro || past_.chosen())
-        recKey_.press(Late::Keep, retro);
-    else
-        recKey_.press(Late::Arm, false);
+    recKey_.press(retro, past_.chosen(), ! retro && recAct(snap_.takes, recSlot_, page_).cancel);
 }
 
 void Home::recLetGo()
 {
-    const bool retro = recKey_.retro();
-    switch (recKey_.release())
+    switch (recKey_.release(shift_, past_.chosen()))
     {
     case RecKey::Late::None:
         break;
@@ -432,11 +428,14 @@ void Home::recLetGo()
         rec();
         askedMs_ = -1;
         break;
+    case RecKey::Late::Retro:
+        recRetro();
+        break;
     case RecKey::Late::Keep:
-        if (! retro && past_.chosen())
-            keepBars(-1);
-        else
-            recRetro();
+        keepBars(-1);
+        break;
+    case RecKey::Late::Gone:
+        notify(kBarsGone);
         break;
     case RecKey::Late::Cancel:
         if (const RecAct a = recAct(snap_.takes, recSlot_, page_); a.cancel) // it may be whole by now
@@ -455,9 +454,13 @@ void Home::recPad(int slot)
         notify(heldText(slot));
         return;
     }
+    if (recKey_.gone(shift_, past_.chosen()))
+    {
+        notify(kBarsGone);
+        return;
+    }
     view_.takes.selected = slot;
-    const PadAct what =
-        recPadAct(snap_.takes[static_cast<std::size_t>(slot)], recKey_.retro() || shift_, past_.chosen());
+    const PadAct what = recPadAct(snap_.takes[static_cast<std::size_t>(slot)], recKey_.retro(shift_), past_.chosen());
     recSlot_ = what == PadAct::Record || what == PadAct::Again ? slot : -1;
     act(what, slot);
 }
@@ -3328,7 +3331,10 @@ void Home::frame(double nowMs)
     landDirects(nowMs);
     sessions_.frame(engine_.sent(), [this] { return freeHistory(); });
     if (const int number = sessions_.takeSaved(); number != 0)
+    {
         saved_ = {number, saving_};
+        keptChanged_ = true;
+    }
     if (const auto* loaded = sessions_.loaded(); loaded != nullptr)
     {
         if (takeLoaded(*loaded))

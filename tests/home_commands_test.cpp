@@ -161,23 +161,41 @@ void recKey()
 {
     using Late = app::RecKey::Late;
     app::RecKey key;
-    key.press(Late::Arm, false);
+    key.press(false, false, false);
     CHECK(key.down());
-    CHECK(key.release() == Late::Arm); // no pad: the next free one records
-    CHECK(! key.down());
-    key.press(Late::Arm, false);
+    CHECK(key.release(false, false) == Late::Arm); // no pad: the next free one records
+    CHECK(! key.down() && key.release(false, false) == Late::None);
+    key.press(false, false, false);
     key.pad();
-    key.pad();                          // a second pad records as well
-    CHECK(key.release() == Late::None); // and no free one does
-    key.press(Late::Keep, true);
-    CHECK(key.retro());
-    CHECK(key.release() == Late::Keep); // no pad: the next free one gets the bars
-    key.press(Late::Cancel, false);
+    key.pad();                                      // a second pad records as well
+    CHECK(key.release(false, false) == Late::None); // and no free one does
+    key.press(false, false, true);
+    CHECK(key.release(false, false) == Late::Cancel);
+    key.press(false, false, true);
     key.pad();
-    CHECK(key.release() == Late::None); // a pad was pressed: the take that records is left alone
-    key.press(Late::Keep, true);
+    CHECK(key.release(false, false) == Late::None); // a pad was pressed: the take that records is left alone
+    key.press(true, false, false);
     key.letGo();
-    CHECK(! key.down() && key.release() == Late::None);
+    CHECK(! key.down() && key.release(false, false) == Late::None);
+    // SHIFT, as REC was pressed or now
+    CHECK(! key.retro(false) && key.retro(true));
+    key.press(true, false, false);
+    CHECK(key.retro(false));
+    CHECK(key.release(false, false) == Late::Retro);
+    CHECK(! key.retro(false));
+    key.press(false, false, false);
+    CHECK(! key.retro(false) && key.retro(true));
+    CHECK(key.release(true, false) == Late::Retro);
+    // Bars chosen in SAMPLING. Once they are gone, no others take their place
+    key.press(false, true, false);
+    CHECK(! key.gone(false, true) && key.release(false, true) == Late::Keep);
+    key.press(false, true, false);
+    CHECK(key.gone(false, false) && ! key.gone(true, false));
+    CHECK(key.release(false, false) == Late::Gone);
+    key.press(false, true, false);
+    CHECK(key.release(true, false) == Late::Retro);
+    key.press(false, false, false);
+    CHECK(key.release(false, true) == Late::Keep); // chosen with REC down
 }
 
 void rollBack()

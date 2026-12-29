@@ -61,8 +61,9 @@ void layouts()
     CHECK(app::layoutNamed("") == Layout::Pads && app::layoutNamed("E") == Layout::Pads); // the first run
     CHECK(app::layoutNamed("D") == Layout::Loop);
     // The kept file: the PHONES blend is not in it
-    CHECK(app::keptText(Layout::Grid, {false, true}) == "view=C\ninput_monitor=1\n");
-    CHECK(app::keptText(Layout::Pads, {true, true}) == "view=B\ninput_monitor=0\n"); // SAMPLING's own
+    CHECK(app::keptText(Layout::Grid, {false, true}, 0) == "view=C\ninput_monitor=1\nlast_session=0\n");
+    CHECK(app::keptText(Layout::Pads, {true, true}, 12) ==
+          "view=B\ninput_monitor=0\nlast_session=12\n"); // SAMPLING's own
 }
 } // namespace
 

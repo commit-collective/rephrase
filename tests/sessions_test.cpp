@@ -82,12 +82,19 @@ void roundTrip()
           std::filesystem::exists(kFolder + "/0001/take10.wav"));
     CHECK(s.save(pads));
     settle(s, w);
-    CHECK(s.numbers() == std::vector<int>({2, 1}));
+    CHECK(s.numbers() == std::vector<int>({2, 1}) && s.latest() == 2);
+    CHECK(s.save(pads, {}, 1));
+    settle(s, w);
+    CHECK(s.lastSaved() == 1 && s.latest() == 1); // saved over: the last one all the same
 
     app::Sessions again(kFolder, w, pool, kRate); // another start
     again.refresh();
     settle(again, w);
-    CHECK(again.numbers() == std::vector<int>({2, 1}));
+    CHECK(again.numbers() == std::vector<int>({2, 1}) && again.latest() == 2);
+    again.setLastSaved(1);
+    CHECK(again.latest() == 1);
+    again.setLastSaved(7); // gone from the stick
+    CHECK(again.latest() == 2);
     CHECK(again.load(1));
     again.frame(0, [] { return false; });
     (void)w.flush();

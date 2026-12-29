@@ -139,6 +139,7 @@ struct HomeSettings
     int timelineBackBars = 4, timelineAheadBars = 8;            // the timeline's span around now
     gui::home::Layout layout = gui::home::Layout::Pads;         // the one performing starts on
     bool inputMonitor = false;                                  // LINE IN in PHONES
+    int lastSaved = 0;                                          // the session saved last, 0 for none
     int pitchRange = 12;                                        // PITCH's reach, in semitones
     double sampleRate = 44100;                                  // the audio's, for POSITION in ms
     bool halfDouble = false;                                    // TEMPO MATCH HALF/DOUBLE
@@ -513,7 +514,7 @@ private:
     // View D: the pads and the knobs are MAIN's loop's
     bool loopPage() const noexcept
     {
-        return over_ == PageKind::Layout && ! view_.sampling && view_.layout == gui::home::Layout::Loop;
+        return over_ == PageKind::Layout && gui::home::frameOf(view_) == gui::home::Frame::Loop;
     }
     // The knobs set the takes to come: SAMPLING and the start screen
     bool nextTakes() const noexcept { return view_.sampling || onStart(); }

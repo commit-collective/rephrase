@@ -233,8 +233,6 @@ void decks(DrawList& dl, const HomeView& view, const UiContext& ctx)
         deckTile(dl, ctx, tileX(n - 1), n, link.decks[static_cast<std::size_t>(n - 1)],
                  link.followed == n && link.internal == 0);
     ownTile(dl, view, ctx, tileX(4));
-    if (view.browseDeck >= 1 && view.browseDeck <= 4)
-        browseMark(dl, {tileX(view.browseDeck - 1), kTileTop, kTileW, kTileH}, ctx.palette);
 }
 
 // A text's width with each digit as wide as a 0: centred on it, a word stays still while its number turns
@@ -331,8 +329,8 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y,
     dl.text(x, y, Align::Left, TextStyleId::Label, p.muted, text);
 }
 
-// The selected take by its number and its own tempo, from `x`, or the one the browse knob is on, which a push selects.
-// Gives where that ends, and the take, or nullptr with none selected.
+// The selected take by its number and its own tempo, from `x`. Gives where that ends, and the take, or nullptr with
+// none selected.
 struct TakeHead
 {
     const TakeCell* take = nullptr;
@@ -341,8 +339,7 @@ struct TakeHead
 TakeHead takeHead(DrawList& dl, const HomeView& view, const UiContext& ctx, float x, float y)
 {
     const auto& p = ctx.palette;
-    const bool browsed = view.takes.browseTake >= 0 && view.takes.browseTake != view.takes.selected;
-    const int sel = browsed ? view.takes.browseTake : view.takes.selected;
+    const int sel = view.takes.selected;
     if (sel < 0 || sel >= static_cast<int>(view.takes.cells.size()) ||
         view.takes.cells[static_cast<std::size_t>(sel)].state == TakeCell::State::Empty)
     {
@@ -351,8 +348,8 @@ TakeHead takeHead(DrawList& dl, const HomeView& view, const UiContext& ctx, floa
     }
     const auto& c = view.takes.cells[static_cast<std::size_t>(sel)];
     char text[24];
-    std::snprintf(text, sizeof text, browsed ? "PUSH FOR TAKE %d" : "TAKE %d", sel + 1);
-    takeTag(dl, ctx, x, y, Align::Left, text, ! browsed, p.text);
+    std::snprintf(text, sizeof text, "TAKE %d", sel + 1);
+    takeTag(dl, ctx, x, y, Align::Left, text, true, p.text);
     x += ctx.measure(TextStyleId::Label, text) + 2 * tk::space[2];
     if (c.bpm > 0)
     {

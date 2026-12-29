@@ -15,6 +15,7 @@ The screen takes about half the processor time it did.
 - MODE and SHIFT + MODE no longer control the loop. MODE picks a random variation on HOT SLICE and a random mix on the stem page.
 - SHIFT + a pad keeps the bars that just played on the sampling page only, and there it works over a take too. SHIFT + REC keeps them from anywhere.
 - A stopped take and a stored snapshot light dim blue instead of white.
+- The browse knob no longer picks decks and takes, and does not need SHIFT to zoom. It zooms view C and turns the snapshot pages on view B.
 - MUTE turns TRACK on and off, where the pads select a take without launching it.
 - SCENE turns CUE on and off. The snapshots' page opens with a tap on SNAPSHOTS on view B.
 - On the FX and SLICE pages the pads select a take instead of launching it, until you tap MUTE.
@@ -40,7 +41,6 @@ The screen takes about half the processor time it did.
 - View C is one grid: the decks that are live, the takes you hear by title and cut at their loops, and MAIN, on the same bars.
 - View D is MAIN's loop over the whole width, with large keys for its 16 beats.
 - While MAIN loops, every other view shows it in orange, at the top right and on the takes' moving lines, and BAR 4 flashes.
-- The browse knob goes through the takes from the top row down.
 - Pick the selected take again to select nothing. SELECTED TAKE in the settings says whether views A and C keep a row for it.
 - The takes' waveforms follow WAVEFORM in the settings. Only the stem page keeps the stems' colours.
 - The selected take is white on the pads and on the screen. Violet is for the app's own controls.

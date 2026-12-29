@@ -136,8 +136,8 @@ void waiting(DrawList& dl, const SequenceView& s, const SequenceView::Row& row, 
 }
 
 // At the row's left its pad, name and length, at its right how long MAIN has heard it the same way
-void labels(DrawList& dl, const HomeView& view, const SequenceView::Row& row, const TakeCell& c, bool selected,
-            const UiContext& ctx, const Box& r)
+void labels(DrawList& dl, const SequenceView::Row& row, const TakeCell& c, bool selected, const UiContext& ctx,
+            const Box& r)
 {
     const auto& p = ctx.palette;
     const bool tall = r.h >= kTallRow;
@@ -164,9 +164,6 @@ void labels(DrawList& dl, const HomeView& view, const SequenceView::Row& row, co
             dl.text(x, under, Align::Left, TextStyleId::Label, c.stale ? p.warn : p.muted,
                     c.stale ? "TOO LONG" : "HEARD");
     }
-    if (view.page == HomePage::None && view.takes.browseTake >= 0 &&
-        &view.takes.cells[static_cast<std::size_t>(view.takes.browseTake)] == &c)
-        browseMark(dl, {kScreenLeft - 4, r.y, kSequenceBox.x - kScreenLeft, r.h}, p);
 }
 } // namespace
 
@@ -183,7 +180,7 @@ void sequenceLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         if (row.plays)
             passes(dl, s, row, c, view.waveStyle, ctx, r);
         waiting(dl, s, row, ctx, r);
-        labels(dl, view, row, c, row.pad == view.takes.selected, ctx, r);
+        labels(dl, row, c, row.pad == view.takes.selected, ctx, r);
     }
     if (s.rowCount == 0)
         dl.text(kSequenceBox.x + kSequenceBox.w * 0.5f, kSequenceRows.y + kSequenceRows.h * 0.5f, Align::Centre,

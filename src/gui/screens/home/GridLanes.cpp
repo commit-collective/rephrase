@@ -59,8 +59,6 @@ void deckLane(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ti
         dl.text(r.x + r.w - 5, y, Align::Right, TextStyleId::Label, p.master, "MASTER");
     if (l.input)
         insideStroke(dl, r, p.danger, static_cast<float>(tk::borderFocus)); // the input deck: red, as REC
-    if (view.browseDeck == l.number)
-        browseMark(dl, r, p);
 }
 
 // A take's line: a block for each of its rounds, so where its loop starts again shows without a waveform. The round
@@ -163,13 +161,12 @@ void gridLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         inputWave(dl, view, p, nullptr, a, r);
         waveTag(dl, ctx, r, Align::Left, "LINE IN", ctx.palette.text);
     }
-    bool any = g.lineIn.h > 0, browsed = false;
+    bool any = g.lineIn.h > 0;
     for (int i = 0; i < t.laneCount; ++i)
         if (const auto& l = t.lanes[static_cast<std::size_t>(i)]; g.lanes[static_cast<std::size_t>(i)].h > 0)
         {
             deckLane(dl, view, ctx, l, rectOf(g.lanes[static_cast<std::size_t>(i)]));
             any = true;
-            browsed = browsed || view.browseDeck == l.number;
         }
     if (! any)
         dl.text(all.x + all.w * 0.5f, all.y + 40, Align::Centre, TextStyleId::Label, p.muted,
@@ -189,15 +186,5 @@ void gridLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
     }
     else
         playhead(dl, a.nowX, all.y, all.y + all.h, p.text);
-
-    if (view.browseDeck != 0 && ! browsed) // the cursor is on a deck without a lane
-    {
-        const std::string text = "DECK " + std::to_string(view.browseDeck) + " IS NOT PLAYING";
-        const float w = ctx.measure(TextStyleId::Label, text) + 2 * tk::space[3];
-        const RectF tag{all.x + (all.w - w) * 0.5f, all.y + 28, w, 24};
-        dl.fill(tag, p.bg);
-        dl.text(tag.x + tag.w * 0.5f, tag.y + tag.h * 0.5f, Align::Centre, TextStyleId::Label, p.text, text);
-        browseMark(dl, tag, p);
-    }
 }
 } // namespace gui::home

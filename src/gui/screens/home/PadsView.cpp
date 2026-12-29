@@ -82,8 +82,6 @@ void bigPad(DrawList& dl, const HomeView& view, const UiContext& ctx, int pad)
     }
     if (pad == takes.selected && c.state != S::Empty)
         selectedMark(dl, r, p);
-    if (pad == takes.browseTake)
-        browseMark(dl, r, p);
 
     const float top = r.y + kTopY;
     const std::string number = std::to_string(pad + 1);
@@ -153,18 +151,12 @@ void snapshotLine(DrawList& dl, const HomeView& view, const UiContext& ctx)
     }
     right += tk::space[4];
     std::string text;
-    std::uint32_t colour = p.warn;
-    if (view.browseDeck != 0) // no deck has a tile here
-    {
-        text = "PUSH FOR DECK " + std::to_string(view.browseDeck);
-        colour = p.text;
-    }
-    else if (! view.note.empty())
+    if (! view.note.empty())
         text = view.note;
     else if (s.armed >= 0)
         text = "SNAPSHOT " + std::to_string(s.armed + 1) + " " + snapshotWait(s);
     if (! text.empty())
-        dl.text(kScreenRight, y, Align::Right, TextStyleId::Label, colour,
+        dl.text(kScreenRight, y, Align::Right, TextStyleId::Label, p.warn,
                 fitted(ctx.measure, TextStyleId::Label, text, kScreenRight - right));
 }
 

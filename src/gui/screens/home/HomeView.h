@@ -228,7 +228,6 @@ struct TakesView
 {
     std::array<TakeCell, 16> cells{}; // pad 1 first
     int focus = -1;                   // the armed or recording take, or a new take of a playing pad, else -1
-    int browseTake = -1;              // the browse knob's cursor on a take, else -1
     int selected = -1;                // the last pad pressed, its name shown in the strip
     bool showSelected = true;         // SELECTED TAKE: it has a row on A and C while it is not heard
     float deckTempo = 0;              // the followed deck's
@@ -711,7 +710,6 @@ struct HomeView
     bool inputMonitor = false;        // LINE IN is in PHONES
     Cue cue = Cue::Off;
     float cueBeats = -1;   // until it turns on or off
-    int browseDeck = 0;    // the browse knob's cursor on a deck tile, 1 to 4, else 0
     bool track = false;    // the pads select a take and launch nothing (app/TrackMode.h)
     bool sampling = false; // the mode: SAMPLING (recording) or performing (app/Modes.h)
     TakesView takes;

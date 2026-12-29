@@ -91,33 +91,9 @@ void padLooks()
     CHECK(gui::home::padLook(c) == L::Armed);
 }
 
-// The browse knob's cursor: decks 1 to 4, then the pads with a take from the top row down. It shows where it was after
-// it hid, and a press makes a deck the input or selects a take.
-void browse()
+// View C's span under the browse knob
+void zoom()
 {
-    using K = app::BrowseItem::Kind;
-    app::BrowseCursor c;
-    app::BrowseCursor::Takes takes{};
-    takes[2] = takes[9] = true;
-    CHECK(! c.shown(0));
-    c.turn(1, takes, 0); // the first turn shows it on deck 1
-    CHECK(c.shown(0) && c.item() == (app::BrowseItem{K::Deck, 1}));
-    c.turn(4, takes, 100); // past the decks: pad 10, over pad 3 on the screen
-    CHECK(c.item() == (app::BrowseItem{K::Take, 9}));
-    c.turn(5, takes, 200); // kept to the last: pad 3
-    CHECK(c.item() == (app::BrowseItem{K::Take, 2}));
-    c.turn(-2, takes, 300);
-    CHECK(c.item() == (app::BrowseItem{K::Deck, 4}));
-    CHECK(c.shown(300 + app::kBrowseIdleMs - 1) && ! c.shown(300 + app::kBrowseIdleMs));
-    c.turn(1, takes, 10000); // hidden: shown again where it was
-    CHECK(c.item() == (app::BrowseItem{K::Deck, 4}));
-    c.turn(1, takes, 10100);
-    takes[9] = false; // its take deleted: the next one
-    c.turn(0, takes, 10200);
-    CHECK(c.item() == (app::BrowseItem{K::Take, 2}));
-    const auto deck = app::browseAction({K::Deck, 3}), take = app::browseAction({K::Take, 9});
-    CHECK(deck.input == 3 && deck.select == -1 && take.input == -1 && take.select == 9);
-    CHECK(app::browseAction({}).input == -1 && app::browseAction({}).select == -1);
     CHECK(app::zoomedBars(4, 0) == 4 && app::zoomedBars(4, 1) == 8 && app::zoomedBars(4, -2) == 1);
     CHECK(app::zoomedBars(16, 2) == 16 && app::zoomedBars(1, -1) == 1);
 }
@@ -138,7 +114,7 @@ void notices()
 int main()
 {
     notices();
-    browse();
+    zoom();
     padLooks();
     samplingButton();
     startScreen();

@@ -113,8 +113,6 @@ void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
                 fittedName(ctx.measure, TextStyleId::Label, text, room));
     if (i == view.takes.selected && c.state != S::Empty)
         selectedMark(dl, r, p);
-    if (i == view.takes.browseTake)
-        browseMark(dl, r, p);
 }
 } // namespace
 

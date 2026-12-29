@@ -103,7 +103,7 @@ void panel()
     const auto nudge = app::homeCommand(ev(Control::ExtNudgeDown, K::Press), s); // SHIFT: the own clock's
     CHECK(nudge.kind == H::Nudge && nudge.value == -1);
     CHECK(app::homeCommand(ev(Control::ExtNudgeUp, K::Press), s).value == 1);
-    CHECK(app::homeCommand(ev(Control::Selector, K::Turn, 1), s).kind == H::Zoom);
+    CHECK(app::homeCommand(ev(Control::Selector, K::Turn, 1), s).kind == H::Browse); // SHIFT changes nothing
     const auto full = app::homeCommand(ev(Control::Strip, K::Value, 200), s);
     CHECK(full.kind == H::StripFx && full.value == 127);
     CHECK(app::homeCommand(ev(Control::Strip, K::Release), s).kind == H::StripUp);

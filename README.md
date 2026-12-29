@@ -8,7 +8,7 @@ Read the **[Rephrase manual](docs/manual.md)** for a first session, the controls
 settings, MIDI and troubleshooting.
 
 Rephrase follows player tempo, beats, loops and master changes over Pro DJ Link. Choose the input deck with
-knob 1 in SAMPLING, tap a deck tile, or turn SELECT and push to confirm. MASTER follows the tempo master.
+knob 1 in SAMPLING, or tap a deck tile. MASTER follows the tempo master.
 Rephrase announces itself as device 7 or above. Its only Pro DJ Link broadcasts are keep-alives.
 
 Rephrase sets up the LINK port itself, whether the unit's own software ran before it or not. With the cable in, it

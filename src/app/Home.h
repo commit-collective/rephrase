@@ -189,6 +189,7 @@ public:
     // The page of snapshots on the step keys, from 0
     int snapshotPage() const noexcept { return snapshotPage_; }
     void setSnapshotPage(int page) noexcept { snapshotPage_ = page; }
+    void browse(int clicks);
     void pickSnapshotPage(int page); // SHIFT + BAR: a step key held does nothing more
     void store(int index);           // the pads as they are, in snapshot `index`
     void removeSnapshot(int index);  // a step of its own
@@ -289,7 +290,6 @@ public:
     void edit(const ParamEdit& e);
 
 private:
-    BrowseCursor::Takes takesHeld() const noexcept; // the pads with a take, for the cursor
     void resetKnob(int knob);
     float* takeFrames(int slot); // a free buffer for a new take, nullptr if none
     static std::string memoryNote(std::uint64_t holding);
@@ -771,8 +771,7 @@ private:
         std::size_t next = 0; // the part that comes next
     };
     std::array<StemRead, engine::kTakes> stemReads_{};
-    BrowseCursor browse_;                      // the browse knob's cursor
-    int zoom_ = 0;                             // SHIFT + browse: the timeline's span, zoomedBars()
+    int zoom_ = 0;                             // the browse knob in view C: the timeline's span, zoomedBars()
     std::array<bool, 16> hitsToLog_{};         // a take just finished: log where its hits fall
     std::array<bool, 16> overviewDone_{};      // its overview is drawn from its frames
     std::array<WaveRead, 16> overviewParts_{}; // the parts of it drawn so far, a few each turn

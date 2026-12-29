@@ -247,6 +247,17 @@ void Home::wear(double nowMs)
     }
 }
 
+// The browse knob turned: view B goes through the snapshot pages, view C zooms its timeline, in to the right
+void Home::browse(int clicks)
+{
+    const auto frame = gui::home::frameOf(view_);
+    if (frame == gui::home::Frame::Grid)
+        zoom_ = std::clamp(zoom_ - clicks, kZoomMin, kZoomMax);
+    else if (const int page = std::clamp(snapshotPage_ + clicks, 0, kSnapshotPages - 1);
+             frame == gui::home::Frame::Pads && page != snapshotPage_)
+        pickSnapshotPage(page);
+}
+
 void Home::pickSnapshotPage(int page)
 {
     setSnapshotPage(page);

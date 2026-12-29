@@ -49,24 +49,6 @@ inline void takeTag(DrawList& dl, const UiContext& ctx, float x, float y, Align 
     dl.text(x, y, align, TextStyleId::Label, selected ? ctx.palette.bg : ink, take);
 }
 
-// The browse knob's cursor: white corners a little past the box's own, so that they show over the selected take's
-// frame too
-inline void browseMark(DrawList& dl, const RectF& r, const ::gui::tokens::Palette& p)
-{
-    constexpr float kLen = 12, kW = 4, kOut = 2;
-    const float x0 = r.x - kOut, y0 = r.y - kOut, x1 = r.x + r.w + kOut, y1 = r.y + r.h + kOut;
-    for (const float x : {x0, x1 - kLen})
-    {
-        dl.fill({x, y0, kLen, kW}, p.text);
-        dl.fill({x, y1 - kW, kLen, kW}, p.text);
-    }
-    for (const float y : {y0, y1 - kLen})
-    {
-        dl.fill({x0, y, kW, kLen}, p.text);
-        dl.fill({x1 - kW, y, kW, kLen}, p.text);
-    }
-}
-
 // An outline drawn wholly inside `r`: a stroke grows out by half its width, so it goes in by as much
 inline void insideStroke(DrawList& dl, const RectF& r, std::uint32_t argb, float width)
 {

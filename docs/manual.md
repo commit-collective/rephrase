@@ -124,7 +124,7 @@ new recording is complete. **If the old take plays, the replacement plays
 too.** If it is stopped, the new one waits for its pad. Use an empty pad to try an alternative.
 
 Pressed the wrong pad? Press it again before the recording is complete, or press **NUDGE −** after it to bring the old
-take back. To pick a take here without recording over it, tap it on the screen or use the SELECT knob.
+take back. To pick a take here without recording over it, tap it on the screen.
 
 ### Catch something that just played
 
@@ -265,7 +265,7 @@ pads do something else. Hold MUTE there to pick another take. LIVE SAMPLING turn
 
 You can also tap a clip or a pad on the screen, or tap a pad with **SHIFT** held. Let go of that one within a second,
 since holding it deletes the take. Look for the outline around the selected take. A second tap on the same take on the
-screen, or a second push of the browse knob on it, lets it go. The FX, SLICE and HOT SLICE pages always keep their take.
+screen lets it go. The FX, SLICE and HOT SLICE pages always keep their take.
 
 Views A and C keep a row for the selected take even when you do not hear it. Turn that off with **SELECTED TAKE** in
 the settings.
@@ -966,13 +966,14 @@ IN measures LINE IN, and turns cyan while you monitor it. OUT measures Rephrase'
 The network address and the version are at the top of the Settings page. The processor, memory and temperature
 readings are in its [SYSTEM group](#system).
 
-Turn **SELECT** to reveal the white cursor corners, then browse decks 1 to 4 followed by occupied pads, from
-the top row down. In
-C the corners frame the deck's lane, or say the deck is not on the link. B names the deck over the snapshots. Push to choose the highlighted input or select a take. The cursor hides after five seconds.
-The first turn or push wakes it at its last position. You can also tap a deck tile directly.
+The **SELECT** knob follows the view:
 
-Hold **SHIFT** and turn SELECT right to zoom in or left to zoom out. The visible span ranges from
-a quarter to four times the span set in Settings.
+- On view B it goes through the four pages of snapshots, as SHIFT + BAR 1 to 4 do.
+- On view C it zooms the timeline, in to the right and out to the left. The span goes from a quarter to four times the
+  one set in Settings, between 1 and 16 bars. Push the knob to go back to the span in Settings.
+- On views A and D and in SAMPLING it does nothing.
+
+In the settings, the projects and the snapshots page it moves through the choices, and a push takes one.
 
 ### Pad colours
 

@@ -198,22 +198,12 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::Redo:
         step(c.kind == H::Redo);
         break;
-    case H::Zoom:
-        zoom_ = std::clamp(zoom_ - c.value, kZoomMin, kZoomMax);
-        break; // right in, left out
     case H::Browse:
-        browse_.turn(c.value, takesHeld(), nowMs);
+        browse(c.value);
         break;
     case H::BrowsePush:
-        if (browse_.shown(nowMs)) // acts on what the cursor is on
-        {
-            const BrowseAction a = browseAction(browse_.item());
-            if (a.input >= 0)
-                setInput(a.input);
-            if (a.select >= 0)
-                selectTake(a.select);
-        }
-        browse_.wake(takesHeld(), nowMs);
+        if (gui::home::frameOf(view_) == gui::home::Frame::Grid)
+            zoom_ = 0;
         break;
     case H::Layout:
         if (fxPage())
@@ -448,7 +438,7 @@ bool Home::splitting(AudioPool::Handle asset) const noexcept
     return std::find(splits_.begin(), splits_.end(), asset) != splits_.end();
 }
 
-// A press that only selects: TRACK's pads, a tap on the screen and the browse knob. The selected take is let go, but
+// A press that only selects: TRACK's pads, and a tap on the screen. The selected take is let go, but
 // not on a page that is about it alone. An empty pad leaves the take that is selected.
 void Home::selectTake(int slot)
 {
@@ -1358,14 +1348,6 @@ bool Home::recordedFrom(int slot) const noexcept
 }
 
 // MASTER, then the players on the link by number. A picked player that left stays in the list until another is picked.
-BrowseCursor::Takes Home::takesHeld() const noexcept
-{
-    BrowseCursor::Takes held{};
-    for (std::size_t i = 0; i < held.size(); ++i)
-        held[i] = view_.takes.cells[i].state != gui::home::TakeCell::State::Empty;
-    return held;
-}
-
 // KNOB 1: MASTER, the deck the input follows, 1 to 4, then MAIN and the takes (app/InputPick.h).
 void Home::selectInput(int steps)
 {
@@ -3362,11 +3344,6 @@ void Home::frame(double nowMs)
     in.widthPx = capture ? static_cast<int>(gui::home::kCaptureWave.w) : gui::home::kTimelineWidth;
     in.backBars = capture ? gui::home::CaptureView::kBackBars : zoomedBars(backBars_, zoom_);
     in.aheadBars = capture ? gui::home::CaptureView::kAheadBars : zoomedBars(aheadBars_, zoom_);
-    // The browse knob's cursor, while it shows
-    const bool browsing = browse_.shown(nowMs);
-    const BrowseItem cursor = browse_.item();
-    view_.browseDeck = browsing && cursor.kind == BrowseItem::Kind::Deck ? cursor.index : 0;
-    view_.takes.browseTake = browsing && cursor.kind == BrowseItem::Kind::Take ? cursor.index : -1;
     in.history = &history_;
     in.output = &mainHistory_;
     in.takes = &view_.takes;

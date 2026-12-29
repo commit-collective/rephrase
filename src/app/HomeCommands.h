@@ -23,7 +23,6 @@ struct HomeCommand
         Quit,         // SHIFT + BACK
         Undo,         // NUDGE -
         Redo,         // NUDGE +
-        Zoom,         // SHIFT + the browse knob: value, the clicks, in when negative
         Browse,       // the browse knob: value, the clicks
         BrowsePush,   // the browse knob pushed
         Layout,       // BAR 1 to 4: value 0 to 3, the last with no layout. On the FX page, its effect
@@ -99,7 +98,7 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, bool shift) noexcept
     if (e.control == C::FxLevel && e.kind == K::Value)
         return {H::FxLevel, static_cast<int>(e.value)};
     if (e.control == C::Selector && e.kind == K::Turn)
-        return {shift ? H::Zoom : H::Browse, static_cast<int>(e.value)};
+        return {H::Browse, static_cast<int>(e.value)};
     if (e.control == C::SelectorPush && press)
         return {H::BrowsePush};
     if (e.control == C::Pattern && press && shift)

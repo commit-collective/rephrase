@@ -117,24 +117,25 @@ void pads()
     engine::TakeInfo t;                                     // as the snapshot shows it
     CHECK(app::padAct(t, false, false) == PadAct::Nothing); // performing: an empty pad does nothing
     CHECK(app::padAct(t, true, false) == PadAct::Record);
-    CHECK(app::padAct(t, false, true) == PadAct::Retro);
-    CHECK(app::padAct(t, false, false, true) == PadAct::Keep); // bars chosen in SAMPLING
-    CHECK(app::padAct(t, false, true, true) == PadAct::Retro);
-    CHECK(app::tapAct(t, true) == PadAct::Nothing);
+    CHECK(app::padAct(t, false, true) == PadAct::Nothing); // only SHIFT + REC reaches back there
+    CHECK(app::padAct(t, true, true) == PadAct::Retro);
+    CHECK(app::padAct(t, true, false, true) == PadAct::Keep); // bars chosen in SAMPLING
+    CHECK(app::padAct(t, true, true, true) == PadAct::Retro);
+    CHECK(app::tapAct(t) == PadAct::Nothing);
     t.state = S::Armed;
     CHECK(app::padAct(t, true, false) == PadAct::Cancel);
-    CHECK(app::tapAct(t, false) == PadAct::Cancel);
+    CHECK(app::tapAct(t) == PadAct::Cancel);
     t.state = S::Playing;
     CHECK(app::padAct(t, false, false) == PadAct::Main);
-    CHECK(app::padAct(t, true, false) == PadAct::Taken); // only SHIFT replaces a take
-    CHECK(app::padAct(t, true, false, true) == PadAct::Taken);
-    CHECK(app::tapAct(t, false) == PadAct::Again);
-    CHECK(app::tapAct(t, true) == PadAct::Keep);
+    CHECK(app::padAct(t, true, false) == PadAct::Again); // a pad with a take records as an empty one does
+    CHECK(app::padAct(t, true, false, true) == PadAct::Keep);
+    CHECK(app::padAct(t, true, true) == PadAct::HoldToDelete);
+    CHECK(app::tapAct(t) == PadAct::Retro);
     CHECK(app::padAct(t, false, false, true) == PadAct::Main);
     CHECK(app::padAct(t, false, true) == PadAct::HoldToDelete);
     t.next = S::Recording;
     CHECK(app::padAct(t, true, false) == PadAct::CancelAgain);
-    CHECK(app::tapAct(t, true) == PadAct::CancelAgain);
+    CHECK(app::tapAct(t) == PadAct::CancelAgain);
 }
 
 void rollBack()

@@ -398,6 +398,8 @@ private:
     bool sendOnBar(const engine::TakeCommand& c);     // a command that waits for a bar
     void pad(int slot, double nowMs);
     void rec();
+    // What just played, or ended at `end`, on this pad, over the take it holds
+    bool retro(int slot, const std::optional<PastBars::Span>& bars = {});
     // SHIFT + REC: what just played, or ended at `end`, on the first empty pad or over one that gives way
     bool recRetro(const std::optional<PastBars::Span>& bars = {});
     int reusable() const; // the pad that gives way to a new take when none is empty, -1 for none
@@ -450,10 +452,12 @@ private:
     bool record(int slot, bool retro, const std::optional<PastBars::Span>& bars = {});
     // SAMPLING's bars (app/PastBars.h): the input's last ones, those chosen, and the take they become
     void followPast(double nowMs);
+    std::pair<float, float> lastBars() const noexcept;
     void fillStart(double nowMs);
     void press(gui::home::StartCard card);
     void fillCapture(double nowMs);
     void fillLoop(double nowMs);
+    void fillNext(double nowMs, int focus);
     void fillComing(double nowMs);
     void touchWave(int x);
     void chooseLast();

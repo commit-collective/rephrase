@@ -58,7 +58,7 @@ knob 1. Press an empty pad before a downbeat. When the recording finishes, the t
 Turn off **LIVE SAMPLING** and press the pad to launch it on MAIN on the master's next bar. **SCENE** turns CUE on, to
 prepare the next part in the headphones while MAIN goes on.
 
-Missed the phrase? **SHIFT + an empty pad** catches audio that just played. Takes are held in memory
+Missed the phrase? **SHIFT + REC** catches audio that just played. Takes are held in memory
 and disappear when you quit. See [Your first take](docs/manual.md#your-first-take) and
 [Headphones](docs/manual.md#headphones) for the full workflow.
 

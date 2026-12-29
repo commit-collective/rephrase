@@ -14,6 +14,7 @@
 #include <array>
 #include <bit>
 #include <cstdio>
+#include <tuple>
 
 namespace app
 {
@@ -426,6 +427,16 @@ void Home::followPast(double nowMs)
         fillCapture(nowMs);
 }
 
+// The bars that just played, which a retro take keeps, in the input's beats from now. Both 0 when there are none
+std::pair<float, float> Home::lastBars() const noexcept
+{
+    const auto& t = view_.timeline;
+    if (! t.retroShown)
+        return {0.0f, 0.0f};
+    const float scale = std::max(view_.capture.beatScale, 0.01f); // the timeline's beats are the master's
+    return {t.retroFrom / scale, t.retroTo / scale};
+}
+
 void Home::fillStart(double nowMs)
 {
     using Input = gui::home::StartView::Input;
@@ -436,10 +447,7 @@ void Home::fillStart(double nowMs)
     v.input = ! sound                 ? view_.link.playerCount > 0 ? Input::Silent : Input::NoPlayers
               : ! view_.capture.beats ? Input::NoBeats
                                       : Input::Ready;
-    const auto& t = view_.timeline;
-    const float scale = std::max(view_.capture.beatScale, 0.01f); // the timeline's beats are the master's
-    v.lastFrom = t.retroShown ? t.retroFrom / scale : 0.0f;
-    v.lastTo = t.retroShown ? t.retroTo / scale : 0.0f;
+    std::tie(v.lastFrom, v.lastTo) = lastBars();
     v.progress = sessions_.progress();
     const auto& numbers = sessions_.numbers();
     const auto* info = numbers.empty() ? nullptr : sessions_.info(numbers.front());
@@ -464,7 +472,6 @@ void Home::press(gui::home::StartCard card)
 void Home::fillCapture(double nowMs)
 {
     using View = gui::home::CaptureView;
-    using S = gui::home::TakeCell::State;
     auto& v = view_.capture;
     past_.fill(v);
     v.track = view_.link.direct;
@@ -477,8 +484,21 @@ void Home::fillCapture(double nowMs)
     v.target = page_.padOf(focus >= 0 ? focus : recAct(snap_.takes, -1, page_).slot);
     v.held = holds_.down() >= 0 && holds_.held(holds_.down()) ? page_.padOf(holds_.down()) : -1;
     v.heldShare = static_cast<float>(holds_.share(holds_.down(), nowMs));
-    if (v.mark == View::Mark::Chosen)
-        return;
+    if (v.mark != View::Mark::Chosen)
+        fillNext(nowMs, focus);
+    if (view_.sampling && view_.shift && view_.timeline.retroShown) // what a pad keeps with SHIFT held
+    {
+        v.mark = View::Mark::Chosen;
+        std::tie(v.from, v.to) = lastBars();
+    }
+}
+
+// The bars that come next, or the ones that record on the pad in focus
+void Home::fillNext(double nowMs, int focus)
+{
+    using View = gui::home::CaptureView;
+    using S = gui::home::TakeCell::State;
+    auto& v = view_.capture;
     fillComing(nowMs);
     if (focus < 0)
         return;
@@ -559,17 +579,23 @@ void Home::chooseLast()
         notify("NOT ENOUGH AUDIO YET");
 }
 
+bool Home::retro(int slot, const std::optional<PastBars::Span>& bars)
+{
+    if (! pastKept())
+        return false;
+    const bool empty = snap_.takes[static_cast<std::size_t>(slot)].state == engine::TakeState::Empty;
+    return empty ? record(slot, true, bars) : again(slot, engine::TakeCommand::Kind::Retro, false, bars);
+}
+
 void Home::keepBars(int slot)
 {
     const auto bars = past_.span();
-    using K = engine::TakeCommand::Kind;
     bool kept = false;
     if (slot < 0)
         kept = recRetro(bars);
     else
     {
-        const bool empty = snap_.takes[static_cast<std::size_t>(slot)].state == engine::TakeState::Empty;
-        kept = empty ? record(slot, true, bars) : again(slot, K::Retro, false, bars);
+        kept = retro(slot, bars);
         if (kept)
             view_.takes.selected = slot;
     }

@@ -787,7 +787,7 @@ void Home::padLetGo(int slot, double nowMs)
     if (! holds_.letGo(slot, nowMs))
     {
         if (tap && view_.sampling && ! switchWaits(slot))
-            act(tapAct(snap_.takes[static_cast<std::size_t>(slot)], past_.chosen()), slot);
+            act(tapAct(snap_.takes[static_cast<std::size_t>(slot)]), slot);
         return;
     }
     if (recordedFrom(slot)) // a take started recording from it while the pad was held
@@ -840,7 +840,7 @@ void Home::act(PadAct what, int slot)
     const auto& take = snap_.takes[static_cast<std::size_t>(slot)];
     engine::TakeCommand c;
     c.slot = slot;
-    if (what == PadAct::Again && recordedFrom(slot))
+    if ((what == PadAct::Again || what == PadAct::Retro) && recordedFrom(slot))
     {
         notify(heldText(slot));
         return;
@@ -849,9 +849,6 @@ void Home::act(PadAct what, int slot)
     {
     case PadAct::Nothing:
     case PadAct::HoldToDelete:
-        return;
-    case PadAct::Taken:
-        notify("SHIFT + PAD " + std::to_string(page_.padOf(slot) + 1) + " REPLACES ITS TAKE");
         return;
     case PadAct::Keep:
         keepBars(slot);
@@ -865,8 +862,10 @@ void Home::act(PadAct what, int slot)
         again(slot);
         return;
     case PadAct::Record:
+        record(slot, false);
+        return;
     case PadAct::Retro:
-        record(slot, what == PadAct::Retro);
+        retro(slot);
         return;
     case PadAct::Main:
         if (gate_.on()) // it goes with the drop

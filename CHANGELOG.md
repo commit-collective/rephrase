@@ -13,7 +13,7 @@ The screen takes about half the processor time it did.
 - PATTERN opens the arranger page. SHIFT + PATTERN plays and stops the arrangement, and REC on the page records it.
 - BAR 4 shows the loop of MAIN as view D, in place of the arrangement. Press it again to loop the last beats or to let go.
 - MODE and SHIFT + MODE no longer control the loop. MODE picks a random variation on HOT SLICE and a random mix on the stem page.
-- On the sampling page, SHIFT + a tap on a pad replaces its take. Without SHIFT the pad only selects it.
+- SHIFT + a pad keeps the bars that just played on the sampling page only, and there it works over a take too. SHIFT + REC keeps them from anywhere.
 - A stopped take and a stored snapshot light dim blue instead of white.
 - MUTE turns TRACK on and off, where the pads select a take without launching it.
 - SCENE turns CUE on and off. The snapshots' page opens with a tap on SNAPSHOTS on view B.
@@ -40,6 +40,7 @@ The screen takes about half the processor time it did.
 - View C is one grid: the decks that are live, the takes you hear by title and cut at their loops, and MAIN, on the same bars.
 - View D is MAIN's loop over the whole width, with large keys for its 16 beats.
 - While MAIN loops, every other view shows it in orange, at the top right and on the takes' moving lines, and BAR 4 flashes.
+- The browse knob goes through the takes from the top row down.
 - Pick the selected take again to select nothing. SELECTED TAKE in the settings says whether views A and C keep a row for it.
 - The takes' waveforms follow WAVEFORM in the settings. Only the stem page keeps the stems' colours.
 - The selected take is white on the pads and on the screen. Violet is for the app's own controls.
@@ -50,7 +51,7 @@ The screen takes about half the processor time it did.
 - The sampling page shows the input's waveform around now and all 16 pads, with the free ones outlined in red.
 - What a pad will keep is red on the waveform, and a loop on the deck or on MAIN is orange.
 - LAST keeps the bars that just played and NEXT the ones that come. Touch the waveform to start from an earlier bar.
-- Holding SHIFT shows which pads replace or delete a take.
+- Holding SHIFT turns the page to LAST, and shows which take you are about to delete.
 - BACK leaves the sampling page for the page you came from.
 
 ### Effects

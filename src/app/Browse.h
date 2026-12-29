@@ -1,6 +1,7 @@
-// The browse knob on the home screen: a cursor over the deck tiles, 1 to 4, then the pads with a take, pad 1 first,
-// as they read. A turn moves it, a press acts on what it is on, and it hides after kBrowseIdleMs without a turn.
-// SHIFT and a turn zooms the timeline. Plain code, tested on the host (tests/modes_test.cpp).
+// The browse knob on the home screen: a cursor over the deck tiles, 1 to 4, then the pads with a take, down the screen:
+// the top row first, 13 to 16, and the bottom one, 1 to 4, last. A turn moves it, a press acts on what it is on, and it
+// hides after kBrowseIdleMs without a turn. SHIFT and a turn zooms the timeline. Plain code, tested on the host
+// (tests/modes_test.cpp).
 #pragma once
 
 #include <algorithm>
@@ -65,14 +66,16 @@ public:
     BrowseItem item() const noexcept { return item_; }
 
 private:
+    // The pad at a place down the screen, and the place of a pad: the rows swap ends either way
+    static constexpr int down(int i) noexcept { return 4 * (3 - i / 4) + i % 4; }
     static int list(const Takes& takes, std::array<BrowseItem, 20>& out) noexcept
     {
         int n = 0;
         for (int d = 1; d <= 4; ++d)
             out[static_cast<std::size_t>(n++)] = {BrowseItem::Kind::Deck, d};
         for (int i = 0; i < 16; ++i)
-            if (takes[static_cast<std::size_t>(i)])
-                out[static_cast<std::size_t>(n++)] = {BrowseItem::Kind::Take, i};
+            if (takes[static_cast<std::size_t>(down(i))])
+                out[static_cast<std::size_t>(n++)] = {BrowseItem::Kind::Take, down(i)};
         return n;
     }
     // Where the cursor is in the list. A take gone since: the item after it, or the last.
@@ -81,7 +84,7 @@ private:
         if (item_.kind == BrowseItem::Kind::None)
             return 0;
         const auto order = [](const BrowseItem& b)
-        { return b.kind == BrowseItem::Kind::Deck ? b.index - 1 : 4 + b.index; };
+        { return b.kind == BrowseItem::Kind::Deck ? b.index - 1 : 4 + down(b.index); };
         for (int i = 0; i < count; ++i)
             if (order(items[static_cast<std::size_t>(i)]) >= order(item_))
                 return i;

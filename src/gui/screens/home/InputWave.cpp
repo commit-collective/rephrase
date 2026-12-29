@@ -51,7 +51,6 @@ void inputWave(DrawList& dl, const HomeView& view, const UiContext& ctx, const R
     const bool fromTrack = drawn && v.track;
     const auto& past = view.link.internal == kInputMain ? t.output : t.past;
     const bool heard = view.link.internal == 0 || view.link.internal == kInputMain;
-    const float x0 = xOf(kept.from), x1 = xOf(kept.to);
     waveIn(dl, r);
     for (int px = 0; px < width; ++px)
     {
@@ -59,10 +58,8 @@ void inputWave(DrawList& dl, const HomeView& view, const UiContext& ctx, const R
         const bool before = from < t.nowPx, track = before ? fromTrack : drawn;
         if (! track && ! (before && heard))
             continue;
-        const float x = r.x + static_cast<float>(px);
-        const float alpha = x >= x0 && x < x1 ? 1.0f : before ? 0.55f : 0.75f;
         waveColumn(dl, base::loudest(std::span<const base::WaveColumn>(track ? lane->wave : past), from, to),
-                   {view.waveStyle, track ? p.sync : p.text}, alpha);
+                   {view.waveStyle, track ? p.sync : p.text}, 1);
     }
     edges(loop, opaque(kLoopRgb));
     edges(kept, p.danger);

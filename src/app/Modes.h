@@ -15,18 +15,6 @@
 
 namespace app
 {
-enum class EmptyPad
-{
-    Nothing,
-    Arm,
-    Retro,
-};
-
-inline EmptyPad emptyPad(bool sampling, bool shift) noexcept
-{
-    return shift ? EmptyPad::Retro : sampling ? EmptyPad::Arm : EmptyPad::Nothing;
-}
-
 struct ModeState
 {
     bool sampling = false; // off on the first run

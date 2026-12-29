@@ -68,7 +68,7 @@ void key(DrawList& dl, const HomeView& view, bool last, const UiContext& ctx)
             (last ? "LAST " : "NEXT ") + barsText(beats));
 }
 
-// A pad as it lies on the unit: its number, then its take or what it is doing. A red frame is one a press records on.
+// A pad as it lies on the unit: its number, then its take or what it is doing. The free ones have a red frame.
 void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
@@ -78,7 +78,7 @@ void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
     const PadLook look = padLook(c);
     const PadColours k = padColours(look, ctx, 0.35f);
     const bool empty = look == PadLook::Empty, whole = c.state == S::Playing && c.next == S::Empty;
-    const bool deleting = whole && i == v.held, records = empty || (view.shift && whole);
+    const bool deleting = whole && i == v.held, records = empty;
     if (k.fill != 0)
         controlFill(dl, r, k.fill);
     if (deleting)
@@ -108,11 +108,6 @@ void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
                                                  : "RECORDING";
     else if (look == PadLook::Armed)
         text = c.reading ? "READING" : "ARMED";
-    else if (view.shift && whole)
-    {
-        text = "REPLACE";
-        ink = p.text;
-    }
     if (! text.empty())
         dl.text(x, middle, Align::Left, TextStyleId::Label, ink,
                 fittedName(ctx.measure, TextStyleId::Label, text, room));

@@ -155,7 +155,7 @@ void releasesLost()
     CHECK(lost == panel.dropped());
     panel.send(C::Pad3, K::Press); // the next batch reads presses again
     app::drainPanel(panel, seen, dispatch, [&](long) { ++lost; });
-    CHECK(act == app::PadAct::Taken);
+    CHECK(act == app::PadAct::Again);
 }
 
 // SHIFT pressed, its release lost to a full queue, then BACK queued while the app drains it: BACK comes alone, not as

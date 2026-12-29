@@ -19,15 +19,6 @@ int failures = 0;
         }                                                                                                              \
     } while (0)
 
-void pads()
-{
-    using app::EmptyPad;
-    CHECK(app::emptyPad(true, false) == EmptyPad::Arm);
-    CHECK(app::emptyPad(false, false) == EmptyPad::Nothing);
-    CHECK(app::emptyPad(true, true) == EmptyPad::Retro);
-    CHECK(app::emptyPad(false, true) == EmptyPad::Retro);
-}
-
 void samplingButton()
 {
     app::ModeState s; // the first run: performing, no monitor
@@ -100,8 +91,8 @@ void padLooks()
     CHECK(gui::home::padLook(c) == L::Armed);
 }
 
-// The browse knob's cursor: decks 1 to 4, then the pads with a take in order. It shows where it was after it hid,
-// and a press makes a deck the input or selects a take.
+// The browse knob's cursor: decks 1 to 4, then the pads with a take from the top row down. It shows where it was after
+// it hid, and a press makes a deck the input or selects a take.
 void browse()
 {
     using K = app::BrowseItem::Kind;
@@ -111,19 +102,19 @@ void browse()
     CHECK(! c.shown(0));
     c.turn(1, takes, 0); // the first turn shows it on deck 1
     CHECK(c.shown(0) && c.item() == (app::BrowseItem{K::Deck, 1}));
-    c.turn(4, takes, 100); // past the decks: pad 3
-    CHECK(c.item() == (app::BrowseItem{K::Take, 2}));
-    c.turn(5, takes, 200); // kept to the last: pad 10
+    c.turn(4, takes, 100); // past the decks: pad 10, over pad 3 on the screen
     CHECK(c.item() == (app::BrowseItem{K::Take, 9}));
+    c.turn(5, takes, 200); // kept to the last: pad 3
+    CHECK(c.item() == (app::BrowseItem{K::Take, 2}));
     c.turn(-2, takes, 300);
     CHECK(c.item() == (app::BrowseItem{K::Deck, 4}));
     CHECK(c.shown(300 + app::kBrowseIdleMs - 1) && ! c.shown(300 + app::kBrowseIdleMs));
     c.turn(1, takes, 10000); // hidden: shown again where it was
     CHECK(c.item() == (app::BrowseItem{K::Deck, 4}));
     c.turn(1, takes, 10100);
-    takes[2] = false; // its take deleted: the next one
+    takes[9] = false; // its take deleted: the next one
     c.turn(0, takes, 10200);
-    CHECK(c.item() == (app::BrowseItem{K::Take, 9}));
+    CHECK(c.item() == (app::BrowseItem{K::Take, 2}));
     const auto deck = app::browseAction({K::Deck, 3}), take = app::browseAction({K::Take, 9});
     CHECK(deck.input == 3 && deck.select == -1 && take.input == -1 && take.select == 9);
     CHECK(app::browseAction({}).input == -1 && app::browseAction({}).select == -1);
@@ -149,7 +140,6 @@ int main()
     notices();
     browse();
     padLooks();
-    pads();
     samplingButton();
     startScreen();
     layouts();

@@ -60,7 +60,7 @@ Start with a playing deck, a steady beat and no active CDJ loop. Check that the 
    Bring up the Rephrase channel on the mixer.
 7. Press the pad again to stop it on the next bar. Press it once more before the bar to cancel the stop.
 
-Missed the phrase? Hold **SHIFT** and press an empty pad. Rephrase can take the last complete phrase
+Missed the phrase? Hold **SHIFT** and press **REC**. Rephrase can take the last complete phrase
 from audio it already heard, even if you were performing.
 
 ## Sampling
@@ -78,9 +78,10 @@ where a pad records. It fills while a take records. **LAST** is for bars that al
 [Catch something that just played](#catch-something-that-just-played). LENGTH sets how many bars they are.
 
 The 16 pads beside them lie as they do on the unit. The ones outlined in red are free, and you can record on any of
-them. Tap a pad on the screen to select its take. The waveform says NO BEATS or NO SOUND when the input gives none.
+them. A pad that holds a take records too, and its take is replaced. Tap a pad on the screen to select its take without
+recording. The waveform says NO BEATS or NO SOUND when the input gives none.
 
-Hold **SHIFT** to see what else the pads do. The pads that hold a take say REPLACE and are outlined in red too.
+Hold **SHIFT** and the page turns to **LAST**: the red part moves to the bars that just played, and a pad keeps those.
 
 ### Set up the next recording
 
@@ -118,12 +119,12 @@ MAIN played the longest. The new take waits for its pad. If you launch the old t
 the old one stays and the new one is dropped. **NUDGE −** brings the old take back. If every pad is
 busy, the screen says NO PAD CAN GIVE WAY.
 
-To replace a take, hold **SHIFT** and tap its pad on the sampling page. The recording is armed when you let go of the
-pad, so release it just before the boundary. Press the pad again to cancel. The old take keeps playing until the
+To replace a take, press its pad on the sampling page, as you would an empty one. Press the pad again to cancel. The old take keeps playing until the
 new recording is complete. **If the old take plays, the replacement plays
 too.** If it is stopped, the new one waits for its pad. Use an empty pad to try an alternative.
 
-Without SHIFT, a pad that holds a take only selects it here, so you can't replace one by accident.
+Pressed the wrong pad? Press it again before the recording is complete, or press **NUDGE −** after it to bring the old
+take back. To pick a take here without recording over it, tap it on the screen or use the SELECT knob.
 
 ### Catch something that just played
 
@@ -133,15 +134,16 @@ is there.
 
 To choose which bars, press **LIVE SAMPLING**, then **LAST** on the screen for the last whole ones. To start from an
 earlier bar, touch the waveform there. A stretch as long as LENGTH turns red, from the bar you touched when it fits
-before now, else the last ones that do. Then press an empty pad to put it there. **REC** puts it on the first empty pad, or over a take you can spare. SHIFT + a tap on a pad that holds a
-take replaces it. When that pad is on MAIN, MAIN changes over as soon as the new take is there, in time with the old one.
+before now, else the last ones that do. Then press a pad to put it there. **REC** puts it on the first empty pad, or over a take you can spare. A pad that
+holds a take gets the new one in its place. When that pad is on MAIN, MAIN changes over as soon as the new take is there, in time with the old one.
 
 The choice goes with those bars as they move left. It is let go once their start is more than six bars
 back, or further for a long take. It is also let go when you touch the red part again, touch **NEXT**, change the input
 or leave the page. GRID does not matter here: the stretch starts or ends on a bar line.
 
-To choose the pad yourself, hold **SHIFT** and press an **empty** pad. This
-works in either mode.
+To choose the pad yourself, press **LIVE SAMPLING**, then hold **SHIFT** and press any pad. On a pad that holds a take,
+let go within a second, since holding it [deletes the take](#record-replace-or-cancel).
+
 A retro take ends at the last available grid boundary. With LENGTH 8 and GRID 4, you get the two bars
 ending on the last downbeat, even if you're halfway through the next bar.
 
@@ -190,8 +192,8 @@ or not. Use it to bounce a few takes into one, or to keep a take's pitch and fil
 take.
 
 These choices show in violet, on the knob, in the header and above the waveform. The takes are cut on the
-tempo master's beats, or on Rephrase's own clock when it leads, with the same LENGTH, GRID and OFFSET. Retro takes stay on LINE IN. SHIFT and an empty
-pad says so while INPUT is MAIN or a take.
+tempo master's beats, or on Rephrase's own clock when it leads, with the same LENGTH, GRID and OFFSET. Retro takes stay on LINE IN. SHIFT + REC and SHIFT + a
+pad say so while INPUT is MAIN or a take.
 
 While a take waits or records, INPUT can't move to or from MAIN or a take. Its violet goes darker until the
 take is complete. The take INPUT records from can't be deleted or recorded again while another pad records
@@ -200,7 +202,7 @@ from it. Recording a take over itself still works, since the old take plays on u
 **To delete a take**, hold SHIFT and its occupied pad for one second, then let go. Release early to cancel.
 Check the pad first. SHIFT + holding an occupied pad means delete. A short SHIFT + tap only
 selects the take, as a pad does in [TRACK](#select-a-take-without-launching-it), except on the
-[sampling page](#record-replace-or-cancel), where it replaces it. That page also shows the pad fill up while you hold
+[sampling page](#catch-something-that-just-played), where it keeps the bars that just played on that pad. That page also shows the pad fill up while you hold
 it, and says when you can let go.
 
 **To copy a take**, hold SHIFT and its pad, then press an empty pad before you let go. The copy has the same sound, knobs,
@@ -964,7 +966,8 @@ IN measures LINE IN, and turns cyan while you monitor it. OUT measures Rephrase'
 The network address and the version are at the top of the Settings page. The processor, memory and temperature
 readings are in its [SYSTEM group](#system).
 
-Turn **SELECT** to reveal the violet cursor corners, then browse decks 1 to 4 followed by occupied pads. In
+Turn **SELECT** to reveal the white cursor corners, then browse decks 1 to 4 followed by occupied pads, from
+the top row down. In
 C the corners frame the deck's lane, or say the deck is not on the link. B names the deck over the snapshots. Push to choose the highlighted input or select a take. The cursor hides after five seconds.
 The first turn or push wakes it at its last position. You can also tap a deck tile directly.
 

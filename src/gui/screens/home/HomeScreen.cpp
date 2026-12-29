@@ -511,22 +511,20 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
     dl.text(kFxX, kValueY, Align::Centre, TextStyleId::Heading, fx.on ? lit : p.text, fx.name);
 
     // The mode, over Rephrase's own tile
-    bool recording = false;
-    for (const auto& c : view.takes.cells)
-        recording = recording || padLook(c) == PadLook::Recording;
     const Box own = tileBox(4);
     const RectF mode{own.x, 8, kRight - own.x, kHeaderBottom - 14};
     if (view.track) // over either mode: a pad does something else now
         dl.fill(mode, p.accent);
     else if (! view.sampling)
         dl.stroke(mode, p.lineStrong, static_cast<float>(tk::borderHairline));
-    else if (recording)
-        dl.fill(mode, p.danger);
     else
-        insideStroke(dl, mode, p.danger, static_cast<float>(tk::borderFocus));
+        dl.fill(mode, p.danger);
     const float modeX = mode.x + mode.w * 0.5f, modeY = mode.y + mode.h * 0.5f;
     dl.text(modeX, view.loop.on ? modeY - 9 : modeY, Align::Centre,
-            view.loop.on ? TextStyleId::Label : TextStyleId::Heading, view.track ? p.onAccent : p.text,
+            view.loop.on ? TextStyleId::Label : TextStyleId::Heading,
+            view.track      ? p.onAccent
+            : view.sampling ? p.bg
+                            : p.text,
             view.track      ? "TRACK"
             : view.sampling ? "SAMPLING"
                             : "PERFORM");

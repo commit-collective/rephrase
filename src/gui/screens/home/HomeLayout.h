@@ -58,10 +58,9 @@ inline bool inMeterAt(Frame frame, int x, int y) noexcept
     return hasMeters(frame) && Box{m.x - 8, m.y - 4, m.w + 13, m.h + 8}.holds(x, y);
 }
 
-// SAMPLING: the input's waveform, then LAST and NEXT beside the pads
-inline constexpr Box kCaptureWave{kScreenLeft, 118, kScreenRight - kScreenLeft, 168};
-inline constexpr Box kCaptureLast{kScreenLeft, 296, 258, 56}, kCaptureNext{kScreenLeft, 358, 258, 56};
-inline constexpr Box kPastPads{275, 295, kScreenRight - 275, kContentBottom - 295};
+// SAMPLING: the input's waveform, over all 16 pads
+inline constexpr Box kCaptureWave{kScreenLeft, 118, kScreenRight - kScreenLeft, 140};
+inline constexpr Box kPastPads{kScreenLeft, 267, kScreenRight - kScreenLeft, kContentBottom - 267};
 static_assert(static_cast<int>(kCaptureWave.w) <= kTimelinePx);
 // The start screen: the waveform, as wide as SAMPLING's, over three cards
 inline constexpr Box kStartWave{kScreenLeft, 104, kCaptureWave.w, 104};

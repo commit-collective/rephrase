@@ -101,7 +101,7 @@ void inputCard(DrawList& dl, const HomeView& view, const UiContext& ctx, StartCa
     if (on)
         inputWave(dl, view, ctx, picture,
                   past ? InputSpan{view.start.lastFrom, view.start.lastTo}
-                       : InputSpan{view.capture.from, view.capture.to});
+                       : InputSpan{view.capture.kept.from, view.capture.kept.to});
     else
         insideStroke(dl, picture, p.line, static_cast<float>(tk::borderHairline));
     const std::uint32_t ink = on ? p.text : p.muted;

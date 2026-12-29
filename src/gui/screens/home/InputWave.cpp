@@ -11,7 +11,29 @@
 
 namespace gui::home
 {
-void inputWave(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r, InputSpan kept, InputSpan loop)
+namespace
+{
+// The input's lane, none for Rephrase's own sound
+const TimelineView::Lane* laneOf(const HomeView& view)
+{
+    return view.link.internal == 0 ? inputLane(view.timeline) : nullptr;
+}
+Axis inputAxis(const HomeView& view, const RectF& r)
+{
+    const auto& t = view.timeline;
+    const auto* lane = laneOf(view);
+    const float scale = r.w / static_cast<float>(std::max(t.widthPx, 1)); // under 1 in a box smaller than the timeline
+    return axisOf(t, r, (lane != nullptr && lane->beats ? lane->intoPx : t.intoPx) * scale);
+}
+} // namespace
+
+float inputWaveX(const HomeView& view, const RectF& r, float beats)
+{
+    return std::clamp(inputAxis(view, r).x(beats * view.capture.beatScale), r.x, r.x + r.w);
+}
+
+void inputWave(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r, InputSpan kept, InputSpan loop,
+               InputSpan other)
 {
     const auto& p = ctx.palette;
     const auto& v = view.capture;
@@ -19,22 +41,20 @@ void inputWave(DrawList& dl, const HomeView& view, const UiContext& ctx, const R
     const int width = static_cast<int>(r.w);
     if (width <= 0 || t.widthPx <= 0)
         return;
-    const auto* lane = view.link.internal == 0 ? inputLane(t) : nullptr;
+    const auto* lane = laneOf(view);
     const bool ownBeats = lane != nullptr && lane->beats;
-    const float scale = r.w / static_cast<float>(t.widthPx); // under 1 in a box smaller than the timeline
-    const Axis a = axisOf(t, r, (ownBeats ? lane->intoPx : t.intoPx) * scale);
-    const auto xOf = [&](float beats) { return std::clamp(a.x(beats * v.beatScale), r.x, r.x + r.w); };
+    const Axis a = inputAxis(view, r);
     const auto region = [&](InputSpan s, std::uint32_t colour)
     {
-        const float x0 = xOf(s.from), x1 = xOf(s.to);
+        const float x0 = inputWaveX(view, r, s.from), x1 = inputWaveX(view, r, s.to);
         if (x1 > x0)
             dl.fill({x0, r.y, x1 - x0, r.h}, withAlpha(colour, 0.24f));
     };
-    const auto edges = [&](InputSpan s, std::uint32_t colour)
+    const auto edges = [&](InputSpan s, std::uint32_t colour, float wide)
     {
         for (const float beats : {s.from, s.to})
-            if (const float x = a.x(beats * v.beatScale); s.to > s.from && x >= r.x && x <= r.x + r.w - 2)
-                dl.fill({x, r.y, 2, r.h}, colour);
+            if (const float x = a.x(beats * v.beatScale); s.to > s.from && x >= r.x && x <= r.x + r.w - wide)
+                dl.fill({x, r.y, wide, r.h}, colour);
     };
     region(loop, opaque(kLoopRgb));
     region(kept, p.danger);
@@ -61,8 +81,9 @@ void inputWave(DrawList& dl, const HomeView& view, const UiContext& ctx, const R
         waveColumn(dl, base::loudest(std::span<const base::WaveColumn>(track ? lane->wave : past), from, to),
                    {view.waveStyle, track ? p.sync : p.text}, 1);
     }
-    edges(loop, opaque(kLoopRgb));
-    edges(kept, p.danger);
+    edges(loop, opaque(kLoopRgb), 2);
+    edges(other, withAlpha(p.danger, 0.75f), 1);
+    edges(kept, p.danger, 2);
     playhead(dl, a.nowX, r.y, r.y + r.h, p.text);
 }
 } // namespace gui::home

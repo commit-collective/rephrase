@@ -74,7 +74,7 @@ void theBars()
     CHECK(! d.view().beats);
     d.beats(11); // on beat 3 of bar 3
     const auto v = d.view();
-    CHECK(v.beats && v.mark == View::Mark::Coming && v.from == v.to);
+    CHECK(v.beats && v.kept.mark == View::Mark::Coming && ! v.kept.shown());
     CHECK(! d.touch(3) && ! d.bars.chosen() && d.touch(2) && d.bars.chosen());
     // The deck stops: nothing is left of them
     d.in.clock.valid = false;
@@ -95,7 +95,7 @@ void chosen()
     CHECK(! d.bars.chosen() && ! d.bars.span());
     CHECK(d.touch(3)); // bar 4: a take of a bar
     auto v = d.view();
-    CHECK(v.mark == View::Mark::Chosen && near(v.from, -13) && near(v.to, -9));
+    CHECK(v.kept.mark == View::Mark::Chosen && near(v.kept.from, -13) && near(v.kept.to, -9));
     const auto s = d.bars.span();
     CHECK(s && near(s->startMs, 1000 + 12 * 500) && near(s->endMs, 1000 + 16 * 500) && s->beats == 4);
     CHECK(s && s->barBeat == 1 && s->track[0] == 13 && s->track[3] == 16);
@@ -106,26 +106,26 @@ void chosen()
     d.frame();
     CHECK(d.touch(1));
     v = d.view();
-    CHECK(near(v.from, -9.02) && near(v.to, -1.02));
+    CHECK(near(v.kept.from, -9.02) && near(v.kept.to, -1.02));
     // The one that plays cannot be in it, and what is chosen moves on with its bars
     CHECK(d.touch(1) && ! d.bars.chosen() && d.bars.last());
     CHECK(near(d.bars.span()->endMs, 1000 + 24 * 500));
     d.beats(4);
     v = d.view();
-    CHECK(near(v.from, -13) && near(v.to, -5) && near(d.bars.span()->endMs, 1000 + 24 * 500));
+    CHECK(near(v.kept.from, -13) && near(v.kept.to, -5) && near(d.bars.span()->endMs, 1000 + 24 * 500));
     // Another length: from the same bar
-    CHECK(d.touch(1) && near(d.view().from, -9));
+    CHECK(d.touch(1) && near(d.view().kept.from, -9));
     d.in.lengthBeats = 2;
     d.frame();
     v = d.view();
-    CHECK(near(v.from, -5.02) && near(v.to, -3.02) && d.bars.span()->barBeat == 1);
+    CHECK(near(v.kept.from, -5.02) && near(v.kept.to, -3.02) && d.bars.span()->barBeat == 1);
     // Out of what is shown: gone
     d.beats(36);
     CHECK(! d.bars.chosen());
     // The oldest bar shown is still one, the next beat lets it go
     Deck old;
     old.beats(40); // beat 4 of bar 10
-    CHECK(! old.touch(7) && old.touch(6) && near(old.view().from, -27));
+    CHECK(! old.touch(7) && old.touch(6) && near(old.view().kept.from, -27));
     old.beats(1);
     CHECK(! old.bars.chosen());
     // Longer than what has played

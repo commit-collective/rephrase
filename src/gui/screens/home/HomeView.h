@@ -297,14 +297,20 @@ struct CaptureView
     bool heard = false;                                 // LINE IN, the deck's track or Rephrase itself can be recorded
     bool track = false;                                 // takes are read from the deck's track, not from LINE IN
     float beatScale = 1;
-    enum class Mark : std::uint8_t // what the red bars are
+    enum class Mark : std::uint8_t // what a stretch of bars is
     {
         Coming, // what the next take would record, or the armed one will
         Chosen, // the past ones a pad keeps
         Recording,
     };
-    Mark mark = Mark::Coming;
-    float from = 0, to = 0;         // the red bars, none when empty
+    struct Bars
+    {
+        Mark mark = Mark::Coming;
+        float from = 0, to = 0;
+        bool shown() const noexcept { return to > from; } // none when empty
+    };
+    Bars kept;                      // what a pad records or keeps now
+    Bars other;                     // and what it would with SHIFT, or without it
     float loopFrom = 0, loopTo = 0; // the input's loop, none when empty
     int target = -1;                // the pad the next take goes to, or the one that records: 0 to 15
     int takeBeats = 4;              // how long the next take is

@@ -463,9 +463,9 @@ private:
     void press(gui::home::StartCard card);
     void fillCapture(double nowMs);
     void fillLoop(double nowMs);
-    void fillNext(double nowMs, int focus);
-    void fillComing(double nowMs);
-    void touchWave(int x);
+    gui::home::CaptureView::Bars nextBars(double nowMs, int focus);
+    gui::home::CaptureView::Bars comingBars(double nowMs) const;
+    void touchWave(int x, int y);
     void chooseLast();
     bool pastKept();
     void keepBars(int slot); // -1: where SHIFT + REC would put them

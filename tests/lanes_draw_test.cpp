@@ -1,5 +1,6 @@
 // The timeline as the home screen draws it: a column of a waveform is a pixel, each one drawn at its own place.
 #include "app/Timeline.h"
+#include "gui/screens/home/CapturePage.h"
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/HomeScreen.h"
 
@@ -9,6 +10,15 @@
 namespace
 {
 int failures = 0;
+#define CHECK(x)                                                                                                       \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (! (x))                                                                                                     \
+        {                                                                                                              \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x);                                                   \
+            ++failures;                                                                                                \
+        }                                                                                                              \
+    } while (0)
 using gui::home::Box;
 using gui::home::Frame, gui::home::Layout;
 using gui::home::TimelineView;
@@ -92,10 +102,37 @@ void waveforms(int back, int ahead)
     t.lanes[0].hasWave = false;
     eachAtItsPixel("LINE IN in layout C", *view, lane, t.nowPx, past);
 }
+
+// SAMPLING: the names over the bars stay on the waveform and apart, and only the one a pad does not take is touched
+void names()
+{
+    using View = gui::home::CaptureView;
+    const auto view = std::make_unique<gui::home::HomeView>();
+    auto& t = view->timeline;
+    t.backBeats = t.aheadBeats = 24;
+    t.widthPx = static_cast<int>(gui::home::kCaptureWave.w);
+    t.nowPx = t.widthPx / 2;
+    auto& v = view->capture;
+    const auto wave = gui::home::kCaptureWave;
+    for (const float beats : {1.0f, 2.0f, 4.0f, 8.0f, 16.0f, 32.0f})
+        for (const float ahead : {0.0f, 3.0f, 15.0f})
+        {
+            v.kept = {View::Mark::Coming, ahead, ahead + beats};
+            v.other = {View::Mark::Chosen, -beats, 0};
+            const auto next = captureTagBox(*view, v.kept), last = captureTagBox(*view, v.other);
+            CHECK(last.x >= wave.x && last.x + last.w <= next.x && next.x + next.w <= wave.x + wave.w);
+            CHECK(otherTagAt(*view, static_cast<int>(last.x) + 2, static_cast<int>(last.y) + 30));
+            CHECK(! otherTagAt(*view, static_cast<int>(next.x) + 2, static_cast<int>(next.y) + 5));
+            CHECK(! otherTagAt(*view, static_cast<int>(last.x) + 2, static_cast<int>(wave.y + wave.h) - 5));
+        }
+    v.other = {};
+    CHECK(! otherTagAt(*view, static_cast<int>(wave.x) + 2, static_cast<int>(wave.y) + 2));
+}
 } // namespace
 
 int main()
 {
+    names();
     waveforms(4, 4);
     waveforms(1, 4);
     waveforms(4, 1);

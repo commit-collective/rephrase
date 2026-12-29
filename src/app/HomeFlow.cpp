@@ -6,6 +6,7 @@
 
 #include "base/Log.h"
 #include "engine/Engine.h"
+#include "gui/screens/home/CapturePage.h"
 #include "gui/screens/home/GrooveView.h"
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/LaneDraw.h"
@@ -496,34 +497,41 @@ void Home::fillCapture(double nowMs)
     v.recHeld = recKey_.down();
     v.held = holds_.down() >= 0 && holds_.held(holds_.down()) ? page_.padOf(holds_.down()) : -1;
     v.heldShare = static_cast<float>(holds_.share(holds_.down(), nowMs));
-    if (v.mark != View::Mark::Chosen)
-        fillNext(nowMs, focus);
-    if (view_.sampling && view_.shift && view_.timeline.retroShown) // what a pad keeps with SHIFT held
+    const View::Bars next = nextBars(nowMs, focus);
+    View::Bars last{View::Mark::Chosen};
+    std::tie(last.from, last.to) = lastBars();
+    if (view_.sampling && view_.shift && last.shown()) // what a pad keeps with SHIFT held
     {
-        v.mark = View::Mark::Chosen;
-        std::tie(v.from, v.to) = lastBars();
+        v.kept = last;
+        v.other = next;
+    }
+    else if (v.kept.mark == View::Mark::Chosen)
+        v.other = next;
+    else
+    {
+        v.kept = next;
+        if (next.mark != View::Mark::Recording)
+            v.other = last;
     }
 }
 
 // The bars that come next, or the ones that record on the pad in focus
-void Home::fillNext(double nowMs, int focus)
+gui::home::CaptureView::Bars Home::nextBars(double nowMs, int focus)
 {
     using View = gui::home::CaptureView;
     using S = gui::home::TakeCell::State;
     auto& v = view_.capture;
-    fillComing(nowMs);
+    const View::Bars coming = comingBars(nowMs);
     if (focus < 0)
-        return;
+        return coming;
     const auto& c = view_.takes.cells[static_cast<std::size_t>(focus)];
     const bool over = c.state == S::Playing; // the new take of a playing pad
     if ((over ? c.next : c.state) != S::Recording)
-        return;
-    v.mark = View::Mark::Recording;
+        return coming;
     v.beatsTotal = over ? c.nextBeats : c.beats;
     const float done = std::clamp(over ? c.nextProgress : c.progress, 0.0f, 1.0f) * static_cast<float>(v.beatsTotal);
     v.beatsDone = std::min(static_cast<int>(done) + 1, v.beatsTotal);
-    v.from = -done;
-    v.to = static_cast<float>(v.beatsTotal) - done;
+    return {View::Mark::Recording, -done, static_cast<float>(v.beatsTotal) - done};
 }
 
 // The loop the input is in: MAIN's own, or the deck's when its place is known
@@ -550,20 +558,22 @@ void Home::fillLoop(double nowMs)
 }
 
 // What the next take records, from the boundary it would wait for
-void Home::fillComing(double nowMs)
+gui::home::CaptureView::Bars Home::comingBars(double nowMs) const
 {
-    auto& v = view_.capture;
+    const auto& v = view_.capture;
     const engine::Grid grid = inputGrid();
     if (! v.beats || ! grid.valid)
-        return;
+        return {};
+    float from = v.loopTo;
     const bool learnsMain = view_.takes.learnLength && picked_ == gui::home::kInputMain && v.loopTo > v.loopFrom;
-    if (learnsMain)
-        v.from = v.loopTo;
-    else if (const auto start = engine::nextStart(grid, nowMs, view_.takes.gridBeats))
-        v.from = static_cast<float>((start->frame - nowMs) / grid.framesPerBeat);
-    else
-        return;
-    v.to = v.from + static_cast<float>(v.takeBeats);
+    if (! learnsMain)
+    {
+        const auto start = engine::nextStart(grid, nowMs, view_.takes.gridBeats);
+        if (! start)
+            return {};
+        from = static_cast<float>((start->frame - nowMs) / grid.framesPerBeat);
+    }
+    return {gui::home::CaptureView::Mark::Coming, from, from + static_cast<float>(v.takeBeats)};
 }
 
 // The past can be kept from LINE IN and the decks only
@@ -575,9 +585,18 @@ bool Home::pastKept()
     return false;
 }
 
-// Before now, a touch chooses the bars from there. After it, what comes next is recorded again.
-void Home::touchWave(int x)
+// The name of the other bars chooses those. Else before now, a touch chooses the bars from there, and after it, what
+// comes next is recorded again.
+void Home::touchWave(int x, int y)
 {
+    if (gui::home::otherTagAt(view_, x, y))
+    {
+        if (view_.capture.other.mark == gui::home::CaptureView::Mark::Chosen)
+            chooseLast();
+        else
+            past_.letGo();
+        return;
+    }
     const float beats = gui::home::captureBeatAt(view_, x);
     if (beats > 0)
         past_.letGo();

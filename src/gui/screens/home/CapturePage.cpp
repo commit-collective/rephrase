@@ -2,7 +2,6 @@
 
 #include "gui/core/Control.h"
 #include "gui/core/FitText.h"
-#include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/InputWave.h"
 #include "gui/screens/home/LaneDraw.h"
 #include "gui/screens/home/PadDraw.h"
@@ -35,7 +34,7 @@ void wave(DrawList& dl, const HomeView& view, const UiContext& ctx)
     const auto& p = ctx.palette;
     const auto& v = view.capture;
     const RectF r = rectOf(kCaptureWave);
-    inputWave(dl, view, ctx, r, {v.from, v.to}, {v.loopFrom, v.loopTo});
+    inputWave(dl, view, ctx, r, {v.kept.from, v.kept.to}, {v.loopFrom, v.loopTo}, {v.other.from, v.other.to});
     if (const char* missing = ! v.beats ? "NO BEATS" : ! v.heard ? "NO SOUND" : nullptr)
     {
         const float w = ctx.measure(TextStyleId::Heading, missing) + 2 * tk::space[4];
@@ -46,30 +45,85 @@ void wave(DrawList& dl, const HomeView& view, const UiContext& ctx)
     }
 }
 
-// LAST or NEXT: the one a pad does now is red. NEXT fills while a take records.
-void key(DrawList& dl, const HomeView& view, bool last, const UiContext& ctx)
+constexpr float kTagW = 144, kCountW = 76, kTagH = 26, kShiftW = 48;
+
+std::string doneText(const CaptureView& v)
 {
+    return std::to_string(v.beatsDone) + " / " + std::to_string(v.beatsTotal);
+}
+std::string tagText(const CaptureView& v, const CaptureView::Bars& bars)
+{
+    if (bars.mark == Mark::Recording)
+        return doneText(v);
+    // Bars picked further back are not the last ones
+    const char* which = bars.mark == Mark::Coming ? "NEXT " : bars.to > -4 ? "LAST " : "PAST ";
+    return which + barsText(v.takeBeats);
+}
+// The bars that just played are a SHIFT away
+bool needsShift(const CaptureView& v, const CaptureView::Bars& bars)
+{
+    return &bars == &v.other && bars.mark == Mark::Chosen;
+}
+
+// The name over some bars: filled for what a pad does now, an outline for the other. It fills along the bars while a
+// take records.
+void tag(DrawList& dl, const HomeView& view, const CaptureView::Bars& bars, const UiContext& ctx)
+{
+    if (! bars.shown())
+        return;
     const auto& p = ctx.palette;
     const auto& v = view.capture;
-    const RectF r = rectOf(last ? kCaptureLast : kCaptureNext);
-    const bool records = ! last && v.mark == Mark::Recording && v.beatsTotal > 0;
-    const bool on = last == (v.mark == Mark::Chosen);
-    const int beats = records ? v.beatsTotal : v.takeBeats;
-    if (records)
+    const bool now = &bars == &v.kept;
+    const RectF r = rectOf(captureTagBox(view, bars));
+    const float middle = r.y + r.h * 0.5f;
+    if (now && bars.mark == Mark::Recording)
     {
-        const float share = std::clamp(-v.from / static_cast<float>(v.beatsTotal), 0.0f, 1.0f);
-        controlFill(dl, r, withAlpha(p.danger, 0.3f));
-        controlFill(dl, {r.x, r.y, std::round(r.w * share), r.h}, p.danger);
+        const RectF wave = rectOf(kCaptureWave);
+        const float end = std::max(inputWaveX(view, wave, bars.to), r.x + r.w);
+        const float done = std::max(inputWaveX(view, wave, 0), r.x + r.w);
+        dl.fill({r.x, r.y, end - r.x, r.h}, p.bg);
+        dl.fill({r.x, r.y, end - r.x, r.h}, withAlpha(p.danger, 0.35f));
+        dl.fill({r.x, r.y, done - r.x, r.h}, p.danger);
     }
-    else if (on)
-        controlFill(dl, r, p.danger);
-    controlFrame(dl, r, on ? p.danger : p.lineStrong, static_cast<float>(tk::borderHairline));
-    dl.text(r.x + r.w * 0.5f, r.y + r.h * 0.5f, Align::Centre, TextStyleId::Heading, on ? p.text : p.muted,
-            (last ? "LAST " : "NEXT ") + barsText(beats));
+    else
+    {
+        dl.fill(r, now ? p.danger : p.bg);
+        insideStroke(dl, r, p.danger, static_cast<float>(tk::borderHairline));
+    }
+    float x = r.x;
+    if (needsShift(v, bars))
+    {
+        const RectF key{r.x + 6, r.y + 5, kShiftW, r.h - 10};
+        controlFrame(dl, key, p.danger, static_cast<float>(tk::borderHairline));
+        dl.text(key.x + key.w * 0.5f, middle, Align::Centre, TextStyleId::Label, p.danger, "SHIFT");
+        x = key.x + key.w;
+    }
+    dl.text(x + (r.x + r.w - x) * 0.5f, middle, Align::Centre, TextStyleId::HeadingS, now ? p.bg : p.danger,
+            tagText(v, bars));
+}
+
+constexpr float kIconX = 15, kIconRoom = 26; // from a pad's right side to an icon's middle, and what it takes
+
+// A press records here
+void recordDot(DrawList& dl, float x, float y, std::uint32_t colour)
+{
+    constexpr float kSize = 11;
+    dl.fill({x - kSize / 2, y - kSize / 2, kSize, kSize}, colour, kSize / 2);
+}
+// A hold deletes here
+void bin(DrawList& dl, float x, float y, std::uint32_t colour)
+{
+    x = std::round(x);
+    y = std::round(y);
+    dl.fill({x - 2, y - 8, 4, 1}, colour);
+    dl.fill({x - 7, y - 6, 14, 1}, colour);
+    insideStroke(dl, {x - 5, y - 4, 10, 12}, colour, 1);
+    dl.fill({x - 2, y - 1, 1, 6}, colour);
+    dl.fill({x + 1, y - 1, 1, 6}, colour);
 }
 
 // A pad as it lies on the unit: its number, then its take or what it is doing. The ones a press
-// records on have a red frame: the free ones, and all of them while REC is held.
+// records on have a red frame and a dot: the free ones, and all of them while REC is held.
 void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
@@ -90,10 +144,15 @@ void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
     const std::string number = std::to_string(i + 1);
     dl.text(r.x + inset, middle, Align::Left, TextStyleId::Label, deleting ? p.text : k.text, number);
     const float x = r.x + inset + ctx.measure(TextStyleId::Label, "16") + tk::space[2];
-    const float room = r.x + r.w - inset - x;
+    const bool deletes = view.shift && whole && ! records && ! deleting;
+    const float room = r.x + r.w - (records || deletes ? kIconRoom : inset) - x;
+    if (records && ! deleting)
+        recordDot(dl, r.x + r.w - kIconX, middle, p.danger);
+    else if (deletes)
+        bin(dl, r.x + r.w - kIconX, middle, p.danger);
 
     std::string text = c.title.empty() ? c.name : c.title;
-    std::uint32_t ink = k.text;
+    std::uint32_t ink = look == PadLook::Armed ? k.text : p.text;
     if (deleting)
     {
         text = v.heldShare < 1 ? "DELETE" : "LET GO";
@@ -105,23 +164,40 @@ void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
         ink = p.warn;
     }
     else if (look == PadLook::Recording)
-        text = i == v.target && v.beatsTotal > 0 ? std::to_string(v.beatsDone) + " / " + std::to_string(v.beatsTotal)
-                                                 : "RECORDING";
+        text = i == v.target && v.beatsTotal > 0 ? doneText(v) : "RECORDING";
     else if (look == PadLook::Armed)
         text = c.reading ? "READING" : "ARMED";
     if (! text.empty())
-        dl.text(x, middle, Align::Left, TextStyleId::Label, ink,
-                fittedName(ctx.measure, TextStyleId::Label, text, room));
+        dl.text(x, middle, Align::Left, TextStyleId::BodyStrong, ink,
+                fittedName(ctx.measure, TextStyleId::BodyStrong, text, room));
     if (i == view.takes.selected && c.state != S::Empty)
         selectedMark(dl, r, p);
 }
 } // namespace
 
+Box captureTagBox(const HomeView& view, const CaptureView::Bars& bars)
+{
+    const RectF wave = rectOf(kCaptureWave);
+    const float w = bars.mark == Mark::Recording ? kCountW : kTagW + (needsShift(view.capture, bars) ? kShiftW : 0);
+    float x = inputWaveX(view, wave, bars.from);
+    if (bars.mark == Mark::Chosen) // over a short stretch it ends with it, clear of what comes
+        x = std::min(x, inputWaveX(view, wave, bars.to) - w);
+    return {std::clamp(x, wave.x, wave.x + wave.w - w), wave.y, w, kTagH};
+}
+
+bool otherTagAt(const HomeView& view, int x, int y)
+{
+    constexpr float kFinger = 44;
+    const auto& bars = view.capture.other;
+    const Box b = captureTagBox(view, bars);
+    return bars.shown() && Box{b.x, b.y, b.w, kFinger}.holds(x, y);
+}
+
 void capturePage(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     wave(dl, view, ctx);
-    key(dl, view, true, ctx);
-    key(dl, view, false, ctx);
+    tag(dl, view, view.capture.other, ctx);
+    tag(dl, view, view.capture.kept, ctx);
     for (int i = 0; i < 16; ++i)
         pad(dl, view, i, ctx);
 }

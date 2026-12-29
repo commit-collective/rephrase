@@ -69,19 +69,22 @@ from audio it already heard, even if you were performing.
 to the page you came from. A **BAR** key goes straight to a view. Leaving turns the monitor off, and a take
 that is armed or recording goes on. The bottom row of the screen shows what the knobs control.
 
-The page shows the input's waveform over 12 bars, with now in the middle. The red part is what a pad will keep, and an
+The page shows the input's waveform over 12 bars, with now in the middle. The red part is what a pad will record, and an
 orange part is the loop the input is in. A deck shows what comes next too, once its track is read. LINE IN and MAIN show
 only what has played.
 
-Two keys on the left choose between the bars that come next and the ones that just played. The page opens on **NEXT**,
-where a pad records. It fills while a take records. **LAST** is for bars that already played, see
-[Catch something that just played](#catch-something-that-just-played). LENGTH sets how many bars they are.
+Two names on the waveform show the bars you can take. **NEXT** is over the ones that come and **LAST** over the ones that
+just played. The filled name is what a pad records now, and the page opens on NEXT. LENGTH sets how many bars they are.
+While a take records, the name counts its beats and fills along them. For LAST, see
+[Catch something that just played](#catch-something-that-just-played).
 
-The 16 pads beside them lie as they do on the unit. The ones outlined in red are free, and you can record on any of
-them. A pad that holds a take plays or stops it, as everywhere else. Hold **REC** and all of them turn red: the pad you
-press then records, over its take too. Tap a pad on the screen to select its take. The waveform says NO BEATS or NO SOUND when the input gives none.
+The 16 pads under it lie as they do on the unit. A red dot means that pressing the pad records there. The free pads have
+one. A pad that holds a take plays or stops it, as everywhere else. Hold **REC** and those pads get a dot too: the pad you
+press then records, over its take. Tap a pad on the screen to select its take. The waveform says NO BEATS or NO SOUND
+when the input gives none.
 
 Hold **SHIFT** and the page turns to **LAST**: the red part moves to the bars that just played, and a free pad keeps those.
+The pads that hold a take show a bin: keep one pressed to delete its take.
 
 | Press | What it does |
 |---|---|
@@ -145,8 +148,8 @@ take back.
 empty pad, or over a take you can spare when every pad is full, as REC does. The old take goes only once the new one
 is there.
 
-To choose which bars, press **LIVE SAMPLING**, then **LAST** on the screen for the last whole ones. To start from an
-earlier bar, touch the waveform there. A stretch as long as LENGTH turns red, from the bar you touched when it fits
+To choose which bars, press **LIVE SAMPLING**, then touch **LAST** on the waveform for the last whole ones. To start from
+an earlier bar, touch the waveform there. The name says **PAST** when the bars are further back. A stretch as long as LENGTH turns red, from the bar you touched when it fits
 before now, else the last ones that do. Then press a free pad to put it there. **REC** puts it on the first empty pad, or over a take you can spare. **REC** held and a pad that
 holds a take puts it in that take's place. When that pad is on MAIN, MAIN changes over as soon as the new take is there, in time with the old one.
 
@@ -904,7 +907,7 @@ page's own key shows the view again. Only that key is lit. **HOME** closes every
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
 paused or about to start, the bar and the beat, the master's tempo or the own clock's, the deck the input follows and
 whether CUE is on. The box on the right reads PERFORM or SAMPLING, or TRACK in violet while the pads only select. SAMPLING is
-outlined in red, and filled red while a take records. The bar is Rephrase's own count of the master's bars
+filled red. The bar is Rephrase's own count of the master's bars
 since it started following them, not the bar of the master's track. The beat is the master's beat in the
 bar.
 

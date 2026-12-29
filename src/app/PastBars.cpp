@@ -185,8 +185,10 @@ void PastBars::fill(gui::home::CaptureView& v) const
 {
     using View = gui::home::CaptureView;
     v.beats = running_;
-    v.mark = chosen() ? View::Mark::Chosen : View::Mark::Coming;
-    v.from = chosen() ? static_cast<float>(static_cast<double>(chosen_) - position_) : 0.0f;
-    v.to = chosen() ? v.from + static_cast<float>(length_) : 0.0f;
+    v.kept = v.other = {};
+    if (! chosen())
+        return;
+    const auto from = static_cast<float>(static_cast<double>(chosen_) - position_);
+    v.kept = {View::Mark::Chosen, from, from + static_cast<float>(length_)};
 }
 } // namespace app

@@ -1887,11 +1887,7 @@ void Home::touch(int x, int y)
         groovePadUp(cell, lastFrameMs_);
     }
     else if (shown == gui::home::Frame::Capture && gui::home::kCaptureWave.holds(x, y))
-        touchWave(x);
-    else if (shown == gui::home::Frame::Capture && gui::home::kCaptureLast.holds(x, y))
-        chooseLast();
-    else if (shown == gui::home::Frame::Capture && gui::home::kCaptureNext.holds(x, y))
-        past_.letGo();
+        touchWave(x, y);
     else if (const auto card = gui::home::startCardAt(shown, x, y))
         press(*card);
     else if (const int range = gui::home::snapshotPageAt(shown, x, y); range >= 0)

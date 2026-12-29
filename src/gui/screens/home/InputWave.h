@@ -12,7 +12,10 @@ struct InputSpan
 {
     float from = 0, to = 0;
 };
-// The whole timeline across `r`, with the bars of the input, what a take keeps in red and the loop in orange
+// The whole timeline across `r`, with the bars of the input, what a take keeps in red and the loop in orange. `other`
+// has only its edges.
 void inputWave(DrawList& dl, const HomeView& view, const UiContext& ctx, const RectF& r, InputSpan kept,
-               InputSpan loop = {});
+               InputSpan loop = {}, InputSpan other = {});
+// Where a beat of the input is on that waveform, held to its sides
+float inputWaveX(const HomeView& view, const RectF& r, float beats);
 } // namespace gui::home

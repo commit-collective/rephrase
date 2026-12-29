@@ -161,17 +161,19 @@ void recKey()
 {
     using Late = app::RecKey::Late;
     app::RecKey key;
-    key.press(Late::None, false, 3); // it armed pad 4
+    key.press(Late::Arm, false);
     CHECK(key.down());
-    CHECK(key.pad() == 3);  // which gives way to the pad pressed
-    CHECK(key.pad() == -1); // and only once: a second pad records as well
-    CHECK(key.release() == Late::None);
+    CHECK(key.release() == Late::Arm); // no pad: the next free one records
     CHECK(! key.down());
+    key.press(Late::Arm, false);
+    key.pad();
+    key.pad();                          // a second pad records as well
+    CHECK(key.release() == Late::None); // and no free one does
     key.press(Late::Keep, true);
     CHECK(key.retro());
     CHECK(key.release() == Late::Keep); // no pad: the next free one gets the bars
     key.press(Late::Cancel, false);
-    CHECK(key.pad() == -1);
+    key.pad();
     CHECK(key.release() == Late::None); // a pad was pressed: the take that records is left alone
     key.press(Late::Keep, true);
     key.letGo();

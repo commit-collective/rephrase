@@ -255,6 +255,8 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
     switch (c.kind)
     {
     case K::Arm:
+        if (c.startNs != 0 && clockSet_)
+            now = static_cast<std::uint64_t>(std::clamp(frameAt(c.startNs), 0.0, static_cast<double>(now)));
         (void)bank_.arm(c.slot, c.buffer, c.capacity, now, source_ != kSourceLineIn, c.spare);
         break;
     case K::Source:

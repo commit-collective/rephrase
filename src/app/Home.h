@@ -384,7 +384,7 @@ private:
     void sendSource();
     bool inputSent() const noexcept; // INPUT's source and its deck's beats are both on their way to the engine
     bool recording() const noexcept; // a take is armed or recording, a new one of a pad included
-    bool recordedFrom(int slot, int but = -1) const noexcept; // the take INPUT is on while another pad records from it
+    bool recordedFrom(int slot) const noexcept; // the take INPUT is on while another pad records from it
     void tapTempo(double nowMs);
     void followLink(double nowMs); // the decks' beats, the clock that leads and what the engine gets of them, as one
     void readLink(double nowMs);
@@ -396,9 +396,10 @@ private:
     bool clockUsed() const noexcept;
     void countBars();                                 // BAR, and whether the clock is seen to run
     void wakeClock(double leadMs = kWakeMs) noexcept; // starts it, if it stands still, on a bar that far from now
+    bool sendArm(engine::TakeCommand c);              // from REC's press on, when that is what armed it
     bool sendOnBar(const engine::TakeCommand& c);     // a command that waits for a bar
     void pad(int slot, double nowMs);
-    int rec(); // the pad armed, -1 when none is
+    void rec();
     void recPress(bool retro);
     void recLetGo();
     void recPad(int slot);     // a pad pressed with REC held
@@ -606,9 +607,10 @@ private:
     bool sourceSent_ = true;    // whether the engine has INPUT's source
     std::uint32_t armSent_ = 0; // Engine::sent() after the last new take: INPUT holds until the engine has it
     RecKey recKey_;
-    double recMs_ = -1;   // when REC was pressed
-    double askedMs_ = -1; // REC's press, while its release arms a take from the track. -1: now
-    int recSlot_ = -1;    // the take REC armed last
+    static constexpr double kRecTapMs = 500; // held longer, REC counts from its release
+    double recMs_ = -1;                      // when REC was pressed
+    double askedMs_ = -1;                    // REC's press, while the release of a tap arms a take. -1: now
+    int recSlot_ = -1;                       // the take REC armed last
     DropGate gate_;
     StripFx stripFx_;
     engine::FxSlot leavingFx_; // MAIN's effect as it plays until the drop lands, NONE otherwise

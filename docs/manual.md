@@ -119,11 +119,11 @@ With **LIVE SAMPLING** lit, press an empty pad to arm a recording. Aim just befo
 the boundary. A press up to about 60 ms late can still catch it. Press the pad again while it's waiting
 or recording to cancel.
 
-**REC** arms the first empty pad without looking for one, in either mode. Press REC again while that take is waiting or
+**REC** arms the first empty pad when you let go of it, in either mode. A quick press counts from when you pressed. Press REC again while that take is waiting or
 recording to cancel it.
 
-To choose the pad, hold **REC** and press it, in either mode. The recording goes there instead, whether the pad is free
-or holds a take. Press more pads before you let go of REC and they record too. On the Regroove page and view D the pads
+To choose the pad, hold **REC** and press it, in either mode. The recording goes there and nowhere else, whether the pad is
+free or holds a take. Press more pads before you let go of REC and they record too. On the Regroove page and view D the pads
 do something else, so REC takes the first empty pad there.
 
 With no empty pad left, REC records over a take you can spare, and the screen names it. It never picks a take that

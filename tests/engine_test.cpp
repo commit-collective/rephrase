@@ -217,6 +217,30 @@ void send(Rig& rig, engine::TakeCommand::Kind kind, int slot, std::vector<float>
     CHECK(rig.engine.send(c));
 }
 
+// A take asked for just before a bar and sent after it starts on that bar. Sent without its time, it waits for the next
+void armedFromThePress()
+{
+    Rig rig;
+    std::array<std::vector<float>, 2> buffers;
+    rig.runUntil(4.3 * kFpb);
+    for (int slot = 0; slot < 2; ++slot)
+    {
+        auto& buffer = buffers[static_cast<std::size_t>(slot)];
+        buffer.resize(2 * static_cast<std::size_t>(rig.engine.takeCapacity()));
+        engine::TakeCommand c;
+        c.kind = engine::TakeCommand::Kind::Arm;
+        c.slot = slot;
+        c.buffer = buffer.data();
+        c.capacity = rig.engine.takeCapacity();
+        c.startNs = slot == 0 ? rig.ns(3.9 * kFpb) : 0;
+        CHECK(rig.engine.send(c));
+    }
+    rig.runUntil(8.5 * kFpb);
+    const auto takes = rig.engine.takes();
+    CHECK(takes.takes[0].state == engine::TakeState::Playing); // beats 4 to 8
+    CHECK(takes.takes[1].state == engine::TakeState::Recording);
+}
+
 // HOLD, then its drop: two pads swap on MAIN and its effect ends, all on the bar's own frame
 void buildAndDrop()
 {
@@ -1075,6 +1099,7 @@ int main()
     buildAndDrop();
     everyTakeAtOnce();
     cancelledAgain();
+    armedFromThePress();
     clicksLandOnTheBeat();
     resampledOnTheBeat();
     effectOnMain();

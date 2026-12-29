@@ -365,14 +365,14 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
 }
 
 // REC: the first empty pad is armed, as a press on it in SAMPLING. Again while that take waits or records: cancelled
-int Home::rec()
+void Home::rec()
 {
     const auto& takes = snap_.takes;
     const RecAct a = recAct(takes, recSlot_, page_);
     if (past_.chosen() && ! a.cancel)
     {
         keepBars(a.slot);
-        return -1;
+        return;
     }
     if (a.slot < 0)
     {
@@ -382,20 +382,17 @@ int Home::rec()
         {
             view_.takes.selected = recSlot_ = slot;
             notify("REC OVER TAKE " + std::to_string(slot + 1));
-            return slot;
         }
-        return -1;
+        return;
     }
     view_.takes.selected = a.slot;
     if (a.cancel)
     {
         cancelTake(a.slot);
-        return -1;
+        return;
     }
-    if (! record(a.slot, false))
-        return -1;
-    recSlot_ = a.slot;
-    return a.slot;
+    if (record(a.slot, false))
+        recSlot_ = a.slot;
 }
 
 void Home::cancelTake(int slot)
@@ -409,8 +406,7 @@ void Home::cancelTake(int slot)
         notify("TOO MANY PRESSES AT ONCE");
 }
 
-// The REC key. It arms the next empty pad, at once from the input, and a pad pressed before it is let go takes that
-// recording (recPad)
+// The REC key. It arms the next empty pad once it is let go, unless a pad took the recording meanwhile (recPad)
 void Home::recPress(bool retro)
 {
     using Late = RecKey::Late;
@@ -419,10 +415,8 @@ void Home::recPress(bool retro)
         recKey_.press(Late::Cancel, false);
     else if (retro || past_.chosen())
         recKey_.press(Late::Keep, retro);
-    else if (view_.link.direct && ! gui::home::internalInput(picked_))
-        recKey_.press(Late::Arm, false);
     else
-        recKey_.press(Late::None, false, rec());
+        recKey_.press(Late::Arm, false);
 }
 
 void Home::recLetGo()
@@ -433,7 +427,8 @@ void Home::recLetGo()
     case RecKey::Late::None:
         break;
     case RecKey::Late::Arm:
-        askedMs_ = recMs_;
+        if (lastFrameMs_ - recMs_ < kRecTapMs)
+            askedMs_ = recMs_;
         rec();
         askedMs_ = -1;
         break;
@@ -452,19 +447,15 @@ void Home::recLetGo()
 
 void Home::recPad(int slot)
 {
+    recKey_.pad(); // a pad that refuses it too: letting go of REC then arms nothing
     if (slot < 0 || slot >= engine::kTakes || switchWaits(slot))
         return;
-    if (recordedFrom(slot, recKey_.armed())) // the pad REC armed gives way to this one
+    if (recordedFrom(slot))
     {
         notify(heldText(slot));
         return;
     }
     view_.takes.selected = slot;
-    const int armed = recKey_.pad();
-    if (armed == slot) // REC picked that very pad
-        return;
-    if (armed >= 0)
-        cancelTake(armed);
     const PadAct what =
         recPadAct(snap_.takes[static_cast<std::size_t>(slot)], recKey_.retro() || shift_, past_.chosen());
     recSlot_ = what == PadAct::Record || what == PadAct::Again ? slot : -1;
@@ -997,7 +988,7 @@ bool Home::again(int slot, engine::TakeCommand::Kind kind, bool spare, const std
     if (c.buffer == nullptr)
         return false;
     c.capacity = engine_.takeCapacity();
-    const bool sent = kind == engine::TakeCommand::Kind::Arm ? sendOnBar(c) : engine_.send(c);
+    const bool sent = kind == engine::TakeCommand::Kind::Arm ? sendArm(c) : engine_.send(c);
     if (sent)
         armSent_ = engine_.sent();
     else
@@ -1033,7 +1024,7 @@ bool Home::record(int slot, bool retro, const std::optional<PastBars::Span>& bar
     c.kind = retro ? engine::TakeCommand::Kind::Retro : engine::TakeCommand::Kind::Arm;
     setBars(c, bars);
     c.capacity = engine_.takeCapacity();
-    const bool sent = retro ? engine_.send(c) : sendOnBar(c);
+    const bool sent = retro ? engine_.send(c) : sendArm(c);
     if (! sent)
         notify("TOO MANY PRESSES AT ONCE");
     else
@@ -1402,7 +1393,7 @@ bool Home::recording() const noexcept
 
 // The take INPUT is on while another pad records from it: it stays as it is, neither deleted nor taken again, until
 // that take is whole. Taken again over itself, it plays on until the new one is whole.
-bool Home::recordedFrom(int slot, int but) const noexcept
+bool Home::recordedFrom(int slot) const noexcept
 {
     using S = engine::TakeState;
     if (picked_ - gui::home::kInputTake != slot)
@@ -1411,7 +1402,7 @@ bool Home::recordedFrom(int slot, int but) const noexcept
     for (std::size_t i = 0; i < takes.size(); ++i)
     {
         const auto& t = takes[i];
-        if (static_cast<int>(i) != slot && static_cast<int>(i) != but &&
+        if (static_cast<int>(i) != slot &&
             (t.state == S::Armed || t.state == S::Recording || t.next == S::Armed || t.next == S::Recording))
             return true;
     }
@@ -1736,6 +1727,13 @@ void Home::wakeClock(double leadMs) noexcept
         view_.link.tempo = beats_.bpm;
     }
     sendGrid(nowMs);
+}
+
+bool Home::sendArm(engine::TakeCommand c)
+{
+    if (askedMs_ >= 0)
+        c.startNs = static_cast<std::int64_t>(askedMs_ * 1e6);
+    return sendOnBar(c);
 }
 
 bool Home::sendOnBar(const engine::TakeCommand& c)

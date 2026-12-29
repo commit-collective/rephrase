@@ -217,35 +217,27 @@ inline RecAct recAct(std::span<const engine::TakeInfo> takes, int armed, const P
     return {};
 }
 
-// REC held: a pad pressed meanwhile takes the recording. What REC does alone cannot always be moved to that pad, so
-// only arming a take from the input is done at once. The rest waits for REC to be let go without a pad.
+// REC held: a pad pressed meanwhile takes the recording. What REC does alone waits for it to be let go without one.
 class RecKey
 {
 public:
     enum class Late : std::uint8_t
     {
         None,
-        Arm,    // a take read from the track, which may be whole before a pad is pressed
+        Arm,    // the next bars, on the next free pad
         Keep,   // the bars that just played, or the chosen ones
         Cancel, // the take REC armed is dropped
     };
 
-    void press(Late late, bool retro, int armed = -1) noexcept
+    void press(Late late, bool retro) noexcept
     {
         down_ = true;
         retro_ = retro;
         late_ = late;
-        armed_ = armed;
     }
     bool down() const noexcept { return down_; }
     bool retro() const noexcept { return retro_; }
-    int armed() const noexcept { return armed_; } // the slot REC armed, -1 for none
-    // A pad takes the recording. The slot REC armed for it, -1 when none is left to drop
-    int pad() noexcept
-    {
-        late_ = Late::None;
-        return std::exchange(armed_, -1);
-    }
+    void pad() noexcept { late_ = Late::None; } // a pad takes the recording
     // REC let go: what is still to do
     Late release() noexcept { return std::exchange(*this, {}).late_; }
     void letGo() noexcept { *this = {}; } // its release was lost
@@ -254,6 +246,5 @@ private:
     bool down_ = false;
     bool retro_ = false;
     Late late_ = Late::None;
-    int armed_ = -1;
 };
 } // namespace app

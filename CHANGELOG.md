@@ -2,11 +2,10 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.15.0
 
-An arrangement can be saved as a WAV file, ready for any other software.
-Rephrase works without CDJs: it records any source on LINE IN, at a tempo you tap or on another device's MIDI clock.
-Takes can come straight from the track on the player's drive, so you can sample any deck without switching LINE IN.
+Rephrase records any source: straight from a player's track, or from LINE IN without CDJs, at a tempo you tap or on
+another device's MIDI clock. An arrangement can be saved as a WAV file.
 
 ### Compatibility changes
 

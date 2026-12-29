@@ -3373,7 +3373,7 @@ void Home::frame(double nowMs)
     in.transport = view_.transport;
     in.cuts = cuts_;
     const auto& snap = snap_;
-    if (starts && snap.retroWhy < 0 && ! gui::home::internalInput(picked_)) // retro takes are from LINE IN
+    if (capture && snap.retroWhy < 0 && ! gui::home::internalInput(picked_)) // retro takes are from LINE IN
         in.retro = {nowMs - static_cast<double>(snap.retroFromAgoMs), nowMs - static_cast<double>(snap.retroToAgoMs)};
     in.switches = switches_;
     fillTimeline(view_.timeline, in);

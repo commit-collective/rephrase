@@ -20,14 +20,30 @@ float toward(float value, float target) noexcept
     constexpr float step = 1.0f / kRampFrames;
     return value < target ? std::min(target, value + step) : std::max(target, value - step);
 }
+
+// The deck's beats go on in `to` as `from` said they would: no stop, no jump
+bool runsOn(const Grid& from, const Grid& to) noexcept
+{
+    if (! from.valid || from.framesPerBeat <= 0 || from.deck != to.deck)
+        return false;
+    const double beats = (to.anchor.frame - from.anchor.frame) / from.framesPerBeat;
+    const auto k = std::llround(beats);
+    return std::fabs(beats - static_cast<double>(k)) < 0.25 && from.beatAt(k).barBeat == to.anchor.barBeat;
+}
 } // namespace
 
 // Where an armed take looks for its boundary: from the pad hit, less the grace. Never before the deck's last beat,
-// so a deck that starts again after the pad was hit starts the take from then on, not on beats it never played.
+// so a deck that starts again after the pad was hit starts the take from then on, not on beats it never played. But a
+// boundary that passed before the bank heard of the hit is the one meant, when the deck's beats ran on through it.
 double TakeBank::searchFrom(const Take& t) const noexcept
 {
-    return std::max(static_cast<double>(t.armedAt) - settings_.graceFrames,
-                    grid_.anchor.frame - grid_.framesPerBeat * 0.25);
+    const double early = grid_.framesPerBeat * 0.25;
+    const double hit = static_cast<double>(t.armedAt) - settings_.graceFrames, beat = grid_.anchor.frame - early;
+    if (hit >= beat)
+        return hit;
+    const auto b = nextStart(grid_, hit, settings_.gridBeats);
+    const bool passed = b && b->frame <= static_cast<double>(t.askedAt) && b->frame >= steadySince_ - early;
+    return passed ? hit : beat;
 }
 
 // The boundary an armed take is cut on. Cut from inside Rephrase, a cut that would reach back before its source was
@@ -186,6 +202,8 @@ void TakeBank::setGrid(const Grid& g) noexcept
 {
     if (g.valid && ! grid_.valid)
         playingSince_ = g.anchor.frame;
+    if (g.valid && ! runsOn(inputGrid_, g))
+        steadySince_ = g.anchor.frame;
     // Another deck, or another track it names: what LINE IN held before is not its. The last track named counts,
     // across the stop or load between two tracks that names none.
     const bool otherTrack = g.track != 0 && lastTrack_ != 0 && g.track != lastTrack_;
@@ -225,6 +243,7 @@ void TakeBank::followLoop() noexcept
 void TakeBank::lineInChanged() noexcept
 {
     playingSince_ = std::max(playingSince_, static_cast<double>(now_));
+    steadySince_ = std::max(steadySince_, static_cast<double>(now_));
     audioSince_ = static_cast<std::int64_t>(now_); // OFFSET cannot reach back past it
 }
 
@@ -349,6 +368,7 @@ bool TakeBank::arm(int slot, float* buffer, std::uint32_t capacityFrames, std::u
     t->buffer = buffer;
     t->capacity = capacityFrames;
     t->armedAt = now;
+    t->askedAt = std::max(now, now_);
     t->internal = internal;
     return true;
 }
@@ -718,15 +738,15 @@ void TakeBank::startPlaying(Take& t, int slot) noexcept
     }
 }
 
-std::int64_t TakeBank::beatsPast(int slot, std::uint32_t id) const noexcept
+const TakeBank::Replaced* TakeBank::replacedOne(int slot, std::uint32_t id) const noexcept
 {
     for (const auto& r : replaced_[index(slot)].takes)
         if (r.id != 0 && r.id == id)
-            return r.beats;
-    return 0;
+            return &r;
+    return nullptr;
 }
 
-// `now` took the place of `was`: the ones before count from it
+// `now` took the place of `was`: the ones before count from it. One that comes back leaves its place to `was`
 void TakeBank::replacedBy(int slot, const Take& was, const Take& now) noexcept
 {
     if (was.framesPerBeat <= 0 || now.framesPerBeat <= 0)
@@ -738,7 +758,7 @@ void TakeBank::replacedBy(int slot, const Take& was, const Take& now) noexcept
     for (auto& r : replaced.takes)
     {
         r.beats += past;
-        if (r.id == was.id)
+        if (r.id == was.id || (r.id == now.id && place == nullptr))
             place = &r;
     }
     if (place == nullptr)
@@ -746,7 +766,7 @@ void TakeBank::replacedBy(int slot, const Take& was, const Take& now) noexcept
         place = &replaced.takes[replaced.next];
         replaced.next = (replaced.next + 1) % kReplacedKept;
     }
-    *place = {was.id, past};
+    *place = {was.id, past, was.tempoScale};
 }
 
 bool TakeBank::restore(int slot, const Restored& r) noexcept
@@ -783,11 +803,15 @@ bool TakeBank::restore(int slot, const Restored& r) noexcept
     {
         t.state = TakeState::Playing;
         t.toMain = fading.toMain;
-        chooseTempo(t);
+        const Replaced* before = r.fromTop ? nullptr : replacedOne(slot, r.id);
+        if (before != nullptr) // back as it was counted, whatever the master's tempo is now
+            countAt(t, before->tempoScale);
+        else
+            chooseTempo(t);
         t.rate = t.oldRate = targetRate(t);
         const double scale = t.framesPerBeat / fading.framesPerBeat;
         t.clockFrame = fading.clockFrame;
-        const auto past = r.fromTop ? 0 : beatsPast(slot, r.id);
+        const auto past = before != nullptr ? before->beats : 0;
         t.clock = t.oldClock = fading.clock * scale + static_cast<double>(past) * t.framesPerBeat;
         t.pull = fading.pull * scale;
         t.shiftBeats = static_cast<int>(mod(static_cast<double>(fading.shiftBeats - past), std::min(t.beats, 4)));
@@ -1004,6 +1028,11 @@ void TakeBank::chooseTempo(Take& t) const noexcept
         if (const double d = std::fabs(std::log(own * 2)); t.cutBeats % 2 == 0 && d < best)
             scale = 0.5;
     }
+    countAt(t, scale);
+}
+
+void TakeBank::countAt(Take& t, double scale) const noexcept
+{
     if (scale == t.tempoScale)
         return;
     const int beats = static_cast<int>(std::lround(t.cutBeats * scale));

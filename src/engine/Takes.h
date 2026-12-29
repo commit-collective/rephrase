@@ -374,7 +374,8 @@ private:
     // The cut while it is armed and recording
     struct CaptureJob
     {
-        std::uint64_t armedAt = 0;
+        std::uint64_t armedAt = 0; // when the pad was hit
+        std::uint64_t askedAt = 0; // when the bank heard of it: REC tells once it is let go
         std::uint32_t copied = 0;
         bool internal = false; // cut from the internal ring
         // A retro take of a RetroSpan: the input was on this beat, counted from the take's start, at this frame
@@ -469,6 +470,7 @@ private:
     static void fitControls(Take& t, const TakeControls& c) noexcept; // `c` kept to the take as counted now
     // TEMPO MATCH, on a launch from its top: the tempo it is counted at until the next launch.
     void chooseTempo(Take& t) const noexcept;
+    void countAt(Take& t, double scale) const noexcept; // at that many times its cut beats
     // Tempo follow. The rate a take goes to: its own beat over the master's, kept when the master gives no beats.
     double targetRate(const Take& t) const noexcept;
     // Its clock to the period at `base`, its rate eased toward the master's: the frames it moves a frame in it
@@ -511,6 +513,7 @@ private:
     std::uint32_t resume_ = 0; // the takes STOP stopped, one bit each: PLAY starts them again
     void setTransport(Transport t) noexcept;
     double playingSince_ = 0;         // the first beat of the deck's current run of beats
+    double steadySince_ = 0;          // the first of those that all fell where the ones before said
     std::int64_t audioSince_ = 0;     // the first input frame of the deck and track that play now, 0 when not known
     std::uint64_t lastTrack_ = 0;     // the last track the input deck named, 0 for none yet
     double lastBar_ = -1;             // the frame of the master's last downbeat seen, -1 when its beats stopped
@@ -531,6 +534,7 @@ private:
     {
         std::uint32_t id = 0;
         std::int64_t beats = 0;
+        double tempoScale = 1; // as it was counted there: `beats` is in that count
     };
     static constexpr std::size_t kReplacedKept = 16;
     struct ReplacedTakes
@@ -539,7 +543,7 @@ private:
         std::size_t next = 0; // the oldest one gives way
     };
     std::array<ReplacedTakes, kTakes> replaced_{};
-    std::int64_t beatsPast(int slot, std::uint32_t id) const noexcept; // 0 when it was not there
+    const Replaced* replacedOne(int slot, std::uint32_t id) const noexcept; // null when it was not there
     void replacedBy(int slot, const Take& was, const Take& now) noexcept;
     // What still rings of a sound that is over, while the pad goes on with another: the effects move here with where
     // they are heard, fade out with what fed them, and the pad's begin again.

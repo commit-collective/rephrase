@@ -51,6 +51,11 @@ public:
 
     // The deck jumped in its track here: its file does not tell what it played before. 0 when it did not.
     double brokenMs() const noexcept { return brokenMs_; }
+    // Since when the input plays on without a stop or a jump. None without beats
+    std::optional<double> steadyMs() const noexcept
+    {
+        return running_ ? std::optional(std::max(sinceMs_, brokenMs_)) : std::nullopt;
+    }
 
     // Whether there are beats, and what is chosen
     void fill(gui::home::CaptureView& v) const;

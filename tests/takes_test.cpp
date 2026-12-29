@@ -2104,6 +2104,105 @@ void restoresWhereItWas()
     playsOn(39, 44);
 }
 
+// As many replacements as are remembered, undone one by one: the first take still goes on where it would be
+void undoesThemAll()
+{
+    Bench b;
+    std::vector<float> two(static_cast<std::size_t>(2 * 8 * 22050));
+    for (std::size_t i = 0; i < two.size(); ++i)
+        two[i] = 0.1f * static_cast<float>(i / (2 * 22050) + 1); // its beat, from 1
+    engine::TakeBank::Restored r;
+    r.buffer = two.data();
+    r.cutFramesPerBeat = Bench::kFpb;
+    double beat = 1.5;
+    const auto put = [&](std::uint32_t id)
+    {
+        r.id = id;
+        r.cutBeats = id == 90 ? 8 : 4;
+        r.length = static_cast<std::uint32_t>(r.cutBeats) * 22050;
+        CHECK(b.bank.restore(0, r));
+        beat += 1;
+        b.runUntil(static_cast<std::uint64_t>(10000 + beat * 22050));
+    };
+    b.runUntil(static_cast<std::uint64_t>(10000 + beat * 22050));
+    r.stopped = true;
+    put(90);
+    r.stopped = false;
+    b.bank.toggleMain(0); // on MAIN from 4
+    b.runUntil(static_cast<std::uint64_t>(10000 + 5.2 * 22050));
+    CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at)); // from 8 to 12: a bar off the first take's own two
+    beat = 13.2;
+    b.runUntil(static_cast<std::uint64_t>(10000 + beat * 22050));
+    const auto recorded = b.bank.info(0).id;
+    CHECK(recorded > 90 && recorded < 101);
+    for (std::uint32_t id = 102; id <= 116; ++id)
+        put(id);
+    for (std::uint32_t id = 115; id > 101; --id)
+        put(id);
+    put(recorded);
+    put(90);
+    const int from = static_cast<int>(beat) + 1;
+    b.runUntil(static_cast<std::uint64_t>(10000 + (from + 9) * 22050.0));
+    for (int k = from; k < from + 8; ++k)
+        CHECK(near(b.mainL[static_cast<std::size_t>(10000 + (k + 0.5) * 22050)],
+                   0.1f * static_cast<float>((k - 4) % 8 + 1), 1e-3));
+}
+
+// Counted at double when it was replaced, a take comes back at double, though the master's tempo asks for another by
+// now
+void undoKeepsTheCount()
+{
+    Bench b;
+    engine::TakeSettings s;
+    s.halfDouble = true;
+    b.bank.setSettings(s);
+    b.masterFpb = Bench::kFpb * 120.0 / 230.0;
+    b.runUntil(10000 + 5 * 22050 + 300);
+    CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+    b.runUntil(10000 + 13 * 22050);
+    const auto was = b.bank.info(0);
+    CHECK(was.tempoScale == 2.0f && was.beats == 8);
+    std::vector<float> kept(b.take.begin(), b.take.begin() + 2 * 4 * 22050);
+    b.deckZero += std::floor((static_cast<double>(b.at) - b.deckZero) / (4 * b.masterFpb) + 1) * 4 * b.masterFpb;
+    b.masterFpb = Bench::kFpb * 120.0 / 160.0;
+    b.runUntil(static_cast<std::uint64_t>(b.deckZero + 6 * b.masterFpb));
+    engine::TakeBank::Restored r;
+    r.id = was.id + 50;
+    r.buffer = kept.data();
+    r.length = 4 * 22050;
+    r.cutBeats = 4;
+    r.cutFramesPerBeat = Bench::kFpb;
+    CHECK(b.bank.restore(0, r) && b.bank.info(0).tempoScale == 1.0f);
+    b.period();
+    r.id = was.id;
+    CHECK(b.bank.restore(0, r));
+    CHECK(b.bank.info(0).tempoScale == 2.0f && b.bank.info(0).beats == 8);
+    r.id = was.id + 50; // the redo as well
+    CHECK(b.bank.restore(0, r) && b.bank.info(0).tempoScale == 1.0f);
+}
+
+// REC tells the bank once it is let go. The downbeat that came meanwhile is the one meant, a beat later too, but not
+// when the deck jumped on the way
+void recLetGoPastTheDownbeat()
+{
+    for (const bool jumps : {false, true})
+    {
+        Bench b;
+        b.fpb = 60.0 / 150.0 * 44100;
+        const double bar = b.deckZero + 8 * b.fpb;
+        const auto pressed = static_cast<std::uint64_t>(bar - 0.030 * 44100);
+        b.runUntil(static_cast<std::uint64_t>(bar + 0.5 * b.fpb));
+        if (jumps)
+            b.deckZero += b.fpb;
+        b.runUntil(pressed + static_cast<std::uint64_t>(0.450 * 44100));
+        CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, pressed));
+        b.runUntil(static_cast<std::uint64_t>(bar + 4.5 * b.fpb));
+        CHECK((b.bank.info(0).state == engine::TakeState::Playing) == ! jumps);
+        if (! jumps)
+            CHECK(b.bank.length(0) == 4 * 17640 && near(b.take[0], 1.0f, 1e-3));
+    }
+}
+
 void restores()
 {
     Bench b;
@@ -2483,6 +2582,9 @@ int main()
     cueEnds();
     restoreForgetsStop();
     restoresWhereItWas();
+    undoesThemAll();
+    undoKeepsTheCount();
+    recLetGoPastTheDownbeat();
     assets();
     assetStems();
     transportCorners();

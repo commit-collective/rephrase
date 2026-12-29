@@ -77,8 +77,9 @@ bool Home::direct(int slot, bool retro, bool spare, const std::optional<PastBars
     const engine::Grid deck = inputGrid();
     const int beats = bars ? bars->beats : engine::takeBeats(deck.loopBeats, view_.takes.lengthBeats);
     const double asked = askedMs_ >= 0 ? askedMs_ : lastFrameMs_;
-    const double now =
-        retro ? lastFrameMs_ : std::max(asked - engine::kGraceMs, beats_.beatMs - deck.framesPerBeat / 4);
+    // From the press on, but not on beats the deck did not play since: it may have stopped or jumped
+    const double since = past_.steadyMs().value_or(beats_.beatMs) - deck.framesPerBeat / 4;
+    const double now = retro ? lastFrameMs_ : std::max(asked - engine::kGraceMs, since);
     const auto n = static_cast<std::size_t>(v.followed - 1);
     if (retro && past_.brokenMs() > 0)
     {

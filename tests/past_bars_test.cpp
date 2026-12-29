@@ -183,10 +183,11 @@ void jumps()
 {
     Deck d;
     d.beats(9);
-    CHECK(d.bars.brokenMs() == 0);
+    CHECK(d.bars.brokenMs() == 0 && near(d.bars.steadyMs().value_or(0), 1000));
     d.nextTrack = 41; // a hot cue, in time
     d.beats(1);
     CHECK(near(d.bars.brokenMs(), 1000 + 9 * 500) && d.view().beats);
+    CHECK(near(d.bars.steadyMs().value_or(0), 1000 + 9 * 500));
     d.nextBar = 1; // one that is not: the bars start over
     d.beats(1);
     CHECK(d.bars.brokenMs() == 0 && d.view().beats && ! d.touch(1));

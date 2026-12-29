@@ -2041,6 +2041,69 @@ void restoresFromTop()
                    1e-3));
 }
 
+// Undone while it plays, a take goes on where it would be had it never been replaced, whatever bar the new one came in
+// on
+void restoresWhereItWas()
+{
+    Bench b;
+    const auto until = [&](double beat) { b.runUntil(static_cast<std::uint64_t>(10000 + beat * 22050)); };
+    std::vector<float> two(static_cast<std::size_t>(2 * 8 * 22050));
+    for (std::size_t i = 0; i < two.size(); ++i)
+        two[i] = 0.1f * static_cast<float>(i / (2 * 22050) + 1); // its beat, from 1
+    engine::TakeBank::Restored first;
+    first.id = 90;
+    first.buffer = two.data();
+    first.length = 8 * 22050;
+    first.cutBeats = 8;
+    first.cutFramesPerBeat = Bench::kFpb;
+    const auto playsOn = [&](int from, int to)
+    {
+        until(to + 1);
+        for (int k = from; k < to; ++k)
+            CHECK(near(b.mainL[static_cast<std::size_t>(10000 + (k + 0.5) * 22050)],
+                       0.1f * static_cast<float>((k - 4) % 8 + 1), 1e-3));
+    };
+    until(1.5);
+    first.stopped = true;
+    CHECK(b.bank.restore(0, first));
+    first.stopped = false;
+    until(3);
+    b.bank.toggleMain(0); // on MAIN from 4
+    playsOn(4, 6);
+    std::vector<std::vector<float>> bars;
+    std::vector<engine::TakeBank::Restored> recorded;
+    const auto record = [&](double end) // the bar before `end` in its place
+    {
+        CHECK(b.bank.arm(0, b.take.data(), 44100 * 20, b.at));
+        until(end + 0.5);
+        const auto info = b.bank.info(0);
+        CHECK(info.state == engine::TakeState::Playing && b.bank.length(0) == 4 * 22050);
+        bars.emplace_back(b.take.begin(), b.take.begin() + 2 * 4 * 22050);
+        auto r = first;
+        r.id = info.id;
+        r.buffer = bars.back().data();
+        r.length = 4 * 22050;
+        r.cutBeats = 4;
+        CHECK(b.bank.rebind(0, info.id, r.buffer));
+        recorded.push_back(r);
+    };
+    bars.reserve(2);
+    record(12);
+    CHECK(b.bank.restore(0, first)); // undone
+    playsOn(13, 14);
+    CHECK(b.bank.restore(0, recorded[0])); // redone
+    until(17);
+    record(24);
+    CHECK(b.bank.restore(0, recorded[0])); // undone twice
+    until(25.2);
+    CHECK(b.bank.restore(0, first));
+    playsOn(26, 36);
+    CHECK(b.bank.restore(0, recorded[1])); // and past a redo
+    until(38.2);
+    CHECK(b.bank.restore(0, first));
+    playsOn(39, 44);
+}
+
 void restores()
 {
     Bench b;
@@ -2419,6 +2482,7 @@ int main()
     switchRestarts();
     cueEnds();
     restoreForgetsStop();
+    restoresWhereItWas();
     assets();
     assetStems();
     transportCorners();

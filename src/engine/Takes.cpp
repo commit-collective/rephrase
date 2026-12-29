@@ -686,7 +686,10 @@ void TakeBank::startPlaying(Take& t, int slot) noexcept
     t.main = 0;
     t.toMain = t.clearing = false;
     if (current(t, slot))
+    {
         scheduler_.cancelStop(slot);
+        replaced_[index(slot)] = {};
+    }
     t.jumpLeft = 0;
     t.moveSeen = false;
     // It runs on at once, a loop from where its clock is. With a master, on the master's beat nearest to where it is,
@@ -713,6 +716,37 @@ void TakeBank::startPlaying(Take& t, int slot) noexcept
         else
             t.pull = delta;
     }
+}
+
+std::int64_t TakeBank::beatsPast(int slot, std::uint32_t id) const noexcept
+{
+    for (const auto& r : replaced_[index(slot)].takes)
+        if (r.id != 0 && r.id == id)
+            return r.beats;
+    return 0;
+}
+
+// `now` took the place of `was`: the ones before count from it
+void TakeBank::replacedBy(int slot, const Take& was, const Take& now) noexcept
+{
+    if (was.framesPerBeat <= 0 || now.framesPerBeat <= 0)
+        return;
+    const auto frame = static_cast<double>(now_) + settings_.roundTripFrames;
+    const auto past = std::llround(clockAt(was, frame) / was.framesPerBeat - clockAt(now, frame) / now.framesPerBeat);
+    auto& replaced = replaced_[index(slot)];
+    Replaced* place = nullptr;
+    for (auto& r : replaced.takes)
+    {
+        r.beats += past;
+        if (r.id == was.id)
+            place = &r;
+    }
+    if (place == nullptr)
+    {
+        place = &replaced.takes[replaced.next];
+        replaced.next = (replaced.next + 1) % kReplacedKept;
+    }
+    *place = {was.id, past};
 }
 
 bool TakeBank::restore(int slot, const Restored& r) noexcept
@@ -753,14 +787,16 @@ bool TakeBank::restore(int slot, const Restored& r) noexcept
         t.rate = t.oldRate = targetRate(t);
         const double scale = t.framesPerBeat / fading.framesPerBeat;
         t.clockFrame = fading.clockFrame;
-        t.clock = t.oldClock = fading.clock * scale;
+        const auto past = r.fromTop ? 0 : beatsPast(slot, r.id);
+        t.clock = t.oldClock = fading.clock * scale + static_cast<double>(past) * t.framesPerBeat;
         t.pull = fading.pull * scale;
-        t.shiftBeats = static_cast<int>(mod(fading.shiftBeats, std::min(t.beats, 4)));
+        t.shiftBeats = static_cast<int>(mod(static_cast<double>(fading.shiftBeats - past), std::min(t.beats, 4)));
         if (r.fromTop && t.beats > 4)
         {
             const double bar = 4 * t.framesPerBeat;
             t.clock = t.oldClock = mod(t.clock - std::round(t.clock / bar) * bar, t.length);
         }
+        replacedBy(slot, fading, t);
     }
     else // stopped, its beats on the master's
     {
@@ -1231,6 +1267,8 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
                 t.rate = targetRate(t);
             c = (static_cast<double>(f) - (bar + settings_.offsetFrames)) * t.rate;
             t.shiftBeats = 0;
+            if (current(t, slot))
+                replaced_[index(slot)] = {};
             t.pull = 0; // and no correction from before: the rest of the period at its rate
             step = t.rate;
             now.rate = step;
@@ -1565,6 +1603,7 @@ void TakeBank::process(const CaptureRing& ring, std::uint64_t first, int frames,
         if (fresh.state == TakeState::Playing && ! fresh.clearing && fresh.length > 0 && t.state == TakeState::Playing)
         {
             std::swap(t, fresh);
+            replacedBy(slot, fresh, t);
             t.toMain = fresh.toMain;
             if (t.spare) // PLAY brings back what STOP stopped, not what took its place unasked
                 resume_ &= ~(1u << i);

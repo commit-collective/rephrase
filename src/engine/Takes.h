@@ -258,7 +258,8 @@ public:
     std::uint32_t mainChanges() const noexcept { return mainChanges_; }
     void clear(int slot) noexcept; // any take: gone, a playing one after a fade
     // A whole take put back on a pad, as undo or a loaded session brings it. On an empty pad it comes back stopped. On
-    // a playing one it takes the playing take's place at once, in its phase, while that one fades out. Refused while
+    // a playing one it takes the playing take's place at once, while that one fades out: where it would be had it never
+    // been replaced, when it was there since the pad's last launch, or else in the playing take's phase. Refused while
     // the pad records.
     struct Restored
     {
@@ -525,6 +526,21 @@ private:
         bool replaced = false; // another take came to the pad: its effects are not set yet
     };
     std::array<PadEffects, kTakes> effects_{};
+    // Where the takes replaced on a pad since its last launch would be now: their beats past the one that plays there
+    struct Replaced
+    {
+        std::uint32_t id = 0;
+        std::int64_t beats = 0;
+    };
+    static constexpr std::size_t kReplacedKept = 16;
+    struct ReplacedTakes
+    {
+        std::array<Replaced, kReplacedKept> takes{};
+        std::size_t next = 0; // the oldest one gives way
+    };
+    std::array<ReplacedTakes, kTakes> replaced_{};
+    std::int64_t beatsPast(int slot, std::uint32_t id) const noexcept; // 0 when it was not there
+    void replacedBy(int slot, const Take& was, const Take& now) noexcept;
     // What still rings of a sound that is over, while the pad goes on with another: the effects move here with where
     // they are heard, fade out with what fed them, and the pad's begin again.
     struct Tail

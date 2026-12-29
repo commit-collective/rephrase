@@ -150,14 +150,18 @@ void snapshotLine(DrawList& dl, const HomeView& view, const UiContext& ctx)
                 snapshotRange(i));
     }
     right += tk::space[4];
-    std::string text;
+    // The count stays while a note shows, without the name: its key blinks
+    float end = kScreenRight;
+    if (s.armed >= 0)
+    {
+        const std::string wait = snapshotWait(s);
+        const std::string text = view.note.empty() ? "SNAPSHOT " + std::to_string(s.armed + 1) + " " + wait : wait;
+        dl.text(end, y, Align::Right, TextStyleId::Label, p.warn, text);
+        end -= ctx.measure(TextStyleId::Label, text) + tk::space[5];
+    }
     if (! view.note.empty())
-        text = view.note;
-    else if (s.armed >= 0)
-        text = "SNAPSHOT " + std::to_string(s.armed + 1) + " " + snapshotWait(s);
-    if (! text.empty())
-        dl.text(kScreenRight, y, Align::Right, TextStyleId::Label, p.warn,
-                fitted(ctx.measure, TextStyleId::Label, text, kScreenRight - right));
+        dl.text(end, y, Align::Right, TextStyleId::Label, p.warn,
+                fitted(ctx.measure, TextStyleId::Label, view.note, end - right));
 }
 
 // A snapshot as its step key: its number, and its 16 pads as they would change what MAIN plays

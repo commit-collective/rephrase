@@ -77,7 +77,7 @@ void build(DrawList& dl, int focus, const home::HomeView& home, const UiContext&
         card(dl, s, i, i == focus, ctx);
     const bool stored = s.cells[static_cast<std::size_t>(focus)].stored;
     const bool armed = s.armed == s.page * SnapshotsView::kKeys + focus;
-    button(dl, p, rectOf(keyBox(Key::Arm)), ! stored ? "STORE" : armed ? "CANCEL" : "ARM", {armed ? p.warn : p.on});
+    button(dl, p, rectOf(keyBox(Key::Arm)), ! stored ? "STORE" : armed ? "CANCEL" : "RECALL", {armed ? p.warn : p.on});
     button(dl, p, rectOf(keyBox(Key::StoreOver)), "STORE OVER", {0, 0, stored});
     button(dl, p, rectOf(keyBox(Key::Delete)), "DELETE", {0, p.danger, stored});
 }

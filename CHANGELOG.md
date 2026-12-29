@@ -38,12 +38,13 @@ with its key, and the screen takes about half the processor time it did.
 - View A shows the whole sequence of what you hear, standing still, with the loops of each take one after the other.
 - View B has bigger pads that show the whole take, with the part that plays lit between two lines. The decks and MAIN's waveform are no longer on it.
 - On view B only a take you hear has a line that moves, so nothing moves while Rephrase is stopped or paused.
-- View C is one grid: the decks that are live, the takes you hear by title and cut at their loops, and MAIN, on the same bars.
+- View C is one grid: the decks that are live, the takes you hear by title and cut at their loops, and MAIN, on the same bars. It counts the takes that do not fit.
 - View D is MAIN's loop over the whole width, with large keys for its 16 beats.
 - While MAIN loops, every other view shows it in orange, at the top right and on the takes' moving lines, and BAR 4 flashes.
 - Pick the selected take again to select nothing. SELECTED TAKE in the settings says whether views A and C keep a row for it.
 - The takes' waveforms follow WAVEFORM in the settings. Only the stem page keeps the stems' colours.
 - The selected take is white on the pads and on the screen. Violet is for the app's own controls.
+- The line under the header is cyan while CUE is on.
 - What you can press has round corners, and what only shows something is square.
 
 ### Sampling
@@ -86,9 +87,9 @@ with its key, and the screen takes about half the processor time it did.
 
 ### Snapshots
 
-- View B shows the page of snapshots on the step keys. Each has a map of the pads that stay, come in and go out.
+- View B shows the page of snapshots on the step keys. Each has a map of the pads that stay, come in and go out. The count to a snapshot stays while a message shows.
 - Tap a snapshot on view B to do what its step key does, or 1-16 to 49-64 to change the page.
-- Tap SNAPSHOTS for a page of large cards, with buttons to arm, store over and delete the one you choose.
+- Tap SNAPSHOTS for a page of large cards, with buttons to recall, store over and delete the one you choose.
 - The lamps above the BAR keys show the snapshot page, and flash for the page of the snapshot that plays.
 
 ### Sessions

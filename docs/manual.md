@@ -247,7 +247,7 @@ CUE comes on at once when MAIN has already played its takes through since the la
 header counts the beats until it has. What you launch before that still goes to MAIN. Press SCENE again to call it off.
 With nothing on MAIN, MAIN stays silent while you work.
 
-SCENE stays lit while CUE is on, and the header shows PHONES under CUE. MAIN's loop has its effect in it, so the strip and
+SCENE stays lit while CUE is on. The header shows PHONES under CUE, and the line under it is cyan. MAIN's loop has its effect in it, so the strip and
 the FX knobs change only what you hear. The OUT meter shows what the audience gets.
 
 While **SAMPLING** is lit you hear the input in PHONES and none of the takes. They come back when you turn it off.
@@ -378,7 +378,7 @@ amber one waits, and counts the beats until it switches in.
 
 Tap a card to choose it, or turn SELECT. The chosen card has a white frame. Then use the buttons under the cards:
 
-- **ARM** does what the step key does. It says CANCEL on the snapshot that waits, and STORE on an empty card.
+- **RECALL** does what the step key does. It says CANCEL on the snapshot that waits, and STORE on an empty card.
 - **STORE OVER** stores the pads over the snapshot.
 - **DELETE** deletes it. NUDGE − brings it back.
 
@@ -941,7 +941,7 @@ its number and title, cut where its loop starts again. The round that plays is b
 MAIN is at the bottom. LINE IN has a lane when no deck is on the link.
 
 A and C show up to eight take rows, in pad order. With more takes, the rows go first to the selected one,
-then to those recording or armed, then to those you hear. In A, "N HIDDEN" counts
+then to those recording or armed, then to those you hear. "N HIDDEN" at the top right counts
 the rest. The SLICE, HOT SLICE, FX and stem pages show the selected take's number, BPM and name at the top.
 The BPM is the one the take was recorded at, and stays the same when the master's tempo
 changes.

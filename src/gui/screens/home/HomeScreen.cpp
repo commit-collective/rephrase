@@ -280,6 +280,21 @@ float noteText(DrawList& dl, const HomeView& view, const UiContext& ctx, float y
     dl.text(right, y, Align::Right, TextStyleId::BodyStrong, ctx.palette.warn, view.note);
     return right - ctx.measure(TextStyleId::BodyStrong, view.note) - tk::space[5];
 }
+
+// At the right of a view with a row for each take: how many takes have none, then `rest`. Gives where what stands
+// before it has to end.
+float rowsText(DrawList& dl, const UiContext& ctx, float y, int hidden, const std::string& rest = {})
+{
+    std::string text = hidden > 0 ? std::to_string(hidden) + " HIDDEN" : "";
+    if (! text.empty() && ! rest.empty())
+        text += "   ";
+    text += rest;
+    if (text.empty())
+        return kRight;
+    dl.text(kRight, y, Align::Right, TextStyleId::Label, ctx.palette.muted, text);
+    return kRight - ctx.measure(TextStyleId::Label, text) - tk::space[5];
+}
+
 // The input deck and its track, as the drive it is on names it, or the input inside Rephrase, centred on `y`. The
 // note for the DJ at the right.
 void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y, float right = kRight)
@@ -571,7 +586,11 @@ void around(DrawList& dl, const HomeView& view, const UiContext& ctx)
     constexpr auto kLine = static_cast<float>(tk::borderHairline);
     dl.fill({0, 0, static_cast<float>(tk::canvasWidth), static_cast<float>(tk::canvasHeight)}, p.bg);
     header(dl, view, ctx);
-    dl.fill({kLeft, kHeaderBottom, kRight - kLeft, kLine}, p.line);
+    // While CUE is on, what you do is heard in PHONES only
+    if (view.cue == Cue::On || view.cue == Cue::Leaves)
+        dl.fill({kLeft, kHeaderBottom - 1, kRight - kLeft, 2}, p.cue);
+    else
+        dl.fill({kLeft, kHeaderBottom, kRight - kLeft, kLine}, p.line);
     dl.fill({kLeft, kFooterRuleY, kRight - kLeft, kLine}, p.line);
     encoders(dl, view, ctx);
 }
@@ -610,11 +629,8 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         float right = kRight;
         if (frame == Frame::Sequence)
         {
-            std::string length = std::to_string(static_cast<int>(view.sequence.beats) / 4) + " BARS";
-            if (view.sequence.hidden > 0)
-                length = std::to_string(view.sequence.hidden) + " HIDDEN   " + length;
-            dl.text(right, kBelowTiles + 5, Align::Right, TextStyleId::Label, p.muted, length);
-            right -= ctx.measure(TextStyleId::Label, length) + tk::space[5];
+            const std::string length = std::to_string(static_cast<int>(view.sequence.beats) / 4) + " BARS";
+            right = rowsText(dl, ctx, kBelowTiles + 5, view.sequence.hidden, length);
         }
         if (frame != Frame::Start) // its waveform is there
             titleRow(dl, view, ctx, kBelowTiles + 5, right);
@@ -644,7 +660,7 @@ void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx)
         padsView(dl, view, ctx);
         break;
     case Frame::Grid:
-        titleRow(dl, view, ctx, kSlimTitleY);
+        titleRow(dl, view, ctx, kSlimTitleY, rowsText(dl, ctx, kSlimTitleY, view.timeline.hiddenTakes));
         gridLanes(dl, view, ctx);
         break;
     case Frame::Arranger:

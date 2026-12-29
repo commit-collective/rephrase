@@ -125,16 +125,26 @@ void wetWave(DrawList& dl, const RectF& r, std::span<const base::WaveColumn> wet
         waveColumn(dl, column, {WaveStyle::Solid, colour}, 1.0f);
 }
 
+// MAIN's wave, one column a pixel. Ahead of the line is the round before, which the line writes over: dim.
+void roundWave(DrawList& dl, const HomeView& view, const RectF& r, std::span<const base::WaveColumn> wave,
+               std::uint32_t colour, float alpha)
+{
+    constexpr float kRoundBefore = 0.4f;
+    const float line = view.loop.heard ? view.fxMain.progress * static_cast<float>(wave.size()) : r.w;
+    waveIn(dl, r);
+    for (std::size_t i = 0; i < wave.size(); ++i)
+        waveColumn(dl, wave[i], {WaveStyle::Solid, colour},
+                   static_cast<float>(i) < line ? alpha : alpha * kRoundBefore);
+}
+
 // MAIN's 16 beats. Without the effect both are the same, and one is enough.
 void mainWave(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
     const RectF r = rectOf(fxMainWaveBox());
     if (view.mainFx.on)
-        wetWave(dl, r, view.fxMain.wet, p.on);
-    waveIn(dl, r);
-    for (const auto& column : view.fxMain.dry)
-        waveColumn(dl, column, {WaveStyle::Solid, p.text}, kDryAlpha);
+        roundWave(dl, view, r, view.fxMain.wet, p.on, 1.0f);
+    roundWave(dl, view, r, view.fxMain.dry, p.text, kDryAlpha);
     if (view.loop.heard)
         playheadIn(dl, r, view.fxMain.progress, p.text);
 }

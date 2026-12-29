@@ -743,6 +743,7 @@ they take away. WET fills in as the take plays, so a change shows once the
 line has passed. It follows FILTER too, but not LEVEL.
 
 MAIN has a waveform of its own over its effect: its last 16 beats, gray before the effect and green after it.
+The line writes over the 16 beats before, which are dim ahead of it.
 
 Each effect has a picture of what its knobs do to the sound, with a bar under it for the amount. The gray part is the
 sound that comes in, and the colored part is what the effect makes of it:

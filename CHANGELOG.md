@@ -49,7 +49,7 @@ with its key, and the screen takes about half the processor time it did.
 ### Sampling
 
 - Hold REC and press any pad to record there, free or not. Add SHIFT to keep the bars that just played.
-- The sampling page shows the input's waveform around now and all 16 pads, with a red dot on the ones a press records on.
+- The sampling page shows the input's waveform around now and all 16 pads, with a red dot on the ones a press records on and a ring on the one REC uses.
 - What a pad will keep is red on the waveform, and a loop on the deck or on MAIN is orange.
 - LAST and NEXT on the waveform show the bars that just played and the ones that come. Touch it to pick earlier bars.
 - Holding SHIFT turns the page to LAST, and shows a bin on the takes you can hold to delete.

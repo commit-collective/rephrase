@@ -102,13 +102,19 @@ void tag(DrawList& dl, const HomeView& view, const CaptureView::Bars& bars, cons
             tagText(v, bars));
 }
 
-constexpr float kIconX = 15, kIconRoom = 26; // from a pad's right side to an icon's middle, and what it takes
+constexpr float kIconX = 15, kIconRoom = 26; // from a pad's right side to an icon's middle, and what each takes
 
 // A press records here
 void recordDot(DrawList& dl, float x, float y, std::uint32_t colour)
 {
     constexpr float kSize = 11;
     dl.fill({x - kSize / 2, y - kSize / 2, kSize, kSize}, colour, kSize / 2);
+}
+// REC records here, around the dot when a press does too
+void recordRing(DrawList& dl, float x, float y, std::uint32_t colour)
+{
+    constexpr float kSize = 19;
+    dl.stroke({x - kSize / 2, y - kSize / 2, kSize, kSize}, colour, 2, kSize / 2);
 }
 // A hold deletes here
 void bin(DrawList& dl, float x, float y, std::uint32_t colour)
@@ -123,7 +129,8 @@ void bin(DrawList& dl, float x, float y, std::uint32_t colour)
 }
 
 // A pad as it lies on the unit: its number, then its take or what it is doing. The ones a press
-// records on have a red frame and a dot: the free ones, and all of them while REC is held.
+// records on have a red frame and a dot: the free ones, and all of them while REC is held. The one REC takes has a
+// ring.
 void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
@@ -145,11 +152,19 @@ void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
     dl.text(r.x + inset, middle, Align::Left, TextStyleId::Label, deleting ? p.text : k.text, number);
     const float x = r.x + inset + ctx.measure(TextStyleId::Label, "16") + tk::space[2];
     const bool deletes = view.shift && whole && ! records && ! deleting;
-    const float room = r.x + r.w - (records || deletes ? kIconRoom : inset) - x;
+    const bool ringed = i == v.recPad && ! deleting;
+    float iconX = r.x + r.w - kIconX;
+    if (deletes)
+    {
+        bin(dl, iconX, middle, p.danger);
+        iconX -= kIconRoom;
+    }
     if (records && ! deleting)
-        recordDot(dl, r.x + r.w - kIconX, middle, p.danger);
-    else if (deletes)
-        bin(dl, r.x + r.w - kIconX, middle, p.danger);
+        recordDot(dl, iconX, middle, p.danger);
+    if (ringed)
+        recordRing(dl, iconX, middle, p.danger);
+    const int icons = (deletes ? 1 : 0) + (records || ringed ? 1 : 0);
+    const float room = r.x + r.w - (icons > 0 ? static_cast<float>(icons) * kIconRoom : inset) - x;
 
     std::string text = c.title.empty() ? c.name : c.title;
     std::uint32_t ink = look == PadLook::Armed ? k.text : p.text;
@@ -164,7 +179,7 @@ void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
         ink = p.warn;
     }
     else if (look == PadLook::Recording)
-        text = i == v.target && v.beatsTotal > 0 ? doneText(v) : "RECORDING";
+        text = i == v.recording && v.beatsTotal > 0 ? doneText(v) : "RECORDING";
     else if (look == PadLook::Armed)
         text = c.reading ? "READING" : "ARMED";
     if (! text.empty())

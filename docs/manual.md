@@ -80,7 +80,8 @@ While a take records, the name counts its beats and fills along them. For LAST, 
 
 The 16 pads under it lie as they do on the unit. A red dot means that pressing the pad records there. The free pads have
 one. A pad that holds a take plays or stops it, as everywhere else. Hold **REC** and those pads get a dot too: the pad you
-press then records, over its take. Tap a pad on the screen to select its take. The waveform says NO BEATS or NO SOUND
+press then records, over its take. The dot with a ring is on the pad **REC** uses when you press it alone. With no free
+pad left, the ring is on the take REC records over. Tap a pad on the screen to select its take. The waveform says NO BEATS or NO SOUND
 when the input gives none.
 
 Hold **SHIFT** and the page turns to **LAST**: the red part moves to the bars that just played, and a free pad keeps those.
@@ -160,7 +161,7 @@ or leave the page. GRID does not matter here: the stretch starts or ends on a ba
 To choose the pad yourself, hold **SHIFT** and **REC** and press any pad, in either mode. The bars go there, over its
 take too. On the sampling page, SHIFT and a free pad are enough.
 
-A retro take ends at the last available grid boundary. With LENGTH 8 and GRID 4, you get the two bars
+A caught take ends at the last available grid boundary. With LENGTH 8 and GRID 4, you get the two bars
 ending on the last downbeat, even if you're halfway through the next bar.
 
 A change of input deck starts the range afresh, and so does a new track on the same deck. Let the new source play for
@@ -208,7 +209,7 @@ or not. Use it to bounce a few takes into one, or to keep a take's pitch and fil
 take.
 
 These choices show in violet, on the knob, in the header and above the waveform. The takes are cut on the
-tempo master's beats, or on Rephrase's own clock when it leads, with the same LENGTH, GRID and OFFSET. Retro takes stay on LINE IN. SHIFT + REC and SHIFT + a
+tempo master's beats, or on Rephrase's own clock when it leads, with the same LENGTH, GRID and OFFSET. Only LINE IN and the decks can be caught. SHIFT + REC and SHIFT + a
 free pad say so while INPUT is MAIN or a take.
 
 While a take waits or records, INPUT can't move to or from MAIN or a take. Its violet goes darker until the

@@ -312,7 +312,8 @@ struct CaptureView
     Bars kept;                      // what a pad records or keeps now
     Bars other;                     // and what it would with SHIFT, or without it
     float loopFrom = 0, loopTo = 0; // the input's loop, none when empty
-    int target = -1;                // the pad the next take goes to, or the one that records: 0 to 15
+    int recording = -1;             // the pad that records: 0 to 15
+    int recPad = -1;                // the one REC would record on, free or over its take. None while it would cancel.
     int takeBeats = 4;              // how long the next take is
     bool recHeld = false;           // REC is held: a press records on any pad, over its take too
     int held = -1;                  // SHIFT holds this pad to delete its take

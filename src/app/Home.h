@@ -410,6 +410,7 @@ private:
     bool retro(int slot, const std::optional<PastBars::Span>& bars = {});
     // SHIFT + REC: what just played, or ended at `end`, on the first empty pad or over one that gives way
     bool recRetro(const std::optional<PastBars::Span>& bars = {});
+    int recPad() const;   // the slot REC records on if let go now, with SHIFT or without. -1: it cancels, or none can.
     int reusable() const; // the pad that gives way to a new take when none is empty, -1 for none
     // A new take over a playing one, which plays on until it is whole. `spare`: only if MAIN can spare it by then
     bool again(int slot, engine::TakeCommand::Kind kind = engine::TakeCommand::Kind::Arm, bool spare = false,

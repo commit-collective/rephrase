@@ -1003,11 +1003,8 @@ bool Home::again(int slot, engine::TakeCommand::Kind kind, bool spare, const std
 // A new take on an empty slot: armed, or retro, cut from what LINE IN already played. False when it is refused
 bool Home::record(int slot, bool retro, const std::optional<PastBars::Span>& bars)
 {
-    if (retro && gui::home::internalInput(picked_))
-    {
-        notify("RETRO TAKES ARE FROM LINE IN");
+    if (retro && ! pastKept())
         return false;
-    }
     if (switchWaits(slot))
         return false;
     if (direct(slot, retro, false, bars))
@@ -1809,7 +1806,7 @@ void Home::event(const engine::TakeEvent& e)
             break;
         }
         const auto why = static_cast<std::size_t>(std::clamp(static_cast<int>(e.value), 0, 2));
-        notify(std::string("NO RETRO TAKE: ") + kWhy[why]);
+        notify(std::string("NOTHING CAUGHT: ") + kWhy[why]);
         APP_LOG_INFO("takes", "TAKE %d refused: %s", pad, kWhy[why]);
     }
     break;

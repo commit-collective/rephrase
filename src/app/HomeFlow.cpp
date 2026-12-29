@@ -198,13 +198,18 @@ int Home::reusable() const
     return padToReuse(snap_.takes, page_, wear_, stored, kept);
 }
 
+int Home::recPad() const
+{
+    const RecAct a = recAct(snap_.takes, recKey_.retro(shift_) ? -1 : recSlot_, page_);
+    if (a.cancel)
+        return -1;
+    return a.slot >= 0 ? a.slot : reusable();
+}
+
 bool Home::recRetro(const std::optional<PastBars::Span>& bars)
 {
-    if (gui::home::internalInput(picked_))
-    {
-        notify("RETRO TAKES ARE FROM LINE IN");
+    if (! pastKept())
         return false;
-    }
     if (const RecAct a = recAct(snap_.takes, -1, page_); a.slot >= 0)
     {
         if (! record(a.slot, true, bars))
@@ -221,7 +226,7 @@ bool Home::recRetro(const std::optional<PastBars::Span>& bars)
     if (! again(slot, engine::TakeCommand::Kind::Retro, true, bars))
         return false;
     view_.takes.selected = slot;
-    notify("RETRO OVER TAKE " + std::to_string(slot + 1));
+    notify("CATCH OVER TAKE " + std::to_string(slot + 1));
     APP_LOG_INFO("takes", "TAKE %d gives way to a retro take", slot + 1);
     return true;
 }
@@ -496,7 +501,8 @@ void Home::fillCapture(double nowMs)
     fillLoop(nowMs);
 
     const int focus = view_.takes.focus;
-    v.target = page_.padOf(focus >= 0 ? focus : recAct(snap_.takes, -1, page_).slot);
+    v.recording = page_.padOf(focus);
+    v.recPad = view_.sampling ? page_.padOf(recPad()) : -1;
     v.recHeld = recKey_.down();
     v.held = holds_.down() >= 0 && holds_.held(holds_.down()) ? page_.padOf(holds_.down()) : -1;
     v.heldShare = static_cast<float>(holds_.share(holds_.down(), nowMs));
@@ -584,7 +590,7 @@ bool Home::pastKept()
 {
     if (! gui::home::internalInput(picked_))
         return true;
-    notify("RETRO TAKES ARE FROM LINE IN");
+    notify("CATCH NEEDS LINE IN OR A DECK");
     return false;
 }
 

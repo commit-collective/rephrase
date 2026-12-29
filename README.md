@@ -53,9 +53,9 @@ Pulling the stick brings the official software back.
 
 ## Playing it
 
-With a synced player feeding LINE IN, light **LIVE SAMPLING** and choose that player with
+With a synced player feeding LINE IN, light **SAMPLING** and choose that player with
 knob 1. Press an empty pad before a downbeat. When the recording finishes, the take waits on its pad.
-Turn off **LIVE SAMPLING** and press the pad to launch it on MAIN on the master's next bar. **SCENE** turns CUE on, to
+Turn off **SAMPLING** and press the pad to launch it on MAIN on the master's next bar. **SCENE** turns CUE on, to
 prepare the next part in the headphones while MAIN goes on.
 
 Missed the phrase? **SHIFT + REC** catches audio that just played. Takes are held in memory

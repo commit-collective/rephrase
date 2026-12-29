@@ -2,7 +2,7 @@
 // the LINE IN meter's ballistics, quitting, and the lamps. UI thread.
 //
 //   SELECT (turn)    the player to follow: MASTER (the tempo master), then each player on the link by number
-//   LIVE SAMPLING    the mode: SAMPLING (lit) records, performing plays (app/Modes.h). SHIFT: the input monitor alone
+//   SAMPLING         the mode: SAMPLING (lit) records, performing plays (app/Modes.h). SHIFT: the input monitor alone
 //   a pad            empty, in SAMPLING: arm a take, which starts on the input deck's next boundary. Once whole it is
 //                    silent until its pad launches it. Armed or recording: cancel it. A take: launch it from its top on
 //                    the master's next bar, or stop it there when it plays. Again before then: undone

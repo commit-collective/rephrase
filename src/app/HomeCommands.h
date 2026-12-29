@@ -29,7 +29,7 @@ struct HomeCommand
         Layout,       // BAR 1 to 4: value 0 to 3, the last with no layout. On the FX page, its effect
         SnapshotPage, // SHIFT + BAR 1 to 4: value 0 to 3
         Arrange,      // SHIFT + PATTERN. PATTERN alone is the Navigator's
-        Sampling,     // LIVE SAMPLING
+        Sampling,     // the SAMPLING key
         Play,
         Stop,
         Cue,        // SCENE

@@ -50,10 +50,10 @@ The start screen makes way for the view as soon as there is a take. A **BAR** ke
 Start with a playing deck, a steady beat and no active CDJ loop. Check that the IN meter moves. Without players, see
 [Use it without CDJs](#use-it-without-cdjs).
 
-1. Press **LIVE SAMPLING** so it lights up.
+1. Press **SAMPLING** so it lights up.
 2. Turn knob 1 to the player feeding LINE IN. Set **LENGTH** and **GRID** to 4 beats.
 3. Press an empty pad before the next downbeat. It blinks red while waiting and stays red for one bar.
-4. When the pad dims, the take is recorded. Press **LIVE SAMPLING** to turn it off.
+4. When the pad dims, the take is recorded. Press **SAMPLING** to turn it off.
 5. The take waits in silence, and the six knobs now control it. To hear it before the audience does, press
    **SCENE** to turn CUE on. See [Headphones](#headphones).
 6. Press the pad. It flashes, then turns green as the take starts from the top on the master's next bar.
@@ -65,7 +65,7 @@ from audio it already heard, even if you were performing.
 
 ## Sampling
 
-**LIVE SAMPLING** opens the sampling page and turns the input monitor on. Press it again, or press **BACK**, to return
+**SAMPLING** opens the sampling page and turns the input monitor on. Press it again, or press **BACK**, to return
 to the page you came from. A **BAR** key goes straight to a view. Leaving turns the monitor off, and a take
 that is armed or recording goes on. The bottom row of the screen shows what the knobs control.
 
@@ -118,7 +118,7 @@ to their startup values. A value shows gray where a tap would put it, and white 
 
 ### Record, replace or cancel
 
-With **LIVE SAMPLING** lit, press an empty pad to arm a recording. Aim just before
+With **SAMPLING** lit, press an empty pad to arm a recording. Aim just before
 the boundary. A press up to about 60 ms late can still catch it. Press the pad again while it's waiting
 or recording to cancel.
 
@@ -148,7 +148,7 @@ take back.
 empty pad, or over a take you can spare when every pad is full, as REC does. The old take goes only once the new one
 is there.
 
-To choose which bars, press **LIVE SAMPLING**, then touch **LAST** on the waveform for the last whole ones. To start from
+To choose which bars, press **SAMPLING**, then touch **LAST** on the waveform for the last whole ones. To start from
 an earlier bar, touch the waveform there. The name says **PAST** when the bars are further back. A stretch as long as LENGTH turns red, from the bar you touched when it fits
 before now, else the last ones that do. Then press a free pad to put it there. **REC** puts it on the first empty pad, or over a take you can spare. **REC** held and a pad that
 holds a take puts it in that take's place. When that pad is on MAIN, MAIN changes over as soon as the new take is there, in time with the old one.
@@ -239,7 +239,7 @@ keeps hearing what MAIN played before.
   waits.
 - **SHIFT + SCENE** drops your changes. The pads go back to what they were when CUE came on, and CUE stays on. MAIN's effect
   keeps its settings.
-- **SHIFT + LIVE SAMPLING** adds LINE IN to PHONES without changing modes. Tapping the IN meter does the same on
+- **SHIFT + SAMPLING** adds LINE IN to PHONES without changing modes. Tapping the IN meter does the same on
   the views that show it. The meter lights up when monitoring is on.
 
 CUE comes on at once when MAIN has already played its takes through since the last change. If not, SCENE blinks and the
@@ -249,11 +249,11 @@ With nothing on MAIN, MAIN stays silent while you work.
 SCENE stays lit while CUE is on, and the header shows PHONES under CUE. MAIN's loop has its effect in it, so the strip and
 the FX knobs change only what you hear. The OUT meter shows what the audience gets.
 
-While **LIVE SAMPLING** is lit you hear the input in PHONES and none of the takes. They come back when you turn it off.
+While **SAMPLING** is lit you hear the input in PHONES and none of the takes. They come back when you turn it off.
 
 ## Performing
 
-Turn off **LIVE SAMPLING**. Press a recorded pad to launch it from the top
+Turn off **SAMPLING**. Press a recorded pad to launch it from the top
 or stop it on the master's next bar. Press again while it flashes to cancel the request.
 
 Launches, stops, STOP and snapshots all wait for the master's next bar by default. **LAUNCH QUANTIZE** in the
@@ -276,7 +276,7 @@ selected pad again to select nothing. An empty pad does nothing.
 
 The FX and SLICE pages turn TRACK on by themselves, since their knobs belong to one take. Your pads launch
 again when you leave the page, or when you tap MUTE on it. The HOT SLICE page, the stem page and view D turn it off, because their
-pads do something else. Hold MUTE there to pick another take. LIVE SAMPLING turns it off too.
+pads do something else. Hold MUTE there to pick another take. The SAMPLING key turns it off too.
 
 You can also tap a clip or a pad on the screen, or tap a pad with **SHIFT** held. Let go of that one within a second,
 since holding it deletes the take. Look for the outline around the selected take. A second tap on the same take on the
@@ -1104,7 +1104,7 @@ a bar marks the highest value. A reading turns amber when it gets high.
 ### Other settings
 
 The stick also remembers the last view, whether you were sampling and the monitor switch.
-To change **INPUT MONITOR**, tap the IN meter on view C or use SHIFT + LIVE SAMPLING.
+To change **INPUT MONITOR**, tap the IN meter on view C or use SHIFT + SAMPLING.
 To set recording defaults, edit `take_length`, `take_grid` and `take_offset_ms` in `rephrase.conf`.
 They start at 4 beats, 4 beats and 0 ms. Use one lowercase `key=value` per line.
 
@@ -1163,8 +1163,8 @@ The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and t
 | NO BEATS | Check INPUT and start the selected deck. Rephrase needs beats over LINK to record LINE IN. |
 | TOO SHORT | There isn't enough audio in memory yet. Wait or choose a shorter length. |
 | TOO SOON | The deck hasn't played for the requested duration. Let it play through another boundary. |
-| IN moves but you hear nothing | Turn on the input monitor with SHIFT + LIVE SAMPLING. |
-| An empty pad starts a recording | Press it again to cancel, and turn LIVE SAMPLING off. |
+| IN moves but you hear nothing | Turn on the input monitor with SHIFT + SAMPLING. |
+| An empty pad starts a recording | Press it again to cancel, and turn SAMPLING off. |
 | You hear a take but OUT doesn't show it | Turn CUE off with SCENE. |
 | The wrong track was recorded | Check the mixer send and INPUT together. LINK carries no audio. |
 | No waveform ahead of the playhead | Check whether the player's media has a readable rekordbox export with analysis. |

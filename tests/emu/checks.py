@@ -314,7 +314,7 @@ def check_reset(r, c):
     log = Log(r)
     s = r.session
     s.pump(0.5)
-    c.expect(lamp_level(s.lamps, LIVE_LAMP) == 0, "LIVE SAMPLING is lit after a reset")
+    c.expect(lamp_level(s.lamps, LIVE_LAMP) == 0, "SAMPLING is lit after a reset")
     lit = [n for n in range(16) if any(rgb_lamp(s.lamps, n))]
     c.measure("pads_lit", lit)
     c.expect(not lit, "pads are lit after a reset: %s" % lit)
@@ -331,7 +331,7 @@ def check_first_take(r, c):
     master, looping its four beats in stereo."""
     p, s, log = Panel(r), r.session, Log(r)
     p.press(LIVE_SAMPLING)
-    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling")
     armed, unsure = r.at_beat(0.5, s.pump)
     c.measure("press_unsure_beats", round(unsure, 3))
     p.pad(0)
@@ -349,7 +349,7 @@ def check_first_take(r, c):
         c.notes.append(hits)
 
     p.press(LIVE_SAMPLING)
-    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "LIVE SAMPLING does not leave sampling")
+    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "SAMPLING does not leave sampling")
     main, phones = s.record_both(6.0, lambda: p.pad(0))
     air = log.wait("on air", 1, s.pump)
     c.expect(air, "the take does not go on air")
@@ -418,7 +418,7 @@ def record_take(r, c, pad=0, log=None):
     log = log or Log(r)
     if lamp_level(s.lamps, LIVE_LAMP) == 0:
         p.press(LIVE_SAMPLING)
-        c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+        c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling")
     before = deck_state(r)
     armed, _ = r.at_beat(0.5, s.pump)
     p.pad(pad)
@@ -431,7 +431,7 @@ def record_take(r, c, pad=0, log=None):
         c.notes.append("log: %s" % log.recent())
         c.expect(False, "the take does not finish: %s" % stuck(colours, watch))
     p.press(LIVE_SAMPLING)
-    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "LIVE SAMPLING does not leave sampling")
+    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "SAMPLING does not leave sampling")
     return log, armed
 
 
@@ -475,7 +475,7 @@ def check_retro(r, c):
     p.shift_pad(1)
     c.expect(not log.wait("finished:", 1, s.pump), "SHIFT + an empty pad keeps bars outside sampling")
     p.press(LIVE_SAMPLING)
-    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling")
     pressed, _ = r.at_beat(1.5, s.pump)
     t = time.monotonic()
     p.hold(SHIFT, True)
@@ -485,7 +485,7 @@ def check_retro(r, c):
     c.measure("retro_seconds", round(time.monotonic() - t, 2))
     c.expect(done and "4 beats" in done, "no four-beat retro take: %s" % done)
     p.press(LIVE_SAMPLING)
-    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "LIVE SAMPLING does not leave sampling")
+    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "SAMPLING does not leave sampling")
     p.pad(1)
     c.expect(log.wait("on air", 3, s.pump), "the retro take does not go on air")
     found = decode(s.record(4.5))
@@ -548,7 +548,7 @@ def check_sources(r, c):
     done = log.wait("finished:", 6, s.pump)
     c.expect(done and "TAKE 2" in done and "4 beats" in done, "REC does not record take 2 from MAIN: %s" % done)
     p.press(LIVE_SAMPLING)
-    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "LIVE SAMPLING does not leave sampling")
+    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "SAMPLING does not leave sampling")
     p.pad(0)  # take 1 off and take 2 on, on the same bar
     p.pad(1)
     c.expect(log.wait("TAKE 2 on air", 4, s.pump), "take 2 does not go on air")
@@ -606,7 +606,7 @@ def check_rerecord(r, c):
     p, s = Panel(r), r.session
     log, old = take_on_main(r, c)
     p.press(LIVE_SAMPLING)
-    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling")
     armed, _ = r.at_beat(0.5, s.pump, lead=rig.RECORD_LEAD)
     main = s.record(9.0, lambda: p.rec_pad(0))
     done = log.wait("finished:", 2, s.pump)
@@ -645,14 +645,14 @@ def check_undo(r, c):
     p, s = Panel(r), r.session
     log, old = take_on_main(r, c)
     p.press(LIVE_SAMPLING)
-    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling")
     armed, _ = r.at_beat(0.5, s.pump, lead=rig.RECORD_LEAD)
     p.rec_pad(0)
     c.expect(log.wait("finished:", 7, s.pump), "the replacement does not finish")
     new = bar(bar_at(armed) + 1)
     c.expect(log.wait("UNDO step 2 kept", 3, s.pump), "the replacement is not a step of the history")
     p.press(LIVE_SAMPLING)
-    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "LIVE SAMPLING does not leave sampling")
+    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "SAMPLING does not leave sampling")
     for what, press, want in (("undo", lambda: p.press(NUDGE_DOWN), old), ("redo", lambda: p.press(NUDGE_UP), new)):
         r.at_beat(1.5, s.pump, lead=rig.RECORD_LEAD)
         found = decode(s.record(4.0, press))
@@ -1379,7 +1379,7 @@ def check_direct(r, c):
     p.hold(SHIFT, False)
     c.expect(log.wait("finished:", 5, s.pump), "SHIFT + a pad reads nothing: %s" % log.recent())
     p.press(LIVE_SAMPLING)
-    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "LIVE SAMPLING does not leave sampling")
+    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "SAMPLING does not leave sampling")
     p.pad(0)
     s.pump(2.5)
     launch(r, c, log, 1)
@@ -1846,7 +1846,7 @@ def check_no_decks(r, c):
     p, s, log = Panel(r), r.session, Log(r)
     try:
         p.press(LIVE_SAMPLING)
-        c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+        c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling")
         r.bench.post("api/loss/100")
         c.expect(log.wait("CLOCK its own", 15, s.pump), "no own clock without the decks: %s" % log.recent())
         s.pump(8)  # until none is counted on the link
@@ -1906,7 +1906,7 @@ def check_clock_in(r, c):
         said = log.wait("CLOCK the MIDI clock's", 8, s.pump)
         c.expect(said, "the MIDI clock is not followed with players on LINK: %s" % log.recent())
         p.press(LIVE_SAMPLING)
-        c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+        c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling")
         s.pump(6)  # long enough to know which deck LINE IN plays, whose beats are not the ones asked for
         p.pad(1)
         done = log.wait("finished:", 9, s.pump)
@@ -1935,7 +1935,7 @@ def input_main(r, c, log):
     """SAMPLING, with INPUT turned to MAIN."""
     s = r.session
     Panel(r).press(LIVE_SAMPLING)
-    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling")
     for _ in range(8):  # one click at a time: past the deck MASTER follows, to MAIN
         s.send("enc %d 1" % KNOB_INPUT)
         if log.wait("INPUT MAIN", 0.6, s.pump):
@@ -2015,7 +2015,7 @@ def check_settings(r, c):
     c.expect(not monitor_heard(r, c), "PHONES plays LINE IN before the monitor is on")
     # In performing mode the monitor is off unless switched on. Sampling turns it on by itself.
     p.shift(LIVE_SAMPLING)
-    c.expect(log.wait("MONITOR on", 3, s.pump), "SHIFT + LIVE SAMPLING does not turn the monitor on")
+    c.expect(log.wait("MONITOR on", 3, s.pump), "SHIFT + SAMPLING does not turn the monitor on")
     s.pump(1.5)
     t = time.monotonic()
     r.reset(keep_data=True)
@@ -2025,7 +2025,7 @@ def check_settings(r, c):
     c.expect(monitor_heard(r, c), "the restart forgot the monitor")
     log = Log(r)
     p.press(LIVE_SAMPLING)
-    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling")
     s.pump(1.5)
     conf = rig.sh("find %s -name '*.conf' -exec cat {} + 2>/dev/null || true" % rig.q(r.data), check=False)
     c.measure("conf_lines", len(conf.splitlines()))
@@ -2079,7 +2079,7 @@ def check_input_vs_master(r, c):
     c.measure("decks_apart_beats", round(apart, 4))
     c.expect(round(apart) % 4 == 2 and abs(off) < 0.2, "the decks are not two beats apart: %.3f" % apart)
     p.press(LIVE_SAMPLING)
-    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
+    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling")
     for _ in range(4):
         s.send("enc %d 1" % KNOB_INPUT)  # not turn(): it waits for a still screen, which Rephrase never has
         if log.wait("INPUT deck 2", 1, s.pump):
@@ -2278,7 +2278,7 @@ def check_slow_write(r, c):
         s.pump(1.0)
         answer["toggled"] = time.monotonic()
         p.shift(LIVE_SAMPLING)  # the monitor is kept: a write starts
-        c.expect(log.wait("MONITOR on", 1.0, s.pump), "SHIFT + LIVE SAMPLING does not turn the monitor on")
+        c.expect(log.wait("MONITOR on", 1.0, s.pump), "SHIFT + SAMPLING does not turn the monitor on")
         s.pump(0.5)
         p.press(LIVE_SAMPLING)  # while that write waits, another control
         t = time.monotonic()
@@ -2300,7 +2300,7 @@ def check_slow_write(r, c):
     c.measure("gaps", gaps)
     c.measure("beat_error_frames_max", round(worst, 1))
     c.measure("mode_answer_seconds", round(answer.get("mode_seconds", 0), 2))
-    c.expect(answer.get("mode"), "LIVE SAMPLING does not answer while the stick writes: %s" % log.recent())
+    c.expect(answer.get("mode"), "SAMPLING does not answer while the stick writes: %s" % log.recent())
     c.expect(answer.get("pending"), "the monitor is written before the stick's delay is over")
     c.expect(len(found) >= 10 and is_bar_loop(loop) and sorted(set(loop)) == take,
              "the take on MAIN changes while the stick writes: %s" % loop)
@@ -2352,7 +2352,7 @@ def check_standby(r, c):
     """POWER saves the settings and hands the unit to the boot menu for standby. Last: the app is gone after it."""
     p, s, log = Panel(r), r.session, Log(r)
     p.shift(LIVE_SAMPLING)
-    c.expect(log.wait("MONITOR on", 3, s.pump), "SHIFT + LIVE SAMPLING does not turn the monitor on")
+    c.expect(log.wait("MONITOR on", 3, s.pump), "SHIFT + SAMPLING does not turn the monitor on")
     p.hold(POWER, True)
     s.pump(0.2)
     p.hold(POWER, False)

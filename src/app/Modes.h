@@ -1,10 +1,10 @@
-// Rephrase's two modes, picked with LIVE SAMPLING, plain code tested on the host (tests/modes_test.cpp).
+// Rephrase's two modes, picked with the SAMPLING key, plain code tested on the host (tests/modes_test.cpp).
 //
 // SAMPLING (recording): a page of its own with the input's last bars. The input monitor comes on, the knobs set INPUT,
 // LENGTH, GRID and OFFSET, and an empty pad arms a take.
 // PERFORMING: the layouts. The input monitor goes off, the knobs are for the selected take, and an empty pad does
 // nothing.
-// In both, SHIFT + an empty pad is a retro take, and SHIFT + LIVE SAMPLING switches the input monitor on its own.
+// In both, SHIFT + an empty pad is a retro take, and SHIFT + SAMPLING switches the input monitor on its own.
 #pragma once
 
 #include "gui/screens/home/HomeView.h"
@@ -21,7 +21,7 @@ struct ModeState
     bool monitor = false;  // LINE IN in PHONES
 };
 
-// LIVE SAMPLING pressed: SHIFT switches the monitor alone. Else the mode changes and takes the monitor with it.
+// The SAMPLING key pressed: SHIFT switches the monitor alone. Else the mode changes and takes the monitor with it.
 inline ModeState samplingPress(ModeState s, bool shift) noexcept
 {
     if (shift)

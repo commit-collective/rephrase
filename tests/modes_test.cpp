@@ -1,4 +1,4 @@
-// Rephrase's two modes (app/Modes.h): what an empty pad and LIVE SAMPLING do in each.
+// Rephrase's two modes (app/Modes.h): what an empty pad and the SAMPLING key do in each.
 #include "app/Browse.h"
 #include "app/Modes.h"
 #include "app/TakeNotice.h"

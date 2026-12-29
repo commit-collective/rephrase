@@ -2004,7 +2004,7 @@ void Home::setMode(ModeState to)
         setInputMonitor(to.monitor);
 }
 
-// Into SAMPLING or out of it, as LIVE SAMPLING does
+// Into SAMPLING or out of it, as its key does
 void Home::setSampling(bool on)
 {
     if (on != view_.sampling)

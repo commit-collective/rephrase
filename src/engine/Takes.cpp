@@ -134,6 +134,14 @@ void TakeBank::play() noexcept
     updateTransport();
 }
 
+bool TakeBank::silent() const noexcept
+{
+    bool waits = staged_ != 0;
+    for (int i = 0; i < kTakes; ++i)
+        waits = waits || scheduler_.switching(i);
+    return transport_ == Transport::Stopped && ! stopping_ && ! waits;
+}
+
 void TakeBank::stop() noexcept
 {
     const double here = static_cast<double>(now_) + settings_.roundTripFrames;

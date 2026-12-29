@@ -238,6 +238,9 @@ keeps hearing what MAIN played before.
   if you want everything to wait as it does on MAIN. Recordings still start on GRID.
 - **SCENE again** brings what you hear in PHONES to MAIN on the next launch boundary, as a snapshot would. This always
   waits.
+- **STOP** silences PHONES, and MAIN's loop goes on for the audience. Press STOP again once PHONES is silent to turn CUE
+  off and stop MAIN on the next launch boundary. If a launch, a HOLD or an arrangement is on, STOP ends that first and
+  CUE stays on.
 - **SHIFT + SCENE** drops your changes. The pads go back to what they were when CUE came on, and CUE stays on. MAIN's effect
   keeps its settings.
 - **SHIFT + SAMPLING** adds LINE IN to PHONES without changing modes. Tapping the IN meter does the same on
@@ -311,7 +314,8 @@ Tap a knob's name or value to reset that parameter. **START** picks a part of th
 | STOP again, or STOP while paused | Stop immediately. |
 | PLAY after a stop | Restart the takes that STOP stopped, from the top on the next bar. |
 
-While CUE is on, these buttons act on what you hear in PHONES, and MAIN's loop goes on for the audience. Rephrase follows the tempo master and never takes over as master.
+While CUE is on, these buttons act on what you hear in PHONES, and MAIN's loop goes on for the audience.
+Once PHONES is silent, another STOP turns CUE off and stops MAIN. Rephrase follows the tempo master and never takes over as master.
 
 ### Build and drop
 

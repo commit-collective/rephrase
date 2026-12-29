@@ -362,17 +362,18 @@ private:
     void runMix();
     void dropMix(const char* why);
     void fillArranger(const Arrangement* a, double nowMs);
-    bool transport(engine::TakeCommand::Kind kind); // PLAY or STOP, false when it could not be sent
-    const char* switchText() const noexcept;        // why a press is refused while they wait
-    bool switching() const noexcept;                // a snapshot armed waits for its bar
-    bool switchWaits(int slot);                     // the pad's part of a snapshot waits for its bar: a note says so
-    void cancelLaunches();                          // STOP: what waits still switches, off MAIN
-    bool recordingHolds(const char* what);          // a take records, so `what` has to wait: a note says so
-    bool canStep(const char* what);                 // no take records, no edit or snapshot waits: else a note says so
-    std::uint32_t onMain() const noexcept;          // the pads on MAIN, or going on, one bit each
-    Snapshot heardNow() const;                      // what a step key stores: a take on MAIN as VARY has it now
-    bool freeHistory();                             // the oldest step let go for memory, false when none
-    bool uncopied() const;                          // a playing take memory could not copy
+    bool transport(engine::TakeCommand::Kind kind,
+                   bool keepCue = false);    // PLAY or STOP, false when it could not be sent
+    const char* switchText() const noexcept; // why a press is refused while they wait
+    bool switching() const noexcept;         // a snapshot armed waits for its bar
+    bool switchWaits(int slot);              // the pad's part of a snapshot waits for its bar: a note says so
+    void cancelLaunches();                   // STOP: what waits still switches, off MAIN
+    bool recordingHolds(const char* what);   // a take records, so `what` has to wait: a note says so
+    bool canStep(const char* what);          // no take records, no edit or snapshot waits: else a note says so
+    std::uint32_t onMain() const noexcept;   // the pads on MAIN, or going on, one bit each
+    Snapshot heardNow() const;               // what a step key stores: a take on MAIN as VARY has it now
+    bool freeHistory();                      // the oldest step let go for memory, false when none
+    bool uncopied() const;                   // a playing take memory could not copy
     bool copied(const engine::TakesSnapshot& s) const; // every playing take's audio has its own asset
     bool takeLoaded(const LoadedSession& loaded);      // a loaded session applied, false while it cannot be
     bool replaceSession(const LoadedSession& with);    // the pads and all that goes with them, as takeLoaded()

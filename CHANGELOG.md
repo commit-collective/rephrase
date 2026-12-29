@@ -31,6 +31,7 @@ with its key, and the screen takes about half the processor time it did.
 - EXIT LOOP lets go of MAIN's loop on the next bar.
 - The CLOCK+BEATS choice of MIDI SYNC is called + BEATS.
 - In CUE, takes, snapshots and STOP take effect as you press and stay in time. CUE QUANTIZE in the settings makes them wait.
+- In CUE, STOP again once PHONES is silent turns CUE off and stops MAIN.
 
 ### Views
 

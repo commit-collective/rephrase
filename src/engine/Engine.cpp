@@ -350,6 +350,8 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         bank_.play();
         break;
     case K::Stop:
+        if (! c.keepCue && bank_.silent() && cueState() == CueState::On) // PHONES has stopped: MAIN too
+            bank_.leaveCue();
         settleMainFx();
         bank_.stop();
         nextLoop_ = {}; // with the takes, on their bar or now

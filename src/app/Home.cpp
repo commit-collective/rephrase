@@ -224,14 +224,17 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         transport(engine::TakeCommand::Kind::Play);
         break;
     case H::Stop:
+    {
+        const bool keepCue = gate_.on() || arranging(); // this STOP has something to end already
         endHold();
         clockTapped_ = false;
-        if (transport(engine::TakeCommand::Kind::Stop))
+        if (transport(engine::TakeCommand::Kind::Stop, keepCue))
         {
             cancelLaunches();
             stopArranger();
         }
         break;
+    }
     case H::Arrange:
         playArrangement();
         break;
@@ -2201,10 +2204,11 @@ bool Home::sendAudio(int slot, std::uint32_t id, AudioPool::Handle asset)
     return engine_.send(c);
 }
 
-bool Home::transport(engine::TakeCommand::Kind kind)
+bool Home::transport(engine::TakeCommand::Kind kind, bool keepCue)
 {
     engine::TakeCommand t;
     t.kind = kind;
+    t.keepCue = keepCue;
     const bool sent = kind == engine::TakeCommand::Kind::Play ? sendOnBar(t) : engine_.send(t);
     if (! sent)
         notify("TOO MANY PRESSES AT ONCE");

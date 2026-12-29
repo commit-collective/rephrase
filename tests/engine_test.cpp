@@ -986,6 +986,52 @@ void cue()
     CHECK(loudest(rig.mainL, 57 * kFpb, 70 * kFpb) == 0.0f && plays(rig.phonesL, 65, 70, engine::levelGain(-60)));
 }
 
+// STOP in the cue silences PHONES, and once it is silent another one ends the cue: MAIN stops on the bar
+void stopEndsCue()
+{
+    using K = engine::TakeCommand::Kind;
+    using Cue = engine::CueState;
+    Rig rig;
+    rig.clicks = true;
+    rig.inputEnd = static_cast<std::int64_t>(9 * kFpb);
+    const auto capacity = rig.engine.takeCapacity();
+    std::vector<float> buffer(2 * static_cast<std::size_t>(capacity));
+    const auto state = [&rig] { return rig.engine.takes().cue; };
+    const auto heard = [](const std::vector<float>& v, int beat)
+    { return loudest(v, (beat - 0.1) * kFpb, (beat + 0.1) * kFpb) > 0.01f; };
+    rig.runUntil(kFpb / 2);
+    send(rig, K::Arm, 0, &buffer, capacity);
+    rig.runUntil(10 * kFpb);
+    send(rig, K::Main, 0); // on MAIN from beat 12
+    rig.runUntil(17.5 * kFpb);
+    send(rig, K::Cue, 0);
+    rig.runUntil(18.5 * kFpb);
+    send(rig, K::Stop, 0); // PHONES stops on beat 20
+    rig.runUntil(19 * kFpb);
+    send(rig, K::Stop, 0); // at once
+    rig.runUntil(22.5 * kFpb);
+    CHECK(state() == Cue::On && heard(rig.mainL, 22) && ! heard(rig.phonesL, 21));
+    send(rig, K::Main, 0); // a launch that waits is all that this one calls off
+    rig.runUntil(23 * kFpb);
+    send(rig, K::Stop, 0);
+    rig.runUntil(25.5 * kFpb);
+    CHECK(state() == Cue::On && ! heard(rig.phonesL, 25));
+    engine::TakeCommand keep;
+    keep.kind = K::Stop;
+    keep.keepCue = true;
+    CHECK(rig.engine.send(keep));
+    rig.runUntil(26 * kFpb);
+    CHECK(state() == Cue::On);
+    send(rig, K::Stop, 0); // MAIN goes on up to beat 28
+    rig.runUntil(26.5 * kFpb);
+    CHECK(state() == Cue::Leaves);
+    rig.runUntil(34.5 * kFpb);
+    CHECK(state() == Cue::Off && heard(rig.mainL, 27) && ! heard(rig.mainL, 29) && ! heard(rig.mainL, 33));
+    send(rig, K::Play, 0); // what the first STOP stopped, on MAIN again
+    rig.runUntil(38.5 * kFpb);
+    CHECK(heard(rig.mainL, 37));
+}
+
 // CUE QUANTIZE off: what is asked for in the cue is heard in PHONES at once, and from the bar on it is to the sample
 // what it is when it waits. MAIN goes on, and the end of the cue still waits.
 void cueAtOnce()
@@ -1109,6 +1155,7 @@ int main()
     loopAloneOnTheKeys();
     loopIntoTake();
     cue();
+    stopEndsCue();
     cueAtOnce();
     beatOfMain();
     if (failures != 0)

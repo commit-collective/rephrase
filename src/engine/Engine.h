@@ -108,7 +108,7 @@ struct TakeCommand
     bool fxOn = false;           // the same
     std::uint32_t pads = 0;      // Drop: one bit each
     bool drop = false;           // SwitchGo: MAIN's effect changes as the pads switch
-    bool keepCue = false;        // SwitchGo: a cue about to end goes on
+    bool keepCue = false;        // SwitchGo: a cue about to end goes on. Stop: with nothing playing it stays on too
     LoopSpec loop;               // Loop, SwitchGo with `setLoop`
     bool loopLast = false;       // Loop: the last beats played, as many as `loop` has
     bool setLoop = false;        // SwitchGo: MAIN's loop becomes `loop` as the pads switch

@@ -169,6 +169,7 @@ public:
     void stop() noexcept;
     Transport transport() const noexcept { return transport_; }
     bool stopping() const noexcept { return stopping_; } // STOP waits for its bar
+    bool silent() const noexcept;                        // nothing plays, and nothing waits to
 
     void setSettings(const TakeSettings& s) noexcept;
     const TakeSettings& settings() const noexcept { return settings_; }

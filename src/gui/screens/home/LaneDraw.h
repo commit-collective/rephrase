@@ -54,6 +54,7 @@ bool showsLineIn(const TimelineView::Lane* input);
 void inputWave(DrawList& dl, const HomeView& view, const ::gui::tokens::Palette& p, const TimelineView::Lane* input,
                const Axis& a, const RectF& r);
 RectF rectOf(const Box& b);
+inline constexpr float kWaveTagH = 15;
 // A word over a waveform's left or right end: which sound it is, or what the DJ has to know of it
 void waveTag(DrawList& dl, const UiContext& ctx, const RectF& r, Align side, std::string_view text,
              std::uint32_t colour);

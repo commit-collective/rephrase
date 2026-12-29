@@ -39,7 +39,7 @@ void bars(DrawList& dl, const SequenceView& s, const UiContext& ctx)
                     right = beatX(s, static_cast<float>(4 * std::min(bar + step, count)));
         const bool current = s.moves && now >= bar && now < bar + step;
         dl.fill({x, kSequenceBox.y, right - x - 2, kSequenceBarH}, current ? p.text : p.surface);
-        dl.text(x + (right - x - 2) * 0.5f, kSequenceBox.y + kSequenceBarH * 0.5f, Align::Centre, TextStyleId::Caption,
+        dl.text(x + (right - x - 2) * 0.5f, kSequenceBox.y + kSequenceBarH * 0.5f, Align::Centre, TextStyleId::Label,
                 current ? p.bg : p.muted, std::to_string(bar + 1));
         dl.fill({x, kSequenceRows.y, 1, kSequenceRows.h}, p.unlit);
     }
@@ -150,9 +150,9 @@ void labels(DrawList& dl, const HomeView& view, const SequenceView::Row& row, co
     padName(dl, ctx, c.name.empty() ? std::string("TAKE ") + std::to_string(row.pad + 1) : c.name, kNameX, top, nameW,
             selected, p.text, false);
     if (tall && c.tempoOff)
-        dl.text(kNameX, under, Align::Left, TextStyleId::Caption, p.warn, "TEMPO");
+        dl.text(kNameX, under, Align::Left, TextStyleId::Label, p.warn, "TEMPO");
     else if (tall && c.state == TakeCell::State::Playing)
-        dl.text(kNameX, under, Align::Left, TextStyleId::Caption, p.muted,
+        dl.text(kNameX, under, Align::Left, TextStyleId::Label, p.muted,
                 beatsText(row.round) + (row.round == 1 ? " BEAT" : " BEATS"));
     if (c.onMain && c.heardBars > 0)
     {
@@ -161,7 +161,7 @@ void labels(DrawList& dl, const HomeView& view, const SequenceView::Row& row, co
         dl.text(x, top, Align::Left, TextStyleId::Label, colour,
                 std::to_string(c.heardBars) + (c.heardBars == 1 ? " BAR" : " BARS"));
         if (tall)
-            dl.text(x, under, Align::Left, TextStyleId::Caption, c.stale ? p.warn : p.muted,
+            dl.text(x, under, Align::Left, TextStyleId::Label, c.stale ? p.warn : p.muted,
                     c.stale ? "TOO LONG" : "HEARD");
     }
     if (view.page == HomePage::None && view.takes.browseTake >= 0 &&

@@ -156,7 +156,7 @@ void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const Lin
     if (d.master)
         dl.text(right, mid, Align::Right, TextStyleId::Heading, p.master, "M");
     else if (d.sync)
-        dl.text(right, mid, Align::Right, TextStyleId::Caption, p.sync, "SYNC");
+        dl.text(right, mid, Align::Right, TextStyleId::Label, p.sync, "SYNC");
     if (d.hasStatus && d.tempo > 0)
     {
         std::snprintf(text, sizeof text, "%.1f", d.tempo);
@@ -188,7 +188,7 @@ void layoutSelector(DrawList& dl, const HomeView& view, const UiContext& ctx)
             controlFill(dl, box, p.accent);
         else
             controlFrame(dl, box, p.line, static_cast<float>(tk::borderHairline));
-        dl.text(box.x + box.w * 0.5f, box.y + box.h * 0.5f, Align::Centre, TextStyleId::Caption,
+        dl.text(box.x + box.w * 0.5f, box.y + box.h * 0.5f, Align::Centre, TextStyleId::Label,
                 on ? p.onAccent : p.muted, kLayoutNames[i]);
     }
 }
@@ -207,7 +207,7 @@ void ownTile(DrawList& dl, const HomeView& view, const UiContext& ctx, float x)
         char text[16];
         std::snprintf(text, sizeof text, "%d", link.number);
         dl.text(x + kTilePad, mid - 8, Align::Left, TextStyleId::Heading, p.text, text);
-        dl.text(x + kTilePad, mid + 11, Align::Left, TextStyleId::Caption, p.sync, "SYNC");
+        dl.text(x + kTilePad, mid + 11, Align::Left, TextStyleId::Label, p.sync, "SYNC");
     }
     else
     {
@@ -220,8 +220,8 @@ void ownTile(DrawList& dl, const HomeView& view, const UiContext& ctx, float x)
                                                             : Words{"NO", "NUM."};
         const bool warn =
             link.phase == Phase::NoNetwork || link.phase == Phase::NoNumber || link.phase == Phase::NoCable;
-        dl.text(x + kTilePad, mid - 7, Align::Left, TextStyleId::Caption, warn ? p.warn : p.muted, why.first);
-        dl.text(x + kTilePad, mid + 8, Align::Left, TextStyleId::Caption, warn ? p.warn : p.muted, why.second);
+        dl.text(x + kTilePad, mid - 7, Align::Left, TextStyleId::Label, warn ? p.warn : p.muted, why.first);
+        dl.text(x + kTilePad, mid + 8, Align::Left, TextStyleId::Label, warn ? p.warn : p.muted, why.second);
     }
     layoutSelector(dl, view, ctx);
 }
@@ -279,8 +279,8 @@ float noteText(DrawList& dl, const HomeView& view, const UiContext& ctx, float y
 {
     if (view.note.empty())
         return right;
-    dl.text(right, y, Align::Right, TextStyleId::Caption, ctx.palette.warn, view.note);
-    return right - ctx.measure(TextStyleId::Caption, view.note) - tk::space[5];
+    dl.text(right, y, Align::Right, TextStyleId::BodyStrong, ctx.palette.warn, view.note);
+    return right - ctx.measure(TextStyleId::BodyStrong, view.note) - tk::space[5];
 }
 // The input deck and its track, as the drive it is on names it, or the input inside Rephrase, centred on `y`. The
 // note for the DJ at the right.
@@ -292,7 +292,7 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y,
     right = noteText(dl, view, ctx, y, right);
     if (link.internal != 0) // cut from Rephrase itself: no deck, no track
     {
-        dl.text(kLeft, y, Align::Left, TextStyleId::Caption, p.accent, inputText(link.internal));
+        dl.text(kLeft, y, Align::Left, TextStyleId::Label, p.accent, inputText(link.internal));
         return;
     }
     char text[64];
@@ -303,8 +303,8 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y,
                                                             : "LINE IN ON THE OWN CLOCK");
     else
         std::snprintf(text, sizeof text, "DECK %d", link.followed);
-    dl.text(kLeft, y, Align::Left, TextStyleId::Caption, p.muted, text);
-    const float x = kLeft + ctx.measure(TextStyleId::Caption, "DECK 0") + tk::space[4];
+    dl.text(kLeft, y, Align::Left, TextStyleId::Label, p.muted, text);
+    const float x = kLeft + ctx.measure(TextStyleId::Label, "DECK 0") + tk::space[4];
     if (link.followed == 0)
         return;
     if (link.titleState == T::Found)
@@ -352,7 +352,7 @@ TakeHead takeHead(DrawList& dl, const HomeView& view, const UiContext& ctx, floa
     const auto& c = view.takes.cells[static_cast<std::size_t>(sel)];
     char text[24];
     std::snprintf(text, sizeof text, browsed ? "PUSH FOR TAKE %d" : "TAKE %d", sel + 1);
-    takeTag(dl, ctx, x, y, Align::Left, text, ! browsed, p.accent);
+    takeTag(dl, ctx, x, y, Align::Left, text, ! browsed, p.text);
     x += ctx.measure(TextStyleId::Label, text) + 2 * tk::space[2];
     if (c.bpm > 0)
     {
@@ -475,10 +475,10 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
         std::snprintf(text, sizeof text, "%.1f", tempo);
     else
         std::snprintf(text, sizeof text, "--.-");
-    const float tempoW = ctx.measure(TextStyleId::ValueL, text), unitW = ctx.measure(TextStyleId::Caption, "BPM");
+    const float tempoW = ctx.measure(TextStyleId::ValueL, text), unitW = ctx.measure(TextStyleId::Label, "BPM");
     const float tempoX = std::round(kMasterX - (tempoW + tk::space[1] + unitW) / 2);
     dl.text(tempoX, kValueY, Align::Left, TextStyleId::ValueL, tempo > 0 && ! waits ? p.text : p.muted, text);
-    dl.text(tempoX + tempoW + tk::space[1], kValueY + 4, Align::Left, TextStyleId::Caption, p.muted, "BPM");
+    dl.text(tempoX + tempoW + tk::space[1], kValueY + 4, Align::Left, TextStyleId::Label, p.muted, "BPM");
 
     dl.text(kInputX, kLabelY, Align::Centre, TextStyleId::Label, p.muted, view.link.direct ? "DIRECT" : "INPUT");
     if (view.link.internal != 0)

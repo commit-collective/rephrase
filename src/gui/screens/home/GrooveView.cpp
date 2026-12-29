@@ -31,9 +31,9 @@ void grooveGrid(DrawList& dl, const HomeView& view, const UiContext& ctx)
                                      : view.groove.ready && view.groove.pads ? kGrooveCell[column]
                                                                              : kFaint));
         if (view.groove.pick[row] == pick)
-            controlMark(dl, {b.x, b.y, b.w, b.h}, p.text, 3);
-        if (column == 0) // over the row's cells: it is wider than one
-            dl.text(b.x + 6, b.y + 12, Align::Left, TextStyleId::Caption, on ? p.bg : p.text, look.name);
+            selectedMark(dl, {b.x, b.y, b.w, b.h}, p);
+        if (column == 0)
+            dl.text(b.x + 7, b.y + 15, Align::Left, TextStyleId::BodyStrong, on ? p.bg : p.text, look.name);
     }
 }
 
@@ -46,8 +46,8 @@ void grooveNames(DrawList& dl, const HomeView& view, const UiContext& ctx)
         if (view.groove.heard[row] != 0)
         {
             const auto& look = kGrooveLook[row];
-            dl.text(x, y, Align::Left, TextStyleId::Label, opaque(look.rgb), look.name);
-            x += ctx.measure(TextStyleId::Label, look.name) + tk::space[3];
+            dl.text(x, y, Align::Left, TextStyleId::BodyStrong, opaque(look.rgb), look.name);
+            x += ctx.measure(TextStyleId::BodyStrong, look.name) + tk::space[3];
         }
     if (! view.groove.on())
         dl.text(x, y, Align::Left, TextStyleId::Label, p.muted,

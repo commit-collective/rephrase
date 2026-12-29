@@ -26,10 +26,4 @@ inline void controlOver(DrawList& dl, const RectF& r, std::uint32_t argb, float 
     const float in = width * 0.5f - 1;
     dl.stroke({r.x + in, r.y + in, r.w - 2 * in, r.h - 2 * in}, argb, width, std::max(kControlRadius - in, 0.0f));
 }
-// An outline drawn wholly inside `r`: a stroke grows out by half its width, so it goes in by as much
-inline void controlMark(DrawList& dl, const RectF& r, std::uint32_t argb, float width)
-{
-    const float side = width * 0.5f;
-    dl.stroke({r.x + side, r.y + side, r.w - width, r.h - width}, argb, width, std::max(kControlRadius - side, 0.0f));
-}
 } // namespace gui

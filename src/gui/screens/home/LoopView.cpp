@@ -61,7 +61,7 @@ void head(DrawList& dl, const HomeView& view, const UiContext& ctx)
     {
         const RectF r{exit.x, exit.y, exit.w, exit.h};
         if (loop.leaves)
-            controlMark(dl, r, opaque(kLoopRgb), 2);
+            controlFrame(dl, r, opaque(kLoopRgb), 2);
         else
             controlFill(dl, r, opaque(kLoopRgb));
         dl.text(exit.x + exit.w * 0.5f, y, Align::Centre, TextStyleId::HeadingS, loop.leaves ? opaque(kLoopRgb) : p.bg,
@@ -69,7 +69,7 @@ void head(DrawList& dl, const HomeView& view, const UiContext& ctx)
         right = exit.x - 30;
     }
     if (! view.note.empty())
-        dl.text(right, y, Align::Right, TextStyleId::Label, p.warn, view.note);
+        dl.text(right, y, Align::Right, TextStyleId::BodyStrong, p.warn, view.note);
     else
         dl.text(right, y, Align::Right, TextStyleId::Label, loop.leaves ? opaque(kLoopRgb) : p.muted, hintOf(loop));
 }
@@ -127,7 +127,7 @@ void keys(DrawList& dl, const LoopView& loop, const ::gui::tokens::Palette& p)
         const bool full = lit && ! loop.leaves && ! loop.waits; // waiting to start or to let go, it is only tinted
         controlFill(dl, r, full ? orange : lit ? opaque(kLoopRgb, 0.22f) : p.unlit);
         if (pad == loop.head())
-            controlMark(dl, r, p.text, 2);
+            selectedMark(dl, r, p);
         else if (! full)
             controlFrame(dl, r, lit ? orange : pad % 4 == 0 ? p.muted : p.lineStrong, 1);
         char text[16];

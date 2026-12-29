@@ -30,7 +30,7 @@ inline std::uint32_t opaque(std::uint32_t rgb, float opacity = 1) noexcept
 }
 
 // The selected take is white, on the pads as on the screen. Violet is for the app's own controls.
-// Its frame, in the place of the pad's
+// The frame of what is selected or in use among boxes, in the place of the box's own
 inline void selectedMark(DrawList& dl, const RectF& r, const ::gui::tokens::Palette& p)
 {
     controlOver(dl, r, p.text, 4);
@@ -49,20 +49,21 @@ inline void takeTag(DrawList& dl, const UiContext& ctx, float x, float y, Align 
     dl.text(x, y, align, TextStyleId::Label, selected ? ctx.palette.bg : ink, take);
 }
 
-// The browse knob's cursor: violet corners flush with the box's own corners, apart from the selected take's frame
+// The browse knob's cursor: white corners a little past the box's own, so that they show over the selected take's
+// frame too
 inline void browseMark(DrawList& dl, const RectF& r, const ::gui::tokens::Palette& p)
 {
-    constexpr float kLen = 9, kW = 2;
-    const float x0 = r.x, y0 = r.y, x1 = r.x + r.w, y1 = r.y + r.h;
+    constexpr float kLen = 12, kW = 4, kOut = 2;
+    const float x0 = r.x - kOut, y0 = r.y - kOut, x1 = r.x + r.w + kOut, y1 = r.y + r.h + kOut;
     for (const float x : {x0, x1 - kLen})
     {
-        dl.fill({x, y0, kLen, kW}, p.accent);
-        dl.fill({x, y1 - kW, kLen, kW}, p.accent);
+        dl.fill({x, y0, kLen, kW}, p.text);
+        dl.fill({x, y1 - kW, kLen, kW}, p.text);
     }
     for (const float y : {y0, y1 - kLen})
     {
-        dl.fill({x0, y, kW, kLen}, p.accent);
-        dl.fill({x1 - kW, y, kW, kLen}, p.accent);
+        dl.fill({x0, y, kW, kLen}, p.text);
+        dl.fill({x1 - kW, y, kW, kLen}, p.text);
     }
 }
 

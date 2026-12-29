@@ -56,7 +56,7 @@ void barLines(DrawList& dl, const ArrangerView& v, const tk::Palette& p)
         const float x = xOf(v, 4.0 * bar);
         dl.fill({x, b.y, 1, b.h}, ::gui::theme::withOpacity(p.muted, bar % (4 * step) == 0 ? 0.6f : 0.25f));
         if (bar % (4 * step) == 0 || xOf(v, 4.0 * step) - xOf(v, 0) >= 30)
-            dl.text(x + 3, kArrangerBarsTop + 9, Align::Left, TextStyleId::Caption, p.muted, std::to_string(bar + 1));
+            dl.text(x + 3, kArrangerBarsTop + 9, Align::Left, TextStyleId::Label, p.muted, std::to_string(bar + 1));
     }
 }
 } // namespace
@@ -80,7 +80,7 @@ void arrangerLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
     dl.text(lanes.x, kTitleY, Align::Left, TextStyleId::Heading, p.text, title);
     dl.text(lanes.x + ctx.measure(TextStyleId::Heading, title) + tk::space[5], kTitleY, Align::Left, TextStyleId::Label,
             v.recording ? p.danger : p.muted, placeText(v));
-    dl.text(lanes.x + lanes.w, kTitleY, Align::Right, TextStyleId::Caption, p.warn, view.note);
+    dl.text(lanes.x + lanes.w, kTitleY, Align::Right, TextStyleId::BodyStrong, p.warn, view.note);
     if (! there)
     {
         const float x = lanes.x + lanes.w * 0.5f, y = lanes.y + lanes.h * 0.5f;
@@ -114,8 +114,8 @@ void arrangerLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
                 dl.fill({r.x, r.y, 3, r.h}, p.on);
             if (r.w > 60 && c.take < static_cast<int>(v.names.size()))
                 dl.text(
-                    r.x + 8, mid, Align::Left, TextStyleId::Caption, p.text,
-                    fittedName(ctx.measure, TextStyleId::Caption, v.names[static_cast<std::size_t>(c.take)], r.w - 12));
+                    r.x + 8, mid, Align::Left, TextStyleId::Label, p.text,
+                    fittedName(ctx.measure, TextStyleId::Label, v.names[static_cast<std::size_t>(c.take)], r.w - 12));
         }
         for (const double beat : lane.turns)
             dl.fill({xOf(v, beat), b.y + b.h - 4, 2, 3}, p.warn);

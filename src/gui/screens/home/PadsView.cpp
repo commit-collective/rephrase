@@ -77,7 +77,7 @@ void bigPad(DrawList& dl, const HomeView& view, const UiContext& ctx, int pad)
         const RectF band{r.x + kPad, r.y + kWaveY, r.w - 2 * kPad, r.h - kWaveY - kWaveBottom};
         wholeTake(dl, ctx, c, c.overview, band, view.waveStyle, 0, takeHeadInk(view, p));
         if (c.onMain && c.heardBars > 0)
-            waveTag(dl, ctx, {band.x, band.y + band.h - 11, band.w, 11}, Align::Right,
+            waveTag(dl, ctx, {band.x, band.y + band.h - kWaveTagH, band.w, kWaveTagH}, Align::Right,
                     std::to_string(c.heardBars) + (c.heardBars == 1 ? " BAR" : " BARS"), c.stale ? p.warn : p.muted);
     }
     if (pad == takes.selected && c.state != S::Empty)
@@ -105,8 +105,8 @@ void bigPad(DrawList& dl, const HomeView& view, const UiContext& ctx, int pad)
         const char* scale = c.tempoScale > 1.5f ? "x2" : c.tempoScale < 0.75f ? "/2" : "";
         if (*scale != 0 && c.state == S::Playing)
         {
-            dl.text(right, top, Align::Right, TextStyleId::Caption, k.text, scale);
-            right -= ctx.measure(TextStyleId::Caption, scale) + tk::space[1];
+            dl.text(right, top, Align::Right, TextStyleId::Label, k.text, scale);
+            right -= ctx.measure(TextStyleId::Label, scale) + tk::space[1];
         }
     }
     const std::string state = stateText(c, look);
@@ -185,7 +185,7 @@ void snapshotKey(DrawList& dl, const SnapshotsView& s, const UiContext& ctx, int
                  : c.stored   ? p.muted
                               : p.line,
                  static_cast<float>(armed || current ? tk::borderFocus : tk::borderHairline));
-    dl.text(r.x + r.w * 0.5f, r.y + 9, Align::Centre, TextStyleId::Caption, c.stored ? p.text : p.muted,
+    dl.text(r.x + r.w * 0.5f, r.y + 9, Align::Centre, TextStyleId::Label, c.stored ? p.text : p.muted,
             std::to_string(index + 1));
     if (! c.stored)
         return;

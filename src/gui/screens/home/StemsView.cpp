@@ -57,10 +57,10 @@ std::string fromText(const Players& from, const UiContext& ctx, float width)
 {
     if (from.count == 0)
         return "SILENT";
-    std::string text = "FROM ";
+    std::string text;
     for (int i = 0; i < from.count; ++i)
-        text += (i == 0 ? "" : " + ") + std::to_string(from.pads[static_cast<std::size_t>(i)] + 1);
-    return ctx.measure(TextStyleId::Caption, text) <= width ? text : "FROM " + std::to_string(from.count) + " TAKES";
+        text += (i == 0 ? "" : " ") + std::to_string(from.pads[static_cast<std::size_t>(i)] + 1);
+    return ctx.measure(TextStyleId::Label, text) <= width ? text : std::to_string(from.count) + " TAKES";
 }
 
 // A stem type's button: its name, and the takes it is heard from
@@ -74,11 +74,11 @@ void typeButton(DrawList& dl, const HomeView& view, const UiContext& ctx, int ty
     controlFill(dl, r, opaque(look.rgb, lit ? 1.0f : 0.15f));
     controlFrame(dl, r, opaque(look.rgb), static_cast<float>(tk::borderHairline));
     if (chosen)
-        controlMark(dl, r, p.text, 3);
+        selectedMark(dl, r, p);
     const std::uint32_t ink = lit ? p.bg : p.text;
     constexpr float kPad = 10;
     dl.text(b.x + kPad, b.y + 27, Align::Left, TextStyleId::BodyStrong, ink, look.name);
-    dl.text(b.x + kPad, b.y + 53, Align::Left, TextStyleId::Caption, ink, fromText(from, ctx, b.w - 2 * kPad));
+    dl.text(b.x + kPad, b.y + 53, Align::Left, TextStyleId::Label, ink, fromText(from, ctx, b.w - 2 * kPad));
 }
 
 // Where a stem is heard from: a waveform for each of its takes, under each other, as their loops go round
@@ -93,7 +93,7 @@ void stemRow(DrawList& dl, const HomeView& view, const UiContext& ctx, int type,
         return;
     }
     constexpr int kMostLanes = 3; // more would be too thin: the button counts them all
-    constexpr float kGap = 2, kTagH = 11;
+    constexpr float kGap = 2;
     const int lanes = std::min(from.count, kMostLanes);
     const float h = (b.h - static_cast<float>(lanes - 1) * kGap) / static_cast<float>(lanes);
     for (int i = 0; i < lanes; ++i)
@@ -112,10 +112,10 @@ void stemRow(DrawList& dl, const HomeView& view, const UiContext& ctx, int type,
                        : std::span<const base::WaveColumn>(c.overview),
                  wave, wave.x, wave.w, {WaveStyle::Solid, ink}, heard ? 0.85f : 0.35f);
         std::string tag = std::to_string(pad + 1) + "  " + (c.name.empty() ? std::string("UNNAMED") : c.name);
-        tag = fittedName(ctx.measure, TextStyleId::Caption, tag, wave.w * 0.6f);
-        waveTag(dl, ctx, {wave.x, wave.y, wave.w, kTagH}, Align::Left, tag, heard ? p.text : p.muted);
+        tag = fittedName(ctx.measure, TextStyleId::Label, tag, wave.w * 0.6f);
+        waveTag(dl, ctx, {wave.x, wave.y, wave.w, kWaveTagH}, Align::Left, tag, heard ? p.text : p.muted);
         if (! split)
-            waveTag(dl, ctx, {wave.x, wave.y, wave.w, kTagH}, Align::Right, "NOT SPLIT", p.muted);
+            waveTag(dl, ctx, {wave.x, wave.y, wave.w, kWaveTagH}, Align::Right, "NOT SPLIT", p.muted);
         if (heard && showsPlace(c))
             playheadIn(dl, wave, c.progress, takeHeadInk(view, p));
     }
@@ -175,7 +175,7 @@ void smallPad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
     if (s.state == TakeStems::State::Split)
         stemBars(dl, s, {r.x + kPad, r.y + kBarsY, r.w - 2 * kPad, r.h - kBarsY - kPad}, p);
     else if (s.state != TakeStems::State::NoTake)
-        dl.text(r.x + r.w * 0.5f, r.y + r.h * 0.6f, Align::Centre, TextStyleId::Caption, k.text, splitText(s, true));
+        dl.text(r.x + r.w * 0.5f, r.y + r.h * 0.6f, Align::Centre, TextStyleId::Label, k.text, splitText(s, true));
 }
 
 // A pad once a type is chosen: that stem of its take, in its colour where MAIN plays it. A take on MAIN without it has
@@ -211,7 +211,7 @@ void typePad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
     padName(dl, ctx, c.name, r.x + kNameX, r.y + kTopY, r.w - kNameX - kPad, pad == view.takes.selected, ink, false);
     if (! split)
     {
-        dl.text(r.x + r.w * 0.5f, r.y + r.h * 0.6f, Align::Centre, TextStyleId::Caption, p.muted, splitText(s, false));
+        dl.text(r.x + r.w * 0.5f, r.y + r.h * 0.6f, Align::Centre, TextStyleId::Label, p.muted, splitText(s, false));
         return;
     }
     constexpr float kChipH = 6, kChipRow = kChipH + 5;

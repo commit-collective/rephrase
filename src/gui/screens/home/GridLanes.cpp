@@ -19,7 +19,7 @@ namespace
 namespace tk = ::gui::tokens;
 
 constexpr float kTakeNameW = 170; // every take's name covers as much of its line
-constexpr float kLabelH = 14;     // a lane's caption, over its waveform
+constexpr float kLabelH = 16;     // a lane's caption, over its waveform
 
 void deckLane(DrawList& dl, const HomeView& view, const UiContext& ctx, const TimelineView::Lane& l, const RectF& r)
 {
@@ -54,9 +54,9 @@ void deckLane(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ti
             std::snprintf(text, sizeof text, "%d  %s", l.number, d.model.data());
     }
     const float y = l.live ? r.y + kLabelH * 0.5f + 1 : r.y + r.h * 0.5f;
-    dl.text(r.x + 5, y, Align::Left, TextStyleId::Caption, l.live ? p.text : p.muted, text);
+    dl.text(r.x + 5, y, Align::Left, TextStyleId::Label, l.live ? p.text : p.muted, text);
     if (l.master)
-        dl.text(r.x + r.w - 5, y, Align::Right, TextStyleId::Caption, p.master, "MASTER");
+        dl.text(r.x + r.w - 5, y, Align::Right, TextStyleId::Label, p.master, "MASTER");
     if (l.input)
         insideStroke(dl, r, p.danger, static_cast<float>(tk::borderFocus)); // the input deck: red, as REC
     if (view.browseDeck == l.number)

@@ -506,14 +506,17 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
     else
         dl.text(kInputX, kValueY, Align::Centre, TextStyleId::Heading, p.muted, "NONE");
 
-    // CUE: filled while what plays is heard in the headphones alone, and flashing softly so it is not forgotten. The
-    // beats until it turns on or off
+    // CUE: filled while what plays is heard in the headphones alone, and flashing softly on the beat so it is not
+    // forgotten. The beats until it turns on or off
     dl.text(kCueX, kLabelY, Align::Centre, TextStyleId::Label, view.cue == Cue::Off ? p.muted : p.cue, "CUE");
     if (view.cue == Cue::Off)
         dl.text(kCueX, kValueY, Align::Centre, TextStyleId::Heading, p.muted, "OFF");
     else if (view.cue == Cue::On)
-        boxed(kCueX, "PHONES", p.bg,
-              ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkSlowMs) ? p.cue : withAlpha(p.cue, kCueLow), true);
+    {
+        const bool onBeat = t.barShown > 0 ? t.phase - std::floor(t.phase) < 0.5f
+                                           : ::gui::theme::blinkOn(ctx.nowMs, tk::motionBlinkSlowMs);
+        boxed(kCueX, "PHONES", p.bg, onBeat ? p.cue : withAlpha(p.cue, kCueLow), true);
+    }
     else
     {
         std::snprintf(text, sizeof text, "%s %.1f", view.cue == Cue::Waits ? "IN" : "OUT",
@@ -601,13 +604,7 @@ void pageAround(DrawList& dl, const HomeView& view, const PageTitle& title, cons
     constexpr float kY = 74;
     around(dl, view, ctx);
     dl.text(kLeft, kY, Align::Left, TextStyleId::Heading, p.text, title.title);
-    float left = kLeft + ctx.measure(TextStyleId::Heading, title.title) + tk::space[4];
-    if (title.dot)
-    {
-        constexpr float kDot = 8;
-        dl.fill({left - tk::space[2], kY - kDot / 2, kDot, kDot}, p.text, kDot / 2);
-        left += kDot + tk::space[2];
-    }
+    const float left = kLeft + ctx.measure(TextStyleId::Heading, title.title) + tk::space[4];
     const bool busy = ! title.status.empty(), noted = ! view.note.empty();
     dl.text(title.right, kY, Align::Right, TextStyleId::Label,
             busy    ? p.accent

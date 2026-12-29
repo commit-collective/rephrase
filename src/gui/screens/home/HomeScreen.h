@@ -21,7 +21,6 @@ struct PageTitle
     std::string status; // what is going on, before the last note
     std::string rest;   // when there is neither
     float right = 0;    // where the row ends
-    bool dot = false;   // after the title: something is not saved
 };
 // What such a page has round its content: the header, the title row and the knobs' strip
 void pageAround(DrawList& dl, const HomeView& view, const PageTitle& title, const UiContext& ctx);

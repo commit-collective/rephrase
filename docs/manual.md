@@ -247,7 +247,7 @@ CUE comes on at once when MAIN has already played its takes through since the la
 header counts the beats until it has. What you launch before that still goes to MAIN. Press SCENE again to call it off.
 With nothing on MAIN, MAIN stays silent while you work.
 
-SCENE stays lit while CUE is on. The header shows PHONES in a cyan box that flashes softly. MAIN's loop has its effect in it, so the strip and
+SCENE stays lit while CUE is on. The header shows PHONES in a cyan box that flashes softly on the beat. MAIN's loop has its effect in it, so the strip and
 the FX knobs change only what you hear. The OUT meter shows what the audience gets.
 
 While **SAMPLING** is lit you hear the input in PHONES and none of the takes. They come back when you turn it off.
@@ -866,7 +866,7 @@ their takes. Rephrase starts with empty pads, and you load a session when you wa
 
 Press **PROJECT** to open the PROJECT page. At the left are three buttons: **NEW**, **SAVE NEW** and **SAVE OVER**. At the
 right are the saved sessions, newest first, each with how many takes are on its pads and its tracks, or the name you gave it.
-The one you last saved or loaded is green. A white dot after PROJECT means that something has changed since then.
+The one you last saved or loaded is green. An asterisk after PROJECT means that something has changed since then.
 
 Tap a button to use it. Tap a session to choose it, then **LOAD**, **RENAME** or **DELETE** under the list. SELECT goes
 through the three buttons and then the sessions, and its push presses the button or loads the session.

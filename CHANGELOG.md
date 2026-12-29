@@ -44,7 +44,7 @@ with its key, and the screen takes about half the processor time it did.
 - Pick the selected take again to select nothing. SELECTED TAKE in the settings says whether views A and C keep a row for it.
 - The takes' waveforms follow WAVEFORM in the settings. Only the stem page keeps the stems' colours.
 - The selected take is white on the pads and on the screen. Violet is for the app's own controls.
-- PHONES flashes softly in the header while CUE is on.
+- PHONES flashes softly on the beat in the header while CUE is on.
 - What you can press has round corners, and what only shows something is square.
 
 ### Sampling
@@ -95,7 +95,7 @@ with its key, and the screen takes about half the processor time it did.
 ### Sessions
 
 - The PROJECT page has large buttons for NEW, SAVE NEW and SAVE OVER beside the sessions, and larger text.
-- The session you last saved or loaded is green in the list, and a dot after PROJECT says you have changes to save.
+- The session you last saved or loaded is green in the list, and PROJECT shows an asterisk when you have changes to save.
 
 ### Screen
 

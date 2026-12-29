@@ -202,6 +202,7 @@ public:
     // The layout shown and the SLICE, HOT SLICE or FX page over it, for the way back (app/Pages.h)
     Page page() const noexcept { return {over_, static_cast<int>(view_.layout), view_.sampling}; }
     bool arranging() const noexcept { return arranger_.playing() || arranger_.recording(); }
+    void pickLayout(int index); // as BAR 1 to 4
     // Shows a layout or SAMPLING, or the SLICE, HOT SLICE or FX page over them
     void show(const Page& p)
     {
@@ -489,7 +490,6 @@ private:
     void readTakes(double nowMs);
     void readTitle();
     void setLayout(int index);
-    void pickLayout(int index);
     bool groovePage() const noexcept { return over_ == PageKind::Groove; }     // HOT SLICE
     bool slicePages() const noexcept { return slices(over_); }                 // SLICE or HOT SLICE: one waveform
     bool groovePads() const noexcept { return groovePage() && ! track_.on(); } // the pads are variations

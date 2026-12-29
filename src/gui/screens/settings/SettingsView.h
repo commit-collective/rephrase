@@ -3,6 +3,7 @@
 #pragma once
 
 #include "gui/screens/home/HomeLayout.h"
+#include "gui/screens/settings/ControlsView.h"
 
 #include <string>
 #include <vector>
@@ -20,14 +21,16 @@ struct SettingRow
 struct SettingGroupView
 {
     std::string name;
-    int first = 0, count = 0; // its rows
+    int first = 0, count = 0; // its rows, or the places the knob has in CONTROLS
     bool readings = false;    // the system's readings stand under its rows
+    bool controls = false;    // CONTROLS, which has no settings: its pages, then how far its shortcuts scroll
 };
 
 struct SettingsView
 {
     std::vector<SettingRow> rows;
     std::vector<SettingGroupView> groups;
+    ControlsView controls;
     int focus = 0;        // the row in focus. Its group is the one on screen
     bool editing = false; // the row in focus is being changed: its value shows what a push would keep
     std::string file;     // where the settings are kept
@@ -44,11 +47,12 @@ inline int groupInFocus(const SettingsView& v) noexcept
 
 inline constexpr int kGroupRows = 6; // the most a group has
 inline constexpr float kRowsTop = 58, kRowPitch = 56, kRowH = 52, kDetailTop = 401;
-inline constexpr float kGroupW = 160, kRowsLeft = home::kScreenLeft + kGroupW + 12, kChoicesLeft = 406;
+inline constexpr float kGroupPitch = 48, kGroupH = 44, kGroupW = 160, kRowsLeft = home::kScreenLeft + kGroupW + 12,
+                       kChoicesLeft = 406;
 
 inline home::Box groupBox(int group) noexcept
 {
-    return {home::kScreenLeft, kRowsTop + static_cast<float>(group) * kRowPitch, kGroupW, kRowH};
+    return {home::kScreenLeft, kRowsTop + static_cast<float>(group) * kGroupPitch, kGroupW, kGroupH};
 }
 // A row by its place in its group
 inline home::Box rowBox(int row) noexcept
@@ -70,14 +74,36 @@ inline home::Box stepBox(int row, bool up) noexcept
     return {up ? all.x + all.w - kW : all.x, all.y, kW, all.h};
 }
 
-// What is at a touch: a group, or a row and maybe a choice of it or a step
+// What is at a touch: a group, a row and maybe a choice of it or a step, or a place of CONTROLS
 struct SettingsHit
 {
     int group = -1;
     int row = -1; // in the view's rows
     int choice = -1;
     int step = 0;
+    int place = -1;    // the focus a page or a tab of CONTROLS stands for
+    bool page = false; // it is a page
+    bool list = false; // the shortcuts, to scroll
 };
+inline SettingsHit controlsAt(const ControlsView& c, const SettingGroupView& g, bool shortcuts, int x, int y) noexcept
+{
+    SettingsHit hit;
+    const int pages = static_cast<int>(c.pages.size());
+    if (tabBox(false).holds(x, y))
+        hit.place = g.first;
+    else if (tabBox(true).holds(x, y))
+        hit.place = g.first + pages;
+    else if (shortcuts)
+        hit.list = kShortcutsBox.holds(x, y);
+    else
+        for (int i = 0; i < pages; ++i)
+            if (pageBox(i).holds(x, y))
+            {
+                hit.place = g.first + i;
+                hit.page = true;
+            }
+    return hit;
+}
 inline SettingsHit settingsAt(const SettingsView& v, int x, int y) noexcept
 {
     SettingsHit hit;
@@ -90,6 +116,8 @@ inline SettingsHit settingsAt(const SettingsView& v, int x, int y) noexcept
     if (v.groups.empty())
         return hit;
     const auto& g = v.groups[static_cast<std::size_t>(groupInFocus(v))];
+    if (g.controls)
+        return controlsAt(v.controls, g, v.focus - g.first >= static_cast<int>(v.controls.pages.size()), x, y);
     for (int i = 0; i < g.count; ++i)
     {
         if (! rowBox(i).holds(x, y))

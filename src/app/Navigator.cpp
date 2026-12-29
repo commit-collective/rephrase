@@ -103,7 +103,7 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
     {
         if (e.control >= C::Bar1 && e.control <= C::Bar4)
         {
-            show({PageKind::Layout, static_cast<int>(e.control) - static_cast<int>(C::Bar1), false});
+            open({PageKind::Layout, static_cast<int>(e.control) - static_cast<int>(C::Bar1), false});
             return true;
         }
         if (e.control == C::LiveSampling) // Home does the rest
@@ -126,6 +126,16 @@ void Navigator::toggle(PageKind kind)
 {
     const Page under = home_.page();
     show({current().kind == kind ? PageKind::Layout : kind, under.layout, under.sampling});
+}
+
+void Navigator::open(const Page& p)
+{
+    const Page under = home_.page();
+    if (p.kind != PageKind::Layout)
+        return show({p.kind, under.layout, under.sampling});
+    show({p.kind, p.sampling ? under.layout : p.layout, p.sampling});
+    if (! p.sampling)
+        home_.pickLayout(p.layout); // as its key: the start screen goes
 }
 
 void Navigator::back()

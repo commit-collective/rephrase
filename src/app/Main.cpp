@@ -496,6 +496,8 @@ int run(hal::PlatformSettings settings)
         if (auto* touch = platform.touch())
             for (hal::TouchEvent t; touch->pop(t);)
             {
+                if (t.kind == hal::TouchEvent::Kind::Move && settingsPage.isOpen())
+                    settingsPage.drag(t.y);
                 if (t.kind != hal::TouchEvent::Kind::Down)
                     continue;
                 if (settingsPage.isOpen())
@@ -510,6 +512,8 @@ int run(hal::PlatformSettings settings)
                 else if (! navigator.touch(t.x, t.y))
                     home.touch(t.x, t.y);
             }
+        if (const auto page = settingsPage.takePage())
+            navigator.open(*page);
         settingsPage.set("input_monitor", home.view().inputMonitor ? "1" : "0"); // one state: the live one
         settingsPage.frame(now);
         if (projectPage.isOpen())

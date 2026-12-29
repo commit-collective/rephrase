@@ -4,9 +4,8 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
-New views to work from, a page for sampling, and the arrangement has its own page on PATTERN. The BAR keys show the view and the snapshot page
-at the same time.
-The screen takes about half the processor time it did.
+New views to work from, a page for sampling, and the arrangement has its own page on PATTERN. The settings list every page
+with its key, and the screen takes about half the processor time it did.
 
 ### Compatibility changes
 
@@ -18,7 +17,7 @@ The screen takes about half the processor time it did.
 - A stopped take and a stored snapshot light dim blue instead of white.
 - The browse knob no longer picks decks and takes, and does not need SHIFT to zoom. It zooms view C and turns the snapshot pages on view B.
 - MUTE turns TRACK on and off, where the pads select a take without launching it.
-- SCENE turns CUE on and off. The snapshots' page opens with a tap on SNAPSHOTS on view B.
+- SCENE turns CUE on and off instead of MUTE. The snapshots' page opens with a tap on SNAPSHOTS on view B.
 - On the FX and SLICE pages the pads select a take instead of launching it, until you tap MUTE.
 - On HOT SLICE, hold MUTE instead of SHIFT to pick another take.
 - The REGROOVE button on the SLICE page is gone. The HOT SLICE key opens the variations.
@@ -56,6 +55,13 @@ The screen takes about half the processor time it did.
 - Holding SHIFT turns the page to LAST, and shows a bin on the takes you can hold to delete.
 - BACK leaves the sampling page for the page you came from.
 
+### Settings
+
+- CONTROLS lists every page with the key that opens it, and the key combinations. Touch a page to go there.
+- The settings are in groups, with their choices as buttons. Touch one to set it, or use the browse knob as before.
+- PAD BRIGHTNESS dims the pads and buttons in three steps. It starts at NORMAL.
+- The processor, memory and temperature readings are in the SYSTEM group instead of the header.
+
 ### Effects
 
 - The FX page shows the take's three effects side by side with large pictures, and MAIN's apart from them.
@@ -67,8 +73,8 @@ The screen takes about half the processor time it did.
 - The stem page has a row for each stem, with the waveforms of the takes that MAIN plays it from.
 - Each pad on it has a bar for every stem, in the order of the rows, filled while its take plays that stem.
 - With a stem chosen, the pads show the waveform of that stem alone.
-- MODE plays a random mix of the split takes on MAIN, and SHIFT + MODE goes back.
 - They also show which takes are on MAIN without that stem, and the stems each of those plays.
+- MODE plays a random mix of the split takes on MAIN, and SHIFT + MODE goes back.
 
 ### Slice and Hot Slice
 
@@ -77,12 +83,6 @@ The screen takes about half the processor time it did.
 - The grid of variations on HOT SLICE is larger, and fades while the pads select takes.
 - Knob 2 on the HOT SLICE page is STEP, the size of what the variations rearrange. It follows the take's MARKER until you turn it.
 - MODE picks a random variation for the selected take, and SHIFT + MODE goes back.
-
-### Settings
-
-- The settings are in six groups, with their choices as buttons. Touch one to set it, or use the browse knob as before.
-- PAD BRIGHTNESS dims the pads and buttons in three steps. It starts at NORMAL.
-- The processor, memory and temperature readings are in the SYSTEM group instead of the header.
 
 ### Snapshots
 
@@ -98,7 +98,7 @@ The screen takes about half the processor time it did.
 
 ### Screen
 
-- Every layout draws in half the time or less, so the screen keeps up better while a lot plays.
+- Every view draws in half the time or less, so the screen keeps up better while a lot plays.
 
 ### Fixes
 

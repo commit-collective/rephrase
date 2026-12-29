@@ -26,6 +26,8 @@ public:
     bool control(const hal::ControlEvent& e, double nowMs);
     // A touch on Home's screen. True when it opened a page.
     bool touch(int x, int y);
+    // A page picked by name: a view or SAMPLING, or a page over the layout there is
+    void open(const Page& p);
     void inputLost() noexcept;
     // Once per frame, after the pages': notes the page shown
     void frame() { history_.seen(current()); }

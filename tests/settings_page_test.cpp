@@ -1,4 +1,5 @@
 // The settings page: its groups, the browse knob over them, and what a touch sets.
+#include "app/ControlsList.h"
 #include "app/SettingsPage.h"
 #include "base/os/Fpu.h"
 
@@ -46,19 +47,19 @@ struct Page
 void groups()
 {
     Page p;
-    CHECK(p.view.groups.size() == 6 && p.view.groups[0].name == "PLAYING" && p.view.groups[5].readings);
+    CHECK(p.view.groups.size() == 7 && p.view.groups[0].name == "PLAYING" && p.view.groups[5].readings);
     int next = 0;
     for (const auto& g : p.view.groups)
     {
-        CHECK(g.first == next && g.count > 0 && g.count <= gui::settings::kGroupRows);
-        next += g.count;
+        CHECK(g.first == next && g.count > 0 && (g.controls || g.count <= gui::settings::kGroupRows));
+        next += g.controls ? 0 : g.count;
     }
-    CHECK(next == static_cast<int>(p.view.rows.size()));
+    CHECK(next == static_cast<int>(p.view.rows.size()) && p.view.groups.back().controls);
     // The knob goes on into the next group, and stops at the ends
     p.turn(p.view.groups[0].count);
     CHECK(gui::settings::groupInFocus(p.view) == 1);
     p.turn(100);
-    CHECK(gui::settings::groupInFocus(p.view) == 5);
+    CHECK(gui::settings::groupInFocus(p.view) == 6);
     p.tap(gui::settings::groupBox(1));
     CHECK(p.view.focus == p.view.groups[1].first && p.row().label == "CAPTURE");
 }
@@ -88,11 +89,54 @@ void touches()
     p.push();
     CHECK(p.page.value("tempo_match") == "normal");
 }
+
+void controls()
+{
+    using gui::settings::kShortcutsBox;
+    Page p;
+    p.tap(gui::settings::groupBox(6));
+    const int first = p.view.groups[6].first, pages = static_cast<int>(app::kPageLinks.size());
+    const int last = first + p.view.groups[6].count - 1;
+    CHECK(p.view.focus == first && ! p.page.takePage());
+    // The knob goes to a page and a push opens it, and a touch opens one at once
+    p.turn(2);
+    p.push();
+    CHECK(p.page.takePage() == app::Page({app::PageKind::Layout, 2, false}) && ! p.page.takePage());
+    p.tap(gui::settings::pageBox(5));
+    CHECK(p.page.takePage() == app::Page({app::PageKind::Slice}) && ! p.view.editing);
+    p.tap(gui::settings::pageBox(pages - 1)); // the settings: their first group
+    CHECK(! p.page.takePage() && p.view.focus == 0);
+    // The shortcuts scroll with the knob or a finger, and stop at both ends
+    p.tap(gui::settings::groupBox(6));
+    p.tap(gui::settings::tabBox(true));
+    CHECK(p.view.focus == first + pages);
+    p.push();
+    CHECK(! p.page.takePage() && ! p.view.editing);
+    p.tap(kShortcutsBox);
+    const int y = static_cast<int>(kShortcutsBox.y + kShortcutsBox.h * 0.5f);
+    p.page.drag(y - 65);
+    CHECK(p.view.focus == first + pages + 2);
+    p.page.drag(y + 200);
+    CHECK(p.view.focus == first + pages);
+    p.page.drag(y - 2000);
+    CHECK(p.view.focus == last);
+    p.turn(5);
+    CHECK(p.view.focus == last);
+    // At the end the last one shows, and one row less would hide it
+    const auto end = [](int top)
+    { return gui::settings::eachShortcut(app::kShortcuts, top, [](const gui::settings::Shortcut&, bool, float) {}); };
+    const int count = static_cast<int>(app::kShortcuts.size()), top = last - first - pages;
+    CHECK(top > 0 && end(top) == count && end(top - 1) < count);
+    p.tap(gui::settings::tabBox(false));
+    p.page.drag(0); // the finger is not on the list
+    CHECK(p.view.focus == first);
+}
 } // namespace
 
 int main()
 {
     groups();
+    controls();
     touches();
     if (failures == 0)
         std::printf("settings page: all passed\n");

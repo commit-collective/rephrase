@@ -1,8 +1,10 @@
 #include "app/SettingsPage.h"
 
+#include "app/ControlsList.h"
 #include "base/Log.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace app
 {
@@ -28,6 +30,9 @@ SettingsPage::SettingsPage(const hal::PlatformSettings& settings, std::string fi
             ++view_.groups.back().count;
             rows_.push_back(i);
         }
+    view_.controls = {kPageLinks, kShortcuts};
+    view_.groups.push_back({"CONTROLS", static_cast<int>(rows_.size()),
+                            static_cast<int>(kPageLinks.size()) + gui::settings::lastTop(kShortcuts) + 1, false, true});
     const auto slash = file_.rfind('/');
     view_.file = slash == std::string::npos ? file_ : file_.substr(slash + 1);
     fill();
@@ -79,6 +84,8 @@ bool SettingsPage::control(const hal::ControlEvent& e, double nowMs)
     {
         if (view_.editing)
             keep(editValue_, nowMs);
+        else if (pageFocused() >= 0)
+            pickPage();
         else if (const auto* d = focused())
         {
             view_.editing = true;
@@ -92,6 +99,15 @@ bool SettingsPage::control(const hal::ControlEvent& e, double nowMs)
 void SettingsPage::touch(int x, int y, double nowMs)
 {
     const auto hit = gui::settings::settingsAt(view_, x, y);
+    dragY_ = hit.list ? y : -1;
+    dragFocus_ = view_.focus;
+    if (hit.place >= 0)
+    {
+        focus(hit.place);
+        if (hit.page)
+            pickPage();
+        return;
+    }
     if (hit.group < 0 && hit.row < 0)
         return;
     stopEditing(); // what the knob was setting is dropped, as with BACK
@@ -103,6 +119,30 @@ void SettingsPage::touch(int x, int y, double nowMs)
         keep(d->choices[static_cast<std::size_t>(hit.choice)], nowMs);
     else if (hit.step != 0)
         keep(stepSetting(*d, value(d->key), hit.step), nowMs);
+}
+
+void SettingsPage::drag(int y)
+{
+    if (dragY_ < 0)
+        return;
+    const float rows = static_cast<float>(dragY_ - y) / gui::settings::kShortcutH;
+    const int first = static_cast<int>(rows_.size() + kPageLinks.size()); // the shortcuts from their top
+    focus(std::max(dragFocus_ + static_cast<int>(std::lround(rows)), first));
+}
+
+int SettingsPage::pageFocused() const noexcept
+{
+    const int at = view_.focus - static_cast<int>(rows_.size());
+    return at >= 0 && at < static_cast<int>(kPageLinks.size()) ? at : -1;
+}
+
+void SettingsPage::pickPage()
+{
+    const Page& p = kPageTargets[static_cast<std::size_t>(pageFocused())];
+    if (p.kind == PageKind::Settings) // this page: its settings
+        focus(0);
+    else
+        picked_ = p;
 }
 
 void SettingsPage::stopEditing()
@@ -182,6 +222,7 @@ void SettingsPage::close()
     if (! open_)
         return;
     open_ = false;
+    dragY_ = -1;
     stopEditing(); // a change not kept is dropped
     if (dirtySinceMs_ >= 0)
         save();
@@ -190,7 +231,7 @@ void SettingsPage::close()
 
 void SettingsPage::focus(int row)
 {
-    const int count = static_cast<int>(view_.rows.size());
+    const int count = view_.groups.back().first + view_.groups.back().count;
     view_.focus = std::clamp(row, 0, std::max(count - 1, 0));
 }
 

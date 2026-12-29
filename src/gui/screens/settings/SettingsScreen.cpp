@@ -2,6 +2,7 @@
 
 #include "gui/core/Control.h"
 #include "gui/core/FitText.h"
+#include "gui/screens/settings/ControlsScreen.h"
 #include "gui/screens/status/StatusHeader.h"
 #include "gui/theme/Theme.h"
 
@@ -163,6 +164,16 @@ void SettingsScreen::build(DrawList& dl, const SettingsView& view, const home::H
     for (int i = 0; i < static_cast<int>(view.groups.size()); ++i)
         groupButton(dl, ctx, i, view.groups[static_cast<std::size_t>(i)], i == shown);
     const auto& group = view.groups[static_cast<std::size_t>(shown)];
+    dl.fill({kLeft, kDetailTop, kRight - kLeft, kHairline}, p.line);
+    if (group.controls)
+    {
+        const int at = view.focus - group.first;
+        controlsScreen(dl, view.controls, at, ctx);
+        dl.text(kLeft, kDetailTop + 22, Align::Left, TextStyleId::Body, p.text,
+                at < static_cast<int>(view.controls.pages.size()) ? "Every view and page, and the key that opens it"
+                                                                  : "Keys pressed together, and keys you hold");
+        return;
+    }
     for (int i = 0; i < group.count; ++i)
     {
         const bool focus = group.first + i == view.focus;
@@ -171,7 +182,6 @@ void SettingsScreen::build(DrawList& dl, const SettingsView& view, const home::H
     if (group.readings)
         readings(dl, home.system, ctx, rowBox(group.count).y + 4);
     // What the row in focus does, when a change to it is taken, and where it is kept
-    dl.fill({kLeft, kDetailTop, kRight - kLeft, kHairline}, p.line);
     const auto& row = view.rows[static_cast<std::size_t>(view.focus)];
     dl.text(kLeft, kDetailTop + 22, Align::Left, TextStyleId::Body, p.text, row.description);
     constexpr float kLastY = kDetailTop + 50;

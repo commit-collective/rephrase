@@ -1042,6 +1042,12 @@ again to keep it. BACK cancels an edit. HOME or BACK leaves the page.
 You can also touch the screen. The groups are at the left. Touch one to see its settings, then touch a choice, or
 **-** and **+** next to a value, to set it at once. SELECT goes through the settings of all the groups in turn.
 
+The last group, **CONTROLS**, is a reminder of the panel:
+
+- **PAGES** has every view and page with the key that opens it. Touch one to go there, or turn SELECT to it and push.
+  BACK returns to the list.
+- **SHORTCUTS** lists the keys you press together and the keys you hold. Scroll it with a finger or SELECT.
+
 At the bottom, a line says what the chosen setting does. It also says when a change waits for the next start.
 Settings are written to `rephrase.conf` on the USB stick.
 
@@ -1163,6 +1169,8 @@ The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and t
 | NO BEATS | Check INPUT and start the selected deck. Rephrase needs beats over LINK to record LINE IN. |
 | TOO SHORT | There isn't enough audio in memory yet. Wait or choose a shorter length. |
 | TOO SOON | The deck hasn't played for the requested duration. Let it play through another boundary. |
+| THE CHOSEN BARS ARE GONE | The bars you picked by touching the waveform are too old now. Touch it again to pick others. |
+| WAIT, TAKE 3 STOPS | A split take is about to start or stop. Press MODE again once it has. |
 | IN moves but you hear nothing | Turn on the input monitor with SHIFT + SAMPLING. |
 | An empty pad starts a recording | Press it again to cancel, and turn SAMPLING off. |
 | You hear a take but OUT doesn't show it | Turn CUE off with SCENE. |

@@ -42,7 +42,7 @@ STEP1, SCENE, SLICE, HOT_SLICE, SCALE = (3, 0), (2, 6), (1, 6), (1, 5), (1, 7)
 MODE = (2, 5)
 STEM_TYPES = ((62, 116), (62, 202), (62, 288), (62, 374))  # on SCALE: DRUMS, BASS, VOCALS and OTHER
 FX_SELECT, FX_ON, FX_LEVEL_WORD = (5, 7), (6, 7), 0x5a  # FX_SELECT: the FX page
-PROJECT, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
+PROJECT, HOME, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 3), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
 KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
 KNOB_WARP, KNOB_MARKER = 1, 2  # on the SLICE page, MARKER on HOT SLICE too
@@ -64,6 +64,8 @@ CARD_1, RANGE_1, RANGE_2 = (57, 160), (438, 74), (539, 74)  # on the SNAPSHOTS p
 CARD_ARM, CARD_DELETE = (138, 386), (662, 386)  # its buttons
 KEYBOARD_OK = ((652, 224), (580, 284))  # O and K
 KEYBOARD_DONE = (700, 404)
+CONTROLS, CONTROLS_SHORTCUTS = (90, 368), (640, 78)  # in the settings
+CONTROLS_SNAPSHOTS, CONTROLS_PROJECT = (690, 311), (490, 369)  # its pages
 LIVE_LAMP = 0x02
 STOP_LAMP = 0x15
 BEAT = clicks.RATE * 60.0 / clicks.BPM  # frames
@@ -2009,8 +2011,35 @@ def check_midi_sync(r, c):
         s.link.midi = None
 
 
+def controls(r, c):
+    """HOME held opens the settings, and CONTROLS there opens the pages. BACK returns to it, HOME to the view."""
+    p, s, log = Panel(r), r.session, Log(r)
+    p.hold(HOME, True)
+    c.expect(log.wait("SETTINGS open", 3, s.pump), "HOME held does not open the settings")
+    p.hold(HOME, False)
+    p.tap(CONTROLS)
+    p.tap(CONTROLS_SHORTCUTS)
+    for y in range(340, 180, -10):  # a finger up the list
+        s.send("touch 1 490 %d" % y)
+        s.pump(0.05)
+    s.send("touch 0 490 180")
+    s.pump(0.3)
+    s.shot(os.path.join(OUT, "controls_shortcuts.png"))
+    p.tap(CONTROLS)
+    s.shot(os.path.join(OUT, "controls_pages.png"))
+    p.tap(CONTROLS_SNAPSHOTS)
+    c.expect(log.wait("SNAPSHOTS open", 3, s.pump), "CONTROLS does not open the snapshots")
+    p.press(BACK)
+    c.expect(log.wait("SETTINGS open", 3, s.pump), "BACK does not return to the settings")
+    p.tap(CONTROLS_PROJECT)  # still on its pages
+    c.expect(log.wait("PROJECT open", 3, s.pump), "BACK does not return to CONTROLS")
+    p.press(HOME)
+    s.pump(0.3)
+
+
 def check_settings(r, c):
     """The monitor switch is on the stick after a restart, and gone after a reset. A restart never samples."""
+    controls(r, c)
     p, s, log = Panel(r), r.session, Log(r)
     c.expect(not monitor_heard(r, c), "PHONES plays LINE IN before the monitor is on")
     # In performing mode the monitor is off unless switched on. Sampling turns it on by itself.

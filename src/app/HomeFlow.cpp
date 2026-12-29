@@ -493,6 +493,7 @@ void Home::fillCapture(double nowMs)
 
     const int focus = view_.takes.focus;
     v.target = page_.padOf(focus >= 0 ? focus : recAct(snap_.takes, -1, page_).slot);
+    v.recHeld = recKey_.down();
     v.held = holds_.down() >= 0 && holds_.held(holds_.down()) ? page_.padOf(holds_.down()) : -1;
     v.heldShare = static_cast<float>(holds_.share(holds_.down(), nowMs));
     if (v.mark != View::Mark::Chosen)

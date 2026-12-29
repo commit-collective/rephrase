@@ -78,10 +78,19 @@ where a pad records. It fills while a take records. **LAST** is for bars that al
 [Catch something that just played](#catch-something-that-just-played). LENGTH sets how many bars they are.
 
 The 16 pads beside them lie as they do on the unit. The ones outlined in red are free, and you can record on any of
-them. A pad that holds a take records too, and its take is replaced. Tap a pad on the screen to select its take without
-recording. The waveform says NO BEATS or NO SOUND when the input gives none.
+them. A pad that holds a take plays or stops it, as everywhere else. Hold **REC** and all of them turn red: the pad you
+press then records, over its take too. Tap a pad on the screen to select its take. The waveform says NO BEATS or NO SOUND when the input gives none.
 
-Hold **SHIFT** and the page turns to **LAST**: the red part moves to the bars that just played, and a pad keeps those.
+Hold **SHIFT** and the page turns to **LAST**: the red part moves to the bars that just played, and a free pad keeps those.
+
+| Press | What it does |
+|---|---|
+| A free pad | Records the next bars there. |
+| SHIFT + a free pad | Keeps the last bars there. |
+| A pad with a take | Plays or stops it. |
+| REC, or SHIFT + REC | Records the next bars, or keeps the last ones, on the next free pad. |
+| REC held + any pad | Records the next bars on that pad, over its take too. Add SHIFT for the last bars. |
+| SHIFT + a pad with a take, held a second | Deletes the take. |
 
 ### Set up the next recording
 
@@ -113,18 +122,22 @@ or recording to cancel.
 **REC** arms the first empty pad without looking for one, in either mode. Press REC again while that take is waiting or
 recording to cancel it.
 
+To choose the pad, hold **REC** and press it, in either mode. The recording goes there instead, whether the pad is free
+or holds a take. Press more pads before you let go of REC and they record too. On the Regroove page and view D the pads
+do something else, so REC takes the first empty pad there.
+
 With no empty pad left, REC records over a take you can spare, and the screen names it. It never picks a take that
 plays on MAIN or is about to. Takes that no snapshot uses go first, then the ones
 MAIN played the longest. The new take waits for its pad. If you launch the old take while the new one still records,
 the old one stays and the new one is dropped. **NUDGE −** brings the old take back. If every pad is
 busy, the screen says NO PAD CAN GIVE WAY.
 
-To replace a take, press its pad on the sampling page, as you would an empty one. Press the pad again to cancel. The old take keeps playing until the
+To replace a take, hold **REC** and press its pad. On the sampling page, press the pad again to cancel. The old take keeps playing until the
 new recording is complete. **If the old take plays, the replacement plays
 too.** If it is stopped, the new one waits for its pad. Use an empty pad to try an alternative.
 
 Pressed the wrong pad? Press it again before the recording is complete, or press **NUDGE −** after it to bring the old
-take back. To pick a take here without recording over it, tap it on the screen.
+take back.
 
 ### Catch something that just played
 
@@ -134,15 +147,15 @@ is there.
 
 To choose which bars, press **LIVE SAMPLING**, then **LAST** on the screen for the last whole ones. To start from an
 earlier bar, touch the waveform there. A stretch as long as LENGTH turns red, from the bar you touched when it fits
-before now, else the last ones that do. Then press a pad to put it there. **REC** puts it on the first empty pad, or over a take you can spare. A pad that
-holds a take gets the new one in its place. When that pad is on MAIN, MAIN changes over as soon as the new take is there, in time with the old one.
+before now, else the last ones that do. Then press a free pad to put it there. **REC** puts it on the first empty pad, or over a take you can spare. **REC** held and a pad that
+holds a take puts it in that take's place. When that pad is on MAIN, MAIN changes over as soon as the new take is there, in time with the old one.
 
 The choice goes with those bars as they move left. It is let go once their start is more than six bars
 back, or further for a long take. It is also let go when you touch the red part again, touch **NEXT**, change the input
 or leave the page. GRID does not matter here: the stretch starts or ends on a bar line.
 
-To choose the pad yourself, press **LIVE SAMPLING**, then hold **SHIFT** and press any pad. On a pad that holds a take,
-let go within a second, since holding it [deletes the take](#record-replace-or-cancel).
+To choose the pad yourself, hold **SHIFT** and **REC** and press any pad, in either mode. The bars go there, over its
+take too. On the sampling page, SHIFT and a free pad are enough.
 
 A retro take ends at the last available grid boundary. With LENGTH 8 and GRID 4, you get the two bars
 ending on the last downbeat, even if you're halfway through the next bar.
@@ -193,7 +206,7 @@ take.
 
 These choices show in violet, on the knob, in the header and above the waveform. The takes are cut on the
 tempo master's beats, or on Rephrase's own clock when it leads, with the same LENGTH, GRID and OFFSET. Retro takes stay on LINE IN. SHIFT + REC and SHIFT + a
-pad say so while INPUT is MAIN or a take.
+free pad say so while INPUT is MAIN or a take.
 
 While a take waits or records, INPUT can't move to or from MAIN or a take. Its violet goes darker until the
 take is complete. The take INPUT records from can't be deleted or recorded again while another pad records
@@ -201,9 +214,8 @@ from it. Recording a take over itself still works, since the old take plays on u
 
 **To delete a take**, hold SHIFT and its occupied pad for one second, then let go. Release early to cancel.
 Check the pad first. SHIFT + holding an occupied pad means delete. A short SHIFT + tap only
-selects the take, as a pad does in [TRACK](#select-a-take-without-launching-it), except on the
-[sampling page](#catch-something-that-just-played), where it keeps the bars that just played on that pad. That page also shows the pad fill up while you hold
-it, and says when you can let go.
+selects the take, as a pad does in [TRACK](#select-a-take-without-launching-it). The
+[sampling page](#sampling) also shows the pad fill up while you hold it, and says when you can let go.
 
 **To copy a take**, hold SHIFT and its pad, then press an empty pad before you let go. The copy has the same sound, knobs,
 effects and name, and is selected so you can change it right away. It waits stopped until you launch it. The first take
@@ -1149,7 +1161,7 @@ The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and t
 | TOO SHORT | There isn't enough audio in memory yet. Wait or choose a shorter length. |
 | TOO SOON | The deck hasn't played for the requested duration. Let it play through another boundary. |
 | IN moves but you hear nothing | Turn on the input monitor with SHIFT + LIVE SAMPLING. |
-| A pad records instead of launching | Turn LIVE SAMPLING off. |
+| An empty pad starts a recording | Press it again to cancel, and turn LIVE SAMPLING off. |
 | You hear a take but OUT doesn't show it | Turn CUE off with SCENE. |
 | The wrong track was recorded | Check the mixer send and INPUT together. LINK carries no audio. |
 | No waveform ahead of the playhead | Check whether the player's media has a readable rekordbox export with analysis. |

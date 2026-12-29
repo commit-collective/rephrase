@@ -261,7 +261,9 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         break;
     case H::Pad:
         track_.pad();
-        if (track_.on() && ! shift_) // selected only: nothing is launched, recorded or switched
+        if (recKey_.down() && ! groovePads() && ! loopPage()) // there the pads are no takes
+            recPad(page_.slotOf(c.value));
+        else if (track_.on() && ! shift_) // selected only: nothing is launched, recorded or switched
             selectTake(page_.slotOf(c.value));
         else if (groovePads())
             groovePad(c.value, nowMs);
@@ -280,10 +282,13 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         turn(c.knob, c.value);
         break;
     case H::Rec: // on the arranger page, what its RECORD button does
-        arrangerPage() ? recordArrangement() : rec();
+        arrangerPage() ? recordArrangement() : recPress(false);
         break;
     case H::RecRetro:
-        recRetro();
+        recPress(true);
+        break;
+    case H::RecUp:
+        recLetGo();
         break;
     case H::Vary:
         vary(nowMs);
@@ -360,39 +365,101 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
 }
 
 // REC: the first empty pad is armed, as a press on it in SAMPLING. Again while that take waits or records: cancelled
-void Home::rec()
+int Home::rec()
 {
     const auto& takes = snap_.takes;
     const RecAct a = recAct(takes, recSlot_, page_);
+    if (past_.chosen() && ! a.cancel)
+    {
+        keepBars(a.slot);
+        return -1;
+    }
     if (a.slot < 0)
     {
-        if (past_.chosen())
-            return keepBars(-1);
         if (const int slot = reusable(); slot < 0)
             notify("NO PAD CAN GIVE WAY");
         else if (again(slot, engine::TakeCommand::Kind::Arm, true))
         {
             view_.takes.selected = recSlot_ = slot;
             notify("REC OVER TAKE " + std::to_string(slot + 1));
+            return slot;
         }
-        return;
+        return -1;
     }
-    if (past_.chosen() && ! a.cancel)
-        return keepBars(a.slot);
     view_.takes.selected = a.slot;
     if (a.cancel)
     {
-        if (cancelDirect(a.slot))
-            return;
-        engine::TakeCommand c;
-        c.kind = engine::TakeCommand::Kind::Cancel;
-        c.slot = a.slot;
-        if (! engine_.send(c))
-            notify("TOO MANY PRESSES AT ONCE");
+        cancelTake(a.slot);
+        return -1;
+    }
+    if (! record(a.slot, false))
+        return -1;
+    recSlot_ = a.slot;
+    return a.slot;
+}
+
+void Home::cancelTake(int slot)
+{
+    if (cancelDirect(slot))
+        return;
+    engine::TakeCommand c;
+    c.kind = engine::TakeCommand::Kind::Cancel;
+    c.slot = slot;
+    if (! engine_.send(c))
+        notify("TOO MANY PRESSES AT ONCE");
+}
+
+// The REC key. It arms the next empty pad at once, and a pad pressed before it is let go takes that recording (recPad)
+void Home::recPress(bool retro)
+{
+    using Late = RecKey::Late;
+    if (! retro && recAct(snap_.takes, recSlot_, page_).cancel)
+        recKey_.press(Late::Cancel, false);
+    else if (retro || past_.chosen())
+        recKey_.press(Late::Keep, retro);
+    else
+        recKey_.press(Late::None, false, rec());
+}
+
+void Home::recLetGo()
+{
+    const bool retro = recKey_.retro();
+    switch (recKey_.release())
+    {
+    case RecKey::Late::None:
+        break;
+    case RecKey::Late::Keep:
+        if (! retro && past_.chosen())
+            keepBars(-1);
+        else
+            recRetro();
+        break;
+    case RecKey::Late::Cancel:
+        if (const RecAct a = recAct(snap_.takes, recSlot_, page_); a.cancel) // it may be whole by now
+            cancelTake(a.slot);
+        break;
+    }
+}
+
+void Home::recPad(int slot)
+{
+    if (slot < 0 || slot >= engine::kTakes || switchWaits(slot))
+        return;
+    if (recordedFrom(slot, recKey_.armed())) // the pad REC armed gives way to this one
+    {
+        notify(heldText(slot));
         return;
     }
-    if (record(a.slot, false))
-        recSlot_ = a.slot;
+    view_.takes.selected = slot;
+    const int armed = recKey_.pad();
+    if (armed == slot) // REC picked that very pad
+        return;
+    if (armed >= 0)
+        cancelTake(armed);
+    const PadAct what =
+        recPadAct(snap_.takes[static_cast<std::size_t>(slot)], recKey_.retro() || shift_, past_.chosen());
+    recSlot_ = what == PadAct::Record || what == PadAct::Again ? slot : -1;
+    act(what, slot);
 }
 
 void Home::groovePad(int pad, double nowMs)
@@ -830,11 +897,6 @@ void Home::act(PadAct what, int slot)
     const auto& take = snap_.takes[static_cast<std::size_t>(slot)];
     engine::TakeCommand c;
     c.slot = slot;
-    if ((what == PadAct::Again || what == PadAct::Retro) && recordedFrom(slot))
-    {
-        notify(heldText(slot));
-        return;
-    }
     switch (what)
     {
     case PadAct::Nothing:
@@ -1331,7 +1393,7 @@ bool Home::recording() const noexcept
 
 // The take INPUT is on while another pad records from it: it stays as it is, neither deleted nor taken again, until
 // that take is whole. Taken again over itself, it plays on until the new one is whole.
-bool Home::recordedFrom(int slot) const noexcept
+bool Home::recordedFrom(int slot, int but) const noexcept
 {
     using S = engine::TakeState;
     if (picked_ - gui::home::kInputTake != slot)
@@ -1340,7 +1402,7 @@ bool Home::recordedFrom(int slot) const noexcept
     for (std::size_t i = 0; i < takes.size(); ++i)
     {
         const auto& t = takes[i];
-        if (static_cast<int>(i) != slot &&
+        if (static_cast<int>(i) != slot && static_cast<int>(i) != but &&
             (t.state == S::Armed || t.state == S::Recording || t.next == S::Armed || t.next == S::Recording))
             return true;
     }

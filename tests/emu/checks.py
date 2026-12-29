@@ -163,6 +163,12 @@ class Panel:
     def pad(self, n):
         self.s.pad(n)
 
+    def rec_pad(self, n):
+        """REC held and pad `n`: it records there, over its take too."""
+        self.hold(REC, True)
+        self.s.pad(n)
+        self.hold(REC, False)
+
     def shift_pad(self, n):
         self.hold(SHIFT, True)
         self.s.pad(n)
@@ -462,7 +468,8 @@ def stuck(colours, seconds):
 
 
 def check_retro(r, c):
-    """In sampling, SHIFT and an empty pad catch the bar that just ended, at once. Outside it they do nothing."""
+    """In sampling, SHIFT and an empty pad catch the bar that just ended, at once. Outside it they do nothing, and SHIFT +
+    REC with a pad catches it over that pad's take."""
     p, s, log = Panel(r), r.session, Log(r)
     s.pump(2.5)
     p.shift_pad(1)
@@ -489,6 +496,12 @@ def check_retro(r, c):
     c.expect(len(loop) >= 6 and loops_bar(loop, want), "the retro take is not the bar that ended %s: %s"
              % (bar(want), loop))
     c.expect(*whole(found, "MAIN"))
+    p.hold(SHIFT, True)
+    p.rec_pad(1)
+    p.hold(SHIFT, False)
+    done = log.wait("finished:", 2, s.pump)
+    c.expect(done and "TAKE 2 " in done, "SHIFT + REC and a pad keep nothing on it: %s" % done)
+    c.expect(not log.wait("TAKE 1 finished:", 1, s.pump), "SHIFT + REC and a pad keep the bar on the free pad too")
 
 
 def check_bars(r, c):
@@ -578,15 +591,17 @@ def check_stop_play(r, c):
 
 
 def check_rerecord(r, c):
-    """In sampling, a pad that holds a live take records a replacement: the old one plays on until the new one is whole, which
-    then plays on MAIN without a gap."""
+    """With REC held, a pad that holds a live take records a replacement: the old one plays on until the new one is whole,
+    which then plays on MAIN without a gap. The free pad REC armed meanwhile is left alone."""
     p, s = Panel(r), r.session
     log, old = take_on_main(r, c)
     p.press(LIVE_SAMPLING)
     c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
     armed, _ = r.at_beat(0.5, s.pump, lead=rig.RECORD_LEAD)
-    main = s.record(9.0, lambda: p.pad(0))
-    c.expect(log.wait("finished:", 2, s.pump), "the replacement does not finish")
+    main = s.record(9.0, lambda: p.rec_pad(0))
+    done = log.wait("finished:", 2, s.pump)
+    c.expect(done and "TAKE 1 " in done, "the replacement does not finish: %s" % done)
+    c.expect(not log.wait("TAKE 2 finished:", 1, s.pump), "REC + a pad records on the free pad too")
     found = decode(main)
     heard = [k.left for k in found]
     new = bar(bar_at(armed) + 1)
@@ -622,7 +637,7 @@ def check_undo(r, c):
     p.press(LIVE_SAMPLING)
     c.expect(log.wait("MODE SAMPLING", 3, s.pump), "LIVE SAMPLING does not enter sampling")
     armed, _ = r.at_beat(0.5, s.pump, lead=rig.RECORD_LEAD)
-    p.pad(0)
+    p.rec_pad(0)
     c.expect(log.wait("finished:", 7, s.pump), "the replacement does not finish")
     new = bar(bar_at(armed) + 1)
     c.expect(log.wait("UNDO step 2 kept", 3, s.pump), "the replacement is not a step of the history")
@@ -1338,7 +1353,7 @@ def check_direct(r, c):
     s.pump(1.5)
     s.shot(os.path.join(OUT, "direct_sampling.png"))
     again, _ = r.at_beat(0.5, s.pump)
-    p.pad(0)
+    p.rec_pad(0)
     playing = decode(s.record(7.0))
     c.expect(log.wait("finished:", 3, s.pump), "the take over the one on MAIN does not come: %s" % log.recent())
     _, worst = spacing(playing)

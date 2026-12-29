@@ -53,7 +53,7 @@ void panel()
     CHECK(app::homeCommand(ev(Control::Pattern, K::Press), s).kind == H::None);
     CHECK(app::homeCommand(ev(Control::Pattern, K::Press), true).kind == H::Arrange);
     CHECK(app::homeCommand(ev(Control::Rec, K::Press), s).kind == H::Rec);
-    CHECK(app::homeCommand(ev(Control::Rec, K::Release), s).kind == H::None);
+    CHECK(app::homeCommand(ev(Control::Rec, K::Release), s).kind == H::RecUp);
     const auto step = app::homeCommand(ev(hal::step(3), K::Press), s); // a step key stores or arms its snapshot
     CHECK(step.kind == H::Step && step.value == 2);
     const auto up = app::homeCommand(ev(hal::step(3), K::Release), s);
@@ -127,15 +127,55 @@ void pads()
     CHECK(app::tapAct(t) == PadAct::Cancel);
     t.state = S::Playing;
     CHECK(app::padAct(t, false, false) == PadAct::Main);
-    CHECK(app::padAct(t, true, false) == PadAct::Again); // a pad with a take records as an empty one does
-    CHECK(app::padAct(t, true, false, true) == PadAct::Keep);
+    CHECK(app::padAct(t, true, false) == PadAct::Main); // SAMPLING plays a take too: only REC records over it
+    CHECK(app::padAct(t, true, false, true) == PadAct::Main);
     CHECK(app::padAct(t, true, true) == PadAct::HoldToDelete);
-    CHECK(app::tapAct(t) == PadAct::Retro);
+    CHECK(app::tapAct(t) == PadAct::Nothing);
     CHECK(app::padAct(t, false, false, true) == PadAct::Main);
     CHECK(app::padAct(t, false, true) == PadAct::HoldToDelete);
     t.next = S::Recording;
     CHECK(app::padAct(t, true, false) == PadAct::CancelAgain);
     CHECK(app::tapAct(t) == PadAct::CancelAgain);
+}
+
+// REC held and a pad: it records there, whatever the pad holds
+void recPads()
+{
+    using app::PadAct;
+    using S = engine::TakeState;
+    engine::TakeInfo t;
+    CHECK(app::recPadAct(t, false, false) == PadAct::Record);
+    CHECK(app::recPadAct(t, true, false) == PadAct::Retro);
+    CHECK(app::recPadAct(t, false, true) == PadAct::Keep);
+    t.state = S::Playing;
+    CHECK(app::recPadAct(t, false, false) == PadAct::Again);
+    CHECK(app::recPadAct(t, true, true) == PadAct::Retro); // SHIFT is the last bars, chosen ones or not
+    CHECK(app::recPadAct(t, false, true) == PadAct::Keep);
+    t.next = S::Armed;
+    CHECK(app::recPadAct(t, false, false) == PadAct::CancelAgain);
+    t.state = S::Recording;
+    CHECK(app::recPadAct(t, true, false) == PadAct::Cancel);
+}
+
+void recKey()
+{
+    using Late = app::RecKey::Late;
+    app::RecKey key;
+    key.press(Late::None, false, 3); // it armed pad 4
+    CHECK(key.down());
+    CHECK(key.pad() == 3);  // which gives way to the pad pressed
+    CHECK(key.pad() == -1); // and only once: a second pad records as well
+    CHECK(key.release() == Late::None);
+    CHECK(! key.down());
+    key.press(Late::Keep, true);
+    CHECK(key.retro());
+    CHECK(key.release() == Late::Keep); // no pad: the next free one gets the bars
+    key.press(Late::Cancel, false);
+    CHECK(key.pad() == -1);
+    CHECK(key.release() == Late::None); // a pad was pressed: the take that records is left alone
+    key.press(Late::Keep, true);
+    key.letGo();
+    CHECK(! key.down() && key.release() == Late::None);
 }
 
 void rollBack()
@@ -185,6 +225,8 @@ int main()
 {
     panel();
     pads();
+    recPads();
+    recKey();
     rollBack();
     page();
     rec();

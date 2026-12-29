@@ -13,7 +13,8 @@ The screen takes about half the processor time it did.
 - PATTERN opens the arranger page. SHIFT + PATTERN plays and stops the arrangement, and REC on the page records it.
 - BAR 4 shows the loop of MAIN as view D, in place of the arrangement. Press it again to loop the last beats or to let go.
 - MODE and SHIFT + MODE no longer control the loop. MODE picks a random variation on HOT SLICE and a random mix on the stem page.
-- SHIFT + a pad keeps the bars that just played on the sampling page only, and there it works over a take too. SHIFT + REC keeps them from anywhere.
+- SHIFT + a free pad keeps the bars that just played on the sampling page only. SHIFT + REC keeps them from anywhere.
+- On the sampling page, a pad with a take plays or stops it. To record over it, hold REC and press the pad.
 - A stopped take and a stored snapshot light dim blue instead of white.
 - The browse knob no longer picks decks and takes, and does not need SHIFT to zoom. It zooms view C and turns the snapshot pages on view B.
 - MUTE turns TRACK on and off, where the pads select a take without launching it.
@@ -48,6 +49,7 @@ The screen takes about half the processor time it did.
 
 ### Sampling
 
+- Hold REC and press any pad to record there, free or not. Add SHIFT to keep the bars that just played.
 - The sampling page shows the input's waveform around now and all 16 pads, with the free ones outlined in red.
 - What a pad will keep is red on the waveform, and a loop on the deck or on MAIN is orange.
 - LAST keeps the bars that just played and NEXT the ones that come. Touch the waveform to start from an earlier bar.

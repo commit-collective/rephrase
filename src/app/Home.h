@@ -279,6 +279,7 @@ public:
         if (stripFx_.lift(gate_.on()))
             mainFxSent_ = false;
         track_.letGo();
+        recKey_.letGo();
     }
     // Panel events were lost: a release may be among them, so no hold goes on and SHIFT counts as up
     void inputLost()
@@ -383,7 +384,7 @@ private:
     void sendSource();
     bool inputSent() const noexcept; // INPUT's source and its deck's beats are both on their way to the engine
     bool recording() const noexcept; // a take is armed or recording, a new one of a pad included
-    bool recordedFrom(int slot) const noexcept; // the take INPUT is on while another pad records from it
+    bool recordedFrom(int slot, int but = -1) const noexcept; // the take INPUT is on while another pad records from it
     void tapTempo(double nowMs);
     void followLink(double nowMs); // the decks' beats, the clock that leads and what the engine gets of them, as one
     void readLink(double nowMs);
@@ -397,7 +398,11 @@ private:
     void wakeClock(double leadMs = kWakeMs) noexcept; // starts it, if it stands still, on a bar that far from now
     bool sendOnBar(const engine::TakeCommand& c);     // a command that waits for a bar
     void pad(int slot, double nowMs);
-    void rec();
+    int rec(); // the pad armed, -1 when none is
+    void recPress(bool retro);
+    void recLetGo();
+    void recPad(int slot);     // a pad pressed with REC held
+    void cancelTake(int slot); // the take that waits or records on it
     // What just played, or ended at `end`, on this pad, over the take it holds
     bool retro(int slot, const std::optional<PastBars::Span>& bars = {});
     // SHIFT + REC: what just played, or ended at `end`, on the first empty pad or over one that gives way
@@ -600,7 +605,8 @@ private:
     bool settingsSent_ = false; // whether the engine has the last take settings
     bool sourceSent_ = true;    // whether the engine has INPUT's source
     std::uint32_t armSent_ = 0; // Engine::sent() after the last new take: INPUT holds until the engine has it
-    int recSlot_ = -1;          // the take REC armed last
+    RecKey recKey_;
+    int recSlot_ = -1; // the take REC armed last
     DropGate gate_;
     StripFx stripFx_;
     engine::FxSlot leavingFx_; // MAIN's effect as it plays until the drop lands, NONE otherwise

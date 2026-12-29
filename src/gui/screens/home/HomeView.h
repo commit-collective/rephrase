@@ -308,6 +308,7 @@ struct CaptureView
     float loopFrom = 0, loopTo = 0; // the input's loop, none when empty
     int target = -1;                // the pad the next take goes to, or the one that records: 0 to 15
     int takeBeats = 4;              // how long the next take is
+    bool recHeld = false;           // REC is held: a press records on any pad, over its take too
     int held = -1;                  // SHIFT holds this pad to delete its take
     float heldShare = 0;            // and how far it is, 1 once it can be let go
     int beatsDone = 0;              // recording: the beat it is on, from 1

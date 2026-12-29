@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <span>
+#include <utility>
 
 namespace app
 {
@@ -42,6 +43,7 @@ struct HomeCommand
         Knob,       // knob 1 to 6 turned by value clicks
         Rec,        // REC
         RecRetro,   // SHIFT + REC
+        RecUp,      // REC let go
         Vary,       // SHIFT + HOT SLICE
         Random,     // MODE: something else at random, on the pages that say so
         RandomBack, // SHIFT + MODE: what was there before
@@ -131,6 +133,8 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, bool shift) noexcept
         return {H::PadUp, hal::indexOf(e.control) - 1};
     if (e.control == C::Rec && press)
         return {shift ? H::RecRetro : H::Rec};
+    if (e.control == C::Rec && e.kind == K::Release)
+        return {H::RecUp};
     if (hal::isStep(e.control) && press)
         return {shift ? H::StepHold : H::Step, hal::indexOf(e.control) - 1};
     if (hal::isStep(e.control) && e.kind == K::Release)
@@ -145,33 +149,41 @@ enum class PadAct : std::uint8_t
 {
     Nothing,
     HoldToDelete, // SHIFT on a take: held for a second, it is deleted. A tap in SAMPLING is tapAct
-    Again,        // SAMPLING on a take: a new take of it, which replaces it once whole
+    Again,        // REC held, on a take: a new take of it, which replaces it once whole
     CancelAgain,  // a take whose new take is armed or recording: that one is dropped
-    Record,       // an empty pad in SAMPLING: armed for the next boundary
-    Retro,        // SHIFT in SAMPLING, on any pad: cut from what already played
+    Record,       // an empty pad in SAMPLING, or with REC held: armed for the next boundary
+    Retro,        // the same with SHIFT: cut from what already played
     Main,         // a playing take: on or off MAIN on the next bar
     Cancel,       // an armed or recording take: dropped
-    Keep,         // with bars chosen in SAMPLING: they are its take
+    Keep,         // the same with bars chosen in SAMPLING: they are its take
 };
+
+// A pad pressed to record on it, whatever it holds: with REC held, or a free one in SAMPLING
+inline PadAct recPadAct(const engine::TakeInfo& take, bool retro, bool barsChosen) noexcept
+{
+    using S = engine::TakeState;
+    if (take.state != S::Empty && take.state != S::Playing)
+        return PadAct::Cancel;
+    if (take.next != S::Empty)
+        return PadAct::CancelAgain;
+    if (retro)
+        return PadAct::Retro;
+    return barsChosen ? PadAct::Keep : take.state == S::Empty ? PadAct::Record : PadAct::Again;
+}
 
 inline PadAct padAct(const engine::TakeInfo& take, bool sampling, bool shift, bool barsChosen = false) noexcept
 {
     using S = engine::TakeState;
-    if (take.state != S::Empty && shift)
-        return PadAct::HoldToDelete;
-    if (take.state != S::Empty && take.state != S::Playing)
-        return PadAct::Cancel;
-    const bool empty = take.state == S::Empty;
-    if (! sampling)
-        return empty ? PadAct::Nothing : PadAct::Main;
-    if (take.next != S::Empty)
-        return PadAct::CancelAgain;
+    if (take.state == S::Empty)
+        return sampling ? recPadAct(take, shift, barsChosen) : PadAct::Nothing;
     if (shift)
-        return PadAct::Retro;
-    return barsChosen ? PadAct::Keep : empty ? PadAct::Record : PadAct::Again;
+        return PadAct::HoldToDelete;
+    if (take.state != S::Playing)
+        return PadAct::Cancel;
+    return sampling && take.next != S::Empty ? PadAct::CancelAgain : PadAct::Main;
 }
 
-// SHIFT and a pad let go before the hold that deletes its take, in SAMPLING
+// SHIFT and a pad let go before the hold that deletes its take, in SAMPLING: what waits or records on it is dropped
 inline PadAct tapAct(const engine::TakeInfo& take) noexcept
 {
     using S = engine::TakeState;
@@ -179,7 +191,7 @@ inline PadAct tapAct(const engine::TakeInfo& take) noexcept
         return PadAct::Nothing;
     if (take.state != S::Playing)
         return PadAct::Cancel;
-    return take.next != S::Empty ? PadAct::CancelAgain : PadAct::Retro;
+    return take.next != S::Empty ? PadAct::CancelAgain : PadAct::Nothing;
 }
 
 // REC: the take it armed is cancelled while it is armed or recording, over another one too. Else the first empty pad of
@@ -204,4 +216,43 @@ inline RecAct recAct(std::span<const engine::TakeInfo> takes, int armed, const P
             return {false, slot};
     return {};
 }
+
+// REC held: a pad pressed meanwhile takes the recording. What REC does alone cannot always be moved to that pad, so
+// only arming a take is done at once. The rest waits for REC to be let go without a pad.
+class RecKey
+{
+public:
+    enum class Late : std::uint8_t
+    {
+        None,
+        Keep,   // the bars that just played, or the chosen ones
+        Cancel, // the take REC armed is dropped
+    };
+
+    void press(Late late, bool retro, int armed = -1) noexcept
+    {
+        down_ = true;
+        retro_ = retro;
+        late_ = late;
+        armed_ = armed;
+    }
+    bool down() const noexcept { return down_; }
+    bool retro() const noexcept { return retro_; }
+    int armed() const noexcept { return armed_; } // the slot REC armed, -1 for none
+    // A pad takes the recording. The slot REC armed for it, -1 when none is left to drop
+    int pad() noexcept
+    {
+        late_ = Late::None;
+        return std::exchange(armed_, -1);
+    }
+    // REC let go: what is still to do
+    Late release() noexcept { return std::exchange(*this, {}).late_; }
+    void letGo() noexcept { *this = {}; } // its release was lost
+
+private:
+    bool down_ = false;
+    bool retro_ = false;
+    Late late_ = Late::None;
+    int armed_ = -1;
+};
 } // namespace app

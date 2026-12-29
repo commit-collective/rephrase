@@ -68,7 +68,8 @@ void key(DrawList& dl, const HomeView& view, bool last, const UiContext& ctx)
             (last ? "LAST " : "NEXT ") + barsText(beats));
 }
 
-// A pad as it lies on the unit: its number, then its take or what it is doing. The free ones have a red frame.
+// A pad as it lies on the unit: its number, then its take or what it is doing. The ones a press
+// records on have a red frame: the free ones, and all of them while REC is held.
 void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
@@ -78,7 +79,7 @@ void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
     const PadLook look = padLook(c);
     const PadColours k = padColours(look, ctx, 0.35f);
     const bool empty = look == PadLook::Empty, whole = c.state == S::Playing && c.next == S::Empty;
-    const bool deleting = whole && i == v.held, records = empty;
+    const bool deleting = whole && i == v.held, records = empty || (whole && v.recHeld);
     if (k.fill != 0)
         controlFill(dl, r, k.fill);
     if (deleting)

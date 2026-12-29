@@ -35,6 +35,25 @@ Keep `docs/manual.md` current with each change to how someone uses Rephrase. Cov
 player sees or hears, defaults and limits. Keep proposals out of the manual. The README introduces the app
 and covers setup and building. Link to the manual for detailed instructions.
 
+## The words
+
+The screen, the manual and the changelog call each thing by one name.
+
+| Word | What it is |
+|---|---|
+| Take | What a pad holds: the audio, its knobs and its effects |
+| Record | Keep the bars that come next |
+| Catch | Keep the bars that just played. Never "retro" |
+| Past | Bars from further back than the last ones, picked on the input's waveform |
+| Snapshot | All the pads as they were when it was stored. RECALL brings it back |
+| Session | What PROJECT saves to the stick: the pads, the snapshots and the arrangement |
+| MAIN | What the audience hears |
+| PHONES | What the DJ hears in the headphones. CUE is the mode that parts it from MAIN |
+| Regroove | The page HOT SLICE opens. What each of its pads plays is a variation |
+| OFF | A setting or an effect that does nothing now. A place that holds nothing is EMPTY |
+
+A key is called what is printed on it: SAMPLING, HOT SLICE, SCENE.
+
 ## Writing style
 
 Whatever is written for a person to read (replies, READMEs, docs, changelogs, release notes, code comments and commit

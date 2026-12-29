@@ -276,12 +276,12 @@ pads light up in white for the selected take, dim green for the ones that play a
 selected pad again to select nothing. An empty pad does nothing.
 
 The FX and SLICE pages turn TRACK on by themselves, since their knobs belong to one take. Your pads launch
-again when you leave the page, or when you tap MUTE on it. The HOT SLICE page, the stem page and view D turn it off, because their
+again when you leave the page, or when you tap MUTE on it. The Regroove page, the stem page and view D turn it off, because their
 pads do something else. Hold MUTE there to pick another take. The SAMPLING key turns it off too.
 
 You can also tap a clip or a pad on the screen, or tap a pad with **SHIFT** held. Let go of that one within a second,
 since holding it deletes the take. Look for the outline around the selected take. A second tap on the same take on the
-screen lets it go. The FX, SLICE and HOT SLICE pages always keep their take.
+screen lets it go. The FX, SLICE and Regroove pages always keep their take.
 
 Views A and C keep a row for the selected take even when you do not hear it. Turn that off with **SELECTED TAKE** in
 the settings.
@@ -537,7 +537,7 @@ the device's beats. You can still pick a deck with INPUT to record it on its own
 On view B, a take on MAIN shows how many bars the audience has heard it the same way. It turns amber at 32 bars.
 A new variation or a stem you drop or bring back starts the count again.
 
-**SHIFT + HOT SLICE** changes the take MAIN has played the longest to another [variation](#variations), without opening
+**SHIFT + HOT SLICE** changes the take MAIN has played the longest to another [variation](#regroove), without opening
 a page. The screen names the take and the change. Press it again for the next one, and NUDGE − to go back.
 
 A take can also do this by itself, with [VARY](#takes-that-vary-by-themselves). Each of its changes starts the count
@@ -567,9 +567,9 @@ The knobs belong to the take, so each pad can have its own. Tap the name or valu
 back to the [settings](#settings), which hold the values new takes start with. MARKER and
 SLICE GAP do nothing on REPITCH.
 
-### Variations
+### Regroove
 
-Press **HOT SLICE** to play variations of the selected take. The waveform is the one of SLICE, but the pads now
+Press **HOT SLICE** to open the Regroove page and play variations of the selected take. The waveform is the one of SLICE, but the pads now
 rearrange the take's steps while it plays. The grid at the right shows them as they lie on the pads. Each row changes them in its own way, gently on the
 left and wildly on the right. Hold **MUTE** and press a pad to select another take.
 
@@ -617,7 +617,7 @@ undoes a change to it. You can also tap the variations on the screen.
 
 ### Takes that vary by themselves
 
-Turn **VARY**, knob 1 on the HOT SLICE page, to have the selected take change by itself every 8, 16 or 32 bars. It is
+Turn **VARY**, knob 1 on the Regroove page, to have the selected take change by itself every 8, 16 or 32 bars. It is
 OFF on a new take, and the first click sets 16 bars. Tap its name or value to turn it off.
 
 The take moves to a variation, back to what you set, then to another variation, each time on its bar. It only uses the
@@ -902,7 +902,7 @@ instead. The lit BAR key shows the view, and the small lamps above
 the keys show the [snapshot page](#snapshots). Behind the [start screen](#the-start-screen) is B the first time, then the view you left.
 
 **BACK** returns to the page you were on before: the previous view, the sampling page, or the view under PROJECT, the snapshots, the settings,
-the SLICE and HOT SLICE pages, the stem page, the FX page or the arranger page. Pressing the open
+the SLICE and Regroove pages, the stem page, the FX page or the arranger page. Pressing the open
 page's own key shows the view again. Only that key is lit. **HOME** closes every page, the sampling page too, and shows the view.
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
@@ -942,7 +942,7 @@ MAIN is at the bottom. LINE IN has a lane when no deck is on the link.
 
 A and C show up to eight take rows, in pad order. With more takes, the rows go first to the selected one,
 then to those recording or armed, then to those you hear. "N HIDDEN" at the top right counts
-the rest. The SLICE, HOT SLICE, FX and stem pages show the selected take's number, BPM and name at the top.
+the rest. The SLICE, Regroove, FX and stem pages show the selected take's number, BPM and name at the top.
 The BPM is the one the take was recorded at, and stays the same when the master's tempo
 changes.
 
@@ -952,7 +952,7 @@ pad it scrolls instead. The selected take has a thick white frame, and on the ot
 
 The waveforms are coloured by what you hear, as in rekordbox: red for the lows, green for the middle and blue for the highs. A kick is
 red, a hat is blue, and a kick with a clap turns nearly white. LINE IN, MAIN, the players' tracks and the take on the
-SLICE and HOT SLICE pages use these colours, and so do the takes and the sampling page. On the stem page each waveform
+SLICE and Regroove pages use these colours, and so do the takes and the sampling page. On the stem page each waveform
 has its stem's colour instead.
 
 **WAVEFORM** in the Settings changes how they are coloured, as on the players:

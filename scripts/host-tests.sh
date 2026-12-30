@@ -82,7 +82,7 @@ ${CXX:-c++} $flags tests/sequence_test.cpp src/app/Sequence.cpp src/app/ShownTak
 ${CXX:-c++} $flags tests/past_bars_test.cpp src/app/PastBars.cpp src/app/Timeline.cpp src/app/ShownTakes.cpp src/engine/BeatGrid.cpp \
     src/link/Analysis.cpp -o "$out/past_bars_test"
 ${CXX:-c++} $flags -I"$out" tests/lanes_draw_test.cpp src/app/Timeline.cpp src/app/ShownTakes.cpp src/link/Analysis.cpp src/gui/core/FitText.cpp \
-    src/gui/screens/home/*.cpp src/gui/screens/status/*.cpp -o "$out/lanes_draw_test"
+    src/gui/screens/home/*.cpp src/gui/screens/status/*.cpp src/gui/screens/project/SessionRowDraw.cpp -o "$out/lanes_draw_test"
 ${CXX:-c++} $flags tests/wave_test.cpp -o "$out/wave_test"
 ${CXX:-c++} $flags tests/take_name_test.cpp src/app/TakeName.cpp -o "$out/take_name_test"
 ${CXX:-c++} $flags tests/analysis_test.cpp src/link/Analysis.cpp -o "$out/analysis_test"

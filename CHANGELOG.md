@@ -2,7 +2,7 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.16.0
 
 New views to work from, a page for sampling, and the arrangement has its own page on PATTERN. The settings list every page
 with its key, and the screen takes about half the processor time it did.

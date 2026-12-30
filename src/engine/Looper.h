@@ -2,10 +2,13 @@
 // letting go comes back to them in time. Plain code for the audio thread, tested on the host (tests/looper_test.cpp).
 //
 // MAIN is always recorded, dry, before its effect. Taking a loop holds what was recorded and starts another recording
-// in the second storage, so a loop can play for as long as it likes and nothing is copied.
+// in the second storage, so a loop can play for as long as it likes and nothing is copied. MAIN goes on into the held
+// one too, up to where that would cost the loop's own round, so every other part of the round can be had without
+// letting go.
 //
 // MAIN's beats are counted in rounds of 16, from where it started or from the last snapshot or drop. A loop is a part
-// of a round, from its IN to its OUT. One that has played already goes round at once, else it waits for its OUT.
+// of a round, from its IN to its OUT. One that has played already goes round at once, else it waits for its OUT, with
+// the loop before it still going round when there is one.
 // Lengths are whole eighths of a beat and an IN is always on a beat, counted on the master's beats. A loop plays the
 // place that falls on the master's beat now, so it is in time from its first frame, wherever in it that is.
 //
@@ -53,9 +56,12 @@ struct LoopSpec
 struct LoopState
 {
     LoopSpec spec;      // the loop that plays or waits
+    LoopSpec next;      // the one it becomes once that has played, or none
     bool waits = false; // for its OUT
     float progress = 0; // the place it plays, 0 to 1 of it
     float beat = 0;     // where MAIN is in the round, loop or not: 0 to kLoopRoundBeats
+
+    const LoopSpec& asked() const noexcept { return next.on() ? next : spec; }
 };
 
 class Looper
@@ -70,10 +76,9 @@ public:
 
     // MAIN starts playing here: the round does too, with the bar it is in
     void begin() noexcept;
-    // The loop becomes this one, or none. While one plays, it changes at once when the held recording has it.
+    // The loop becomes this one, or none. While one plays, it changes at once when the held recording has it, else as
+    // soon as it has played.
     void set(const LoopSpec& to) noexcept;
-    // Loops the last `length` that played, on the grid of its length
-    void last(int length) noexcept;
     // Loops the last `length` units, from a beat, or less when the storage holds less at this tempo. What played
     // before changed() is no part of it: it waits until that many came after. Asked again while it waits, it follows
     // what changed meanwhile. The rounds have no say in it.
@@ -111,11 +116,15 @@ private:
     {
         bool loop = false;
         double at = 0;
+        bool was = false; // in the recording held before
     };
     static constexpr int kRun = 64;
 
     void follow(const FxClock& clock) noexcept;
-    void take(int n) noexcept;
+    bool take(std::int64_t& start, int length, int n) noexcept;
+    void grow(const float* left, const float* right, int n) noexcept;
+    bool change() noexcept;
+    void changeTo(std::int64_t start) noexcept;
     void record(const float* left, const float* right, int n) noexcept;
     std::int64_t beatHere() const noexcept;
     std::int64_t inRound(std::int64_t unit) const noexcept;
@@ -131,8 +140,9 @@ private:
     std::array<float*, 2> storage_{};
     std::size_t frames_ = 0;
     int recording_ = 0; // which storage
-    CaptureRing ring_, held_;
+    CaptureRing ring_, held_, was_;
     bool filling_ = false; // a loop is taken just before its end, to go round on it: the recording runs on to there
+    bool grows_ = false;   // MAIN goes on into the held recording
 
     double unit_ = 0;         // the master's place, in units since the start: a bar's first is a multiple of a bar
     std::int64_t origin_ = 0; // where a round starts
@@ -147,6 +157,8 @@ private:
     int length_ = 0; // units, 0 for no loop
     std::int64_t start_ = 0;
     bool waits_ = false; // it is asked for, and not taken yet
+    LoopSpec next_;      // what the loop that plays becomes, or none
+    std::int64_t nextStart_ = 0;
 
     Voice now_, before_;
     int fade_ = 0;       // frames left

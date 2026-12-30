@@ -69,7 +69,7 @@ struct TakeCommand
         SwitchCancel, // what SwitchGo asked for, as long as its bar has not come
         MainFx,       // fx, fxOn: the effect on MAIN. Off waits for a drop that is on its way
         Drop, // pads, fx, fxOn: these go on or off MAIN and its effect is as given, all on the next launch boundary
-        Loop, // loop, loopLast: MAIN's loop. None lets go of it on the launch boundary
+        Loop, // loop: MAIN's loop. None lets go of it on the launch boundary
     };
     Kind kind = Kind::Grid;
     int slot = 0;
@@ -110,7 +110,6 @@ struct TakeCommand
     bool drop = false;           // SwitchGo: MAIN's effect changes as the pads switch
     bool keepCue = false;        // SwitchGo: a cue about to end goes on. Stop: with nothing playing it stays on too
     LoopSpec loop;               // Loop, SwitchGo with `setLoop`
-    bool loopLast = false;       // Loop: the last beats played, as many as `loop` has
     bool setLoop = false;        // SwitchGo: MAIN's loop becomes `loop` as the pads switch
 };
 
@@ -269,7 +268,7 @@ private:
     template <class Change>
     bool loopUpTo(Looper& looper, int n, const FxClock& clock, bool heard, std::int64_t left, Change change) noexcept;
     void loopMain(std::uint64_t first, int n, const FxClock& clock) noexcept;
-    void changeLoop(const LoopSpec& to, bool last) noexcept;
+    void changeLoop(const LoopSpec& to) noexcept;
     bool loopPlays() const noexcept; // though every take under it stopped, and paused or not
     std::vector<float> loopStorage_; // two recordings of MAIN, before its effect
     Looper looper_;

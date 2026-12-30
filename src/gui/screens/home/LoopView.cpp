@@ -31,9 +31,11 @@ std::string hintOf(const LoopView& loop)
     }
     if (loop.on && loop.waits)
         return "STARTS WHEN IT HAS PLAYED";
+    if (loop.on && loop.changes)
+        return "CHANGES WHEN IT HAS PLAYED";
     if (loop.on)
     {
-        const int first = static_cast<int>(loop.from) + 1, last = static_cast<int>(std::ceil(loop.to));
+        const int first = static_cast<int>(loop.askedFrom) + 1, last = static_cast<int>(std::ceil(loop.askedTo));
         std::snprintf(text, sizeof text, last > first ? "FROM BEAT %d TO %d" : "ON BEAT %d", first, last);
         return text;
     }
@@ -41,7 +43,7 @@ std::string hintOf(const LoopView& loop)
         return "PRESS THE BEAT IT ENDS ON";
     if (! loop.heard)
         return "NOTHING PLAYS ON MAIN";
-    return "PRESS THE BEAT IT STARTS ON, OR BAR 4 FOR THE LAST " + loop.name;
+    return "PRESS THE BEAT IT STARTS ON";
 }
 
 void head(DrawList& dl, const HomeView& view, const UiContext& ctx)
@@ -89,7 +91,7 @@ void wave(DrawList& dl, const HomeView& view, const ::gui::tokens::Palette& p)
             dl.fill({x, r.y, 4 * kLoopBeatW, r.h}, ::gui::theme::withOpacity(p.lineStrong, 0.18f));
         dl.fill({x, r.y, bar ? 2.0f : 1.0f, r.h}, ::gui::theme::withOpacity(bar ? p.danger : p.muted, bar ? 1 : 0.45f));
     }
-    const float from = beatX(loop.from), to = beatX(loop.to), now = beatX(loop.beat);
+    const float from = beatX(loop.askedFrom), to = beatX(loop.askedTo), now = beatX(loop.beat);
     if (loop.on)
         dl.fill({from, r.y, to - from, r.h}, opaque(kLoopRgb, 0.22f));
     waveIn(dl, r);

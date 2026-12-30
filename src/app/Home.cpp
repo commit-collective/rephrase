@@ -210,8 +210,6 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::Layout:
         if (fxPage())
             fxTile_ = c.value;
-        else if (loopPage() && c.value == static_cast<int>(gui::home::Layout::Loop))
-            toggleLoop();
         else
             pickLayout(c.value);
         break;
@@ -3294,14 +3292,9 @@ void Home::lamps(surface::LampFrame& f) const
     static_assert(std::size(over) == kSnapshotPages);
     for (int i = 0; i < kSnapshotPages; ++i)
     {
-        // BAR 4 flashes while MAIN loops with its view closed: a press opens it, the next lets go of the loop. It
-        // flashes fast until the loop has let go, on its view too.
+        // BAR 4 flashes while MAIN loops with its view closed
         const bool loops = i == static_cast<int>(gui::home::Layout::Loop) && view_.loop.on && ! fxPage();
-        f[keys[i]] = {loops && view_.loop.leaves ? M::BlinkFast
-                      : picked == i              ? M::On
-                      : loops                    ? M::BlinkSlow
-                                                 : M::Off,
-                      lc::white};
+        f[keys[i]] = {picked == i ? M::On : loops ? M::BlinkSlow : M::Off, lc::white};
         f[over[i]] = {i == snapshotPage_                               ? M::On
                       : scene_ >= 0 && scene_ / kSnapshotsPerPage == i ? M::BlinkSlow
                                                                        : M::Off,

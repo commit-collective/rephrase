@@ -445,8 +445,7 @@ private:
     void exitLoop();
     void loopPress(int beat); // on view D (HomeLoop.cpp)
     void loopRelease(int beat);
-    void toggleLoop();
-    void sendLoop(const engine::LoopSpec& to, bool last = false); // `last`: the last beats played, as many as it has
+    void sendLoop(const engine::LoopSpec& to);
     void editLoop(int knob, ParamEdit::Kind kind, int value);
     void fillLoopKnobs();
     engine::LoopSpec loopNow() const noexcept; // as the last press leaves it
@@ -609,8 +608,7 @@ private:
     float wetRound_ = 0;                                   // and its round in beats
     RoundWave<gui::home::kFxPicturePx> mainDry_, mainWet_; // MAIN's 16 beats before and after its effect
     void readWetWave();
-    int loopLength_ = engine::kLoopBarUnits; // what BAR 4 loops: the last length set
-    engine::LoopSpec loopSent_;              // the last press's, until the engine has taken command loopAt_
+    engine::LoopSpec loopSent_; // the last press's, until the engine has taken command loopAt_
     bool loopLeavesSent_ = false;
     std::uint32_t loopAt_ = 0;
     int snapshotPage_ = 0; // the step keys'

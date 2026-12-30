@@ -108,9 +108,8 @@ bool Engine::loopPlays() const noexcept
 }
 
 // Letting go of a loop that is heard waits for the launch boundary. Any other change is made at once, and keeps it.
-void Engine::changeLoop(const LoopSpec& to, bool last) noexcept
+void Engine::changeLoop(const LoopSpec& to) noexcept
 {
-    const LoopState now = looper_.state();
     if (! to.on() && loopPlays() && bank_.transport() != Transport::Paused)
     {
         if (! bank_.leavingLoop())
@@ -118,9 +117,7 @@ void Engine::changeLoop(const LoopSpec& to, bool last) noexcept
         return;
     }
     bank_.stayInLoop();
-    if (last)
-        looper_.last(to.length);
-    else if (to != now.spec)
+    if (to != looper_.state().asked())
         looper_.set(to);
 }
 
@@ -326,7 +323,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
             bank_.keepLoop();
         break;
     case K::Loop:
-        changeLoop(c.loop, c.loopLast);
+        changeLoop(c.loop);
         break;
     case K::MainFx:
         if (dropFx_.waits && ! c.fxOn)

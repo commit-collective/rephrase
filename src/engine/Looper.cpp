@@ -14,6 +14,7 @@ constexpr double kSameRate = 2e-4;   // a tempo this close to the recording's pl
 
 constexpr double kRounding = 1e-6; // units, far less than a frame
 constexpr double kOnBeat = 0.1;    // units: a change this close after a beat came with it
+constexpr double kBefore = 512;    // frames kept before the round of a loop, more than its fade and its drift read
 
 double beatsOf(double units) noexcept
 {
@@ -70,6 +71,7 @@ void Looper::wait(std::int64_t start, int length) noexcept
     start_ = start;
     length_ = length;
     waits_ = true;
+    next_ = {};
 }
 
 void Looper::begin() noexcept
@@ -87,47 +89,17 @@ void Looper::set(const LoopSpec& to) noexcept
     {
         length_ = 0;
         waits_ = false;
+        next_ = {};
         return;
     }
     if (length_ > 0 && ! waits_)
     {
-        const std::int64_t round = start_ - inRound(start_);
-        for (const int away : {0, kLoopRoundUnits, -kLoopRoundUnits})
-            if (const std::int64_t start = round + away + to.start; fits(start, to.length))
-            {
-                start_ = start;
-                length_ = to.length;
-                return;
-            }
+        next_ = to == LoopSpec{length_, static_cast<int>(inRound(start_))} ? LoopSpec{} : to;
+        change();
+        return;
     }
     const auto here = static_cast<std::int64_t>(std::floor(unit_ + kRounding));
     wait(here - inRound(here) + to.start, to.length);
-}
-
-void Looper::last(int length) noexcept
-{
-    if (length <= 0 || ! LoopSpec{length, 0}.valid())
-        return;
-    const bool halves = (length & (length - 1)) == 0;
-    const std::int64_t grid = length % kLoopBarUnits == 0 ? kLoopBarUnits
-                              : halves                    ? std::max(length, kLoopUnitsPerBeat)
-                                                          : kLoopUnitsPerBeat;
-    // Whole inside a round: one that would cross into the next ends with its own
-    const auto inside = [&](std::int64_t start)
-    { return start - std::max<std::int64_t>(inRound(start) + length - kLoopRoundUnits, 0); };
-    const double here = unit_ + kRounding;
-    const auto steps = static_cast<std::int64_t>(std::floor((here - static_cast<double>(origin_ + length)) / grid));
-    const std::int64_t latest = origin_ + steps * grid;
-    std::int64_t start = inside(latest);
-    if (! recorded(start)) // the first one that can be
-    {
-        start = latest;
-        while (static_cast<double>(start) < here && (! recorded(start) || inside(start) != start))
-            start += grid;
-        if (inside(start) != start)
-            start += kLoopRoundUnits - inRound(start);
-    }
-    wait(start, length);
 }
 
 void Looper::hold(int length) noexcept
@@ -161,6 +133,7 @@ void Looper::letGo() noexcept
 {
     length_ = 0;
     waits_ = false;
+    next_ = {};
     if (now_.loop)
         switchTo({}, true);
     else
@@ -177,23 +150,71 @@ bool Looper::recorded(std::int64_t start) const noexcept
            static_cast<double>(ring_.oldest()) - 1;
 }
 
+void Looper::changeTo(std::int64_t start) noexcept
+{
+    start_ = start;
+    length_ = next_.length;
+    next_ = {};
+}
+
+// The loop that plays becomes the next one when the held recording has it. Whether it will have it otherwise, from
+// nextStart_ on.
+bool Looper::change() noexcept
+{
+    if (! next_.on())
+        return false;
+    const std::int64_t first = start_ - inRound(start_) + next_.start;
+    for (const int away : {0, -kLoopRoundUnits, kLoopRoundUnits})
+        if (first + away >= origin_ && fits(first + away, next_.length))
+        {
+            changeTo(first + away);
+            return false;
+        }
+    if (! grows_)
+        return false;
+    for (const int away : {0, kLoopRoundUnits})
+    {
+        nextStart_ = first + away;
+        if (nextStart_ >= heldEnd_ ||
+            placeOf(static_cast<double>(nextStart_)).frame > static_cast<double>(held_.oldest()) - 1)
+            return true;
+    }
+    return false;
+}
+
 // Holds what was recorded as soon as the loop asked for has played, or ends in the next n frames or a fade after them
-void Looper::take(int n) noexcept
+bool Looper::take(std::int64_t& start, int length, int n) noexcept
 {
     const double soon = unit_ + (n + kFade) * perFrame_ + kRounding;
-    while (! recorded(start_)) // MAIN was not playing then, or the master's beats jumped: the next time round
-        start_ += kLoopRoundUnits;
-    const std::int64_t end = start_ + length_;
+    while (! recorded(start)) // MAIN was not playing then, or the master's beats jumped: the next time round
+        start += kLoopRoundUnits;
+    const std::int64_t end = start + length;
     if (soon < static_cast<double>(end))
-        return;
-    waits_ = false;
+        return false;
+    was_ = held_;
     held_ = ring_;
     heldMarks_ = marks_;
-    filling_ = true;
+    filling_ = grows_ = true;
     anchor_ = {static_cast<double>(ring_.written()), kLoopUnitsPerBeat / perFrame_};
     anchorUnit_ = unit_ + kRounding;
     heldEnd_ = std::max(end, static_cast<std::int64_t>(std::floor(anchorUnit_)));
     begin_ = static_cast<double>(end) - kFade * perFrame_;
+    return true;
+}
+
+// MAIN goes on into the held recording while a loop plays, as long as that keeps the round it is in
+void Looper::grow(const float* left, const float* right, int n) noexcept
+{
+    const double round = placeOf(static_cast<double>(start_ - inRound(start_))).frame - kBefore;
+    const double kept = std::max(round, static_cast<double>(held_.oldest()));
+    grows_ = grows_ && length_ > 0 && ! waits_ &&
+             static_cast<double>(held_.written() + static_cast<std::size_t>(n)) <=
+                 kept + static_cast<double>(held_.capacity());
+    if (! grows_)
+        return;
+    held_.write(left, right, static_cast<std::size_t>(n));
+    heldMarks_ = marks_;
+    heldEnd_ = std::max(heldEnd_, static_cast<std::int64_t>(std::floor(unit_ + n * perFrame_ + kRounding)));
 }
 
 void Looper::record(const float* left, const float* right, int n) noexcept
@@ -204,7 +225,7 @@ void Looper::record(const float* left, const float* right, int n) noexcept
                 {static_cast<double>(ring_.written()) + (beat - beatsOf(unit_)) * perBeat, perBeat});
     ring_.write(left, right, static_cast<std::size_t>(n));
     if (! filling_)
-        return;
+        return grow(left, right, n);
     held_ = ring_;
     heldMarks_ = marks_;
     if (unit_ + n * perFrame_ < static_cast<double>(heldEnd_))
@@ -222,6 +243,7 @@ void Looper::follow(const FxClock& clock) noexcept
     if (std::fabs(off) <= kJumpUnits)
         return;
     marks_.clear();
+    grows_ = false;
     if (! filling_)
         ring_.forget();
 }
@@ -247,19 +269,20 @@ void Looper::switchTo(Voice next, bool whole) noexcept
 void Looper::read(Voice& v, int n, double rate, float* out) const noexcept
 {
     std::array<float, std::size_t{2} * (kFastestRate * kRun + 4)> in; // the frames at most, and the cubic's neighbours
+    const CaptureRing& from = v.was ? was_ : held_;
     const double base = std::floor(v.at);
     const auto first = static_cast<std::int64_t>(base) - 1;
     const int count = static_cast<int>(std::ceil(n * rate)) + 4;
     for (int i = 0; i < count;)
     {
         const std::int64_t f = first + i;
-        const auto oldest = static_cast<std::int64_t>(held_.oldest()), end = static_cast<std::int64_t>(held_.written());
+        const auto oldest = static_cast<std::int64_t>(from.oldest()), end = static_cast<std::int64_t>(from.written());
         const bool has = f >= oldest && f < end;
         const std::int64_t until = has ? end : f < oldest ? oldest : f + count;
         const int run = static_cast<int>(std::min<std::int64_t>(until - f, count - i));
         float* to = in.data() + 2 * i;
         if (has)
-            held_.read(static_cast<std::uint64_t>(f), static_cast<std::size_t>(run), to);
+            from.read(static_cast<std::uint64_t>(f), static_cast<std::size_t>(run), to);
         else
             std::fill(to, to + 2 * run, 0.0f);
         i += run;
@@ -321,10 +344,23 @@ void Looper::process(float* left, float* right, int n, const FxClock& clock, boo
     if (frames_ == 0 || n <= 0)
         return;
     follow(clock);
+    if (! heard)
+        grows_ = false;
     if (! heard && ! filling_)
         ring_.forget(); // a pause is no part of a loop
     if (waits_ && fade_ == 0 && ! filling_)
-        take(n);
+        waits_ = ! take(start_, length_, n);
+    bool changes = change();
+    if (next_.on() && ! changes && heard && fade_ == 0 && ! filling_) // a pause cut the held one short: a new one
+    {
+        const auto here = static_cast<std::int64_t>(std::floor(unit_ + kRounding));
+        std::int64_t start = here - inRound(here) + next_.start;
+        if (take(start, next_.length, n))
+        {
+            changeTo(start);
+            now_.was = now_.loop;
+        }
+    }
     record(left, right, n);
     const bool loops = length_ > 0 && ! waits_ && heard;
     const double pace = loops ? placeOf(static_cast<double>(start_) + phase()).framesPerBeat : anchor_.framesPerBeat;
@@ -335,6 +371,16 @@ void Looper::process(float* left, float* right, int n, const FxClock& clock, boo
     for (int done = 0; done < n;)
     {
         int count = std::min(n - done, kRun);
+        if (changes) // as its OUT plays, a fade early as every time round
+        {
+            const double out = static_cast<double>(nextStart_ + next_.length) - unit_ - kRounding;
+            const int toOut = static_cast<int>(std::ceil(std::min(out / perFrame_, 1e6))) - kFade;
+            changes = toOut > 0;
+            if (changes)
+                count = std::min(count, toOut);
+            else
+                changeTo(nextStart_);
+        }
         const std::int64_t toEnd = toLand - done - kFade; // to where it gives way
         const int toBegin = static_cast<int>(std::ceil(std::clamp((begin_ - unit_ - kRounding) / perFrame_, 0.0, 1e6)));
         if (loops && toBegin == 0)
@@ -351,10 +397,10 @@ void Looper::process(float* left, float* right, int n, const FxClock& clock, boo
             double at = placeOf(static_cast<double>(start_) + phase() - kFade * perFrame_).frame;
             if (same)
                 at = std::round(at);
-            if (! now_.loop || std::fabs(at - now_.at) > kDriftFrames)
+            if (! now_.loop || now_.was || std::fabs(at - now_.at) > kDriftFrames)
                 switchTo({true, at}, false);
         }
-        else if (now_.loop)
+        else if (now_.loop && ! (now_.was && loops && toBegin > 0 && toEnd > 0)) // else up to the new one's start
             switchTo({}, false);
         if (on && now_.loop && fade_ == 0) // up to where it goes round
         {
@@ -380,6 +426,7 @@ LoopState Looper::state() const noexcept
     if (length_ == 0)
         return s;
     s.spec = {length_, static_cast<int>(inRound(start_))};
+    s.next = next_;
     s.waits = waits_;
     if (! waits_)
         s.progress = static_cast<float>(wrap(unit_ - static_cast<double>(start_), length_) / length_);

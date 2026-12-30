@@ -828,26 +828,26 @@ each snapshot or drop.
 - **Tap another pad** while it loops to move the end that is nearest, IN or OUT. It moves as you let go of the pad.
 - **Hold a pad and press another** to loop from one to the other, whatever looped before. Keep the first one held to try
   other ends.
-- **BAR 4 again**, or **EXIT LOOP** on the screen, lets go of the loop on the next bar, or where LAUNCH QUANTIZE is
-  set. EXIT LOOP and BAR 4 flash until it does, and the view counts down to it. Press again before then to keep the loop. Moving or resizing it keeps it too. Your
-  pads carry on as they were, in time, so there is no need for a snapshot.
-- **BAR 4 with no loop on** loops the last beats played, as many as your last loop had, or one bar to begin with. The
-  view says how many.
+- **The loop keeps playing while you change it.** Beats that have played since it began are there at once. If the new
+  loop has beats still to come, the one you hear goes on until they have played, and the view says so.
+- **EXIT LOOP** on the screen lets go of the loop on the next bar, or where LAUNCH QUANTIZE is set. It flashes until
+  then, and the view counts down to it. Press again before then to keep the loop. Moving or resizing it keeps it too.
+  Your pads carry on as they were, in time, so there is no need for a snapshot.
 
-From another view or page, the first press of BAR 4 only opens the view. The loop goes on when you leave it.
+BAR 4 only opens the view. The loop goes on when you leave it.
 
 Every other view and page shows that MAIN loops. Under the mode at the top right, an orange bar has the loop's length
 and fills as the loop goes round. The lines that move in the takes turn orange too: the takes go on in time, but you
-hear the loop. BAR 4 flashes slowly until you open view D or let go of the loop, except on the FX page.
+hear the loop. BAR 4 flashes slowly until you open view D or the loop is over, except on the FX page.
 
 You can touch the beats on the screen too. Two knobs shape the loop:
 
 | Knob | What it does |
 |---|---|
-| 1, LENGTH | Halves or doubles the loop, from 1/8 beat to 16 beats. With no loop on, it sets what BAR 4 loops |
+| 1, LENGTH | Halves or doubles the loop, from 1/8 beat to 16 beats. |
 | 2, MOVE | Moves the loop a beat a click. It always starts on a beat |
 
-Touch LENGTH's value to put it back to one bar.
+Both work while a loop is on. Touch LENGTH's value to put it back to one bar.
 
 While it loops, the waveform stays still and the pads show both places at once:
 
@@ -860,7 +860,6 @@ While it loops, the waveform stays still and the pads show both places at once:
 
 When both are on the same beat, its pad is white, then orange. The two lines on the waveform have the same colours. The takes run on underneath without being heard, so when you let go they are where they would
 have been. A take you launch meanwhile is not heard until you let go either, which is a way to set up what comes next.
-Move the loop to beats that were not kept and MAIN comes back until they have played.
 
 A drop, a snapshot and STOP all end the loop. A snapshot remembers which beats were looped, never the sound. When you play
 that snapshot, its loop starts once those beats of its own takes have played. A snapshot stored without a loop plays without

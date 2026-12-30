@@ -1,6 +1,7 @@
 // MAIN's loop (engine/Looper.h). MAIN is a ramp here, so every frame heard says which frame of MAIN it is.
 #include "engine/Looper.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -48,6 +49,15 @@ struct Rig
     }
     void beats(double n) { run(std::lround(n * beatFrames)); }
     LoopSpec spec() const { return looper.state().spec; }
+    // Loops the last `length` that are over in this round, on the grid of their length
+    void last(int length)
+    {
+        const int grid = length % engine::kLoopBarUnits == 0
+                             ? engine::kLoopBarUnits
+                             : std::max((length & (length - 1)) == 0 ? length : 0, engine::kLoopUnitsPerBeat);
+        const int here = static_cast<int>(looper.state().beat * engine::kLoopUnitsPerBeat + 0.01f);
+        looper.set({length, std::clamp((here - length) / grid * grid, 0, engine::kLoopRoundUnits - length)});
+    }
     // The frame of MAIN heard at frame f
     double at(long f) const { return static_cast<double>(heard[static_cast<std::size_t>(f)]); }
     void same(long f, long source, double off = 1.0) const
@@ -71,7 +81,7 @@ void test_bar()
     Rig r;
     r.beats(8);
     r.beats(1.5);
-    r.looper.last(kBar);
+    r.last(kBar);
     r.beats(10);
     const long press = kBeat * 19 / 2;
     for (long f = press + 200; f < press + 10 * kBeat - 200; f += 997)
@@ -93,9 +103,9 @@ void test_bar()
 void test_edits()
 {
     Rig r;
-    r.beats(16);
-    r.looper.last(8); // the beat 15 to 16
-    r.beats(2);
+    r.beats(15.5);
+    r.looper.set(beats(15, 1));
+    r.beats(2.5);
     assert(r.spec() == beats(15, 1));
     r.same(17 * kBeat + 500, 15 * kBeat + 500);
     r.looper.set({4, 15 * 8});
@@ -145,19 +155,60 @@ void test_places()
     b.beats(2);
     assert(! b.looper.state().waits);
     b.same(22 * kBeat + 900, 14 * kBeat + 900);
-    // One the held recording has not: MAIN comes back until it has played
-    Rig l;
-    l.beats(6.5);
-    l.looper.set(beats(4, 2));
-    l.beats(1);
-    l.looper.set(beats(8, 2));
-    l.beats(2);
-    assert(l.looper.state().waits);
-    l.same(8 * kBeat + 900, 8 * kBeat + 900);
-    l.beats(2);
-    assert(! l.looper.state().waits);
-    l.same(10 * kBeat, 8 * kBeat);
-    l.same(11 * kBeat + 900, 9 * kBeat + 900);
+}
+
+// A loop made one the held recording has not goes on until that has played, on the beat and with MAIN never heard
+void test_resize()
+{
+    const auto loops = [](const Rig& r, double from, double to, int start, int length)
+    {
+        for (long f = std::lround(from * kBeat) + 200; f < std::lround(to * kBeat); f += 499)
+            if (const long into = (f - static_cast<long>(start) * kBeat) % (static_cast<long>(length) * kBeat);
+                into < static_cast<long>(length) * kBeat - 200)
+                r.same(f, static_cast<long>(start) * kBeat + into);
+    };
+    Rig r;
+    r.beats(6.5);
+    r.looper.set(beats(4, 2));
+    r.beats(1);
+    r.looper.set(beats(4, 8));
+    r.beats(1);
+    const auto s = r.looper.state();
+    assert(! s.waits && s.spec == beats(4, 2) && s.next == beats(4, 8) && s.asked() == beats(4, 8));
+    r.looper.set(beats(8, 2)); // another meanwhile
+    r.beats(2);
+    assert(r.spec() == beats(8, 2) && ! r.looper.state().next.on());
+    r.looper.set(beats(4, 8));
+    r.looper.set(beats(8, 2)); // back to the one that plays
+    r.beats(3);
+    assert(r.spec() == beats(8, 2) && ! r.looper.state().next.on());
+    loops(r, 6.5, 10 - 0.02, 4, 2);
+    loops(r, 10, 13, 8, 2);
+    // A beat went by under it, so it is there at once
+    r.looper.set(beats(11, 2));
+    r.beats(1.5);
+    loops(r, 13.5, 15, 11, 2);
+    // The round is still there long after, whatever of it is asked for
+    r.beats(80);
+    const double now = static_cast<double>(r.frame) / kBeat;
+    r.looper.set(beats(0, 16));
+    r.beats(16);
+    loops(r, now, now + 16, 0, 16);
+
+    // A pause cut the held recording short: the one after it is taken
+    Rig p;
+    p.beats(6.5);
+    p.looper.set(beats(4, 2));
+    p.beats(1);
+    p.on = false;
+    p.beats(1);
+    p.on = true;
+    p.beats(0.5);
+    p.looper.set(beats(12, 2));
+    p.beats(8);
+    assert(p.spec() == beats(12, 2) && ! p.looper.state().next.on());
+    loops(p, 9, 14 - 0.02, 4, 2);
+    loops(p, 14, 17, 12, 2);
 }
 
 // A round starts on the bar MAIN starts in, and a loop that plays keeps its own
@@ -168,18 +219,11 @@ void test_round()
     r.looper.begin();
     assert(std::fabs(r.looper.state().beat - 1) < 0.01f);
     r.beats(3.5);
-    r.looper.last(8);
+    r.last(8);
     r.run(kPeriod);
     assert(r.spec() == beats(3, 1));
     r.looper.begin();
     assert(r.spec() == beats(3, 1));
-    // The last beats stay in one round: past its end, they are the end of the one before
-    Rig l;
-    l.beats(17.5);
-    l.looper.last(2 * kBar);
-    l.beats(1);
-    assert(l.spec() == beats(8, 8) && ! l.looper.state().waits);
-    l.same(18 * kBeat, 10 * kBeat);
 }
 
 // The shortest length holds its time, and the longest is still there long after the recording went past it
@@ -187,7 +231,7 @@ void test_ends()
 {
     Rig r;
     r.beats(5);
-    r.looper.last(1);
+    r.last(1);
     r.beats(3);
     for (int k = 2; k < 24; ++k)
         r.same(5L * kBeat + k * kUnit + 700, 4L * kBeat + 700); // from its beat
@@ -195,18 +239,18 @@ void test_ends()
     Rig half; // the last half beat that starts on a beat and is over
     half.beats(5);
     half.run(kBeat / 4);
-    half.looper.last(4);
+    half.last(4);
     assert((half.spec() == LoopSpec{4, 4 * 8}));
     half.looper.set({});
     half.run(kBeat / 2);
-    half.looper.last(4);
+    half.last(4);
     assert((half.spec() == LoopSpec{4, 5 * 8}));
 
     Rig l;
     l.beats(20);
-    l.looper.last(engine::kLoopRoundUnits);
+    l.last(engine::kLoopRoundUnits);
     l.beats(80);
-    l.same(99 * kBeat + 900, (99 % 16) * kBeat + 900);
+    l.same(99 * kBeat + 900, (16 + 99 % 16) * kBeat + 900);
 }
 
 // More than was played, or right after a pause: it waits until there is enough
@@ -214,7 +258,7 @@ void test_waits()
 {
     Rig r;
     r.beats(2);
-    r.looper.last(kBar);
+    r.last(kBar);
     r.run(kPeriod);
     assert(r.looper.state().waits);
     r.beats(1);
@@ -227,7 +271,7 @@ void test_waits()
     r.on = false;
     r.run(kPeriod * 4);
     r.on = true;
-    r.looper.last(8);
+    r.looper.set(beats(7, 1));
     r.run(kPeriod);
     assert(r.looper.state().waits);
     r.beats(3);
@@ -272,8 +316,8 @@ void test_count_as()
     a.beats(6);
     b.beats(6);
     b.looper.countAs(a.looper);
-    a.looper.last(kBar);
-    b.looper.last(kBar);
+    a.last(kBar);
+    b.last(kBar);
     assert(a.spec().on() && a.spec() == b.spec());
 }
 
@@ -282,7 +326,7 @@ void test_landing()
 {
     Rig r;
     r.beats(6);
-    r.looper.last(8);
+    r.last(8);
     r.landing = 8 * kBeat;
     r.beats(2);
     r.landing = INT64_MAX;
@@ -311,7 +355,7 @@ void test_let_go()
 {
     Rig r;
     r.beats(9);
-    r.looper.last(8);
+    r.last(8);
     r.landing = 12 * kBeat;
     r.beats(3);
     r.landing = INT64_MAX;
@@ -329,7 +373,7 @@ void test_tempo()
 {
     Rig r;
     r.beats(8);
-    r.looper.last(16);
+    r.last(16);
     r.beats(2);
     r.beatFrames = kBeat * 0.9;
     const long from = r.frame;
@@ -349,7 +393,7 @@ void test_far_tempo()
     {
         Rig r;
         r.beats(8);
-        r.looper.last(16);
+        r.last(16);
         r.beats(2);
         r.beatFrames = kBeat / tempo;
         const long from = r.frame;
@@ -371,7 +415,7 @@ void test_tempo_within()
     r.beats(8);
     r.beatFrames = kBeat * 0.9;
     r.beats(1.5);
-    r.looper.last(24); // beats 6 and 7 at the first tempo, 8 at the second
+    r.last(24); // beats 6 and 7 at the first tempo, 8 at the second
     r.run(kPeriod);
     assert(r.spec() == beats(6, 3));
     r.beats(8);
@@ -388,7 +432,7 @@ void test_pause()
 {
     Rig r;
     r.beats(8);
-    r.looper.last(8);
+    r.last(8);
     r.beats(1);
     r.on = false;
     r.beats(1);
@@ -411,7 +455,7 @@ void test_smooth()
         if (const unsigned what = next() % 8; what == 0)
             r.looper.set({});
         else if (what == 1)
-            r.looper.last(to.length);
+            r.last(to.length);
         else if (what == 2)
             r.looper.begin();
         else
@@ -431,6 +475,7 @@ int main()
     test_bar();
     test_edits();
     test_places();
+    test_resize();
     test_round();
     test_ends();
     test_waits();

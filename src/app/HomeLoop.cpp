@@ -1,4 +1,4 @@
-// Home's part of MAIN's loop: view D and BAR 4 on it. What a pad and a knob do is in app/LoopPads.h, and the
+// Home's part of MAIN's loop, on view D. What a pad and a knob do is in app/LoopPads.h, and the
 // loop itself in engine/Looper.h.
 #include "app/Home.h"
 
@@ -32,7 +32,7 @@ static_assert(gui::home::kLoopCells == engine::kLoopRoundBeats);
 
 engine::LoopSpec Home::loopNow() const noexcept
 {
-    return static_cast<std::int32_t>(snap_.applied - loopAt_) < 0 ? loopSent_ : snap_.loop.spec;
+    return static_cast<std::int32_t>(snap_.applied - loopAt_) < 0 ? loopSent_ : snap_.loop.asked();
 }
 
 bool Home::loopLeaves() const noexcept
@@ -40,7 +40,7 @@ bool Home::loopLeaves() const noexcept
     return static_cast<std::int32_t>(snap_.applied - loopAt_) < 0 ? loopLeavesSent_ : snap_.loopLeaves;
 }
 
-void Home::sendLoop(const engine::LoopSpec& to, bool last)
+void Home::sendLoop(const engine::LoopSpec& to)
 {
     if (to.on() && ! loopNow().on() && ! mainHeard())
     {
@@ -51,7 +51,6 @@ void Home::sendLoop(const engine::LoopSpec& to, bool last)
     engine::TakeCommand c;
     c.kind = engine::TakeCommand::Kind::Loop;
     c.loop = to;
-    c.loopLast = last;
     if (! engine_.send(c))
     {
         notify("TOO MANY PRESSES AT ONCE");
@@ -73,11 +72,7 @@ void Home::sendLoop(const engine::LoopSpec& to, bool last)
         APP_LOG_INFO("takes", "LOOP kept");
         return;
     }
-    loopLength_ = to.length;
-    if (last)
-        APP_LOG_INFO("takes", "LOOP the last %s", lengthName(to.length).c_str());
-    else
-        APP_LOG_INFO("takes", "LOOP %s from %s", lengthName(to.length).c_str(), beatName(to.start).c_str());
+    APP_LOG_INFO("takes", "LOOP %s from %s", lengthName(to.length).c_str(), beatName(to.start).c_str());
 }
 
 void Home::loopPress(int beat)
@@ -105,40 +100,32 @@ void Home::exitLoop()
         sendLoop(loopLeaves() ? loopNow() : engine::LoopSpec{});
 }
 
-void Home::toggleLoop()
-{
-    if (loopNow().on())
-        return exitLoop();
-    loopPads_.cancel();
-    sendLoop({loopLength_, 0}, true);
-}
-
-// View D's knobs. LENGTH with no loop is what BAR 4 loops
+// View D's knobs, for a loop that is on
 void Home::editLoop(int knob, ParamEdit::Kind kind, int value)
 {
     const auto now = loopNow();
+    if (! now.on())
+        return;
     const bool step = kind == ParamEdit::Kind::Step;
-    auto to = now.on() ? now : engine::LoopSpec{loopLength_, 0};
+    auto to = now;
     if (knob == kLoopLengthKnob && step)
         to = loopLonger(to, value);
     else if (knob == kLoopLengthKnob)
         to = {engine::kLoopBarUnits, std::min(to.start, engine::kLoopRoundUnits - engine::kLoopBarUnits)};
-    else if (knob == kLoopMoveKnob && now.on() && step)
+    else if (knob == kLoopMoveKnob && step)
         to = loopMoved(to, value);
     else
         return;
-    if (! now.on())
-        loopLength_ = to.length;
-    else if (to != now)
+    if (to != now)
         sendLoop(to);
 }
 
 void Home::fillLoopKnobs()
 {
     const auto now = loopNow();
-    const int length = now.on() ? now.length : loopLength_;
     auto& e = view_.encoders;
-    e[kLoopLengthKnob - 1] = {"LENGTH", lengthName(length), length == engine::kLoopBarUnits};
+    e[kLoopLengthKnob - 1] = {"LENGTH", now.on() ? lengthName(now.length) : "-",
+                              ! now.on() || now.length == engine::kLoopBarUnits};
     e[kLoopMoveKnob - 1] = {"MOVE", now.on() ? "FROM " + beatName(now.start) : "-", ! now.on()};
 }
 
@@ -160,18 +147,22 @@ void Home::fillLoop()
     using Cell = gui::home::LoopView::Cell;
     auto& v = view_.loop;
     const auto& in = snap_.loop;
+    const auto& asked = in.asked();
     v.on = in.spec.on();
     v.waits = v.on && in.waits;
+    v.changes = in.next.on();
     v.leaves = v.on && snap_.loopLeaves;
     v.beatsLeft = snap_.loopBeats;
-    v.name = lengthName(v.on ? in.spec.length : loopLength_);
+    v.name = v.on ? lengthName(asked.length) : "";
     v.from = static_cast<float>(in.spec.start) / kUnitsPerBeat;
     v.to = static_cast<float>(in.spec.start + in.spec.length) / kUnitsPerBeat;
+    v.askedFrom = static_cast<float>(asked.start) / kUnitsPerBeat;
+    v.askedTo = static_cast<float>(asked.start + asked.length) / kUnitsPerBeat;
     v.heard = mainHeard();
     v.beat = in.beat;
     v.loopBeat = v.on && ! v.waits ? v.from + in.progress * (v.to - v.from) : -1;
     v.in = v.on ? loopPads_.held() : loopPads_.in();
-    const LoopEnds ends = loopEnds(in.spec);
+    const LoopEnds ends = loopEnds(asked);
     for (int pad = 0; pad < gui::home::kLoopCells; ++pad)
         v.cells[static_cast<std::size_t>(pad)] = pad == v.in                                 ? Cell::In
                                                  : v.on && pad >= ends.in && pad <= ends.out ? Cell::Loop

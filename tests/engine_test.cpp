@@ -657,12 +657,11 @@ void loopOnMain()
     std::vector<float> buffer(2 * static_cast<std::size_t>(capacity));
     const auto click = [&rig](int beat) { return loudest(rig.mainL, (beat - 0.1) * kFpb, (beat + 0.1) * kFpb); };
     const auto loops = [&](int beat, std::size_t level) { return std::fabs(click(beat) - kClicks[level]) < 0.01f; };
-    const auto last = [&rig](int length)
+    const auto loop = [&rig](engine::LoopSpec to)
     {
         engine::TakeCommand c;
         c.kind = K::Loop;
-        c.loop.length = length;
-        c.loopLast = true;
+        c.loop = to;
         CHECK(rig.engine.send(c));
     };
     rig.runUntil(kFpb / 2);
@@ -670,7 +669,7 @@ void loopOnMain()
     rig.runUntil(10 * kFpb);
     send(rig, K::Main, 0); // on MAIN from beat 12
     rig.runUntil(18.5 * kFpb);
-    last(8); // the second beat of the bar
+    loop({8, 40}); // the second beat of the bar
     rig.runUntil(20.5 * kFpb);
     CHECK(loops(17, 1) && loops(18, 2) && loops(19, 1) && loops(20, 1));
     CHECK((rig.engine.takes().loop.spec == engine::LoopSpec{8, 40})); // MAIN started on beat 12
@@ -698,7 +697,7 @@ void loopOnMain()
     send(rig, K::Drop, 0);
     rig.runUntil(38.5 * kFpb);
     CHECK(loops(35, 3) && loops(36, 0) && loops(37, 1) && ! rig.engine.takes().loop.spec.on());
-    last(8); // beat 38 to 39 is not over: beat 37's
+    loop({8, 8}); // beat 37's
     send(rig, K::Stop, 0);
     rig.runUntil(42 * kFpb);
     CHECK(loops(39, 1) && click(40) < 0.01f && ! rig.engine.takes().loop.spec.on());
@@ -715,12 +714,11 @@ void loopLetsGo()
     std::vector<float> buffer(2 * static_cast<std::size_t>(capacity));
     const auto loops = [&rig](int beat, std::size_t level)
     { return std::fabs(loudest(rig.mainL, (beat - 0.1) * kFpb, (beat + 0.1) * kFpb) - kClicks[level]) < 0.01f; };
-    const auto loop = [&rig](engine::LoopSpec to, bool last = false)
+    const auto loop = [&rig](engine::LoopSpec to)
     {
         engine::TakeCommand c;
         c.kind = K::Loop;
         c.loop = to;
-        c.loopLast = last;
         CHECK(rig.engine.send(c));
     };
     const auto now = [&rig] { return rig.engine.takes(); };
@@ -729,7 +727,7 @@ void loopLetsGo()
     rig.runUntil(10 * kFpb);
     send(rig, K::Main, 0); // on MAIN from beat 12
     rig.runUntil(18.5 * kFpb);
-    loop({8, 0}, true); // the second beat of the bar
+    loop({8, 40}); // the second beat of the bar
     rig.runUntil(21 * kFpb);
     loop({});
     rig.runUntil(21.5 * kFpb);
@@ -763,12 +761,11 @@ void loopOutlivesItsTakes()
         std::vector<float> buffer(2 * static_cast<std::size_t>(capacity));
         const auto heard = [&rig](int beat)
         { return loudest(rig.mainL, (beat - 0.1) * kFpb, (beat + 0.1) * kFpb) > 0.05f; };
-        const auto loop = [&rig](engine::LoopSpec to, bool last)
+        const auto loop = [&rig](engine::LoopSpec to)
         {
             engine::TakeCommand c;
             c.kind = K::Loop;
             c.loop = to;
-            c.loopLast = last;
             CHECK(rig.engine.send(c));
         };
         rig.runUntil(kFpb / 2);
@@ -777,7 +774,7 @@ void loopOutlivesItsTakes()
         CHECK(! rig.engine.takes().sounds);
         send(rig, K::Main, 0); // on MAIN from beat 12
         rig.runUntil(18.5 * kFpb);
-        loop({8, 0}, true);
+        loop({8, 40});
         send(rig, K::Main, 0); // off it from beat 20
         rig.runUntil(25 * kFpb);
         CHECK(rig.engine.takes().sounds && rig.engine.beat().playing && heard(22) && heard(24));
@@ -791,7 +788,7 @@ void loopOutlivesItsTakes()
             CHECK(rig.engine.takes().sounds && rig.engine.beat().playing && heard(33) && heard(34));
             continue;
         }
-        loop({}, false);
+        loop({});
         rig.runUntil(25.5 * kFpb);
         CHECK(rig.engine.takes().loop.spec.on() && rig.engine.takes().loopLeaves);
         rig.runUntil(31.5 * kFpb);
@@ -811,12 +808,11 @@ void loopAloneOnTheKeys()
     std::vector<float> buffer(2 * static_cast<std::size_t>(capacity));
     const auto heard = [&rig](int beat)
     { return loudest(rig.mainL, (beat - 0.1) * kFpb, (beat + 0.1) * kFpb) > 0.05f; };
-    const auto loop = [&rig]
+    const auto loop = [&rig](engine::LoopSpec to)
     {
         engine::TakeCommand c;
         c.kind = K::Loop;
-        c.loop = {8, 0};
-        c.loopLast = true;
+        c.loop = to;
         CHECK(rig.engine.send(c));
     };
     rig.runUntil(kFpb / 2);
@@ -824,7 +820,7 @@ void loopAloneOnTheKeys()
     rig.runUntil(10 * kFpb);
     send(rig, K::Main, 0); // on MAIN from beat 12
     rig.runUntil(18.5 * kFpb);
-    loop();
+    loop({8, 40});
     send(rig, K::Main, 0); // off it from beat 20
     rig.runUntil(21.5 * kFpb);
     CHECK(rig.engine.takes().sounds && heard(21));
@@ -847,7 +843,7 @@ void loopAloneOnTheKeys()
 
     send(rig, K::Main, 0); // from beat 36
     rig.runUntil(38.5 * kFpb);
-    loop();
+    loop({8, 8});
     send(rig, K::Main, 0); // off it from beat 40
     rig.runUntil(41.5 * kFpb);
     CHECK(heard(41));

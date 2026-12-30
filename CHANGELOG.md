@@ -10,7 +10,7 @@ with its key, and the screen takes about half the processor time it did.
 ### Compatibility changes
 
 - PATTERN opens the arranger page. SHIFT + PATTERN plays and stops the arrangement, and REC on the page records it.
-- BAR 4 shows the loop of MAIN as view D, in place of the arrangement. Press it again to loop the last beats or to let go.
+- BAR 4 shows the loop of MAIN as view D, in place of the arrangement. It no longer starts a loop or lets go of one: use the pads and EXIT LOOP.
 - MODE and SHIFT + MODE no longer control the loop. MODE picks a random variation on HOT SLICE and a random mix on the stem page.
 - SHIFT + a free pad keeps the bars that just played on the sampling page only. SHIFT + REC keeps them from anywhere.
 - On the sampling page, a pad with a take plays or stops it. To record over it, hold REC and press the pad.
@@ -28,7 +28,7 @@ with its key, and the screen takes about half the processor time it did.
 - The timeline starts at 8 bars ahead instead of 4, unless you set it yourself.
 - SYNC SOURCE in the settings takes the place of MIDI CLOCK IN: the players' tempo master, or the MIDI clock.
 - The own clock stands still while nothing plays, and starts on beat 1 with the next take.
-- EXIT LOOP lets go of MAIN's loop on the next bar, and flashes until then with BAR 4.
+- EXIT LOOP lets go of MAIN's loop on the next bar, and flashes until then.
 - The CLOCK+BEATS choice of MIDI SYNC is called + BEATS.
 - In CUE, takes, snapshots and STOP take effect as you press and stay in time. CUE QUANTIZE in the settings makes them wait.
 - PROJECT lists the sessions you used last first, and closes once a session is loaded or started.
@@ -43,6 +43,7 @@ with its key, and the screen takes about half the processor time it did.
 - View C is one grid: the decks that are live, the takes you hear by title and cut at their loops, and MAIN, on the same bars. It counts the takes that do not fit.
 - View D is MAIN's loop over the whole width, with large keys for its 16 beats.
 - On view D, hold a pad and press another to loop from one to the other. A single pad moves the nearest end as you let go.
+- MAIN's loop keeps playing while you move or resize it, until the new one can take over.
 - The loop is dim orange on the pads, with a bright orange pad for the beat you hear and a white one for where MAIN would be.
 - While MAIN loops, every other view shows it in orange, at the top right and on the takes' moving lines, and BAR 4 flashes.
 - Pick the selected take again to select nothing. SELECTED TAKE in the settings says whether views A and C keep a row for it.

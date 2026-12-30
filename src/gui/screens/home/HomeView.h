@@ -643,15 +643,17 @@ struct LoopView
         Main,  // where MAIN is, or would be without the loop
     };
     bool on = false;
-    bool waits = false;     // until all of it has played
-    bool leaves = false;    // it is let go on the next bar, in beatsLeft
-    float beatsLeft = -1;   // -1 when not known
-    bool heard = false;     // MAIN plays
-    float from = 0, to = 0; // the loop
-    float beat = 0;         // where MAIN is, under the loop too
-    float loopBeat = -1;    // where the loop is, -1 while none is heard
-    int in = -1;            // the pad that waits for its OUT, or is held to move an end, -1 for none
-    std::string name;       // the loop's length, or what BAR 4 would loop
+    bool waits = false;               // until all of it has played
+    bool leaves = false;              // it is let go on the next bar, in beatsLeft
+    float beatsLeft = -1;             // -1 when not known
+    bool heard = false;               // MAIN plays
+    float from = 0, to = 0;           // the loop
+    float askedFrom = 0, askedTo = 0; // the one it was made last, the same but while it `changes`
+    bool changes = false;             // once that has played. The one before is heard until then
+    float beat = 0;                   // where MAIN is, under the loop too
+    float loopBeat = -1;              // where the loop is, -1 while none is heard
+    int in = -1;                      // the pad that waits for its OUT, or is held to move an end, -1 for none
+    std::string name;                 // the length of the one asked for
     std::array<Cell, kLoopCells> cells{};
     std::array<base::WaveColumn, kLoopWave> wave{};
 

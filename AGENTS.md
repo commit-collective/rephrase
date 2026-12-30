@@ -55,6 +55,29 @@ The screen, the manual and the changelog call each thing by one name.
 
 A key is called what is printed on it: SAMPLING, HOT SLICE, SCENE.
 
+## The colours
+
+A colour means the same thing on every page. The values are in `resources/design/tokens.json`, under the names in the
+second column, and the lamps' in `src/surface/LampRules.h`.
+
+| Colour | Token | What it says |
+|---|---|---|
+| White | `text` | Content, and the take that is selected. Dimmed (`muted`) for labels and what is off |
+| Violet | `accent` | The app's own controls: the focus, a choice made, TRACK, and what a take's effects add |
+| Green | `on` | Playing on MAIN, and MAIN's effect |
+| Cyan | `cue` | In PHONES: CUE and the input monitor |
+| Coral | `danger` | Recording, or about to. Also clipping, DELETE and the first beat of a bar |
+| Amber | `warn` | Waiting to come in, paused or held, or worth a look |
+| Blue | `sync` | A deck's own sound, and SYNC |
+| Orange | `master` | The deck that is MASTER. A loop has an orange of its own, `kLoopRgb` |
+
+- The lamps have fewer colours: red records, green plays, dim blue is a stopped take or a stored snapshot, and white is
+  a key that is on or the selected take.
+- The rows of Regroove and of the stem page, and the bands of a 3-BAND waveform, have colours of their own.
+- A state changes the colour, the fill or the outline, never the shape. Round corners are for what you press, square
+  ones for what shows something.
+- Text on a bright coral fill is black.
+
 ## Writing style
 
 Whatever is written for a person to read (replies, READMEs, docs, changelogs, release notes, code comments and commit

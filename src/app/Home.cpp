@@ -3188,20 +3188,29 @@ void Home::lamps(surface::LampFrame& f) const
         }
         if (loopPage())
         {
-            using Cell = gui::home::LoopView::Cell;
-            const auto& loop = view_.loop;
-            const int beat = loopBeatOf(pad);
-            const Cell cell = loop.cells[static_cast<std::size_t>(beat)];
+            using Look = gui::home::LoopView::Look;
             auto& lamp = f[hal::pad(pad + 1)];
-            if (beat == loop.head())
+            switch (view_.loop.look(loopBeatOf(pad)))
+            {
+            case Look::Off:
+                lamp = {M::Level, lc::idle, 0, gui::home::kLoopOffLamp};
+                break;
+            case Look::Ready:
+                lamp = {M::Dim, lc::idle};
+                break;
+            case Look::Loop:
+                lamp = {M::Dim, gui::home::kLoopRgb};
+                break;
+            case Look::Waits:
+                lamp = {M::BlinkFast, gui::home::kLoopRgb};
+                break;
+            case Look::Heard:
+                lamp = {M::On, gui::home::kLoopRgb};
+                break;
+            case Look::Main:
                 lamp = {M::On, lc::white};
-            else if (cell == Cell::Loop || cell == Cell::In)
-                lamp = {loop.waits || cell == Cell::In ? M::BlinkFast : M::On, gui::home::kLoopRgb};
-            else if (loop.loopBeat >= 0 && beat == loop.main())
-                lamp = {M::Level, lc::white, 0, gui::home::kLoopMainLamp};
-            else
-                lamp = {M::Level, gui::home::kLoopBeatRgb, 0,
-                        cell == Cell::Ready ? gui::home::kLoopReadyLamp : gui::home::kLoopOffLamp};
+                break;
+            }
             continue;
         }
         const int slot = page_.slotOf(pad);
@@ -3281,9 +3290,14 @@ void Home::lamps(surface::LampFrame& f) const
     static_assert(std::size(over) == kSnapshotPages);
     for (int i = 0; i < kSnapshotPages; ++i)
     {
-        // BAR 4 flashes while MAIN loops with its view closed: a press opens it, the next lets go of the loop
+        // BAR 4 flashes while MAIN loops with its view closed: a press opens it, the next lets go of the loop. It
+        // flashes fast until the loop has let go, on its view too.
         const bool loops = i == static_cast<int>(gui::home::Layout::Loop) && view_.loop.on && ! fxPage();
-        f[keys[i]] = {picked == i ? M::On : loops ? M::BlinkSlow : M::Off, lc::white};
+        f[keys[i]] = {loops && view_.loop.leaves ? M::BlinkFast
+                      : picked == i              ? M::On
+                      : loops                    ? M::BlinkSlow
+                                                 : M::Off,
+                      lc::white};
         f[over[i]] = {i == snapshotPage_                               ? M::On
                       : scene_ >= 0 && scene_ / kSnapshotsPerPage == i ? M::BlinkSlow
                                                                        : M::Off,

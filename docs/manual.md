@@ -827,7 +827,7 @@ each snapshot or drop.
   loop starts there. Its pads blink until then.
 - **Tap another pad** while it loops to move the end that is nearest, IN or OUT.
 - **BAR 4 again**, or **EXIT LOOP** on the screen, lets go of the loop on the next bar, or where LAUNCH QUANTIZE is
-  set. The view counts down to it. Press again before then to keep the loop. Moving or resizing it keeps it too. Your
+  set. EXIT LOOP and BAR 4 flash until it does, and the view counts down to it. Press again before then to keep the loop. Moving or resizing it keeps it too. Your
   pads carry on as they were, in time, so there is no need for a snapshot.
 - **BAR 4 with no loop on** loops the last beats played, as many as your last loop had, or one bar to begin with. The
   view says how many.
@@ -847,8 +847,16 @@ You can touch the beats on the screen too. Two knobs shape the loop:
 
 Touch LENGTH's value to put it back to one bar.
 
-While it loops, the loop's pads are orange and the waveform stays still. The white pad follows the loop, and a dimmer one
-shows where MAIN would be. The takes run on underneath without being heard, so when you let go they are where they would
+While it loops, the waveform stays still and the pads show both places at once:
+
+| Pad | What it is |
+|---|---|
+| Dim blue | A beat you can press |
+| Dim orange | In the loop |
+| Bright orange | The beat of the loop you hear |
+| White | Where MAIN would be without the loop |
+
+When both are on the same beat, its pad is white, then orange. The two lines on the waveform have the same colours. The takes run on underneath without being heard, so when you let go they are where they would
 have been. A take you launch meanwhile is not heard until you let go either, which is a way to set up what comes next.
 Move the loop to beats that were not kept and MAIN comes back until they have played.
 

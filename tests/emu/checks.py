@@ -898,8 +898,11 @@ def check_loop(r, c):
     p.pad(13)
     c.expect(log.wait("LOOP 2 BEATS from 1", 2, s.pump), "a pad does not move the OUT: %s" % log.recent())
     two = heard("two beats")
-    lit = [max(rgb_lamp(s.lamps, pad)) for pad in range(16)]
-    c.expect(min(lit[12:14]) > max(lit[:12] + lit[14:]), "the loop's two pads should be the brightest: %s" % lit)
+    orange = set()  # over two beats, since a pad is white while MAIN's own place is on it
+    for _ in range(20):
+        s.pump(0.05)
+        orange |= {pad for pad in range(16) if rgb_lamp(s.lamps, pad)[0] > 2 * rgb_lamp(s.lamps, pad)[2]}
+    c.expect(orange == {12, 13}, "the loop's two pads should be the orange ones: %s" % sorted(orange))
     c.expect(len(two) >= 6 and len(set(two)) == 2 and set(two[::2]) != set(two[1::2]) and loop[0] in two,
              "MAIN should go round two beats: %s" % two)
     s.shot(os.path.join(OUT, "loop_two.png"))

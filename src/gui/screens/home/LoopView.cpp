@@ -60,12 +60,13 @@ void head(DrawList& dl, const HomeView& view, const UiContext& ctx)
     if (loop.on)
     {
         const RectF r{exit.x, exit.y, exit.w, exit.h};
-        if (loop.leaves)
-            controlFrame(dl, r, opaque(kLoopRgb), 2);
-        else
+        const bool full = ! loop.leaves || loop.firstHalf();
+        if (full)
             controlFill(dl, r, opaque(kLoopRgb));
-        dl.text(exit.x + exit.w * 0.5f, y, Align::Centre, TextStyleId::HeadingS, loop.leaves ? opaque(kLoopRgb) : p.bg,
-                loop.leaves ? "KEEP LOOP" : "EXIT LOOP");
+        else
+            controlFrame(dl, r, opaque(kLoopRgb), 2);
+        dl.text(exit.x + exit.w * 0.5f, y, Align::Centre, TextStyleId::HeadingS, full ? p.bg : opaque(kLoopRgb),
+                "EXIT LOOP");
         right = exit.x - 30;
     }
     if (! view.note.empty())
@@ -107,36 +108,43 @@ void wave(DrawList& dl, const HomeView& view, const ::gui::tokens::Palette& p)
         dl.fill({beatX(static_cast<float>(loop.in)), r.y, 2, r.h}, opaque(kLoopRgb));
     if (loop.loopBeat >= 0)
     {
-        dl.fill({now - 1, r.y, 2, r.h}, ::gui::theme::withOpacity(p.text, 0.4f));
-        playhead(dl, beatX(loop.loopBeat), r.y, r.y + r.h, p.text);
+        playhead(dl, now, r.y, r.y + r.h, p.text);
+        const float at = beatX(loop.loopBeat);
+        dl.fill({at - 3, r.y, 6, r.h}, p.bg); // an edge, since a waveform can be orange too
+        playhead(dl, at, r.y, r.y + r.h, opaque(kLoopRgb));
     }
     else if (loop.heard)
         playhead(dl, now, r.y, r.y + r.h, p.text);
 }
 
-void keys(DrawList& dl, const LoopView& loop, const ::gui::tokens::Palette& p)
+// A key has its pad's colours, but gray where the lamp is blue, as a stopped take is
+void keys(DrawList& dl, const LoopView& loop, const UiContext& ctx)
 {
-    using Cell = LoopView::Cell;
+    using Look = LoopView::Look;
+    const auto& p = ctx.palette;
+    const bool flash = ::gui::theme::blinkOn(ctx.nowMs, ::gui::tokens::motionBlinkFastMs);
     const std::uint32_t orange = opaque(kLoopRgb);
     for (int pad = 0; pad < kLoopCells; ++pad)
     {
-        const Cell cell = loop.cells[static_cast<std::size_t>(pad)];
+        const Look look = loop.look(pad);
         const Box b = loopBox(pad);
         const RectF r{b.x, b.y, b.w, b.h};
-        const bool lit = cell == Cell::Loop || cell == Cell::In;
-        const bool full = lit && ! loop.leaves && ! loop.waits; // waiting to start or to let go, it is only tinted
-        controlFill(dl, r, full ? orange : lit ? opaque(kLoopRgb, 0.22f) : p.unlit);
-        if (pad == loop.head())
-            selectedMark(dl, r, p);
-        else if (! full)
-            controlFrame(dl, r, lit ? orange : pad % 4 == 0 ? p.muted : p.lineStrong, 1);
+        const bool head = look == Look::Main || look == Look::Heard;
+        const bool inLoop = look == Look::Loop || (look == Look::Waits && flash);
+        controlFill(dl, r,
+                    look == Look::Main    ? p.text
+                    : look == Look::Heard ? orange
+                    : inLoop              ? opaque(kLoopRgb, 0.22f)
+                                          : p.unlit);
+        if (! head)
+            controlFrame(dl, r, inLoop ? orange : pad % 4 == 0 ? p.muted : p.lineStrong, 1);
         char text[16];
         std::snprintf(text, sizeof text, "%d", pad + 1);
         dl.text(b.x + b.w * 0.5f, b.y + b.h * 0.5f, Align::Centre, TextStyleId::HeadingS,
-                full                  ? p.bg
-                : lit                 ? orange
-                : cell == Cell::Ready ? p.text
-                                      : p.muted,
+                head                                        ? p.bg
+                : look == Look::Loop || look == Look::Waits ? orange
+                : look == Look::Ready                       ? p.text
+                                                            : p.muted,
                 text);
     }
 }
@@ -151,6 +159,6 @@ void loopView(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     head(dl, view, ctx);
     wave(dl, view, ctx.palette);
-    keys(dl, view.loop, ctx.palette);
+    keys(dl, view.loop, ctx);
 }
 } // namespace gui::home

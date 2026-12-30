@@ -11,16 +11,15 @@
 
 namespace gui::home
 {
-inline constexpr std::uint32_t kLoopBeatRgb = 0x20C8FF, kLoopRgb = 0xFFA020;
+inline constexpr std::uint32_t kLoopRgb = 0xFFA020;
 // A take's playhead: in the loop's colour, and paler, while MAIN plays its loop instead of the takes
 std::uint32_t takeHeadInk(const HomeView& view, const ::gui::tokens::Palette& p);
-// 0 to 255: a pad that can be pressed and one that would do nothing now (kGrooveLamp says why not less), and MAIN's own
-// place while a loop is heard
-inline constexpr std::uint8_t kLoopReadyLamp = 60, kLoopOffLamp = 28, kLoopMainLamp = 110;
+// 0 to 255: a pad that would do nothing now (kGrooveLamp says why not less)
+inline constexpr std::uint8_t kLoopOffLamp = 28;
 
 inline constexpr float kLoopBeatW = (kScreenRight - kScreenLeft) / kLoopCells, kLoopKeyGap = 4;
 inline constexpr Box kLoopWaveBox{kScreenLeft, 100, kScreenRight - kScreenLeft, 240};
-// EXIT LOOP, at the right of the title, while a loop is on. KEEP LOOP while it waits for its bar to let go
+// EXIT LOOP, at the right of the title, while a loop is on. It flashes on the beat until its bar lets go
 inline constexpr Box kLoopExitBox{640, 55, 150, 36};
 inline constexpr Box loopBox(int pad) noexcept
 {

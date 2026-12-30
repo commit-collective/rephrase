@@ -69,7 +69,7 @@ second column, and the lamps' in `src/surface/LampRules.h`.
 | Coral | `danger` | Recording, or about to. Also clipping, DELETE and the first beat of a bar |
 | Amber | `warn` | Waiting to come in, paused or held, or worth a look |
 | Blue | `sync` | A deck's own sound, and SYNC |
-| Orange | `master` | The deck that is MASTER. A loop has an orange of its own, `kLoopRgb` |
+| Orange | `master` | The deck that is MASTER. A loop has an orange of its own, `kLoopRgb`, dim for its beats and bright for the one heard |
 
 - The lamps have fewer colours: red records, green plays, dim blue is a stopped take or a stored snapshot, and white is
   a key that is on or the selected take.

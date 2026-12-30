@@ -632,6 +632,16 @@ struct LoopView
         In,    // where a loop will start, once its OUT is pressed
         Loop,
     };
+    // What a beat's pad shows, on its lamp and on its key
+    enum class Look : std::uint8_t
+    {
+        Off,
+        Ready,
+        Loop,  // in the loop
+        Waits, // in a loop that has not started, or its IN
+        Heard, // where the loop is
+        Main,  // where MAIN is, or would be without the loop
+    };
     bool on = false;
     bool waits = false;     // until all of it has played
     bool leaves = false;    // it is let go on the next bar, in beatsLeft
@@ -645,11 +655,29 @@ struct LoopView
     std::array<Cell, kLoopCells> cells{};
     std::array<base::WaveColumn, kLoopWave> wave{};
 
-    int head() const noexcept // the pad of what is heard, -1 for none
+    // On one pad together, MAIN has the first half of the beat and the loop the second
+    Look look(int pad) const noexcept
     {
-        return loopBeat >= 0 ? static_cast<int>(loopBeat) % kLoopCells : heard ? main() : -1;
+        const bool loopHere = over() && pad == static_cast<int>(loopBeat) % kLoopCells;
+        const bool mainHere = (heard || over()) && pad == static_cast<int>(beat) % kLoopCells;
+        if (mainHere && (! loopHere || firstHalf()))
+            return Look::Main;
+        if (loopHere)
+            return Look::Heard;
+        switch (cells[static_cast<std::size_t>(pad)])
+        {
+        case Cell::Off:
+            return Look::Off;
+        case Cell::Ready:
+            return Look::Ready;
+        case Cell::In:
+            return Look::Waits;
+        case Cell::Loop:
+            return waits ? Look::Waits : Look::Loop;
+        }
+        return Look::Off;
     }
-    int main() const noexcept { return static_cast<int>(beat) % kLoopCells; }
+    bool firstHalf() const noexcept { return beat - static_cast<float>(static_cast<int>(beat)) < 0.5f; }
     // It is what is heard. The takes go on under it.
     bool over() const noexcept { return loopBeat >= 0; }
     float share() const noexcept { return over() && to > from ? (loopBeat - from) / (to - from) : 0; }

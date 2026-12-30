@@ -121,10 +121,36 @@ void waveform()
     for (const auto& bin : wave.bins())
         CHECK(bin == loud(0.5f));
 }
+
+void looks()
+{
+    using View = gui::home::LoopView;
+    using Look = View::Look;
+    View v;
+    CHECK(v.look(0) == Look::Off);
+    v.cells.fill(View::Cell::Ready);
+    v.heard = true;
+    v.beat = 13.4f;
+    v.cells[4] = View::Cell::In;
+    CHECK(v.look(13) == Look::Main && v.look(4) == Look::Waits && v.look(5) == Look::Ready);
+
+    v.cells[4] = v.cells[5] = View::Cell::Loop;
+    v.on = v.waits = true;
+    CHECK(v.look(13) == Look::Main && v.look(4) == Look::Waits && v.look(5) == Look::Waits);
+    v.waits = false;
+    v.loopBeat = 5.4f;
+    CHECK(v.look(13) == Look::Main && v.look(4) == Look::Loop && v.look(5) == Look::Heard);
+
+    v.beat = 5.4f; // both on one pad: white, then orange
+    CHECK(v.look(5) == Look::Main);
+    v.beat = v.loopBeat = 5.6f;
+    CHECK(v.look(5) == Look::Heard);
+}
 } // namespace
 
 int main()
 {
+    looks();
     order();
     inAndOut();
     ends();

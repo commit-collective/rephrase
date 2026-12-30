@@ -12,9 +12,8 @@ constexpr double kDriftFrames = 220; // off the master's beat by more than this,
 constexpr double kJumpUnits = 0.8;   // the master's beats jumped: what was recorded no longer lies on them
 constexpr double kSameRate = 2e-4;   // a tempo this close to the recording's plays it as it is, frame for frame
 
-constexpr double kRounding = 1e-6; // units, far less than a frame
-constexpr double kOnBeat = 0.1;    // units: a change this close after a beat came with it
-constexpr double kBefore = 512;    // frames kept before the round of a loop, more than its fade and its drift read
+constexpr double kOnBeat = 0.1; // units: a change this close after a beat came with it
+constexpr double kBefore = 512; // frames kept before the round of a loop, more than its fade and its drift read
 
 double beatsOf(double units) noexcept
 {
@@ -68,7 +67,7 @@ std::int64_t Looper::inRound(std::int64_t unit) const noexcept
 
 void Looper::wait(std::int64_t start, int length) noexcept
 {
-    start_ = start;
+    start_ = turn_ = start;
     length_ = length;
     waits_ = true;
     next_ = {};
@@ -150,24 +149,57 @@ bool Looper::recorded(std::int64_t start) const noexcept
            static_cast<double>(ring_.oldest()) - 1;
 }
 
-void Looper::changeTo(std::int64_t start) noexcept
+// Where a loop started for it to go on, at `from` on the master's beats, with the beat that is heard, or as far into it
+// when it has not that one
+std::int64_t Looper::turnFor(std::int64_t start, int length, double from) const noexcept
 {
+    const auto beat = [](double unit)
+    { return static_cast<std::int64_t>(std::floor(unit / kLoopUnitsPerBeat)) * kLoopUnitsPerBeat; };
+    const std::int64_t heard = start_ + beat(wrap(from - static_cast<double>(turn_), length_));
+    const int whole = std::max(length, kLoopUnitsPerBeat);
+    return beat(from) - static_cast<std::int64_t>(wrap(static_cast<double>(heard - start), whole));
+}
+
+// The held recording has the start of a loop, and will have the rest by the time it is played: it is heard at least a
+// beat behind MAIN
+bool Looper::runsOn(std::int64_t start, int length) const noexcept
+{
+    return grows_ && length >= kLoopUnitsPerBeat && start < heldEnd_ && start < turnFor(start, length, soon()) &&
+           placeOf(static_cast<double>(start)).frame > static_cast<double>(held_.oldest()) - 1;
+}
+
+void Looper::changeTo(std::int64_t start, double from) noexcept
+{
+    if (start_ + length_ <= heldEnd_)
+    {
+        wasStart_ = start_;
+        wasLength_ = length_;
+    }
+    turn_ = turnFor(start, next_.length, from);
     start_ = start;
     length_ = next_.length;
     next_ = {};
 }
 
-// The loop that plays becomes the next one when the held recording has it. Whether it will have it otherwise, from
-// nextStart_ on.
+// The loop that plays becomes the next one when the held recording has it, or will in time. Whether it still waits for
+// one, which starts at nextStart_.
 bool Looper::change() noexcept
 {
+    if (! grows_ && ! filling_ && length_ > 0 && ! waits_ &&
+        start_ + length_ > heldEnd_) // it ran on, and was cut short
+    {
+        const LoopSpec asked = next_.on() ? next_ : LoopSpec{length_, static_cast<int>(inRound(start_))};
+        next_.length = wasLength_;
+        changeTo(wasStart_, soon());
+        next_ = asked;
+    }
     if (! next_.on())
         return false;
     const std::int64_t first = start_ - inRound(start_) + next_.start;
     for (const int away : {0, -kLoopRoundUnits, kLoopRoundUnits})
-        if (first + away >= origin_ && fits(first + away, next_.length))
+        if (first + away >= origin_ && (fits(first + away, next_.length) || runsOn(first + away, next_.length)))
         {
-            changeTo(first + away);
+            changeTo(first + away, soon());
             return false;
         }
     if (! grows_)
@@ -185,11 +217,10 @@ bool Looper::change() noexcept
 // Holds what was recorded as soon as the loop asked for has played, or ends in the next n frames or a fade after them
 bool Looper::take(std::int64_t& start, int length, int n) noexcept
 {
-    const double soon = unit_ + (n + kFade) * perFrame_ + kRounding;
     while (! recorded(start)) // MAIN was not playing then, or the master's beats jumped: the next time round
         start += kLoopRoundUnits;
     const std::int64_t end = start + length;
-    if (soon < static_cast<double>(end))
+    if (soon() + n * perFrame_ < static_cast<double>(end))
         return false;
     was_ = held_;
     held_ = ring_;
@@ -252,7 +283,7 @@ void Looper::follow(const FxClock& clock) noexcept
 // whole: this counts from there.
 double Looper::phase() const noexcept
 {
-    return wrap(unit_ - static_cast<double>(start_) + kFade * perFrame_ + kRounding, length_);
+    return wrap(soon() - static_cast<double>(turn_), length_);
 }
 
 void Looper::switchTo(Voice next, bool whole) noexcept
@@ -349,7 +380,10 @@ void Looper::process(float* left, float* right, int n, const FxClock& clock, boo
     if (! heard && ! filling_)
         ring_.forget(); // a pause is no part of a loop
     if (waits_ && fade_ == 0 && ! filling_)
+    {
         waits_ = ! take(start_, length_, n);
+        turn_ = start_;
+    }
     bool changes = change();
     if (next_.on() && ! changes && heard && fade_ == 0 && ! filling_) // a pause cut the held one short: a new one
     {
@@ -357,7 +391,7 @@ void Looper::process(float* left, float* right, int n, const FxClock& clock, boo
         std::int64_t start = here - inRound(here) + next_.start;
         if (take(start, next_.length, n))
         {
-            changeTo(start);
+            changeTo(start, std::max(soon(), static_cast<double>(start + next_.length) + kRounding));
             now_.was = now_.loop;
         }
     }
@@ -371,15 +405,18 @@ void Looper::process(float* left, float* right, int n, const FxClock& clock, boo
     for (int done = 0; done < n;)
     {
         int count = std::min(n - done, kRun);
-        if (changes) // as its OUT plays, a fade early as every time round
+        if (done > 0 && changes)
+            changes = change();
+        if (changes) // on a beat or as its OUT plays, a fade early as every time round
         {
             const double out = static_cast<double>(nextStart_ + next_.length) - unit_ - kRounding;
             const int toOut = static_cast<int>(std::ceil(std::min(out / perFrame_, 1e6))) - kFade;
             changes = toOut > 0;
+            const double toBeat = kLoopUnitsPerBeat - wrap(soon(), kLoopUnitsPerBeat);
             if (changes)
-                count = std::min(count, toOut);
+                count = std::min({count, toOut, static_cast<int>(std::ceil(std::min(toBeat / perFrame_, 1e6)))});
             else
-                changeTo(nextStart_);
+                changeTo(nextStart_, soon());
         }
         const std::int64_t toEnd = toLand - done - kFade; // to where it gives way
         const int toBegin = static_cast<int>(std::ceil(std::clamp((begin_ - unit_ - kRounding) / perFrame_, 0.0, 1e6)));
@@ -429,7 +466,7 @@ LoopState Looper::state() const noexcept
     s.next = next_;
     s.waits = waits_;
     if (! waits_)
-        s.progress = static_cast<float>(wrap(unit_ - static_cast<double>(start_), length_) / length_);
+        s.progress = static_cast<float>(wrap(unit_ - static_cast<double>(turn_), length_) / length_);
     return s;
 }
 
@@ -440,6 +477,6 @@ double Looper::beatsToOut() const noexcept
 
 double Looper::framesToStart() const noexcept
 {
-    return perFrame_ > 0 ? (static_cast<double>(start_) - unit_) / perFrame_ : 0;
+    return perFrame_ > 0 ? (static_cast<double>(turn_) - unit_) / perFrame_ : 0;
 }
 } // namespace engine

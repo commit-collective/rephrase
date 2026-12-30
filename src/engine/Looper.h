@@ -9,8 +9,9 @@
 // MAIN's beats are counted in rounds of 16, from where it started or from the last snapshot or drop. A loop is a part
 // of a round, from its IN to its OUT. One that has played already goes round at once, else it waits for its OUT, with
 // the loop before it still going round when there is one.
-// Lengths are whole eighths of a beat and an IN is always on a beat, counted on the master's beats. A loop plays the
-// place that falls on the master's beat now, so it is in time from its first frame, wherever in it that is.
+// Lengths are whole eighths of a beat and an IN is always on a beat, counted on the master's beats. A new loop plays
+// the place that falls on the master's beat now, so it is in time from its first frame, wherever in it that is. One
+// that is changed goes on from the beat it was playing, so a longer one runs on into its new beats, recorded by then.
 //
 // CUE uses a second one, after MAIN's effect: it holds the whole sequence MAIN plays, which goes on for the room while
 // what the DJ does is only heard in PHONES (engine/Engine.h).
@@ -119,12 +120,16 @@ private:
         bool was = false; // in the recording held before
     };
     static constexpr int kRun = 64;
+    static constexpr double kRounding = 1e-6; // units, far less than a frame
 
     void follow(const FxClock& clock) noexcept;
     bool take(std::int64_t& start, int length, int n) noexcept;
     void grow(const float* left, const float* right, int n) noexcept;
     bool change() noexcept;
-    void changeTo(std::int64_t start) noexcept;
+    void changeTo(std::int64_t start, double from) noexcept;
+    std::int64_t turnFor(std::int64_t start, int length, double from) const noexcept;
+    bool runsOn(std::int64_t start, int length) const noexcept;
+    double soon() const noexcept { return unit_ + kFade * perFrame_ + kRounding; } // where a change now is whole
     void record(const float* left, const float* right, int n) noexcept;
     std::int64_t beatHere() const noexcept;
     std::int64_t inRound(std::int64_t unit) const noexcept;
@@ -156,6 +161,9 @@ private:
 
     int length_ = 0; // units, 0 for no loop
     std::int64_t start_ = 0;
+    std::int64_t turn_ = 0;     // where on the master's beats it came to its start, whole beats from start_
+    std::int64_t wasStart_ = 0; // the loop before one that runs on into beats still to be recorded
+    int wasLength_ = 0;
     bool waits_ = false; // it is asked for, and not taken yet
     LoopSpec next_;      // what the loop that plays becomes, or none
     std::int64_t nextStart_ = 0;

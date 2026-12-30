@@ -43,7 +43,7 @@ with its key, and the screen takes about half the processor time it did.
 - View C is one grid: the decks that are live, the takes you hear by title and cut at their loops, and MAIN, on the same bars. It counts the takes that do not fit.
 - View D is MAIN's loop over the whole width, with large keys for its 16 beats.
 - On view D, hold a pad and press another to loop from one to the other. A single pad moves the nearest end as you let go.
-- MAIN's loop keeps playing while you move or resize it, until the new one can take over.
+- MAIN's loop keeps playing while you move or resize it, and goes on from the beat you hear.
 - The loop is dim orange on the pads, with a bright orange pad for the beat you hear and a white one for where MAIN would be.
 - While MAIN loops, every other view shows it in orange, at the top right and on the takes' moving lines, and BAR 4 flashes.
 - Pick the selected take again to select nothing. SELECTED TAKE in the settings says whether views A and C keep a row for it.

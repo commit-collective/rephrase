@@ -115,17 +115,17 @@ void test_edits()
     r.looper.set(beats(14, 1));
     r.beats(1);
     r.same(19 * kBeat + 500, 14 * kBeat + 500);
-    r.looper.set(beats(4, 3)); // beats 4 to 6: a length of its own, on the master's beats
+    r.looper.set(beats(4, 3)); // beats 4 to 6, none of them the one heard: as far in as that is from their start
     r.beats(3);
     for (long k = 0; k < 3; ++k)
-        r.same((19 + k) * kBeat + kBeat + 500, (4 + (20 + k - 4) % 3) * kBeat + 500);
+        r.same((19 + k) * kBeat + kBeat + 500, (4 + (k + 1) % 3) * kBeat + 500);
     r.looper.set({8, 128}); // no loops there can be
     r.looper.set({4, 15 * 8 + 4});
     assert(r.spec() == beats(4, 3));
-    r.looper.set(beats(0, 16)); // all of what played before it
+    r.looper.set(beats(0, 16)); // all of what played before it, on from the beat heard
     r.beats(16);
     for (long k = 0; k < 15; ++k)
-        r.same((23 + k) * kBeat + kBeat / 2, ((23 + k) % 16) * kBeat + kBeat / 2);
+        r.same((23 + k) * kBeat + kBeat / 2, ((5 + k) % 16) * kBeat + kBeat / 2);
 }
 
 // An IN and an OUT: at once when both went by, else as the OUT does, and MAIN until then
@@ -157,13 +157,13 @@ void test_places()
     b.same(22 * kBeat + 900, 14 * kBeat + 900);
 }
 
-// A loop made one the held recording has not goes on until that has played, on the beat and with MAIN never heard
+// A loop made one that starts ahead goes on until that has played, on the beat and with MAIN never heard
 void test_resize()
 {
-    const auto loops = [](const Rig& r, double from, double to, int start, int length)
+    const auto loops = [](const Rig& r, double from, double to, int start, int length, int turn = 0) // turn: beats late
     {
         for (long f = std::lround(from * kBeat) + 200; f < std::lround(to * kBeat); f += 499)
-            if (const long into = (f - static_cast<long>(start) * kBeat) % (static_cast<long>(length) * kBeat);
+            if (const long into = (f - static_cast<long>(start + turn) * kBeat) % (static_cast<long>(length) * kBeat);
                 into < static_cast<long>(length) * kBeat - 200)
                 r.same(f, static_cast<long>(start) * kBeat + into);
     };
@@ -171,10 +171,10 @@ void test_resize()
     r.beats(6.5);
     r.looper.set(beats(4, 2));
     r.beats(1);
-    r.looper.set(beats(4, 8));
+    r.looper.set(beats(8, 8));
     r.beats(1);
     const auto s = r.looper.state();
-    assert(! s.waits && s.spec == beats(4, 2) && s.next == beats(4, 8) && s.asked() == beats(4, 8));
+    assert(! s.waits && s.spec == beats(4, 2) && s.next == beats(8, 8) && s.asked() == beats(8, 8));
     r.looper.set(beats(8, 2)); // another meanwhile
     r.beats(2);
     assert(r.spec() == beats(8, 2) && ! r.looper.state().next.on());
@@ -193,7 +193,7 @@ void test_resize()
     const double now = static_cast<double>(r.frame) / kBeat;
     r.looper.set(beats(0, 16));
     r.beats(16);
-    loops(r, now, now + 16, 0, 16);
+    loops(r, now, now + 16, 0, 16, 84); // it was on beat 11 at 95
 
     // A pause cut the held recording short: the one after it is taken
     Rig p;
@@ -209,6 +209,74 @@ void test_resize()
     assert(p.spec() == beats(12, 2) && ! p.looper.state().next.on());
     loops(p, 9, 14 - 0.02, 4, 2);
     loops(p, 14, 17, 12, 2);
+}
+
+// The beats heard go on one after the other however the loop is resized, into ones played since it was taken
+void test_runs_on()
+{
+    const auto plays = [](Rig& r, std::initializer_list<int> beatsHeard) // from the next beat on
+    {
+        const long from = std::lround(static_cast<double>(r.frame) / kBeat + 0.5);
+        r.beats(static_cast<double>(beatsHeard.size()));
+        for (long k = 0; const int beat : beatsHeard)
+        {
+            if (from + k < r.frame / kBeat)
+                for (const int f : {0, 1, 900, kBeat / 2, kBeat - 200})
+                    r.same((from + k) * kBeat + f, static_cast<long>(beat) * kBeat + f);
+            ++k;
+        }
+    };
+    Rig r;
+    r.beats(5.5);
+    r.looper.set(beats(4, 1));
+    r.beats(1);
+    r.looper.set(beats(4, 8));                                       // most of it still to come
+    assert(r.spec() == beats(4, 8) && ! r.looper.state().next.on()); // at once
+    plays(r, {5, 6, 7, 8, 9, 10, 11, 4, 5, 6});
+    assert(r.spec() == beats(4, 8));
+    r.looper.set(beats(5, 4)); // the IN moves under the beat heard
+    plays(r, {7, 8, 5, 6, 7, 8, 5});
+    r.looper.set(beats(2, 7)); // and back to before it
+    plays(r, {6, 7, 8, 2, 3, 4});
+
+    Rig eighth;
+    eighth.beats(5.5);
+    eighth.looper.set({1, 4 * 8});
+    eighth.beats(6);
+    eighth.looper.set(beats(4, 4));
+    plays(eighth, {5, 6, 7, 4, 5, 6});
+    for (const int length : {8, 4, 2, 1, 2, 4, 8}) // halved and doubled off the beat, whole beats are on it again
+    {
+        eighth.looper.set({length, 4 * 8});
+        eighth.run(kBeat * 3 / 8 + 77);
+    }
+    eighth.run((kBeat - eighth.frame % kBeat) + kBeat / 3);
+    eighth.looper.set(beats(4, 2));
+    plays(eighth, {5, 4, 5, 4});
+
+    Rig three; // one that waited for the next round keeps its place
+    three.on = false;
+    three.beats(3);
+    three.on = true;
+    three.beats(3);
+    three.looper.set(beats(1, 3));
+    three.beats(15);
+    three.same(20 * kBeat + 900, 17 * kBeat + 900);
+
+    Rig cut; // a pause before the new beats have played: the loop before it, until they have
+    cut.beats(5.5);
+    cut.looper.set(beats(4, 1));
+    cut.beats(1);
+    cut.looper.set(beats(4, 8));
+    cut.beats(1);
+    cut.on = false;
+    cut.beats(1);
+    cut.on = true;
+    cut.beats(2);
+    assert(cut.looper.state().asked() == beats(4, 8) && cut.spec() == beats(4, 1));
+    cut.same(10 * kBeat + 900, 4 * kBeat + 900);
+    cut.beats(30);
+    assert(cut.spec() == beats(4, 8) && ! cut.looper.state().next.on());
 }
 
 // A round starts on the bar MAIN starts in, and a loop that plays keeps its own
@@ -476,6 +544,7 @@ int main()
     test_edits();
     test_places();
     test_resize();
+    test_runs_on();
     test_round();
     test_ends();
     test_waits();

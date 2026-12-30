@@ -825,7 +825,9 @@ each snapshot or drop.
   twice to loop one beat.
 - **It starts at once** when those beats have just gone by. If the OUT is still to come, MAIN plays on up to it and the
   loop starts there. Its pads blink until then.
-- **Tap another pad** while it loops to move the end that is nearest, IN or OUT.
+- **Tap another pad** while it loops to move the end that is nearest, IN or OUT. It moves as you let go of the pad.
+- **Hold a pad and press another** to loop from one to the other, whatever looped before. Keep the first one held to try
+  other ends.
 - **BAR 4 again**, or **EXIT LOOP** on the screen, lets go of the loop on the next bar, or where LAUNCH QUANTIZE is
   set. EXIT LOOP and BAR 4 flash until it does, and the view counts down to it. Press again before then to keep the loop. Moving or resizing it keeps it too. Your
   pads carry on as they were, in time, so there is no need for a snapshot.

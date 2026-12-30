@@ -281,6 +281,7 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         break;
     case H::PadUp:
         groovePadUp(c.value, nowMs);
+        loopRelease(loopBeatOf(c.value));
         padLetGo(page_.slotOf(c.value), nowMs);
         break;
     case H::Knob:
@@ -1916,7 +1917,10 @@ void Home::touch(int x, int y)
     else if (loopPage() && view_.loop.on && gui::home::kLoopExitBox.holds(x, y))
         exitLoop();
     else if (const int loop = loopPage() ? gui::home::loopPadAt(x, y) : -1; loop >= 0)
-        loopPress(loop);
+    {
+        loopPress(loop); // a tap: only the panel's pads are held
+        loopRelease(loop);
+    }
     else if (const int pad = gui::home::takeAt(view_, x, y); page_.slotOf(pad) >= 0)
         selectTake(page_.slotOf(pad)); // nothing is cued or switched
     else if (const int deck = gui::home::deckAt(shown, view_.timeline, x, y); deck != 0)

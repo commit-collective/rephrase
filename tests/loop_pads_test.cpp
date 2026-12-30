@@ -5,6 +5,7 @@
 #include "gui/screens/home/HomeView.h"
 
 #include <cstdio>
+#include <optional>
 
 namespace
 {
@@ -32,19 +33,28 @@ void order()
         CHECK(app::loopBeatOf(pad) == kBeats[pad] && app::loopBeatOf(kBeats[pad]) == pad);
 }
 
+// A pad pressed and let go
+std::optional<Spec> tap(app::LoopPads& pads, int pad, const Spec& now)
+{
+    const auto pressed = pads.press(pad, now);
+    const auto let = pads.release(pad, now);
+    CHECK(! pressed || ! let); // one change at most
+    return pressed ? pressed : let;
+}
+
 void inAndOut()
 {
     app::LoopPads pads;
-    CHECK(! pads.press(4, {}) && pads.in() == 4);
-    CHECK(pads.press(7, {}) == beats(4, 7) && pads.in() == -1);
-    CHECK(! pads.press(9, {}));
-    CHECK(pads.press(2, {}) == beats(2, 9)); // the other way round
-    CHECK(! pads.press(15, {}));
-    CHECK(pads.press(15, {}) == beats(15, 15)); // twice the same: its beat
-    CHECK(! pads.press(3, {}));
+    CHECK(! tap(pads, 4, {}) && pads.in() == 4);
+    CHECK(tap(pads, 7, {}) == beats(4, 7) && pads.in() == -1);
+    CHECK(! tap(pads, 9, {}));
+    CHECK(tap(pads, 2, {}) == beats(2, 9)); // the other way round
+    CHECK(! tap(pads, 15, {}));
+    CHECK(tap(pads, 15, {}) == beats(15, 15)); // twice the same: its beat
+    CHECK(! tap(pads, 3, {}));
     pads.cancel();
-    CHECK(! pads.press(6, {}) && pads.in() == 6);
-    CHECK(pads.press(9, beats(2, 5)) == beats(2, 9) && pads.in() == -1); // a loop came on meanwhile
+    CHECK(! tap(pads, 6, {}) && pads.in() == 6);
+    CHECK(tap(pads, 9, beats(2, 5)) == beats(2, 9) && pads.in() == -1); // a loop came on meanwhile
     CHECK(! pads.press(-1, {}) && ! pads.press(16, {}) && pads.in() == -1);
 }
 
@@ -52,14 +62,41 @@ void ends()
 {
     app::LoopPads pads;
     const Spec loop = beats(4, 11);
-    CHECK(pads.press(2, loop) == beats(2, 11));
-    CHECK(pads.press(6, loop) == beats(6, 11));
-    CHECK(pads.press(9, loop) == beats(4, 9));
-    CHECK(pads.press(14, loop) == beats(4, 14));
-    CHECK(! pads.press(4, loop) && ! pads.press(11, loop)); // where they are
-    CHECK(pads.press(6, beats(4, 8)) == beats(4, 6));       // as near to both: the OUT
-    CHECK(pads.press(3, {1, 3 * kBeat}) == beats(3, 3));    // a roll becomes its beat
-    CHECK(pads.press(5, {1, 3 * kBeat}) == beats(3, 5));
+    CHECK(tap(pads, 2, loop) == beats(2, 11));
+    CHECK(tap(pads, 6, loop) == beats(6, 11));
+    CHECK(tap(pads, 9, loop) == beats(4, 9));
+    CHECK(tap(pads, 14, loop) == beats(4, 14));
+    CHECK(! tap(pads, 4, loop) && ! tap(pads, 11, loop)); // where they are
+    CHECK(tap(pads, 6, beats(4, 8)) == beats(4, 6));      // as near to both: the OUT
+    CHECK(tap(pads, 2, beats(4, 4)) == beats(2, 4));      // one beat grows both ways
+    CHECK(tap(pads, 6, beats(4, 4)) == beats(4, 6));
+    CHECK(tap(pads, 3, {1, 3 * kBeat}) == beats(3, 3)); // a roll becomes its beat
+    CHECK(tap(pads, 5, {1, 3 * kBeat}) == beats(3, 5));
+}
+
+void twoPads()
+{
+    app::LoopPads pads;
+    const Spec loop = beats(0, 3);
+    CHECK(! pads.press(12, loop) && pads.held() == 12); // nothing is heard until it is let go
+    CHECK(pads.press(15, loop) == beats(12, 15) && pads.held() == -1);
+    CHECK(pads.press(13, beats(12, 15)) == beats(12, 13)); // the first is still held
+    CHECK(! pads.release(13, beats(12, 13)) && ! pads.release(12, beats(12, 13)));
+    CHECK(! pads.press(1, loop));
+    CHECK(pads.press(0, loop) == beats(0, 1)); // the other way round
+    CHECK(! pads.release(1, beats(0, 1)) && ! pads.release(0, beats(0, 1)));
+    CHECK(! pads.press(5, {}) && pads.in() == 5); // with no loop too
+    CHECK(pads.press(8, {}) == beats(5, 8) && pads.in() == -1);
+    CHECK(! pads.release(8, beats(5, 8)) && ! pads.release(5, beats(5, 8)));
+
+    CHECK(! pads.press(9, loop));
+    CHECK(! pads.release(9, {}) && pads.held() == -1); // the loop was let go meanwhile
+    CHECK(! pads.press(9, loop));
+    pads.letGo(); // its release never comes
+    CHECK(! pads.press(6, loop) && pads.release(6, loop) == beats(0, 6));
+    CHECK(! pads.press(9, loop));
+    pads.cancel();
+    CHECK(! pads.release(9, loop));
 }
 
 void knobs()
@@ -154,6 +191,7 @@ int main()
     order();
     inAndOut();
     ends();
+    twoPads();
     knobs();
     waveform();
     if (failures == 0)

@@ -92,6 +92,12 @@ void Home::loopPress(int beat)
         sendLoop(*to);
 }
 
+void Home::loopRelease(int beat)
+{
+    if (const auto to = loopPads_.release(beat, loopNow()); to && loopPage())
+        sendLoop(*to);
+}
+
 void Home::exitLoop()
 {
     loopPads_.cancel();
@@ -164,12 +170,12 @@ void Home::fillLoop()
     v.heard = mainHeard();
     v.beat = in.beat;
     v.loopBeat = v.on && ! v.waits ? v.from + in.progress * (v.to - v.from) : -1;
-    v.in = v.on ? -1 : loopPads_.in();
+    v.in = v.on ? loopPads_.held() : loopPads_.in();
     const LoopEnds ends = loopEnds(in.spec);
     for (int pad = 0; pad < gui::home::kLoopCells; ++pad)
-        v.cells[static_cast<std::size_t>(pad)] = v.on && pad >= ends.in && pad <= ends.out ? Cell::Loop
-                                                 : pad == v.in                             ? Cell::In
-                                                 : v.on || v.heard                         ? Cell::Ready
-                                                                                           : Cell::Off;
+        v.cells[static_cast<std::size_t>(pad)] = pad == v.in                                 ? Cell::In
+                                                 : v.on && pad >= ends.in && pad <= ends.out ? Cell::Loop
+                                                 : v.on || v.heard                           ? Cell::Ready
+                                                                                             : Cell::Off;
 }
 } // namespace app

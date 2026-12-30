@@ -286,6 +286,7 @@ public:
             mainFxSent_ = false;
         track_.letGo();
         recKey_.letGo();
+        loopPads_.letGo();
     }
     // Panel events were lost: a release may be among them, so no hold goes on and SHIFT counts as up
     void inputLost()
@@ -443,6 +444,7 @@ private:
     void fillGroove();
     void exitLoop();
     void loopPress(int beat); // on view D (HomeLoop.cpp)
+    void loopRelease(int beat);
     void toggleLoop();
     void sendLoop(const engine::LoopSpec& to, bool last = false); // `last`: the last beats played, as many as it has
     void editLoop(int knob, ParamEdit::Kind kind, int value);

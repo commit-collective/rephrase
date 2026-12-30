@@ -629,7 +629,7 @@ struct LoopView
     {
         Off,   // a press would do nothing now
         Ready, // one can be pressed
-        In,    // where a loop will start, once its OUT is pressed
+        In,    // where a loop will start, once its OUT is pressed, or a pad held to move an end
         Loop,
     };
     // What a beat's pad shows, on its lamp and on its key
@@ -650,7 +650,7 @@ struct LoopView
     float from = 0, to = 0; // the loop
     float beat = 0;         // where MAIN is, under the loop too
     float loopBeat = -1;    // where the loop is, -1 while none is heard
-    int in = -1;            // the pad that waits for its OUT, -1 for none
+    int in = -1;            // the pad that waits for its OUT, or is held to move an end, -1 for none
     std::string name;       // the loop's length, or what BAR 4 would loop
     std::array<Cell, kLoopCells> cells{};
     std::array<base::WaveColumn, kLoopWave> wave{};

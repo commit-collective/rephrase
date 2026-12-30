@@ -31,7 +31,7 @@ struct Page
 {
     PageKind kind = PageKind::Layout;
     int layout = 0;        // the layout under it
-    bool sampling = false; // SAMPLING in the layout's place
+    bool sampling = false; // SAMPLING in the layout's place, never under another page
     bool operator==(const Page&) const noexcept = default;
 };
 

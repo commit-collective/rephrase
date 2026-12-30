@@ -109,7 +109,7 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
             return true;
         }
         if (e.control == C::LiveSampling) // Home does the rest
-            show({PageKind::Layout, home_.page().layout, home_.page().sampling});
+            show({PageKind::Layout, home_.page().layout});
     }
     return project_.control(e, shift_, nowMs) || snapshots_.control(e, shift_, nowMs);
 }
@@ -138,18 +138,18 @@ bool Navigator::touch(int x, int y)
     return true;
 }
 
-// A page's key: it opens the page over the layout, or shows the layout again, whatever was shown before the page
+// A page's key: it opens the page over the layout, or shows the layout again, whatever was shown before the page.
+// SAMPLING is left like any other page, and BACK returns to it.
 void Navigator::toggle(PageKind kind)
 {
-    const Page under = home_.page();
-    show({current().kind == kind ? PageKind::Layout : kind, under.layout, under.sampling});
+    show({current().kind == kind ? PageKind::Layout : kind, home_.page().layout});
 }
 
 void Navigator::open(const Page& p)
 {
     const Page under = home_.page();
     if (p.kind != PageKind::Layout)
-        return show({p.kind, under.layout, under.sampling && p.kind != PageKind::Start});
+        return show({p.kind, under.layout});
     show({p.kind, p.sampling ? under.layout : p.layout, p.sampling});
     if (! p.sampling)
         home_.pickLayout(p.layout); // as its key

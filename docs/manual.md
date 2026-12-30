@@ -66,8 +66,8 @@ from audio it already heard, even if you were performing.
 ## Sampling
 
 **SAMPLING** opens the sampling page and turns the input monitor on. Press it again, or press **BACK**, to return
-to the page you came from. A **BAR** key goes straight to a view. Leaving turns the monitor off, and a take
-that is armed or recording goes on. The bottom row of the screen shows what the knobs control.
+to the page you came from. A **BAR** key goes straight to a view. Opening another page, such as FX or PROJECT, leaves
+the sampling page too, and **BACK** returns to it. Leaving turns the monitor off, and a take that is armed or recording goes on. The bottom row of the screen shows what the knobs control.
 
 The page shows the input's waveform over 12 bars, with now in the middle. The red part is what a pad will record, and an
 orange part is the loop the input is in. A deck shows what comes next too, once its track is read. LINE IN and MAIN show
@@ -243,7 +243,7 @@ keeps hearing what MAIN played before.
   CUE stays on.
 - **SHIFT + SCENE** drops your changes. The pads go back to what they were when CUE came on, and CUE stays on. MAIN's effect
   keeps its settings.
-- **SHIFT + SAMPLING** adds LINE IN to PHONES without changing modes. Tapping the IN meter does the same on
+- **SHIFT + SAMPLING** adds LINE IN to PHONES on any page, without opening the sampling page. Tapping the IN meter does the same on
   the views that show it. The meter lights up when monitoring is on.
 
 CUE comes on at once when MAIN has already played its takes through since the last change. If not, SCENE blinks and the
@@ -1116,7 +1116,7 @@ a bar marks the highest value. A reading turns amber when it gets high.
 
 ### Other settings
 
-The stick also remembers the last view, whether you were sampling and the monitor switch.
+The stick also remembers the last view and the monitor switch.
 To change **INPUT MONITOR**, tap the IN meter on view C or use SHIFT + SAMPLING.
 To set recording defaults, edit `take_length`, `take_grid` and `take_offset_ms` in `rephrase.conf`.
 They start at 4 beats, 4 beats and 0 ms. Use one lowercase `key=value` per line.

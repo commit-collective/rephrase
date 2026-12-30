@@ -22,7 +22,7 @@ with its key, and the screen takes about half the processor time it did.
 - On HOT SLICE, hold MUTE instead of SHIFT to pick another take.
 - The REGROOVE button on the SLICE page is gone. The HOT SLICE key opens the variations.
 - On the FX page BAR 1 to 3 choose the take's effects and BAR 4 MAIN's, so leave the page with FX or BACK.
-- SAMPLING opens a page of its own instead of a view, and a BAR key leaves it.
+- SAMPLING opens a page of its own instead of a view. A BAR key or another page leaves it.
 - The large pads are on view B and the decks on view C. The first view is B until you pick another.
 - Rephrase always opens ready to perform. It no longer comes back in SAMPLING.
 - The timeline starts at 8 bars ahead instead of 4, unless you set it yourself.

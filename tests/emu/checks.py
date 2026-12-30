@@ -472,13 +472,20 @@ def stuck(colours, seconds):
 
 def check_retro(r, c):
     """In sampling, SHIFT and an empty pad catch the bar that just ended, at once. Outside it they do nothing, and SHIFT +
-    REC with a pad catches it over that pad's take."""
+    REC with a pad catches it over that pad's take. Another page leaves sampling, and BACK returns to it."""
     p, s, log = Panel(r), r.session, Log(r)
     s.pump(2.5)
     p.shift_pad(1)
     c.expect(not log.wait("finished:", 1, s.pump), "SHIFT + an empty pad keeps bars outside sampling")
     p.press(LIVE_SAMPLING)
     c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling")
+    for page, name in ((FX_SELECT, "FX"), (PROJECT, "PROJECT")):
+        p.press(page)
+        c.expect(log.wait("MODE PERFORMING", 3, s.pump), "%s does not leave sampling" % name)
+        s.pump(0.2)
+        c.expect(lamp_level(s.lamps, LIVE_LAMP) == 0, "SAMPLING stays lit under %s" % name)
+        p.press(BACK)
+        c.expect(log.wait("MODE SAMPLING", 3, s.pump), "BACK does not return from %s to sampling" % name)
     pressed, _ = r.at_beat(1.5, s.pump)
     t = time.monotonic()
     p.hold(SHIFT, True)

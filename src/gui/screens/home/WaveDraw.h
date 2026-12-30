@@ -43,7 +43,7 @@ inline void takeColumn(DrawList& dl, std::span<const base::WaveColumn> wave, flo
 inline void playhead(DrawList& dl, float x, float top, float bottom, std::uint32_t ink)
 {
     dl.fill({x - 1, top, 2, bottom - top}, ink);
-    dl.fill({x - 4, top, 8, 3}, ink);
+    dl.fill({x - 3, top, 6, 3}, ink);
 }
 
 // The playhead at a share of a waveform's box, kept inside it

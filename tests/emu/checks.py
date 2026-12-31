@@ -925,6 +925,7 @@ def check_loop(r, c):
     c.expect(len(same) >= 6 and set(same) == set(loop), "halved, it should repeat %s: %s" % (loop[:1], same))
     p.press(STEP1)
     c.expect(log.wait("SNAPSHOT 1 stored", 3, s.pump), "step 1 does not store: %s" % log.recent())
+    r.at_beat(0.2, s.pump)  # early in the bar, as the loop goes on only until the next one
     p.tap(EXIT_LOOP)
     c.expect(log.wait("LOOP off", 2, s.pump), "EXIT LOOP does not let go: %s" % log.recent())
     s.shot(os.path.join(OUT, "loop_leaves.png"))

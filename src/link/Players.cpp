@@ -20,6 +20,12 @@ std::uint32_t inTrack(std::uint32_t counted, int countedBar, int barBeat) noexce
     return countedBar == barBeat ? counted : countedBar % 4 + 1 == barBeat ? counted + 1 : 0;
 }
 
+// The place in the bar of a beat at or before the counted one
+int barBeatOf(std::uint32_t beat, std::uint32_t counted, int countedBar) noexcept
+{
+    return (countedBar - 1 + 4 - static_cast<int>((counted - beat) % 4)) % 4 + 1;
+}
+
 // A quarter of its beat: beats closer than this are the same one
 double quarterMs(const Player& p) noexcept
 {
@@ -157,6 +163,10 @@ void Players::beat(const Beat& b, Address from, double nowMs) noexcept
     if (track != 0 && p->loopBeats != 0 && p->loopFirst != 0 && track >= end &&
         (c.beat < end || (c.beat == end && p->state == kLooping)))
         track = p->loopFirst + (track - p->loopFirst) % p->loopBeats;
+    // Back to the first beat of a loop that is not whole bars, the bar's count goes back too
+    const bool wraps = p->loopBeats != 0 && p->loopFirst != 0 && (c.beat + 1 == end || c.beat == end);
+    if (track == 0 && wraps && c.barBeat != 0 && barBeatOf(p->loopFirst, c.beat, c.barBeat) == b.barBeat)
+        track = p->loopFirst;
     p->beatTrack = track;
     if (! p->hasStatus && b.bpm100 > 0) // the tempo from its beats until its status comes
         p->tempo = b.bpm100 / 100.0 * b.pitch / kPitchNormal;

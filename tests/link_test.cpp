@@ -359,6 +359,23 @@ void players()
     for (int i = 0; i < 4; ++i)
         table.status(*prolink::parseStatus(status(d)), a2, t += 100);
     CHECK(p.looping && p.loopBeats == 0 && p.loopFirst == 0);
+    // A loop of 2 on the bar's last beats: its count goes back from 4 to 3
+    for (int round = 0; round < 3; ++round)
+        for (std::uint32_t b = 131; b <= 132; ++b)
+        {
+            d.beat = b;
+            d.barBeat = static_cast<int>(b - 129) + 1;
+            table.status(*prolink::parseStatus(status(d)), a2, t += 100);
+        }
+    CHECK(p.loopBeats == 2 && p.loopFirst == 131);
+    table.beat(*prolink::parseBeat(beat(2, 3, 12800)), a2, t += 469);
+    CHECK(p.beatTrack == 131);
+    table.beat(*prolink::parseBeat(beat(2, 4, 12800)), a2, t += 469);
+    CHECK(p.beatTrack == 132);
+    table.beat(*prolink::parseBeat(beat(2, 2, 12800)), a2, t += 469); // not one of its beats
+    CHECK(p.beatTrack == 0);
+    d.beat = 129;
+    d.barBeat = 1;
     // A player in a loop from its track's first beat, as a CDJ-2000NXS2 was seen: the loop's state, its play flag
     // cleared.
     d.playing = false;

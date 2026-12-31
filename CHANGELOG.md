@@ -2,6 +2,16 @@
 
 Newest first. A release is a tagged commit.
 
+## Not yet released
+
+Rephrase now comes as a ZIP that is easier to put on a stick, with or without the start menu that DriftOS and DriftMix use.
+
+### Installing
+
+- The ZIP with the bootloader has all a new stick needs: copy what is in it to the root of the stick.
+- On a stick that has the SP-16 bootloader, put the ZIP without it in the `updates` folder and the menu installs it.
+- New sticks keep sessions in `data/rephrase`. A stick with a `rephrase-data` folder keeps using that one.
+
 ## v0.16.0
 
 New views to work from, a page for sampling, and the arrangement has its own page on PATTERN. The settings list every page

@@ -23,6 +23,7 @@ jobs:
       - run: python tools/quality.py format-check
       - run: python tools/quality.py deps
       - run: python tools/quality_test.py
+      - run: python tools/release_zip_test.py
   unit:
     name: Host tests and the build for the unit (i.MX6, armel)
     runs-on: ubuntu-24.04
@@ -40,6 +41,7 @@ jobs:
           cache-from: type=gha,scope=toolchain
           cache-to: type=gha,mode=max,scope=toolchain
       - run: scripts/build-unit.sh
+      - run: python3 tools/release_zip.py
       - uses: actions/upload-artifact@v6
         with:
           name: rephrase

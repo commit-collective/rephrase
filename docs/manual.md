@@ -12,7 +12,7 @@ all 16 pads** unless you save them as a session first. Settings, screen layouts 
 
 ## Setup
 
-Follow the [USB and boot menu instructions](../README.md#run-it) to start Rephrase.
+Follow the [USB stick instructions](../README.md#run-it) to start Rephrase.
 
 | Connection | What it carries |
 |---|---|
@@ -1125,7 +1125,7 @@ These take effect the next time you start Rephrase.
 
 | Setting | Choices or starting value |
 |---|---|
-| LOG FILE | OFF by default. Turn on to write diagnostics under `rephrase-data/rephrase/logs/`. Takes effect at the next start. |
+| LOG FILE | OFF by default. Turn on to write diagnostics under `data/rephrase/logs/`. Takes effect at the next start. |
 
 Under it are the readings of the unit: processor, audio, memory, screen, audio dropouts and temperature. The line on
 a bar marks the highest value. A reading turns amber when it gets high.
@@ -1144,7 +1144,7 @@ the rekordbox track and the player holding the media.
 ## MIDI
 
 Rephrase can send MIDI when you select an input or change transport state. Copy the
-[example map](../resources/midi/midi-map.example.txt) to `rephrase-data/rephrase/midi-map.txt`
+[example map](../resources/midi/midi-map.example.txt) to `data/rephrase/midi-map.txt`
 and adapt it to your receiving device. Restart Rephrase to load it.
 
 ```text
@@ -1206,5 +1206,5 @@ The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and t
 | THE STEMS COMPUTER SAYS WRONG TOKEN | Use the same token in `stems_token` and on the computer. |
 | A loop drifts against the mix | Check that SYNC is lit, and that the input deck and tempo master are synced. POSITION adjusts a fixed offset. |
 
-When you're finished, **SHIFT + BACK** returns to the boot menu. **POWER** requests standby.
+When you're finished, **SHIFT + BACK** returns to the start menu. **POWER** requests standby.
 Both end the session and clear the takes.

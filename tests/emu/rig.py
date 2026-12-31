@@ -94,13 +94,14 @@ class Rig:
         self.cache = sh("echo $HOME/.cache/rephrase-checks").strip()
         self.home = "%s/s%s" % (self.cache, self.slot)
         self.usb = self.home + "/usb"
-        self.data = self.usb + "/rephrase-data"
+        self.data = self.usb + "/data"
         self.lock = self.cache + "/lock"
         self.stage = unit_home("s" + self.slot) + "/root/tmp/bootmenu"
-        self.log = self.usb + "/bootmenu.log"
+        self.log = self.data + "/bootmenu/log.txt"
         self.track = None
         self.bench = None
         self.session = None
+        self.forward = None
         self.feed = None
         self.started = None
         self.locked = self.own_bench = self.own_emulator = False
@@ -151,7 +152,7 @@ class Rig:
         sh(
             "set -e; U=%(usb)s; rm -rf %(home)s; mkdir -p \"$U/apps/rephrase\" %(data)s\n"
             "cp %(menu)s \"$U/autoexec.bin\"\n"
-            "printf 'default=rephrase\\ntimeout=1\\nssh=0\\n' > \"$U/bootmenu.conf\"\n"
+            "printf 'default=rephrase\\ntimeout=1\\n' > \"$U/bootmenu.conf\"\n"
             "cp %(bin)s \"$U/apps/rephrase/rephrase\"\n"
             % {"usb": q(self.usb), "home": q(self.home), "data": q(self.data), "menu": q(self.bootmenu),
                "bin": q(linux_path(self.binary))}
@@ -178,10 +179,24 @@ class Rig:
         if REUSED in out:
             raise RuntimeError("slot %s was taken by another session while this one started" % self.slot)
         self.own_emulator = True
-        self.session = Session(port=self.port, connect=60)
+        host, port = self._panel_address()
+        self.session = Session(host=host, port=port, connect=60)
         self.feed = StreamRecorder(self.session.link.send_input, "127.0.0.1", self.audio_port)
         self.wait_app(0, timeout=90)
         self.decks_home()
+
+    def _panel_address(self):
+        """Where the session reaches the emulator's panel: on Windows through forward.py, not through its relay."""
+        if not WINDOWS:
+            return "127.0.0.1", self.port
+        run = ["-e", "python3", linux_path(os.path.join(HERE, "forward.py")), str(self.port)]
+        self.forward = subprocess.Popen(WSL + run, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        host, port = self.forward.stdout.readline().split()
+        return host, int(port)
+
+    def _end_forward(self):
+        self.forward.stdin.close()
+        self.forward.wait(10)
 
     def stop(self, keep_lock=False):
         """Stops what this run started, and only that, each step whatever the others do. With `keep_lock` the lock
@@ -191,6 +206,8 @@ class Rig:
             steps.append(lambda: setattr(self.feed, "closed", True))
         if self.session:
             steps.append(self.session.close)
+        if self.forward:
+            steps.append(self._end_forward)
         if self.own_emulator:
             steps.append(lambda: self._start_py("stop"))
         if self.own_bench:
@@ -235,7 +252,16 @@ class Rig:
     # ---- the app -----------------------------------------------------------
 
     def log_text(self):
-        return sh("cat %s 2>/dev/null || true" % q(self.log), check=False)
+        """The boot menu's log: what it has copied to the stick, then the end that is still in RAM only. Read again
+        when a copy came in between."""
+        return sh(
+            "L=%s; R=%s/run.log\n"
+            "at() { cat \"$R.off\" 2>/dev/null; stat -c %%s \"$L\" 2>/dev/null; }\n"
+            "for i in 1 2 3; do\n"
+            "  was=$(at); o=$(cat \"$R.off\" 2>/dev/null)\n"
+            "  text=$(cat \"$L\" 2>/dev/null; tail -c +$((${o:-0} + 1)) \"$R\" 2>/dev/null)\n"
+            "  [ \"$was\" != \"$(at)\" ] || break\n"
+            "done; printf '%%s\\n' \"$text\"" % (q(self.log), q(self.stage)), check=False)
 
     def sh_data(self, script):
         """Runs `script` in Rephrase's data folder on the stick. Its output."""
@@ -310,9 +336,10 @@ class Rig:
         if self._state() != ["idle"]:
             raise RuntimeError("the boot menu did not stop Rephrase: %s" % self._state())
         if not keep_data:
-            if not self.data.endswith("/rephrase-checks/s%s/usb/rephrase-data" % self.slot):
-                raise RuntimeError("refusing to empty %s" % self.data)
-            sh("rm -rf %s && mkdir %s" % (q(self.data), q(self.data)))
+            mine = self.data + "/rephrase"  # the boot menu's own files are beside it
+            if not mine.endswith("/rephrase-checks/s%s/usb/data/rephrase" % self.slot):
+                raise RuntimeError("refusing to empty %s" % mine)
+            sh("rm -rf %s && mkdir %s" % (q(mine), q(mine)))
         self._request("run " + APP_ID)
         self.wait_app(before)
         self.decks_home()

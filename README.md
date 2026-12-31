@@ -1,8 +1,8 @@
 # Rephrase
 
 A live-remixing instrument for DJs, on the Pioneer DJ DJS-1000. Catch a phrase from the set, work it out in the
-headphones, then bring it back or play a variation on the pads. It runs from a USB stick, started by the community
-[boot menu](https://github.com/freesp16/bootmenu), and writes nothing to the unit.
+headphones, then bring it back or play a variation on the pads. It runs from a USB stick, started by the
+[SP-16 bootloader](https://github.com/PimpMySP16/sp16-bootloader), and writes nothing to the unit.
 
 Read the **[Rephrase manual](docs/manual.md)** for a first session, the controls, three performance ideas,
 settings, MIDI and troubleshooting.
@@ -26,13 +26,20 @@ bars, as a CDJ would. Rephrase takes the decks to be synced.
 
 You need a FAT32 USB stick.
 
-1. Use the community boot menu [1.3.0](https://github.com/freesp16/bootmenu/releases/tag/v1.3.0) or later. Download
-   its `autoexec.bin` and copy it to the root of the stick.
-2. Download `rephrase` from the [latest release](https://github.com/commit-collective/rephrase/releases/latest), or
-   follow the [Build](#build) steps and take `out/rephrase`. Copy it to the stick: to its root next to
-   `autoexec.bin`, or into a folder `apps/rephrase/`. Leave your other boot menu apps in place.
-3. Plug the stick into the unit while it is on. The boot menu lists **Rephrase**. Turn SELECT to choose it and push
-   SELECT to start it.
+The [latest release](https://github.com/commit-collective/rephrase/releases/latest) has two ZIPs. One comes with the
+SP-16 bootloader, the start menu that DriftOS and DriftMix use too. It runs on both the DJS-1000 and the SP-16.
+
+| The stick | What to do |
+|---|---|
+| A new one | Unpack `rephrase-<version>-with-bootloader.zip` and copy everything in it to the root of the stick |
+| One with the SP-16 bootloader | Put `rephrase-<version>-without-bootloader.zip` in the stick's `updates` folder as it is. The menu installs it at the next start |
+| One with the older community boot menu | As for a new stick. Its `autoexec.bin` is replaced, and your apps, sessions and settings stay |
+| One whose start menu you want to keep | Unpack the ZIP without the bootloader and copy `rephrase` from its `apps` folder into `apps` on the stick |
+
+Plug the stick into the unit while it is on. The menu lists **Rephrase**. Turn SELECT to choose it and push SELECT to
+start it. If an older `rephrase` file is at the root of the stick, delete it.
+
+To update, do the same with the new version. Your sessions and settings are kept elsewhere on the stick.
 
 **HOME** held for half a second opens the settings page. The browse knob does it all:
 turn it to pick a setting, push it to change that setting, turn it to set the value and push again to keep it.
@@ -41,15 +48,15 @@ Touching a choice on the screen sets it at once.
 `rephrase.conf` on the stick, so the file and the page are the same settings. A setting marked so is taken at the next
 start.
 
-**SHIFT + BACK** quits back to the menu. **POWER** asks the boot menu to put the unit in standby.
+**SHIFT + BACK** quits back to the menu. **POWER** asks the menu to put the unit in standby.
 Pulling the stick brings the official software back.
 
 | On the stick | |
 |---|---|
-| `rephrase` | the program, at the root or in `apps/rephrase/`. The menu reads its name, version and icon from the file itself |
+| `apps/rephrase/` | the program and its licences. The menu reads its name, version and icon from the file itself |
 | `rephrase.conf` | the settings, one `key=value` per line. The settings page writes it. `rephrase --help` lists them all |
-| `rephrase-data/rephrase/` | the app's data folder. `log_file=1` writes a log to `logs/` there |
-| `bootmenu.log` | the menu's log, with everything the app prints |
+| `data/rephrase/` | your sessions and the rest of what the app keeps. A stick from before keeps using `rephrase-data/rephrase/`. `log_file=1` writes a log to `logs/` there |
+| `data/bootmenu/log.txt` | the menu's log, with everything the app prints |
 
 ## Playing it
 
@@ -78,8 +85,11 @@ scripts/build-unit.sh
 ```
 
 The first run builds the image from [`toolchain/Dockerfile`](toolchain/Dockerfile), which takes about 30 minutes. The
-script writes `out/rephrase`, ready for the stick. It then checks that the program needs nothing newer than the unit's
-glibc 2.13, links no EGL or GLES library and carries the boot menu's app-info note.
+script writes `out/rephrase`, ready for `apps/rephrase/` on the stick. It then checks that the program needs nothing
+newer than the unit's glibc 2.13, links no EGL or GLES library and carries the boot menu's app-info note.
+
+`python3 tools/release_zip.py` packs `out/rephrase` as the two ZIPs of a release. It downloads the
+bootloader's release and checks it against the checksum in the script.
 
 To build without Docker, with a cross toolchain already on the machine, point `REPHRASE_TOOLCHAIN` at its CMake
 toolchain file. CMake and Ninja must be on the `PATH`. `REPHRASE_PKG_CONFIG` can name the sysroot's pkg-config. The
@@ -128,8 +138,8 @@ computer's own C++ compiler.
 `tests/emu/checks.py` plays Rephrase in the DJS-1000 emulator, with Deckbench's simulated decks playing a track of
 clicks whose pitch tells each beat. It boots once, restarts Rephrase from the boot menu before each check, and checks
 takes, launches, stops, replacements, tempo changes, a stopped master and settings from what comes out of MAIN and
-PHONES and from the lamps. It needs the emulator and Deckbench beside this repository, the user's own firmware and
-boot menu, and a build in `out/rephrase`. The report goes to `build/emu-checks/report.json`. `--list` names the
+PHONES and from the lamps. It needs the emulator and Deckbench beside this repository, the user's own firmware, the
+SP-16 bootloader, and a build in `out/rephrase`. The report goes to `build/emu-checks/report.json`. `--list` names the
 checks and `--only` picks some. Some checks slow Rephrase down on purpose with a `faults.conf` in its data folder
 ([`src/app/Faults.h`](src/app/Faults.h)). A stick without that file runs normally.
 

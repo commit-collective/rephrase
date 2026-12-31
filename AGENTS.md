@@ -2,7 +2,7 @@
 
 A live-remixing instrument for DJs on the Pioneer DJ DJS-1000, and possibly the TORAIZ SP-16: catch a phrase from
 the set, work it out in the headphones, and bring it back or play a variation on the pads. It runs from a USB stick,
-started by the community boot menu, and writes nothing to the unit.
+started by the SP-16 bootloader, and writes nothing to the unit.
 
 ## Where it comes from
 

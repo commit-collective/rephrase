@@ -230,7 +230,7 @@ def run_lint(build_dir: str) -> None:
 
 
 def run_tests() -> None:
-    script = "sh scripts/host-tests.sh && python3 tools/quality_test.py"
+    script = "sh scripts/host-tests.sh && python3 tools/quality_test.py && python3 tools/release_zip_test.py"
     if os.name == "nt":
         cmd = in_wsl(script)
     else:

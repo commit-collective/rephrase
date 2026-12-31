@@ -2,7 +2,7 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.18.0
 
 Saving is quicker once your takes are on the stick, because sessions now share them.
 

@@ -132,10 +132,9 @@ void tileFrame(DrawList& dl, const tk::Palette& p, float x, bool input)
         dl.stroke(r, p.line, static_cast<float>(tk::borderHairline));
 }
 
-// A deck: its number (orange while it is the tempo master), its tempo, M for the master or SYNC, and the beat in the
-// bar as four thin segments along the bottom, lit while it plays: red on the first beat, then white, or green while
-// it is on air. A red frame marks the
-// deck the input follows, in any INPUT mode.
+// A deck: its number (orange while it is the tempo master), its tempo, M for the master or SYNC, its loop in place of
+// either, and the beat in the bar as four thin segments along the bottom, lit while it plays: red on the first beat,
+// then white, or green while it is on air. A red frame marks the deck the input follows, in any INPUT mode.
 void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const LinkView::Deck& d, bool input)
 {
     const auto& p = ctx.palette;
@@ -153,7 +152,9 @@ void deckTile(DrawList& dl, const UiContext& ctx, float x, int number, const Lin
         dl.text(valueX, mid, Align::Left, TextStyleId::Label, p.muted, "NO DECK");
         return;
     }
-    if (d.master)
+    if (d.looping)
+        deckLoopStack(dl, ctx, right, mid, d.loopBeats);
+    else if (d.master)
         dl.text(right, mid, Align::Right, TextStyleId::Heading, p.master, "M");
     else if (d.sync)
         dl.text(right, mid, Align::Right, TextStyleId::Label, p.sync, "SYNC");
@@ -492,7 +493,19 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
     dl.text(tempoX, kValueY, Align::Left, TextStyleId::ValueL, tempo > 0 && ! waits ? p.text : p.muted, text);
     dl.text(tempoX + tempoW + tk::space[1], kValueY + 4, Align::Left, TextStyleId::Label, p.muted, "BPM");
 
-    dl.text(kInputX, kLabelY, Align::Centre, TextStyleId::Label, p.muted, view.link.direct ? "DIRECT" : "INPUT");
+    // With the loop of the deck it follows beside it
+    const char* input = view.link.direct ? "DIRECT" : "INPUT";
+    if (view.link.internal == 0 && view.link.followed != 0 && view.link.looping)
+    {
+        const float w = ctx.measure(TextStyleId::Label, input) + tk::space[2];
+        // A long one grows to the right, clear of the master's name
+        const float x =
+            std::round(std::max(kInputX - (w + deckLoopTagWidth(ctx, view.link.loopBeats)) / 2, kInputX - 60));
+        dl.text(x, kLabelY, Align::Left, TextStyleId::Label, p.muted, input);
+        deckLoopTag(dl, ctx, x + w, kLabelY, view.link.loopBeats);
+    }
+    else
+        dl.text(kInputX, kLabelY, Align::Centre, TextStyleId::Label, p.muted, input);
     if (view.link.internal != 0)
         dl.text(kInputX, kValueY, Align::Centre, TextStyleId::Heading, p.accent, inputText(view.link.internal));
     else if (view.link.followed != 0)

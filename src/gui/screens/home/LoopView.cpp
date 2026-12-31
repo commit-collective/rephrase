@@ -157,6 +157,39 @@ std::uint32_t takeHeadInk(const HomeView& view, const ::gui::tokens::Palette& p)
     return view.loop.over() ? opaque(kLoopRgb, 0.7f) : p.text;
 }
 
+namespace
+{
+constexpr float kTagPad = 4, kTagH = 14;
+
+std::string deckLoopText(std::uint32_t beats)
+{
+    return beats == 0 ? "LOOP" : "LOOP " + std::to_string(beats);
+}
+} // namespace
+
+float deckLoopTagWidth(const UiContext& ctx, std::uint32_t beats)
+{
+    return std::round(ctx.measure(TextStyleId::Label, deckLoopText(beats))) + 2 * kTagPad;
+}
+
+void deckLoopTag(DrawList& dl, const UiContext& ctx, float left, float middle, std::uint32_t beats)
+{
+    const float x = std::round(left);
+    dl.fill({x, std::round(middle - kTagH / 2), deckLoopTagWidth(ctx, beats), kTagH}, opaque(kLoopRgb));
+    dl.text(x + kTagPad, middle, Align::Left, TextStyleId::Label, ctx.palette.bg, deckLoopText(beats));
+}
+
+void deckLoopStack(DrawList& dl, const UiContext& ctx, float right, float middle, std::uint32_t beats)
+{
+    const float w = deckLoopTagWidth(ctx, 0), h = beats == 0 ? kTagH : 2 * kTagH - 2;
+    const float x = std::round(right - w), top = std::round(middle - h / 2);
+    dl.fill({x, top, w, h}, opaque(kLoopRgb));
+    dl.text(x + w / 2, top + kTagH / 2, Align::Centre, TextStyleId::Label, ctx.palette.bg, deckLoopText(0));
+    if (beats != 0)
+        dl.text(x + w / 2, top + h - kTagH / 2, Align::Centre, TextStyleId::Label, ctx.palette.bg,
+                std::to_string(beats));
+}
+
 void loopView(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     head(dl, view, ctx);

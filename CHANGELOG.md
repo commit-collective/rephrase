@@ -46,6 +46,7 @@ with its key, and the screen takes about half the processor time it did.
 - MAIN's loop keeps playing while you move or resize it, and goes on from the beat you hear.
 - The loop is dim orange on the pads, with a bright orange pad for the beat you hear and a white one for where MAIN would be.
 - While MAIN loops, every other view shows it in orange, at the top right and on the takes' moving lines, and BAR 4 flashes.
+- A deck in a loop shows LOOP and its beats in orange beside its number, and in the header when the input follows it.
 - Pick the selected take again to select nothing. SELECTED TAKE in the settings says whether views A and C keep a row for it.
 - The takes' waveforms follow WAVEFORM in the settings. Only the stem page keeps the stems' colours.
 - The selected take is white on the pads and on the screen. Violet is for the app's own controls.

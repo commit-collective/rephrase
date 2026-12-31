@@ -55,6 +55,8 @@ void deckLane(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ti
     }
     const float y = l.live ? r.y + kLabelH * 0.5f + 1 : r.y + r.h * 0.5f;
     dl.text(r.x + 5, y, Align::Left, TextStyleId::Label, l.live ? p.text : p.muted, text);
+    if (d.looping)
+        deckLoopTag(dl, ctx, r.x + 5 + ctx.measure(TextStyleId::Label, text) + tk::space[3], y, d.loopBeats);
     if (l.master)
         dl.text(r.x + r.w - 5, y, Align::Right, TextStyleId::Label, p.master, "MASTER");
     if (l.input)

@@ -1551,6 +1551,8 @@ void Home::readLink(double nowMs)
         d.sync = p.sync;
         d.tempo = p.tempo;
         d.barBeat = p.barBeat;
+        d.looping = p.looping;
+        d.loopBeats = p.loopBeats;
         d.model = p.name;
     }
     v.autoPick = picked_ == 0;

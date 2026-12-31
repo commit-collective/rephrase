@@ -927,14 +927,16 @@ the view you used last. **SHIFT + HOME** opens the [start page](#the-start-page)
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
 paused or about to start, the bar and the beat, the master's tempo or the own clock's, the deck the input follows and
 whether CUE is on. The box on the right reads PERFORM or SAMPLING, or TRACK in violet while the pads only select. SAMPLING is
-filled red. The bar is Rephrase's own count of the master's bars
+filled red. While the deck the input follows is in a loop, an orange box beside INPUT or DIRECT reads **LOOP** and how many beats it
+is, on every page. C has the same box on the lane of each deck in a loop. It reads LOOP alone until Rephrase knows the length.
+The bar is Rephrase's own count of the master's bars
 since it started following them, not the bar of the master's track. The beat is the master's beat in the
 bar.
 
 In A and on the sampling page, four deck tiles sit under it: the deck's number, its tempo, **M** for the tempo master or SYNC, and
 four thin segments for the beat in the bar. They light while the deck plays, red on the first beat
 and white on the others, or green while the deck is on air.
-The deck the input follows is framed in red. The fifth tile is Rephrase's own number on Pro DJ Link, or
+A deck in a loop shows **LOOP** and its beats in orange, in place of M or SYNC. The deck the input follows is framed in red. The fifth tile is Rephrase's own number on Pro DJ Link, or
 why it has none.
 
 | View | What to look for |

@@ -84,6 +84,8 @@ struct LinkView
         bool playing = false, master = false, onAir = false, sync = false;
         double tempo = 0; // BPM, 0 unknown
         int barBeat = 0;  // 1 to 4, 0 unknown
+        bool looping = false;
+        std::uint32_t loopBeats = 0; // 0 when not known
         std::array<char, 21> model{};
     };
     std::array<Deck, 4> decks{};

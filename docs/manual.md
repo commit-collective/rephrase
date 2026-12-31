@@ -1054,7 +1054,8 @@ for small corrections to one take and OFFSET to change where future recordings a
 ## Settings
 
 Hold **HOME** for half a second. Turn SELECT to browse, push to edit, turn to change the value and push
-again to keep it. BACK cancels an edit. HOME or BACK leaves the page.
+again to keep it. BACK cancels an edit. HOME or BACK leaves the page. Everything else on the panel keeps working
+while it is open. A key that opens a page or a view leaves the settings for it.
 
 You can also touch the screen. The groups are at the left. Touch one to see its settings, then touch a choice, or
 **-** and **+** next to a value, to set it at once. SELECT goes through the settings of all the groups in turn.

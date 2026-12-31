@@ -491,7 +491,7 @@ int run(hal::PlatformSettings settings)
                 });
         if (auto* strip = platform.strip())
             for (hal::StripEvent s; strip->pop(s);)
-                if (hal::ControlEvent e; stripInput.translate(s, e) && ! settingsPage.isOpen())
+                if (hal::ControlEvent e; stripInput.translate(s, e))
                     home.control(e, now);
         if (auto* touch = platform.touch())
             for (hal::TouchEvent t; touch->pop(t);)
@@ -521,8 +521,6 @@ int run(hal::PlatformSettings settings)
         if (snapshotsPage.isOpen())
             snapshotsPage.frame();
         navigator.frame();
-        if (settingsPage.isOpen())
-            home.cancelHolds();
         for (const auto& key : settingsPage.takeChanged())
         {
             const auto& v = settingsPage.value(key);

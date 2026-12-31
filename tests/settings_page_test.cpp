@@ -64,6 +64,21 @@ void groups()
     CHECK(p.view.focus == p.view.groups[1].first && p.row().label == "CAPTURE");
 }
 
+// The page takes the browse knob and BACK while it edits. The rest still plays, its releases too.
+void passes()
+{
+    using K = ControlEvent::Kind;
+    Page p;
+    for (const auto c : {Control::Knob1, Control::Pad1, Control::Play, Control::Rec, Control::Bar1})
+        for (const auto k : {K::Press, K::Turn, K::Release})
+            CHECK(! p.page.control({k, c, 1}, 0));
+    CHECK(p.page.control({K::Turn, Control::Selector, 1}, 0));
+    CHECK(p.page.control({K::Release, Control::SelectorPush, 0}, 0));
+    CHECK(! p.page.control({K::Press, Control::Back, 1}, 0));
+    p.push();
+    CHECK(p.view.editing && p.page.control({K::Press, Control::Back, 1}, 0) && ! p.view.editing);
+}
+
 void touches()
 {
     Page p;
@@ -136,6 +151,7 @@ void controls()
 int main()
 {
     groups();
+    passes();
     controls();
     touches();
     if (failures == 0)

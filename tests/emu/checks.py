@@ -2088,6 +2088,16 @@ def check_settings(r, c):
     # In performing mode the monitor is off unless switched on. Sampling turns it on by itself.
     p.shift(LIVE_SAMPLING)
     c.expect(log.wait("MONITOR on", 3, s.pump), "SHIFT + SAMPLING does not turn the monitor on")
+    # The panel plays on under the settings
+    p.hold(HOME, True)
+    s.pump(1.0)
+    p.hold(HOME, False)
+    c.expect(log.wait("SETTINGS open", 2, s.pump), "holding HOME does not open the settings: %s" % log.recent())
+    p.press(STRIP_HOLD)
+    c.expect(log.wait("HOLD on", 2, s.pump), "a key does nothing while the settings are open: %s" % log.recent())
+    p.press(STRIP_HOLD)
+    p.press(BACK)
+    c.expect(log.wait("SETTINGS closed", 2, s.pump), "BACK does not close the settings")
     s.pump(1.5)
     t = time.monotonic()
     r.reset(keep_data=True)

@@ -93,6 +93,8 @@ bool SettingsPage::control(const hal::ControlEvent& e, double nowMs)
             fill();
         }
     }
+    else // the rest plays on under the page
+        return e.control == C::Selector || e.control == C::SelectorPush;
     return true;
 }
 

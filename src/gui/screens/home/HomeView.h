@@ -309,10 +309,27 @@ struct CaptureView
         Mark mark = Mark::Coming;
         float from = 0, to = 0;
         bool shown() const noexcept { return to > from; } // none when empty
+        bool recent() const noexcept { return to > -4; }  // the last ones, not from further back
     };
+    // Bars played while the deck goes round its loop, where they are in the track: from inside the loop, and no longer
+    // than it. Ones that go on past its end go on from its start.
+    Bars inLoop(Bars b) const noexcept
+    {
+        const float loop = loopTo - loopFrom;
+        if (! b.shown() || loop <= 0)
+            return b;
+        constexpr float kNear = 0.05f; // now moves on between two beats, and a boundary may be a hair before the loop
+        float into = std::fmod(b.from - loopFrom, loop);
+        into = into < 0 ? into + loop : into;
+        if (into > loop - kNear || b.to - b.from >= loop)
+            into = 0;
+        const float from = loopFrom + into;
+        return {b.mark, from, from + std::min(b.to - b.from, loop)};
+    }
     Bars kept;                      // what a pad records or keeps now
     Bars other;                     // and what it would with SHIFT, or without it
     float loopFrom = 0, loopTo = 0; // the input's loop, none when empty
+    bool round = false;             // `kept` goes round it (inLoop), and there is no `other`
     int recording = -1;             // the pad that records: 0 to 15
     int recPad = -1;                // the one REC would record on, free or over its take. None while it would cancel.
     int takeBeats = 4;              // how long the next take is

@@ -71,7 +71,9 @@ the sampling page too, and **BACK** returns to it. Leaving turns the monitor off
 
 The page shows the input's waveform over 12 bars, with now in the middle. The red part is what a pad will record, and an
 orange part is the loop the input is in. A deck shows what comes next too, once its track is read. LINE IN and MAIN show
-only what has played.
+only what has played. While a deck whose track is read goes round a loop, the red part is inside the loop, since those
+are the beats a pad takes, and only the name for what a pad records now shows. A player that doesn't say where its loop
+is shows it once it has gone round once.
 
 Two names on the waveform show the bars you can take. **NEXT** is over the ones that come and **LAST** over the ones that
 just played. The filled name is what a pad records now, and the page opens on NEXT. LENGTH sets how many bars they are.

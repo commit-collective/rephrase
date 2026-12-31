@@ -56,8 +56,16 @@ void inputWave(DrawList& dl, const HomeView& view, const UiContext& ctx, const R
             if (const float x = a.x(beats * v.beatScale); s.to > s.from && x >= r.x && x <= r.x + r.w - wide)
                 dl.fill({x, r.y, wide, r.h}, colour);
     };
+    // Past the end of the loop, they go on from its start
+    InputSpan more{};
+    if (v.round && kept.to > loop.to)
+    {
+        more = {loop.from, loop.from + kept.to - loop.to};
+        kept.to = loop.to;
+    }
     region(loop, opaque(kLoopRgb));
     region(kept, p.danger);
+    region(more, p.danger);
     if (v.beats)
     {
         const float phase = ownBeats ? lane->phase : t.phase;
@@ -84,6 +92,7 @@ void inputWave(DrawList& dl, const HomeView& view, const UiContext& ctx, const R
     edges(loop, opaque(kLoopRgb), 2);
     edges(other, withAlpha(p.danger, 0.75f), 1);
     edges(kept, p.danger, 2);
+    edges(more, p.danger, 2);
     playhead(dl, a.nowX, r.y, r.y + r.h, p.text);
 }
 } // namespace gui::home

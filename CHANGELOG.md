@@ -109,7 +109,7 @@ with its key, and the screen takes about half the processor time it did.
 ### Fixes
 
 - The knobs, pads, keys and strip keep working while the settings are open.
-- With CAPTURE on AUTO or DIRECT, a take from a deck in a loop no longer runs past the loop's end.
+- With CAPTURE on AUTO or DIRECT, a take from a deck in a loop no longer runs past the loop's end, and SAMPLING shows it inside the loop.
 - Takes stay together when the tempo is far from the one they were cut at.
 - STOP flashes until the takes stop, as PLAY does until they start.
 

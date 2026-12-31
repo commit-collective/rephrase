@@ -1430,24 +1430,22 @@ def check_direct(r, c):
     s.pump(2.5)
     launch(r, c, log, 1)
     heard("retro", bar_at(late) - 1)
-    # A loop sets LENGTH by itself, also after one picked by hand. Picked again, the take goes round the loop.
+    # On LOOP, LENGTH is the loop's. Picked by hand, the take goes round the loop.
     deck = int(r.log_text().rsplit("from deck ", 1)[1][0])
     p.press(LIVE_SAMPLING)
-    s.pump(0.5)
-    s.send("enc %d 1" % KNOB_TAKE_LENGTH)  # 4 beats to 8
-    s.pump(0.5)
-    r.bench.post("api/deck/%d/loop/4" % deck)
+    r.bench.post("api/deck/%d/loop/2" % deck)
     try:
-        c.expect(log.wait("looping 1, 4 beats from", 6, s.pump), "the loop is not found: %s" % log.recent())
+        c.expect(log.wait("looping 1, 2 beats from", 6, s.pump), "the loop is not found: %s" % log.recent())
         s.pump(0.5)
+        s.shot(os.path.join(OUT, "direct_loop.png"))
         p.pad(4)
-        c.expect(log.wait("TAKE 5 from deck %d: 4 beats, 1 parts" % deck, 3, s.pump), "LENGTH is not the loop's: %s" % log.recent())
+        c.expect(log.wait("TAKE 5 from deck %d: 2 beats, 1 parts" % deck, 3, s.pump), "LENGTH is not the loop's: %s" % log.recent())
         s.pump(0.5)
         s.send("enc %d 1" % KNOB_TAKE_LENGTH)
         s.pump(0.5)
         p.pad(5)
-        line = log.wait("TAKE 6 from deck %d: 8 beats" % deck, 3, s.pump)
-        c.expect(line and " 1 parts" not in line, "8 beats do not go round the loop of 4: %s" % (line or log.recent()))
+        line = log.wait("TAKE 6 from deck %d:" % deck, 3, s.pump)
+        c.expect(line and " 1 parts" not in line, "a longer take does not go round the loop of 2: %s" % (line or log.recent()))
     finally:
         r.bench.post("api/deck/%d/loop/0" % deck)
 

@@ -128,11 +128,35 @@ void names()
     v.other = {};
     CHECK(! otherTagAt(*view, static_cast<int>(wave.x) + 2, static_cast<int>(wave.y) + 2));
 }
+
+// SAMPLING, a deck in a loop: what a pad takes is in the loop, wherever the bars would be if it went on
+void inLoop()
+{
+    using View = gui::home::CaptureView;
+    View v;
+    v.loopFrom = -3;
+    v.loopTo = 1; // a loop of 4, on its last beat
+    const auto is = [&](float from, float to, float wantFrom, float wantTo)
+    {
+        const auto b = v.inLoop({View::Mark::Coming, from, to});
+        return std::fabs(b.from - wantFrom) < 0.001f && std::fabs(b.to - wantTo) < 0.001f;
+    };
+    CHECK(is(1, 5, -3, 1));         // the next 4
+    CHECK(is(-7, -3, -3, 1));       // the last 4
+    CHECK(is(0.98f, 4.98f, -3, 1)); // a boundary a hair before the loop's end
+    CHECK(is(1, 9, -3, 1));         // more than the loop
+    CHECK(is(5, 7, -3, -1));        // less than it
+    CHECK(is(4, 6, 0, 2));          // across its end, which goes on from its start
+    CHECK(! v.inLoop(View::Bars{}).shown());
+    v.loopTo = v.loopFrom;
+    CHECK(is(1, 5, 1, 5)); // no loop
+}
 } // namespace
 
 int main()
 {
     names();
+    inLoop();
     waveforms(4, 4);
     waveforms(1, 4);
     waveforms(4, 1);

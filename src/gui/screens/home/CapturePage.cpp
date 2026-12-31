@@ -56,7 +56,7 @@ std::string tagText(const CaptureView& v, const CaptureView::Bars& bars)
     if (bars.mark == Mark::Recording)
         return doneText(v);
     // Bars picked further back are not the last ones
-    const char* which = bars.mark == Mark::Coming ? "NEXT " : bars.to > -4 ? "LAST " : "PAST ";
+    const char* which = bars.mark == Mark::Coming ? "NEXT " : bars.recent() ? "LAST " : "PAST ";
     return which + barsText(v.takeBeats);
 }
 // The bars that just played are a SHIFT away

@@ -527,6 +527,17 @@ void Home::fillCapture(double nowMs)
         if (next.mark != View::Mark::Recording)
             v.other = last;
     }
+    // The waveform is the track's, where a deck in a loop goes back: the next bars and the last ones are both in there
+    const bool looping = v.track && v.loopTo > v.loopFrom && v.kept.mark != View::Mark::Recording;
+    const bool further = v.kept.mark == View::Mark::Chosen && ! v.kept.recent(); // picked before the loop
+    v.round = looping && ! further;
+    if (v.round)
+    {
+        v.kept = v.inLoop(v.kept);
+        v.other = {};
+    }
+    else if (looping)
+        v.other = v.inLoop(v.other);
 }
 
 // The bars that come next, or the ones that record on the pad in focus

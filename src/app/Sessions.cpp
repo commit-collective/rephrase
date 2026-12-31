@@ -319,10 +319,13 @@ void Sessions::frame(std::uint32_t sent, const std::function<bool()>& freeMemory
         describeNext();
 }
 
-bool Sessions::allThere(const TakeFile& take, const std::vector<std::string>& names)
+bool Sessions::allThere(const TakeFile& take, const std::vector<Listed>& files) const
 {
-    const auto there = [&names](const std::string& file)
-    { return std::any_of(names.begin(), names.end(), [&file](const auto& n) { return sameFileName(n, file); }); };
+    const auto there = [&files, bytes = wavSize(pool_.length(take.asset))](const std::string& name)
+    {
+        return std::any_of(files.begin(), files.end(),
+                           [&](const Listed& f) { return f.bytes == bytes && sameFileName(f.name, name); });
+    };
     if (! there(take.file))
         return false;
     for (int stem = 0; take.split && stem < engine::kStems; ++stem)
@@ -331,17 +334,20 @@ bool Sessions::allThere(const TakeFile& take, const std::vector<std::string>& na
     return true;
 }
 
-bool Sessions::saveBeside(const std::string& names, std::uint32_t sent)
+bool Sessions::saveBeside(const FileWriter::Result& listing, std::uint32_t sent)
 {
+    std::vector<Listed> takes;
     std::vector<int> versions;
     bool session = false;
-    std::istringstream in(names);
-    for (std::string name; std::getline(in, name);)
+    std::istringstream in(listing.data);
+    std::size_t at = 0;
+    for (std::string name; std::getline(in, name); ++at)
         if (isSessionText(name))
             session = true;
         else if (const int v = takeFileVersion(name); v > 0)
         {
             oldFiles_.push_back(name);
+            takes.push_back({name, at < listing.sizes.size() ? listing.sizes[at] : 0});
             versions.push_back(v);
         }
     if (! session)
@@ -354,7 +360,7 @@ bool Sessions::saveBeside(const std::string& names, std::uint32_t sent)
     {
         const auto same = std::find_if(onStick_.begin(), onStick_.end(),
                                        [&t](const TakeFile& on) { return on.asset == t.asset && on.split == t.split; });
-        const bool stays = onStickOf_ == number_ && same != onStick_.end() && allThere(*same, oldFiles_);
+        const bool stays = onStickOf_ == number_ && same != onStick_.end() && allThere(*same, takes);
         std::string file = stays ? same->file : versionedFileName(t.file, version);
         if (stays)
         {
@@ -513,7 +519,7 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
             APP_LOG_WARN("sessions", "SAVE left old files in %s: %s", r.path.c_str(), r.error.c_str());
         else if (r.ok && over_ == Over::Listing)
         {
-            if (saveBeside(r.data, sent))
+            if (saveBeside(r, sent))
                 over_ = Over::Writing;
             else
             {

@@ -492,6 +492,41 @@ void writesWhatChanged()
     fs::remove_all(kFolder);
 }
 
+// A file cut short on the stick, a take's or a stem's: its take is written again, and the others are not
+void writesWhatWasCutShort()
+{
+    namespace fs = std::filesystem;
+    fs::remove_all(kFolder);
+    base::threads::ThreadMap map;
+    app::FileWriter w(map);
+    app::AudioPool pool;
+    app::Sessions s(kFolder, w, pool, kRate);
+    s.refresh();
+    settle(s, w);
+    const std::string folder = kFolder + "/0001/";
+    app::Session pads{};
+    pads[0] = take(pool, 0.5f, 1000);
+    pads[1] = take(pool, 0.25f, 400);
+    pads[2] = take(pool, 0.125f, 300);
+    CHECK(pool.attachStems(pads[2].asset, std::make_unique<float[]>(std::size_t{engine::kStemChannels} * 300)));
+    CHECK(s.save(pads));
+    settle(s, w);
+    fs::resize_file(folder + "take02.wav", 100);
+    fs::resize_file(folder + "take03-bass.wav", 100);
+    CHECK(s.save(pads, {}, 1));
+    settle(s, w);
+    CHECK(s.takeNote() == "SAVED SESSION 0001");
+    CHECK(fs::exists(folder + "take01.wav") && ! fs::exists(folder + "take02.wav") &&
+          ! fs::exists(folder + "take03.wav") && ! fs::exists(folder + "take03-bass.wav"));
+    CHECK(s.load(1));
+    settle(s, w);
+    const auto* l = s.loaded();
+    CHECK(s.loadedAll() && l != nullptr && pool.length(l->pads[1].asset) == 400 &&
+          pool.stems(l->pads[2].asset) != nullptr);
+    s.dropLoaded(0);
+    fs::remove_all(kFolder);
+}
+
 // A save over a session keeps what it cannot account for: a take a damaged session.txt left out, and a folder whose
 // files could not be listed or that holds no session
 void neverLosesTakes()
@@ -699,6 +734,7 @@ int main()
     stems();
     savedOver();
     writesWhatChanged();
+    writesWhatWasCutShort();
     neverLosesTakes();
     refused();
     names();

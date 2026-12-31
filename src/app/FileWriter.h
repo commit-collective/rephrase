@@ -39,9 +39,10 @@ public:
     {
         std::string path;
         bool ok = true;
-        std::string error; // why not, when not
-        int tag = 0;       // whose job it was (FileTag)
-        std::string data;  // what a read or a listing found
+        std::string error;                // why not, when not
+        int tag = 0;                      // whose job it was (FileTag)
+        std::string data;                 // what a read or a listing found
+        std::vector<std::uint64_t> sizes; // of a listing: the bytes of each name in `data`, 0 for a folder
     };
 
     // writeDelayMs: each write waits that long first, a fault for the checks (app/Faults.h)

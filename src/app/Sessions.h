@@ -154,11 +154,16 @@ private:
     void described(const FileWriter::Result& r);
     void renamed(const FileWriter::Result& r, std::uint32_t sent);
     void saveNext(std::uint32_t sent);
-    // The files of the session saved over, `names`: a take one of them holds is not written again, and the new ones
+    struct Listed
+    {
+        std::string name;
+        std::uint64_t bytes;
+    };
+    // The files of the session saved over, as listed: a take one of them holds is not written again, and the new ones
     // take other names. False when they are not a session's.
-    bool saveBeside(const std::string& names, std::uint32_t sent);
-    // Whether `names` has every file of the take
-    static bool allThere(const TakeFile& take, const std::vector<std::string>& names);
+    bool saveBeside(const FileWriter::Result& listing, std::uint32_t sent);
+    // Whether `files` has every file of the take, each of the size it was written with
+    bool allThere(const TakeFile& take, const std::vector<Listed>& files) const;
     void loadNext();
     void loadedTake(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory);
     void loadedStem(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory);

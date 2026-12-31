@@ -133,6 +133,7 @@ SessionInfo describeSession(std::string_view text);
 
 // A WAV file of `frames` stereo frames, interleaved
 std::string wavBytes(const float* interleaved, std::uint32_t frames, std::uint32_t rate);
+std::uint64_t wavSize(std::uint32_t frames) noexcept; // how many bytes that is
 // What comes before the samples of a 24-bit one, kMixFrameBytes a frame
 std::string mixHeader(std::uint32_t frames, std::uint32_t rate);
 // Where the samples of a WAV file as wavBytes makes it are in `bytes`, empty when it is not one

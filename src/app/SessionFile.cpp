@@ -686,12 +686,17 @@ SessionInfo describeSession(std::string_view text)
 
 std::string wavBytes(const float* interleaved, std::uint32_t frames, std::uint32_t rate)
 {
-    const std::uint32_t data = frames * kChannels * 4;
+    const auto size = static_cast<std::size_t>(wavSize(frames));
     std::string out;
-    out.reserve(kWavHeader + data);
-    putWavHeader(out, kIeeeFloat, 4, frames, rate);
-    out.append(reinterpret_cast<const char*>(interleaved), data);
+    out.reserve(size);
+    putWavHeader(out, kIeeeFloat, sizeof(float), frames, rate);
+    out.append(reinterpret_cast<const char*>(interleaved), size - kWavHeader);
     return out;
+}
+
+std::uint64_t wavSize(std::uint32_t frames) noexcept
+{
+    return kWavHeader + std::uint64_t{frames} * kChannels * sizeof(float);
 }
 
 std::string mixHeader(std::uint32_t frames, std::uint32_t rate)

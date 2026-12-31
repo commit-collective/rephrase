@@ -118,14 +118,19 @@ FileWriter::Result closeParts(const std::string& path, const std::string& head, 
     return outcome(path, true);
 }
 
-// The names in a folder, one a line. None for a folder that is not there.
+// The names in a folder, one a line, and their sizes. None for a folder that is not there.
 FileWriter::Result listFolder(const std::string& path)
 {
     FileWriter::Result r = outcome(path, true);
     std::error_code ec;
     if (std::filesystem::exists(path, ec))
         for (std::filesystem::directory_iterator it(path, ec), end; ! ec && it != end; it.increment(ec))
+        {
+            std::error_code none; // a folder, or a file whose size cannot be read
+            const auto bytes = it->file_size(none);
             r.data += it->path().filename().string() + "\n";
+            r.sizes.push_back(none ? 0 : bytes);
+        }
     if (ec)
     {
         r.ok = false;

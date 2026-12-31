@@ -26,7 +26,7 @@ app::SavedPad pad(int n)
 {
     app::SavedPad p;
     p.pad = n;
-    p.file = app::takeFileName(n);
+    p.file = "take" + std::to_string(n + 1) + ".wav";
     p.name = "take 120 " + std::to_string(n + 1);
     p.source = {" Track #1 50% ", 121.5, 2, 3, 4711};
     p.cutBeats = 4;
@@ -40,24 +40,28 @@ app::SavedPad pad(int n)
 
 void names()
 {
-    CHECK(app::takeFileName(0) == "take01.wav");
-    CHECK(app::takeFileName(15) == "take16.wav");
-    CHECK(app::versionedFileName("take01.wav", 1) == "take01.wav");
-    CHECK(app::versionedFileName("snap02-take05.wav", 12) == "v12-snap02-take05.wav");
-    CHECK(app::takeFileVersion("take16.wav") == 1 && app::takeFileVersion("SNAP16-TAKE01.WAV") == 1);
-    CHECK(app::takeFileVersion("v12-snap02-take05.wav") == 12 && app::takeFileVersion("v2-take01.wav.new") == 2);
-    CHECK(app::stemFileName("v2-take01.wav", 3) == "v2-take01-other.wav");
-    CHECK(app::takeFileVersion("v2-take01-other.wav") == 2 && app::takeFileVersion("SNAP01-TAKE02-DRUMS.WAV") == 1);
-    CHECK(app::takeFileVersion("take01-bass.wav.new") == 1 && app::takeFileVersion("take01-guitar.wav") == 0);
-    for (const char* other : {"session.txt", "session.txt.new", "take17.wav", "take00.wav", "v1-take01.wav", "v2-", "",
-                              "my take01.wav", "v2-notes.txt", "v-3-take01.wav"})
-        CHECK(app::takeFileVersion(other) == 0);
+    CHECK(app::sharedTakeFile(7) == "takes/take000007.wav" && app::isSharedTake("takes/take000007.wav"));
+    CHECK(app::isSharedTake(app::sharedTakeFile(12345678)) && ! app::isSharedTake("TAKES/TAKE000007.WAV"));
+    CHECK(app::sharedTakeNumber("TAKES/TAKE000007.WAV") == 7 && app::sharedTakeNumber("takes/take000007.wav.new") == 7);
+    CHECK(app::stemFileName(app::sharedTakeFile(7), 3) == "takes/take000007-other.wav");
+    CHECK(app::sharedTakeNumber("takes/take000007-other.wav") == 7 &&
+          ! app::isSharedTake("takes/take000007-other.wav"));
+    for (const char* other : {"", "takes/", "take000007.wav", "takes/take7.wav", "takes/take000000.wav",
+                              "takes/take-00007.wav", "takes/take000007.txt", "takes/../take000007.wav"})
+        CHECK(app::sharedTakeNumber(other) == 0);
+    for (const char* own :
+         {"take01.wav", "take16.wav", "SNAP16-TAKE01.WAV", "v12-snap02-take05.wav", "v2-take01.wav.new",
+          "v2-take01-other.wav", "SNAP01-TAKE02-DRUMS.WAV", "take01-bass.wav.new", "arr012.wav", "v2-arr012-drums.wav"})
+        CHECK(app::isOwnTakeFile(own));
+    for (const char* other :
+         {"session.txt", "session.txt.new", "take17.wav", "take00.wav", "v1-take01.wav", "v2-", "", "my take01.wav",
+          "v2-notes.txt", "v-3-take01.wav", "take01-guitar.wav", "arr12.wav", "arr000.wav", "take000001.wav"})
+        CHECK(! app::isOwnTakeFile(other));
     CHECK(app::sessionFolderName(7) == "0007");
     CHECK(app::sessionNumber("0007") == 7);
     CHECK(app::sessionNumber("abc") == 0);
     CHECK(app::sessionNumber("007") == 0);
     CHECK(app::sessionNumber("0000") == 0);
-    CHECK(app::snapshotFileName(1, 15) == "snap02-take16.wav");
 }
 
 void text()
@@ -113,7 +117,7 @@ void text()
 void snapshots()
 {
     auto held = pad(3);
-    held.file = app::snapshotFileName(0, 3);
+    held.file = "snap01-take04.wav";
     const std::vector<app::SavedSnapshot> snaps{{0, 0x9, {pad(0), held}, {32, 24}}, {15, 0, {}, {}}};
     const auto back = app::parseSession(app::sessionText({pad(0)}, snaps));
     CHECK(back.pads.size() == 1 && back.pads[0] == pad(0));
@@ -167,13 +171,27 @@ void arrangement()
     const auto back = app::parseSession(text);
     CHECK(back.whole && back.arrangement == a);
     CHECK(app::describeSession(text).takes == 1);
-    CHECK(app::takeFileVersion("v2-arr012-drums.wav") == 2 && app::takeFileVersion("arr12.wav") == 0);
     const auto lost = app::parseSession(text + "arrangement.event=2|1|9|1\n");
     CHECK(! lost.whole && lost.arrangement == a);
 
     // An older Rephrase must refuse it, as saving it there would lose the arrangement
-    CHECK(back.format == app::kSessionFormat && app::kSessionFormat > app::kPlainSessionFormat);
+    CHECK(back.format == app::kArrangedSessionFormat && app::kArrangedSessionFormat > app::kPlainSessionFormat);
     CHECK(app::parseSession(app::sessionText({pad(0)}, {})).format == app::kPlainSessionFormat);
+    // And one with a shared take, which it would leave out, wherever that is
+    auto sharing = pad(1);
+    sharing.file = app::sharedTakeFile(12);
+    auto arranged = a;
+    arranged.takes.back().file = app::sharedTakeFile(3);
+    for (const auto& t : {app::sessionText({pad(0), sharing}), app::sessionText({pad(0)}, {{2, 0, {sharing}, {}}}),
+                          app::sessionText({sharing}, {}, "x", arranged)})
+    {
+        const auto read = app::parseSession(t);
+        CHECK(read.whole && read.format == app::kSessionFormat && app::kSessionFormat > app::kArrangedSessionFormat);
+        CHECK(app::sharedTakesOf(t).value_or(std::set<int>{}).contains(t.find("name=x") != std::string::npos ? 3 : 12));
+    }
+    CHECK(app::sharedTakesOf(app::sessionText({pad(0)})) == std::set<int>{});
+    CHECK(! app::sharedTakesOf("format=4\n") && ! app::sharedTakesOf("") &&
+          ! app::sharedTakesOf("format=3\npad.1.file=takes/other.wav\n"));
     const auto past = app::parseSession(text + "arrangement.event=16|1|1|1\n");
     CHECK(! past.whole && past.arrangement == a);
     for (const char* beats : {"0.0001", "6", "-4", "nan", "1e300"}) // damaged: no arrangement, the pads still there

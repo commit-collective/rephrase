@@ -2,6 +2,19 @@
 
 Newest first. A release is a tagged commit.
 
+## Not yet released
+
+Saving is quicker once your takes are on the stick, because sessions now share them.
+
+### Compatibility changes
+
+- An older Rephrase cannot open a session saved by this one. It says the session is from a newer Rephrase and leaves it as it is.
+
+### Sessions
+
+- SAVE NEW and SAVE OVER write only the takes that are not on the stick yet.
+- Sessions that have a take in common share it, so they need less room. Deleting one leaves what the others use.
+
 ## v0.17.0
 
 Rephrase now comes as a ZIP that is easier to put on a stick, with or without the start menu that DriftOS and DriftMix use.

@@ -3,16 +3,20 @@
 //   session.txt   the pads' settings, key=value lines as in rephrase.conf: pad.<n>.<field>=<value>, and the
 //                 snapshots': snapshot.<s>.main=<pads on MAIN, one bit each> and snapshot.<s>.pad.<n>.<field>=<value>,
 //                 with snapshot.<s>.loop=<length> <start> for a loop on MAIN, in eighths of a beat
-//   takeNN.wav    each filled pad's take, 32-bit float stereo at the engine's rate, NN its pad from 01
 //                 The arrangement's: arrangement.beats, .loop, .pad.<n>.<field> for its take <n> and a line
 //                 arrangement.event=<beat>|<pad>|<take>|<on MAIN>|<field>=<value>... for each change of a pad
-//   snapSS-takeNN.wav  a take only snapshots hold, named after the first snapshot SS that has it, on pad NN
-//   arrNNN.wav    a take only the arrangement holds, its take NNN
-//   takeNN-drums.wav, -bass, -vocals, -other  the stems of a take that is split, beside it, in the same format
 //
-// A session saved over writes its takes beside the old ones, with a version before their names (v2-take01.wav), then
-// session.txt over the old one. Only then are the old takes deleted, so the old session is whole until the new one is.
-// A take that has not changed since keeps its file and its name, so a session may hold files of several versions.
+// and the takes of all the sessions in <data>/sessions/takes, each written once however many sessions have it:
+//
+//   take000001.wav  a take, 32-bit float stereo at the engine's rate. A session names it takes/take000001.wav.
+//   take000001-drums.wav, -bass, -vocals, -other  the stems of a take that is split, in the same format
+//
+// A take's file is never written over. A changed take gets a new number, so every session on the stick stays whole
+// while another is saved. A file goes when no session names it.
+//
+// Before v0.18.0 a session kept its takes in its own folder: takeNN.wav for pad NN, snapSS-takeNN.wav for a take only
+// snapshots hold, arrNNN.wav for one only the arrangement holds, each with v2- and on before it once saved over. Such
+// a session is read as it is, and a save over it leaves the files it still uses there.
 //
 // This file makes and reads their contents. Writing and reading the stick is FileWriter's and the caller's. Plain
 // code, tested on the host (tests/session_file_test.cpp).
@@ -25,6 +29,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -40,17 +46,19 @@ inline constexpr int kSessionsMax = 9999;
 // The most of a session.txt read: 16 pads, every snapshot full and a full arrangement, with long titles, take less than
 // half of it
 inline constexpr std::size_t kSessionTextBytes = 16 * 1024 * 1024;
-// session.txt's `format`: the newest read, raised when a reader of an older one would err. One without an arrangement
-// is written as the first, which every Rephrase reads.
-inline constexpr int kSessionFormat = 2;
+// session.txt's `format`: the newest read, raised when a reader of an older one would err. A session is written as the
+// oldest that has what it needs: shared takes, an arrangement, or neither.
+inline constexpr int kSessionFormat = 3;
+inline constexpr int kArrangedSessionFormat = 2;
 inline constexpr int kPlainSessionFormat = 1;
+inline constexpr char kTakesFolder[] = "takes";  // the shared ones', beside the sessions' folders
 inline constexpr double kArrangementBeats = 1e6; // the longest arrangement read, days of it
 
 // A pad as session.txt keeps it
 struct SavedPad
 {
-    int pad = 0; // 0 to 15
-    std::string file;
+    int pad = 0;      // 0 to 15
+    std::string file; // in the session's folder, or a shared one's: takes/take000001.wav
     std::string name;
     TakeSource source;
     int cutBeats = 0;
@@ -98,19 +106,20 @@ struct SessionInfo
     bool operator==(const SessionInfo&) const = default;
 };
 
-// The take's file name of pad `pad` (0 to 15): take01.wav to take16.wav
-std::string takeFileName(int pad);
-// The file name of a take only snapshots hold, after snapshot `snapshot` and pad `pad`, both from 0
-std::string snapshotFileName(int snapshot, int pad);
-// The file name of a take only the arrangement holds, its place there from 0
-std::string arrangementFileName(int take);
+// The shared take numbered `number`, from 1, as a session names it: takes/take000001.wav
+std::string sharedTakeFile(int number);
+// Whether `file` is such a name
+bool isSharedTake(std::string_view file);
+// The number of the shared take whose file, stem or half-written file `file` is, 0 for any other. The stick may give
+// names in capitals.
+int sharedTakeNumber(std::string_view file);
+// The numbers of the shared takes a session.txt names, or nothing when it cannot be told: a newer Rephrase's, or
+// damaged
+std::optional<std::set<int>> sharedTakesOf(std::string_view text);
 // The file name of stem `stem` of the take in `file`: take01-drums.wav
 std::string stemFileName(const std::string& file, int stem);
-// The same name in version `version` of its session: as it is in the first one, then v2- and on before it
-std::string versionedFileName(const std::string& name, int version);
-// The version of a take's file, or of what a failed write left of one, 0 for any other file. The stick may give names
-// in capitals.
-int takeFileVersion(std::string_view name);
+// Whether a file of a session's own folder is a take's, a stem's, or what a failed write left of one
+bool isOwnTakeFile(std::string_view name);
 // Whether two names are the same file's on the stick, which may give them in capitals
 bool sameFileName(std::string_view a, std::string_view b);
 // Whether a file is a session's text, whose name the stick may give in capitals too

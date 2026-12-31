@@ -54,7 +54,8 @@ void Sessions::refresh()
 
 std::string Sessions::progress() const
 {
-    if (state_ == State::Saving && (pending_.empty() || over_ == Over::Listing)) // what to write is not known yet
+    if (state_ == State::Saving &&
+        (step_ == Step::ListingOwn || step_ == Step::ListingTakes)) // what to write is not known yet
         return "SAVING";
     if (state_ == State::Saving)
         return "SAVING " + std::to_string(std::min(next_, pending_.size())) + "/" + std::to_string(pending_.size());
@@ -75,7 +76,7 @@ const SessionInfo* Sessions::info(int number) const
 
 void Sessions::describeNext()
 {
-    const auto unknown = [this](int n) { return info(n) == nullptr && ! infoFailed(n); };
+    const auto unknown = [this](int n) { return (info(n) == nullptr || ! uses_.contains(n)) && ! infoFailed(n); };
     const auto next = hasNumber(infoFirst_) && unknown(infoFirst_)
                           ? std::find(numbers_.begin(), numbers_.end(), infoFirst_)
                           : std::find_if(numbers_.begin(), numbers_.end(), unknown);
@@ -93,7 +94,10 @@ void Sessions::described(const FileWriter::Result& r)
     if (! hasNumber(n))
         return;
     if (r.ok)
+    {
         infos_.try_emplace(n, describeSession(r.data));
+        uses_.try_emplace(n, sharedTakesOf(r.data));
+    }
     else
     {
         APP_LOG_WARN("sessions", "INFO %s not read: %s", r.path.c_str(), r.error.c_str());
@@ -210,30 +214,28 @@ bool Sessions::save(const Session& pads, const Snapshots& snapshots, int over, c
         number_ = over == 0 ? tried_ : over;
         const auto* kept = over == 0 ? nullptr : info(over);
         name_ = kept != nullptr ? kept->name : std::string{};
-        // Each take's file, written once however many pads, snapshots and changes have it
-        const auto fileOf = [this](AudioPool::Handle asset, std::string name)
+        // Each take, written once however many pads, snapshots and changes have it. Until nameTakes() its file is the
+        // shared one of its place in takesHere_.
+        const auto fileOf = [this](AudioPool::Handle asset)
         {
-            for (const auto& t : takesHere_)
-                if (t.asset == asset)
-                    return t.file;
+            for (std::size_t i = 0; i < takesHere_.size(); ++i)
+                if (takesHere_[i].asset == asset)
+                    return sharedTakeFile(static_cast<int>(i) + 1);
             const bool split = pool_.stems(asset) != nullptr;
-            takesHere_.push_back({asset, name, split});
-            pool_.retain(asset);
-            pending_.push_back({name, asset});
-            if (split)
-                for (int stem = 0; stem < engine::kStems; ++stem)
-                {
-                    pool_.retain(asset);
-                    pending_.push_back({stemFileName(name, stem), asset, stem});
-                }
-            return name;
+            for (int stem = -1; stem < (split ? engine::kStems : 0); ++stem)
+            {
+                pool_.retain(asset);
+                pending_.push_back({takesHere_.size(), asset, stem});
+            }
+            takesHere_.push_back({asset, {}, split});
+            return sharedTakeFile(static_cast<int>(takesHere_.size()));
         };
         const auto split = [this](const PadTake& p) { return pool_.stems(p.asset) != nullptr; };
         for (std::size_t i = 0; i < pads.size(); ++i)
             if (const auto& p = pads[i]; ! p.empty())
             {
                 const int pad = static_cast<int>(i);
-                saved_.push_back(saved(pad, p, fileOf(p.asset, takeFileName(pad)), split(p)));
+                saved_.push_back(saved(pad, p, fileOf(p.asset), split(p)));
             }
         for (std::size_t n = 0; n < snapshots.size(); ++n)
         {
@@ -245,7 +247,7 @@ bool Sessions::save(const Session& pads, const Snapshots& snapshots, int over, c
                 if (const auto& p = snapshots[n]->pads[i]; ! p.empty())
                 {
                     const int pad = static_cast<int>(i);
-                    snap.pads.push_back(saved(pad, p, fileOf(p.asset, snapshotFileName(index, pad)), split(p)));
+                    snap.pads.push_back(saved(pad, p, fileOf(p.asset), split(p)));
                 }
             savedSnapshots_.push_back(std::move(snap));
         }
@@ -255,18 +257,15 @@ bool Sessions::save(const Session& pads, const Snapshots& snapshots, int over, c
             for (const auto& t : arrangement->takes)
             {
                 const int place = static_cast<int>(savedArrangement_.takes.size());
-                savedArrangement_.takes.push_back(
-                    saved(place, t, fileOf(t.asset, arrangementFileName(place)), split(t)));
+                savedArrangement_.takes.push_back(saved(place, t, fileOf(t.asset), split(t)));
             }
         }
         state_ = State::Saving;
         next_ = 0;
-        if (over != 0)
-        {
-            over_ = Over::Listing;
-            files_.list(folderOf(number_), kSessionsTag);
-            waiting_ = true;
-        }
+        over_ = over != 0;
+        step_ = over_ ? Step::ListingOwn : Step::ListingTakes;
+        files_.list(over_ ? folderOf(number_) : takesFolder(), kSessionsTag);
+        waiting_ = true;
         APP_LOG_INFO("sessions", "SAVE %ssession %d, %zu takes", over != 0 ? "over " : "", number_, takesHere_.size());
         return true;
     }
@@ -284,6 +283,7 @@ bool Sessions::remove(int number)
         return false;
     state_ = State::Removing;
     number_ = number;
+    step_ = Step::Writing;
     files_.removeFolder(folderOf(number), std::string(kSessionText), kSessionsTag);
     numbers_.erase(std::remove(numbers_.begin(), numbers_.end(), number), numbers_.end()); // back if it fails
     waiting_ = true;
@@ -334,78 +334,94 @@ bool Sessions::allThere(const TakeFile& take, const std::vector<Listed>& files) 
     return true;
 }
 
-bool Sessions::saveBeside(const FileWriter::Result& listing, std::uint32_t sent)
+void Sessions::remember(AudioPool::Handle asset, std::string file, bool split, int number)
 {
-    std::vector<Listed> takes;
-    std::vector<int> versions;
+    std::erase_if(onStick_, [&](const TakeFile& t) { return t.asset == asset || pool_.frames(t.asset) == nullptr; });
+    const int session = isSharedTake(file) ? 0 : number;
+    onStick_.push_back({asset, std::move(file), split, session});
+}
+
+void Sessions::sharedListed(const FileWriter::Result& listing)
+{
+    shared_.clear();
+    std::istringstream in(listing.data);
+    std::size_t at = 0;
+    for (std::string name; std::getline(in, name); ++at)
+        if (name.insert(0, std::string(kTakesFolder) + "/"); sharedTakeNumber(name) > 0)
+            shared_.push_back({name, at < listing.sizes.size() ? listing.sizes[at] : 0});
+}
+
+bool Sessions::ownListed(const FileWriter::Result& listing)
+{
     bool session = false;
     std::istringstream in(listing.data);
     std::size_t at = 0;
     for (std::string name; std::getline(in, name); ++at)
         if (isSessionText(name))
             session = true;
-        else if (const int v = takeFileVersion(name); v > 0)
-        {
-            oldFiles_.push_back(name);
-            takes.push_back({name, at < listing.sizes.size() ? listing.sizes[at] : 0});
-            versions.push_back(v);
-        }
-    if (! session)
-        return false;
-    int version = 1;
-    while (std::find(versions.begin(), versions.end(), version) != versions.end())
-        ++version;
-    std::map<std::string, std::string> renamed; // each take's file, by the name it would have in a new session
+        else if (isOwnTakeFile(name))
+            own_.push_back({name, at < listing.sizes.size() ? listing.sizes[at] : 0});
+    return session;
+}
+
+void Sessions::nameTakes(std::uint32_t sent)
+{
+    // Past every number on the stick or named by a session: a file that went missing is not replaced by another take
+    for (const auto& f : shared_)
+        lastShared_ = std::max(lastShared_, sharedTakeNumber(f.name));
+    for (const auto& [number, uses] : uses_)
+        if (uses && ! uses->empty())
+            lastShared_ = std::max(lastShared_, *uses->rbegin());
     for (auto& t : takesHere_)
     {
         const auto same = std::find_if(onStick_.begin(), onStick_.end(),
-                                       [&t](const TakeFile& on) { return on.asset == t.asset && on.split == t.split; });
-        const bool stays = onStickOf_ == number_ && same != onStick_.end() && allThere(*same, takes);
-        std::string file = stays ? same->file : versionedFileName(t.file, version);
-        if (stays)
+                                       [this, &t](const TakeFile& on)
+                                       {
+                                           return on.asset == t.asset && on.split == t.split &&
+                                                  (on.session == 0 ? allThere(on, shared_)
+                                                                   : on.session == number_ && allThere(on, own_));
+                                       });
+        if (same == onStick_.end())
         {
-            std::erase_if(oldFiles_,
-                          [&](const std::string& old)
-                          {
-                              if (sameFileName(old, file))
-                                  return true;
-                              for (int stem = 0; t.split && stem < engine::kStems; ++stem)
-                                  if (sameFileName(old, stemFileName(file, stem)))
-                                      return true;
-                              return false;
-                          });
-            std::erase_if(pending_,
-                          [&](const Pending& p)
-                          {
-                              if (p.asset == t.asset)
-                                  pool_.release(p.asset, sent);
-                              return p.asset == t.asset;
-                          });
+            t.file = sharedTakeFile(++lastShared_);
+            continue;
         }
-        renamed.emplace(t.file, file);
-        t.file = std::move(file);
+        t.file = same->file;
+        std::erase_if(pending_,
+                      [&](const Pending& p)
+                      {
+                          if (p.asset == t.asset)
+                              pool_.release(p.asset, sent);
+                          return p.asset == t.asset;
+                      });
+        std::erase_if(own_, // what is left of them is deleted
+                      [&t](const Listed& f)
+                      {
+                          bool its = sameFileName(f.name, t.file);
+                          for (int stem = 0; t.split && stem < engine::kStems; ++stem)
+                              its = its || sameFileName(f.name, stemFileName(t.file, stem));
+                          return its;
+                      });
     }
-    for (auto& p : pending_)
-        p.file = versionedFileName(p.file, version);
-    for (auto& p : saved_)
-        p.file = renamed.at(p.file);
+    const auto name = [this](std::vector<SavedPad>& pads)
+    {
+        for (auto& p : pads)
+            p.file = takesHere_.at(static_cast<std::size_t>(sharedTakeNumber(p.file)) - 1).file;
+    };
+    name(saved_);
     for (auto& s : savedSnapshots_)
-        for (auto& p : s.pads)
-            p.file = renamed.at(p.file);
-    for (auto& t : savedArrangement_.takes)
-        t.file = renamed.at(t.file);
+        name(s.pads);
+    name(savedArrangement_.takes);
     APP_LOG_INFO("sessions", "SAVE writes %zu files", pending_.size());
-    return true;
 }
 
-// One file a turn: each take, then session.txt, which makes it a session. Saved over an old one, the old takes go
-// last.
-void Sessions::saveNext(std::uint32_t sent)
+// One file a turn: each take, then session.txt, which makes it a session
+void Sessions::writeNext(std::uint32_t sent)
 {
-    const std::string folder = folderOf(number_);
     if (next_ < pending_.size())
     {
         auto& p = pending_[next_];
+        const auto& take = takesHere_[p.take];
         const std::uint32_t length = pool_.length(p.asset);
         const float* audio = pool_.frames(p.asset);
         if (p.stem >= 0)
@@ -417,31 +433,83 @@ void Sessions::saveNext(std::uint32_t sent)
         const std::string bytes = wavBytes(audio, length, rate_);
         pool_.release(p.asset, sent);
         p.asset = {};
-        files_.savePart(folder + "/" + p.file, bytes, kSessionsTag, next_ == 0 && over_ == Over::No);
-    }
-    else if (next_ == pending_.size())
-        files_.save(folder + "/" + kSessionText, sessionText(saved_, savedSnapshots_, name_, savedArrangement_),
-                    kSessionsTag, next_ == 0 && over_ == Over::No);
-    else if (over_ == Over::Writing && ! oldFiles_.empty())
-    {
-        over_ = Over::Cleaning;
-        files_.removeFiles(folder, oldFiles_, kSessionsTag);
-        waiting_ = true;
-        return;
+        files_.savePart(pathOf(number_, p.stem < 0 ? take.file : stemFileName(take.file, p.stem)), bytes, kSessionsTag);
     }
     else
     {
-        if (! hasNumber(number_))
-            numbers_.push_back(number_);
-        current_ = savedNumber_ = onStickOf_ = number_;
-        onStick_ = std::move(takesHere_);
-        use(number_);
-        infos_.insert_or_assign(number_, sessionInfo(name_, saved_));
-        stop(numbered("SAVED ", number_, ""), sent);
-        return;
+        const std::string text = sessionText(saved_, savedSnapshots_, name_, savedArrangement_);
+        uses_.erase(number_); // not known until it is written
+        usesHere_ = sharedTakesOf(text);
+        files_.save(folderOf(number_) + "/" + kSessionText, text, kSessionsTag, ! over_);
     }
     ++next_;
     waiting_ = true;
+}
+
+void Sessions::savedWhole()
+{
+    if (! hasNumber(number_))
+        numbers_.push_back(number_);
+    current_ = savedNumber_ = number_;
+    for (auto& t : takesHere_)
+        remember(t.asset, std::move(t.file), t.split, number_);
+    use(number_);
+    infos_.insert_or_assign(number_, sessionInfo(name_, saved_));
+    uses_.insert_or_assign(number_, std::move(usesHere_));
+}
+
+bool Sessions::removeUnused()
+{
+    std::set<int> used;
+    for (const int n : numbers_)
+    {
+        const auto it = uses_.find(n);
+        if (it == uses_.end())
+            return false;
+        const auto& uses = it->second;
+        if (! uses)
+            return false;
+        used.insert(uses->begin(), uses->end());
+    }
+    std::vector<std::string> unused;
+    for (const auto& f : shared_)
+        if (! used.contains(sharedTakeNumber(f.name)))
+            unused.push_back(f.name.substr(f.name.find('/') + 1));
+    if (listFailed_ || unused.empty())
+        return false;
+    APP_LOG_INFO("sessions", "CLEAN %zu files no session has", unused.size());
+    step_ = Step::CleaningShared;
+    files_.removeFiles(takesFolder(), unused, kSessionsTag);
+    waiting_ = true;
+    return true;
+}
+
+// The next thing a save does, once the one before is done
+void Sessions::saveNext(std::uint32_t sent)
+{
+    if (step_ == Step::Writing && next_ <= pending_.size())
+    {
+        writeNext(sent);
+        return;
+    }
+    if (step_ == Step::Writing)
+    {
+        savedWhole();
+        step_ = Step::CleaningOwn;
+        if (! own_.empty())
+        {
+            std::vector<std::string> old;
+            old.reserve(own_.size());
+            for (const auto& f : own_)
+                old.push_back(f.name);
+            files_.removeFiles(folderOf(number_), old, kSessionsTag);
+            waiting_ = true;
+            return;
+        }
+    }
+    if (step_ == Step::CleaningOwn && removeUnused())
+        return;
+    stop(numbered("SAVED ", number_, ""), sent);
 }
 
 void Sessions::loadNext()
@@ -454,7 +522,7 @@ void Sessions::loadNext()
         const auto& s = stemFiles_[next_ - takeFiles_.size()];
         file = stemFileName(takeFiles_[s.take], s.stem);
     }
-    files_.read(folderOf(number_) + "/" + file, kSessionsTag, kTakeBytes);
+    files_.read(pathOf(number_, file), kSessionsTag, kTakeBytes);
     waiting_ = true;
 }
 
@@ -464,6 +532,103 @@ void Sessions::loadOn(std::uint32_t sent)
         loadNext();
     else
         loadedWhole(sent);
+}
+
+// The session's folder is gone, then the shared takes only it had
+void Sessions::removeStep(const FileWriter::Result& r, std::uint32_t sent)
+{
+    if (step_ == Step::Writing && ! r.ok)
+    {
+        numbers_.push_back(number_);
+        order();
+        APP_LOG_WARN("sessions", "DELETE %s failed: %s", r.path.c_str(), r.error.c_str());
+        stop(numbered("", number_, " NOT DELETED"), sent);
+        return;
+    }
+    if (step_ == Step::Writing)
+    {
+        infos_.erase(number_);
+        uses_.erase(number_);
+        std::erase(used_, number_);
+        step_ = Step::ListingTakes;
+        files_.list(takesFolder(), kSessionsTag);
+        waiting_ = true;
+        return;
+    }
+    if (! r.ok) // the next save or delete tries again
+        APP_LOG_WARN("sessions", "DELETE left takes in %s: %s", r.path.c_str(), r.error.c_str());
+    else if (step_ == Step::ListingTakes)
+    {
+        sharedListed(r);
+        if (removeUnused())
+            return;
+    }
+    stop(numbered("", number_, " DELETED"), sent);
+}
+
+void Sessions::saveStep(const FileWriter::Result& r, std::uint32_t sent)
+{
+    const auto failed = [&](const char* why)
+    {
+        APP_LOG_WARN("sessions", "SAVE %s failed: %s", r.path.c_str(), why);
+        stop(numbered("", number_, " NOT SAVED"), sent);
+    };
+    switch (step_)
+    {
+    case Step::ListingOwn:
+        if (! r.ok || ! ownListed(r))
+        {
+            failed(r.ok ? "no session there" : r.error.c_str());
+            return;
+        }
+        step_ = Step::ListingTakes;
+        files_.list(takesFolder(), kSessionsTag);
+        waiting_ = true;
+        return;
+    case Step::ListingTakes:
+        if (! r.ok) // a new take could get the name of one that is there
+        {
+            failed(r.error.c_str());
+            return;
+        }
+        sharedListed(r);
+        nameTakes(sent);
+        step_ = Step::Writing;
+        return;
+    case Step::Writing:
+        if (r.ok)
+            return;
+        if (next_ > pending_.size()) // session.txt, which may be there all the same: the list and it are read again
+        {
+            infos_.erase(number_);
+            failed(r.error.c_str());
+            refresh();
+            return;
+        }
+        APP_LOG_WARN("sessions", "SAVE %s failed: %s", r.path.c_str(), r.error.c_str());
+        {
+            std::vector<std::string> written; // no session names these
+            for (const auto& p : pending_)
+            {
+                const auto& take = takesHere_[p.take].file;
+                const auto file = p.stem < 0 ? take : stemFileName(take, p.stem);
+                written.push_back(file.substr(file.find('/') + 1));
+                written.push_back(written.back() + kNewSuffix);
+            }
+            files_.removeFiles(takesFolder(), written, kSessionsTag);
+        }
+        step_ = Step::Undoing;
+        waiting_ = true;
+        return;
+    case Step::CleaningOwn:
+    case Step::CleaningShared:
+        if (! r.ok) // the new session is whole, and the next save tries again
+            APP_LOG_WARN("sessions", "SAVE left old files in %s: %s", r.path.c_str(), r.error.c_str());
+        return;
+    case Step::Undoing:
+        stop(numbered("", number_, " NOT SAVED"), sent);
+        return;
+    }
 }
 
 void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory)
@@ -492,18 +657,7 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
     waiting_ = false;
     if (state_ == State::Removing)
     {
-        if (r.ok)
-        {
-            infos_.erase(number_);
-            std::erase(used_, number_);
-        }
-        else
-        {
-            numbers_.push_back(number_);
-            order();
-            APP_LOG_WARN("sessions", "DELETE %s failed: %s", r.path.c_str(), r.error.c_str());
-        }
-        stop(numbered("", number_, r.ok ? " DELETED" : " NOT DELETED"), sent);
+        removeStep(r, sent);
         return;
     }
     if (state_ == State::Renaming)
@@ -513,38 +667,7 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
     }
     if (state_ == State::Saving)
     {
-        if (over_ == Over::Undoing)
-            stop(numbered("", number_, " NOT SAVED"), sent);
-        else if (! r.ok && over_ == Over::Cleaning) // the new session is whole, and the next save over it tries again
-            APP_LOG_WARN("sessions", "SAVE left old files in %s: %s", r.path.c_str(), r.error.c_str());
-        else if (r.ok && over_ == Over::Listing)
-        {
-            if (saveBeside(r, sent))
-                over_ = Over::Writing;
-            else
-            {
-                APP_LOG_WARN("sessions", "SAVE over %s: no %s there", r.path.c_str(), kSessionText);
-                stop(numbered("", number_, " NOT SAVED"), sent);
-            }
-        }
-        else if (! r.ok)
-        {
-            APP_LOG_WARN("sessions", "SAVE %s failed: %s", r.path.c_str(), r.error.c_str());
-            if (over_ == Over::Writing && next_ <= pending_.size()) // a take: the old session.txt names none of these
-            {
-                std::vector<std::string> written;
-                for (const auto& p : pending_)
-                {
-                    written.push_back(p.file);
-                    written.push_back(p.file + kNewSuffix);
-                }
-                over_ = Over::Undoing;
-                files_.removeFiles(folderOf(number_), written, kSessionsTag);
-                waiting_ = true;
-            }
-            else
-                stop(numbered("", number_, " NOT SAVED"), sent);
-        }
+        saveStep(r, sent);
         return;
     }
     if (state_ != State::Loading)
@@ -562,6 +685,7 @@ void Sessions::result(FileWriter::Result& r, std::uint32_t sent, const std::func
     }
     if (takeFiles_.empty()) // session.txt
     {
+        uses_.insert_or_assign(number_, sharedTakesOf(r.data));
         auto s = parseSession(r.data);
         whole_ = s.whole;
         const auto add = [this](const SavedPad& p)
@@ -711,14 +835,12 @@ void Sessions::loadedWhole(std::uint32_t sent)
             e.controls.stems = engine::kAllStems; // as its take's
         arranged.events.push_back(e);
     }
-    onStick_.clear();
-    onStickOf_ = number_;
     for (std::size_t i = 0; i < takesRead_.size(); ++i)
     {
         const bool split =
             std::any_of(stemFiles_.begin(), stemFiles_.end(), [i](const StemFile& s) { return s.take == i; });
         if (split == (pool_.stems(takesRead_[i]) != nullptr)) // else its stems did not come
-            onStick_.push_back({takesRead_[i], takeFiles_[i], split});
+            remember(takesRead_[i], takeFiles_[i], split, number_);
     }
     for (const auto h : takesRead_)
         pool_.release(h, sent);
@@ -772,8 +894,9 @@ void Sessions::stop(std::string note, std::uint32_t sent)
     frames_ = {};
     state_ = State::Idle;
     waiting_ = false;
-    over_ = Over::No;
-    oldFiles_.clear();
+    over_ = false;
+    own_.clear();
+    shared_.clear();
     next_ = 0;
     if (! note.empty())
     {

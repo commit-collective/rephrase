@@ -729,7 +729,7 @@ The knobs, the variations and the effects work on the stems that are on. Snapsho
 NUDGE − brings back the ones you turned off.
 
 The stems of a take need four times its memory. If there isn't enough, Rephrase forgets the oldest undo steps first.
-A session with split takes is up to five times as large on the stick.
+A split take is five times as large on the stick.
 
 ## Effects
 
@@ -891,12 +891,13 @@ through the three buttons and then the sessions, and its push presses the button
   has changed since you last saved or loaded, Rephrase asks first. **NUDGE −** brings everything back, and nothing
   changes on the stick. The page closes and the view is back.
 - **SAVE NEW**, which SELECT is on when the page opens, saves the pads as a new session. The button shows the number it
-  gets. The pads keep playing while it saves, and the top right shows how far it got.
+  gets. The pads keep playing while it saves, and the top right shows how far it got. Only the takes that are not on the
+  stick yet are written, so saving often stays quick.
 - **SAVE OVER** replaces the session you last saved or loaded with the pads. The button shows its number, and is grey when
   there is none. Rephrase asks first.
   Tap SAVE OVER on the screen, or turn SELECT to it and push, to go ahead. CANCEL or BACK changes nothing. This cannot
-  be undone. Only the takes that are new or changed since you saved or loaded that session are written. The old session stays on
-  the stick until the new one is complete, so the stick needs room for those as well.
+  be undone. The old session stays on the stick until the new one is complete, so the stick needs room for the new takes
+  as well.
 - **LOAD** opens a session: its takes replace the pads, stopped, and its snapshots and arrangement replace yours. The page closes once it is loaded. Loading counts as one edit, so
   **NUDGE −** brings back the pads you had. If Rephrase says SOME TAKES ARE DAMAGED, it loaded the rest. SAVE OVER is
   then not offered for that session, so nothing in it is lost. Use SAVE NEW.
@@ -910,7 +911,15 @@ one.
 
 Saving waits while a take records, and Rephrase does not quit or go to standby until a save, a rename or a delete is
 done. The pads, the
-knobs and NUDGE still work with the page open. BACK or PROJECT closes it. Up to 9999 sessions fit, in the `sessions` folder of Rephrase's data folder on the stick, one folder each.
+knobs and NUDGE still work with the page open. BACK or PROJECT closes it.
+
+Up to 9999 sessions fit, in the `sessions` folder of Rephrase's data folder on the stick. Each has a folder of its own,
+and their takes are together in `takes`. Sessions share the takes they have in common, and a take is deleted with the last
+session that has it. To back your sessions up, copy the whole `sessions` folder. If a session on the stick cannot be read,
+Rephrase deletes no shared takes until that session is repaired or deleted.
+
+A session from before v0.18.0 keeps its takes in its own folder and loads as before. The first SAVE NEW after loading one
+writes all its takes, and the next saves share them.
 
 ## Screen
 

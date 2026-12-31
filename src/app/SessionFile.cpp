@@ -191,11 +191,17 @@ void setField(SavedPad& p, std::string_view field, std::string_view value)
         c.fx[static_cast<std::size_t>(field[2] - '1')] = fxOfLine(value, false);
 }
 
+// A file of the session's own folder
+bool isPlainName(std::string_view file)
+{
+    return ! file.empty() && file.find_first_of("/\\") == std::string_view::npos;
+}
+
 // What a pad must hold to be a take: its file, and the beats in it
 bool usable(const SavedPad& p)
 {
-    return ! p.file.empty() && p.file.find_first_of("/\\") == std::string::npos && p.cutBeats > 0 &&
-           p.cutBeats <= engine::kLongestTake && std::isfinite(p.cutFramesPerBeat) && p.cutFramesPerBeat > 0;
+    return (isPlainName(p.file) || isSharedTake(p.file)) && p.cutBeats > 0 && p.cutBeats <= engine::kLongestTake &&
+           std::isfinite(p.cutFramesPerBeat) && p.cutFramesPerBeat > 0;
 }
 
 // A setting out of its range is damaged: it goes to its default, and the take stays with the others
@@ -465,27 +471,67 @@ void putWavHeader(std::string& out, std::uint16_t format, std::uint32_t sampleBy
     put32(out, data);
 }
 constexpr std::string_view kWav = ".wav";
+
+// The name, in small letters, of the take a file is of: the file itself, a stem's, or what a failed write left
+std::string takeOfFile(std::string_view name)
+{
+    std::string s = lowered(name);
+    if (constexpr std::string_view left = kNewSuffix; s.ends_with(left))
+        s.resize(s.size() - left.size());
+    for (const auto stem : kStemNames)
+        if (const std::string end = "-" + std::string(stem) + std::string(kWav); s.ends_with(end))
+        {
+            s.replace(s.size() - end.size(), end.size(), kWav);
+            break;
+        }
+    return s;
+}
 } // namespace
 
-std::string takeFileName(int pad)
+std::string sharedTakeFile(int number)
 {
-    char buf[32];
-    std::snprintf(buf, sizeof buf, "take%02d.wav", pad + 1);
+    char buf[48];
+    std::snprintf(buf, sizeof buf, "%s/take%06d.wav", kTakesFolder, number);
     return buf;
 }
 
-std::string snapshotFileName(int snapshot, int pad)
+int sharedTakeNumber(std::string_view file)
 {
-    char buf[48]; // room for any two ints
-    std::snprintf(buf, sizeof buf, "snap%02d-take%02d.wav", snapshot + 1, pad + 1);
-    return buf;
+    const std::string s = takeOfFile(file);
+    int number = 0;
+    return std::sscanf(s.c_str(), "takes/take%9d", &number) == 1 && number > 0 && s == sharedTakeFile(number) ? number
+                                                                                                              : 0;
 }
 
-std::string arrangementFileName(int take)
+bool isSharedTake(std::string_view file)
 {
-    char buf[32];
-    std::snprintf(buf, sizeof buf, "arr%03d.wav", take + 1);
-    return buf;
+    const int number = sharedTakeNumber(file);
+    return number > 0 && file == sharedTakeFile(number);
+}
+
+std::optional<std::set<int>> sharedTakesOf(std::string_view text)
+{
+    std::set<int> out;
+    int format = 0;
+    for (std::size_t at = 0; at < text.size();)
+    {
+        const auto end = std::min(text.find('\n', at), text.size());
+        const auto line = parseConfigLine(text.substr(at, end - at));
+        at = end + 1;
+        if (std::string_view(line.key) == "format")
+            (void)parse(line.value, format);
+        else if (std::string_view(line.key).ends_with(".file"))
+        {
+            const auto file = decode(line.value);
+            if (isSharedTake(file))
+                out.insert(sharedTakeNumber(file));
+            else if (! isPlainName(file))
+                return std::nullopt;
+        }
+    }
+    if (format < 1 || format > kSessionFormat)
+        return std::nullopt;
+    return out;
 }
 
 std::string stemFileName(const std::string& file, int stem)
@@ -494,39 +540,30 @@ std::string stemFileName(const std::string& file, int stem)
     return std::string(base) + "-" + std::string(kStemNames.at(static_cast<std::size_t>(stem))) + std::string(kWav);
 }
 
-std::string versionedFileName(const std::string& name, int version)
+bool isOwnTakeFile(std::string_view name)
 {
-    return version <= 1 ? name : "v" + std::to_string(version) + "-" + name;
-}
-
-int takeFileVersion(std::string_view name)
-{
-    std::string s = lowered(name);
-    int version = 1;
-    if (int read = 0, at = 0; std::sscanf(s.c_str(), "v%6d-%n", &read, &at) == 1 && at > 0 && read > 1)
-    {
-        version = read;
+    std::string s = takeOfFile(name);
+    if (int version = 0, at = 0; std::sscanf(s.c_str(), "v%6d-%n", &version, &at) == 1 && at > 0 && version > 1)
         s.erase(0, static_cast<std::size_t>(at));
-    }
-    if (constexpr std::string_view left = kNewSuffix; s.ends_with(left))
-        s.resize(s.size() - left.size());
-    for (const auto stem : kStemNames) // a stem's is its take's
-        if (const std::string end = "-" + std::string(stem) + std::string(kWav); s.ends_with(end))
-        {
-            s.replace(s.size() - end.size(), end.size(), kWav);
-            break;
-        }
-    if (int take = 0; std::sscanf(s.c_str(), "arr%6d", &take) == 1 && take > 0 && s == arrangementFileName(take - 1))
-        return version;
-    for (int pad = 0; pad < engine::kTakes; ++pad)
+    char whole[48] = {}; // the name its numbers make, with room for any two ints
+    int take = 0, snapshot = 0;
+    bool within = false;
+    if (std::sscanf(s.c_str(), "arr%6d", &take) == 1)
     {
-        if (s == takeFileName(pad))
-            return version;
-        for (int snapshot = 0; snapshot < kSnapshots; ++snapshot)
-            if (s == snapshotFileName(snapshot, pad))
-                return version;
+        within = take > 0;
+        std::snprintf(whole, sizeof whole, "arr%03d.wav", take);
     }
-    return 0;
+    else if (std::sscanf(s.c_str(), "snap%2d-take%2d", &snapshot, &take) == 2)
+    {
+        within = snapshot > 0 && snapshot <= kSnapshots && take > 0 && take <= engine::kTakes;
+        std::snprintf(whole, sizeof whole, "snap%02d-take%02d.wav", snapshot, take);
+    }
+    else if (std::sscanf(s.c_str(), "take%2d", &take) == 1)
+    {
+        within = take > 0 && take <= engine::kTakes;
+        std::snprintf(whole, sizeof whole, "take%02d.wav", take);
+    }
+    return within && s == whole;
 }
 
 bool sameFileName(std::string_view a, std::string_view b)
@@ -566,7 +603,12 @@ static engine::LoopSpec loopOf(std::string_view value)
 std::string sessionText(const std::vector<SavedPad>& pads, const std::vector<SavedSnapshot>& snapshots,
                         std::string_view name, const SavedArrangement& arrangement)
 {
-    const int format = arrangement.beats > 0 ? kSessionFormat : kPlainSessionFormat;
+    const auto shared = [](const std::vector<SavedPad>& from)
+    { return std::any_of(from.begin(), from.end(), [](const SavedPad& p) { return isSharedTake(p.file); }); };
+    const bool shares =
+        shared(pads) || shared(arrangement.takes) ||
+        std::any_of(snapshots.begin(), snapshots.end(), [&shared](const SavedSnapshot& s) { return shared(s.pads); });
+    const int format = shares ? kSessionFormat : arrangement.beats > 0 ? kArrangedSessionFormat : kPlainSessionFormat;
     std::string out = "# A Rephrase session: each pad's take and its settings\nformat=" + std::to_string(format) + "\n";
     out.append(kNameKey).append("=").append(encode(name)).append("\n");
     for (const auto& p : pads)

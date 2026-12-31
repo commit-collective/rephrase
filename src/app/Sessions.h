@@ -7,8 +7,10 @@
 // in the pool and holds the session, its pads and snapshots, until Home takes it as an undo step. The stems of a split
 // take are files of their own after it. When one cannot be read, its take is loaded without them.
 //
-// The files of the session saved or loaded last are remembered with the asset each came from. As an asset never
-// changes, a save over that session leaves those files as they are and writes only the other takes.
+// The files saved or loaded in this run are remembered with the asset each came from. As an asset never changes, a
+// save names those files again and writes only the other takes, whichever session the files were made for. A file no
+// session names any more is deleted after a save or a delete, once every session.txt has been read. When one cannot
+// be, all the files stay.
 // UI thread.
 #pragma once
 
@@ -130,7 +132,7 @@ private:
     };
     struct Pending
     {
-        std::string file;
+        std::size_t take; // of takesHere_
         AudioPool::Handle asset;
         int stem = -1; // -1: the take itself
     };
@@ -138,8 +140,9 @@ private:
     struct TakeFile
     {
         AudioPool::Handle asset;
-        std::string file;
+        std::string file; // as a session names it, empty until it has one
         bool split = false;
+        int session = 0; // the one in whose folder it is, 0 for a shared one
     };
     struct StemFile
     {
@@ -147,6 +150,12 @@ private:
         int stem;
     };
     std::string folderOf(int number) const;
+    std::string takesFolder() const { return folder_ + "/" + kTakesFolder; }
+    // Where a take's file that session `number` names is, or its stem's
+    std::string pathOf(int number, const std::string& file) const
+    {
+        return (sharedTakeNumber(file) > 0 ? folder_ : folderOf(number)) + "/" + file;
+    }
     void use(int number);
     void order();
     void result(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory);
@@ -159,9 +168,20 @@ private:
         std::string name;
         std::uint64_t bytes;
     };
-    // The files of the session saved over, as listed: a take one of them holds is not written again, and the new ones
-    // take other names. False when they are not a session's.
-    bool saveBeside(const FileWriter::Result& listing, std::uint32_t sent);
+    void saveStep(const FileWriter::Result& r, std::uint32_t sent);
+    void removeStep(const FileWriter::Result& r, std::uint32_t sent);
+    // The shared takes on the stick, as listed
+    void sharedListed(const FileWriter::Result& listing);
+    // The files of the session saved over, as listed. False when they are not a session's.
+    bool ownListed(const FileWriter::Result& listing);
+    // Gives each take the file it has on the stick already, or a new one to write
+    void nameTakes(std::uint32_t sent);
+    void writeNext(std::uint32_t sent);
+    void savedWhole();
+    // Notes that `file`, named by session `number`, holds the take
+    void remember(AudioPool::Handle asset, std::string file, bool split, int number);
+    // Deletes the shared takes no session names. False when there is nothing to do, or a session is not known.
+    bool removeUnused();
     // Whether `files` has every file of the take, each of the size it was written with
     bool allThere(const TakeFile& take, const std::vector<Listed>& files) const;
     void loadNext();
@@ -179,11 +199,13 @@ private:
     std::uint32_t rate_;
     std::vector<int> numbers_, used_;
     std::map<int, SessionInfo> infos_; // by number, those read, saved or loaded
-    std::set<int> unread_;             // those whose session.txt could not be read, until the list is read again
-    int describing_ = 0;               // the session whose session.txt is being read for it, 0 for none
-    int infoFirst_ = 0;                // the one to read before the others, 0 for none
-    bool allDescribed_ = false;        // nothing left to read since the list was
-    std::string name_;                 // the name of the session being saved, loaded or renamed
+    // The shared takes each of those names, nothing for one that cannot be told
+    std::map<int, std::optional<std::set<int>>> uses_;
+    std::set<int> unread_;      // those whose session.txt could not be read, until the list is read again
+    int describing_ = 0;        // the session whose session.txt is being read for it, 0 for none
+    int infoFirst_ = 0;         // the one to read before the others, 0 for none
+    bool allDescribed_ = false; // nothing left to read since the list was
+    std::string name_;          // the name of the session being saved, loaded or renamed
     bool listed_ = false;
     int tried_ = 0;           // the last number a save took: a failed one may have left its folder
     bool listFailed_ = false; // no save then: its number could be one already there
@@ -191,26 +213,30 @@ private:
     int number_ = 0, current_ = 0;
     int savedNumber_ = 0; // for takeSaved()
     bool whole_ = true;   // the loaded session has all its takes
-    // A save over a session: its files are listed first, and its old takes deleted last
-    enum class Over
+    // Where a save is, or a delete, which has the last two after its session's folder is gone
+    enum class Step
     {
-        No,
-        Listing,
+        ListingOwn,   // the folder of the session saved over
+        ListingTakes, // the shared ones
         Writing,
-        Cleaning,
-        Undoing, // a take could not be written: the new ones go, the old session stays
+        CleaningOwn,    // the takes the session saved over had in its folder
+        CleaningShared, // the shared ones no session names any more
+        Undoing,        // a take could not be written: the new ones go, the old session stays
     };
-    Over over_ = Over::No;
-    std::vector<std::string> oldFiles_;
+    Step step_ = Step::Writing;
+    bool over_ = false;               // the save is over a session
+    std::vector<Listed> own_;         // take files in the folder of the session saved over
+    std::vector<Listed> shared_;      // the shared takes' files, named as a session does
+    int lastShared_ = 0;              // the highest number given to one in this run: none is given twice
     bool waiting_ = false;            // a file job is on the file thread
     std::vector<Pending> pending_;    // the files to write
     std::vector<TakeFile> takesHere_; // every take of the session being saved
-    std::vector<TakeFile> onStick_;   // those of session onStickOf_, saved or loaded last. No reference is held.
-    int onStickOf_ = 0;
-    std::size_t next_ = 0; // the next of pending_, or of takeFiles_ then stemFiles_
+    std::vector<TakeFile> onStick_;   // the takes saved or loaded in this run. No reference is held.
+    std::size_t next_ = 0;            // the next of pending_, or of takeFiles_ then stemFiles_
     std::vector<SavedPad> saved_;
     std::vector<SavedSnapshot> savedSnapshots_;
     SavedArrangement savedArrangement_;
+    std::optional<std::set<int>> usesHere_;    // the shared takes the session being saved names
     std::vector<std::string> takeFiles_;       // a load's take files, each once, read in turn
     std::vector<AudioPool::Handle> takesRead_; // theirs as they are read, one reference each
     std::vector<StemFile> stemFiles_;          // read after the takes, every stem of a take in turn

@@ -65,6 +65,20 @@ inline bool inMeterAt(Frame frame, int x, int y) noexcept
 
 // SAMPLING: the input's waveform, over all 16 pads
 inline constexpr Box kCaptureWave{kScreenLeft, 118, kScreenRight - kScreenLeft, 140};
+// With a window on the deck's track, that fills the top of it and the whole track lies under
+inline constexpr float kWholeTrackH = 24, kWholeTrackGap = 4;
+inline constexpr Box kWindowWave{kCaptureWave.x, kCaptureWave.y, kCaptureWave.w,
+                                 kCaptureWave.h - kWholeTrackH - kWholeTrackGap};
+inline constexpr Box kWholeTrack{kCaptureWave.x, kCaptureWave.y + kCaptureWave.h - kWholeTrackH, kCaptureWave.w,
+                                 kWholeTrackH};
+inline bool wholeTrackAt(int y) noexcept
+{
+    return static_cast<float>(y) >= kWholeTrack.y - 8;
+} // easier to hit
+inline float captureShareAt(int x) noexcept
+{
+    return std::clamp((static_cast<float>(x) - kCaptureWave.x) / kCaptureWave.w, 0.0f, 1.0f);
+}
 inline constexpr Box kPastPads{kScreenLeft, 267, kScreenRight - kScreenLeft, kContentBottom - 267};
 static_assert(static_cast<int>(kCaptureWave.w) <= kTimelinePx);
 // The start page: SAMPLING at the left, the sessions used last at the right over the way to the others, and a row to
@@ -107,8 +121,7 @@ inline int startSessionAt(Frame frame, int x, int y) noexcept
 inline float captureBeatAt(const HomeView& view, int x) noexcept
 {
     const auto& t = view.timeline;
-    const float share = (static_cast<float>(x) - kCaptureWave.x) / kCaptureWave.w;
-    return (share * (t.backBeats + t.aheadBeats) - t.backBeats) / std::max(view.capture.beatScale, 0.01f);
+    return (captureShareAt(x) * (t.backBeats + t.aheadBeats) - t.backBeats) / std::max(view.capture.beatScale, 0.01f);
 }
 
 // Layout A: the bars' numbers over a row for each take. The loops stand across the box, the rows' labels at its sides.

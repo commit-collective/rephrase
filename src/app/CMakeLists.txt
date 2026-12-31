@@ -19,6 +19,7 @@ add_executable(${APP_NAME}
     Home.cpp
     HomeArranger.cpp
     HomeDirect.cpp
+    DirectWindow.cpp
     HomeFlow.cpp
     HomeLoop.cpp
     Main.cpp

@@ -45,6 +45,7 @@ FX_SELECT, FX_ON, FX_LEVEL_WORD = (5, 7), (6, 7), 0x5a  # FX_SELECT: the FX page
 PROJECT, HOME, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 3), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
 KNOB_INPUT, KNOB_TAKE_LENGTH = 1, 2  # the encoders of knobs 1 and 2, INPUT and LENGTH in sampling mode
+KNOB_WINDOW, KNOB_JUMP = 5, 6  # there too, with a window on a track
 KNOB_WARP, KNOB_MARKER = 1, 2  # on the SLICE page, MARKER on HOT SLICE too
 KNOB_VARY, KNOB_DISTURB = 1, 3  # on the HOT SLICE page
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
@@ -1375,8 +1376,9 @@ DIRECT_SHIFT = 12  # the clicks of the file on the drive are this many indices p
 
 
 def check_direct(r, c):
-    """With the deck's track at hand, takes are read from it and not from LINE IN: armed, over a take on MAIN without a
-    gap, and of what already played. CAPTURE LINE IN records as before."""
+    """With the deck's track at hand, a pad takes the bars in the window from it and not from LINE IN: the ones playing,
+    over a take on MAIN without a gap, and others that the browse knob moves it to. PHONES play the track there.
+    CAPTURE LINE IN records as before."""
     path = os.path.join(OUT, "track.wav")
     clicks.make_track(path, beats=256, first=DIRECT_SHIFT)
     bench_analysis(r)
@@ -1403,11 +1405,23 @@ def check_direct(r, c):
     log, armed = record_take(r, c)
     c.expect("from deck" in r.log_text(), "the take is not read from the track")
     launch(r, c, log)
-    heard("armed", bar_at(armed) + 1)
+    heard("now", bar_at(armed))
     # Over the take MAIN plays: it stays until the new bar is over
     p.press(LIVE_SAMPLING)
     s.pump(1.5)
     s.shot(os.path.join(OUT, "direct_sampling.png"))
+    # The input monitor plays the track itself, on the deck's beats
+    main, phones = s.record_both(3.0)
+    m, ph = decode(main), decode(phones)
+    c.measure("phones", [k.left for k in ph])
+    c.expect(len(ph) >= 5 and advances([k.left for k in ph]), "PHONES do not play the track: %s" % ph)
+    met = pairs(m, ph)
+    c.expect(len(met) >= MATCHED and all((a.left - b.left) % 4 == 0 for a, b in met), "PHONES are on other beats: %s" % met)
+    c.measure("phones_off_ms", ms(median([a.frame - b.frame for a, b in met])))
+    c.expect(abs(c.measures["phones_off_ms"]) < 5, "PHONES are %.1f ms off MAIN" % c.measures["phones_off_ms"])
+    beats = [k.left for k in ph][-1] - DIRECT_SHIFT, r.deck_beats()[1]
+    c.measure("phones_beat", beats)
+    c.expect(-1.5 <= (beats[1] - beats[0] + 4) % clicks.STEPS - 4 <= 2.5, "PHONES play another place of the track: %s" % (beats,))
     others = r.log_text().count("TAKE 2 finished:")
     again, _ = r.at_beat(0.5, s.pump)
     p.rec_pad(0)
@@ -1417,20 +1431,27 @@ def check_direct(r, c):
     c.measure("over_gap_ms", ms(worst))
     c.expect(len(playing) >= 12 and worst < BEAT_LIMIT, "MAIN is not whole while its take is replaced: %s" % playing)
     c.expect(r.log_text().count("TAKE 2 finished:") == others, "REC + a pad reads a take on the free pad too")
-    heard("over", bar_at(again) + 1)
-    # What the deck just played
+    heard("over", bar_at(again))
+    # Two bars back, which PHONES go round
     late, _ = r.at_beat(0.5, s.pump)
-    p.hold(SHIFT, True)
+    s.send("enc %d -1" % BROWSE)
+    s.pump(0.3)
+    s.send("enc %d -1" % KNOB_WINDOW)
+    s.pump(1.5)
+    s.shot(os.path.join(OUT, "direct_moved.png"))
+    round_ = [k.left for k in decode(s.record(4.0, which=1))]
+    c.measure("phones_moved", round_)
+    want = sorted((k + DIRECT_SHIFT) % clicks.STEPS for k in bar(bar_at(late) - 2))
+    c.expect(len(round_) >= 6 and sorted(set(round_)) == want, "PHONES play %s, not the bars of the window %s" % (round_, want))
     p.pad(1)
-    p.hold(SHIFT, False)
-    c.expect(log.wait("finished:", 5, s.pump), "SHIFT + a pad reads nothing: %s" % log.recent())
+    c.expect(log.wait("finished:", 5, s.pump), "a pad does not take the window: %s" % log.recent())
     p.press(LIVE_SAMPLING)
     c.expect(log.wait("MODE PERFORMING", 3, s.pump), "SAMPLING does not leave sampling")
     p.pad(0)
     s.pump(2.5)
     launch(r, c, log, 1)
-    heard("retro", bar_at(late) - 1)
-    # On LOOP, LENGTH is the loop's. Picked by hand, the take goes round the loop.
+    heard("moved", bar_at(late) - 2)
+    # On LOOP, LENGTH is the loop's. Picked by hand, it is the track as the window shows it.
     deck = int(r.log_text().rsplit("from deck ", 1)[1][0])
     p.press(LIVE_SAMPLING)
     r.bench.post("api/deck/%d/loop/2" % deck)
@@ -1445,7 +1466,7 @@ def check_direct(r, c):
         s.pump(0.5)
         p.pad(5)
         line = log.wait("TAKE 6 from deck %d:" % deck, 3, s.pump)
-        c.expect(line and " 1 parts" not in line, "a longer take does not go round the loop of 2: %s" % (line or log.recent()))
+        c.expect(line and " 1 parts" in line, "a longer take is not the track's own: %s" % (line or log.recent()))
     finally:
         r.bench.post("api/deck/%d/loop/0" % deck)
 

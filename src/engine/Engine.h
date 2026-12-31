@@ -24,6 +24,7 @@
 #include "engine/Monitor.h"
 #include "engine/Takes.h"
 #include "engine/TakesSnapshot.h"
+#include "engine/TrackSound.h"
 #include "engine/WaveSplitter.h"
 #include "hal/Audio.h"
 
@@ -137,6 +138,8 @@ public:
     }
     // The input monitor: LINE IN in PHONES with the takes, never in MAIN (engine/Monitor.h).
     void setInputMonitor(bool on) noexcept { monitor_.store(on, std::memory_order_relaxed); }
+    // The input deck's track in PHONES, in place of LINE IN
+    TrackSound& trackSound() noexcept { return trackSound_; }
     // Whether the takes are heard in PHONES: not in SAMPLING mode, where only the input is
     void setPhonesTakes(bool on) noexcept { phonesTakes_.store(on, std::memory_order_relaxed); }
     float loadAverage() const noexcept { return loadAvg_.load(std::memory_order_relaxed); } // share of the period
@@ -201,6 +204,7 @@ public:
 private:
     void command(const TakeCommand& c, std::uint64_t now) noexcept;
     double frameAt(std::int64_t ns) const noexcept;
+    double heardNs(std::uint64_t frame) const noexcept;
     void publishBeat(std::uint64_t next) noexcept;
 
     std::array<int, 2> lineIn_{-1, -1};
@@ -240,6 +244,7 @@ private:
     std::array<float, kScratchFrames> tapL_{}, tapR_{};       // the take recorded from, as it sounds
     std::array<float, kScratchFrames> wetL_{}, wetR_{};       // the take watched, after its effects
     PhonesAlign phonesAlign_;
+    TrackSound trackSound_;
     std::atomic<float> loadAvg_{0}, loadMax_{0}, meterMax_{0};
     // The sum of the periods' loads in units of 1/10000 and their count. They wrap: the meter takes differences.
     std::atomic<std::uint32_t> loadSum_{0}, loadCount_{0};

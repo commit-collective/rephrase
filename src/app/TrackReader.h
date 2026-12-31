@@ -7,6 +7,7 @@
 #include "base/os/Thread.h"
 #include "base/os/Udp.h"
 #include "base/threads/ThreadMap.h"
+#include "engine/TrackSound.h"
 #include "link/Titles.h"
 
 #include <atomic>
@@ -65,6 +66,16 @@ public:
     void read(Job job);
     void cancel(std::uint32_t ticket); // not read when it has not begun
     bool popResult(Result& out);
+    // Keeps a part of a track in PHONES' ring, for it to be heard (engine/TrackSound.h). Asked for on each frame of the
+    // screen, and read between the takes. `to` null: none.
+    struct Feed
+    {
+        Track track;
+        std::uint8_t id = 0; // the ring's for this track
+        double fromMs = 0, toMs = 0;
+        engine::TrackSound* to = nullptr;
+    };
+    void feed(Feed f);
 
 private:
     struct OpenTrack;
@@ -75,6 +86,8 @@ private:
     OpenTrack* open(const Track& track, std::string& error);
     void close(const prolink::TrackKey& key);
     Result perform(const Job& job);
+    static bool hungry(const Feed& f) noexcept; // a part of it is still to read
+    std::string fill(const Feed& f);            // a piece more. What went wrong
     void note(const Track& track, State state); // for state()
     void forget(const prolink::TrackKey& key);
 
@@ -91,6 +104,7 @@ private:
     std::deque<Job> jobs_;
     std::deque<Result> results_;
     std::deque<Known> known_; // the last few tracks, the newest at the end
+    Feed feed_;
     Track wanted_;
     bool wants_ = false;
     std::atomic<bool> stop_{false};

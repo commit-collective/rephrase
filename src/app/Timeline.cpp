@@ -140,7 +140,8 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
         l.live = d.playing && (d.onAir || ! airKnown);
         l.tempo = d.clock.bpm;
         l.beatScale = l.beats ? static_cast<float>(bpm / d.clock.bpm) : 1.0f;
-        l.intoPx = intoPixel(deck, l.bar, l.phase, perBeat * static_cast<double>(l.beatScale));
+        // A deck that stands still has no part in the scrolling
+        l.intoPx = d.playing ? intoPixel(deck, l.bar, l.phase, perBeat * static_cast<double>(l.beatScale)) : 0.0f;
         l.model = d.model;
         // Its track: now at its position, time at its pitch
         l.hasWave = waves && d.wave != nullptr && d.wave->perSecond > 0 && d.positionMs >= 0 && d.rate > 0;
@@ -148,7 +149,6 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
             continue;
         const double perMs = d.wave->perSecond / 1000;
         const double perPx = beatMs / perBeat * d.rate * perMs, at = d.positionMs * perMs / perPx;
-        // A deck that stands still has no part in the scrolling
         const std::int64_t nowGroup =
             d.playing ? steadyPixel(at, steady, v.waveHeld[deck]) : static_cast<std::int64_t>(std::floor(at));
         fillWave(std::span(l.wave).first(static_cast<std::size_t>(v.widthPx)), v.nowPx, nowGroup, perPx,

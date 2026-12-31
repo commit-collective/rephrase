@@ -190,6 +190,21 @@ void reads(const std::string& folder)
     for (std::size_t i = engine::kSeamFrames; i < 4 * kRate; i += 997)
         assert(std::fabs(whole.audio[2 * i] - 0.5f * at(from + static_cast<std::int64_t>(i))) < 1e-3f);
     assert(std::fabs(whole.audio[0] - 0.5f * at(from + 4 * kRate)) < 1e-3f); // what followed the end
+
+    // A part of it for PHONES, at the same place
+    engine::TrackSound sound;
+    sound.prepare();
+    app::TrackReader::Feed feed{track, 5, 4100, 5100, &sound};
+    reader.feed(feed);
+    for (int i = 0; i < 1000 && (sound.range().id != 5 || sound.range().to < 51 * kRate / 10); ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    assert(sound.range().id == 5 && sound.range().from == from && sound.range().to >= 51 * kRate / 10);
+    sound.place({5, 0, 4100, 1, 0, 0});
+    std::vector<float> l(2000), r(2000);
+    sound.process(l.data(), r.data(), 2000, 0, 1e9 / kRate);
+    for (std::size_t i = 200; i < 2000; i += 97)
+        assert(std::fabs(l[i] - 0.5f * at(from + static_cast<std::int64_t>(i))) < 2e-3f);
+    reader.feed({});
     assert(std::remove(path.c_str()) == 0);
 
     // Another drive in its slot, whose track has the same key and is not there

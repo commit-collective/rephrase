@@ -23,8 +23,14 @@ constexpr std::size_t kKnown = 8;
 constexpr float kGain = 0.5f; // a mastered track is about 6 dB over what the decks bring on LINE IN
 constexpr int kTries = 4;     // of a call to a player, for about 4 s in all
 constexpr double kLookSeconds = 10;
+constexpr std::size_t kPiece = 1 << 14; // frames read at a time for PHONES: a take waits for no more
 
 using Clock = std::chrono::steady_clock;
+
+std::int64_t frameAt(double ms, double rate)
+{
+    return std::llround(std::max(ms, 0.0) / 1000 * rate);
+}
 
 // The middle of the ten seconds whose waveform moves the most: where the audio is easiest to lay over it
 double busiestMs(std::span<const base::WaveColumn> columns, double perSecond)
@@ -279,14 +285,78 @@ TrackReader::Result TrackReader::perform(const Job& job)
     return r;
 }
 
+void TrackReader::feed(Feed f)
+{
+    const bool more = hungry(f);
+    {
+        const std::lock_guard lock(mutex_);
+        feed_ = std::move(f);
+    }
+    if (more)
+        wake_.notify_all();
+}
+
+bool TrackReader::hungry(const Feed& f) noexcept
+{
+    if (f.to == nullptr)
+        return false;
+    const auto held = f.to->range();
+    const auto from = frameAt(f.fromMs, f.to->rate());
+    return held.id != f.id || from < held.from || from > held.to || held.to < frameAt(f.toMs, f.to->rate());
+}
+
+std::string TrackReader::fill(const Feed& f)
+{
+    std::string error;
+    OpenTrack* o = open(f.track, error);
+    if (o == nullptr)
+        return error;
+    const double rate = o->file->rate();
+    const auto from = frameAt(f.fromMs, rate);
+    if (const auto held = f.to->range(); held.id != f.id || from < held.from || from > held.to)
+        f.to->restart(f.id, rate, from);
+    std::vector<float> piece(2 * kPiece);
+    if (o->file->read(f.to->range().to + std::llround(o->start), kPiece, piece.data()))
+    {
+        f.to->append(piece.data(), kPiece, kGain);
+        return {};
+    }
+    error = o->bytes->error();
+    close(f.track.key);
+    return error.empty() ? "The track does not read" : error;
+}
+
 void TrackReader::run()
 {
     std::unique_lock lock(mutex_);
     for (;;)
     {
-        wake_.wait(lock, [this] { return stop_ || ! jobs_.empty() || wants_; });
+        wake_.wait(lock, [this] { return stop_ || ! jobs_.empty() || wants_ || hungry(feed_); });
         if (stop_)
             return;
+        if (jobs_.empty() && ! wants_)
+        {
+            const Feed f = feed_;
+            lock.unlock();
+            std::string error;
+            try
+            {
+                error = fill(f);
+            }
+            catch (const std::bad_alloc&)
+            {
+                error = "Not enough memory for the track";
+            }
+            if (! error.empty() && ! stop_)
+            {
+                APP_LOG_WARN("direct", "track %u in PHONES: %s", static_cast<unsigned>(f.track.key.id), error.c_str());
+                note(f.track, State::Failed);
+            }
+            lock.lock();
+            if (! error.empty())
+                feed_ = {}; // until it is asked for again
+            continue;
+        }
         Job job;
         const bool asked = ! jobs_.empty();
         if (asked)

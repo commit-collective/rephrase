@@ -93,6 +93,7 @@ void inputWave(DrawList& dl, const HomeView& view, const UiContext& ctx, const R
     edges(other, withAlpha(p.danger, 0.75f), 1);
     edges(kept, p.danger, 2);
     edges(more, p.danger, 2);
-    playhead(dl, a.nowX, r.y, r.y + r.h, p.text);
+    if (const float x = v.window ? a.x(v.now * v.beatScale) : a.nowX; x >= r.x && x < r.x + r.w)
+        playhead(dl, x, r.y, r.y + r.h, p.text);
 }
 } // namespace gui::home

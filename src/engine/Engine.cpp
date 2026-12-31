@@ -187,9 +187,9 @@ void Engine::roomMain(std::uint64_t first, int n, const FxClock& clock) noexcept
 void Engine::publishBeat(std::uint64_t next) noexcept
 {
     const FxClock clock = bank_.fxClock(static_cast<std::int64_t>(next) + roundTrip_);
-    const double nsPerFrame = 1e9 / sampleRate_, heard = static_cast<double>(next) + roundTrip_ - inputLatency_;
+    const double nsPerFrame = 1e9 / sampleRate_;
     base::BeatPoint& p = beat_.write();
-    p.atNs = static_cast<std::int64_t>(clockNs_ + heard * nsPerFrame);
+    p.atNs = static_cast<std::int64_t>(heardNs(next));
     p.beat = room_.roundBeat();
     p.nsPerBeat = clockSet_ && bank_.hasBeats() && clock.perFrame > 0 ? nsPerFrame / clock.perFrame : 0;
     p.playing = roomPlays_;
@@ -238,7 +238,14 @@ void Engine::prepare(const hal::AudioFormat& format)
     settings_.roundTripFrames = roundTrip_;
     settings_.graceFrames = static_cast<int>(kGraceMs * sampleRate_ / 1000.0);
     bank_.setSettings(settings_);
+    trackSound_.prepare();
     clockSet_ = false;
+}
+
+// When a frame leaves the unit
+double Engine::heardNs(std::uint64_t frame) const noexcept
+{
+    return clockNs_ + (static_cast<double>(frame) + roundTrip_ - inputLatency_) * 1e9 / sampleRate_;
 }
 
 double Engine::frameAt(std::int64_t ns) const noexcept
@@ -518,6 +525,8 @@ void Engine::process(const hal::AudioIO& io) noexcept
         float* pr = at(out[3], done);
         fadeTakes(phonesL_.data(), phonesR_.data(), n, takesHeard, phonesTakesGain_);
         phonesAlign_.process(phonesL_.data(), phonesR_.data(), pl, pr, n, monitor, roundTrip_);
+        if (clockSet_)
+            trackSound_.process(pl, pr, n, heardNs(first + static_cast<std::uint64_t>(done)), 1e9 / sampleRate_);
         monitorInto(atIn(in[0], done), atIn(in[1], done), pl, pr, n, monitor, monitorGain_);
         done += n;
     }

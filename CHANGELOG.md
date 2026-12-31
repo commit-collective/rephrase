@@ -2,6 +2,25 @@
 
 Newest first. A release is a tagged commit.
 
+## Not yet released
+
+When takes are read from the deck's track, you now see, hear and pick exactly the bars you take, without LINE IN.
+
+### Compatibility changes
+
+- With DIRECT, a pad on the sampling page takes the bars in the window, the ones playing now, instead of the next ones. SHIFT and a pad take the same bars.
+- With DIRECT, the input monitor plays the deck's track in PHONES instead of LINE IN.
+
+### Sampling
+
+- With DIRECT, the sampling page has one window on the track. It follows the deck, and SELECT or a touch moves it anywhere in the track.
+- Knob 5, WINDOW, moves the window too and shows the bar it starts on. Knob 6, JUMP, moves it by 32 beats.
+- With DIRECT, OFFSET is no longer on the knobs, as it does nothing there.
+- The selected take's name is no longer above knob 5, where it looked like a setting.
+- A strip under the waveform shows the whole track, with the window and the deck on it.
+- PHONES go round the window once you move it, in time with the deck.
+- The header says DIRECT in blue or LINE IN above the input deck, for where its takes come from.
+
 ## v0.18.0
 
 Saving is quicker once your takes are on the stick, because sessions now share them.

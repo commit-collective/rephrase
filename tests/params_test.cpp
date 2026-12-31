@@ -124,6 +124,10 @@ void specials()
           app::knobParam(app::kTakeKnobs, 6) == ParamId::Position);
     CHECK(app::knobParam(app::kSamplingKnobs, 5) == ParamId::None &&
           app::knobParam(app::kTakeKnobs, 7) == ParamId::None);
+    for (int knob = 1; knob <= 3; ++knob) // the window changes the last ones only
+        CHECK(app::knobParam(app::kWindowKnobs, knob) == app::knobParam(app::kSamplingKnobs, knob));
+    CHECK(app::knobParam(app::kWindowKnobs, 5) == ParamId::Window &&
+          app::knobParam(app::kWindowKnobs, 6) == ParamId::Jump);
     for (int knob = 4; knob <= 6; ++knob) // START, LENGTH and POSITION stay under the same hand on each page
         CHECK(app::knobParam(app::kSliceKnobs, knob) == app::knobParam(app::kTakeKnobs, knob) &&
               app::knobParam(app::kGrooveKnobs, knob) == app::knobParam(app::kTakeKnobs, knob));
@@ -138,6 +142,10 @@ void shown()
     CHECK(app::showParam(ParamId::Input, gui::home::kInputMain, ctx) == "MAIN" &&
           app::showParam(ParamId::Input, gui::home::kInputTake + 2, ctx) == "TAKE 3");
     CHECK(app::showParam(ParamId::Offset, 0, ctx) == "+0 MS" && app::showParam(ParamId::Offset, -12, ctx) == "-12 MS");
+    CHECK(app::showParam(ParamId::Window, 0, ctx) == "BAR 1" && app::showParam(ParamId::Window, 128, ctx) == "BAR 33" &&
+          app::showParam(ParamId::Window, 5, ctx) == "BAR 2.2" &&
+          app::showParam(ParamId::Window, -2, ctx) == "BAR 0.3");
+    CHECK(app::showParam(ParamId::Jump, app::param(ParamId::Jump).def, ctx) == "32");
     CHECK(app::showParam(ParamId::Level, engine::TakeControls::kLevelOff, ctx) == "OFF");
     CHECK(app::showParam(ParamId::Level, 0, ctx) == "0 DB" && app::showParam(ParamId::Level, -60, ctx) == "-6 DB" &&
           app::showParam(ParamId::Level, 15, ctx) == "+1.5 DB");

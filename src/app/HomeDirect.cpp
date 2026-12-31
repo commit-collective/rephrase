@@ -10,7 +10,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <numeric>
 #include <utility>
+#include <vector>
 
 namespace app
 {
@@ -18,6 +20,8 @@ namespace
 {
 // A take that replaces one MAIN plays goes in this long before its end: a frame of the screen may come between
 constexpr double kEarlyMs = 20;
+// What PHONES have of a track before where they are, and after it
+constexpr double kLeadMs = 100, kAheadMs = 12000;
 constexpr double kLongestMs = engine::kLongestTake * 60000.0 / engine::kSlowestBpm;
 } // namespace
 
@@ -100,26 +104,141 @@ bool Home::direct(int slot, bool retro, bool spare, const std::optional<PastBars
         APP_LOG_INFO("direct", "TAKE %d from LINE IN: no place in deck %d's track", slot + 1, v.followed);
         return false;
     }
+    const auto start = engine::nextStart(deck, now, view_.takes.gridBeats);
+    readTake(slot, spare, std::move(*cut),
+             start && ! retro ? (start->frame - lastFrameMs_) / deck.framesPerBeat + beats : 0);
+    return true;
+}
+
+// Has the input deck's track read for a pad. `beatsLeft`: until the deck has played it all, 0 for a take to have now
+void Home::readTake(int slot, bool spare, DirectCut cut, double beatsLeft)
+{
+    const auto& v = view_.link;
     const auto i = static_cast<std::size_t>(slot);
     auto& d = directs_[i];
     d = {};
     d.ticket = ++lastTicket_ == 0 ? ++lastTicket_ : lastTicket_;
     d.spare = spare;
     d.over = snap_.takes[i].state == engine::TakeState::Playing ? snap_.takes[i].id : 0;
-    d.beats = beats;
-    d.key = keys_[n];
-    if (const auto start = engine::nextStart(deck, now, view_.takes.gridBeats); start && ! retro)
+    d.beats = cut.beats;
+    d.key = keys_[static_cast<std::size_t>(v.followed - 1)];
+    if (beatsLeft > 0)
     {
         d.atMs = lastFrameMs_;
         d.bpm = beats_.bpm;
-        d.beatsLeft = (start->frame - lastFrameMs_) / deck.framesPerBeat + beats;
+        d.beatsLeft = beatsLeft;
     }
     d.source = {v.titleState == gui::home::LinkView::Title::Found ? v.title : std::string{},
-                beats * 60000.0 / cut->lengthMs(), v.followed, v.trackSource, v.trackId};
-    APP_LOG_INFO("direct", "TAKE %d from deck %d: %d beats, %zu parts, from %.0f ms", slot + 1, v.followed, beats,
-                 cut->stretches.size(), cut->stretches.front().fromMs);
-    reader_->read({d.ticket, trackOf(v.followed), std::move(*cut), static_cast<std::uint32_t>(sampleRate_)});
+                cut.beats * 60000.0 / cut.lengthMs(), v.followed, v.trackSource, v.trackId};
+    APP_LOG_INFO("direct", "TAKE %d from deck %d: %d beats, %zu parts, from %.0f ms", slot + 1, v.followed, cut.beats,
+                 cut.stretches.size(), cut.stretches.front().fromMs);
+    reader_->read({d.ticket, trackOf(v.followed), std::move(cut), static_cast<std::uint32_t>(sampleRate_)});
     coverDirects();
+}
+
+// SAMPLING's window on the input deck's track, open while its page shows and the track can be read
+void Home::openWindow()
+{
+    const auto& v = view_.link;
+    if (gui::home::frameOf(view_) != gui::home::Frame::Capture)
+        return window_.close();
+    DirectWindow::Input in;
+    if (v.direct)
+    {
+        const auto n = static_cast<std::size_t>(v.followed - 1);
+        in.track = keys_[n];
+        in.grid = waves_[n]->grid;
+        in.now = beatAt(in.grid, deckClocks_[n].positionMs);
+        const auto& t = view_.takes;
+        const auto loop = t.learnLength ? static_cast<std::uint32_t>(t.loopBeats) : 0;
+        in.length = engine::takeBeats(loop, t.lengthBeats);
+        if (t.learnLength && beats_.loopFirst != 0 && static_cast<int>(beats_.loopBeats) == in.length)
+        {
+            in.loopFirst = static_cast<int>(beats_.loopFirst);
+            in.loop = in.length;
+        }
+        in.longestMs = kLongestMs;
+    }
+    window_.follow(in);
+}
+
+// The track that DIRECT reads in PHONES, in place of LINE IN, while the input monitor is on: where the deck is, or
+// round a window that was moved, which a stopped deck does not silence
+void Home::hearTrack(double nowMs)
+{
+    const auto& v = view_.link;
+    engine_.setInputMonitor(view_.inputMonitor && ! v.direct);
+    if (reader_ == nullptr)
+        return;
+    engine::TrackPlace p;
+    TrackReader::Feed f;
+    const bool moved = window_.on() && window_.pinned();
+    const auto n = static_cast<std::size_t>(std::max(v.followed, 1) - 1);
+    const bool plays = v.direct && deckClocks_[n].playing && deckClocks_[n].positionMs >= 0;
+    if (! moved || plays)
+        stillMs_ = -1;
+    if (view_.inputMonitor && v.direct && (plays || moved))
+    {
+        if (heardId_ == 0 || ! (heardOf_ == keys_[n]) || heardWave_ != waves_[n].get())
+        {
+            heardOf_ = keys_[n];
+            heardWave_ = waves_[n].get();
+            heardId_ = static_cast<std::uint8_t>(heardId_ % 127 + 1);
+        }
+        p.id = heardId_;
+        p.atNs = static_cast<std::int64_t>(nowMs * 1e6);
+        p.speed = plays ? deckClocks_[n].rate : 1;
+        p.ms = deckClocks_[n].positionMs;
+        f = {trackOf(v.followed), heardId_, p.ms - kLeadMs, p.ms + kAheadMs, &engine_.trackSound()};
+        if (moved)
+        {
+            const std::span<const prolink::GridBeat> grid{waves_[n]->grid};
+            const double first = window_.first(), beats = window_.beats();
+            p.fromMs = msAt(grid, first);
+            p.toMs = msAt(grid, first + beats);
+            if (stillMs_ < 0)
+                stillMs_ = nowMs;
+            const auto wrap = [](double x, double by) { return x - by * std::floor(x / by); };
+            p.ms = plays ? msAt(grid, first + wrap(window_.now() - first, beats))
+                         : p.fromMs + wrap(nowMs - stillMs_, p.toMs - p.fromMs);
+            f.fromMs = p.fromMs - kLeadMs;
+            f.toMs = p.toMs + kLeadMs;
+        }
+    }
+    engine_.trackSound().place(p);
+    reader_->feed(std::move(f));
+}
+
+// The deck's lane as SAMPLING shows it: round the window when that was moved, and where it stands when it is paused
+void Home::centreOnWindow(DeckClock& deck, double nowMs) const
+{
+    if (! window_.on() || (! window_.pinned() && deck.clock.valid))
+        return;
+    const std::span<const prolink::GridBeat> grid{deck.wave->grid};
+    const double centre = window_.centre(), phase = barPhase(grid, centre);
+    const auto at = std::clamp(static_cast<std::size_t>(std::max(centre, 1.0)), std::size_t{1}, grid.size()) - 1;
+    const double bpm = deck.clock.valid ? deck.clock.bpm : grid[at].bpm100 / 100.0 * deck.rate;
+    if (! (bpm > 0))
+        return;
+    deck.clock = {true, nowMs - (phase - std::floor(phase)) * 60000 / bpm, static_cast<int>(phase) + 1, bpm};
+    deck.positionMs = std::max(msAt(grid, centre), 0.0);
+    deck.playing = false; // it does not scroll
+}
+
+// The window goes on a pad at once, the beats still to come too
+bool Home::takeWindow(int slot, bool spare)
+{
+    if (switchWaits(slot))
+        return false;
+    std::vector<std::uint32_t> beats(static_cast<std::size_t>(window_.beats()));
+    std::iota(beats.begin(), beats.end(), static_cast<std::uint32_t>(window_.first()));
+    auto cut = cutOf(beats, waves_[static_cast<std::size_t>(view_.link.followed - 1)]->grid, kLongestMs);
+    if (! cut)
+    {
+        notify("THESE BARS CANNOT BE READ");
+        return false;
+    }
+    readTake(slot, spare, std::move(*cut), 0);
     return true;
 }
 

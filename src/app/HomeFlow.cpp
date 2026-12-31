@@ -209,26 +209,33 @@ int Home::recPad() const
 
 bool Home::recRetro(const std::optional<PastBars::Span>& bars)
 {
-    if (! pastKept())
-        return false;
-    if (const RecAct a = recAct(snap_.takes, -1, page_); a.slot >= 0)
-    {
-        if (! record(a.slot, true, bars))
-            return false;
-        view_.takes.selected = a.slot;
-        return true;
-    }
-    const int slot = reusable();
+    return pastKept() && onNextPad("CATCH",
+                                   [&](int slot, bool spare)
+                                   {
+                                       return spare ? again(slot, engine::TakeCommand::Kind::Retro, true, bars)
+                                                    : record(slot, true, bars);
+                                   });
+}
+
+// A take on the first empty pad, or over the one that gives way (`spare`), which then says what went over it
+bool Home::onNextPad(const char* what, const std::function<bool(int slot, bool spare)>& take)
+{
+    const int empty = recAct(snap_.takes, -1, page_).slot;
+    const bool spare = empty < 0;
+    const int slot = spare ? reusable() : empty;
     if (slot < 0)
     {
         notify("NO PAD CAN GIVE WAY");
         return false;
     }
-    if (! again(slot, engine::TakeCommand::Kind::Retro, true, bars))
+    if (! take(slot, spare))
         return false;
     view_.takes.selected = slot;
-    notify("CATCH OVER TAKE " + std::to_string(slot + 1));
-    APP_LOG_INFO("takes", "TAKE %d gives way to a retro take", slot + 1);
+    if (spare)
+    {
+        notify(std::string(what) + " OVER TAKE " + std::to_string(slot + 1));
+        APP_LOG_INFO("takes", "TAKE %d gives way to a new take", slot + 1);
+    }
     return true;
 }
 
@@ -262,9 +269,18 @@ void Home::browse(int clicks)
         startFocus_ = std::clamp(startFocus_ + clicks, 0, std::max(startSessions() - 1, 0));
     else if (frame == gui::home::Frame::Grid)
         zoom_ = std::clamp(zoom_ - clicks, kZoomMin, kZoomMax);
+    else if (frame == gui::home::Frame::Capture)
+        moveWindow(clicks, shift_);
     else if (const int page = std::clamp(snapshotPage_ + clicks, 0, kSnapshotPages - 1);
              frame == gui::home::Frame::Pads && page != snapshotPage_)
         pickSnapshotPage(page);
+}
+
+// SELECT and WINDOW: by the window's own length, or by GRID
+void Home::moveWindow(int clicks, bool fine) noexcept
+{
+    if (window_.on())
+        window_.move(clicks * (fine ? view_.takes.gridBeats : window_.beats()));
 }
 
 void Home::pickSnapshotPage(int page)
@@ -504,6 +520,8 @@ void Home::fillCapture(double nowMs)
     const auto* lane = gui::home::internalInput(picked_) ? nullptr : gui::home::inputLane(view_.timeline);
     v.beatScale = lane != nullptr ? lane->beatScale : 1.0f;
     fillLoop(nowMs);
+    v.window = v.pinned = false;
+    v.now = 0;
 
     const int focus = view_.takes.focus;
     v.recording = page_.padOf(focus);
@@ -512,6 +530,8 @@ void Home::fillCapture(double nowMs)
     v.held = holds_.down() >= 0 && holds_.held(holds_.down()) ? page_.padOf(holds_.down()) : -1;
     v.heldShare = static_cast<float>(holds_.share(holds_.down(), nowMs));
     const View::Bars next = nextBars(nowMs, focus);
+    if (window_.on())
+        return fillWindow();
     View::Bars last{View::Mark::Chosen};
     std::tie(last.from, last.to) = lastBars();
     if (view_.sampling && recKey_.retro(shift_) && last.shown()) // what a pad keeps with SHIFT held
@@ -538,6 +558,39 @@ void Home::fillCapture(double nowMs)
     }
     else if (looping)
         v.other = v.inLoop(v.other);
+}
+
+// The window alone, with places counted from the middle of what shows. A take that records says so on its pad.
+void Home::fillWindow()
+{
+    auto& v = view_.capture;
+    const auto n = static_cast<std::size_t>(view_.link.followed - 1);
+    const auto& wave = *waves_[n];
+    const double centre = window_.centre();
+    v.window = v.beats = true;
+    v.pinned = window_.pinned();
+    v.now = static_cast<float>(window_.now() - centre);
+    v.takeBeats = window_.beats();
+    v.kept = {gui::home::CaptureView::Mark::Window, static_cast<float>(window_.first() - centre),
+              static_cast<float>(window_.first() + window_.beats() - centre)};
+    v.other = {};
+    v.round = false;
+    v.loopFrom += v.now;
+    v.loopTo += v.now;
+    // The whole track, under it
+    const double columns = static_cast<double>(std::max(wave.columns.size(), std::size_t{1}));
+    const auto share = [&](double beat)
+    { return static_cast<float>(std::clamp(msAt(wave.grid, beat) / 1000 * wave.perSecond / columns, 0.0, 1.0)); };
+    v.wholeFrom = share(window_.first());
+    v.wholeTo = share(window_.first() + window_.beats());
+    v.wholeNow = share(window_.now());
+    if (wholeOf_ == keys_[n])
+        return;
+    wholeOf_ = keys_[n];
+    const double perPx = columns / static_cast<double>(v.whole.size());
+    for (std::size_t i = 0; i < v.whole.size(); ++i)
+        v.whole[i] = base::loudest(wave.columns, base::columnAt(static_cast<double>(i) * perPx),
+                                   base::columnAt(static_cast<double>(i + 1) * perPx));
 }
 
 // The bars that come next, or the ones that record on the pad in focus
@@ -614,6 +667,16 @@ bool Home::pastKept()
 // comes next is recorded again.
 void Home::touchWave(int x, int y)
 {
+    if (window_.on())
+    {
+        const auto n = static_cast<std::size_t>(view_.link.followed - 1);
+        const auto& wave = *waves_[n];
+        const double seconds = static_cast<double>(wave.columns.size()) / std::max<double>(wave.perSecond, 1);
+        window_.pick(gui::home::wholeTrackAt(y)
+                         ? beatAt(wave.grid, static_cast<double>(gui::home::captureShareAt(x)) * seconds * 1000)
+                         : window_.centre() + static_cast<double>(gui::home::captureBeatAt(view_, x)));
+        return;
+    }
     if (gui::home::otherTagAt(view_, x, y))
     {
         if (view_.capture.other.mark == gui::home::CaptureView::Mark::Chosen)
@@ -645,6 +708,14 @@ bool Home::retro(int slot, const std::optional<PastBars::Span>& bars)
 
 void Home::keepBars(int slot)
 {
+    if (window_.on())
+    {
+        if (slot < 0)
+            onNextPad("SAMPLE", [this](int pad, bool spare) { return takeWindow(pad, spare); });
+        else if (takeWindow(slot, false))
+            view_.takes.selected = slot;
+        return;
+    }
     const auto bars = past_.span();
     bool kept = false;
     if (slot < 0)

@@ -5,6 +5,7 @@
 #include "gui/screens/home/InputWave.h"
 #include "gui/screens/home/LaneDraw.h"
 #include "gui/screens/home/PadDraw.h"
+#include "gui/screens/home/WaveDraw.h"
 
 #include <algorithm>
 #include <array>
@@ -28,12 +29,35 @@ std::string barsText(int beats)
     return std::to_string(beats / 4) + (beats == 4 ? " BAR" : " BARS");
 }
 
+RectF waveBox(const CaptureView& v)
+{
+    return rectOf(v.window ? kWindowWave : kCaptureWave);
+}
+
+// The whole track, with the window and the deck in it
+void wholeTrack(DrawList& dl, const HomeView& view, const UiContext& ctx)
+{
+    const auto& p = ctx.palette;
+    const auto& v = view.capture;
+    const RectF r = rectOf(kWholeTrack);
+    const float from = std::round(r.x + v.wholeFrom * r.w), to = std::round(r.x + v.wholeTo * r.w);
+    dl.fill(r, p.surface);
+    dl.wave(r.x, r.y + r.h * 0.5f, r.h * 0.5f - 1, WaveSide::Both);
+    for (std::size_t i = 0; i < v.whole.size(); ++i)
+    {
+        const float x = r.x + static_cast<float>(i);
+        waveColumn(dl, v.whole[i], {view.waveStyle, p.sync}, x >= from && x < to ? 1.0f : 0.5f);
+    }
+    insideStroke(dl, {from, r.y, std::max(to - from, 4.0f), r.h}, p.danger, 2);
+    playhead(dl, std::min(r.x + v.wholeNow * r.w, r.x + r.w - 2), r.y, r.y + r.h, p.text);
+}
+
 // The waveform, and what is missing to record from it
 void wave(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
     const auto& v = view.capture;
-    const RectF r = rectOf(kCaptureWave);
+    const RectF r = waveBox(v);
     inputWave(dl, view, ctx, r, {v.kept.from, v.kept.to}, {v.loopFrom, v.loopTo}, {v.other.from, v.other.to});
     if (const char* missing = ! v.beats ? "NO BEATS" : ! v.heard ? "NO SOUND" : nullptr)
     {
@@ -55,6 +79,8 @@ std::string tagText(const CaptureView& v, const CaptureView::Bars& bars)
 {
     if (bars.mark == Mark::Recording)
         return doneText(v);
+    if (bars.mark == Mark::Window)
+        return barsText(v.takeBeats);
     // Bars picked further back are not the last ones
     const char* which = bars.mark == Mark::Coming ? "NEXT " : bars.recent() ? "LAST " : "PAST ";
     return which + barsText(v.takeBeats);
@@ -78,7 +104,7 @@ void tag(DrawList& dl, const HomeView& view, const CaptureView::Bars& bars, cons
     const float middle = r.y + r.h * 0.5f;
     if (now && bars.mark == Mark::Recording)
     {
-        const RectF wave = rectOf(kCaptureWave);
+        const RectF wave = waveBox(v);
         const float end = std::max(inputWaveX(view, wave, bars.to), r.x + r.w);
         const float done = std::max(inputWaveX(view, wave, 0), r.x + r.w);
         dl.fill({r.x, r.y, end - r.x, r.h}, p.bg);
@@ -192,7 +218,7 @@ void pad(DrawList& dl, const HomeView& view, int i, const UiContext& ctx)
 
 Box captureTagBox(const HomeView& view, const CaptureView::Bars& bars)
 {
-    const RectF wave = rectOf(kCaptureWave);
+    const RectF wave = waveBox(view.capture);
     const float w = bars.mark == Mark::Recording ? kCountW : kTagW + (needsShift(view.capture, bars) ? kShiftW : 0);
     float x = inputWaveX(view, wave, bars.from);
     if (bars.mark == Mark::Chosen) // over a short stretch it ends with it, clear of what comes
@@ -211,6 +237,8 @@ bool otherTagAt(const HomeView& view, int x, int y)
 void capturePage(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     wave(dl, view, ctx);
+    if (view.capture.window)
+        wholeTrack(dl, view, ctx);
     tag(dl, view, view.capture.other, ctx);
     tag(dl, view, view.capture.kept, ctx);
     for (int i = 0; i < 16; ++i)

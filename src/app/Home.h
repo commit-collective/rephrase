@@ -56,6 +56,8 @@
 #include "app/ClockIn.h"
 #include "app/DeckMatch.h"
 #include "app/DeleteHolds.h"
+#include "app/DirectCut.h"
+#include "app/DirectWindow.h"
 #include "app/DropGate.h"
 #include "app/FxKnobs.h"
 #include "app/FxPictures.h"
@@ -416,6 +418,7 @@ private:
     bool retro(int slot, const std::optional<PastBars::Span>& bars = {});
     // SHIFT + REC: what just played, or ended at `end`, on the first empty pad or over one that gives way
     bool recRetro(const std::optional<PastBars::Span>& bars = {});
+    bool onNextPad(const char* what, const std::function<bool(int slot, bool spare)>& take);
     int recPad() const;   // the slot REC records on if let go now, with SHIFT or without. -1: it cancels, or none can.
     int reusable() const; // the pad that gives way to a new take when none is empty, -1 for none
     // A new take over a playing one, which plays on until it is whole. `spare`: only if MAIN can spare it by then
@@ -473,6 +476,7 @@ private:
     void loadShown(int row);
     void fillCapture(double nowMs);
     void fillLoop(double nowMs);
+    void fillWindow();
     gui::home::CaptureView::Bars nextBars(double nowMs, int focus);
     gui::home::CaptureView::Bars comingBars(double nowMs) const;
     void touchWave(int x, int y);
@@ -485,7 +489,14 @@ private:
     TrackReader::Track trackOf(int deck) const;
     engine::Grid inputGrid() const;
     bool direct(int slot, bool retro, bool spare, const std::optional<PastBars::Span>& bars);
-    bool cancelDirect(int slot); // false when the pad waits for none
+    void readTake(int slot, bool spare, DirectCut cut, double beatsLeft);
+    void openWindow();
+    void moveWindow(int clicks, bool fine) noexcept;
+    void hearTrack(double nowMs);
+    void centreOnWindow(DeckClock& deck, double nowMs) const;
+    bool takeWindow(int slot, bool spare);
+    bool barsChosen() const noexcept { return window_.on() || past_.chosen(); } // what a pad or REC takes is on screen
+    bool cancelDirect(int slot);                                                // false when the pad waits for none
     void takeSnapshot();
     void coverDirects();
     void liftDirects();
@@ -547,6 +558,7 @@ private:
     engine::FxSlot mainFxNow() const noexcept;
     engine::TakeCommand mainFxCommand(engine::TakeCommand::Kind kind) const noexcept;
     const std::array<ParamId, 6>& knobs() const noexcept;
+    const std::array<ParamId, 6>& samplingKnobs() const noexcept;
     int knobTarget() const noexcept;
     void readSliceWave(std::uint32_t& budget);
     void setSampling(bool on);
@@ -704,6 +716,12 @@ private:
     static Beats beatsOf(const prolink::Player& p, int number, double nowMs);
     Beats beats_, masterBeats_; // the input's, and those the takes play on
     PastBars past_;             // the input's last bars
+    prolink::TrackKey heardOf_; // the track in PHONES, its analysis and its number there (engine/TrackSound.h)
+    const prolink::TrackWave* heardWave_ = nullptr;
+    std::uint8_t heardId_ = 0;
+    double stillMs_ = -1;       // since when the window plays with the deck stopped
+    DirectWindow window_;       // or the part of its track that a pad takes
+    prolink::TrackKey wholeOf_; // the track in view_.capture.whole
     struct Sent
     {
         Beats beats;

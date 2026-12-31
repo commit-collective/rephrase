@@ -69,6 +69,9 @@ from audio it already heard, even if you were performing.
 to the page you came from. A **BAR** key goes straight to a view. Opening another page, such as FX or PROJECT, leaves
 the sampling page too, and **BACK** returns to it. Leaving turns the monitor off, and a take that is armed or recording goes on. The bottom row of the screen shows what the knobs control.
 
+When a deck's track is read [straight from its stick](#take-it-straight-from-the-track), the page has one window instead of
+NEXT and LAST. The rest of this part is about LINE IN.
+
 The page shows the input's waveform over 12 bars, with now in the middle. The red part is what a pad will record, and an
 orange part is the loop the input is in. A deck shows what comes next too, once its track is read. LINE IN and MAIN show
 only what has played. While a deck whose track is read goes round a loop, the red part is inside the loop, since those
@@ -117,7 +120,8 @@ Choose a fixed length to ignore the player's loop and use your own grid. With IN
 [loop on MAIN](#loop-main) sets the length and the start in the same way.
 
 Tap a knob's name or value to reset it. INPUT returns to MASTER, LENGTH to LOOP, and GRID and OFFSET
-to their startup values. A value shows gray where a tap would put it, and white once you move it. Knobs 5 and 6 have no sampling assignments.
+to their startup values. A value shows gray where a tap would put it, and white once you move it. Knobs 5 and 6
+do nothing here, except with [a window on a track](#take-it-straight-from-the-track).
 
 ### Record, replace or cancel
 
@@ -173,8 +177,31 @@ before the change, into the previous source. A stop or load between two tracks d
 ### Take it straight from the track
 
 Without a way to switch what LINE IN hears, only one deck at a time can be recorded from there. Rephrase can instead
-read the phrase from the track on the player's USB stick or SD card, over LINK. The header then says **DIRECT** above the
-input deck, and you record as before: the same pads, LENGTH, GRID, REC and SHIFT.
+read the phrase from the track on the player's USB stick or SD card, over LINK. The header then says **DIRECT** in
+blue above the input deck. It says **LINE IN** there when the takes come from LINE IN, as they do until the track is read.
+
+The sampling page then has one red **window** on the track instead of NEXT and LAST. What is in it is what a pad takes, all
+at once, with the bars the deck has not played yet too. The strip under the waveform is the whole track, with the window and
+the deck on it.
+
+| Do this | What happens |
+|---|---|
+| Nothing | The window is on the bars playing now, and goes on with the deck. LENGTH sets how long it is. |
+| Turn SELECT | Moves the window by its own length. With SHIFT, by one step of GRID. It then stays where you put it. |
+| Turn 5 WINDOW | The same as SELECT, and shows the bar of the track the window starts on. It is gray while the window goes with the deck. Tap it to bring the window back. |
+| Turn 6 JUMP | Moves the window by 32 beats, as long as it stays in the track. |
+| Touch the waveform or the strip | Puts the window there. |
+| Push SELECT | Brings the window back to the bars playing now. |
+| Press a free pad, or REC for the next one | Takes the window. |
+| Hold REC and press a pad | Takes the window over that pad's take. |
+
+With LENGTH on LOOP, the window is on the loop the deck is in. SHIFT + a free pad and SHIFT + REC take the window too.
+
+PHONES play the deck's track while the input monitor is on, with the deck's fader down as well, so you need nothing on
+LINE IN to hear it. Move the window and PHONES go round it, in time with the deck, or on their own when it is paused. A new
+place in the track can take a moment to read, and is silent until then.
+
+On the other pages, REC takes the next bars and SHIFT + REC the last ones, as on LINE IN.
 
 **CAPTURE** in the settings chooses:
 
@@ -190,13 +217,15 @@ yourself, even one LINE IN doesn't hear. The knob then only reaches MASTER, MAIN
 
 What to expect:
 
-- The take is the track as it was mastered. The mixer's EQ and effects, scratches and key shifts are not on it.
+- The take is the track as it was mastered. The mixer's EQ and effects, scratches and key shifts are not on it, and PHONES
+  don't have them either.
+- PHONES follow the deck's tempo in pitch too, even with MASTER TEMPO on.
 - It has the track's own tempo and follows the master like any other take.
 - It can be ready before the deck has played it. A pad waiting for its track says READING THE TRACK. Over a take on
   MAIN, it comes in at the end of the bars you asked for.
-- An armed take reads the beats that come next in the track. SHIFT reads the beats before the playhead, even when you just
+- From another page, REC reads the beats that come next in the track. SHIFT + REC reads the beats before the playhead, even when you just
   jumped there with a hot cue.
-- OFFSET doesn't apply, as the cut is on the track's own beat grid.
+- OFFSET isn't on the knobs, as the cut is on the track's own beat grid.
 
 It works with MP3, WAV, AIFF and FLAC files analyzed by rekordbox. Rephrase records LINE IN instead for anything
 else, such as M4A files, streaming, vinyl, a track with no beat grid, or LENGTH on LOOP while MAIN
@@ -245,7 +274,8 @@ keeps hearing what MAIN played before.
   CUE stays on.
 - **SHIFT + SCENE** drops your changes. The pads go back to what they were when CUE came on, and CUE stays on. MAIN's effect
   keeps its settings.
-- **SHIFT + SAMPLING** adds LINE IN to PHONES on any page, without opening the sampling page. Tapping the IN meter does the same on
+- **SHIFT + SAMPLING** turns on the input monitor on any page, without opening the sampling page. It adds LINE IN to PHONES, or
+  the deck's track when that is read [straight from its stick](#take-it-straight-from-the-track). Tapping the IN meter does the same on
   the views that show it. The meter lights up when monitoring is on.
 
 CUE comes on at once when MAIN has already played its takes through since the last change. If not, SCENE blinks and the
@@ -936,7 +966,7 @@ the view you used last. **SHIFT + HOME** opens the [start page](#the-start-page)
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
 paused or about to start, the bar and the beat, the master's tempo or the own clock's, the deck the input follows and
 whether CUE is on. The box on the right reads PERFORM or SAMPLING, or TRACK in violet while the pads only select. SAMPLING is
-filled red. While the deck the input follows is in a loop, an orange box beside INPUT or DIRECT reads **LOOP** and how many beats it
+filled red. While the deck the input follows is in a loop, an orange box beside LINE IN or DIRECT reads **LOOP** and how many beats it
 is, on every page. C has the same box on the lane of each deck in a loop. It reads LOOP alone until Rephrase knows the length.
 The bar is Rephrase's own count of the master's bars
 since it started following them, not the bar of the master's track. The beat is the master's beat in the
@@ -1017,7 +1047,9 @@ The **SELECT** knob follows the view:
 - On view B it goes through the four pages of snapshots, as SHIFT + BAR 1 to 4 do.
 - On view C it zooms the timeline, in to the right and out to the left. The span goes from a quarter to four times the
   one set in Settings, between 1 and 16 bars. Push the knob to go back to the span in Settings.
-- On views A and D and in SAMPLING it does nothing.
+- In SAMPLING it moves the window on the deck's track, when that is read
+  [straight from its stick](#take-it-straight-from-the-track). With LINE IN it does nothing.
+- On views A and D it does nothing.
 
 On the start page, in the settings, the projects and the snapshots page it moves through the choices, and a push takes one.
 

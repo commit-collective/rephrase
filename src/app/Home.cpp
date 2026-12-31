@@ -206,6 +206,8 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
             zoom_ = 0;
         else if (onStart())
             loadShown(startFocus_);
+        else
+            window_.release();
         break;
     case H::Layout:
         if (fxPage())
@@ -373,7 +375,7 @@ void Home::rec()
 {
     const auto& takes = snap_.takes;
     const RecAct a = recAct(takes, recSlot_, page_);
-    if (past_.chosen() && ! a.cancel)
+    if (barsChosen() && ! a.cancel)
     {
         keepBars(a.slot);
         return;
@@ -416,12 +418,12 @@ constexpr auto kBarsGone = "THE CHOSEN BARS ARE GONE";
 void Home::recPress(bool retro)
 {
     recMs_ = lastFrameMs_;
-    recKey_.press(retro, past_.chosen(), ! retro && recAct(snap_.takes, recSlot_, page_).cancel);
+    recKey_.press(retro, barsChosen(), ! retro && recAct(snap_.takes, recSlot_, page_).cancel);
 }
 
 void Home::recLetGo()
 {
-    switch (recKey_.release(shift_, past_.chosen()))
+    switch (recKey_.release(shift_, barsChosen()))
     {
     case RecKey::Late::None:
         break;
@@ -432,7 +434,10 @@ void Home::recLetGo()
         askedMs_ = -1;
         break;
     case RecKey::Late::Retro:
-        recRetro();
+        if (window_.on()) // SHIFT or not, it is what shows
+            keepBars(-1);
+        else
+            recRetro();
         break;
     case RecKey::Late::Keep:
         keepBars(-1);
@@ -457,13 +462,13 @@ void Home::recPad(int slot)
         notify(heldText(slot));
         return;
     }
-    if (recKey_.gone(shift_, past_.chosen()))
+    if (recKey_.gone(shift_, barsChosen()))
     {
         notify(kBarsGone);
         return;
     }
     view_.takes.selected = slot;
-    const PadAct what = recPadAct(snap_.takes[static_cast<std::size_t>(slot)], recKey_.retro(shift_), past_.chosen());
+    const PadAct what = recPadAct(snap_.takes[static_cast<std::size_t>(slot)], recKey_.retro(shift_), barsChosen());
     recSlot_ = what == PadAct::Record || what == PadAct::Again ? slot : -1;
     act(what, slot);
 }
@@ -882,7 +887,7 @@ void Home::pad(int slot, double nowMs)
         recSlot_ = -1; // the pad acts on its take now: REC arms the next empty pad
     if (switchWaits(slot))
         return;
-    const PadAct what = padAct(snap_.takes[static_cast<std::size_t>(slot)], view_.sampling, shift_, past_.chosen());
+    const PadAct what = padAct(snap_.takes[static_cast<std::size_t>(slot)], view_.sampling, shift_, barsChosen());
     if (what != PadAct::HoldToDelete)
         return act(what, slot);
     if (recordedFrom(slot))
@@ -923,7 +928,10 @@ void Home::act(PadAct what, int slot)
         record(slot, false);
         return;
     case PadAct::Retro:
-        retro(slot);
+        if (window_.on())
+            keepBars(slot);
+        else
+            retro(slot);
         return;
     case PadAct::Main:
         if (gate_.on()) // it goes with the drop
@@ -1068,8 +1076,12 @@ const std::array<ParamId, 6>& Home::knobs() const noexcept
 {
     return groovePage()                   ? kGrooveKnobs
            : slicePages()                 ? kSliceKnobs
-           : nextTakes() && ! stemsPage() ? kSamplingKnobs
+           : nextTakes() && ! stemsPage() ? samplingKnobs()
                                           : kTakeKnobs;
+}
+const std::array<ParamId, 6>& Home::samplingKnobs() const noexcept
+{
+    return window_.on() ? kWindowKnobs : kSamplingKnobs;
 }
 int Home::knobTarget() const noexcept
 {
@@ -1227,6 +1239,16 @@ void Home::edit(const ParamEdit& e)
     case ParamId::Offset:
         t.offsetMs = editParam(e, t.offsetMs, startOffsetMs_, ctx);
         break;
+    case ParamId::Window:
+        if (e.kind == ParamEdit::Kind::Step)
+            moveWindow(e.value, e.fine);
+        else if (e.kind == ParamEdit::Kind::Reset)
+            window_.release();
+        return;
+    case ParamId::Jump:
+        if (window_.on() && e.kind == ParamEdit::Kind::Step)
+            window_.jump(e.value, param(e.id).def);
+        return;
     default:
         return;
     }
@@ -1277,7 +1299,7 @@ void Home::fillEncoders(double nowMs)
     }
     for (int knob = 1; knob <= 6; ++knob)
     {
-        const ParamId id = knobParam(kSamplingKnobs, knob);
+        const ParamId id = knobParam(samplingKnobs(), knob);
         int value = 0, start = 0;
         switch (id)
         {
@@ -1295,11 +1317,19 @@ void Home::fillEncoders(double nowMs)
             value = t.offsetMs;
             start = startOffsetMs_;
             break;
+        case ParamId::Window:
+            value = window_.fromBarOne();
+            break;
+        case ParamId::Jump:
+            value = param(id).def;
+            break;
         default:
             continue;
         }
         auto& view = e[static_cast<std::size_t>(knob - 1)];
         view = encoderView(id, value, ctx, start);
+        if (id == ParamId::Window) // gray while it goes with the deck
+            view.dim = ! window_.pinned();
         view.internal = id == ParamId::Input && gui::home::internalInput(value); // MAIN or a take: violet
         view.held = view.internal && recording();                                // darker while it cannot move
         if (id == ParamId::Input && value == 0 && view_.link.direct)             // it follows what LINE IN plays
@@ -1307,13 +1337,6 @@ void Home::fillEncoders(double nowMs)
             view.value = gui::home::inputText(view_.link.followed);
             view.dim = true;
         }
-    }
-    // The last pad pressed, when it holds a named take, where no knob is
-    if (t.selected >= 0 && ! t.cells[static_cast<std::size_t>(t.selected)].name.empty())
-    {
-        char text[24];
-        std::snprintf(text, sizeof text, "TAKE %d", t.selected + 1);
-        e[4] = {text, t.cells[static_cast<std::size_t>(t.selected)].name, false};
     }
 }
 
@@ -2019,11 +2042,11 @@ void Home::setSampling(bool on)
         setMode(samplingPress({view_.sampling, view_.inputMonitor}, false));
 }
 
-// The input monitor: LINE IN in PHONES with the takes. The engine never puts it on MAIN.
+// The input monitor: LINE IN, or the track DIRECT reads, in PHONES with the takes. The engine never puts it on MAIN.
 void Home::setInputMonitor(bool on)
 {
     view_.inputMonitor = on;
-    engine_.setInputMonitor(on);
+    engine_.setInputMonitor(on && ! view_.link.direct); // the deck's track is heard in its place (hearTrack)
     keptChanged_ = true;
     APP_LOG_INFO("app", "MONITOR %s", on ? "on" : "off");
 }
@@ -3448,6 +3471,10 @@ void Home::frame(double nowMs)
     if (capture && snap.retroWhy < 0 && ! gui::home::internalInput(picked_)) // retro takes are from LINE IN
         in.retro = {nowMs - static_cast<double>(snap.retroFromAgoMs), nowMs - static_cast<double>(snap.retroToAgoMs)};
     in.switches = switches_;
+    openWindow();
+    hearTrack(nowMs);
+    if (window_.on())
+        centreOnWindow(in.decks[static_cast<std::size_t>(view_.link.followed - 1)], nowMs);
     fillTimeline(view_.timeline, in);
     countBars();
     followPast(nowMs);

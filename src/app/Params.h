@@ -28,6 +28,8 @@ enum class ParamId : std::uint8_t
     Length, // beats, 0 LOOP: the deck's loop sets it
     Grid,   // beats
     Offset, // ms
+    Window, // where the window on a track starts, in beats after its first bar (DirectWindow)
+    Jump,   // beats a click moves that window by
     // Performing: the selected take's own (engine::TakeControls)
     Level,    // tenths of a dB
     Pitch,    // cents
@@ -46,12 +48,14 @@ enum class ParamId : std::uint8_t
 };
 
 // How a turn moves a value. Linear: by step, or fine step with SHIFT. List: along a list of values. The others are the
-// page's own: the decks present, the loop's slices, a halving LENGTH and a LENGTH that falls back to the deck's loop.
+// page's own: the decks present, the window's place in its track, the loop's slices, a halving LENGTH and a LENGTH that
+// falls back to the deck's loop.
 enum class Stepper : std::uint8_t
 {
     Linear,
     List,
     Decks,
+    Place,
     Slices,
     Halving,
     ListOrLoop,
@@ -75,6 +79,7 @@ enum class Show : std::uint8_t
     Gap,       // SILENCE, LOOP or PING-PONG
     Count,     // the number itself
     Bars,      // n BARS, OFF at 0
+    Place,     // BAR n of a track, or BAR n.b on another beat than its first
 };
 
 // The names of WARP and SLICE GAP, in their enums' order, for the strip and the settings
@@ -103,6 +108,8 @@ inline constexpr std::array<Param, static_cast<std::size_t>(ParamId::Count)> kPa
     {ParamId::Length, "LENGTH", "beats", 0, 32, 4, 1, 1, false, Stepper::ListOrLoop, kLengthBeats, Show::Beats},
     {ParamId::Grid, "GRID", "beats", 1, 16, 4, 1, 1, false, Stepper::List, kGridBeats, Show::Beats},
     {ParamId::Offset, "OFFSET", "ms", -500, 500, 0, 5, 1, false, Stepper::Linear, {}, Show::Ms},
+    {ParamId::Window, "WINDOW", "beats", 0, 0, 0, 1, 1, false, Stepper::Place, {}, Show::Place, false},
+    {ParamId::Jump, "JUMP", "beats", 32, 32, 32, 1, 1, false, Stepper::Place, {}, Show::Beats},
     {ParamId::Level,
      "LEVEL",
      "0.1 dB",
@@ -169,6 +176,9 @@ inline const Param& param(ParamId id) noexcept
 // Each page's knobs, 1 to 6
 inline constexpr std::array<ParamId, 6> kSamplingKnobs{ParamId::Input,  ParamId::Length, ParamId::Grid,
                                                        ParamId::Offset, ParamId::None,   ParamId::None};
+// With a window on a track, which is cut on the track's own beats
+inline constexpr std::array<ParamId, 6> kWindowKnobs{ParamId::Input, ParamId::Length, ParamId::Grid,
+                                                     ParamId::None,  ParamId::Window, ParamId::Jump};
 inline constexpr std::array<ParamId, 6> kTakeKnobs{ParamId::Level, ParamId::Pitch, ParamId::Filter,
                                                    ParamId::Start, ParamId::Loop,  ParamId::Position};
 inline constexpr std::array<ParamId, 6> kSliceKnobs{ParamId::Warp,  ParamId::Marker, ParamId::SliceGap,
@@ -239,6 +249,7 @@ inline int stepParam(ParamId id, int value, int steps, bool fine, const ParamCon
     case Stepper::Slices:
     case Stepper::Halving:
     case Stepper::Decks:
+    case Stepper::Place:
         break;
     }
     return value;
@@ -318,6 +329,7 @@ inline int setParam(ParamId id, int value, const ParamContext& c) noexcept
     case Stepper::Slices:
     case Stepper::Halving:
     case Stepper::Decks:
+    case Stepper::Place:
         break;
     }
     return value;
@@ -496,6 +508,11 @@ inline std::string showParam(ParamId id, int value, const ParamContext& c)
         return std::to_string(value);
     case Show::Bars:
         return value == 0 ? "OFF" : std::to_string(value) + " BARS";
+    case Show::Place:
+    {
+        const int beat = (value % 4 + 4) % 4, bar = (value - beat) / 4 + 1;
+        return "BAR " + std::to_string(bar) + (beat == 0 ? "" : "." + std::to_string(beat + 1));
+    }
     case Show::Gap:
         return kGapNames[static_cast<std::size_t>(std::clamp(value, p.min, p.max))];
     }

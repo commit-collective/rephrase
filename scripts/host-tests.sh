@@ -79,6 +79,8 @@ ${CXX:-c++} $flags tests/mix_file_test.cpp src/app/MixFile.cpp src/app/SessionFi
     src/base/os/posix/Time.cpp src/base/os/linux/File.cpp -o "$out/mix_file_test"
 ${CXX:-c++} $flags -I"$out" tests/timeline_test.cpp src/app/Timeline.cpp src/app/ShownTakes.cpp src/link/Analysis.cpp -o "$out/timeline_test"
 ${CXX:-c++} $flags tests/sequence_test.cpp src/app/Sequence.cpp src/app/ShownTakes.cpp -o "$out/sequence_test"
+${CXX:-c++} $flags tests/track_sound_test.cpp -o "$out/track_sound_test"
+${CXX:-c++} $flags tests/direct_window_test.cpp src/app/DirectWindow.cpp -o "$out/direct_window_test"
 ${CXX:-c++} $flags tests/past_bars_test.cpp src/app/PastBars.cpp src/app/Timeline.cpp src/app/ShownTakes.cpp src/engine/BeatGrid.cpp \
     src/link/Analysis.cpp -o "$out/past_bars_test"
 ${CXX:-c++} $flags -I"$out" tests/lanes_draw_test.cpp src/app/Timeline.cpp src/app/ShownTakes.cpp src/link/Analysis.cpp src/gui/core/FitText.cpp \
@@ -123,6 +125,8 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/timeline_test"
 "$out/sequence_test"
 "$out/past_bars_test"
+"$out/direct_window_test"
+"$out/track_sound_test"
 "$out/lanes_draw_test"
 "$out/wave_test"
 "$out/home_commands_test"

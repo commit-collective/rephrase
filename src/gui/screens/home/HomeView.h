@@ -291,6 +291,7 @@ struct TransportView
     float startBeats = -1; // Starting: beats until it plays
 };
 
+inline constexpr int kTimelinePx = 780; // its widest on the screen
 // SAMPLING: what a take keeps of the input, over its waveform on the timeline (app/PastBars.h). Places are in beats of
 // the input from now, `beatScale` of the timeline's to one of them.
 struct CaptureView
@@ -305,6 +306,7 @@ struct CaptureView
         Coming, // what the next take would record, or the armed one will
         Chosen, // the past ones a pad keeps
         Recording,
+        Window, // the part of the deck's track that a pad takes at once (app/DirectWindow.h)
     };
     struct Bars
     {
@@ -331,15 +333,20 @@ struct CaptureView
     Bars kept;                      // what a pad records or keeps now
     Bars other;                     // and what it would with SHIFT, or without it
     float loopFrom = 0, loopTo = 0; // the input's loop, none when empty
-    bool round = false;             // `kept` goes round it (inLoop), and there is no `other`
-    int recording = -1;             // the pad that records: 0 to 15
-    int recPad = -1;                // the one REC would record on, free or over its take. None while it would cancel.
-    int takeBeats = 4;              // how long the next take is
-    bool recHeld = false;           // REC is held: a press records on any pad, over its take too
-    int held = -1;                  // SHIFT holds this pad to delete its take
-    float heldShare = 0;            // and how far it is, 1 once it can be let go
-    int beatsDone = 0;              // recording: the beat it is on, from 1
-    int beatsTotal = 0;             // and its length
+    bool window = false;            // `kept` is a window on the deck's track, and there is no `other`
+    bool pinned = false;            // it was moved: the page stands still round it
+    float now = 0;                  // where the deck is then. All the places here are from the middle of the page
+    std::array<base::WaveColumn, kTimelinePx> whole{}; // the whole track
+    float wholeFrom = 0, wholeTo = 0, wholeNow = 0;    // the window and the deck in it, from 0 to 1
+    bool round = false;                                // `kept` goes round it (inLoop), and there is no `other`
+    int recording = -1;                                // the pad that records: 0 to 15
+    int recPad = -1;      // the one REC would record on, free or over its take. None while it would cancel.
+    int takeBeats = 4;    // how long the next take is
+    bool recHeld = false; // REC is held: a press records on any pad, over its take too
+    int held = -1;        // SHIFT holds this pad to delete its take
+    float heldShare = 0;  // and how far it is, 1 once it can be let go
+    int beatsDone = 0;    // recording: the beat it is on, from 1
+    int beatsTotal = 0;   // and its length
 };
 
 // The start page: the ways to begin
@@ -370,7 +377,6 @@ struct StartView
 
 // Where Rephrase stands among the decks: the master's bars across, now fixed, the input's waveform in the past, and
 // the takes as clips, where they were cut and where they play next. Places are in beats from now (app/Timeline.h).
-inline constexpr int kTimelinePx = 780;  // its widest on the screen
 inline constexpr int kTimelineRows = 16; // the clips' rows: one for each take, by pad
 inline constexpr int kShownRows = 8;     // the most rows A and C show: the takes that matter most, the rest counted
 // Layout A: all that is heard, from where it starts together to where it does again. It stands still.

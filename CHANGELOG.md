@@ -2,7 +2,7 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.17.0
 
 Rephrase now comes as a ZIP that is easier to put on a stick, with or without the start menu that DriftOS and DriftMix use.
 

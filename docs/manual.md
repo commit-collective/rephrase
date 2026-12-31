@@ -111,7 +111,8 @@ to fit.
 
 Rephrase starts in **LOOP** for length. When the player reports a 2, 4, 8, 16 or 32 beat loop, Rephrase
 uses its length and, when known, its start. Otherwise it uses the fallback length, initially 4 beats.
-Choose a fixed length to ignore the player's loop and use your own grid. With INPUT on MAIN, a
+Choose a fixed length to ignore the player's loop and use your own grid. It lasts until the input deck starts
+or changes a loop of one of these lengths, which puts LENGTH back on LOOP. With INPUT on MAIN, a
 [loop on MAIN](#loop-main) sets the length and the start in the same way.
 
 Tap a knob's name or value to reset it. INPUT returns to MASTER, LENGTH to LOOP, and GRID and OFFSET

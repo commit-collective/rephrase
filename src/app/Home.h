@@ -702,6 +702,14 @@ private:
         bool operator==(const Beats&) const noexcept = default;
     };
     static Beats beatsOf(const prolink::Player& p, int number, double nowMs);
+    // A new loop on the input deck sets LENGTH back to LOOP, as a length picked by hand is for the loop before it
+    void followNewLoop();
+    struct DeckLoop
+    {
+        int deck = 0;
+        std::uint32_t beats = 0, first = 0; // first is 0 when not known
+    };
+    DeckLoop deckLoop_;
     Beats beats_, masterBeats_; // the input's, and those the takes play on
     PastBars past_;             // the input's last bars
     struct Sent

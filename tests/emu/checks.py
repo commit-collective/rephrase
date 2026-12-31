@@ -44,7 +44,7 @@ STEM_TYPES = ((62, 116), (62, 202), (62, 288), (62, 374))  # on SCALE: DRUMS, BA
 FX_SELECT, FX_ON, FX_LEVEL_WORD = (5, 7), (6, 7), 0x5a  # FX_SELECT: the FX page
 PROJECT, HOME, BACK, BROWSE_PUSH, BROWSE = (5, 5), (1, 3), (1, 2), (1, 1), 0  # BROWSE: the browse knob's encoder
 POWER = (5, 4)
-KNOB_INPUT = 1  # the encoder of knob 1, INPUT in sampling mode
+KNOB_INPUT, KNOB_TAKE_LENGTH = 1, 2  # the encoders of knobs 1 and 2, INPUT and LENGTH in sampling mode
 KNOB_WARP, KNOB_MARKER = 1, 2  # on the SLICE page, MARKER on HOT SLICE too
 KNOB_VARY, KNOB_DISTURB = 1, 3  # on the HOT SLICE page
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
@@ -1429,6 +1429,26 @@ def check_direct(r, c):
     s.pump(2.5)
     launch(r, c, log, 1)
     heard("retro", bar_at(late) - 1)
+    # A loop sets LENGTH by itself, also after one picked by hand. Picked again, the take goes round the loop.
+    deck = int(r.log_text().rsplit("from deck ", 1)[1][0])
+    p.press(LIVE_SAMPLING)
+    s.pump(0.5)
+    s.send("enc %d 1" % KNOB_TAKE_LENGTH)  # 4 beats to 8
+    s.pump(0.5)
+    r.bench.post("api/deck/%d/loop/4" % deck)
+    try:
+        c.expect(log.wait("looping 1, 4 beats from", 6, s.pump), "the loop is not found: %s" % log.recent())
+        s.pump(0.5)
+        p.pad(4)
+        c.expect(log.wait("TAKE 5 from deck %d: 4 beats, 1 parts" % deck, 3, s.pump), "LENGTH is not the loop's: %s" % log.recent())
+        s.pump(0.5)
+        s.send("enc %d 1" % KNOB_TAKE_LENGTH)
+        s.pump(0.5)
+        p.pad(5)
+        line = log.wait("TAKE 6 from deck %d: 8 beats" % deck, 3, s.pump)
+        c.expect(line and " 1 parts" not in line, "8 beats do not go round the loop of 4: %s" % (line or log.recent()))
+    finally:
+        r.bench.post("api/deck/%d/loop/0" % deck)
 
     start("linein")
     p, s = Panel(r), r.session

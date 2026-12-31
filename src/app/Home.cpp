@@ -1585,6 +1585,7 @@ void Home::readLink(double nowMs)
     v.loopFirst = p.loopFirst;
 
     beats_ = beatsOf(p, v.followed, nowMs);
+    followNewLoop();
     if (const int deck = internal != 0 ? 0 : v.followed; deck != inputDeck_) // to another deck: marked on its lane
     {
         if (inputDeck_ != 0 && deck != 0)
@@ -1769,6 +1770,17 @@ Home::Beats Home::beatsOf(const prolink::Player& p, int number, double nowMs)
         b.track = p.track();
     }
     return b;
+}
+
+void Home::followNewLoop()
+{
+    const DeckLoop was = std::exchange(deckLoop_, {beats_.deck, beats_.loopBeats, beats_.loopFirst});
+    const bool same = was.deck == deckLoop_.deck && was.beats == deckLoop_.beats &&
+                      (was.first == deckLoop_.first || was.first == 0); // its place can be found after its length
+    if (same || engine::takeBeats(deckLoop_.beats, 0) == 0 || view_.takes.learnLength)
+        return;
+    view_.takes.learnLength = true;
+    sendSettings();
 }
 
 void Home::event(const engine::TakeEvent& e)

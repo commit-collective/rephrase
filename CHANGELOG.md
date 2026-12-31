@@ -33,6 +33,7 @@ with its key, and the screen takes about half the processor time it did.
 - In CUE, takes, snapshots and STOP take effect as you press and stay in time. CUE QUANTIZE in the settings makes them wait.
 - PROJECT lists the sessions you used last first, and closes once a session is loaded or started.
 - In CUE, STOP again once PHONES is silent turns CUE off and stops MAIN.
+- A new loop on the input deck sets LENGTH to follow it, also after you picked a length by hand.
 
 ### Views
 
@@ -108,6 +109,8 @@ with its key, and the screen takes about half the processor time it did.
 
 ### Fixes
 
+- The knobs, pads, keys and strip keep working while the settings are open.
+- With CAPTURE on AUTO or DIRECT, a take from a deck in a loop no longer runs past the loop's end.
 - Takes stay together when the tempo is far from the one they were cut at.
 - STOP flashes until the takes stop, as PLAY does until they start.
 

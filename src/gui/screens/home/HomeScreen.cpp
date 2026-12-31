@@ -295,6 +295,20 @@ float rowsText(DrawList& dl, const UiContext& ctx, float y, int hidden, const st
     return kRight - ctx.measure(TextStyleId::Label, text) - tk::space[5];
 }
 
+// The track's title and artist, from `x` to `right`
+void trackName(DrawList& dl, const LinkView& link, const UiContext& ctx, float x, float y, float right)
+{
+    const auto& p = ctx.palette;
+    const std::string title = fitted(ctx.measure, TextStyleId::Label, link.title.empty() ? "UNTITLED" : link.title,
+                                     (right - x) * (link.artist.empty() ? 1.0f : 0.65f));
+    dl.text(x, y, Align::Left, TextStyleId::Label, p.text, title);
+    if (link.artist.empty())
+        return;
+    const float ax = x + ctx.measure(TextStyleId::Label, title) + tk::space[4];
+    dl.text(ax, y, Align::Left, TextStyleId::Label, p.muted,
+            fitted(ctx.measure, TextStyleId::Label, link.artist, right - ax));
+}
+
 // The input deck and its track, as the drive it is on names it, or the input inside Rephrase, centred on `y`. The
 // note for the DJ at the right.
 void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y, float right = kRight)
@@ -305,7 +319,10 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y,
     right = noteText(dl, view, ctx, y, right);
     if (link.internal != 0) // cut from Rephrase itself: no deck, no track
     {
-        dl.text(kLeft, y, Align::Left, TextStyleId::Label, p.accent, inputText(link.internal));
+        const std::string input = inputText(link.internal);
+        dl.text(kLeft, y, Align::Left, TextStyleId::Label, p.accent, input);
+        if (link.internal == kInputLibrary && link.titleState == T::Found)
+            trackName(dl, link, ctx, kLeft + ctx.measure(TextStyleId::Label, input) + tk::space[4], y, right);
         return;
     }
     char text[64];
@@ -321,17 +338,7 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y,
     if (link.followed == 0)
         return;
     if (link.titleState == T::Found)
-    {
-        const std::string title = fitted(ctx.measure, TextStyleId::Label, link.title.empty() ? "UNTITLED" : link.title,
-                                         (right - x) * (link.artist.empty() ? 1.0f : 0.65f));
-        dl.text(x, y, Align::Left, TextStyleId::Label, p.text, title);
-        if (link.artist.empty())
-            return;
-        const float ax = x + ctx.measure(TextStyleId::Label, title) + tk::space[4];
-        dl.text(ax, y, Align::Left, TextStyleId::Label, p.muted,
-                fitted(ctx.measure, TextStyleId::Label, link.artist, right - ax));
-        return;
-    }
+        return trackName(dl, link, ctx, x, y, right);
     static constexpr const char* kSlots[] = {"", "", "SD", "USB"};
     const char* slot = link.trackSlot >= 2 && link.trackSlot <= 3 ? kSlots[link.trackSlot] : "DRIVE";
     if (link.trackId == 0)

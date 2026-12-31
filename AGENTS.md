@@ -48,6 +48,7 @@ The screen, the manual and the changelog call each thing by one name.
 | Snapshot | All the pads as they were when it was stored. RECALL brings it back |
 | Session | What PROJECT saves to the stick: the pads, the snapshots and the arrangement |
 | Start page | What Rephrase opens on, and SHIFT + HOME brings back |
+| LIBRARY | The input that takes from a track on a stick, and the page that picks it |
 | MAIN | What the audience hears |
 | PHONES | What the DJ hears in the headphones. CUE is the mode that parts it from MAIN |
 | Regroove | The page HOT SLICE opens. What each of its pads plays is a variation |

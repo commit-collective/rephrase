@@ -9,6 +9,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <vector>
 
 namespace prolink
 {
@@ -23,6 +24,32 @@ struct TrackText
 // The title, the artist and the files of the track `id` (its rekordbox id, as a status gives it). Nothing when
 // the file does not read or has no such track.
 std::optional<TrackText> findTrack(std::span<const std::uint8_t> pdb, std::uint32_t id);
+
+// What a list of tracks shows of one.
+struct ListedTrack
+{
+    std::uint32_t id = 0;
+    std::string title, artist; // the file's name when it has no title
+    double bpm = 0;
+    std::uint32_t durationMs = 0;
+};
+
+// A playlist or a folder of them, in the order of the tree. The tracks are places in Listing::tracks.
+struct ListedPlaylist
+{
+    std::string name;
+    int depth = 0;
+    bool folder = false;
+    std::vector<std::uint32_t> tracks;
+};
+
+// Every track of a drive by its title, and its playlists.
+struct Listing
+{
+    std::vector<ListedTrack> tracks;
+    std::vector<ListedPlaylist> playlists;
+};
+Listing listTracks(std::span<const std::uint8_t> pdb);
 
 // A DeviceSQL string at `at` in `data`, as UTF-8: short ASCII, long ASCII or long UTF-16LE. Empty when it does not
 // read. Cut after about `longest`

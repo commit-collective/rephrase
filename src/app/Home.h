@@ -159,6 +159,13 @@ struct HomeSettings
     std::string sessionsFolder;                                 // where sessions are saved, empty for nowhere
 };
 
+// A track from a drive's list, for INPUT's LIBRARY
+struct ListedInput
+{
+    prolink::TrackKey key;
+    std::string title, artist;
+};
+
 class Home
 {
 public:
@@ -214,6 +221,13 @@ public:
         setOver(overHome(p.kind) ? PageKind::Layout : p.kind);
         setLayout(p.layout);
     }
+    // INPUT's LIBRARY, for its page
+    bool loadTrack(ListedInput track); // false when INPUT cannot change now
+    bool fromLibrary() const noexcept { return picked_ == gui::home::kInputLibrary; }
+    const prolink::TrackKey& listedKey() const noexcept { return listed_.key; }
+    std::vector<prolink::Drive> deckDrives() const; // the drives the decks' tracks are on, each once
+    int deckOf(const prolink::Drive& drive) const noexcept;
+    base::os::Ipv4 linkAddress() const noexcept { return base::os::Ipv4{view_.link.address}; }
     // The settings page's changes that are taken at once
     void setInputMonitor(bool on);
     void setTakeName(std::string pattern) { takeName_ = std::move(pattern); }
@@ -485,8 +499,13 @@ private:
     void keepBars(int slot); // -1: where SHIFT + REC would put them
     // Takes read from the players' tracks (HomeDirect.cpp)
     bool wantsDirect() const noexcept;
-    void prepareDirect(); // has the input deck's track opened, and says whether it can be read
-    TrackReader::Track trackOf(int deck) const;
+    void prepareDirect(); // has the track that takes are read from opened, and says whether it can be read
+    // That track: the input deck's, or the library's
+    std::size_t trackPlace() const noexcept; // in keys_ and waves_, past their end for none
+    const DeckClock& trackClock() const noexcept;
+    TrackReader::Track track() const;
+    std::string missingTrack() const; // why the library's track cannot be taken
+    void refuseTrack();
     engine::Grid inputGrid() const;
     bool direct(int slot, bool retro, bool spare, const std::optional<PastBars::Span>& bars);
     void readTake(int slot, bool spare, DirectCut cut, double beatsLeft);
@@ -719,6 +738,7 @@ private:
     prolink::TrackKey heardOf_; // the track in PHONES, its analysis and its number there (engine/TrackSound.h)
     const prolink::TrackWave* heardWave_ = nullptr;
     std::uint8_t heardId_ = 0;
+    WindowRound round_;         // where PHONES are in the library's track
     double stillMs_ = -1;       // since when the window plays with the deck stopped
     DirectWindow window_;       // or the part of its track that a pad takes
     prolink::TrackKey wholeOf_; // the track in view_.capture.whole
@@ -739,7 +759,8 @@ private:
     bool inputSwitched_ = false;
     DeckMatch match_;
     int heardDeck_ = 0; // the deck LINE IN plays, 0 when not known or not asked
-    std::array<prolink::TrackKey, prolink::Titles::kWaves> keys_{}; // the decks' tracks
+    std::array<prolink::TrackKey, prolink::Titles::kWaves> keys_{}; // the decks' tracks, and the library's
+    bool deckDirect_ = false; // the input deck's track could be read, as INPUT last was on one
     struct Direct
     {
         std::uint32_t ticket = 0; // 0: none
@@ -818,9 +839,11 @@ private:
     std::array<CutMarks, 16> cuts_{};          // where each take was cut, for the timeline
     WaveHistory history_;                      // LINE IN's waveform, for the timeline
     int backBars_ = 4, aheadBars_ = 8;
-    std::array<DeckClock, 4> deckClocks_{};
-    WaveHistory mainHistory_;                                          // what the takes played on MAIN
-    std::array<std::shared_ptr<const prolink::TrackWave>, 4> waves_{}; // what deckClocks_ points to
+    std::array<DeckClock, prolink::Titles::kDeckWaves> deckClocks_{};
+    ListedInput listed_;      // the library's track, no key without one
+    DeckClock libraryClock_;  // the library's track, which no deck plays
+    WaveHistory mainHistory_; // what the takes played on MAIN
+    std::array<std::shared_ptr<const prolink::TrackWave>, prolink::Titles::kWaves> waves_{}; // what the clocks point to
     bool keptChanged_ = false;
 };
 } // namespace app

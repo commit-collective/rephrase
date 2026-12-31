@@ -986,6 +986,11 @@ void setBars(engine::TakeCommand& c, const std::optional<PastBars::Span>& bars) 
 
 bool Home::again(int slot, engine::TakeCommand::Kind kind, bool spare, const std::optional<PastBars::Span>& bars)
 {
+    if (fromLibrary())
+    {
+        refuseTrack();
+        return false;
+    }
     if (direct(slot, kind == engine::TakeCommand::Kind::Retro, spare, bars))
         return true;
     if (! inputSent()) // the engine would cut it from the old source or on the old deck's beats
@@ -1018,6 +1023,11 @@ bool Home::record(int slot, bool retro, const std::optional<PastBars::Span>& bar
         return false;
     if (switchWaits(slot))
         return false;
+    if (fromLibrary())
+    {
+        refuseTrack();
+        return false;
+    }
     if (direct(slot, retro, false, bars))
         return true;
     if (! inputSent()) // the engine would cut it from the old source or on the old deck's beats
@@ -1081,7 +1091,7 @@ const std::array<ParamId, 6>& Home::knobs() const noexcept
 }
 const std::array<ParamId, 6>& Home::samplingKnobs() const noexcept
 {
-    return window_.on() ? kWindowKnobs : kSamplingKnobs;
+    return window_.on() || fromLibrary() ? kWindowKnobs : kSamplingKnobs;
 }
 int Home::knobTarget() const noexcept
 {
@@ -1300,6 +1310,8 @@ void Home::fillEncoders(double nowMs)
     for (int knob = 1; knob <= 6; ++knob)
     {
         const ParamId id = knobParam(samplingKnobs(), knob);
+        if ((id == ParamId::Window || id == ParamId::Jump) && ! window_.on()) // the library has no track yet
+            continue;
         int value = 0, start = 0;
         switch (id)
         {
@@ -1438,10 +1450,10 @@ bool Home::recordedFrom(int slot) const noexcept
 }
 
 // MASTER, then the players on the link by number. A picked player that left stays in the list until another is picked.
-// KNOB 1: MASTER, the deck the input follows, 1 to 4, then MAIN and the takes (app/InputPick.h).
+// KNOB 1: MASTER, the deck the input follows, 1 to 4, then LIBRARY, MAIN and the takes (app/InputPick.h).
 void Home::selectInput(int steps)
 {
-    setInput(knobInput(picked_, view_.link.followed, steps, view_.link.direct));
+    setInput(knobInput(picked_, view_.link.followed, steps, deckDirect_));
 }
 
 // The deck the input follows (0: MASTER), or a source inside Rephrase. A deck of 1 to 4 fires input.select for the
@@ -1631,16 +1643,24 @@ void Home::readLink(double nowMs)
         if (source.present)
             keys[static_cast<std::size_t>(n - 1)] = {source.address, d.trackSlot, d.trackId};
     }
+    keys[prolink::Titles::kListedWave] = listed_.key;
     auto& titles = link_->titles();
     titles.wantWaves(base::os::Ipv4{s.state.address}, keys);
+    for (std::size_t i = 0; i < waves_.size(); ++i)
+    {
+        const auto a = titles.wave(static_cast<int>(i));
+        waves_[i] = a.key == keys[i] && a.key.id != 0 ? a.wave : nullptr;
+    }
+    libraryClock_ = {};
+    libraryClock_.number = 1;
+    libraryClock_.input = true;
+    libraryClock_.wave = waves_[prolink::Titles::kListedWave].get();
     for (int n = 1; n <= 4; ++n) // the decks of SAMPLING and view C
     {
         const auto& d = s.link.players[static_cast<std::size_t>(n)];
         auto& c = deckClocks_[static_cast<std::size_t>(n - 1)];
-        auto& wave = waves_[static_cast<std::size_t>(n - 1)];
+        const auto& wave = waves_[static_cast<std::size_t>(n - 1)];
         c = {};
-        const auto a = titles.wave(n - 1);
-        wave = a.key == keys[static_cast<std::size_t>(n - 1)] && a.key.id != 0 ? a.wave : nullptr;
         if (! d.present)
             continue;
         if (wave)
@@ -2046,7 +2066,7 @@ void Home::setSampling(bool on)
 void Home::setInputMonitor(bool on)
 {
     view_.inputMonitor = on;
-    engine_.setInputMonitor(on && ! view_.link.direct); // the deck's track is heard in its place (hearTrack)
+    engine_.setInputMonitor(on && ! view_.link.direct && ! fromLibrary()); // a track is heard in its place (hearTrack)
     keptChanged_ = true;
     APP_LOG_INFO("app", "MONITOR %s", on ? "on" : "off");
 }
@@ -2069,8 +2089,10 @@ void Home::readTakes(double nowMs)
     t.deckTempo = static_cast<float>(view_.link.tempo);
     // From MAIN, its own loop comes before the deck's, as in the engine
     const bool mainLoops = picked_ == gui::home::kInputMain && s.loop.spec.on();
-    t.loopBeats = engine::takeBeats(
-        mainLoops ? static_cast<std::uint32_t>(engine::Looper::wholeBeats(s.loop.spec)) : beats_.loopBeats, 0);
+    t.loopBeats = engine::takeBeats(mainLoops ? static_cast<std::uint32_t>(engine::Looper::wholeBeats(s.loop.spec))
+                                    : fromLibrary() ? 0
+                                                    : beats_.loopBeats,
+                                    0);
     // Many takes can finish on one bar: their overviews are read a slice a turn and their hits one take a turn, so the
     // screen never waits for a whole set of takes.
     std::uint32_t budget = kOverviewFramesPerTurn;
@@ -3135,6 +3157,13 @@ void Home::readTitle()
     auto& v = view_.link;
     if (link_ == nullptr)
         return;
+    if (fromLibrary())
+    {
+        v.title = listed_.title;
+        v.artist = listed_.artist;
+        v.titleState = listed_.key.id != 0 ? T::Found : T::None;
+        return;
+    }
     const auto& s = link_->read();
     const auto& p = s.link.players[static_cast<std::size_t>(v.followed)];
     const bool known = p.present && p.trackId != 0 && p.trackSource >= 1 && p.trackSource <= prolink::kMaxPlayer;
@@ -3473,8 +3502,13 @@ void Home::frame(double nowMs)
     in.switches = switches_;
     openWindow();
     hearTrack(nowMs);
-    if (window_.on())
-        centreOnWindow(in.decks[static_cast<std::size_t>(view_.link.followed - 1)], nowMs);
+    if (capture && fromLibrary()) // its track alone, whatever the decks play
+    {
+        in.decks = {};
+        in.decks[0] = libraryClock_;
+    }
+    if (capture && window_.on())
+        centreOnWindow(in.decks[fromLibrary() ? 0 : trackPlace()], nowMs);
     fillTimeline(view_.timeline, in);
     countBars();
     followPast(nowMs);

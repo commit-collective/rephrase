@@ -11,6 +11,7 @@
 namespace app
 {
 class Home;
+class LibraryPage;
 class ProjectPage;
 class SnapshotsPage;
 class SettingsPage;
@@ -18,8 +19,8 @@ class SettingsPage;
 class Navigator
 {
 public:
-    Navigator(Home& home, SettingsPage& settings, ProjectPage& project, SnapshotsPage& snapshots)
-        : home_(home), settings_(settings), project_(project), snapshots_(snapshots)
+    Navigator(Home& home, SettingsPage& settings, ProjectPage& project, SnapshotsPage& snapshots, LibraryPage& library)
+        : home_(home), settings_(settings), project_(project), snapshots_(snapshots), library_(library)
     {
     }
 
@@ -42,11 +43,13 @@ private:
     void back();
     void home();
     void toggle(PageKind kind);
+    bool picksTrack() const;
 
     Home& home_;
     SettingsPage& settings_;
     ProjectPage& project_;
     SnapshotsPage& snapshots_;
+    LibraryPage& library_;
     PageHistory history_;
     bool shift_ = false;
 };

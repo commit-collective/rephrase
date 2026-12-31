@@ -12,6 +12,7 @@
 #include "app/FileWriter.h"
 #include "app/Gui.h"
 #include "app/Home.h"
+#include "app/LibraryPage.h"
 #include "app/MidiSync.h"
 #include "app/Navigator.h"
 #include "app/PanelInput.h"
@@ -35,6 +36,7 @@
 #include "engine/Engine.h"
 #include "gui/screens/home/HomeScreen.h"
 #include "gui/screens/keyboard/KeyboardScreen.h"
+#include "gui/screens/library/LibraryScreen.h"
 #include "gui/screens/project/ProjectScreen.h"
 #include "gui/screens/settings/SettingsScreen.h"
 #include "gui/screens/snapshots/SnapshotsScreen.h"
@@ -301,6 +303,7 @@ int run(hal::PlatformSettings settings)
         }
     }
 
+    const std::string stick = base::os::environment("BOOTMENU_STICK").value_or("");
     // Pro DJ Link on its own thread: Rephrase follows the players and announces itself outside their numbers.
     std::unique_ptr<prolink::Link> link;
     if (get(settings, "link", "1") == "1")
@@ -314,6 +317,7 @@ int run(hal::PlatformSettings settings)
         ls.switchPort = platform.board().id == "djs1000";
         link = std::make_unique<prolink::Link>(ls);
         link->titles().benchAnalysis = get(settings, "bench_analysis");
+        link->titles().stick = get(settings, "bench_stick", stick);
         if (auto r = link->start(map); ! r)
         {
             APP_LOG_WARN("link", "LINK unavailable: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
@@ -391,18 +395,17 @@ int run(hal::PlatformSettings settings)
         midiSync.emplace(map, engine, *midi, midiSyncMode(settingOf(settings, "midi_sync")));
     // The settings page writes the file the boot menu hands the settings from, <stick>/<id>.conf, else the data
     // folder's
-    const auto stick = base::os::environment("BOOTMENU_STICK");
     SettingsPage settingsPage(settings,
-                              stick && ! stick->empty()
-                                  ? *stick + "/" + (appId && ! appId->empty() ? *appId : std::string{APP_NAME}) +
-                                        ".conf"
+                              ! stick.empty()
+                                  ? stick + "/" + (appId && ! appId->empty() ? *appId : std::string{APP_NAME}) + ".conf"
                                   : settingsFile,
                               files);
     gui::settings::SettingsScreen settingsScreen;
     ProjectPage projectPage(home);
     SnapshotsPage snapshotsPage(home);
+    LibraryPage libraryPage(home, link.get());
     gui::keyboard::KeyboardScreen keyboardScreen;
-    Navigator navigator(home, settingsPage, projectPage, snapshotsPage);
+    Navigator navigator(home, settingsPage, projectPage, snapshotsPage, libraryPage);
     Gui gui;
     std::unique_ptr<hal::RenderSurface> surface;
     if (auto* display = platform.display())
@@ -502,10 +505,11 @@ int run(hal::PlatformSettings settings)
                     continue;
                 if (settingsPage.isOpen())
                     settingsPage.touch(t.x, t.y, now);
-                else if (projectPage.isOpen() || snapshotsPage.isOpen())
+                else if (projectPage.isOpen() || snapshotsPage.isOpen() || libraryPage.isOpen())
                 {
                     const bool taken = projectPage.isOpen() ? projectPage.touch(t.x, t.y, navigator.shiftHeld(), now)
-                                                            : snapshotsPage.touch(t.x, t.y, now);
+                                       : snapshotsPage.isOpen() ? snapshotsPage.touch(t.x, t.y, now)
+                                                                : libraryPage.touch(t.x, t.y);
                     if (! taken) // the knobs' strip is Home's
                         home.touchKnob(t.x, t.y);
                 }
@@ -520,6 +524,8 @@ int run(hal::PlatformSettings settings)
             projectPage.frame(now, navigator.shiftHeld());
         if (snapshotsPage.isOpen())
             snapshotsPage.frame();
+        if (libraryPage.isOpen())
+            libraryPage.frame();
         navigator.frame();
         for (const auto& key : settingsPage.takeChanged())
         {
@@ -614,6 +620,8 @@ int run(hal::PlatformSettings settings)
                         gui::project::build(dl, projectPage.view(), home.view(), ctx);
                     else if (snapshotsPage.isOpen())
                         gui::snapshots::build(dl, snapshotsPage.focus(), home.view(), ctx);
+                    else if (libraryPage.isOpen())
+                        gui::library::build(dl, libraryPage.view(), home.view(), ctx);
                     else
                         screen.build(dl, home.view(), ctx);
                 }))

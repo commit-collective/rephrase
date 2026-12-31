@@ -27,6 +27,7 @@ add_executable(${APP_NAME}
     MixFile.cpp
     Navigator.cpp
     PastBars.cpp
+    LibraryPage.cpp
     ProjectPage.cpp
     SnapshotsPage.cpp
     Sequence.cpp

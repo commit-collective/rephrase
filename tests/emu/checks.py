@@ -32,6 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import rig  # noqa: E402
 import clicks  # noqa: E402
+from deckbench.protocols.pdb import build_pdb, device_string, track_row  # noqa: E402  (on the path through rig)
 from layout import lamp_level, rgb_lamp  # noqa: E402  (the emulator's app/, on the path through rig)
 
 LIVE_SAMPLING, SHIFT, MUTE, PLAY, STOP, REC = (5, 6), (2, 0), (1, 4), (2, 3), (2, 2), (2, 1)
@@ -1363,16 +1364,124 @@ def wave_colours(s):
     return seen
 
 
-def bench_analysis(r):
-    """Gives every deck's track the analysis of coloured_track()."""
-    r.sh_data("mkdir -p rephrase/bench")
+def put_data(r, path, data):
+    """Writes `data` to a file of the data folder."""
+    r.sh_data("mkdir -p '%s'" % os.path.dirname(path))
+    r.sh_data("printf %s | base64 -d > '%s'" % (base64.b64encode(zlib.compress(data)).decode(), path))
+    r.sh_data("python3 -c 'import sys,zlib; p=sys.argv[1]; d=zlib.decompress(open(p,\"rb\").read()); "
+              "open(p,\"wb\").write(d)' '%s'" % path)
+
+
+def bench_analysis(r, folder="rephrase/bench"):
+    """Gives every deck's track the analysis of coloured_track(), or a track on a stick with `folder` the one of it."""
     for name, data in zip(("ANLZ0000.DAT", "ANLZ0000.EXT"), coloured_track()):
-        r.sh_data("printf %s | base64 -d > rephrase/bench/%s" % (base64.b64encode(zlib.compress(data)).decode(), name))
-        r.sh_data("python3 -c 'import sys,zlib; p=sys.argv[1]; d=zlib.decompress(open(p,\"rb\").read()); "
-                  "open(p,\"wb\").write(d)' rephrase/bench/%s" % name)
+        put_data(r, "%s/%s" % (folder, name), data)
 
 
 DIRECT_SHIFT = 12  # the clicks of the file on the drive are this many indices past the ones LINE IN hears
+
+
+def stick_library():
+    """export.pdb of a stick with one track, whose analysis the row names too."""
+    path, analysis = "/Contents/track.wav", "/PIONEER/USBANLZ/P001/00000001/ANLZ0000.DAT"
+    pdb = bytearray(build_pdb({7: ("CLICKS", path)}))
+    row, size = 2 * 4096 + 0x28, len(track_row(7, "CLICKS", path))
+    text = device_string(analysis)
+    pdb[row + size:row + size + len(text)] = text
+    struct.pack_into("<H", pdb, row + 0x5e + 2 * 14, size)
+    struct.pack_into("<I", pdb, row + 0x38, int(clicks.BPM * 100))
+    struct.pack_into("<H", pdb, row + 0x54, int(256 * 60 / clicks.BPM))
+    return bytes(pdb)
+
+
+def check_library(r, c):
+    """A track picked from the stick's library is sampled with no deck playing it: PHONES go round the window on the
+    decks' beats, a pad takes it, and MAIN plays that take. LINE IN is not heard and not recorded."""
+    path = os.path.join(OUT, "track.wav")
+    clicks.make_track(path, beats=256, first=DIRECT_SHIFT)
+    stick = "rephrase/stick"
+    bench_analysis(r, stick + "/PIONEER/USBANLZ/P001/00000001")
+    put_data(r, stick + "/PIONEER/rekordbox/export.pdb", stick_library())
+    r.sh_data("mkdir -p %s/Contents && cp '%s' %s/Contents/track.wav" % (stick, rig.linux_path(path), stick))
+    r.sh_data("printf 'bench_stick=%s/%s\\n' > rephrase/rephrase.conf" % (UNIT_DATA, stick))
+    r.reset(keep_data=True)
+    p, s, log = Panel(r), r.session, Log(r)
+
+    p.press(LIVE_SAMPLING)
+    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling")
+    for _ in range(6):  # past the decks
+        s.send("enc %d 1" % KNOB_INPUT)
+        s.pump(0.2)
+        if "INPUT LIBRARY" in r.log_text():
+            break
+    s.shot(os.path.join(OUT, "library_none.png"))
+    p.pad(0)
+    s.pump(0.5)
+    p.press(BROWSE_PUSH)
+    c.expect(log.wait("LIBRARY open", 3, s.pump), "SELECT does not open LIBRARY: %s" % log.recent())
+    c.expect("TAKE 1" not in r.log_text(), "a pad records with no track picked")
+    s.pump(0.5)
+    p.hold(SHIFT, True)
+    for _ in range(4):  # past the decks' drives, to the stick
+        s.send("enc %d 1" % BROWSE)
+        s.pump(0.2)
+    p.hold(SHIFT, False)
+    c.expect(log.wait("LIST this unit's stick: 1 tracks", 12, s.pump), "the stick is not listed: %s" % log.recent())
+    s.pump(0.5)
+    s.shot(os.path.join(OUT, "library.png"))
+    p.press(BROWSE_PUSH)
+    c.expect(log.wait("LIBRARY track 7", 3, s.pump), "the track is not picked: %s" % log.recent())
+    c.expect(log.wait("OPEN track 7", 5, s.pump), "the track is not opened: %s" % log.recent())
+    s.pump(1)
+    s.shot(os.path.join(OUT, "library_track.png"))
+
+    def phones(what, n):
+        found = decode(s.record(4.0, which=1))
+        c.measure(what, [k.left for k in found])
+        want = sorted((k + DIRECT_SHIFT) % clicks.STEPS for k in bar(n))
+        c.expect(len(found) >= 6 and sorted({k.left for k in found}) == want,
+                 "%s: PHONES play %s, not %s" % (what, c.measures[what], want))
+        _, worst = spacing(found)
+        c.expect(worst < BEAT_LIMIT, "%s: a beat is off by %.1f ms" % (what, ms(worst)))
+
+    def take(what, pad, n):
+        p.pad(pad)
+        c.expect(log.wait("TAKE %d from the library" % (pad + 1), 3, s.pump), "a pad does not take it: %s" % log.recent())
+        c.expect(log.wait("finished:", 5, s.pump), "the take does not finish: %s" % log.recent())
+        p.press(LIVE_SAMPLING)
+        c.expect(log.wait("MODE PERFORMING", 3, s.pump), "SAMPLING does not leave sampling")
+        launch(r, c, log, pad)
+        s.pump(2.2)
+        main = s.record(3.0)
+        found = decode(main)
+        want = sorted((k + DIRECT_SHIFT) % clicks.STEPS for k in bar(n))
+        c.measure(what, [k.left for k in found])
+        c.expect(len(found) >= 5 and sorted({k.left for k in found}) == want,
+                 "%s: MAIN plays %s, not %s" % (what, c.measures[what], want))
+        _, worst = spacing(found)
+        c.expect(worst < BEAT_LIMIT, "%s: a beat is off by %.1f ms" % (what, ms(worst)))
+
+    phones("phones", 0)
+    take("take", 0, 0)
+    p.press(LIVE_SAMPLING)
+    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling again")
+    # MAIN plays the take while PHONES have the window: the same beat of the bar at the same time
+    main, ph = (decode(x) for x in s.record_both(3.0))
+    met = pairs(main, ph)
+    c.expect(len(met) >= MATCHED and all((a.left - b.left) % 4 == 0 for a, b in met), "PHONES are on other beats: %s" % met)
+    if met:
+        c.measure("phones_off_ms", ms(median([a.frame - b.frame for a, b in met])))
+        c.expect(abs(c.measures["phones_off_ms"]) < 5, "PHONES are %.1f ms off MAIN" % c.measures["phones_off_ms"])
+    for knob, turns in ((BROWSE, 1), (KNOB_JUMP, 1), (KNOB_WINDOW, 2), (KNOB_JUMP, -1)):
+        for _ in range(abs(turns)):
+            s.send("enc %d %d" % (knob, 1 if turns > 0 else -1))
+            s.pump(0.3)
+    s.pump(1)
+    phones("phones_moved", 3)
+    s.shot(os.path.join(OUT, "library_moved.png"))
+    p.pad(0)  # stops the take, for the next to be alone
+    s.pump(2.5)
+    take("moved", 1, 3)
 
 
 def check_direct(r, c):
@@ -2504,7 +2613,7 @@ def check_standby(r, c):
 
 
 CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", check_retro), ("bars", check_bars),
-          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("rearm", check_rearm), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("arranger_wav", check_arranger_wav), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("vary", check_vary), ("waves", check_waves), ("direct", check_direct), ("stems", check_stems), ("stems_ahead", check_stems_ahead), ("stem_swap", check_stem_swap), ("effects", check_effects),
+          ("stop_play", check_stop_play), ("rerecord", check_rerecord), ("undo", check_undo), ("gesture", check_gesture), ("snapshot", check_snapshot), ("rearm", check_rearm), ("copy", check_copy), ("loop", check_loop), ("session", check_session), ("arranger", check_arranger), ("arranger_wav", check_arranger_wav), ("sources", check_sources), ("tempo", check_tempo), ("slice", check_slice), ("groove", check_groove), ("vary", check_vary), ("waves", check_waves), ("direct", check_direct), ("library", check_library), ("stems", check_stems), ("stems_ahead", check_stems_ahead), ("stem_swap", check_stem_swap), ("effects", check_effects),
           ("grid_loss", check_grid_loss), ("own_clock", check_own_clock), ("no_decks", check_no_decks), ("clock_in", check_clock_in), ("settings", check_settings), ("midi_sync", check_midi_sync), ("input_vs_master", check_input_vs_master),
           ("drop", check_drop), ("catch", check_catch), ("cue", check_cue), ("half_double", check_half_double),
           ("half_double_fast", check_half_double_fast), ("reconnect", check_reconnect),

@@ -162,6 +162,48 @@ void ends()
     p.at(8, 0, 0);
     CHECK(! p.window.on());
 }
+
+// A track that no deck plays: the window starts on its first bar, stays where it is moved, and PHONES go round it
+void still()
+{
+    Page p;
+    p.in.still = true;
+    p.at(40, 3, 4);
+    CHECK(p.window.pinned());
+    p.window.move(8);
+    CHECK(p.at(40, 11, 4) && p.window.pinned());
+    p.window.release();
+    CHECK(p.at(40, 11, 4) && p.window.pinned());
+    p.window.close(); // INPUT was elsewhere meanwhile
+    CHECK(p.at(40, 11, 4) && p.window.pinned());
+
+    // Alone, at the track's own tempo of 120
+    app::WindowRound r;
+    auto a = r.at(p.grid, 11, 4, {}, 1000);
+    CHECK(near(a.beat, 11) && near(a.speed, 1));
+    a = r.at(p.grid, 11, 4, {}, 2250);
+    CHECK(near(a.beat, 13.5));
+    a = r.at(p.grid, 11, 4, {}, 3250);
+    CHECK(near(a.beat, 11.5));
+    // On a clock of 126: bar on bar, and faster
+    a = r.at(p.grid, 11, 4, {true, 2.25, 126, false}, 3260);
+    CHECK(near(a.beat, 13.25) && near(a.speed, 1.05));
+    // Moved by a beat, the bars stay on the clock's
+    a = r.at(p.grid, 12, 4, {true, 0, 126, false}, 3270);
+    CHECK(near(a.beat, 15));
+    // The whole of a longer window is played
+    r.stop();
+    double last = 0;
+    for (int i = 0; i <= 28; ++i)
+        last = r.at(p.grid, 11, 16, {true, std::fmod(i * 0.5, 4), 120, false}, 1000 + i * 250).beat;
+    CHECK(near(last, 25));
+    // A clock at half the track's tempo, taken twice
+    r.stop();
+    a = r.at(p.grid, 11, 4, {true, 1, 61, true}, 0);
+    CHECK(near(a.beat, 13) && near(a.speed, 122.0 / 120));
+    a = r.at(p.grid, 11, 4, {true, 1, 61, false}, 0);
+    CHECK(near(a.speed, 61.0 / 120));
+}
 } // namespace
 
 int main()
@@ -172,6 +214,7 @@ int main()
     jumps();
     picks();
     ends();
+    still();
     std::printf(failures == 0 ? "direct_window_test: ok\n" : "direct_window_test: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

@@ -68,9 +68,13 @@ void DirectWindow::follow(const Input& in)
         const auto bar =
             std::find_if(in.grid.begin(), in.grid.end(), [](const prolink::GridBeat& b) { return b.barBeat == 1; });
         origin_ = barOne_ = bar == in.grid.end() ? 1 : static_cast<int>(bar - in.grid.begin()) + 1;
+        if (in.still)
+            first_ = origin_;
     }
     last_ = static_cast<int>(in.grid.size());
-    now_ = in.now;
+    pinned_ = pinned_ || in.still;
+    if (! in.still)
+        now_ = in.now;
     beats_ = in.length;
     if (pinned_)
         first_ = held(first_);
@@ -106,5 +110,33 @@ void DirectWindow::pick(double beat) noexcept
     origin_ = first_;
     first_ = to;
     pinned_ = now_ < to || now_ >= to + beats_;
+}
+
+WindowRound::Place WindowRound::at(std::span<const prolink::GridBeat> grid, int first, int beats, const Clock& clock,
+                                   double nowMs) noexcept
+{
+    const auto wrap = [](double x, double by) { return x - by * std::floor(x / by); };
+    if (lastMs_ < 0)
+        into_ = 0;
+    const double here = first + std::floor(wrap(into_, beats));
+    const double own = 60000 / (msAt(grid, here + 1) - msAt(grid, here));
+    double times = 1; // the clock's tempo is taken twice or half, whichever is the closest to the track's
+    if (clock.valid && clock.halfDouble)
+        for (const double t : {0.5, 2.0})
+            if (std::fabs(std::log(clock.bpm * t / own)) < std::fabs(std::log(clock.bpm * times / own)))
+                times = t;
+    const double bpm = clock.valid ? clock.bpm * times : own;
+    if (lastMs_ >= 0)
+        into_ += (nowMs - lastMs_) * bpm / 60000;
+    lastMs_ = nowMs;
+    if (clock.valid)
+    {
+        // Bar on bar, as far as the window's length and the clock's bar allow it
+        const double period = std::min(beats % 4 == 0 ? 4.0 : beats < 4 ? beats : 1.0, 4 * times);
+        const double off = clock.beat * times - barPhase(grid, first + into_);
+        into_ += off - period * std::round(off / period);
+    }
+    into_ = wrap(into_, beats);
+    return {first + into_, bpm / own};
 }
 } // namespace app

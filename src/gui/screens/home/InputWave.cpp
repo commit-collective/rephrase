@@ -13,10 +13,10 @@ namespace gui::home
 {
 namespace
 {
-// The input's lane, none for Rephrase's own sound
+// The input's lane, none for Rephrase's own takes
 const TimelineView::Lane* laneOf(const HomeView& view)
 {
-    return view.link.internal == 0 ? inputLane(view.timeline) : nullptr;
+    return view.link.internal == 0 || view.link.internal == kInputLibrary ? inputLane(view.timeline) : nullptr;
 }
 Axis inputAxis(const HomeView& view, const RectF& r)
 {

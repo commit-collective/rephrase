@@ -1,6 +1,7 @@
 #include "app/Navigator.h"
 
 #include "app/Home.h"
+#include "app/LibraryPage.h"
 #include "app/ProjectPage.h"
 #include "app/SettingsPage.h"
 #include "app/SnapshotsPage.h"
@@ -17,6 +18,8 @@ Page Navigator::current() const
         p.kind = PageKind::Project;
     else if (snapshots_.isOpen())
         p.kind = PageKind::SnapshotTable;
+    else if (library_.isOpen())
+        p.kind = PageKind::Library;
     return p;
 }
 
@@ -100,7 +103,7 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
         toggle(PageKind::Arranger);
         return true;
     }
-    // A layout or the mode picked under PROJECT or the snapshots is shown, not left out of sight
+    // A layout or the mode picked under PROJECT, the snapshots or LIBRARY is shown, not left out of sight
     if (press && ! shift_ && overHome(current().kind))
     {
         if (e.control >= C::Bar1 && e.control <= C::Bar4)
@@ -111,10 +114,23 @@ bool Navigator::control(const hal::ControlEvent& e, double nowMs)
         if (e.control == C::LiveSampling) // Home does the rest
             show({PageKind::Layout, home_.page().layout});
     }
-    return project_.control(e, shift_, nowMs) || snapshots_.control(e, shift_, nowMs);
+    if (e.control == C::SelectorPush && press && ! shift_ && picksTrack())
+    {
+        open({PageKind::Library});
+        return true;
+    }
+    return project_.control(e, shift_, nowMs) || snapshots_.control(e, shift_, nowMs) || library_.control(e, shift_);
 }
 
-// The start page's cards, and SNAPSHOTS over view B's step keys, which opens the table of them all
+// SAMPLING with INPUT on LIBRARY, where the push of the browse knob picks the track
+bool Navigator::picksTrack() const
+{
+    const Page p = current();
+    return p.kind == PageKind::Layout && p.sampling && home_.fromLibrary();
+}
+
+// The start page's cards, SAMPLING's waveform with no track from LIBRARY yet, and SNAPSHOTS over view B's step keys,
+// which opens the table of them all
 bool Navigator::touch(int x, int y)
 {
     if (const auto card = gui::home::startCardAt(gui::home::frameOf(home_.view()), x, y))
@@ -130,6 +146,11 @@ bool Navigator::touch(int x, int y)
             open({PageKind::Settings});
         if (*card == Card::Controls)
             settings_.showControls();
+        return true;
+    }
+    if (picksTrack() && home_.listedKey().id == 0 && gui::home::kCaptureWave.holds(x, y))
+    {
+        open({PageKind::Library});
         return true;
     }
     if (gui::home::frameOf(home_.view()) != gui::home::Frame::Pads || ! gui::home::kSnapshotsName.holds(x, y))
@@ -167,6 +188,8 @@ void Navigator::frame()
     const PageKind shown = current().kind;
     if (home_.takeSessionChange() && (shown == PageKind::Project || shown == PageKind::Start)) // their job is done
         home();
+    if (library_.takeLoaded()) // on to take from it
+        open({PageKind::Layout, 0, true});
     history_.seen(current());
 }
 
@@ -191,6 +214,10 @@ void Navigator::show(const Page& p)
         snapshots_.open();
     else
         snapshots_.close();
+    if (p.kind == PageKind::Library)
+        library_.open();
+    else
+        library_.close();
     Page under = p;
     if (overHome(p.kind))
         under.kind = home_.page().kind; // Home's page stays as it was under this one

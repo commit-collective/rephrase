@@ -80,7 +80,7 @@ public:
 private:
     struct OpenTrack;
     static constexpr std::chrono::seconds kRetry{10};
-    static constexpr std::size_t kKept = 4; // open tracks, one for each deck
+    static constexpr std::size_t kKept = 5; // open tracks, one for each deck and one from LIBRARY
 
     void run();
     OpenTrack* open(const Track& track, std::string& error);

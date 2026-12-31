@@ -136,6 +136,70 @@ Bytes makePdb()
     return pdb;
 }
 
+Bytes listRow(std::uint32_t parent, std::uint32_t order, std::uint32_t id, bool folder, const std::string& name)
+{
+    Bytes row(0x14);
+    le32(row, 0, parent);
+    le32(row, 8, order);
+    le32(row, 12, id);
+    le32(row, 16, folder ? 1 : 0);
+    const Bytes s = shortAscii(name);
+    row.insert(row.end(), s.begin(), s.end());
+    return row;
+}
+
+Bytes entryRow(std::uint32_t order, std::uint32_t track, std::uint32_t list)
+{
+    Bytes row(12);
+    le32(row, 0, order);
+    le32(row, 4, track);
+    le32(row, 8, list);
+    return row;
+}
+
+void testListing()
+{
+    Bytes pdb(5 * kPage);
+    le32(pdb, 4, kPage);
+    le32(pdb, 8, 4);
+    const std::uint32_t types[] = {0, 2, 7, 8};
+    for (std::uint32_t t = 0; t < 4; ++t)
+    {
+        le32(pdb, 0x1c + 16 * t, types[t]);
+        le32(pdb, 0x1c + 16 * t + 8, t + 1);
+        le32(pdb, 0x1c + 16 * t + 12, t + 1);
+    }
+    Bytes timed = trackRow(9, 7, shortAscii("beta"));
+    le32(timed, 0x38, 12850);
+    dataPage(pdb, 1, 0,
+             {timed, trackRow(4, 7, shortAscii("Gamma")), trackRow(5, 0, shortAscii("Alpha")),
+              trackRow(6, 0, shortAscii(""), {}, shortAscii("/Contents/x/delta.one.mp3"))});
+    dataPage(pdb, 2, 2, {artistRow(7, "Some Artist")});
+    // The folder 3 holds the list 1. The folder 8 holds itself, and is never reached
+    dataPage(pdb, 3, 7,
+             {listRow(0, 2, 2, false, "Second"), listRow(0, 1, 3, true, "Folder"), listRow(3, 0, 1, false, "Inside"),
+              listRow(8, 0, 8, true, "Loop")});
+    dataPage(pdb, 4, 8, {entryRow(2, 5, 1), entryRow(1, 9, 1), entryRow(3, 77, 1), entryRow(1, 4, 2)});
+
+    const auto all = prolink::listTracks(pdb);
+    CHECK(all.tracks.size() == 4);
+    if (all.tracks.size() != 4)
+        return;
+    CHECK(all.tracks[0].title == "Alpha" && all.tracks[1].title == "beta");
+    CHECK(all.tracks[2].title == "delta.one" && all.tracks[3].title == "Gamma");
+    CHECK(all.tracks[1].id == 9 && all.tracks[1].artist == "Some Artist" && all.tracks[1].bpm == 128.5);
+    CHECK(all.tracks[1].durationMs == 245000);
+    CHECK(all.playlists.size() == 3);
+    if (all.playlists.size() != 3)
+        return;
+    CHECK(all.playlists[0].name == "Folder" && all.playlists[0].folder && all.playlists[0].depth == 0);
+    CHECK(all.playlists[1].name == "Inside" && ! all.playlists[1].folder && all.playlists[1].depth == 1);
+    CHECK((all.playlists[1].tracks == std::vector<std::uint32_t>{1, 0})); // a track that is gone is left out
+    CHECK(all.playlists[2].name == "Second" && (all.playlists[2].tracks == std::vector<std::uint32_t>{3}));
+    for (std::size_t cut = 0; cut < pdb.size(); cut += 331)
+        CHECK(prolink::listTracks(std::span(pdb).first(cut)).tracks.size() <= 4);
+}
+
 void testLibrary()
 {
     {
@@ -356,6 +420,7 @@ void testSilentPlayer()
 int main()
 {
     testLibrary();
+    testListing();
     testNfs();
     testSilentPlayer();
     testStranger();

@@ -29,6 +29,7 @@ public:
         int length = 4;              // beats
         int loopFirst = 0, loop = 0; // the loop LENGTH learns, none when 0
         double longestMs = 0;        // a take's
+        bool still = false;          // no deck plays the track: it stays where it was moved, from the first bar on
     };
     // Called every frame while the page shows and the track can be read
     void follow(const Input& in);
@@ -50,6 +51,9 @@ public:
     void pick(double beat) noexcept;
     void release() noexcept { pinned_ = false; } // back to the deck
 
+    // Where PHONES are in a track that no deck plays
+    void playing(double beat) noexcept { now_ = beat; }
+
 private:
     int blockOf(double beat, int from) const noexcept;
     int held(int first) const noexcept; // inside the track
@@ -60,5 +64,28 @@ private:
     int origin_ = 1;                       // the windows are counted from this beat, both ways
     int barOne_ = 1;                       // the track's first bar starts on it
     double now_ = 0;
+};
+
+// Where PHONES are in a window of a track that no deck plays: they go round it on the clock the takes play on, with the
+// track's bars on the clock's, or at the track's own tempo when there is no clock.
+class WindowRound
+{
+public:
+    struct Clock
+    {
+        bool valid = false;
+        double beat = 0; // since the start of its bar
+        double bpm = 0;
+        bool halfDouble = false; // TEMPO MATCH HALF/DOUBLE
+    };
+    struct Place
+    {
+        double beat = 1, speed = 1; // of the track, and ms of it in a ms of time
+    };
+    Place at(std::span<const prolink::GridBeat> grid, int first, int beats, const Clock& clock, double nowMs) noexcept;
+    void stop() noexcept { lastMs_ = -1; } // it starts from the window's first beat again
+
+private:
+    double into_ = 0, lastMs_ = -1;
 };
 } // namespace app

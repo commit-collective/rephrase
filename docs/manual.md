@@ -105,7 +105,7 @@ The pads that hold a take show a bin: keep one pressed to delete its take.
 
 | Knob | What to set |
 |---|---|
-| 1 INPUT | Choose player 1–4. Turn below 1 for MASTER to follow changes of tempo master. Turn past 4 for MAIN and TAKE 1–16, [Rephrase's own sound](#record-rephrases-own-sound). |
+| 1 INPUT | Choose player 1–4. Turn below 1 for MASTER to follow changes of tempo master. Turn past 4 for LIBRARY, [a track from a stick](#sample-a-track-no-deck-is-playing), then MAIN and TAKE 1–16, [Rephrase's own sound](#record-rephrases-own-sound). |
 | 2 LENGTH | Choose 1, 2, 4, 8, 16 or 32 beats. Turn below 1 to return to LOOP. |
 | 3 GRID | Choose a recording boundary every 1, 2, 4, 8 or 16 beats. |
 | 4 OFFSET | Move the cut up to 500 ms either way. Positive cuts later. Each click is 5 ms, or 1 ms with SHIFT. |
@@ -231,9 +231,34 @@ It works with MP3, WAV, AIFF and FLAC files analyzed by rekordbox. Rephrase reco
 else, such as M4A files, streaming, vinyl, a track with no beat grid, or LENGTH on LOOP while MAIN
 [loops](#loop-main).
 
+### Sample a track no deck is playing
+
+Turn INPUT past the decks to **LIBRARY** to take parts of any track on a rekordbox stick, whether a deck plays it or
+not. Push SELECT on the sampling page to open the library. Its left side lists the drives in the players, the stick in this
+unit, and the playlists of the drive you picked. Its right side lists the tracks, with their BPM and length.
+
+| Do this | What happens |
+|---|---|
+| Turn SELECT | Goes through the tracks. |
+| SHIFT + turn SELECT | Goes through the drives and playlists. |
+| Push SELECT, or touch a track | Loads the track and returns to the sampling page. |
+| Touch the bar on the right | Jumps through a long list. |
+| Touch the drive you are on | Reads it again. |
+| BACK | Closes the library. |
+
+The track then has the same red window as [DIRECT](#take-it-straight-from-the-track). It starts on the first bar. Turn
+SELECT or 5 WINDOW to move it by its own length, or with SHIFT by one step of GRID, turn 6 JUMP to move it by 32 beats, and touch the waveform or the strip to put it
+somewhere else. A free pad or REC takes what is in it, at once.
+
+PHONES go round the window while the input monitor is on. They follow the tempo master's beats, or play at the track's own
+tempo when there is no master. MAIN hears nothing of it until you play the take.
+
+Push SELECT again to pick another track. With INPUT on LIBRARY, REC works only on the sampling page.
+The drive needs a rekordbox export, and the track an analyzed beat grid and an MP3, WAV, AIFF or FLAC file. A player's drive is read over LINK.
+
 ### Record Rephrase's own sound
 
-Turn INPUT past deck 4 to record what Rephrase plays instead of LINE IN. **MAIN** records Rephrase's MAIN
+Turn INPUT past LIBRARY to record what Rephrase plays instead of LINE IN. **MAIN** records Rephrase's MAIN
 output: the takes on air, mixed as the audience hears them from Rephrase. While CUE is on it records what you hear instead.
 **TAKE 1–16** records one take as its knobs make it sound, with its LEVEL, PITCH and FILTER, whether it plays
 or not. Use it to bounce a few takes into one, or to keep a take's pitch and filter as a new
@@ -1240,6 +1265,8 @@ The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and t
 | You hear a take but OUT doesn't show it | Turn CUE off with SCENE. |
 | The wrong track was recorded | Check the mixer send and INPUT together. LINK carries no audio. |
 | No waveform ahead of the playhead | Check whether the player's media has a readable rekordbox export with analysis. |
+| REKORDBOX HAS NO BEATS FOR IT | Analyze the track in rekordbox and export it again. |
+| THE TRACK CANNOT BE READ | Check that the drive is still in, and that the file is an MP3, WAV, AIFF or FLAC. |
 | STEMS NEED A COMPUTER | Set `stems_host` as in [Connect a computer](#connect-a-computer) and start Rephrase again. |
 | NO STEMS COMPUTER AT... | Check that the computer is on, that its service runs, and that its firewall lets the unit in. |
 | UPDATE STEMD TO SPLIT TAKES AHEAD | Update djs1000-stems on the computer, or turn STEMS AHEAD off. SHIFT + a pad still works. |

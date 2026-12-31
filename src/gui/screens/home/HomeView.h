@@ -20,17 +20,20 @@ namespace gui::home
 inline constexpr float kSilentDb = -120.0f; // below the meter's range
 
 // INPUT, what takes are cut from: 0 MASTER, a player's number for LINE IN as that deck plays, or past every player's
-// number, something Rephrase plays itself: its MAIN, or one take's sound (kInputTake + the take's slot).
-inline constexpr int kInputMain = 100, kInputTake = 101;
+// number, something Rephrase plays itself: a track from a drive's library, its MAIN, or one take's sound (kInputTake +
+// the take's slot).
+inline constexpr int kInputLibrary = 100, kInputMain = 101, kInputTake = 102;
 inline bool internalInput(int input) noexcept
 {
-    return input >= kInputMain;
+    return input >= kInputLibrary;
 }
-// MASTER, DECK n, MAIN or TAKE n, as the strip and the header show it
+// MASTER, DECK n, LIBRARY, MAIN or TAKE n, as the strip and the header show it
 inline std::string inputText(int input)
 {
     if (input == 0)
         return "MASTER";
+    if (input == kInputLibrary)
+        return "LIBRARY";
     if (input == kInputMain)
         return "MAIN";
     return (input > kInputMain ? "TAKE " + std::to_string(input - kInputTake + 1) : "DECK " + std::to_string(input));
@@ -95,7 +98,7 @@ struct LinkView
     bool direct = false;  // its takes are read from the track on the player
     bool lineIn = false;  // no player to follow: LINE IN is cut on the clock the takes play on
     int followed = 0;     // the player it follows, 0 for none. The master while the input is internal
-    int internal = 0;     // kInputMain or kInputTake + a slot when the input is inside Rephrase, else 0
+    int internal = 0;     // kInputLibrary, kInputMain or kInputTake + a slot when the input is inside Rephrase, else 0
 
     // The followed player.
     std::array<char, 21> model{};
@@ -300,6 +303,7 @@ struct CaptureView
     bool beats = false;                                 // the input gives beats
     bool heard = false;                                 // LINE IN, the deck's track or Rephrase itself can be recorded
     bool track = false;                                 // takes are read from the deck's track, not from LINE IN
+    std::string missing;                                // what the library's track lacks, empty when it can be taken
     float beatScale = 1;
     enum class Mark : std::uint8_t // what a stretch of bars is
     {

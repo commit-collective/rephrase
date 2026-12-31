@@ -59,7 +59,11 @@ void wave(DrawList& dl, const HomeView& view, const UiContext& ctx)
     const auto& v = view.capture;
     const RectF r = waveBox(v);
     inputWave(dl, view, ctx, r, {v.kept.from, v.kept.to}, {v.loopFrom, v.loopTo}, {v.other.from, v.other.to});
-    if (const char* missing = ! v.beats ? "NO BEATS" : ! v.heard ? "NO SOUND" : nullptr)
+    if (const std::string_view missing = ! v.missing.empty() ? std::string_view{v.missing}
+                                         : ! v.beats         ? "NO BEATS"
+                                         : ! v.heard         ? "NO SOUND"
+                                                             : "";
+        ! missing.empty())
     {
         const float w = ctx.measure(TextStyleId::Heading, missing) + 2 * tk::space[4];
         const RectF sign{std::round(r.x + (r.w - w) * 0.5f), r.y + r.h * 0.5f - 18, w, 36};

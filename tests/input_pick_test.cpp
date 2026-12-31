@@ -20,11 +20,12 @@ void knob()
 {
     using app::knobInput;
     CHECK(knobInput(2, 3, 1) == 3);
-    using gui::home::kInputMain, gui::home::kInputTake;
-    CHECK(knobInput(4, 3, 1) == kInputMain); // past deck 4: MAIN, then the takes
-    CHECK(knobInput(4, 3, 2) == kInputTake);
-    CHECK(knobInput(kInputMain, 3, -1) == 4);
-    CHECK(knobInput(kInputTake + 2, 3, -5) == 3);
+    using gui::home::kInputLibrary, gui::home::kInputMain, gui::home::kInputTake;
+    CHECK(knobInput(4, 3, 1) == kInputLibrary); // past deck 4: LIBRARY, MAIN, then the takes
+    CHECK(knobInput(4, 3, 2) == kInputMain);
+    CHECK(knobInput(4, 3, 3) == kInputTake);
+    CHECK(knobInput(kInputLibrary, 3, -1) == 4);
+    CHECK(knobInput(kInputTake + 2, 3, -6) == 3);
     CHECK(knobInput(kInputTake + 14, 3, 5) == kInputTake + 15); // stops at take 16
     CHECK(knobInput(kInputMain, 3, -30) == 0);
     CHECK(knobInput(1, 3, -1) == 0); // below deck 1: MASTER
@@ -33,14 +34,14 @@ void knob()
     CHECK(knobInput(0, 0, 1) == 1);  // no master: deck 1
     CHECK(knobInput(0, 3, -1) == 0); // down from MASTER stays MASTER
     CHECK(knobInput(6, 2, -1) == 2); // a player past 4: the deck MASTER follows
-    // Takes read from the players: MASTER, MAIN and the takes alone
-    CHECK(knobInput(0, 3, 1, true) == kInputMain);
+    // Takes read from the players: MASTER, LIBRARY, MAIN and the takes alone
+    CHECK(knobInput(0, 3, 1, true) == kInputLibrary);
     CHECK(knobInput(0, 3, -1, true) == 0);
-    CHECK(knobInput(kInputMain, 3, -1, true) == 0);
+    CHECK(knobInput(kInputLibrary, 3, -1, true) == 0);
     CHECK(knobInput(kInputTake, 3, -1, true) == kInputMain);
     CHECK(knobInput(kInputTake + 14, 3, 5, true) == kInputTake + 15);
     CHECK(knobInput(2, 2, -1, true) == 0); // a deck picked on the screen
-    CHECK(knobInput(2, 2, 1, true) == kInputMain);
+    CHECK(knobInput(2, 2, 1, true) == kInputLibrary);
 }
 
 void autoSelect()

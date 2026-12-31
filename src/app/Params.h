@@ -24,7 +24,7 @@ enum class ParamId : std::uint8_t
 {
     None,
     // SAMPLING: the takes to come
-    Input,  // the deck LINE IN follows, 0 MASTER or 1 to 4, or a source inside Rephrase (gui::home::kInputMain)
+    Input,  // the deck LINE IN follows, 0 MASTER or 1 to 4, or a source from kInputLibrary up (HomeView.h)
     Length, // beats, 0 LOOP: the deck's loop sets it
     Grid,   // beats
     Offset, // ms

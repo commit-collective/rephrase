@@ -7,6 +7,9 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <filesystem>
+#include <optional>
+#include <utility>
 
 namespace prolink
 {
@@ -31,7 +34,64 @@ std::chrono::steady_clock::duration retryAfter(int failures)
 {
     return kFirstRetry * (1 << (failures - 1));
 } // 2 s to a minute
+
+std::string nameOf(const Drive& d)
+{
+    if (d == kOwnStick)
+        return "this unit's stick";
+    char text[48];
+    std::snprintf(text, sizeof text, "%u.%u.%u.%u slot %d", d.player[0], d.player[1], d.player[2], d.player[3], d.slot);
+    return text;
+}
 } // namespace
+
+// The files of one drive: a player's over NFS, or this unit's stick from the disk.
+class DriveFiles
+{
+public:
+    DriveFiles(base::os::Ipv4 own, const Drive& drive, std::uint16_t port, const std::string& stick,
+               const std::atomic<bool>* cancel)
+    {
+        if (drive == kOwnStick)
+            stick_ = stick;
+        else
+            nfs_.emplace(own, base::os::Ipv4{drive.player}, port, cancel);
+        slot_ = drive.slot;
+    }
+    struct File
+    {
+        NfsClient::File remote; // size and mtime are zero for the stick, which stays as it is while the app runs
+        std::string path;
+    };
+    base::Result<File> open(const std::string& path)
+    {
+        if (! nfs_)
+        {
+            std::error_code ec;
+            if (stick_.empty() || ! std::filesystem::is_regular_file(stick_ + "/" + path, ec))
+                return base::Result<File>::failure(stick_.empty() ? "no stick" : "not on the stick");
+            return File{{}, stick_ + "/" + path};
+        }
+        auto file = nfs_->open(slot_, path);
+        if (! file)
+            return base::Result<File>::failure(file.error().message, file.error().detail);
+        return File{file.value(), path};
+    }
+    base::Result<std::vector<std::uint8_t>> read(const File& file, std::size_t limit)
+    {
+        if (nfs_)
+            return nfs_->read(file.remote, limit);
+        auto data = readLocal(file.path, limit);
+        if (data.empty())
+            return base::Result<std::vector<std::uint8_t>>::failure("The file does not read");
+        return data;
+    }
+
+private:
+    std::optional<NfsClient> nfs_;
+    std::string stick_;
+    int slot_ = 0;
+};
 
 Titles::~Titles()
 {
@@ -96,6 +156,11 @@ void Titles::publish(TitleAnswer a)
     std::lock_guard lock(mutex_);
     if (! (a.key == wanted_)) // a newer track was asked for meanwhile
         return;
+    if (a.state == TitleAnswer::State::Failed && cancel_) // it gave way to a more wanted read, and is next again
+    {
+        asked_ = titleAsked_ = true;
+        return;
+    }
     if (a.state == TitleAnswer::State::Failed)
     {
         failures_ = std::min(failures_ + 1, 6);
@@ -113,7 +178,7 @@ void Titles::wantWaves(base::os::Ipv4 own, const std::array<TrackKey, kWaves>& k
         const auto now = std::chrono::steady_clock::now();
         if (! (own == waveOwn_))
             for (auto& j : waves_)
-                j.answer.key = {}; // asked again from the new address
+                j = {}; // asked again from the new address
         waveOwn_ = own;
         for (std::size_t i = 0; i < keys.size(); ++i)
         {
@@ -131,11 +196,34 @@ void Titles::wantWaves(base::os::Ipv4 own, const std::array<TrackKey, kWaves>& k
             j.answer.key = keys[i];
             j.answer.state = keys[i].id == 0 ? S::None : S::Reading;
             wake = wake || keys[i].id != 0;
+            if (i == kListedWave && keys[i].id != 0) // nor does a track picked by hand
+                cancel_ = cancel_ || ! (read_ == keys[i].drive());
         }
         asked_ = asked_ || wake;
     }
     if (wake)
         wake_.notify_all();
+}
+
+void Titles::wantList(base::os::Ipv4 own, const Drive& drive)
+{
+    {
+        std::lock_guard lock(mutex_);
+        if (! (drive == list_.drive))
+            list_ = {};
+        list_.drive = drive;
+        list_.state = TitleAnswer::State::Reading;
+        listOwn_ = own;
+        listAsked_ = asked_ = true;
+        cancel_ = cancel_ || ! (read_ == drive); // its page waits for no other drive
+    }
+    wake_.notify_all();
+}
+
+ListAnswer Titles::list() const
+{
+    std::lock_guard lock(mutex_);
+    return list_;
 }
 
 WaveAnswer Titles::wave(int i) const
@@ -148,7 +236,8 @@ void Titles::publishWave(int i, const TrackKey& key, std::shared_ptr<const Track
 {
     std::lock_guard lock(mutex_);
     auto& j = waves_[static_cast<std::size_t>(i)];
-    if (! (j.answer.key == key))
+    if (! (j.answer.key == key) ||
+        (wave == nullptr && cancel_)) // the latter gave way to another read, and is next again
         return;
     j.answer.wave = std::move(wave);
     j.answer.state = j.answer.wave ? TitleAnswer::State::Found : TitleAnswer::State::Failed;
@@ -159,76 +248,115 @@ void Titles::publishWave(int i, const TrackKey& key, std::shared_ptr<const Track
     }
 }
 
+// One read at a time, the most wanted first: a drive that does not answer holds up what is asked meanwhile only once
 void Titles::run()
 {
     for (;;)
     {
-        base::os::Ipv4 own, waveOwn;
-        TrackKey key;
-        bool title = false;
-        std::array<TrackKey, kWaves> waves{};
+        std::unique_lock lock(mutex_);
+        wake_.wait(lock, [this] { return stopping_ || asked_; });
+        if (stopping_)
+            return;
+        cancel_ = false;
+        if (std::exchange(listAsked_, false)) // its page is open
         {
-            std::unique_lock lock(mutex_);
-            wake_.wait(lock, [this] { return stopping_ || asked_; });
-            if (stopping_)
-                return;
-            asked_ = false;
-            title = std::exchange(titleAsked_, false);
-            own = own_;
-            key = wanted_;
-            waveOwn = waveOwn_;
-            for (std::size_t i = 0; i < waves.size(); ++i)
-                if (waves_[i].answer.state == TitleAnswer::State::Reading)
-                    waves[i] = waves_[i].answer.key;
+            const auto own = listOwn_;
+            const Drive drive = read_ = list_.drive;
+            lock.unlock();
+            readList(own, drive);
+            continue;
         }
-        if (title && key.id != 0) // the title first: it is on the screen
-            lookUp(own, key);
-        for (std::size_t i = 0; i < waves.size() && ! cancel_; ++i)
-            if (waves[i].id != 0)
-                readWave(waveOwn, static_cast<int>(i), waves[i]);
+        const auto reading = [this](int i)
+        { return waves_[static_cast<std::size_t>(i)].answer.state == TitleAnswer::State::Reading; };
+        int wave = reading(kListedWave) ? kListedWave : -1; // picked by hand
+        for (int i = 0; wave < 0 && i < kDeckWaves; ++i)    // DIRECT takes nothing without the input deck's
+            if (reading(i) && waves_[static_cast<std::size_t>(i)].answer.key == wanted_)
+                wave = i;
+        if (wave < 0 && std::exchange(titleAsked_, false))
+        {
+            const auto own = own_;
+            const TrackKey key = wanted_;
+            read_ = key.drive();
+            lock.unlock();
+            if (key.id != 0)
+                lookUp(own, key);
+            continue;
+        }
+        for (int i = 0; wave < 0 && i < kDeckWaves; ++i)
+            if (reading(i))
+                wave = i;
+        if (wave < 0)
+        {
+            asked_ = false;
+            continue;
+        }
+        const auto own = waveOwn_;
+        const TrackKey key = waves_[static_cast<std::size_t>(wave)].answer.key;
+        read_ = key.drive();
+        lock.unlock();
+        readWave(own, wave, key);
     }
 }
 
-const std::vector<std::uint8_t>* Titles::database(NfsClient& nfs, const TrackKey& key, std::string& error)
+const std::vector<std::uint8_t>* Titles::database(DriveFiles& files, const Drive& drive, std::string& error)
 {
-    auto file = nfs.open(key.slot, "PIONEER/rekordbox/export.pdb");
+    const std::tuple place{drive.player, drive.slot};
+    auto file = files.open("PIONEER/rekordbox/export.pdb");
     if (! file)
     {
         error = file.error().message;
-        APP_LOG_INFO("titles", "TITLE no database on %u.%u.%u.%u slot %d: %s", key.player[0], key.player[1],
-                     key.player[2], key.player[3], key.slot, error.c_str());
+        APP_LOG_INFO("titles", "TITLE no database on %s: %s", nameOf(drive).c_str(), error.c_str());
         return nullptr;
     }
-    auto& cached = cache_[{key.player, key.slot}];
-    if (cached.pdb.empty() || cached.size != file.value().size || cached.mtime != file.value().mtime)
+    auto& cached = cache_[place];
+    if (const auto& now = file.value().remote;
+        cached.pdb.empty() || cached.size != now.size || cached.mtime != now.mtime)
     {
         std::erase_if(waveCache_, [&](const auto& w)
-                      { return std::get<0>(w.first) == key.player && std::get<1>(w.first) == key.slot; });
-        auto data = nfs.read(file.value(), kLargestPdb);
+                      { return std::get<0>(w.first) == drive.player && std::get<1>(w.first) == drive.slot; });
+        auto data = files.read(file.value(), kLargestPdb);
         if (! data)
         {
-            cache_.erase({key.player, key.slot});
+            cache_.erase(place);
             error = data.error().message;
             APP_LOG_INFO("titles", "TITLE database not read: %s", error.c_str());
             return nullptr;
         }
-        cached = {file.value().size, file.value().mtime, std::move(data.value())};
-        APP_LOG_INFO("titles", "TITLE read the database of %u.%u.%u.%u slot %d, %u bytes", key.player[0], key.player[1],
-                     key.player[2], key.player[3], key.slot, cached.size);
+        cached = {now.size, now.mtime, std::move(data.value())};
+        APP_LOG_INFO("titles", "TITLE read the database of %s, %zu bytes", nameOf(drive).c_str(), cached.pdb.size());
         while (cache_.size() > kDrivesKept)
             for (auto it = cache_.begin(); it != cache_.end(); ++it)
-                if (it->first != std::tuple{key.player, key.slot})
+                if (it->first != place)
                 {
                     cache_.erase(it);
                     break;
                 }
     }
-    return &cache_[{key.player, key.slot}].pdb;
+    return &cache_[place].pdb;
+}
+
+void Titles::readList(base::os::Ipv4 own, const Drive& drive)
+{
+    DriveFiles files(own, drive, portmapPort, stick, &cancel_);
+    ListAnswer a;
+    a.drive = drive;
+    a.state = TitleAnswer::State::Failed;
+    if (const auto* pdb = database(files, drive, a.error))
+    {
+        auto listing = std::make_shared<const Listing>(listTracks(*pdb));
+        APP_LOG_INFO("titles", "LIST %s: %zu tracks, %zu playlists", nameOf(drive).c_str(), listing->tracks.size(),
+                     listing->playlists.size());
+        a.state = TitleAnswer::State::Found;
+        a.listing = std::move(listing);
+    }
+    std::lock_guard lock(mutex_);
+    if (a.drive == list_.drive) // else another drive was asked for meanwhile
+        list_ = std::move(a);
 }
 
 void Titles::readWave(base::os::Ipv4 own, int i, const TrackKey& key)
 {
-    if (! benchAnalysis.empty())
+    if (! benchAnalysis.empty() && ! key.own())
     {
         auto wave = std::make_shared<TrackWave>();
         const bool read = readAnalysis(readLocal(benchAnalysis + "/ANLZ0000.DAT", kLargestAnalysis), 0, *wave) &&
@@ -243,9 +371,9 @@ void Titles::readWave(base::os::Ipv4 own, int i, const TrackKey& key)
         publishWave(i, key, read && ! wave->columns.empty() ? std::move(wave) : nullptr);
         return;
     }
-    NfsClient nfs(own, base::os::Ipv4{key.player}, portmapPort, &cancel_);
+    DriveFiles files(own, key.drive(), portmapPort, stick, &cancel_);
     std::string error;
-    const auto* pdb = database(nfs, key, error);
+    const auto* pdb = database(files, key.drive(), error);
     const std::tuple id{key.player, key.slot, key.id};
     if (const auto it = waveCache_.find(id); pdb != nullptr && it != waveCache_.end())
     {
@@ -255,7 +383,8 @@ void Titles::readWave(base::os::Ipv4 own, int i, const TrackKey& key)
     const auto track = pdb != nullptr ? findTrack(*pdb, key.id) : std::nullopt;
     auto wave = std::make_shared<TrackWave>();
     if (track)
-        wave->file = track->file;
+        wave->file = key.own() && ! track->file.empty() ? stick + track->file : track->file;
+    wave->local = key.own();
     // "/PIONEER/USBANLZ/P016/0000875E/ANLZ0000.DAT": the .DAT has the grid and the preview, the .EXT the detail
     std::string path = track ? track->analysis : std::string{};
     while (! path.empty() && path.front() == '/')
@@ -267,15 +396,20 @@ void Titles::readWave(base::os::Ipv4 own, int i, const TrackKey& key)
         if (! named || ! track || cancel_)
             break;
         path.replace(path.size() - 4, 4, ext);
-        auto file = nfs.open(key.slot, path);
+        auto file = files.open(path);
         auto data =
-            file ? nfs.read(file.value(), kLargestAnalysis) : base::Result<std::vector<std::uint8_t>>::failure("");
+            file ? files.read(file.value(), kLargestAnalysis) : base::Result<std::vector<std::uint8_t>>::failure("");
         if (data && readAnalysis(data.value(), track->durationMs, *wave))
             read = true;
         else
             APP_LOG_INFO("titles", "WAVE %s not read: %s", path.c_str(),
                          file ? (data ? "not an analysis file" : data.error().message.c_str())
                               : file.error().message.c_str());
+    }
+    if (cancel_) // it may miss its detail
+    {
+        publishWave(i, key, nullptr);
+        return;
     }
     if (! read || wave->columns.empty())
     {
@@ -300,8 +434,8 @@ void Titles::lookUp(base::os::Ipv4 own, const TrackKey& key)
     TitleAnswer a;
     a.key = key;
     a.state = TitleAnswer::State::Failed;
-    NfsClient nfs(own, base::os::Ipv4{key.player}, portmapPort, &cancel_);
-    const auto* pdb = database(nfs, key, a.error);
+    DriveFiles files(own, key.drive(), portmapPort, stick, &cancel_);
+    const auto* pdb = database(files, key.drive(), a.error);
     if (pdb == nullptr)
     {
         publish(std::move(a));

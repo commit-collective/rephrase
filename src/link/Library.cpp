@@ -1,14 +1,19 @@
 #include "link/Library.h"
 
 #include <algorithm>
+#include <map>
+#include <unordered_map>
+#include <utility>
 
 namespace prolink
 {
 namespace
 {
-constexpr std::uint32_t kTracks = 0, kArtists = 2;             // table types
+constexpr std::uint32_t kTracks = 0, kArtists = 2, kPlaylists = 7, kEntries = 8; // table types
 constexpr std::size_t kAnalysis = 14, kTitle = 17, kFile = 20; // the track row's 15th, 18th and 21st strings
+constexpr std::size_t kTrackRow = 0x5e + 2 * 21;               // a track's row up to its strings
 constexpr std::size_t kRows = 0x28;                            // where a data page's rows start
+constexpr int kDeepest = 8;                                    // folders in folders
 
 using Bytes = std::span<const std::uint8_t>;
 
@@ -103,6 +108,61 @@ template <typename Row> void eachRow(Bytes pdb, std::uint32_t type, Row row)
         n = u32(page, 0x0c);
     }
 }
+
+// One of a track row's strings, by its number
+std::string trackString(Bytes page, std::size_t start, std::size_t number, std::size_t longest = kLongestText)
+{
+    return deviceString(page, start + u16(page, start + 0x5e + 2 * number), longest);
+}
+
+std::string artistName(Bytes page, std::size_t start)
+{
+    const bool far = u16(page, start) == 0x64; // a name further than 255 bytes into the row
+    return deviceString(page, start + (far ? u16(page, start + 0x0a) : u8(page, start + 9)));
+}
+
+std::string nameOf(const std::string& path)
+{
+    const auto slash = path.rfind('/');
+    std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
+    const auto dot = name.rfind('.');
+    return dot == std::string::npos || dot == 0 ? name : name.substr(0, dot);
+}
+
+// Titles as a person sorts them: "a" is with "A"
+bool titleBefore(const std::string& a, const std::string& b)
+{
+    const auto low = [](char c) { return static_cast<unsigned char>(c >= 'A' && c <= 'Z' ? c + 32 : c); };
+    return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end(),
+                                        [&](char x, char y) { return low(x) < low(y); });
+}
+
+struct Node
+{
+    std::uint32_t id = 0, order = 0;
+    ListedPlaylist list;
+};
+using Tree = std::unordered_map<std::uint32_t, std::vector<Node>>; // by the folder they are in
+
+// The playlists of a folder and what is in its folders. A folder is taken out of the tree as it is read, so one that
+// holds itself ends there.
+void placeFolder(Tree& tree, std::uint32_t folder, int depth, std::vector<ListedPlaylist>& out)
+{
+    const auto it = tree.find(folder);
+    if (it == tree.end() || depth > kDeepest)
+        return;
+    auto nodes = std::move(it->second);
+    tree.erase(it);
+    std::stable_sort(nodes.begin(), nodes.end(), [](const Node& a, const Node& b) { return a.order < b.order; });
+    for (auto& n : nodes)
+    {
+        const bool inside = n.list.folder;
+        n.list.depth = depth;
+        out.push_back(std::move(n.list));
+        if (inside)
+            placeFolder(tree, n.id, depth + 1, out);
+    }
+}
 } // namespace
 
 std::string deviceString(Bytes data, std::size_t at, std::size_t longest)
@@ -155,12 +215,12 @@ std::optional<TrackText> findTrack(Bytes pdb, std::uint32_t id)
     eachRow(pdb, kTracks,
             [&](Bytes page, std::size_t start)
             {
-                if (! has(page, start, 0x5e + 2 * 21) || u32(page, start + 0x48) != id)
+                if (! has(page, start, kTrackRow) || u32(page, start + 0x48) != id)
                     return false;
                 track.emplace();
-                track->title = deviceString(page, start + u16(page, start + 0x5e + 2 * kTitle));
-                track->analysis = deviceString(page, start + u16(page, start + 0x5e + 2 * kAnalysis));
-                track->file = deviceString(page, start + u16(page, start + 0x5e + 2 * kFile), kLongestPath);
+                track->title = trackString(page, start, kTitle);
+                track->analysis = trackString(page, start, kAnalysis);
+                track->file = trackString(page, start, kFile, kLongestPath);
                 track->durationMs = u16(page, start + 0x54) * 1000;
                 artist = u32(page, start + 0x44);
                 return true;
@@ -171,10 +231,73 @@ std::optional<TrackText> findTrack(Bytes pdb, std::uint32_t id)
                 {
                     if (! has(page, start, 0x0c) || u32(page, start + 4) != artist)
                         return false;
-                    const bool far = u16(page, start) == 0x64; // a name further than 255 bytes into the row
-                    track->artist = deviceString(page, start + (far ? u16(page, start + 0x0a) : u8(page, start + 9)));
+                    track->artist = artistName(page, start);
                     return true;
                 });
     return track;
+}
+
+Listing listTracks(Bytes pdb)
+{
+    std::unordered_map<std::uint32_t, std::string> artists;
+    eachRow(pdb, kArtists,
+            [&](Bytes page, std::size_t start)
+            {
+                if (has(page, start, 0x0c))
+                    artists[u32(page, start + 4)] = artistName(page, start);
+                return false;
+            });
+    Listing all;
+    eachRow(pdb, kTracks,
+            [&](Bytes page, std::size_t start)
+            {
+                if (! has(page, start, kTrackRow) || u32(page, start + 0x48) == 0)
+                    return false;
+                ListedTrack t;
+                t.id = u32(page, start + 0x48);
+                t.title = trackString(page, start, kTitle);
+                if (t.title.empty())
+                    t.title = nameOf(trackString(page, start, kFile, kLongestPath));
+                if (const auto a = artists.find(u32(page, start + 0x44)); a != artists.end())
+                    t.artist = a->second;
+                t.bpm = u32(page, start + 0x38) / 100.0;
+                t.durationMs = u16(page, start + 0x54) * 1000;
+                all.tracks.push_back(std::move(t));
+                return false;
+            });
+    std::stable_sort(all.tracks.begin(), all.tracks.end(),
+                     [](const ListedTrack& a, const ListedTrack& b) { return titleBefore(a.title, b.title); });
+
+    std::unordered_map<std::uint32_t, std::uint32_t> places;
+    for (std::size_t i = 0; i < all.tracks.size(); ++i)
+        places[all.tracks[i].id] = static_cast<std::uint32_t>(i);
+    std::unordered_map<std::uint32_t, std::multimap<std::uint32_t, std::uint32_t>> entries; // a playlist's, in order
+    eachRow(pdb, kEntries,
+            [&](Bytes page, std::size_t start)
+            {
+                if (! has(page, start, 12))
+                    return false;
+                if (const auto t = places.find(u32(page, start + 4)); t != places.end())
+                    entries[u32(page, start + 8)].emplace(u32(page, start), t->second);
+                return false;
+            });
+    Tree tree;
+    eachRow(pdb, kPlaylists,
+            [&](Bytes page, std::size_t start)
+            {
+                if (! has(page, start, 0x15))
+                    return false;
+                Node n;
+                n.id = u32(page, start + 0x0c);
+                n.order = u32(page, start + 8);
+                n.list.folder = u32(page, start + 0x10) != 0;
+                n.list.name = deviceString(page, start + 0x14);
+                for (const auto& [order, track] : entries[n.id])
+                    n.list.tracks.push_back(track);
+                tree[u32(page, start)].push_back(std::move(n));
+                return false;
+            });
+    placeFolder(tree, 0, 0, all.playlists);
+    return all;
 }
 } // namespace prolink

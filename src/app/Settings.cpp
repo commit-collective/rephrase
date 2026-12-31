@@ -129,6 +129,7 @@ std::string usage()
            "  take_grid=<beats>     where takes start: 1, 2, 4 (the bar, default), 8 or 16 beats\n"
            "  take_offset_ms=<ms>   where takes are cut, later when positive (default 0)\n"
            "  bench_analysis=<dir>  a folder with ANLZ0000.DAT and .EXT, for decks that serve no drive\n"
+           "  bench_stick=<dir>  the stick LIBRARY reads, in place of the boot menu's\n"
            "  home_layout=A|B|C     the layout at start, until one is picked (kept in config/layout.conf)\n"
            "  stat=<seconds>        a STAT line in the log every so often (default 10, 0 = never)\n"
            "  render=soft           the software renderer instead of GLES2\n"

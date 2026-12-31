@@ -6,6 +6,8 @@
 // The same worker reads the waveforms of the decks' tracks: the track's row names its analysis files, which are read
 // once (link/Analysis.h) and kept for a few tracks.
 //
+// It lists all the tracks of a drive too, a player's or this unit's own stick, whose files it reads from the disk.
+//
 // Its own thread (Role::Link, never real-time): the UI asks for a track and reads the newest answer, neither waits.
 #pragma once
 
@@ -30,13 +32,24 @@
 
 namespace prolink
 {
-// A track on the link: the address of the player whose drive has it, the slot, the rekordbox id.
+// A drive with rekordbox tracks: the address of the player it is in and the slot, or this unit's own stick.
+struct Drive
+{
+    Address player{};
+    int slot = 0;
+    bool operator==(const Drive&) const = default;
+};
+inline constexpr Drive kOwnStick{{}, 3};
+
+// A track on a drive, by its rekordbox id.
 struct TrackKey
 {
     Address player{};
     int slot = 0;
     std::uint32_t id = 0;
     bool operator==(const TrackKey&) const = default;
+    Drive drive() const noexcept { return {player, slot}; }
+    bool own() const noexcept { return drive() == kOwnStick; }
 };
 
 struct TitleAnswer
@@ -54,13 +67,22 @@ struct TitleAnswer
     std::string error;
 };
 
-class NfsClient;
+class DriveFiles;
 
 struct WaveAnswer
 {
     TrackKey key;
     TitleAnswer::State state = TitleAnswer::State::None;
     std::shared_ptr<const TrackWave> wave; // when found
+};
+
+// The tracks of a drive.
+struct ListAnswer
+{
+    Drive drive;
+    TitleAnswer::State state = TitleAnswer::State::None;
+    std::shared_ptr<const Listing> listing; // when found, and the last one while the drive is read again
+    std::string error;
 };
 
 class Titles
@@ -79,11 +101,17 @@ public:
     void want(base::os::Ipv4 own, const TrackKey& key);
     TitleAnswer answer() const;
 
-    // UI thread. The waveforms of up to four tracks, one for each deck, retried as the title is.
-    static constexpr int kWaves = 4;
+    // UI thread. The waveforms of the decks' tracks and of one from a drive's list, retried as the title is.
+    static constexpr int kDeckWaves = 4, kListedWave = 4, kWaves = 5;
     void wantWaves(base::os::Ipv4 own, const std::array<TrackKey, kWaves>& keys);
     WaveAnswer wave(int i) const;
 
+    // UI thread. Reads the list of a drive's tracks, again each time it is asked.
+    void wantList(base::os::Ipv4 own, const Drive& drive);
+    ListAnswer list() const;
+
+    // The path of this unit's stick, empty without one. Set before start().
+    std::string stick;
     std::uint16_t portmapPort = 111;
     // For a bench whose decks serve no drive: a folder with ANLZ0000.DAT and ANLZ0000.EXT, read for every deck's
     // track instead. A track.wav in it is every deck's track. Set before start().
@@ -95,14 +123,16 @@ private:
     void publish(TitleAnswer a);
     // The drive's export.pdb, read or kept. Read anew, the waveforms kept of that drive go: it may be another drive
     // in the same slot, whose tracks have the same numbers. Null with `error` when it does not read.
-    const std::vector<std::uint8_t>* database(NfsClient& nfs, const TrackKey& key, std::string& error);
+    const std::vector<std::uint8_t>* database(DriveFiles& files, const Drive& drive, std::string& error);
+    void readList(base::os::Ipv4 own, const Drive& drive);
     void readWave(base::os::Ipv4 own, int i, const TrackKey& key);
     void publishWave(int i, const TrackKey& key, std::shared_ptr<const TrackWave> wave);
 
     mutable std::mutex mutex_;
     std::condition_variable wake_;
     bool stopping_ = false, asked_ = false;
-    std::atomic<bool> cancel_{false};
+    std::atomic<bool> cancel_{false}; // ends the read there is
+    Drive read_;                      // the drive it is of
     base::os::Ipv4 own_;
     TrackKey wanted_;
     TitleAnswer answer_;
@@ -118,6 +148,9 @@ private:
     };
     std::array<WaveJob, kWaves> waves_{};
     base::os::Ipv4 waveOwn_;
+    ListAnswer list_;
+    base::os::Ipv4 listOwn_;
+    bool listAsked_ = false;
     std::map<std::tuple<Address, int, std::uint32_t>, std::shared_ptr<const TrackWave>> waveCache_; // the worker's own
 
     struct Cached

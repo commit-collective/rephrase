@@ -517,7 +517,9 @@ void Home::fillCapture(double nowMs)
     past_.fill(v);
     v.track = view_.link.direct;
     v.heard = v.track || view_.lineIn || gui::home::internalInput(picked_);
-    const auto* lane = gui::home::internalInput(picked_) ? nullptr : gui::home::inputLane(view_.timeline);
+    v.missing = fromLibrary() && ! window_.on() ? missingTrack() : std::string{};
+    const auto* lane =
+        gui::home::internalInput(picked_) && ! fromLibrary() ? nullptr : gui::home::inputLane(view_.timeline);
     v.beatScale = lane != nullptr ? lane->beatScale : 1.0f;
     fillLoop(nowMs);
     v.window = v.pinned = false;
@@ -532,6 +534,12 @@ void Home::fillCapture(double nowMs)
     const View::Bars next = nextBars(nowMs, focus);
     if (window_.on())
         return fillWindow();
+    if (fromLibrary()) // nothing to take yet
+    {
+        v.kept = v.other = {};
+        v.round = false;
+        return;
+    }
     View::Bars last{View::Mark::Chosen};
     std::tie(last.from, last.to) = lastBars();
     if (view_.sampling && recKey_.retro(shift_) && last.shown()) // what a pad keeps with SHIFT held
@@ -564,7 +572,7 @@ void Home::fillCapture(double nowMs)
 void Home::fillWindow()
 {
     auto& v = view_.capture;
-    const auto n = static_cast<std::size_t>(view_.link.followed - 1);
+    const auto n = trackPlace();
     const auto& wave = *waves_[n];
     const double centre = window_.centre();
     v.window = v.beats = true;
@@ -659,7 +667,10 @@ bool Home::pastKept()
 {
     if (! gui::home::internalInput(picked_))
         return true;
-    notify("CATCH NEEDS LINE IN OR A DECK");
+    if (fromLibrary())
+        refuseTrack();
+    else
+        notify("CATCH NEEDS LINE IN OR A DECK");
     return false;
 }
 
@@ -669,8 +680,7 @@ void Home::touchWave(int x, int y)
 {
     if (window_.on())
     {
-        const auto n = static_cast<std::size_t>(view_.link.followed - 1);
-        const auto& wave = *waves_[n];
+        const auto& wave = *waves_[trackPlace()];
         const double seconds = static_cast<double>(wave.columns.size()) / std::max<double>(wave.perSecond, 1);
         window_.pick(gui::home::wholeTrackAt(y)
                          ? beatAt(wave.grid, static_cast<double>(gui::home::captureShareAt(x)) * seconds * 1000)

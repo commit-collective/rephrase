@@ -33,21 +33,93 @@ bool Home::wantsDirect() const noexcept
 void Home::prepareDirect()
 {
     auto& v = view_.link;
-    const int deck = v.internal == 0 ? v.followed : 0;
     v.direct = false;
-    if (! wantsDirect() || deck < 1 || deck > static_cast<int>(waves_.size()))
-        return;
-    const auto n = static_cast<std::size_t>(deck - 1);
-    if (keys_[n].id == 0 || ! waves_[n] || waves_[n]->file.empty() || waves_[n]->grid.empty())
-        return;
-    reader_->prepare(trackOf(deck));
-    v.direct = reader_->state(trackOf(deck)) == TrackReader::State::Ready;
+    const auto n = trackPlace();
+    if (reader_ != nullptr && (fromLibrary() || wantsDirect()) && n < waves_.size() && keys_[n].id != 0 && waves_[n] &&
+        ! waves_[n]->file.empty() && ! waves_[n]->grid.empty())
+    {
+        reader_->prepare(track());
+        v.direct = reader_->state(track()) == TrackReader::State::Ready;
+    }
+    if (v.internal == 0)
+        deckDirect_ = v.direct;
 }
 
-TrackReader::Track Home::trackOf(int deck) const
+std::size_t Home::trackPlace() const noexcept
 {
-    const auto n = static_cast<std::size_t>(deck - 1);
+    const auto& v = view_.link;
+    if (fromLibrary())
+        return prolink::Titles::kListedWave;
+    const bool deck = v.internal == 0 && v.followed >= 1 && v.followed <= prolink::Titles::kDeckWaves;
+    return deck ? static_cast<std::size_t>(v.followed - 1) : waves_.size();
+}
+
+const DeckClock& Home::trackClock() const noexcept
+{
+    return fromLibrary() ? libraryClock_ : deckClocks_[trackPlace()];
+}
+
+TrackReader::Track Home::track() const
+{
+    const auto n = trackPlace();
     return {base::os::Ipv4{view_.link.address}, keys_[n], link_->titles().portmapPort, waves_[n]};
+}
+
+// A track from a drive's list goes to INPUT. False while a take records from another input.
+bool Home::loadTrack(ListedInput track)
+{
+    setInput(gui::home::kInputLibrary);
+    if (! fromLibrary())
+        return false;
+    listed_ = std::move(track);
+    notify({}); // it may have asked for a track
+    APP_LOG_INFO("direct", "LIBRARY track %u", static_cast<unsigned>(listed_.key.id));
+    return true;
+}
+
+std::vector<prolink::Drive> Home::deckDrives() const
+{
+    std::vector<prolink::Drive> drives;
+    for (std::size_t i = 0; i < deckClocks_.size(); ++i)
+        if (const auto d = keys_[i].drive();
+            keys_[i].id != 0 && std::find(drives.begin(), drives.end(), d) == drives.end())
+            drives.push_back(d);
+    return drives;
+}
+
+// The deck a drive is in, else the first that plays from it
+int Home::deckOf(const prolink::Drive& drive) const noexcept
+{
+    int first = 0;
+    for (std::size_t i = deckClocks_.size(); i-- > 0;)
+        if (keys_[i].id != 0 && keys_[i].drive() == drive)
+            first = static_cast<int>(i) + 1;
+    return first;
+}
+
+std::string Home::missingTrack() const
+{
+    using A = prolink::TitleAnswer::State;
+    if (link_ == nullptr || reader_ == nullptr)
+        return "NO LIBRARY WITHOUT THE LINK";
+    if (listed_.key.id == 0)
+        return "PRESS SELECT TO PICK A TRACK";
+    const auto n = trackPlace();
+    const auto a = link_->titles().wave(static_cast<int>(n));
+    if (a.key == listed_.key && a.state == A::Failed)
+        return "THE TRACK CANNOT BE READ";
+    if (! waves_[n])
+        return "READING THE TRACK";
+    if (waves_[n]->grid.empty())
+        return "REKORDBOX HAS NO BEATS FOR IT";
+    if (waves_[n]->file.empty() || reader_->state(track()) == TrackReader::State::Failed)
+        return "THE TRACK CANNOT BE READ";
+    return view_.link.direct ? "THIS PART CANNOT BE TAKEN" : "READING THE TRACK";
+}
+
+void Home::refuseTrack()
+{
+    notify(missingTrack());
 }
 
 // The input deck's beats in ms, with the loop LENGTH learns
@@ -71,7 +143,7 @@ engine::Grid Home::inputGrid() const
 bool Home::direct(int slot, bool retro, bool spare, const std::optional<PastBars::Span>& bars)
 {
     const auto& v = view_.link;
-    if (! v.direct || ! beats_.valid || beats_.deck != v.followed)
+    if (! v.direct || v.internal != 0 || ! beats_.valid || beats_.deck != v.followed)
         return false;
     const bool learns = view_.takes.learnLength;
     if (v.looping && (v.loopBeats == 0 || v.loopFirst == 0)) // it loops, and over what is not known
@@ -84,7 +156,7 @@ bool Home::direct(int slot, bool retro, bool spare, const std::optional<PastBars
     // From the press on, but not on beats the deck did not play since: it may have stopped or jumped
     const double since = past_.steadyMs().value_or(beats_.beatMs) - deck.framesPerBeat / 4;
     const double now = retro ? lastFrameMs_ : std::max(asked - engine::kGraceMs, since);
-    const auto n = static_cast<std::size_t>(v.followed - 1);
+    const auto n = trackPlace();
     if (retro && past_.brokenMs() > 0)
     {
         const auto last = engine::retroBeats(deck, now, view_.takes.gridBeats, beats);
@@ -121,38 +193,46 @@ void Home::readTake(int slot, bool spare, DirectCut cut, double beatsLeft)
     d.spare = spare;
     d.over = snap_.takes[i].state == engine::TakeState::Playing ? snap_.takes[i].id : 0;
     d.beats = cut.beats;
-    d.key = keys_[static_cast<std::size_t>(v.followed - 1)];
+    d.key = keys_[trackPlace()];
     if (beatsLeft > 0)
     {
         d.atMs = lastFrameMs_;
         d.bpm = beats_.bpm;
         d.beatsLeft = beatsLeft;
     }
-    d.source = {v.titleState == gui::home::LinkView::Title::Found ? v.title : std::string{},
-                cut.beats * 60000.0 / cut.lengthMs(), v.followed, v.trackSource, v.trackId};
-    APP_LOG_INFO("direct", "TAKE %d from deck %d: %d beats, %zu parts, from %.0f ms", slot + 1, v.followed, cut.beats,
-                 cut.stretches.size(), cut.stretches.front().fromMs);
-    reader_->read({d.ticket, trackOf(v.followed), std::move(cut), static_cast<std::uint32_t>(sampleRate_)});
+    const double tempo = cut.beats * 60000.0 / cut.lengthMs();
+    if (fromLibrary())
+        d.source = {listed_.title, tempo, 0, 0, listed_.key.id};
+    else
+        d.source = {v.titleState == gui::home::LinkView::Title::Found ? v.title : std::string{}, tempo, v.followed,
+                    v.trackSource, v.trackId};
+    APP_LOG_INFO("direct", "TAKE %d from %s %d: %d beats, %zu parts, from %.0f ms", slot + 1,
+                 fromLibrary() ? "the library, deck" : "deck", d.source.deck, cut.beats, cut.stretches.size(),
+                 cut.stretches.front().fromMs);
+    reader_->read({d.ticket, track(), std::move(cut), static_cast<std::uint32_t>(sampleRate_)});
     coverDirects();
 }
 
-// SAMPLING's window on the input deck's track, open while its page shows and the track can be read
+// SAMPLING's window on the input deck's track, open while its page shows and the track can be read. The library's track
+// has nothing else to take, so its window is open on every page.
 void Home::openWindow()
 {
     const auto& v = view_.link;
-    if (gui::home::frameOf(view_) != gui::home::Frame::Capture)
+    const bool library = fromLibrary();
+    if (! library && gui::home::frameOf(view_) != gui::home::Frame::Capture)
         return window_.close();
     DirectWindow::Input in;
     if (v.direct)
     {
-        const auto n = static_cast<std::size_t>(v.followed - 1);
+        const auto n = trackPlace();
         in.track = keys_[n];
         in.grid = waves_[n]->grid;
-        in.now = beatAt(in.grid, deckClocks_[n].positionMs);
+        in.still = library;
+        in.now = beatAt(in.grid, trackClock().positionMs);
         const auto& t = view_.takes;
         const auto loop = t.learnLength ? static_cast<std::uint32_t>(t.loopBeats) : 0;
         in.length = engine::takeBeats(loop, t.lengthBeats);
-        if (t.learnLength && beats_.loopFirst != 0 && static_cast<int>(beats_.loopBeats) == in.length)
+        if (! library && t.learnLength && beats_.loopFirst != 0 && static_cast<int>(beats_.loopBeats) == in.length)
         {
             in.loopFirst = static_cast<int>(beats_.loopFirst);
             in.loop = in.length;
@@ -163,22 +243,26 @@ void Home::openWindow()
 }
 
 // The track that DIRECT reads in PHONES, in place of LINE IN, while the input monitor is on: where the deck is, or
-// round a window that was moved, which a stopped deck does not silence
+// round a window that was moved, which a stopped deck does not silence. The library's goes round on the takes' clock.
 void Home::hearTrack(double nowMs)
 {
     const auto& v = view_.link;
-    engine_.setInputMonitor(view_.inputMonitor && ! v.direct);
+    engine_.setInputMonitor(view_.inputMonitor && ! v.direct && ! fromLibrary());
     if (reader_ == nullptr)
         return;
     engine::TrackPlace p;
     TrackReader::Feed f;
     const bool moved = window_.on() && window_.pinned();
-    const auto n = static_cast<std::size_t>(std::max(v.followed, 1) - 1);
-    const bool plays = v.direct && deckClocks_[n].playing && deckClocks_[n].positionMs >= 0;
+    const bool library = fromLibrary();
+    const bool plays = v.direct && trackClock().playing && trackClock().positionMs >= 0;
     if (! moved || plays)
         stillMs_ = -1;
-    if (view_.inputMonitor && v.direct && (plays || moved))
+    const bool heard = view_.inputMonitor && v.direct && (plays || moved);
+    if (! heard || ! library)
+        round_.stop();
+    if (heard)
     {
+        const auto n = trackPlace();
         if (heardId_ == 0 || ! (heardOf_ == keys_[n]) || heardWave_ != waves_[n].get())
         {
             heardOf_ = keys_[n];
@@ -187,9 +271,9 @@ void Home::hearTrack(double nowMs)
         }
         p.id = heardId_;
         p.atNs = static_cast<std::int64_t>(nowMs * 1e6);
-        p.speed = plays ? deckClocks_[n].rate : 1;
-        p.ms = deckClocks_[n].positionMs;
-        f = {trackOf(v.followed), heardId_, p.ms - kLeadMs, p.ms + kAheadMs, &engine_.trackSound()};
+        p.speed = plays ? trackClock().rate : 1;
+        p.ms = trackClock().positionMs;
+        f = {track(), heardId_, p.ms - kLeadMs, p.ms + kAheadMs, &engine_.trackSound()};
         if (moved)
         {
             const std::span<const prolink::GridBeat> grid{waves_[n]->grid};
@@ -199,8 +283,21 @@ void Home::hearTrack(double nowMs)
             if (stillMs_ < 0)
                 stillMs_ = nowMs;
             const auto wrap = [](double x, double by) { return x - by * std::floor(x / by); };
-            p.ms = plays ? msAt(grid, first + wrap(window_.now() - first, beats))
-                         : p.fromMs + wrap(nowMs - stillMs_, p.toMs - p.fromMs);
+            if (library)
+            {
+                const auto& m = masterBeats_;
+                const auto at =
+                    round_.at(grid, window_.first(), window_.beats(),
+                              {m.valid && m.bpm > 0, std::max(m.barBeat, 1) - 1 + (nowMs - m.beatMs) * m.bpm / 60000,
+                               m.bpm, halfDouble_},
+                              nowMs);
+                window_.playing(at.beat);
+                p.ms = msAt(grid, at.beat);
+                p.speed = at.speed;
+            }
+            else
+                p.ms = plays ? msAt(grid, first + wrap(window_.now() - first, beats))
+                             : p.fromMs + wrap(nowMs - stillMs_, p.toMs - p.fromMs);
             f.fromMs = p.fromMs - kLeadMs;
             f.toMs = p.toMs + kLeadMs;
         }
@@ -232,12 +329,13 @@ bool Home::takeWindow(int slot, bool spare)
         return false;
     std::vector<std::uint32_t> beats(static_cast<std::size_t>(window_.beats()));
     std::iota(beats.begin(), beats.end(), static_cast<std::uint32_t>(window_.first()));
-    auto cut = cutOf(beats, waves_[static_cast<std::size_t>(view_.link.followed - 1)]->grid, kLongestMs);
+    auto cut = cutOf(beats, waves_[trackPlace()]->grid, kLongestMs);
     if (! cut)
     {
         notify("THESE BARS CANNOT BE READ");
         return false;
     }
+    notify({}); // what a press before this one was refused for
     readTake(slot, spare, std::move(*cut), 0);
     return true;
 }
@@ -299,6 +397,8 @@ void Home::landDirects(double nowMs)
         if (d.ticket == 0)
             continue;
         d.beatsLeft -= (nowMs - std::exchange(d.atMs, nowMs)) * d.bpm / 60000;
+        if (d.source.deck == 0) // the library's, there as soon as it is read
+            continue;
         if (const auto& c = deckClocks_[static_cast<std::size_t>(d.source.deck - 1)].clock; c.valid && c.bpm > 0)
             d.bpm = c.bpm;
     }

@@ -765,8 +765,8 @@ void Sessions::loadedStem(FileWriter::Result& r, std::uint32_t sent, const std::
         }
     }
     std::uint32_t rate = 0;
-    const auto samples = wavSamples(std::as_bytes(std::span(r.data)), rate);
-    if (! r.ok || rate != rate_ || ! putStem(stemsRead_.get(), at.stem, samples, length))
+    if (! r.ok || ! readWav(std::as_bytes(std::span(r.data)), frames_, rate) || rate != rate_ ||
+        ! putStem(stemsRead_.get(), at.stem, frames_, length))
     {
         APP_LOG_WARN("sessions", "LOAD %s: not a stem of its take, which is left whole", r.path.c_str());
         whole_ = false;

@@ -4,11 +4,11 @@
 
 #include "engine/Stems.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <memory>
 #include <new>
 #include <span>
@@ -33,18 +33,18 @@ inline std::unique_ptr<float[]> makeStems(std::uint32_t frames)
 // The loudest sample of a stem that is still audio
 inline constexpr float kLoudestStem = 16.0f;
 
-// Puts a stem's stereo samples, as they are in its file, among the others. False when they are not the take's length
+// Puts a stem's stereo samples, interleaved, among the others. False when they are not the take's length
 // or not audio: one that is not a number would silence the whole mix.
-inline bool putStem(float* stems, int stem, std::span<const std::byte> samples, std::uint32_t frames) noexcept
+inline bool putStem(float* stems, int stem, std::span<const float> samples, std::uint32_t frames) noexcept
 {
-    if (samples.size() != 2 * sizeof(float) * static_cast<std::size_t>(frames))
+    if (samples.size() != 2 * static_cast<std::size_t>(frames))
         return false;
     bool audio = true;
-    const std::byte* from = samples.data();
+    const float* from = samples.data();
     float* to = stems + 2 * static_cast<std::size_t>(stem);
-    for (std::uint32_t i = 0; i < frames; ++i, from += 2 * sizeof(float), to += engine::kStemChannels)
+    for (std::uint32_t i = 0; i < frames; ++i, from += 2, to += engine::kStemChannels)
     {
-        std::memcpy(to, from, 2 * sizeof(float));
+        std::copy_n(from, 2, to);
         audio = audio && std::abs(to[0]) <= kLoudestStem && std::abs(to[1]) <= kLoudestStem;
     }
     return audio;

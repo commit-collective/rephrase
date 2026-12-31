@@ -244,8 +244,35 @@ void wav()
     mono[22] = 1; // one channel
     CHECK(! app::readWav({reinterpret_cast<const std::byte*>(mono.data()), mono.size()}, back, rate));
     auto pcm = bytes;
-    pcm[20] = 1; // integer samples
-    CHECK(! app::readWav({reinterpret_cast<const std::byte*>(pcm.data()), pcm.size()}, back, rate));
+    pcm[20] = 1; // whole numbers of 32 bits
+    CHECK(app::readWav(std::as_bytes(std::span(pcm)), back, rate) && back.size() == frames.size());
+    pcm[20] = 2; // a compressed kind
+    CHECK(! app::readWav(std::as_bytes(std::span(pcm)), back, rate));
+}
+
+// Files of other programs: 16 and 24 bits, and a format given as extensible
+void wholeNumbers()
+{
+    std::vector<float> back;
+    std::uint32_t rate = 0;
+    const std::vector<float> half{0.5f, -0.5f, -1.0f, 0.0f};
+    auto deep = app::mixHeader(2, 48000);
+    deep.append({'\0', '\0', '\x40', '\0', '\0', '\xc0', '\0', '\0', '\x80', '\0', '\0', '\0'});
+    CHECK(app::readWav(std::as_bytes(std::span(deep)), back, rate) && rate == 48000 && back == half);
+    CHECK(! app::readWav(std::as_bytes(std::span(deep)).first(deep.size() - 1), back, rate)); // cut short
+
+    auto extensible = deep;
+    extensible.replace(16, 4, std::string{'\x28', '\0', '\0', '\0'}); // a format of 40 bytes
+    extensible.replace(20, 2, "\xfe\xff");
+    extensible.insert(36, std::string(8, '\0') + '\x01' + std::string(15, '\0'));
+    CHECK(app::readWav(std::as_bytes(std::span(extensible)), back, rate) && back == half);
+
+    auto plain = app::mixHeader(2, 44100);
+    plain[32] = 4;  // bytes a frame
+    plain[34] = 16; // bits
+    plain[40] = 8;  // bytes of audio
+    plain.append({'\0', '\x40', '\0', '\xc0', '\0', '\x80', '\0', '\0'});
+    CHECK(app::readWav(std::as_bytes(std::span(plain)), back, rate) && rate == 44100 && back == half);
 }
 } // namespace
 
@@ -257,6 +284,7 @@ int main()
     arrangement();
     described();
     wav();
+    wholeNumbers();
     if (failures == 0)
         std::printf("session_file_test: ok\n");
     return failures == 0 ? 0 : 1;

@@ -443,8 +443,9 @@ StemSplitter::Result StemSplitter::perform(const StemService& service, const Job
             file.resize(size);
             if (x.receive(file))
             {
-                const auto samples = wavSamples(file, rate);
-                if (rate != job.rate || ! putStem(stems.get(), static_cast<int>(stem), samples, job.length))
+                std::vector<float> samples;
+                if (! readWav(file, samples, rate) || rate != job.rate ||
+                    ! putStem(stems.get(), static_cast<int>(stem), samples, job.length))
                     (void)x.fail(Exchange::kGarbled);
             }
         }

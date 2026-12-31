@@ -1,4 +1,5 @@
 // WAV and AIFF: 16, 24 or 32 bits, or 32 bits of floating point.
+#include "base/PcmSample.h"
 #include "media/TrackFile.h"
 
 #include <array>
@@ -20,19 +21,13 @@ struct Layout
     double rate = 0;
 };
 
-std::uint32_t number(const std::uint8_t* p, int bytes, bool bigEndian) noexcept
-{
-    std::uint32_t v = 0;
-    for (int i = 0; i < bytes; ++i)
-        v = v << 8 | p[bigEndian ? i : bytes - 1 - i];
-    return v;
-}
+using base::fileNumber;
 
 // An AIFF's rate, an 80-bit number
 double extended(const std::uint8_t* p) noexcept
 {
-    const int exponent = static_cast<int>(number(p, 2, true) & 0x7fff) - 16383;
-    return std::ldexp(static_cast<double>(number(p + 2, 4, true)), exponent - 31);
+    const int exponent = static_cast<int>(fileNumber(p, 2, true) & 0x7fff) - 16383;
+    return std::ldexp(static_cast<double>(fileNumber(p + 2, 4, true)), exponent - 31);
 }
 
 class PcmFile final : public TrackFile
@@ -63,14 +58,13 @@ public:
 private:
     float value(const std::uint8_t* p) const noexcept
     {
-        const std::uint32_t v = number(p, l_.bits / 8, l_.bigEndian);
+        const std::uint32_t v = fileNumber(p, l_.bits / 8, l_.bigEndian);
         if (l_.real)
         {
             const auto f = std::bit_cast<float>(v);
             return std::isfinite(f) ? f : 0.0f;
         }
-        // Up to the top of 32 bits, so the sign is where it belongs
-        return static_cast<float>(static_cast<std::int32_t>(v << (32 - l_.bits))) * 0x1p-31f;
+        return base::pcmSample(v, l_.bits);
     }
 
     ByteSource& bytes_;
@@ -94,7 +88,7 @@ base::Result<std::unique_ptr<TrackFile>> openPcm(ByteSource& bytes)
         if (! bytes.read(at, head))
             return R::failure(bytes.error());
         const std::string_view name(reinterpret_cast<const char*>(head.data()), 4);
-        const std::uint64_t size = number(head.data() + 4, 4, aiff), body = at + 8;
+        const std::uint64_t size = fileNumber(head.data() + 4, 4, aiff), body = at + 8;
         if (name == "fmt " || name == "COMM")
         {
             std::array<std::uint8_t, 26> f{};
@@ -103,8 +97,8 @@ base::Result<std::unique_ptr<TrackFile>> openPcm(ByteSource& bytes)
                 return R::failure(bytes.error());
             if (aiff)
             {
-                l.channels = static_cast<int>(number(f.data(), 2, true));
-                l.bits = static_cast<int>(number(f.data() + 6, 2, true));
+                l.channels = static_cast<int>(fileNumber(f.data(), 2, true));
+                l.bits = static_cast<int>(fileNumber(f.data() + 6, 2, true));
                 l.rate = extended(f.data() + 8);
                 const std::string_view packed(reinterpret_cast<const char*>(f.data() + 18), 4);
                 const bool plain = most < 22 || packed == "NONE" || packed == "sowt";
@@ -115,12 +109,12 @@ base::Result<std::unique_ptr<TrackFile>> openPcm(ByteSource& bytes)
             }
             else
             {
-                std::uint32_t format = number(f.data(), 2, false);
+                std::uint32_t format = fileNumber(f.data(), 2, false);
                 if (format == 0xfffe && most >= 26) // extensible: the format is in its GUID
-                    format = number(f.data() + 24, 2, false);
-                l.channels = static_cast<int>(number(f.data() + 2, 2, false));
-                l.rate = number(f.data() + 4, 4, false);
-                l.bits = static_cast<int>(number(f.data() + 14, 2, false));
+                    format = fileNumber(f.data() + 24, 2, false);
+                l.channels = static_cast<int>(fileNumber(f.data() + 2, 2, false));
+                l.rate = fileNumber(f.data() + 4, 4, false);
+                l.bits = static_cast<int>(fileNumber(f.data() + 14, 2, false));
                 l.real = format == 3;
                 if (format != 1 && format != 3)
                     return R::failure("A compressed WAV is not read");

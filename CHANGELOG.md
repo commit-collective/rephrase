@@ -15,6 +15,10 @@ You can now sample any track on a rekordbox stick, even when no deck is playing 
 - With INPUT on LIBRARY, SELECT opens the tracks and playlists on the players' drives and on the unit's own stick.
 - The track you pick gets the same window as DIRECT, and PHONES go round it in time with the tempo master.
 
+### Sessions
+
+- A session also loads takes and stems you replaced on the stick with 16, 24 or 32-bit WAV files.
+
 ### Fixes
 
 - With DIRECT, turning INPUT down from MAIN no longer lands on deck 4.

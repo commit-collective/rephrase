@@ -303,7 +303,7 @@ void stems()
     for (int stem = 0; stem < engine::kStems; ++stem)
     {
         const std::vector<float> samples(2000, 0.1f * static_cast<float>(stem + 1));
-        CHECK(app::putStem(split.get(), stem, std::as_bytes(std::span(samples)), 1000));
+        CHECK(app::putStem(split.get(), stem, samples, 1000));
     }
     CHECK(pool.attachStems(pads[0].asset, std::move(split)));
     pads[0].controls.stems = 0b0101;
@@ -333,6 +333,23 @@ void stems()
     CHECK(s.loaded() != nullptr && ! s.loadedAll() && ! s.loaded()->pads[0].empty() &&
           pool.stems(s.loaded()->pads[0].asset) == nullptr);
     CHECK(s.loaded() != nullptr && s.loaded()->pads[0].controls.stems == engine::kAllStems); // for a later split
+    s.dropLoaded(0);
+
+    std::string whole = app::mixHeader(1000, kRate); // a stem of 24 bits, from another program
+    for (int i = 0; i < 2000; ++i)
+        whole.append({'\0', '\0', '\x40'}); // half of full scale
+    std::ofstream(shared(1, "-bass.wav"), std::ios::binary) << whole;
+    CHECK(s.load(1));
+    settle(s, w);
+    CHECK(s.loaded() != nullptr && s.loadedAll());
+    if (const float* stems = s.loaded() != nullptr ? pool.stems(s.loaded()->pads[0].asset) : nullptr; stems != nullptr)
+    {
+        std::vector<float> bass(2000);
+        app::takeStem(stems, 1, bass.data(), 1000);
+        CHECK(bass == std::vector<float>(2000, 0.5f));
+    }
+    else
+        CHECK(false);
     s.dropLoaded(0);
 
     std::vector<float> broken(2000, 0.1f); // a stem that is not audio is as good as none

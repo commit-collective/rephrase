@@ -5,6 +5,7 @@
 #include "app/History.h"
 #include "app/SettingsList.h"
 #include "app/StemAudio.h"
+#include "base/PcmSample.h"
 #include "engine/BeatGrid.h"
 #include "engine/Scheduler.h"
 
@@ -449,7 +450,7 @@ bool tag(const std::byte* p, const char* t)
     return std::memcmp(p, t, 4) == 0;
 }
 
-constexpr std::uint16_t kPcm = 1, kIeeeFloat = 3;
+constexpr std::uint16_t kPcm = 1, kIeeeFloat = 3, kExtensible = 0xfffe;
 constexpr std::uint16_t kChannels = 2;
 constexpr std::uint32_t kWavHeader = 44;
 
@@ -748,44 +749,51 @@ std::string mixHeader(std::uint32_t frames, std::uint32_t rate)
     return out;
 }
 
-std::span<const std::byte> wavSamples(std::span<const std::byte> bytes, std::uint32_t& rate)
+bool readWav(std::span<const std::byte> bytes, std::vector<float>& interleaved, std::uint32_t& rate)
 {
     const auto* p = bytes.data();
     if (bytes.size() < 12 || ! tag(p, "RIFF") || ! tag(p + 8, "WAVE"))
-        return {};
-    bool format = false;
+        return false;
+    int bits = 0; // of a sample, 0 until the format is known
+    bool real = false;
     for (std::size_t at = 12; at + 8 <= bytes.size();)
     {
         const std::uint32_t size = get32(p + at + 4);
         const std::size_t body = at + 8;
         if (size > bytes.size() - body)
-            return {};
+            return false;
         if (tag(p + at, "fmt "))
         {
-            if (size < 16 || get16(p + body) != kIeeeFloat || get16(p + body + 2) != kChannels ||
-                get16(p + body + 14) != 32)
-                return {};
+            if (size < 16 || get16(p + body + 2) != kChannels)
+                return false;
+            std::uint16_t format = get16(p + body);
+            if (format == kExtensible && size >= 26) // the format is in its GUID
+                format = get16(p + body + 24);
+            bits = get16(p + body + 14);
+            real = format == kIeeeFloat;
             rate = get32(p + body + 4);
-            format = rate > 0;
+            const bool depth = real ? bits == 32 : format == kPcm && (bits == 16 || bits == 24 || bits == 32);
+            if (! depth || rate == 0 || get16(p + body + 12) != kChannels * bits / 8)
+                return false;
         }
         else if (tag(p + at, "data"))
         {
-            if (! format || size % (kChannels * 4) != 0)
-                return {};
-            return bytes.subspan(body, size);
+            const auto sample = static_cast<std::size_t>(bits / 8);
+            if (sample == 0 || size == 0 || size % (kChannels * sample) != 0)
+                return false;
+            interleaved.resize(size / sample);
+            if (real)
+                std::memcpy(interleaved.data(), p + body, size);
+            else
+            {
+                const auto* from = reinterpret_cast<const std::uint8_t*>(p + body);
+                for (std::size_t i = 0; i < interleaved.size(); ++i, from += sample)
+                    interleaved[i] = base::pcmSample(base::fileNumber(from, bits / 8, false), bits);
+            }
+            return true;
         }
         at = body + size + (size & 1);
     }
-    return {};
-}
-
-bool readWav(std::span<const std::byte> bytes, std::vector<float>& interleaved, std::uint32_t& rate)
-{
-    const auto samples = wavSamples(bytes, rate);
-    if (samples.empty())
-        return false;
-    interleaved.resize(samples.size() / sizeof(float));
-    std::memcpy(interleaved.data(), samples.data(), samples.size());
-    return true;
+    return false;
 }
 } // namespace app

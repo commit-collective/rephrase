@@ -973,6 +973,10 @@ and their takes are together in `takes`. Sessions share the takes they have in c
 session that has it. To back your sessions up, copy the whole `sessions` folder. If a session on the stick cannot be read,
 Rephrase deletes no shared takes until that session is repaired or deleted.
 
+You can replace a take or a stem on the stick with your own WAV file of the same name. It must be stereo, at the
+sample rate of the file it replaces, and 16, 24 or 32-bit, or 32-bit float. A stem must also be exactly as long as its
+take. Otherwise the take loads without its stems. SAVE writes the file again as 32-bit float.
+
 A session from before v0.18.0 keeps its takes in its own folder and loads as before. The first SAVE NEW after loading one
 writes all its takes, and the next saves share them.
 

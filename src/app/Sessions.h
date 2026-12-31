@@ -242,7 +242,7 @@ private:
     std::vector<StemFile> stemFiles_;          // read after the takes, every stem of a take in turn
     std::unique_ptr<float[]> stemsRead_;       // the stems read so far of the take being read
     std::optional<LoadedSession> loaded_;
-    std::vector<float> frames_; // a take as it is read
+    std::vector<float> frames_; // a take or a stem as it is read
     std::string note_;
 };
 } // namespace app

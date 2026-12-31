@@ -145,8 +145,7 @@ std::string wavBytes(const float* interleaved, std::uint32_t frames, std::uint32
 std::uint64_t wavSize(std::uint32_t frames) noexcept; // how many bytes that is
 // What comes before the samples of a 24-bit one, kMixFrameBytes a frame
 std::string mixHeader(std::uint32_t frames, std::uint32_t rate);
-// Where the samples of a WAV file as wavBytes makes it are in `bytes`, empty when it is not one
-std::span<const std::byte> wavSamples(std::span<const std::byte> bytes, std::uint32_t& rate);
-// Its stereo frames, interleaved, or false when it is not one
+// The stereo frames of a WAV file, interleaved: 16, 24 or 32 bits, or 32 bits of floating point as wavBytes makes it.
+// False when it is another kind or not whole.
 bool readWav(std::span<const std::byte> bytes, std::vector<float>& interleaved, std::uint32_t& rate);
 } // namespace app

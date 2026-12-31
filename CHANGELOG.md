@@ -33,7 +33,6 @@ with its key, and the screen takes about half the processor time it did.
 - In CUE, takes, snapshots and STOP take effect as you press and stay in time. CUE QUANTIZE in the settings makes them wait.
 - PROJECT lists the sessions you used last first, and closes once a session is loaded or started.
 - In CUE, STOP again once PHONES is silent turns CUE off and stops MAIN.
-- A new loop on the input deck sets LENGTH to follow it, also after you picked a length by hand.
 
 ### Views
 

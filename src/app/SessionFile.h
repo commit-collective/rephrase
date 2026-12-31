@@ -12,6 +12,7 @@
 //
 // A session saved over writes its takes beside the old ones, with a version before their names (v2-take01.wav), then
 // session.txt over the old one. Only then are the old takes deleted, so the old session is whole until the new one is.
+// A take that has not changed since keeps its file and its name, so a session may hold files of several versions.
 //
 // This file makes and reads their contents. Writing and reading the stick is FileWriter's and the caller's. Plain
 // code, tested on the host (tests/session_file_test.cpp).
@@ -110,6 +111,8 @@ std::string versionedFileName(const std::string& name, int version);
 // The version of a take's file, or of what a failed write left of one, 0 for any other file. The stick may give names
 // in capitals.
 int takeFileVersion(std::string_view name);
+// Whether two names are the same file's on the stick, which may give them in capitals
+bool sameFileName(std::string_view a, std::string_view b);
 // Whether a file is a session's text, whose name the stick may give in capitals too
 bool isSessionText(std::string_view name);
 // A session's folder name: 0001 to 9999

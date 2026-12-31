@@ -529,6 +529,11 @@ int takeFileVersion(std::string_view name)
     return 0;
 }
 
+bool sameFileName(std::string_view a, std::string_view b)
+{
+    return lowered(a) == lowered(b);
+}
+
 bool isSessionText(std::string_view name)
 {
     return lowered(name) == kSessionText;

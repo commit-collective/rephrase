@@ -6,6 +6,9 @@
 // asset until its file is made, so an undo or a delete meanwhile does not take the audio away. A load puts each take
 // in the pool and holds the session, its pads and snapshots, until Home takes it as an undo step. The stems of a split
 // take are files of their own after it. When one cannot be read, its take is loaded without them.
+//
+// The files of the session saved or loaded last are remembered with the asset each came from. As an asset never
+// changes, a save over that session leaves those files as they are and writes only the other takes.
 // UI thread.
 #pragma once
 
@@ -131,6 +134,13 @@ private:
         AudioPool::Handle asset;
         int stem = -1; // -1: the take itself
     };
+    // A take and the file that holds it, its stems beside it when it is split
+    struct TakeFile
+    {
+        AudioPool::Handle asset;
+        std::string file;
+        bool split = false;
+    };
     struct StemFile
     {
         std::size_t take; // of takeFiles_
@@ -144,8 +154,11 @@ private:
     void described(const FileWriter::Result& r);
     void renamed(const FileWriter::Result& r, std::uint32_t sent);
     void saveNext(std::uint32_t sent);
-    // The files of the session saved over: the new ones take other names. False when they are not a session's.
-    bool saveBeside(const std::string& names);
+    // The files of the session saved over, `names`: a take one of them holds is not written again, and the new ones
+    // take other names. False when they are not a session's.
+    bool saveBeside(const std::string& names, std::uint32_t sent);
+    // Whether `names` has every file of the take
+    static bool allThere(const TakeFile& take, const std::vector<std::string>& names);
     void loadNext();
     void loadedTake(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory);
     void loadedStem(FileWriter::Result& r, std::uint32_t sent, const std::function<bool()>& freeMemory);
@@ -184,8 +197,11 @@ private:
     };
     Over over_ = Over::No;
     std::vector<std::string> oldFiles_;
-    bool waiting_ = false; // a file job is on the file thread
-    std::vector<Pending> pending_;
+    bool waiting_ = false;            // a file job is on the file thread
+    std::vector<Pending> pending_;    // the files to write
+    std::vector<TakeFile> takesHere_; // every take of the session being saved
+    std::vector<TakeFile> onStick_;   // those of session onStickOf_, saved or loaded last. No reference is held.
+    int onStickOf_ = 0;
     std::size_t next_ = 0; // the next of pending_, or of takeFiles_ then stemFiles_
     std::vector<SavedPad> saved_;
     std::vector<SavedSnapshot> savedSnapshots_;

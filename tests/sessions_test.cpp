@@ -5,12 +5,15 @@
 #include "base/os/Fpu.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 // The unit's FPU switch (base/os/posix/Fpu.cpp is ARM's): nothing to switch for a file thread on the host
@@ -197,9 +200,10 @@ void arrangement()
     settle(s, w);
     CHECK(std::filesystem::exists(kFolder + "/0001/arr002.wav") &&
           ! std::filesystem::exists(kFolder + "/0001/arr001.wav"));
-    CHECK(s.save(pads, {}, 1, &a)); // over itself: the old files go
+    CHECK(s.save(pads, {}, 1, &a)); // over itself: the files stay
     settle(s, w);
-    CHECK(! std::filesystem::exists(kFolder + "/0001/arr002.wav") && s.load(1));
+    CHECK(std::filesystem::exists(kFolder + "/0001/arr002.wav") &&
+          ! std::filesystem::exists(kFolder + "/0001/v2-arr002.wav") && s.load(1));
     settle(s, w);
     const auto* l = s.loaded();
     CHECK(l != nullptr);
@@ -358,6 +362,134 @@ void savedOver()
     settle(again, w);
     CHECK(again.current() == 0 && again.numbers().empty());
     std::filesystem::remove_all(kFolder);
+}
+
+// A save over the session the takes came from writes only those that changed, after a save and after a load. The files
+// that stay are not touched, and one that is gone, or a take split since, is written.
+void writesWhatChanged()
+{
+    namespace fs = std::filesystem;
+    fs::remove_all(kFolder);
+    base::threads::ThreadMap map;
+    app::FileWriter w(map);
+    app::AudioPool pool;
+    app::Sessions s(kFolder, w, pool, kRate);
+    s.refresh();
+    settle(s, w);
+    const std::string folder = kFolder + "/0001/";
+    const auto there = [&](const std::string& name) { return fs::exists(folder + name); };
+    const auto files = [&]
+    { return std::distance(fs::directory_iterator(folder), fs::directory_iterator()) - 1; }; // but session.txt
+    const auto age = [&](const std::string& name) // a file written again is not this old
+    { fs::last_write_time(folder + name, fs::file_time_type::clock::now() - std::chrono::hours(24)); };
+    const auto old = [&](const std::string& name)
+    {
+        return there(name) &&
+               fs::last_write_time(folder + name) < fs::file_time_type::clock::now() - std::chrono::hours(12);
+    };
+    const auto split = [&pool](app::AudioPool::Handle h)
+    {
+        CHECK(pool.attachStems(
+            h, std::make_unique<float[]>(static_cast<std::size_t>(engine::kStemChannels) * pool.length(h))));
+    };
+    const auto lengthOf = [&](int pad)
+    {
+        const auto* l = s.loaded();
+        return l == nullptr ? 0 : pool.length(l->pads[static_cast<std::size_t>(pad)].asset);
+    };
+
+    app::Session pads{};
+    pads[0] = take(pool, 0.5f, 1000);
+    pads[1] = take(pool, 0.25f, 400);
+    pads[2] = take(pool, 0.125f, 300);
+    split(pads[2].asset);
+    CHECK(s.save(pads));
+    settle(s, w);
+    CHECK(files() == 3 + engine::kStems);
+    age("take01.wav");
+    age("take03.wav");
+    age("take03-bass.wav");
+
+    // One replaced, one moved to another pad and one with its knobs turned
+    pads[1] = take(pool, 0.75f, 600);
+    pads[4] = std::exchange(pads[0], {});
+    pads[2].controls.level10 = 3;
+    CHECK(s.save(pads, {}, 1));
+    settle(s, w);
+    CHECK(s.takeNote() == "SAVED SESSION 0001");
+    CHECK(old("take01.wav") && old("take03.wav") && old("take03-bass.wav"));
+    CHECK(there("v2-take02.wav") && ! there("take02.wav") && files() == 3 + engine::kStems);
+
+    // Loaded back, then saved over with nothing changed, and with a snapshot of its own take
+    CHECK(s.load(1));
+    settle(s, w);
+    CHECK(s.loadedAll() && lengthOf(4) == 1000 && lengthOf(1) == 600 && lengthOf(2) == 300);
+    CHECK(s.loaded() != nullptr && s.loaded()->pads[2].controls.level10 == 3 &&
+          pool.stems(s.loaded()->pads[2].asset) != nullptr);
+    pads = s.loaded()->pads;
+    for (const auto& p : pads)
+        if (! p.empty())
+            pool.retain(p.asset);
+    s.tookLoaded();
+    s.dropLoaded(0);
+    age("v2-take02.wav");
+    CHECK(s.save(pads, {}, 1));
+    settle(s, w);
+    CHECK(old("take01.wav") && old("v2-take02.wav") && old("take03.wav") && files() == 3 + engine::kStems);
+    app::Snapshot snap;
+    snap.pads[0] = take(pool, 0.3f, 200);
+    snap.pads[1] = pads[1];
+    CHECK(s.save(pads, {std::make_shared<const app::Snapshot>(snap)}, 1));
+    settle(s, w);
+    CHECK(old("take01.wav") && old("v2-take02.wav") && files() == 4 + engine::kStems);
+
+    // Split since: written again with its stems. A file that went from the stick is too
+    split(pads[4].asset);
+    fs::remove(folder + "take03-drums.wav");
+    CHECK(s.save(pads, {}, 1));
+    settle(s, w);
+    CHECK(! there("take01.wav") && ! there("take03.wav") && old("v2-take02.wav") && files() == 3 + 2 * engine::kStems);
+    CHECK(s.load(1));
+    settle(s, w);
+    CHECK(s.loadedAll() && lengthOf(4) == 1000 && lengthOf(1) == 600 && lengthOf(2) == 300);
+    s.dropLoaded(0);
+
+    // As a new session, every take is written. The first one then has nothing of the current one's files
+    CHECK(s.save(pads));
+    settle(s, w);
+    CHECK(s.takeNote() == "SAVED SESSION 0002" && fs::exists(kFolder + "/0002/take02.wav") && old("v2-take02.wav"));
+    CHECK(s.save(pads, {}, 1));
+    settle(s, w);
+    CHECK(! there("v2-take02.wav") && files() == 3 + 2 * engine::kStems);
+
+    // A take that cannot be written: the files that would have stayed do
+    const auto before = files();
+    CHECK(s.load(1));
+    settle(s, w);
+    pads = s.loaded() != nullptr ? s.loaded()->pads : pads;
+    for (const auto& p : pads)
+        if (! p.empty())
+            pool.retain(p.asset);
+    s.tookLoaded();
+    s.dropLoaded(0);
+    pads[6] = take(pool, 0.6f, 100);
+    pads[7] = take(pool, 0.7f, 100);
+    CHECK(s.save(pads, {}, 1));
+    for (int i = 0; i < 3 && ! there("v2-take07.wav"); ++i)
+    {
+        s.frame(0, [] { return false; });
+        (void)w.flush();
+    }
+    CHECK(there("v2-take07.wav"));
+    fs::create_directory(folder + "v2-take08.wav.new");
+    settle(s, w);
+    CHECK(s.takeNote() == "SESSION 0001 NOT SAVED");
+    fs::remove(folder + "v2-take08.wav.new");
+    CHECK(files() == before && s.load(1));
+    settle(s, w);
+    CHECK(s.loadedAll() && lengthOf(4) == 1000 && lengthOf(1) == 600 && lengthOf(2) == 300 && lengthOf(6) == 0);
+    s.dropLoaded(0);
+    fs::remove_all(kFolder);
 }
 
 // A save over a session keeps what it cannot account for: a take a damaged session.txt left out, and a folder whose
@@ -566,6 +698,7 @@ int main()
     arrangement();
     stems();
     savedOver();
+    writesWhatChanged();
     neverLosesTakes();
     refused();
     names();

@@ -895,7 +895,8 @@ through the three buttons and then the sessions, and its push presses the button
 - **SAVE OVER** replaces the session you last saved or loaded with the pads. The button shows its number, and is grey when
   there is none. Rephrase asks first.
   Tap SAVE OVER on the screen, or turn SELECT to it and push, to go ahead. CANCEL or BACK changes nothing. This cannot
-  be undone. The old session stays on the stick until the new one is complete, so the stick needs room for both.
+  be undone. Only the takes that are new or changed since you saved or loaded that session are written. The old session stays on
+  the stick until the new one is complete, so the stick needs room for those as well.
 - **LOAD** opens a session: its takes replace the pads, stopped, and its snapshots and arrangement replace yours. The page closes once it is loaded. Loading counts as one edit, so
   **NUDGE −** brings back the pads you had. If Rephrase says SOME TAKES ARE DAMAGED, it loaded the rest. SAVE OVER is
   then not offered for that session, so nothing in it is lost. Use SAVE NEW.

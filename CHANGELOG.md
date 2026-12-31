@@ -100,6 +100,7 @@ with its key, and the screen takes about half the processor time it did.
 ### Sessions
 
 - The PROJECT page has large buttons for NEW, SAVE NEW and SAVE OVER beside the sessions, and larger text.
+- SAVE OVER writes only the takes that are new or changed since you saved or loaded that session, so it takes less time.
 - The session you last saved or loaded is green in the list, and PROJECT shows an asterisk when you have changes to save.
 
 ### Screen

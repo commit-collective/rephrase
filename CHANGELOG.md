@@ -2,7 +2,7 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.19.0
 
 When takes are read from the deck's track, you now see, hear and pick exactly the bars you take, without LINE IN.
 

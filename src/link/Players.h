@@ -84,6 +84,7 @@ private:
     {
         std::uint32_t beat = 0;
         int barBeat = 0;
+        double sinceMs = 0; // when it was first on that beat
     };
     std::array<Counted, kMaxPlayer + 1> counted_{};
     // Since its last status: its last beat's arrival, if one came. A new track or a start puts the beats there when it

@@ -343,6 +343,22 @@ void players()
         }
     CHECK(table.snapshot().players[2].looping);
     CHECK(table.snapshot().players[2].loopBeats == 4 && table.snapshot().players[2].loopFirst == 129);
+    // Its end just after a beat: the status counts beat 133 for a moment, and the beats that come are in the loop
+    d.beat = 133;
+    d.barBeat = 1;
+    table.status(*prolink::parseStatus(status(d)), a2, t += 100);
+    table.beat(*prolink::parseBeat(beat(2, 1, 12800)), a2, t += 10);
+    CHECK(p.loopBeats == 4 && p.beatTrack == 129);
+    table.beat(*prolink::parseBeat(beat(2, 2, 12800)), a2, t += 469);
+    CHECK(p.beatTrack == 130);
+    // Cut to a beat or less it stays on one beat: the loop known before is not the one it plays
+    d.beat = 129;
+    for (int i = 0; i < 6; ++i)
+        table.status(*prolink::parseStatus(status(d)), a2, t += 100);
+    CHECK(p.loopBeats == 4);
+    for (int i = 0; i < 4; ++i)
+        table.status(*prolink::parseStatus(status(d)), a2, t += 100);
+    CHECK(p.looping && p.loopBeats == 0 && p.loopFirst == 0);
     // A player in a loop from its track's first beat, as a CDJ-2000NXS2 was seen: the loop's state, its play flag
     // cleared.
     d.playing = false;

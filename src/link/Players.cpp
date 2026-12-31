@@ -95,7 +95,8 @@ void Players::status(const Status& s, Address from, double nowMs) noexcept
     p->tempo = s.tempo();
     p->pitch = pitchPercent(s.pitch);
     p->beat = s.beat;
-    counted_[static_cast<std::size_t>(s.number)] = {s.beat, s.barBeat};
+    auto& counted = counted_[static_cast<std::size_t>(s.number)];
+    counted = {s.beat, s.barBeat, s.beat == counted.beat ? counted.sinceMs : nowMs};
     if (s.barBeat != 0 && s.barBeat != p->barBeat)
     {
         p->barBeat = s.barBeat;
@@ -103,7 +104,9 @@ void Players::status(const Status& s, Address from, double nowMs) noexcept
     }
 
     auto& loop = loops_[static_cast<std::size_t>(s.number)];
-    if (s.beat != 0 && p->hasTrack && moving)
+    // Looping on one beat for longer than it lasts: the loop was cut to a beat or less, and the one known is gone
+    const bool stays = s.state == kLooping && nowMs - counted.sinceMs > 6 * quarterMs(*p);
+    if (s.beat != 0 && p->hasTrack && moving && ! stays)
         loop.beat(s.beat, s.state == kLooping);
     else
         loop.forget();
@@ -111,7 +114,7 @@ void Players::status(const Status& s, Address from, double nowMs) noexcept
     if (s.loop)
     {
         p->loopBeats = static_cast<std::uint32_t>(s.loopBeats);
-        p->loopFirst = 0;
+        p->loopFirst = loop.length() == p->loopBeats ? loop.first() : 0; // found, as it only says how long it is
     }
     else
     {
@@ -146,11 +149,13 @@ void Players::beat(const Beat& b, Address from, double nowMs) noexcept
     p->barBeatMs = at;
     p->beatMs = at;
     p->beatBar = b.barBeat;
-    // The beat in the track, from the status's count. Past the end of a loop of known place, its first beat.
+    // The beat in the track, from the status's count. Past the end of a loop of known place, its first beat. The count
+    // itself can be on the beat at the end, when the loop ends just after it.
     const auto& c = counted_[static_cast<std::size_t>(b.number)];
     std::uint32_t track = inTrack(c.beat, c.barBeat, b.barBeat);
-    if (track != 0 && p->loopBeats != 0 && p->loopFirst != 0 && c.beat < p->loopFirst + p->loopBeats &&
-        track >= p->loopFirst + p->loopBeats)
+    const std::uint32_t end = p->loopFirst + p->loopBeats;
+    if (track != 0 && p->loopBeats != 0 && p->loopFirst != 0 && track >= end &&
+        (c.beat < end || (c.beat == end && p->state == kLooping)))
         track = p->loopFirst + (track - p->loopFirst) % p->loopBeats;
     p->beatTrack = track;
     if (! p->hasStatus && b.bpm100 > 0) // the tempo from its beats until its status comes

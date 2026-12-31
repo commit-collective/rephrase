@@ -70,7 +70,7 @@ bool Home::direct(int slot, bool retro, bool spare, const std::optional<PastBars
     if (! v.direct || ! beats_.valid || beats_.deck != v.followed)
         return false;
     const bool learns = view_.takes.learnLength;
-    if (v.looping && v.loopBeats == 0) // it loops, and does not say over what
+    if (v.looping && (v.loopBeats == 0 || v.loopFirst == 0)) // it loops, and over what is not known
         return false;
     if (learns && view_.loop.on) // MAIN's loop sets the length and the place, which the track knows nothing of
         return false;

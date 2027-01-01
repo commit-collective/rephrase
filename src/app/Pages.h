@@ -28,6 +28,37 @@ enum class PageKind : std::uint8_t
     Library, // INPUT's LIBRARY
 };
 
+// For the log
+inline constexpr const char* nameOf(PageKind k) noexcept
+{
+    switch (k)
+    {
+    case PageKind::Layout:
+        return "layout";
+    case PageKind::Start:
+        return "start";
+    case PageKind::Slice:
+        return "slice";
+    case PageKind::Groove:
+        return "regroove";
+    case PageKind::Stems:
+        return "stems";
+    case PageKind::Fx:
+        return "fx";
+    case PageKind::Arranger:
+        return "arranger";
+    case PageKind::Settings:
+        return "settings";
+    case PageKind::Project:
+        return "project";
+    case PageKind::SnapshotTable:
+        return "snapshots";
+    case PageKind::Library:
+        return "library";
+    }
+    return "";
+}
+
 struct Page
 {
     PageKind kind = PageKind::Layout;

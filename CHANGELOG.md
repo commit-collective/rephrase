@@ -31,8 +31,12 @@ their track, and LINE IN is a choice on INPUT for everything else.
 
 - Knobs 1 to 4 on the stem page are the levels of the selected take's drums, bass, vocals and other. All the way down is off.
 - A tap on a level on the screen mutes that stem, and a second tap brings it back where it was.
-- SLICE and Regroove show the stems you hear, with the whole take dim behind them. DRY on the FX page shows them too.
+- SLICE and Regroove show and name the stems you hear, with the whole take dim behind them. DRY on the FX page does too.
 - Snapshots, sessions and arrangements keep the levels.
+
+### Screen
+
+- The waveform of SLICE and Regroove is ready sooner when you go to another take.
 
 ### Fixes
 

@@ -103,7 +103,9 @@ ${CXX:-c++} $flags -DAPP_NAME="\"rephrase\"" tests/settings_list_test.cpp src/ap
     src/base/os/linux/File.cpp -o "$out/settings_list_test"
 "$out/settings_page_test"
 "$out/take_name_test"
-${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp src/base/os/linux/Udp.cpp     -o "$out/titles_test"
+${CXX:-c++} $flags tests/titles_test.cpp src/link/Titles.cpp src/link/Library.cpp src/link/Nfs.cpp src/link/Analysis.cpp \
+    src/base/Log.cpp src/base/threads/Spawn.cpp src/base/threads/ThreadMap.cpp src/base/os/linux/Thread.cpp src/base/os/linux/File.cpp \
+    src/base/os/linux/Udp.cpp src/base/os/posix/Memory.cpp src/base/os/posix/Time.cpp -o "$out/titles_test"
 "$out/link_test"
 "$out/takes_test"
 "$out/engine_test"

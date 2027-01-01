@@ -201,6 +201,7 @@ public:
     void cancelStepHolds() noexcept { stepHolds_.cancel(); }
     // The layout shown and the SLICE, HOT SLICE or FX page over it, for the way back (app/Pages.h)
     Page page() const noexcept { return {over_, static_cast<int>(view_.layout), view_.sampling}; }
+    const char* pageName() const noexcept { return view_.sampling ? "sampling" : nameOf(over_); } // for the log
     bool arranging() const noexcept { return arranger_.playing() || arranger_.recording(); }
     void pickLayout(int index); // as BAR 1 to 4
     // Shows a layout or SAMPLING, or the SLICE, HOT SLICE or FX page over them
@@ -578,7 +579,10 @@ private:
     const std::array<ParamId, 6>& samplingKnobs() const noexcept;
     int knobTarget() const noexcept;
     void readSliceWave(std::uint32_t& budget);
-    void readHeardWave(const engine::TakeInfo* in, std::uint32_t& budget);
+    using Detail = TakeDetail<gui::home::kSliceWave, engine::kStems>;
+    void showHeardWave(const engine::TakeInfo* in, const Detail* detail);
+    void readDetail(int slot, std::uint32_t& budget);
+    void readDetails(std::uint32_t budget);
     void setSampling(bool on);
     void setMode(ModeState to);
     void overview(int slot, const float* frames, std::uint32_t n, std::uint32_t& budget);
@@ -643,10 +647,12 @@ private:
     std::uint32_t loopAt_ = 0;
     int snapshotPage_ = 0; // the step keys'
     DeleteHolds<kSnapshots>
-        stepHolds_;             // SHIFT + a step key: a tap stores the pads over its snapshot, a hold deletes it
-    bool settingsSent_ = false; // whether the engine has the last take settings
-    bool sourceSent_ = true;    // whether the engine has INPUT's source
-    std::uint32_t armSent_ = 0; // Engine::sent() after the last new take: INPUT holds until the engine has it
+        stepHolds_;                 // SHIFT + a step key: a tap stores the pads over its snapshot, a hold deletes it
+    bool settingsSent_ = false;     // whether the engine has the last take settings
+    bool sourceSent_ = true;        // whether the engine has INPUT's source
+    std::uint32_t sourceAt_ = 0;    // the command it went with
+    bool takeColumnsStale_ = false; // the queue still has the last source's columns
+    std::uint32_t armSent_ = 0;     // Engine::sent() after the last new take: INPUT holds until the engine has it
     RecKey recKey_;
     static constexpr double kRecTapMs = 500; // held longer, REC counts from its release
     double recMs_ = -1;                      // when REC was pressed
@@ -817,11 +823,15 @@ private:
     double madeMs_ = 0;
     std::array<std::uint32_t, 16> seen_{}; // the playing take the pad's knobs are for, 0 for the next one
     PageKind over_ = PageKind::Start;      // one of Home's own, over the layout: SLICE, HOT SLICE, SCALE, FX
-    std::uint32_t sliceTake_ = 0;          // the take the SLICE page's waveform is of, 0 for none
-    WaveRead sliceParts_;                  // the parts of it drawn so far
-    StemColumns<gui::home::kSliceWave, engine::kStems> sliceStems_; // its stems' waveforms
-    const float* sliceStemsOf_ = nullptr;                           // the audio they are of
-    std::array<float, engine::kStems> sliceGains_{};                // what the heard one was added up with
+    std::vector<Detail> details_{static_cast<std::size_t>(engine::kTakes)}; // every take's finer waveform
+    struct SliceShown // how much of the selected take's is on the SLICE page's waveform
+    {
+        std::uint32_t id = 0;
+        const float* stems = nullptr;
+        std::size_t whole = 0, heard = 0;          // the parts that come next
+        std::array<float, engine::kStems> gains{}; // what the heard one was added up with
+    };
+    SliceShown sliceShown_;
     struct StemRead
     {
         AudioPool::Handle of; // the split take the stems' waveforms are of
@@ -838,9 +848,10 @@ private:
     WaveHistory takeHistory_;                  // the take's that INPUT is on
     int backBars_ = 4, aheadBars_ = 8;
     std::array<DeckClock, prolink::Titles::kDeckWaves> deckClocks_{};
-    ListedInput listed_;      // the library's track, no key without one
-    DeckClock libraryClock_;  // the library's track, which no deck plays
-    WaveHistory mainHistory_; // what the takes played on MAIN
+    std::array<std::array<bool, 2>, prolink::kMaxPlayer + 1> driveIn_{}; // by player: a drive in its USB and SD slots
+    ListedInput listed_;                                                 // the library's track, no key without one
+    DeckClock libraryClock_;                                             // the library's track, which no deck plays
+    WaveHistory mainHistory_;                                            // what the takes played on MAIN
     std::array<std::shared_ptr<const prolink::TrackWave>, prolink::Titles::kWaves> waves_{}; // what the clocks point to
     bool keptChanged_ = false;
 };

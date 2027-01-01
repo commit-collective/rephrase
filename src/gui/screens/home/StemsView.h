@@ -65,4 +65,8 @@ inline int stemPadAt(int chosenType, int x, int y) noexcept
 }
 
 void stemPage(DrawList& dl, const HomeView& view, const UiContext& ctx);
+
+// The names of the stems the selected take plays, on its waveform left of `right`, when it does not play all of them in
+// full
+void heardStemLabels(DrawList& dl, const HomeView& view, const UiContext& ctx, float right, float top);
 } // namespace gui::home

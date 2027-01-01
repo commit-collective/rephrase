@@ -78,7 +78,9 @@ bool Home::loadTrack(ListedInput track)
     if (! fromLibrary())
         return false;
     listed_ = std::move(track);
-    notify({}); // it may have asked for a track
+    followLink(lastFrameMs_);
+    openWindow(); // the last track's is gone for the next press
+    notify({});   // it may have asked for a track
     APP_LOG_INFO("direct", "LIBRARY track %u", static_cast<unsigned>(listed_.key.id));
     return true;
 }
@@ -343,9 +345,15 @@ bool Home::takeWindow(int slot, bool spare)
 {
     if (switchWaits(slot))
         return false;
+    const auto n = trackPlace();
+    if (! view_.link.direct || n >= waves_.size() || ! waves_[n])
+    {
+        refuseTrack();
+        return false;
+    }
     std::vector<std::uint32_t> beats(static_cast<std::size_t>(window_.beats()));
     std::iota(beats.begin(), beats.end(), static_cast<std::uint32_t>(window_.first()));
-    auto cut = cutOf(beats, waves_[trackPlace()]->grid, kLongestMs);
+    auto cut = cutOf(beats, waves_[n]->grid, kLongestMs);
     if (! cut)
     {
         notify("THESE BARS CANNOT BE READ");

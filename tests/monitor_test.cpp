@@ -49,6 +49,25 @@ void routing()
     engine::monitorInto(nullptr, nullptr, phonesL.data(), phonesR.data(), n, true, gain);
     CHECK(near(phonesL[10], 0.5f));
 }
+// A source that changes under a loud sample leaves no step
+void sourceChanges()
+{
+    constexpr int n = 1024;
+    std::vector<float> a(n, 0.8f), b(n, -0.6f), l(4 * n), r(4 * n);
+    engine::InputMonitor m;
+    m.process(a.data(), nullptr, l.data(), r.data(), n, true);
+    m.cut();
+    m.process(b.data(), b.data(), l.data() + n, r.data() + n, 50, true); // again before the first fade is over
+    m.cut();
+    m.process(a.data(), a.data(), l.data() + n + 50, r.data() + n + 50, n, true);
+    m.cut();
+    m.process(nullptr, nullptr, l.data() + 2 * n + 50, r.data() + 2 * n + 50, n, false);
+    float step = 0;
+    for (std::size_t i = 1; i < l.size(); ++i)
+        step = std::max({step, std::fabs(l[i] - l[i - 1]), std::fabs(r[i] - r[i - 1])});
+    CHECK(step < 3.0f / engine::kRampFrames);
+    CHECK(near(l[2 * n + 40], 0.8f) && l[3 * n + 40] == 0.0f);
+}
 // The takes leave PHONES for SAMPLING mode and come back, without a step
 void takesFade()
 {
@@ -113,6 +132,7 @@ void noHitTwice()
 int main()
 {
     routing();
+    sourceChanges();
     takesFade();
     alignment();
     noHitTwice();

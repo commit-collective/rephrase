@@ -1412,6 +1412,8 @@ void Home::sendSource()
                : picked_ >= kInputTake ? engine::kSourceTake + picked_ - kInputTake
                                        : engine::kSourceLineIn;
     sourceSent_ = engine_.send(c); // the queue holds 64: full only if the audio stopped. frame() sends it again
+    sourceAt_ = engine_.sent();
+    takeColumnsStale_ = true;
 }
 
 bool Home::inputSent() const noexcept
@@ -1488,6 +1490,7 @@ void Home::setInput(int number)
     takeHistory_.clear();
     sendSource();
     followLink(lastFrameMs_); // before any take on the new deck
+    openWindow();             // the old input's is gone for the next press
 }
 
 void Home::tapTempo(double nowMs)
@@ -1631,6 +1634,15 @@ void Home::readLink(double nowMs)
         }
         inputDeck_ = deck;
     }
+    auto& titles = link_->titles();
+    for (std::size_t n = 1; n < driveIn_.size(); ++n) // a drive put in may be another than the one there was
+    {
+        const auto& player = s.link.players[n];
+        const std::array<bool, 2> in{player.present && player.usb, player.present && player.sd};
+        for (std::size_t i = 0; i < in.size(); ++i)
+            if (! std::exchange(driveIn_[n][i], in[i]) && in[i])
+                titles.recheck({player.address, i == 0 ? prolink::kUsbSlot : prolink::kSdSlot});
+    }
     // The decks' tracks' waveforms, read from the drives they are on
     auto& keys = keys_;
     keys = {};
@@ -1643,8 +1655,9 @@ void Home::readLink(double nowMs)
         if (source.present)
             keys[static_cast<std::size_t>(n - 1)] = {source.address, d.trackSlot, d.trackId};
     }
+    if (const auto a = titles.wave(prolink::Titles::kListedWave); a.gone && a.key == listed_.key)
+        listed_ = {}; // its drive was swapped for another
     keys[prolink::Titles::kListedWave] = listed_.key;
-    auto& titles = link_->titles();
     titles.wantWaves(base::os::Ipv4{s.state.address}, keys);
     for (std::size_t i = 0; i < waves_.size(); ++i)
     {
@@ -2167,6 +2180,7 @@ void Home::readTakes(double nowMs)
     readSplits();
     fillStems();
     readStemWaves(budget);
+    readDetails(budget);
     fillLoop();
     wear(nowMs);
     fillGate();
@@ -3079,53 +3093,75 @@ void Home::adopt(int slot, const engine::TakeInfo& take)
     seen_[i] = take.id;
 }
 
-// The SLICE and FX pages' waveform, of the selected take: finer than its overview, a few parts a turn the same way
+// A take's finer waveform, a few parts a turn
+void Home::readDetail(int slot, std::uint32_t& budget)
+{
+    const auto& in = snap_.takes[static_cast<std::size_t>(slot)];
+    auto& detail = details_[static_cast<std::size_t>(slot)];
+    const bool there = in.state == engine::TakeState::Playing && in.frames != 0 && in.buffer != nullptr;
+    detail.of(there ? in.id : 0, there ? in.stems : nullptr);
+    if (detail.id != 0)
+        detail.read(in.buffer, in.frames, sampleRate_, budget);
+}
+
+// Those of all the takes, slowly and from what the turn has left, so the SLICE page is ready before it opens
+void Home::readDetails(std::uint32_t budget)
+{
+    budget = std::min(budget, kOverviewFramesPerTurn / 4);
+    for (int i = 0; i < engine::kTakes; ++i)
+        readDetail(i, budget);
+}
+
+// The SLICE and FX pages' waveform, of the selected take: finer than its overview, and read before the others'
 void Home::readSliceWave(std::uint32_t& budget)
 {
     const int slot = view_.takes.selected;
-    const auto* in = slot >= 0 && slot < engine::kTakes ? &snap_.takes[static_cast<std::size_t>(slot)] : nullptr;
-    const std::uint32_t id =
-        in != nullptr && in->state == engine::TakeState::Playing && in->frames != 0 && in->buffer != nullptr ? in->id
-                                                                                                             : 0;
-    auto& wave = view_.sliceWave;
-    if (id != sliceTake_)
+    const Detail* detail = nullptr;
+    if (slot >= 0 && slot < engine::kTakes)
     {
-        sliceTake_ = id;
-        sliceParts_.next = 0;
+        readDetail(slot, budget);
+        detail = &details_[static_cast<std::size_t>(slot)];
+    }
+    const std::uint32_t id = detail != nullptr ? detail->id : 0;
+    auto& wave = view_.sliceWave;
+    if (id != sliceShown_.id)
+    {
+        sliceShown_ = {};
+        sliceShown_.id = id;
         wave.fill({});
+        view_.heardWave.fill({});
     }
     if (id != 0)
-        (void)readParts(in->buffer, in->frames, sampleRate_, wave, sliceParts_, budget);
-    readHeardWave(id != 0 ? in : nullptr, budget);
+        for (auto& i = sliceShown_.whole; i < detail->at.next; ++i)
+            wave[i] = detail->whole[i];
+    showHeardWave(id != 0 ? &snap_.takes[static_cast<std::size_t>(slot)] : nullptr, detail);
 }
 
-// The same with its stems as they are heard. Each stem is read once, while the take is whole too, so a stem that is
-// switched or turned shows on the next frame.
-void Home::readHeardWave(const engine::TakeInfo* in, std::uint32_t& budget)
+// The same with its stems as they are heard. A stem that is switched or turned shows on the next frame.
+void Home::showHeardWave(const engine::TakeInfo* in, const Detail* detail)
 {
     const float* stems = in != nullptr ? in->stems : nullptr;
-    auto& parts = sliceStems_;
-    if (stems != sliceStemsOf_)
+    auto& shown = sliceShown_;
+    if (stems != shown.stems)
     {
-        sliceStemsOf_ = stems;
-        parts.next = 0;
+        shown.stems = stems;
+        shown.heard = 0;
         view_.heardWave.fill({});
     }
     view_.partHeard = stems != nullptr && std::ranges::any_of(in->stemGains, [](float g) { return g != 1; });
-    if (stems == nullptr)
-        return;
-    const std::size_t from = parts.next;
-    if (sliceParts_.next == view_.sliceWave.size()) // the take's own comes first
-        parts.read(stems, in->frames, sampleRate_, budget);
     if (! view_.partHeard)
     {
-        sliceGains_ = {}; // added up afresh when it is needed
+        shown.gains = {}; // added up afresh when it is needed
         return;
     }
-    const bool same = in->stemGains == sliceGains_;
-    sliceGains_ = in->stemGains;
-    for (std::size_t i = same ? from : 0; i < parts.next; ++i)
-        view_.heardWave[i] = parts.heard(i, sliceGains_, view_.sliceWave[i]);
+    if (in->stemGains != shown.gains)
+    {
+        shown.gains = in->stemGains;
+        shown.heard = 0;
+    }
+    view_.heardStems = shown.gains;
+    for (auto& i = shown.heard; i < detail->stems.next; ++i)
+        view_.heardWave[i] = detail->stems.heard(i, shown.gains, detail->whole[i]);
 }
 
 // The FX page's waveform of the selected take after its effects, where each part was heard in the take's round. LEVEL
@@ -3480,8 +3516,12 @@ void Home::frame(double nowMs)
     view_.lineIn = engine_.hasLineIn();
     for (base::WaveColumn c; engine_.popWaveColumn(c);)
         history_.push(c);
+    // What the last take left in the queue is not the new one's
+    const bool stale =
+        std::exchange(takeColumnsStale_, ! sourceSent_ || static_cast<std::int32_t>(snap_.applied - sourceAt_) < 0);
     for (base::WaveColumn c; engine_.popTakeColumn(c);)
-        takeHistory_.push(c);
+        if (! stale)
+            takeHistory_.push(c);
     for (base::WaveColumn c; engine_.popMainColumn(c);)
     {
         mainHistory_.push(c);

@@ -204,6 +204,33 @@ void heardStems()
     }
 }
 
+// A take's own waveform comes before its stems', and both stay until the pad holds something else
+void detailsOfATake()
+{
+    const auto sound = tone(60, 0.25f), other = tone(60, 0.5f);
+    const std::size_t frames = sound.size() / 2;
+    std::vector<float> stems(8 * frames);
+    for (std::size_t f = 0; f < frames; ++f)
+        stems[8 * f] = stems[8 * f + 1] = sound[2 * f];
+    app::TakeDetail<20, 4> d;
+    std::uint32_t budget = static_cast<std::uint32_t>(frames / 2);
+    d.of(7, stems.data());
+    d.read(sound.data(), frames, kRate, budget);
+    CHECK(d.at.next == 10 && d.stems.next == 0);
+    budget = 1u << 24;
+    d.read(sound.data(), frames, kRate, budget);
+    CHECK(d.at.next == 20 && d.stems.next == 20);
+    const auto level = d.whole[10].level;
+    d.of(7, stems.data());
+    CHECK(d.at.next == 20 && d.stems.next == 20);
+    d.of(7, nullptr); // its stems went: the take is still itself
+    CHECK(d.at.next == 20 && d.stems.next == 0);
+    d.of(8, nullptr);
+    CHECK(d.at.next == 0);
+    d.read(other.data(), frames, kRate, budget);
+    CHECK(d.at.next == 20 && d.whole[10].level > level && d.stems.next == 0);
+}
+
 void partsOfATake()
 {
     std::array<base::WaveColumn, 8> w{};
@@ -235,6 +262,7 @@ int main()
     partsOfATake();
     partsOfStems();
     heardStems();
+    detailsOfATake();
     if (failures == 0)
         std::printf("wave test: ok\n");
     return failures == 0 ? 0 : 1;

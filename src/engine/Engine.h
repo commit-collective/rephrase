@@ -239,7 +239,7 @@ private:
     std::atomic<bool> mixCopy_{false};
     base::rt::SpscQueue<MixBlock, 2048> mix_; // 3 s, for a UI that stalls on the stick
     std::atomic<bool> monitor_{false};
-    float monitorGain_ = 0; // the audio thread's, ramps toward monitor_
+    InputMonitor inputMonitor_; // the audio thread's, goes toward monitor_
     std::atomic<bool> phonesTakes_{true};
     float phonesTakesGain_ = 1; // the audio thread's, ramps toward phonesTakes_
     static constexpr int kScratchFrames = kPeriodMax;

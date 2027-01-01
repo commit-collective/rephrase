@@ -91,6 +91,27 @@ void slopes()
     CHECK(rows({0, 255, 0}, 1, gui::WaveSide::Up)[10] > 0 && rows({0, 255, 0}, 1, gui::WaveSide::Up)[9] == 0);
 }
 
+// What a strip of columns is cut to leaves nothing out, whatever is beside it
+void strips()
+{
+    const std::vector<int> tall{0, 255, 0, 0, 80, 10, 0, 200, 0};
+    for (const auto side : {gui::WaveSide::Both, gui::WaveSide::Up, gui::WaveSide::Down})
+    {
+        const auto dl = listOf(tall, side);
+        const auto& c = dl.commands()[0];
+        const gui::WaveShape w(c, {});
+        const auto bars = dl.barsOf(c);
+        for (std::size_t from = 0; from < bars.size(); from += 2)
+        {
+            const std::size_t to = std::min(from + 2, bars.size());
+            const float far = w.reachOf(bars, from, to);
+            for (std::size_t i = from; i < to; ++i)
+                CHECK(w.edge(bars, i, 0).coverage(far) <= 0.0001f);
+        }
+        CHECK(w.reachOf(bars, 2, 4) > kReach && w.reachOf(bars, 3, 4) < kReach);
+    }
+}
+
 void columns()
 {
     const auto dl = listOf({1, 2, 3, 4}, gui::WaveSide::Both);
@@ -107,6 +128,7 @@ int main()
     heights();
     silence();
     slopes();
+    strips();
     columns();
     if (failures == 0)
         std::printf("wave shape: all passed\n");

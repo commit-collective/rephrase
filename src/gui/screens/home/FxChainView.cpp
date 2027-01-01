@@ -4,6 +4,7 @@
 #include "gui/screens/home/HomeLayout.h"
 #include "gui/screens/home/LaneDraw.h"
 #include "gui/screens/home/LoopView.h"
+#include "gui/screens/home/StemsView.h"
 #include "gui/screens/home/TakeShares.h"
 #include "gui/screens/home/WaveDraw.h"
 #include "gui/theme/Theme.h"
@@ -177,16 +178,11 @@ void dryAndWet(DrawList& dl, const HomeView& view, const TakeCell* c, const UiCo
     if (plays && showsPlace(*c))
         playheadIn(dl, r, c->progress, takeHeadInk(view, p));
     float x = r.x + r.w;
-    const auto label = [&](const char* text, std::uint32_t colour)
-    {
-        const float w = ctx.measure(TextStyleId::Label, text);
-        dl.fill({x - w - 8, r.y, w + 8, 18}, p.bg);
-        dl.text(x - 4, r.y + 9, Align::Right, TextStyleId::Label, colour, text);
-        x -= w + 8;
-    };
     if (wet)
-        label("WET", p.accent);
-    label("DRY", p.muted);
+        x = cornerLabel(dl, ctx, x, r.y, "WET", p.accent);
+    x = cornerLabel(dl, ctx, x, r.y, "DRY", p.muted);
+    if (plays)
+        heardStemLabels(dl, view, ctx, x, r.y);
 }
 } // namespace
 

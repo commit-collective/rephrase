@@ -38,6 +38,16 @@ struct WaveShape
         return std::min(static_cast<std::size_t>(share * static_cast<float>(count)), count - 1);
     }
 
+    // How far from the line the columns `from` up to `to` can reach, their soft edge and the slope to the columns
+    // beside them included: nothing is drawn beyond it
+    float reachOf(std::span<const WaveBar> bars, std::size_t from, std::size_t to) const noexcept
+    {
+        std::uint8_t most = 0;
+        for (std::size_t i = from > 0 ? from - 1 : 0; i < std::min(to + 1, bars.size()); ++i)
+            most = std::max(most, bars[i].tall[0]);
+        return std::max(static_cast<float>(most) * reach / 255.0f, least) + 0.5f;
+    }
+
     // The slope a colour's edge takes across a column, from halfway to one neighbour to halfway to the other
     struct Edge
     {

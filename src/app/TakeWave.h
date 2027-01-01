@@ -109,4 +109,37 @@ template <std::size_t Parts, std::size_t Stems> struct StemColumns
         return {fit(power[0]), fit(power[1]), fit(power[2]), fit(power[3])};
     }
 };
+
+// All the SLICE page's waveform needs of a take, read once and kept while the take is on its pad, so that the page
+// opens on it at once. The take as it was recorded comes first, then its stems when it has some.
+template <std::size_t Parts, std::size_t Stems> struct TakeDetail
+{
+    std::uint32_t id = 0;           // the take it is of, 0 for none
+    const float* stemsOf = nullptr; // the stems' audio
+    std::array<base::WaveColumn, Parts> whole{};
+    WaveRead at;
+    StemColumns<Parts, Stems> stems;
+
+    // It is of this take from now on. What was read of another is dropped.
+    void of(std::uint32_t take, const float* itsStems)
+    {
+        if (take != id)
+        {
+            id = take;
+            at.next = 0;
+            stems.next = 0;
+        }
+        if (itsStems != stemsOf)
+        {
+            stemsOf = itsStems;
+            stems.next = 0;
+        }
+    }
+    void read(const float* audio, std::size_t frames, double rate, std::uint32_t& budget)
+    {
+        (void)readParts(audio, frames, rate, whole, at, budget);
+        if (stemsOf != nullptr && at.next == Parts)
+            stems.read(stemsOf, frames, rate, budget);
+    }
+};
 } // namespace app

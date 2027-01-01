@@ -30,6 +30,8 @@ std::vector<std::uint8_t> readLocal(const std::string& path, std::size_t limit)
     return {p, p + bytes.value().size()};
 }
 
+constexpr int kRechecks = 6; // tries for a drive that was put in
+
 std::chrono::steady_clock::duration retryAfter(int failures)
 {
     return kFirstRetry * (1 << (failures - 1));
@@ -199,6 +201,9 @@ void Titles::wantWaves(base::os::Ipv4 own, const std::array<TrackKey, kWaves>& k
             if (i == kListedWave && keys[i].id != 0) // nor does a track picked by hand
                 cancel_ = cancel_ || ! (read_ == keys[i].drive());
         }
+        for (auto& r : rechecks_)
+            if (! r.due && r.failures > 0 && now >= r.retryAt)
+                r.due = wake = true;
         asked_ = asked_ || wake;
     }
     if (wake)
@@ -216,6 +221,22 @@ void Titles::wantList(base::os::Ipv4 own, const Drive& drive)
         listOwn_ = own;
         listAsked_ = asked_ = true;
         cancel_ = cancel_ || ! (read_ == drive); // its page waits for no other drive
+    }
+    wake_.notify_all();
+}
+
+void Titles::recheck(const Drive& drive)
+{
+    {
+        std::lock_guard lock(mutex_);
+        const bool kept = (answer_.key.id != 0 && answer_.key.drive() == drive) ||
+                          std::any_of(waves_.begin(), waves_.end(), [&](const WaveJob& j)
+                                      { return j.answer.key.id != 0 && j.answer.key.drive() == drive; });
+        if (! kept)
+            return;
+        std::erase_if(rechecks_, [&](const Recheck& r) { return r.drive == drive; });
+        rechecks_.push_back({.drive = drive});
+        asked_ = true;
     }
     wake_.notify_all();
 }
@@ -269,7 +290,17 @@ void Titles::run()
         const auto reading = [this](int i)
         { return waves_[static_cast<std::size_t>(i)].answer.state == TitleAnswer::State::Reading; };
         int wave = reading(kListedWave) ? kListedWave : -1; // picked by hand
-        for (int i = 0; wave < 0 && i < kDeckWaves; ++i)    // no take without the input deck's
+        if (const auto it = std::find_if(rechecks_.begin(), rechecks_.end(), [](const Recheck& r) { return r.due; });
+            wave < 0 && it != rechecks_.end())
+        {
+            const auto own = waveOwn_;
+            const Drive drive = read_ = it->drive;
+            it->due = false;
+            lock.unlock();
+            readAgain(own, drive);
+            continue;
+        }
+        for (int i = 0; wave < 0 && i < kDeckWaves; ++i) // no take without the input deck's
             if (reading(i) && waves_[static_cast<std::size_t>(i)].answer.key == wanted_)
                 wave = i;
         if (wave < 0 && std::exchange(titleAsked_, false))
@@ -298,6 +329,50 @@ void Titles::run()
     }
 }
 
+// What was read of the drive that was there, when the tracks with its numbers are others on this one. A bench's
+// tracks are on no drive.
+void Titles::dropSwapped(const Drive& drive, const std::vector<std::uint8_t>& pdb)
+{
+    using S = TitleAnswer::State;
+    if (! benchAnalysis.empty())
+        return;
+    std::lock_guard lock(mutex_);
+    for (std::size_t i = 0; i < waves_.size(); ++i)
+    {
+        auto& a = waves_[i].answer;
+        if (a.state != S::Found || ! (a.key.drive() == drive))
+            continue;
+        const auto track = findTrack(pdb, a.key.id);
+        if (track && ! track->file.empty() && track->file == a.wave->file)
+            continue;
+        APP_LOG_INFO("titles", "WAVE track %u is of another drive", static_cast<unsigned>(a.key.id));
+        a.wave = nullptr;
+        a.gone = i == kListedWave;
+        a.state = a.gone ? S::None : S::Reading;
+        asked_ = true;
+    }
+    if (answer_.state == S::Found && answer_.key.drive() == drive)
+        asked_ = titleAsked_ = true;
+}
+
+void Titles::readAgain(base::os::Ipv4 own, const Drive& drive)
+{
+    DriveFiles files(own, drive, portmapPort, stick, &cancel_);
+    std::string error;
+    const bool read = database(files, drive, error) != nullptr;
+    std::lock_guard lock(mutex_);
+    const auto it =
+        std::find_if(rechecks_.begin(), rechecks_.end(), [&](const Recheck& r) { return r.drive == drive; });
+    if (it == rechecks_.end() || it->due) // put in once more meanwhile
+        return;
+    if (! read && cancel_) // it gave way to a more wanted read, and is next again
+        it->due = asked_ = true;
+    else if (read || ++it->failures > kRechecks)
+        rechecks_.erase(it);
+    else
+        it->retryAt = std::chrono::steady_clock::now() + retryAfter(it->failures);
+}
+
 const std::vector<std::uint8_t>* Titles::database(DriveFiles& files, const Drive& drive, std::string& error)
 {
     const std::tuple place{drive.player, drive.slot};
@@ -324,6 +399,7 @@ const std::vector<std::uint8_t>* Titles::database(DriveFiles& files, const Drive
         }
         cached = {now.size, now.mtime, std::move(data.value())};
         APP_LOG_INFO("titles", "TITLE read the database of %s, %zu bytes", nameOf(drive).c_str(), cached.pdb.size());
+        dropSwapped(drive, cached.pdb);
         while (cache_.size() > kDrivesKept)
             for (auto it = cache_.begin(); it != cache_.end(); ++it)
                 if (it->first != place)

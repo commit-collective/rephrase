@@ -35,6 +35,43 @@ inline void monitorInto(const float* inL, const float* inR, float* phonesL, floa
             phonesR[i] += inR[i] * gain;
     }
 }
+// The input monitor from period to period. When its source changes, what it last played fades out while the new source
+// fades in, without a step.
+class InputMonitor
+{
+public:
+    void process(const float* inL, const float* inR, float* phonesL, float* phonesR, int frames, bool on) noexcept
+    {
+        monitorInto(inL, inR, phonesL, phonesR, frames, on, gain_);
+        const auto last = [&](const float* x, const float* other)
+        {
+            const float* from = x != nullptr ? x : other;
+            return from != nullptr && frames > 0 ? from[frames - 1] * gain_ : 0.0f;
+        };
+        last_ = {last(inL, inR), last(inR, inL)};
+        constexpr float kStep = 1.0f / kRampFrames;
+        for (int i = 0; i < frames && tailGain_ > 0; ++i)
+        {
+            tailGain_ = std::max(0.0f, tailGain_ - kStep);
+            if (phonesL != nullptr)
+                phonesL[i] += tail_[0] * tailGain_;
+            if (phonesR != nullptr)
+                phonesR[i] += tail_[1] * tailGain_;
+        }
+    }
+    void cut() noexcept
+    {
+        for (std::size_t c = 0; c < tail_.size(); ++c)
+            tail_[c] = tail_[c] * tailGain_ + last_[c];
+        last_ = {};
+        tailGain_ = 1;
+        gain_ = 0;
+    }
+
+private:
+    float gain_ = 0, tailGain_ = 0;
+    std::array<float, 2> last_{}, tail_{};
+};
 // The takes' PHONES, faded out over kRampFrames while `on` is false and back in when it is true again. `gain` is the
 // caller's, from call to call.
 inline void fadeTakes(float* left, float* right, int frames, bool on, float& gain) noexcept

@@ -3,12 +3,14 @@
 #include "base/SliceCut.h"
 #include "gui/screens/home/GrooveView.h"
 #include "gui/screens/home/LoopView.h"
+#include "gui/screens/home/StemsView.h"
 #include "gui/screens/home/TakeShares.h"
 #include "gui/screens/home/WaveDraw.h"
 #include "gui/screens/home/WholeTake.h"
 #include "gui/theme/Theme.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 
@@ -130,30 +132,41 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
     const float middle = box.y + box.h * 0.5f, reach = box.h * 0.5f - 4;
     // On SLICE, the round as it sounds: each slice at the take's own speed, its gap filled and fainter
     const float column = roundShare(*c) / box.w / (c->sliced && c->speed > 0 ? c->speed : 1.0f);
+    // Worked out once for the two waveforms that can be drawn
+    struct Spot
+    {
+        float from = 0; // the part of the take heard there
+        bool silent = false, filled = false;
+    };
+    std::array<Spot, static_cast<std::size_t>(kScreenRight - kScreenLeft)> spots;
+    const auto wide = std::min(static_cast<std::size_t>(std::ceil(box.w)), spots.size());
+    for (std::size_t i = 0; i < wide; ++i)
+    {
+        float beat = static_cast<float>(i) / perBeat;
+        SliceSound sound;
+        if (cut)
+        {
+            const auto slice = cutAt(beat);
+            const auto step = stepOf(grid.stepAt(beat));
+            const float speed = c->sliced ? c->speed : 1;
+            sound = sliceSound(std::max(beat - slice.start, 0.0f), slice.length, speed, c->sliceGap);
+            if (step.back && speed > 0)
+                sound.at = std::max(std::min(slice.length, slice.length / speed) - sound.at, 0.0f);
+            sound.silent = sound.silent || step.silent;
+            beat = std::min(slice.top + sound.at, c->roundBeats);
+        }
+        spots[i] = {playedShare(*c, beat / c->roundBeats), sound.silent, sound.filled};
+    }
     const auto draw = [&](std::span<const base::WaveColumn> columns, const WaveLook& look, float alpha)
     {
         dl.wave(box.x, middle, reach, WaveSide::Both);
-        for (int i = 0; static_cast<float>(i) < box.w; ++i)
+        for (const auto& spot : std::span(spots).first(wide))
         {
-            float beat = static_cast<float>(i) / perBeat;
-            SliceSound sound;
-            if (cut)
-            {
-                const auto slice = cutAt(beat);
-                const auto step = stepOf(grid.stepAt(beat));
-                const float speed = c->sliced ? c->speed : 1;
-                sound = sliceSound(std::max(beat - slice.start, 0.0f), slice.length, speed, c->sliceGap);
-                if (step.back && speed > 0)
-                    sound.at = std::max(std::min(slice.length, slice.length / speed) - sound.at, 0.0f);
-                sound.silent = sound.silent || step.silent;
-                beat = std::min(slice.top + sound.at, c->roundBeats);
-            }
-            const float from = playedShare(*c, beat / c->roundBeats);
-            const float bright = sound.filled ? 0.5f * alpha : alpha;
-            if (sound.silent)
+            const float bright = spot.filled ? 0.5f * alpha : alpha;
+            if (spot.silent)
                 waveColumn(dl, {}, look, bright);
             else
-                takeColumn(dl, columns, from, from + column, look, bright);
+                takeColumn(dl, columns, spot.from, spot.from + column, look, bright);
         }
     };
     if (view.partHeard) // the whole take behind the stems that are heard
@@ -166,6 +179,7 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
         const float beat = static_cast<float>(i) * size;
         markerLine(dl, ctx, edge(beat), box.y, box.h, beat, shown ? 1 : 0.4f);
     }
+    heardStemLabels(dl, view, ctx, box.x + box.w - 4, box.y + 8);
     if (showsPlace(*c))
         playheadIn(dl, box, c->progress, takeHeadInk(view, p));
 }

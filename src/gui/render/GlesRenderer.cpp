@@ -44,9 +44,29 @@ void main() {
   gl_Position = vec4(a_pos * u_scale + vec2(-1.0, 1.0), 0.0, 1.0);
   v_uv = a_uv; v_shape = a_shape; v_rs = a_rs; v_col = a_col;
 })";
-// A Wave is one quad. Its columns are in a texture, a texel wide each, on kWaveRows rows: how tall its colours are and
-// its alpha, then the colours. As gui/render/WaveShape.h.
-constexpr int kWaveTexels = 1024, kWaveRows = 4;
+// A Wave is quads of kWaveStrip columns, each as tall as its loudest, as every pixel of them runs the shader. The
+// columns are in a texture, a texel wide each, on kWaveRows rows: how tall its colours are and its alpha, then the
+// colours. As gui/render/WaveShape.h.
+constexpr int kWaveTexels = 1024, kWaveRows = 4, kWaveStrip = 16;
+// One of a single colour a column needs a fraction of the work of one with bands
+constexpr const char* kPlainWaveShader = R"(
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D u_waves;
+uniform vec2 u_texel;
+varying vec2 v_uv; varying vec4 v_shape; varying vec2 v_rs; varying vec4 v_col;
+vec4 texel(float dx, float dy) { return texture2D(u_waves, (v_uv + vec2(dx, dy)) * u_texel); }
+void main() {
+  vec4 bar = texel(0.0, 0.0);
+  float before = 0.5 * (bar.r + texel(-1.0, 0.0).r), after = 0.5 * (bar.r + texel(1.0, 0.0).r);
+  float low = max(min(bar.r, min(before, after)) * v_rs.x, v_rs.y);
+  float high = max(max(bar.r, max(before, after)) * v_rs.x, v_rs.y);
+  float c = clamp(min((high + 0.5 - abs(v_shape.y)) / (high - low + 1.0), 2.0 * high), 0.0, 1.0);
+  gl_FragColor = vec4(texel(0.0, 1.0).rgb, c * bar.a);
+})";
 constexpr const char* kWaveShader = R"(
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -102,7 +122,7 @@ public:
                 api_->deleteTextures(1, &atlasTex_);
             if (waveTex_ != 0)
                 api_->deleteTextures(1, &waveTex_);
-            for (const unsigned program : {program_, waveProgram_})
+            for (const unsigned program : programs_)
                 if (program != 0)
                     api_->deleteProgram(program);
         }
@@ -116,11 +136,17 @@ public:
         const auto& g = *api_;
         w_ = surface_.size().width;
         h_ = surface_.size().height;
-        program_ = buildProgram(kFragmentShader, "u_atlas", 0, error);
-        waveProgram_ = program_ != 0 ? buildProgram(kWaveShader, "u_waves", 1, error) : 0;
-        if (waveProgram_ == 0)
-            return false;
-        waveTexel_ = g.getUniformLocation(waveProgram_, "u_texel");
+        struct Source
+        {
+            const char *fragment, *sampler;
+            int unit;
+        };
+        constexpr std::array<Source, kPrograms> kSources{
+            {{kFragmentShader, "u_atlas", 0}, {kPlainWaveShader, "u_waves", 1}, {kWaveShader, "u_waves", 1}}};
+        for (std::size_t i = 0; i < kPrograms; ++i)
+            if (programs_[i] = buildProgram(kSources[i].fragment, kSources[i].sampler, kSources[i].unit, error);
+                programs_[i] == 0)
+                return false;
         for (unsigned i = 0; i < 5; ++i)
             g.enableVertexAttribArray(i);
         g.activeTexture(gl::kTexture0);
@@ -207,6 +233,14 @@ public:
     }
 
 private:
+    enum class Program : std::uint8_t
+    {
+        Shapes, // and text
+        PlainWave,
+        Wave,
+    };
+    static constexpr std::size_t kPrograms = 3;
+
     void draw()
     {
         const auto& g = *api_;
@@ -225,7 +259,7 @@ private:
         int first = 0;
         for (const auto& run : runs_)
         {
-            g.useProgram(run.wave ? waveProgram_ : program_);
+            g.useProgram(programs_[static_cast<std::size_t>(run.program)]);
             g.drawArrays(gl::kTriangles, first, run.end - first);
             first = run.end;
         }
@@ -257,8 +291,13 @@ private:
             waveTexRows_ = std::max(rows, 2 * waveTexRows_);
             g.texImage2D(gl::kTexture2D, 0, static_cast<int>(gl::kRgba), kWaveTexels, waveTexRows_, 0, gl::kRgba,
                          gl::kUnsignedByte, nullptr);
-            g.useProgram(waveProgram_);
-            g.uniform2f(waveTexel_, 1.0f / static_cast<float>(kWaveTexels), 1.0f / static_cast<float>(waveTexRows_));
+            for (const auto p : {Program::PlainWave, Program::Wave})
+            {
+                const unsigned program = programs_[static_cast<std::size_t>(p)];
+                g.useProgram(program);
+                g.uniform2f(g.getUniformLocation(program, "u_texel"), 1.0f / static_cast<float>(kWaveTexels),
+                            1.0f / static_cast<float>(waveTexRows_));
+            }
         }
         g.texSubImage2D(gl::kTexture2D, 0, 0, 0, kWaveTexels, rows, gl::kRgba, gl::kUnsignedByte, texels_.data());
     }
@@ -383,12 +422,12 @@ private:
         }
     }
 
-    // A wave's columns into the texture, the first and the last twice as each looks at its neighbours, and its quad
+    // A wave's columns into the texture, the first and the last twice as each looks at its neighbours, and its quads
     void wave(const DrawCmd& c, std::span<const WaveBar> bars, const CanvasTransform& t)
     {
         if (bars.empty())
             return;
-        endRun(false);
+        endRun(Program::Shapes);
         const auto count = std::min(static_cast<int>(bars.size()), kWaveTexels - 2);
         if (texels_.empty() || waveColumn_ + count + 2 > kWaveTexels)
         {
@@ -408,21 +447,32 @@ private:
         const WaveShape w(c, t);
         const auto u = static_cast<float>(waveColumn_ + 1),
                    v = static_cast<float>(top) / static_cast<float>(kWaveTexels) + 0.5f;
-        quad(w.x0, w.top, w.x1, w.bottom, u, v, u + static_cast<float>(count), v, 0, w.middle, 0, 0, w.reach, w.least,
-             0);
+        const auto drawn = bars.first(static_cast<std::size_t>(count));
+        const auto edge = [&](int i)
+        { return w.x0 + (w.x1 - w.x0) * static_cast<float>(i) / static_cast<float>(count); };
+        for (int i = 0; i < count; i += kWaveStrip)
+        {
+            const int end = std::min(i + kWaveStrip, count);
+            const float far = w.reachOf(drawn, static_cast<std::size_t>(i), static_cast<std::size_t>(end));
+            quad(edge(i), std::max(w.top, std::floor(w.middle - far)), edge(end),
+                 std::min(w.bottom, std::ceil(w.middle + far)), u + static_cast<float>(i), v,
+                 u + static_cast<float>(end), v, 0, w.middle, 0, 0, w.reach, w.least, 0);
+        }
         waveColumn_ += count + 2;
-        endRun(true);
+        const bool bands =
+            std::ranges::any_of(drawn, [](const WaveBar& b) { return b.tall[1] != 0 || b.tall[2] != 0; });
+        endRun(bands ? Program::Wave : Program::PlainWave);
     }
-    // What was added since the last run is one, for the waves' program or the shapes'
-    void endRun(bool wave)
+    // What was added since the last run is one, for `program`
+    void endRun(Program program)
     {
         const auto end = static_cast<int>(verts_.size());
         if (end == (runs_.empty() ? 0 : runs_.back().end))
             return;
-        if (! runs_.empty() && runs_.back().wave == wave)
+        if (! runs_.empty() && runs_.back().program == program)
             runs_.back().end = end;
         else
-            runs_.push_back({end, wave});
+            runs_.push_back({end, program});
     }
 
     void build(const DrawList& list)
@@ -486,21 +536,21 @@ private:
             quad(x0 - grow, y0 - grow, x0 + 2 * hw + grow, y0 + 2 * hh + grow, -1, -1, -1, -1, cx, cy, hw, hh, r, sw,
                  c.argb);
         }
-        endRun(false);
+        endRun(Program::Shapes);
     }
 
     hal::RenderSurface& surface_;
     const GlyphAtlas& atlas_;
     const hal::Gles2Api* api_ = nullptr;
     int w_ = 0, h_ = 0;
-    unsigned program_ = 0, atlasTex_ = 0;
-    unsigned waveProgram_ = 0, waveTex_ = 0;
-    int waveTexel_ = 0, waveTexRows_ = 0;
+    std::array<unsigned, kPrograms> programs_{};
+    unsigned atlasTex_ = 0, waveTex_ = 0;
+    int waveTexRows_ = 0;
     std::vector<Vertex> verts_;
     struct Run // vertices for one program, up to `end`
     {
         int end = 0;
-        bool wave = false;
+        Program program = Program::Shapes;
     };
     std::vector<Run> runs_;
     std::vector<std::array<std::uint8_t, 4>> texels_; // the waves' texture, in whole rows of it

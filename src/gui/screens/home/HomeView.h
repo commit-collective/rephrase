@@ -776,6 +776,7 @@ struct HomeView
     std::array<base::WaveColumn, kSliceWave> sliceWave{};
     std::array<base::WaveColumn, kSliceWave> heardWave{}; // its stems as they are heard, when not all of them are full
     bool partHeard = false;                               // some of its stems are off or lower
+    std::array<float, kStemTypes> heardStems{};           // how much of each it plays then
     std::span<const base::WaveColumn> audible() const { return partHeard ? heardWave : sliceWave; }
     std::array<base::WaveColumn, kFxWave> fxWet{}; // the selected take's round after its effects, only the levels
     struct MainFxWave

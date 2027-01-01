@@ -1,12 +1,16 @@
 // A track's title: export.pdb read as the analysis describes it, and a file read over NFS from a fake player on the
 // loopback (the portmapper, MOUNT and NFS on one UDP socket, a reply lost now and then).
+#include "base/os/Fpu.h"
 #include "link/Library.h"
 #include "link/Nfs.h"
+#include "link/Titles.h"
 
 #include <arpa/inet.h>
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <netinet/in.h>
 #include <poll.h>
 #include <string>
@@ -14,6 +18,8 @@
 #include <thread>
 #include <unistd.h>
 #include <vector>
+
+void base::os::setDenormalsFlushToZero(bool) noexcept {}
 
 namespace
 {
@@ -118,7 +124,7 @@ void dataPage(Bytes& pdb, std::uint32_t n, std::uint32_t type, const std::vector
     }
 }
 
-Bytes makePdb()
+Bytes makePdb(const Bytes& file = {})
 {
     Bytes pdb(3 * kPage);
     le32(pdb, 4, kPage);
@@ -130,7 +136,7 @@ Bytes makePdb()
     le32(pdb, 0x2c + 8, 2);
     le32(pdb, 0x2c + 12, 2);
     dataPage(pdb, 1, 0,
-             {trackRow(41, 7, shortAscii("Plain Title"), "/PIONEER/USBANLZ/P016/0000875E/ANLZ0000.DAT"),
+             {trackRow(41, 7, shortAscii("Plain Title"), "/PIONEER/USBANLZ/P016/0000875E/ANLZ0000.DAT", file),
               trackRow(4097, 8, longUtf16(u"Café 音"), {}, longUtf16(u"/Contents/Café/音 𝄞.mp3"))});
     dataPage(pdb, 2, 2, {artistRow(7, "Some Artist"), artistRow(8, "Other")});
     return pdb;
@@ -240,12 +246,41 @@ void testLibrary()
     CHECK(! prolink::findTrack(broken, 41));
 }
 
-// The fake player: every program on one port, the file "/C/PIONEER/rekordbox/export.pdb".
+// An analysis with only the preview
+Bytes makeAnalysis()
+{
+    Bytes f{'P', 'M', 'A', 'I', 0, 0, 0, 28, 0, 0, 0x01, 0xC0};
+    f.resize(28);
+    for (const int b :
+         {int{'P'}, int{'W'}, int{'A'}, int{'V'}, 0, 0, 0, 20, 0, 0, 0x01, 0xA4, 0, 0, 0x01, 0x90, 0, 1, 0, 0})
+        f.push_back(static_cast<std::uint8_t>(b));
+    f.resize(f.size() + 400, 0xE7);
+    return f;
+}
+
+// The fake player: every program on one port, the drive's database and one track's analysis.
 struct FakePlayer
 {
     int fd = -1;
     std::uint16_t port = 0;
-    Bytes file;
+    Bytes file; // the database
+    const Bytes analysis = makeAnalysis();
+    std::mutex mutex; // of `file`
+    struct Node
+    {
+        int parent;
+        const char* name;
+    };
+    static constexpr int kPdb = 4, kDat = 8; // in nodes, whose numbers are the handles. 1 is the drive
+    static constexpr Node kNodes[] = {{0, ""},          {0, ""},           {1, "PIONEER"},
+                                      {2, "rekordbox"}, {3, "export.pdb"}, {2, "USBANLZ"},
+                                      {5, "P016"},      {6, "0000875E"},   {7, "ANLZ0000.DAT"}};
+    const Bytes& at(int node) const { return node == kDat ? analysis : file; }
+    void put(Bytes f) // another drive
+    {
+        std::lock_guard lock(mutex);
+        file = std::move(f);
+    }
     std::atomic<bool> stop{false};
     bool shortReads = false; // a read says it holds more than it does
     bool otherPort = false;  // answers from another socket
@@ -307,6 +342,7 @@ struct FakePlayer
             const auto n = ::recvfrom(fd, in, sizeof in, 0, reinterpret_cast<sockaddr*>(&from), &len);
             if (n < 40)
                 continue;
+            std::lock_guard lock(mutex);
             if (++calls % 7 == 3) // lost: the client sends it again
                 continue;
             const std::uint32_t prog = get32(in + 12), proc = get32(in + 20);
@@ -331,26 +367,29 @@ struct FakePlayer
             {
                 const std::uint8_t folder = args[0];
                 const Bytes part = name(args + 36, get32(args + 32));
-                const char* want[] = {"", "PIONEER", "rekordbox", "export.pdb"};
-                const bool ok =
-                    folder >= 1 && folder <= 3 && part == Bytes(want[folder], want[folder] + std::strlen(want[folder]));
-                put32(out, ok ? 0 : 2);
-                if (ok)
+                int node = 0;
+                for (int i = 2; i < static_cast<int>(std::size(kNodes)); ++i)
+                    if (kNodes[i].parent == folder &&
+                        part == Bytes(kNodes[i].name, kNodes[i].name + std::strlen(kNodes[i].name)))
+                        node = i;
+                put32(out, node != 0 ? 0 : 2);
+                if (node != 0)
                 {
-                    const Bytes h = handle(static_cast<std::uint8_t>(folder + 1));
+                    const Bytes h = handle(static_cast<std::uint8_t>(node));
                     out.insert(out.end(), h.begin(), h.end());
-                    attributes(out, folder == 3 ? static_cast<std::uint32_t>(file.size()) : 0);
+                    attributes(out, node == kPdb || node == kDat ? static_cast<std::uint32_t>(at(node).size()) : 0);
                 }
             }
             else if (prog == 100003 && proc == 6) // READ: handle, offset, count
             {
+                const Bytes& data = this->at(args[0]);
                 const std::uint32_t at = get32(args + 32), count = get32(args + 36);
-                const std::size_t from_ = std::min<std::size_t>(at, file.size());
-                const std::size_t to = std::min<std::size_t>(from_ + count, file.size());
+                const std::size_t from_ = std::min<std::size_t>(at, data.size());
+                const std::size_t to = std::min<std::size_t>(from_ + count, data.size());
                 put32(out, 0);
-                attributes(out, static_cast<std::uint32_t>(file.size()));
+                attributes(out, static_cast<std::uint32_t>(data.size()));
                 put32(out, static_cast<std::uint32_t>(to - from_ + (shortReads ? 8 : 0)));
-                out.insert(out.end(), file.begin() + static_cast<long>(from_), file.begin() + static_cast<long>(to));
+                out.insert(out.end(), data.begin() + static_cast<long>(from_), data.begin() + static_cast<long>(to));
                 while (out.size() % 4)
                     out.push_back(0);
             }
@@ -408,6 +447,65 @@ void testStranger()
     CHECK(! nfs.open(prolink::kSlotUsb, "PIONEER/rekordbox/export.pdb"));
 }
 
+template <typename Done> bool waitFor(Done done)
+{
+    for (int i = 0; i < 2000; ++i)
+    {
+        if (done())
+            return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    return false;
+}
+
+// Another drive in the same slot whose tracks have the same numbers, and the same drive put back
+void testSwappedDrive()
+{
+    using S = prolink::TitleAnswer::State;
+    const auto pdbOf = [](const std::u16string& file, std::size_t more)
+    {
+        Bytes pdb = makePdb(longUtf16(file));
+        pdb.resize(pdb.size() + more);
+        return pdb;
+    };
+    FakePlayer player(pdbOf(u"/Contents/one.mp3", 0));
+    prolink::Titles titles;
+    titles.portmapPort = player.port;
+    base::threads::ThreadMap map;
+    CHECK(titles.start(map));
+    const base::os::Ipv4 own{{127, 0, 0, 1}};
+    const prolink::TrackKey key{{127, 0, 0, 1}, prolink::kUsbSlot, 41};
+    constexpr int kListed = prolink::Titles::kListedWave;
+    std::array<prolink::TrackKey, prolink::Titles::kWaves> keys{};
+    keys[0] = keys[kListed] = key;
+    titles.recheck(key.drive()); // nothing of it yet
+    const auto ask = [&] { titles.wantWaves(own, keys); };
+    const auto plays = [&](int i, const char* file)
+    {
+        ask();
+        const auto a = titles.wave(i);
+        return a.state == S::Found && a.wave->file == file;
+    };
+    CHECK(waitFor([&] { return plays(0, "/Contents/one.mp3") && plays(kListed, "/Contents/one.mp3"); }));
+    const auto kept = titles.wave(0).wave;
+    // The same drive with a track more
+    player.put(pdbOf(u"/Contents/one.mp3", kPage));
+    titles.recheck(key.drive());
+    titles.wantList(own, key.drive()); // read after it or before it, the database is the new one
+    CHECK(waitFor([&] { return titles.list().state == S::Found; }));
+    CHECK(titles.wave(0).wave == kept && titles.wave(kListed).state == S::Found && ! titles.wave(kListed).gone);
+    // Another one: the deck's track is read again, and the one picked from the old list is let go
+    player.put(pdbOf(u"/Contents/two.mp3", 2 * kPage));
+    titles.recheck(key.drive());
+    CHECK(waitFor([&] { return plays(0, "/Contents/two.mp3"); }));
+    CHECK(titles.wave(kListed).gone && titles.wave(kListed).wave == nullptr);
+    keys[kListed] = {};
+    ask();
+    keys[kListed] = key; // picked from the new one
+    CHECK(waitFor([&] { return plays(kListed, "/Contents/two.mp3"); }));
+    titles.stop();
+}
+
 void testSilentPlayer()
 {
     prolink::NfsClient nfs({{127, 0, 0, 1}}, {{127, 0, 0, 1}}, 9); // the discard port: nothing answers
@@ -424,6 +522,7 @@ int main()
     testNfs();
     testSilentPlayer();
     testStranger();
+    testSwappedDrive();
     if (failures == 0)
         std::printf("titles: all passed\n");
     return failures == 0 ? 0 : 1;

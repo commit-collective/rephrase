@@ -203,8 +203,8 @@ With LENGTH on LOOP, the window is on the loop the deck is in. SHIFT + a free pa
 PHONES play the deck's track while the input monitor is on, with the deck's fader down as well, so you need nothing on
 LINE IN to hear it. Move the window and PHONES go round it, in time with the deck, or on their own when it is paused. A cyan
 line shows where PHONES are in it, on the waveform and on the strip. The white one is the deck. When the deck loops, PHONES loop
-with it. A new
-place in the track can take a moment to read, and is silent until then.
+with it, for loops of whole beats. They play on past the end of a half-beat loop or any shorter one. A new place in the
+track can take a moment to read, and is silent until then.
 
 On the other pages, REC takes the next bars and SHIFT + REC the last ones, as with LINE IN.
 
@@ -631,7 +631,7 @@ On SLICE the waveform shows what you hear at the current tempo. A gap that LOOP 
 square beside SLICE GAP, and what fills it is drawn fainter. SILENCE leaves it empty. At the take's own tempo or faster there are no gaps.
 
 When some of the take's [stems](#stems) are off or lower, the waveform shows the ones you hear, with the whole take dim
-behind it. It follows the stems as they change, from a knob, a snapshot or NUDGE −. The slices stay where they are.
+behind it. The names of the stems you hear are in its corner, in their colours. It follows the stems as they change, from a knob, a snapshot or NUDGE −. The slices stay where they are.
 Regroove shows the same, and so does DRY on the FX page, without the dim one.
 
 The knobs belong to the take, so each pad can have its own. Tap the name or value of WARP, MARKER or SLICE GAP to go

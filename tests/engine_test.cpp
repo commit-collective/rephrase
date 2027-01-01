@@ -642,6 +642,15 @@ void sourceInPhones()
         send(rig, K::Main, 1);
         rig.runUntil(44 * kFpb);
         CHECK(clicksAt(rig.mainL, 36, 43, 0, 1));
+        if (! main) // off MAIN and out of SAMPLING, it is still heard
+        {
+            rig.runUntil(53.5 * kFpb);
+            CHECK(loudest(rig.mainL, 48 * kFpb, 53 * kFpb) > 0.0f);
+            send(rig, K::Main, 1);
+            rig.runUntil(65.5 * kFpb);
+            CHECK(loudest(rig.mainL, 60 * kFpb, 65 * kFpb) == 0.0f);
+            CHECK(clicksAt(rig.phonesL, 60, 64, 0, 1));
+        }
     }
 }
 // MAIN's effect: on MAIN, in PHONES and in a take of MAIN

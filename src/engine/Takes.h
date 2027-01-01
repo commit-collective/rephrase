@@ -229,6 +229,7 @@ public:
     // The drop: the pads of `pads`, one bit each, on or off MAIN on the same launch boundary
     void drop(std::uint32_t pads) noexcept;
     bool dropping() const noexcept { return scheduler_.dropping(); }
+    bool onMain(int slot) const noexcept { return takes_[static_cast<std::size_t>(slot)].main > 0; } // heard there now
     // The frames of the period from `first` before the drop, all of them when it does not fall in it. It is over then
     int framesToDrop(std::uint64_t first, int frames) noexcept;
     // MAIN's loop changes on the launch boundary, as switchGo's parts do, until keepLoop

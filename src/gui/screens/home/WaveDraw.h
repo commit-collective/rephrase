@@ -1,6 +1,7 @@
 // A waveform's column and the line where now is, as every page of HOME draws them.
 #pragma once
 
+#include "gui/core/Widget.h"
 #include "gui/render/DrawList.h"
 #include "gui/screens/home/WaveInk.h"
 
@@ -54,5 +55,15 @@ inline void playheadIn(DrawList& dl, const RectF& r, float share, std::uint32_t 
 {
     const float x = std::round(r.x + std::clamp(share, 0.0f, 1.0f) * r.w);
     playhead(dl, std::clamp(x, r.x + 1, r.x + r.w - 1), r.y, r.y + r.h, ink);
+}
+
+// A label in the top right corner of a waveform, on its own background, left of `right`. Gives where the next one goes.
+inline float cornerLabel(DrawList& dl, const UiContext& ctx, float right, float top, const char* text,
+                         std::uint32_t ink)
+{
+    const float w = ctx.measure(TextStyleId::Label, text) + 8;
+    dl.fill({right - w, top, w, 18}, ctx.palette.bg);
+    dl.text(right - 4, top + 9, Align::Right, TextStyleId::Label, ink, text);
+    return right - w;
 }
 } // namespace gui::home

@@ -75,6 +75,7 @@ struct WaveAnswer
     TrackKey key;
     TitleAnswer::State state = TitleAnswer::State::None;
     std::shared_ptr<const TrackWave> wave; // when found
+    bool gone = false;                     // the drive in its place is another: only for the track picked from a list
 };
 
 // The tracks of a drive.
@@ -111,6 +112,10 @@ public:
     void wantList(base::os::Ipv4 own, const Drive& drive);
     ListAnswer list() const;
 
+    // UI thread. A drive was put in: what was read there is read again when it is not the same one. Nothing when
+    // nothing was. Tried again as the titles are.
+    void recheck(const Drive& drive);
+
     // The path of this unit's stick, empty without one. Set before start().
     std::string stick;
     std::uint16_t portmapPort = 111;
@@ -125,6 +130,8 @@ private:
     // The drive's export.pdb, read or kept. Read anew, the waveforms kept of that drive go: it may be another drive
     // in the same slot, whose tracks have the same numbers. Null with `error` when it does not read.
     const std::vector<std::uint8_t>* database(DriveFiles& files, const Drive& drive, std::string& error);
+    void dropSwapped(const Drive& drive, const std::vector<std::uint8_t>& pdb);
+    void readAgain(base::os::Ipv4 own, const Drive& drive);
     void readList(base::os::Ipv4 own, const Drive& drive);
     void readWave(base::os::Ipv4 own, int i, const TrackKey& key);
     void publishWave(int i, const TrackKey& key, std::shared_ptr<const TrackWave> wave);
@@ -148,6 +155,14 @@ private:
         std::chrono::steady_clock::time_point retryAt{};
     };
     std::array<WaveJob, kWaves> waves_{};
+    struct Recheck
+    {
+        Drive drive;
+        bool due = true;
+        int failures = 0;
+        std::chrono::steady_clock::time_point retryAt{};
+    };
+    std::vector<Recheck> rechecks_;
     base::os::Ipv4 waveOwn_;
     ListAnswer list_;
     base::os::Ipv4 listOwn_;

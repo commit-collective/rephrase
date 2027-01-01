@@ -248,4 +248,13 @@ void stemPage(DrawList& dl, const HomeView& view, const UiContext& ctx)
     for (int pad = 0; pad < 16; ++pad)
         chosen ? typePad(dl, view, pad, ctx) : smallPad(dl, view, pad, ctx);
 }
+
+void heardStemLabels(DrawList& dl, const HomeView& view, const UiContext& ctx, float right, float top)
+{
+    if (! view.partHeard)
+        return;
+    for (std::size_t type = kStemLook.size(); type-- > 0;)
+        if (view.heardStems[type] > 0)
+            right = cornerLabel(dl, ctx, right, top, kStemLook[type].name, opaque(kStemLook[type].rgb));
+}
 } // namespace gui::home

@@ -269,7 +269,9 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         if (source != source_)
         {
             internal_.forget(); // what the ring held was the old source's
-            monitorGain_ = 0;   // and what the monitor played: the new one fades in
+            inputMonitor_.cut();
+            (void)takeWave_.split.take(); // the column begun too
+            takeWave_.filled = 0;
         }
         if (source == kSourceLineIn && source_ != kSourceLineIn)
             bank_.lineInChanged(); // LINE IN may have changed decks meanwhile
@@ -538,9 +540,12 @@ void Engine::process(const hal::AudioIO& io) noexcept
         if (clockSet_)
             trackSound_.process(pl, pr, n, heardNs(first + static_cast<std::uint64_t>(done)), 1e9 / sampleRate_);
         if (lineIn)
-            monitorInto(atIn(in[0], done), atIn(in[1], done), pl, pr, n, monitor, monitorGain_);
+            inputMonitor_.process(atIn(in[0], done), atIn(in[1], done), pl, pr, n, monitor);
         else if (tap) // not twice, when it is in PHONES already
-            monitorInto(tapL_.data(), tapR_.data(), pl, pr, n, monitor && ! takesHeard, monitorGain_);
+            inputMonitor_.process(tapL_.data(), tapR_.data(), pl, pr, n,
+                                  monitor && ! (takesHeard && bank_.onMain(source_ - kSourceTake)));
+        else
+            inputMonitor_.process(nullptr, nullptr, pl, pr, n, false);
         done += n;
     }
     // MAIN's meter, for the screen

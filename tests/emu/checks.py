@@ -51,6 +51,7 @@ KNOB_WARP, KNOB_MARKER = 1, 2  # on the SLICE page, MARKER on HOT SLICE too
 KNOB_VARY, KNOB_DISTURB = 1, 3  # on the HOT SLICE page
 KNOB_EFFECT, KNOB_SIZE, KNOB_FEEDBACK = 1, 2, 3  # on the FX page
 KNOB_LENGTH = 1  # on view D
+KNOB_DRUMS, DRUMS_READOUT = 1, (54, 450)  # on SCALE, with what it says at the foot of the screen
 MAIN_FX_TILE = (695, 250)  # there too
 SNAPSHOT_LINE = (60, 342)  # over the snapshots on view B
 PATTERN = (2, 7)
@@ -1648,6 +1649,18 @@ def check_stems(r, c):
         for stem in (0, 2):
             p.stem(stem, 0)
         c.expect(heard("back") == take, "all back on, MAIN plays %s, not %s" % (c.measures["back"], take))
+        # Without a type the pads only select, and the knobs are the stems' levels
+        s.send("enc %d -30" % KNOB_DRUMS)
+        want = [k for k in take if k != off[0]]
+        c.expect(heard("drums_down") == want, "the knob down, MAIN plays %s, not %s" % (c.measures["drums_down"], want))
+        p.press(SLICE)
+        s.pump(1.0)
+        s.shot(os.path.join(OUT, "stems_slice.png"))
+        p.press(SCALE)
+        s.pump(0.3)
+        p.tap(DRUMS_READOUT)
+        c.expect(heard("drums_tapped") == take, "the level tapped, MAIN plays %s, not %s" % (c.measures["drums_tapped"], take))
+        s.shot(os.path.join(OUT, "stems_levels.png"))
         p.stem(0, 0)
         p.stem(0, 1)  # a pad with no take
         p.press(SCALE)

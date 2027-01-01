@@ -2491,8 +2491,20 @@ void stems()
     set(0);
     run(0.1);
     CHECK(last(split) == 0);
+    // Each at its level, glided to as well. The gains it gives are what is heard
+    engine::TakeControls levels;
+    levels.stemLevels = {0, -60, engine::kLevelOff, 100};
+    split.bank.setControls(0, levels);
+    run(0.1);
+    CHECK(near(last(split), 0.125f + 0.25f * engine::levelGain(-60) + 0.03125f, 1e-5));
+    CHECK((split.bank.info(0).stemGains == std::array<float, 4>{1, engine::levelGain(-60), 0, 1}));
+    levels.stems = engine::stemBit(engine::Stem::Bass);
+    split.bank.setControls(0, levels);
+    run(0.1);
+    CHECK(near(last(split), 0.25f * engine::levelGain(-60), 1e-5));
     set(engine::kAllStems);
     run(1);
+    CHECK((split.bank.info(0).stemGains == std::array<float, 4>{1, 1, 1, 1}));
     const auto settled = static_cast<std::ptrdiff_t>(split.mainL.size());
     run(4);
     CHECK(std::equal(whole.mainL.begin() + settled, whole.mainL.end(), split.mainL.begin() + settled));

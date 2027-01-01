@@ -162,7 +162,7 @@ void dryAndWet(DrawList& dl, const HomeView& view, const TakeCell* c, const UiCo
     }
     const bool plays = c->state == TakeCell::State::Playing;
     const std::span<const base::WaveColumn> dry =
-        plays ? std::span<const base::WaveColumn>(view.sliceWave) : std::span<const base::WaveColumn>(c->overview);
+        plays ? view.audible() : std::span<const base::WaveColumn>(c->overview);
     const bool wet =
         plays && ! std::all_of(view.fx.begin(), view.fx.begin() + kFxMainTile, [](const FxTile& t) { return t.empty; });
     if (wet)

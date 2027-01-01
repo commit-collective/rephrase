@@ -81,6 +81,13 @@ void typeButton(DrawList& dl, const HomeView& view, const UiContext& ctx, int ty
     dl.text(b.x + kPad, b.y + 53, Align::Left, TextStyleId::Label, ink, fromText(from, ctx, b.w - 2 * kPad));
 }
 
+// A stem's waveform at its level, as high as it is loud
+RectF atLevel(const RectF& r, float gain)
+{
+    const float h = std::max(r.h * std::min(gain, 1.0f), 4.0f);
+    return {r.x, r.y + (r.h - h) * 0.5f, r.w, h};
+}
+
 // Where a stem is heard from: a waveform for each of its takes, under each other, as their loops go round
 void stemRow(DrawList& dl, const HomeView& view, const UiContext& ctx, int type, const Players& from)
 {
@@ -110,7 +117,8 @@ void stemRow(DrawList& dl, const HomeView& view, const UiContext& ctx, int type,
         takeWave(dl, c,
                  split ? std::span<const base::WaveColumn>(view.stemWaves[pad][static_cast<std::size_t>(type)])
                        : std::span<const base::WaveColumn>(c.overview),
-                 wave, wave.x, wave.w, {WaveStyle::Solid, ink}, heard ? 0.85f : 0.35f);
+                 split ? atLevel(wave, s.gain[static_cast<std::size_t>(type)]) : wave, wave.x, wave.w,
+                 {WaveStyle::Solid, ink}, heard ? 0.85f : 0.35f);
         std::string tag = std::to_string(pad + 1) + "  " + (c.name.empty() ? std::string("UNNAMED") : c.name);
         tag = fittedName(ctx.measure, TextStyleId::Label, tag, wave.w * 0.6f);
         waveTag(dl, ctx, {wave.x, wave.y, wave.w, kWaveTagH}, Align::Left, tag, heard ? p.text : p.muted);
@@ -121,7 +129,8 @@ void stemRow(DrawList& dl, const HomeView& view, const UiContext& ctx, int type,
     }
 }
 
-// A bar for each stem under each other, as the rows are, in its colour while the take plays it. Dimmer off MAIN.
+// A bar for each stem under each other, as the rows are, in its colour while the take plays it, as long as its level.
+// Dimmer off MAIN.
 void stemBars(DrawList& dl, const TakeStems& s, const RectF& r, const ::gui::tokens::Palette& p)
 {
     constexpr float kGap = 3;
@@ -131,7 +140,8 @@ void stemBars(DrawList& dl, const TakeStems& s, const RectF& r, const ::gui::tok
         const RectF bar{r.x, r.y + static_cast<float>(type) * (h + kGap), r.w, h};
         dl.fill(bar, p.bg); // stands out of a pad in its own colour
         if (s.on[type])
-            dl.fill(bar, opaque(kStemLook[type].rgb, s.main ? 1.0f : 0.45f));
+            dl.fill({bar.x, bar.y, std::round(bar.w * s.level[type]), bar.h},
+                    opaque(kStemLook[type].rgb, s.main ? 1.0f : 0.45f));
         dl.stroke(bar, opaque(kStemLook[type].rgb, 0.45f), static_cast<float>(tk::borderHairline));
     }
 }
@@ -218,8 +228,8 @@ void typePad(DrawList& dl, const HomeView& view, int pad, const UiContext& ctx)
     const RectF wave{r.x + kPad, r.y + kWaveY, r.w - 2 * kPad, r.h - kWaveY - kPad - (onMain ? kChipRow : 0)};
     if (onMain)
         stemChips(dl, s, {wave.x, r.y + r.h - kPad - kChipH, wave.w, kChipH});
-    takeWave(dl, c, view.stemWaves[i][type], wave, wave.x, wave.w, {WaveStyle::Solid, opaque(rgb)},
-             plays ? 1.0f : 0.45f);
+    takeWave(dl, c, view.stemWaves[i][type], s.on[type] ? atLevel(wave, s.gain[type]) : wave, wave.x, wave.w,
+             {WaveStyle::Solid, opaque(rgb)}, plays ? 1.0f : 0.45f);
     if (onMain && ! s.waiting && showsPlace(c))
         playheadIn(dl, wave, c.progress, takeHeadInk(view, p));
 }

@@ -17,6 +17,9 @@ struct WaveLook
     std::uint32_t plain = 0;
 };
 
+// How bright a whole take is behind the stems of it that are heard
+inline constexpr float kWaveBehind = 0.22f;
+
 // A waveform across `r` from its left edge, on the box's centre line. Where a deck's track and LINE IN share a box, the
 // track is above the line and LINE IN below: what the deck plays over what came in. waveColumn() adds its pixels.
 inline void waveIn(DrawList& dl, const RectF& r, WaveSide side = WaveSide::Both)

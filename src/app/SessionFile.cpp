@@ -125,6 +125,29 @@ engine::Groove grooveOfLine(std::string_view line)
     return line.empty() ? g : engine::Groove{};
 }
 
+// The stems' levels, as "-60 0 0 -120". One that does not read leaves them full.
+std::string levelsLine(const engine::StemLevels& levels)
+{
+    std::string line;
+    for (const int level : levels)
+        line += (line.empty() ? "" : " ") + std::to_string(level);
+    return line;
+}
+engine::StemLevels levelsOfLine(std::string_view line)
+{
+    engine::StemLevels levels{};
+    for (auto& level : levels)
+    {
+        const std::size_t end = std::min(line.find(' '), line.size());
+        int v = 0;
+        if (! parse(line.substr(0, end), v) || v <= engine::kLevelOff || v > engine::kStemLevelMax)
+            return {};
+        level = static_cast<std::int16_t>(v);
+        line.remove_prefix(std::min(end + 1, line.size()));
+    }
+    return line.empty() ? levels : engine::StemLevels{};
+}
+
 // A field of a pad, from its key's part after "pad.<n>.". One that does not read keeps its default.
 void setField(SavedPad& p, std::string_view field, std::string_view value)
 {
@@ -188,6 +211,8 @@ void setField(SavedPad& p, std::string_view field, std::string_view value)
         if (parse(value, on) && on >= 0 && on <= engine::kAllStems)
             c.stems = static_cast<engine::StemMask>(on);
     }
+    else if (field == "stem_levels")
+        c.stemLevels = levelsOfLine(value);
     else if (field.size() == 3 && field.substr(0, 2) == "fx" && field[2] >= '1' && field[2] < '1' + engine::kChainSlots)
         c.fx[static_cast<std::size_t>(field[2] - '1')] = fxOfLine(value, false);
 }
@@ -216,7 +241,7 @@ void repair(SavedPad& p)
             v = otherwise;
     };
     within(p.countBeats, 0, 4 * engine::kLongestTake, 0);
-    within(c.level10, engine::TakeControls::kLevelOff, engine::kLevelMax10, rest.level10);
+    within(c.level10, engine::kLevelOff, engine::kLevelMax10, rest.level10);
     within(c.cents, -engine::kCentsMax, engine::kCentsMax, rest.cents);
     within(c.filter, -engine::kFilterSteps, engine::kFilterSteps, rest.filter);
     within(c.position, -engine::kPositionMax, engine::kPositionMax, rest.position);
@@ -252,7 +277,7 @@ struct Field
 {
     std::string name, value;
 };
-// The knobs' fields, as setField reads them: always the same first ones, then the groove and effects there are
+// The knobs' fields, as setField reads them: always the same first ones, then the groove, stems and effects there are
 std::vector<Field> controlFields(const engine::TakeControls& c, int countBeats)
 {
     std::vector<Field> f{{"count_beats", std::to_string(countBeats)},
@@ -271,6 +296,8 @@ std::vector<Field> controlFields(const engine::TakeControls& c, int countBeats)
         f.push_back({"groove", grooveLine(c.groove)});
     if (c.groove.varyBars != 0)
         f.push_back({"vary", std::to_string(c.groove.varyBars)});
+    if (c.stemLevels != engine::StemLevels{})
+        f.push_back({"stem_levels", levelsLine(c.stemLevels)});
     for (std::size_t k = 0; k < c.fx.size(); ++k)
         if (c.fx[k].type != engine::FxType::None)
             f.push_back({"fx" + std::to_string(k + 1), fxLine(c.fx[k])});

@@ -61,4 +61,52 @@ void readStemParts(const float* stems, std::size_t frames,
         budget -= std::min(budget, static_cast<std::uint32_t>(2 * (to - from)));
     }
 }
+
+// The waveforms of a split take's stems with their bands, to add up as they are heard
+template <std::size_t Parts, std::size_t Stems> struct StemColumns
+{
+    std::array<std::array<base::WaveColumn, Parts>, Stems> waves{};
+    std::array<engine::WaveSplitter, Stems> split{};
+    std::size_t next = 0; // the part that comes next
+
+    // Reads its next parts while the budget lasts. A frame costs about what a take's does for each of the stems.
+    void read(const float* stems, std::size_t frames, double rate, std::uint32_t& budget)
+    {
+        if (next == 0)
+            split.fill(engine::WaveSplitter(rate));
+        for (; next < Parts && budget > 0; ++next)
+        {
+            const std::size_t from = frames * next / Parts, to = frames * (next + 1) / Parts;
+            for (std::size_t s = 0; s < Stems; ++s)
+            {
+                const float* at = stems + 2 * (from * Stems + s);
+                for (std::size_t f = from; f < to; ++f, at += 2 * Stems)
+                    split[s].add(at[0], at[1]);
+                waves[s][next] = split[s].take();
+            }
+            budget -= std::min(budget, static_cast<std::uint32_t>(Stems * (to - from)));
+        }
+    }
+
+    // Part `i` with each stem at its gain. Stems seldom peak together, so their powers add up. It stays within `whole`,
+    // the same part of the take, and keeps its own colour.
+    base::WaveColumn heard(std::size_t i, const std::array<float, Stems>& gains, const base::WaveColumn& whole) const
+    {
+        std::array<float, 4> power{};
+        for (std::size_t s = 0; s < Stems; ++s)
+        {
+            const auto& c = waves[s][i];
+            const std::array<std::uint8_t, 4> own{c.level, c.low, c.mid, c.high};
+            for (std::size_t k = 0; k < own.size(); ++k)
+            {
+                const float x = gains[s] * static_cast<float>(own[k]);
+                power[k] += x * x;
+            }
+        }
+        const float level = std::sqrt(power[0]), most = static_cast<float>(whole.level);
+        const float share = level > most ? most / level : 1;
+        const auto fit = [&](float x) { return base::nearest(std::min(std::sqrt(x) * share, 255.0f)); };
+        return {fit(power[0]), fit(power[1]), fit(power[2]), fit(power[3])};
+    }
+};
 } // namespace app

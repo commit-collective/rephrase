@@ -2,6 +2,22 @@
 
 Newest first. A release is a tagged commit.
 
+## Not yet released
+
+Each take's stems now have levels of their own, and the waveform shows the stems you hear.
+
+### Compatibility changes
+
+- On the stem page with no stem chosen, a pad selects its take instead of starting or stopping it. Tap MUTE to start and stop takes there.
+- On the stem page, knobs 1 to 4 set the stems instead of the take's usual settings.
+
+### Stems
+
+- Knobs 1 to 4 on the stem page are the levels of the selected take's drums, bass, vocals and other. All the way down is off.
+- A tap on a level on the screen mutes that stem, and a second tap brings it back where it was.
+- SLICE and Regroove show the stems you hear, with the whole take dim behind them. DRY on the FX page shows them too.
+- Snapshots, sessions and arrangements keep the levels.
+
 ## v0.20.0
 
 You can now sample any track on a rekordbox stick, even when no deck is playing it.

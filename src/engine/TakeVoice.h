@@ -14,6 +14,7 @@
 #include "base/SliceCut.h"
 #include "engine/Effects.h"
 #include "engine/Groove.h"
+#include "engine/Level.h"
 #include "engine/Stems.h"
 
 #include <algorithm>
@@ -54,10 +55,9 @@ inline constexpr bool isMarker(int quarters) noexcept // STEP's sizes too
 // What the knobs set, as stored with the take.
 struct TakeControls
 {
-    static constexpr int kLevelOff = -400; // the lowest LEVEL step: silent
-    int level10 = 0;                       // LEVEL in tenths of a dB, kLevelOff to +60
-    int cents = 0;                         // PITCH in cents
-    int filter = 0;                        // -20 (low-pass, closed) to +20 (high-pass, closed), 0 flat
+    int level10 = 0;        // LEVEL in tenths of a dB, kLevelOff to kLevelMax10
+    int cents = 0;          // PITCH in cents
+    int filter = 0;         // -20 (low-pass, closed) to +20 (high-pass, closed), 0 flat
     int start16 = 0;        // where its loop starts in the take, in sixteenths of a beat: a multiple of its LENGTH
     int lengthQuarters = 0; // its loop in quarter beats, 1 up to its beats x 4. 0: all of it
     int position = 0;       // POSITION: its audio moved inside its loop, in frames, later when positive
@@ -66,7 +66,9 @@ struct TakeControls
     Groove groove{};            // its steps rearranged, on SLICE and on REPITCH
     FxSlots fx{};               // its effects, one after the other
     StemMask stems = kAllStems; // the stems it plays, once it is split
+    StemLevels stemLevels{};    // and the level of each, kept while it is off
     int stepSize() const noexcept { return stepQuarters > 0 ? stepQuarters : warp.markerQuarters; }
+    void wholeStems() noexcept { stems = kAllStems, stemLevels = {}; } // as it was recorded
     bool operator==(const TakeControls&) const = default;
 };
 // A new take's controls: every knob at rest, its warp as the settings say
@@ -78,7 +80,6 @@ inline TakeControls freshControls(const TakeWarp& warp) noexcept
 }
 
 // The engine's limits on what the knobs set. The knobs' table (app/Params.h) takes them as its ranges.
-inline constexpr int kLevelMax10 = 60; // LEVEL's top, +6 dB
 inline constexpr int kCentsMax = 2400; // PITCH's reach either way
 inline constexpr int kFilterSteps = 20;
 inline constexpr int kPositionMax = 22050; // POSITION's reach either way, in frames: half a second at 44.1 kHz
@@ -146,11 +147,6 @@ inline void easeToward(float& value, float target, float k) noexcept
 
 inline constexpr int kGrainFrames = 2048; // 46 ms at 44.1 kHz
 
-// LEVEL's gain, from tenths of a dB
-inline float levelGain(int tenths) noexcept
-{
-    return tenths <= TakeControls::kLevelOff ? 0.0f : std::pow(10.0f, static_cast<float>(tenths) / 200.0f);
-}
 inline float pitchRatio(float semitones) noexcept
 {
     return std::exp2(semitones / 12.0f);

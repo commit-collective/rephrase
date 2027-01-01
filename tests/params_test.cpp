@@ -44,7 +44,7 @@ void walk()
         CHECK(v == p.min || (p.stepper == app::Stepper::List && v == p.list.front()));
         if (p.stepper == app::Stepper::Linear)
         {
-            const int from = p.def;
+            const int from = std::min(p.def, p.max - p.fine);
             CHECK(app::stepParam(p.id, from, 1, true, ctx) == from + p.fine);
             CHECK(app::stepParam(p.id, from, -2, false, ctx) == std::max(from - 2 * p.step, p.min));
             CHECK(p.fine <= p.step);
@@ -146,7 +146,7 @@ void shown()
           app::showParam(ParamId::Window, 5, ctx) == "BAR 2.2" &&
           app::showParam(ParamId::Window, -2, ctx) == "BAR 0.3");
     CHECK(app::showParam(ParamId::Jump, app::param(ParamId::Jump).def, ctx) == "32");
-    CHECK(app::showParam(ParamId::Level, engine::TakeControls::kLevelOff, ctx) == "OFF");
+    CHECK(app::showParam(ParamId::Level, engine::kLevelOff, ctx) == "OFF");
     CHECK(app::showParam(ParamId::Level, 0, ctx) == "0 DB" && app::showParam(ParamId::Level, -60, ctx) == "-6 DB" &&
           app::showParam(ParamId::Level, 15, ctx) == "+1.5 DB");
     CHECK(app::showParam(ParamId::Pitch, 0, ctx) == "0 ST" && app::showParam(ParamId::Pitch, 300, ctx) == "+3 ST" &&
@@ -167,6 +167,31 @@ void shown()
     CHECK(app::encoderView(ParamId::Offset, -20, ctx, -20).dim && ! app::encoderView(ParamId::Offset, 0, ctx, -20).dim);
     CHECK(app::encoderView(ParamId::Level, 0, ctx).dim && ! app::encoderView(ParamId::Level, 10, ctx).dim);
 }
+// A stem's knob goes down to off and up from there. A tap switches it and keeps its level.
+void stemLevels()
+{
+    const app::ParamContext ctx;
+    const auto vocals = [&](engine::TakeControls k, app::ParamEdit::Kind kind, int value = 0)
+    { return app::editControl(k, {ParamId::StemVocals, 0, kind, value, false}, ctx); };
+    using Kind = app::ParamEdit::Kind;
+    const engine::TakeControls rest;
+    constexpr engine::StemMask kOthers = 0b1011;
+    CHECK(vocals(rest, Kind::Step, 1) == rest); // full is the most
+    constexpr engine::StemLevels kLower{0, 0, -60, 0};
+    const auto lower = vocals(rest, Kind::Step, -3);
+    CHECK(lower.stems == engine::kAllStems && lower.stemLevels == kLower);
+    const auto muted = vocals(lower, Kind::Reset);
+    CHECK(muted.stems == kOthers && muted.stemLevels == lower.stemLevels);
+    CHECK(app::takeValue(muted, ParamId::StemVocals) == engine::kLevelOff);
+    CHECK(app::showParam(ParamId::StemVocals, engine::kLevelOff, ctx) == "OFF");
+    CHECK(vocals(muted, Kind::Reset) == lower);
+    CHECK(vocals(muted, Kind::Step, -1) == muted); // it is off already, and its level stays
+    const auto raised = vocals(muted, Kind::Step, 1);
+    CHECK(raised.stems == engine::kAllStems && raised.stemLevels[2] == engine::kLevelOff + 20);
+    const auto off = vocals(rest, Kind::Step, -50);
+    CHECK(off.stems == kOthers && off.stemLevels == engine::StemLevels{} && vocals(off, Kind::Reset) == rest);
+    CHECK(app::stemOf(ParamId::StemOther) == 3 && app::stemOf(ParamId::Vary) == -1);
+}
 } // namespace
 
 int main()
@@ -174,6 +199,7 @@ int main()
     walk();
     specials();
     shown();
+    stemLevels();
     if (failures == 0)
         std::printf("params: all passed\n");
     return failures == 0 ? 0 : 1;

@@ -842,7 +842,7 @@ bool TakeBank::restore(int slot, const Restored& r) noexcept
     t.ownSpeed = t.oldOwnSpeed = t.controls.warp.mode == Warp::Slice;
     t.position = t.oldPosition = t.controls.position;
     t.level = levelGain(t.controls.level10);
-    t.stemMix.aim(t.stems != nullptr, t.controls.stems);
+    t.stemMix.aim(t.stems != nullptr, t.controls.stems, t.controls.stemLevels);
     t.stemMix.settle();
     t.rebase = true;
     return true;
@@ -997,13 +997,15 @@ void TakeBank::fitControls(Take& t, const TakeControls& c) noexcept
 {
     const Groove was = t.controls.groove;
     t.controls = c;
-    t.controls.level10 = std::clamp(c.level10, TakeControls::kLevelOff, kLevelMax10);
+    t.controls.level10 = std::clamp(c.level10, kLevelOff, kLevelMax10);
     t.controls.cents = std::clamp(c.cents, -kCentsMax, kCentsMax);
     t.controls.filter = std::clamp(c.filter, -kFilterSteps, kFilterSteps);
     t.controls.start16 = std::clamp(c.start16, 0, std::max(t.beats * 16 - 1, 0));
     t.controls.position = std::clamp(c.position, -kPositionMax, kPositionMax);
     t.controls.lengthQuarters = std::clamp(c.lengthQuarters, 0, t.beats * 4);
     t.controls.stems = c.stems & kAllStems;
+    for (auto& level : t.controls.stemLevels)
+        level = static_cast<std::int16_t>(std::clamp<int>(level, kLevelOff, kStemLevelMax));
     if (! isMarker(c.warp.markerQuarters))
         t.controls.warp.markerQuarters = TakeWarp{}.markerQuarters;
     if (! isMarker(c.stepQuarters))
@@ -1175,15 +1177,16 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     // The stems of a switch are there on its bar: a stem that leaves is out by then, and the hit of the one that takes
     // its place plays alone
     int stemsFrom = frames; // the frame of the period their glide starts at
-    StemMask stems = t.controls.stems;
+    const TakeControls* stemsOf = &t.controls;
     if (const auto& s = switch_[index(slot)]; mine && scheduler_.switching(slot) && s.take == Switch::Take::Keep)
     {
         const auto from = scheduler_.switchAt(slot, static_cast<std::uint64_t>(base)) - StemMix::kGlideFrames - base;
         stemsFrom = static_cast<int>(std::clamp<std::int64_t>(from, 0, frames));
         if (stemsFrom < frames)
-            stems = s.controls.stems;
+            stemsOf = &s.controls;
     }
-    t.stemMix.aim(t.stems != nullptr, stemsFrom == 0 ? stems : t.controls.stems);
+    const auto aimStems = [&t](const TakeControls& of) { t.stemMix.aim(t.stems != nullptr, of.stems, of.stemLevels); };
+    aimStems(stemsFrom == 0 ? *stemsOf : t.controls);
     const float ratio = pitchRatio(static_cast<float>(t.controls.cents) / 100), gain = levelGain(t.controls.level10);
     TakeReader now = readerOf(t, step), old = oldReaderOf(t);
     double c = t.clock, co = t.oldClock;
@@ -1277,7 +1280,7 @@ void TakeBank::render(Take& t, int slot, std::uint64_t first, int frames, float*
     {
         const std::int64_t f = base + i;
         if (i == stemsFrom)
-            t.stemMix.aim(t.stems != nullptr, stems);
+            aimStems(*stemsOf);
         bool launched = false;
         const auto fromTop = [&](double bar) // it starts again from its top on the bar
         {
@@ -1685,6 +1688,8 @@ TakeInfo TakeBank::info(int slot) const noexcept
     {
         i.buffer = t.buffer;
         i.stems = t.stems;
+        for (int s = 0; s < kStems; ++s)
+            i.stemGains[static_cast<std::size_t>(s)] = t.stemMix.heard(s);
     }
     if (const auto& n = next_[index(slot)]; n.state != TakeState::Empty)
         i.nextBuffer = n.buffer;

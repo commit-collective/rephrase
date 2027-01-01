@@ -16,7 +16,8 @@ inline constexpr int kWaveColumnsPerSecond = 150; // as many as rekordbox's deta
 class WaveSplitter
 {
 public:
-    explicit WaveSplitter(double rate = 44100) noexcept : low_(share(kLowHz, rate)), high_(share(kHighHz, rate)) {}
+    WaveSplitter() noexcept : WaveSplitter(44100) {}
+    explicit WaveSplitter(double rate) noexcept : low_(share(kLowHz, rate)), high_(share(kHighHz, rate)) {}
 
     void add(float left, float right) noexcept
     {

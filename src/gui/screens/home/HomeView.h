@@ -11,6 +11,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -635,8 +636,10 @@ struct TakeStems
     State state = State::NoTake;
     int percent = -1; // of the split, -1 when not known
     std::array<bool, kStemTypes> on{};
-    bool main = false;    // on MAIN, or on its way there
-    bool waiting = false; // its launch or its stop waits for the launch quantize
+    std::array<float, kStemTypes> level{}; // where each one's knob stands, 0 to 1, off or not
+    std::array<float, kStemTypes> gain{};  // how much of each the take plays, 0 while it is off
+    bool main = false;                     // on MAIN, or on its way there
+    bool waiting = false;                  // its launch or its stop waits for the launch quantize
 
     // The first stem MAIN plays, or will play, from a take that does not play `type` there, -1 for none
     int instead(std::size_t type) const noexcept
@@ -760,6 +763,9 @@ struct HomeView
     int fxTile = 0;                       // the one its knobs set
     WaveStyle waveStyle = WaveStyle::Rgb; // every waveform's
     std::array<base::WaveColumn, kSliceWave> sliceWave{};
+    std::array<base::WaveColumn, kSliceWave> heardWave{}; // its stems as they are heard, when not all of them are full
+    bool partHeard = false;                               // some of its stems are off or lower
+    std::span<const base::WaveColumn> audible() const { return partHeard ? heardWave : sliceWave; }
     std::array<base::WaveColumn, kFxWave> fxWet{}; // the selected take's round after its effects, only the levels
     struct MainFxWave
     {

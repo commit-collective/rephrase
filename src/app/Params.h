@@ -44,6 +44,11 @@ enum class ParamId : std::uint8_t
     SliceGap, // engine::SliceGap
     Disturb,  // how far its groove is from its patterns (engine::Groove)
     Vary,     // bars between a groove and a variation of it (engine::Groove)
+    // The stem page: the level of each of the selected take's stems, in engine::Stem's order
+    StemDrums,
+    StemBass,
+    StemVocals,
+    StemOther,
     Count,
 };
 
@@ -89,6 +94,13 @@ inline constexpr const char* kGapNames[] = {"SILENCE", "LOOP", "PING-PONG"};
 inline constexpr int kLengthBeats[] = {1, 2, 4, 8, 16, 32};
 inline constexpr int kGridBeats[] = {1, 2, 4, 8, 16};
 
+// The stem a parameter is the level of, -1 for the others
+inline constexpr int stemOf(ParamId id) noexcept
+{
+    const int s = static_cast<int>(id) - static_cast<int>(ParamId::StemDrums);
+    return s >= 0 && s < engine::kStems ? s : -1;
+}
+
 struct Param
 {
     ParamId id = ParamId::None;
@@ -102,6 +114,13 @@ struct Param
     bool dims = true; // shown dim at its default
 };
 
+// A stem's level: a turn of the knob takes it from full to off
+inline constexpr Param stemLevelParam(ParamId id, std::string_view name) noexcept
+{
+    return {id, name,    "0.1 dB", engine::kLevelOff, engine::kStemLevelMax, 0, 20, 5, false, Stepper::Linear,
+            {}, Show::Db};
+}
+
 inline constexpr std::array<Param, static_cast<std::size_t>(ParamId::Count)> kParams{{
     {},
     {ParamId::Input, "INPUT", "deck", 0, 4, 0, 1, 1, false, Stepper::Decks, {}, Show::Deck},
@@ -113,7 +132,7 @@ inline constexpr std::array<Param, static_cast<std::size_t>(ParamId::Count)> kPa
     {ParamId::Level,
      "LEVEL",
      "0.1 dB",
-     engine::TakeControls::kLevelOff,
+     engine::kLevelOff,
      engine::kLevelMax10,
      0,
      10,
@@ -166,6 +185,10 @@ inline constexpr std::array<Param, static_cast<std::size_t>(ParamId::Count)> kPa
     {ParamId::SliceGap, "SLICE GAP", "", 0, 2, 1, 1, 1, false, Stepper::Linear, {}, Show::Gap},
     {ParamId::Disturb, "DISTURB", "slices", 0, engine::kDisturbMax, 0, 1, 1, false, Stepper::Linear, {}, Show::Count},
     {ParamId::Vary, "VARY", "bars", 0, 32, 0, 1, 1, false, Stepper::List, engine::kVaryBars, Show::Bars},
+    stemLevelParam(ParamId::StemDrums, "DRUMS"),
+    stemLevelParam(ParamId::StemBass, "BASS"),
+    stemLevelParam(ParamId::StemVocals, "VOCALS"),
+    stemLevelParam(ParamId::StemOther, "OTHER"),
 }};
 
 inline const Param& param(ParamId id) noexcept
@@ -185,6 +208,8 @@ inline constexpr std::array<ParamId, 6> kSliceKnobs{ParamId::Warp,  ParamId::Mar
                                                     ParamId::Start, ParamId::Loop,   ParamId::Position};
 inline constexpr std::array<ParamId, 6> kGrooveKnobs{ParamId::Vary,  ParamId::Step, ParamId::Disturb,
                                                      ParamId::Start, ParamId::Loop, ParamId::Position};
+inline constexpr std::array<ParamId, 6> kStemKnobs{ParamId::StemDrums, ParamId::StemBass, ParamId::StemVocals,
+                                                   ParamId::StemOther, ParamId::Level,    ParamId::Filter};
 inline ParamId knobParam(const std::array<ParamId, 6>& page, int knob) noexcept
 {
     return knob >= 1 && knob <= 6 ? page[static_cast<std::size_t>(knob - 1)] : ParamId::None;
@@ -303,6 +328,14 @@ inline int takeValue(const engine::TakeControls& k, ParamId id) noexcept
         return k.groove.disturb;
     case ParamId::Vary:
         return k.groove.varyBars;
+    case ParamId::StemDrums:
+    case ParamId::StemBass:
+    case ParamId::StemVocals:
+    case ParamId::StemOther: // off is the stem's own switch, which keeps its level
+    {
+        const int s = stemOf(id);
+        return (k.stems >> s & 1) != 0 ? k.stemLevels[static_cast<std::size_t>(s)] : engine::kLevelOff;
+    }
     default:
         return 0;
     }
@@ -367,10 +400,11 @@ inline int editParam(const ParamEdit& e, int value, int start, const ParamContex
     return value;
 }
 
-// A take's controls after an edit (kTakeKnobs, kSliceKnobs, kGrooveKnobs). `c.beats` is the take's. START picks a slice
-// of the take as long as its LENGTH, and wraps around the take. LENGTH halves and doubles, from a quarter beat up to
-// the beats the take recorded, never past them. Set outright, it takes the longest of those at or under the value.
-// Either way START comes down to a slice of the new length. POSITION moves by frames, a turn's clicks already sped up.
+// A take's controls after an edit (kTakeKnobs, kSliceKnobs, kGrooveKnobs, kStemKnobs). `c.beats` is the take's. START
+// picks a slice of the take as long as its LENGTH, and wraps around the take. LENGTH halves and doubles, from a quarter
+// beat up to the beats the take recorded, never past them. Set outright, it takes the longest of those at or under the
+// value. Either way START comes down to a slice of the new length. POSITION moves by frames, a turn's clicks already
+// sped up.
 inline engine::TakeControls editControl(engine::TakeControls k, const ParamEdit& e, const ParamContext& c) noexcept
 {
     const int sixteenths = std::max(c.beats * 16, 1), quarters = std::max(c.beats * 4, 1);
@@ -413,6 +447,24 @@ inline engine::TakeControls editControl(engine::TakeControls k, const ParamEdit&
         const bool turnsOn = was == 0 && e.kind == ParamEdit::Kind::Step && e.value > 0; // at kVaryFirst, not the least
         k.groove.varyBars = static_cast<std::uint8_t>(
             turnsOn ? stepParam(e.id, engine::kVaryFirst, e.value - 1, e.fine, c) : editParam(e, was, 0, c));
+        break;
+    }
+    case ParamId::StemDrums:
+    case ParamId::StemBass:
+    case ParamId::StemVocals:
+    case ParamId::StemOther: // a tap switches it off and back to its level. All the way down is off too
+    {
+        const int s = stemOf(e.id), was = takeValue(k, e.id);
+        const auto bit = engine::stemBit(static_cast<engine::Stem>(s));
+        const int to = reset ? was : editParam(e, was, 0, c);
+        if (reset)
+            k.stems ^= bit;
+        else if (to != was)
+        {
+            const bool on = to > engine::kLevelOff;
+            k.stems = static_cast<engine::StemMask>(on ? k.stems | bit : k.stems & ~bit);
+            k.stemLevels[static_cast<std::size_t>(s)] = static_cast<std::int16_t>(on ? to : 0);
+        }
         break;
     }
     case ParamId::Start:

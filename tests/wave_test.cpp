@@ -165,6 +165,45 @@ void partsOfStems()
     CHECK(count == 5 && turns == once);
 }
 
+// The stems added up as they are heard: one alone is itself, its level follows its knob, and no sum passes the take
+void heardStems()
+{
+    const auto bass = tone(60, 0.25f), hat = tone(8000, 0.5f);
+    const std::size_t frames = bass.size() / 2;
+    std::vector<float> stems(8 * frames), whole(2 * frames);
+    for (std::size_t f = 0; f < frames; ++f)
+        for (std::size_t c = 0; c < 2; ++c)
+        {
+            stems[8 * f + c] = hat[2 * f + c];
+            stems[8 * f + 2 + c] = bass[2 * f + c];
+            whole[2 * f + c] = hat[2 * f + c] + bass[2 * f + c];
+        }
+    std::array<base::WaveColumn, 20> take{}, alone{};
+    app::WaveRead a, b;
+    std::uint32_t budget = 1u << 20;
+    (void)app::readParts(whole.data(), frames, kRate, take, a, budget);
+    (void)app::readParts(bass.data(), frames, kRate, alone, b, budget);
+    app::StemColumns<20, 4> parts;
+    int turns = 0;
+    for (; parts.next < 20 && turns < 100; ++turns)
+    {
+        budget = 20000;
+        parts.read(stems.data(), frames, kRate, budget);
+    }
+    CHECK(turns == 7); // 3 of its parts a turn
+    for (std::size_t i = 0; i < 20; ++i)
+    {
+        CHECK(parts.heard(i, {0, 1, 0, 0}, take[i]) == alone[i]);
+        CHECK(parts.heard(i, {0, 0, 1, 1}, take[i]) == base::WaveColumn{});
+        const auto half = parts.heard(i, {0, 0.5f, 0, 0}, take[i]), all = parts.heard(i, {1, 1, 1, 1}, take[i]);
+        CHECK(std::abs(2 * half.level - alone[i].level) <= 1 && std::abs(2 * half.low - alone[i].low) <= 1);
+        CHECK(all.level <= take[i].level && all.level > alone[i].level);
+        // Kept within a quieter take, a stem is still in its own colour
+        const auto low = parts.heard(i, {0, 1, 0, 0}, {.level = 20});
+        CHECK(low.level == 20 && low.low == 20 && low.high <= alone[i].high);
+    }
+}
+
 void partsOfATake()
 {
     std::array<base::WaveColumn, 8> w{};
@@ -195,6 +234,7 @@ int main()
     takesInTurns();
     partsOfATake();
     partsOfStems();
+    heardStems();
     if (failures == 0)
         std::printf("wave test: ok\n");
     return failures == 0 ? 0 : 1;

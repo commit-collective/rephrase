@@ -123,7 +123,8 @@ struct TakeInfo
     // for none. The UI cuts a new take into neither, and reads a playing take's frames from `buffer`.
     const float* buffer = nullptr;
     const float* nextBuffer = nullptr;
-    const float* stems = nullptr; // what it reads of its stems, null when it is not split
+    const float* stems = nullptr;          // what it reads of its stems, null when it is not split
+    std::array<float, kStems> stemGains{}; // how much of each is heard, 1 for all while it plays its own audio
 };
 
 inline constexpr int kRefusedOnMain = 3; // TakeEvent::Kind::Refused: the take was to give way, and MAIN has it

@@ -152,6 +152,28 @@ void snapshots()
     CHECK(app::parseSession(text).snapshots == all);
 }
 
+// The levels of a take's stems come back. Damaged ones are full, and a take at full has no line of them.
+void stemLevels()
+{
+    auto p = pad(0);
+    p.split = true;
+    CHECK(app::sessionText({p}, {}).find("stem_levels") == std::string::npos);
+    p.controls.stems = 7;
+    p.controls.stemLevels = {-15, 0, -200, -380};
+    auto text = app::sessionText({p}, {});
+    CHECK(app::parseSession(text).pads == std::vector{p});
+    const auto at = text.find("-15 0 -200 -380");
+    CHECK(at != std::string::npos);
+    for (const char* bad : {"-15 0 -200", "-15 0 -200 -400", "10 0 0 0", "0 0 0 0 0", "x", ""})
+    {
+        auto damaged = text;
+        damaged.replace(at, 15, bad);
+        const auto back = app::parseSession(damaged);
+        CHECK(back.pads.size() == 1 && back.pads[0].controls.stemLevels == engine::StemLevels{} &&
+              back.pads[0].controls.stems == 7);
+    }
+}
+
 // The arrangement's takes and changes come back as they were, one that lost its take is left out, and the list skips it
 void arrangement()
 {
@@ -162,6 +184,7 @@ void arrangement()
     e.on = false;
     e.controls.level10 = -30;
     e.controls.stems = 5;
+    e.controls.stemLevels = {-60, 0, -395, 0};
     e.controls.warp.mode = engine::Warp::Slice;
     a.events.push_back(e);
     e.beat = 8;
@@ -281,6 +304,7 @@ int main()
     names();
     text();
     snapshots();
+    stemLevels();
     arrangement();
     described();
     wav();

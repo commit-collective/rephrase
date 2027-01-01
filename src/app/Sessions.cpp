@@ -803,7 +803,7 @@ void Sessions::loadedWhole(std::uint32_t sent)
         }
         auto controls = pad.controls;
         if (pool_.stems(h) == nullptr)
-            controls.stems = engine::kAllStems; // its stems did not come, and a later split starts whole
+            controls.wholeStems(); // its stems did not come, and a later split starts whole
         return {h, 0, pad.cutBeats, framesPerBeat, controls, pad.countBeats, pad.name, pad.source};
     };
     const auto put = [&takeOf](const std::vector<SavedPad>& from, Session& to)
@@ -832,7 +832,7 @@ void Sessions::loadedWhole(std::uint32_t sent)
         e.take = static_cast<int>(
             std::find_if(from.begin(), from.end(), [&e](const SavedPad& t) { return t.pad == e.take; }) - from.begin());
         if (pool_.stems(arranged.takes.at(static_cast<std::size_t>(e.take)).asset) == nullptr)
-            e.controls.stems = engine::kAllStems; // as its take's
+            e.controls.wholeStems(); // as its take's
         arranged.events.push_back(e);
     }
     for (std::size_t i = 0; i < takesRead_.size(); ++i)

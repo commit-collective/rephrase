@@ -259,7 +259,7 @@ void knobs()
     c = stepControl(c, 1, 10, false, 4, 12);
     CHECK(c.level10 == 60);
     c = stepControl(c, 1, -100, false, 4, 12);
-    CHECK(c.level10 == engine::TakeControls::kLevelOff && engine::levelGain(c.level10) == 0);
+    CHECK(c.level10 == engine::kLevelOff && engine::levelGain(c.level10) == 0);
     c = resetControl(c, 1, 4); // a tap on its label: back to 0
     CHECK(c.level10 == 0);
     c = stepControl(c, 1, -3, true, 4, 12); // SHIFT: a tenth of a dB a click

@@ -532,18 +532,21 @@ private:
     bool slicePages() const noexcept { return slices(over_); }                 // SLICE or HOT SLICE: one waveform
     bool groovePads() const noexcept { return groovePage() && ! track_.on(); } // the pads are variations
     // The page over the layout, and what it and view D ask of TRACK. FX and SLICE set the selected take, so the pads
-    // pick it there. The pads of the others have their own use, but the arranger's.
+    // pick it there, and on the stem page until a type is chosen for them. The pads of the others have their own use,
+    // but the arranger's.
     void setOver(PageKind page) noexcept
     {
         over_ = page;
         startFocus_ = 0;
+        if (! stemsPage())
+            view_.stemType = -1; // the page opens on what every take plays
         askTrack();
     }
     void askTrack() noexcept
     {
-        if (loopPage() || groovePage() || stemsPage())
+        if (loopPage() || groovePage() || (stemsPage() && view_.stemType >= 0))
             track_.page(false);
-        else if (fxPage() || over_ == PageKind::Slice)
+        else if (fxPage() || over_ == PageKind::Slice || stemsPage())
             track_.page(true);
         else
             track_.page({});
@@ -563,6 +566,7 @@ private:
     // PATTERN: the arrangement in the layout's place. The pads and the knobs stay the layout's.
     bool arrangerPage() const noexcept { return over_ == PageKind::Arranger; }
     void selectTake(int slot);
+    bool stemsReady(int slot);          // false, and why, when the take has no stems to set
     bool beginEdit(int slot, int what); // a playing take's knob moves: false when it cannot
     void editFx(int knob, ParamEdit::Kind kind, int value, bool fine); // the FX page's knobs
     FxNow fxNow(double nowMs) const;
@@ -580,6 +584,7 @@ private:
     const std::array<ParamId, 6>& samplingKnobs() const noexcept;
     int knobTarget() const noexcept;
     void readSliceWave(std::uint32_t& budget);
+    void readHeardWave(const engine::TakeInfo* in, std::uint32_t& budget);
     void setSampling(bool on);
     void setMode(ModeState to);
     void overview(int slot, const float* frames, std::uint32_t n, std::uint32_t& budget);
@@ -825,6 +830,9 @@ private:
     PageKind over_ = PageKind::Start;      // one of Home's own, over the layout: SLICE, HOT SLICE, SCALE, FX
     std::uint32_t sliceTake_ = 0;          // the take the SLICE page's waveform is of, 0 for none
     WaveRead sliceParts_;                  // the parts of it drawn so far
+    StemColumns<gui::home::kSliceWave, engine::kStems> sliceStems_; // its stems' waveforms
+    const float* sliceStemsOf_ = nullptr;                           // the audio they are of
+    std::array<float, engine::kStems> sliceGains_{};                // what the heard one was added up with
     struct StemRead
     {
         AudioPool::Handle of; // the split take the stems' waveforms are of

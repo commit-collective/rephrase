@@ -76,7 +76,8 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
     }
 
     const RectF whole{r.x, r.y, r.w, kWholeH};
-    wholeTake(dl, ctx, *c, view.sliceWave, whole, view.waveStyle, lineBeats(view, *c), takeHeadInk(view, p));
+    wholeTake(dl, ctx, *c, view.audible(), whole, view.waveStyle, lineBeats(view, *c), takeHeadInk(view, p),
+              view.partHeard ? std::span<const base::WaveColumn>(view.sliceWave) : std::span<const base::WaveColumn>{});
     dl.stroke(whole, p.line, static_cast<float>(::gui::tokens::borderHairline));
 
     // What it plays, cut as the engine cuts it. On REPITCH only the variations do. With none on, where they would cut
@@ -129,26 +130,35 @@ void sliceViewer(DrawList& dl, const HomeView& view, const UiContext& ctx, const
     const float middle = box.y + box.h * 0.5f, reach = box.h * 0.5f - 4;
     // On SLICE, the round as it sounds: each slice at the take's own speed, its gap filled and fainter
     const float column = roundShare(*c) / box.w / (c->sliced && c->speed > 0 ? c->speed : 1.0f);
-    dl.wave(box.x, middle, reach, WaveSide::Both);
-    for (int i = 0; static_cast<float>(i) < box.w; ++i)
+    const auto draw = [&](std::span<const base::WaveColumn> columns, const WaveLook& look, float alpha)
     {
-        float beat = static_cast<float>(i) / perBeat;
-        SliceSound sound;
-        if (cut)
+        dl.wave(box.x, middle, reach, WaveSide::Both);
+        for (int i = 0; static_cast<float>(i) < box.w; ++i)
         {
-            const auto slice = cutAt(beat);
-            const auto step = stepOf(grid.stepAt(beat));
-            const float speed = c->sliced ? c->speed : 1;
-            sound = sliceSound(std::max(beat - slice.start, 0.0f), slice.length, speed, c->sliceGap);
-            if (step.back && speed > 0)
-                sound.at = std::max(std::min(slice.length, slice.length / speed) - sound.at, 0.0f);
-            sound.silent = sound.silent || step.silent;
-            beat = std::min(slice.top + sound.at, c->roundBeats);
+            float beat = static_cast<float>(i) / perBeat;
+            SliceSound sound;
+            if (cut)
+            {
+                const auto slice = cutAt(beat);
+                const auto step = stepOf(grid.stepAt(beat));
+                const float speed = c->sliced ? c->speed : 1;
+                sound = sliceSound(std::max(beat - slice.start, 0.0f), slice.length, speed, c->sliceGap);
+                if (step.back && speed > 0)
+                    sound.at = std::max(std::min(slice.length, slice.length / speed) - sound.at, 0.0f);
+                sound.silent = sound.silent || step.silent;
+                beat = std::min(slice.top + sound.at, c->roundBeats);
+            }
+            const float from = playedShare(*c, beat / c->roundBeats);
+            const float bright = sound.filled ? 0.5f * alpha : alpha;
+            if (sound.silent)
+                waveColumn(dl, {}, look, bright);
+            else
+                takeColumn(dl, columns, from, from + column, look, bright);
         }
-        const float from = playedShare(*c, beat / c->roundBeats);
-        const auto part = sound.silent ? base::WaveColumn{} : takePart(view.sliceWave, from, from + column);
-        waveColumn(dl, part, {view.waveStyle, colour}, sound.filled ? 0.5f : 1.0f);
-    }
+    };
+    if (view.partHeard) // the whole take behind the stems that are heard
+        draw(view.sliceWave, {WaveStyle::Solid, p.text}, kWaveBehind);
+    draw(view.audible(), {view.waveStyle, colour}, 1);
 
     const bool shown = steps(view) ? cut : c->sliced;
     for (int i = 0; i < slices; ++i)

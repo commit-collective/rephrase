@@ -336,8 +336,8 @@ pads light up in white for the selected take, dim green for the ones that play a
 selected pad again to select nothing. An empty pad does nothing.
 
 The FX and SLICE pages turn TRACK on by themselves, since their knobs belong to one take. Your pads launch
-again when you leave the page, or when you tap MUTE on it. The Regroove page, the stem page and view D turn it off, because their
-pads do something else. Hold MUTE there to pick another take. The SAMPLING key turns it off too.
+again when you leave the page, or when you tap MUTE on it. The stem page does the same until you choose a stem. The
+Regroove page, the stem page with a stem chosen and view D turn it off, because their pads do something else. Hold MUTE there to pick another take. The SAMPLING key turns it off too.
 
 You can also tap a clip or a pad on the screen, or tap a pad with **SHIFT** held. Let go of that one within a second,
 since holding it deletes the take. Look for the outline around the selected take. A second tap on the same take on the
@@ -624,6 +624,10 @@ When the master is faster, each slice stops where the next one starts.
 On SLICE the waveform shows what you hear at the current tempo. A gap that LOOP or PING-PONG fills is amber, like the
 square beside SLICE GAP, and what fills it is drawn fainter. SILENCE leaves it empty. At the take's own tempo or faster there are no gaps.
 
+When some of the take's [stems](#stems) are off or lower, the waveform shows the ones you hear, with the whole take dim
+behind it. It follows the stems as they change, from a knob, a snapshot or NUDGE −. The slices stay where they are.
+Regroove shows the same, and so does DRY on the FX page, without the dim one.
+
 The knobs belong to the take, so each pad can have its own. Tap the name or value of WARP, MARKER or SLICE GAP to go
 back to the [settings](#settings), which hold the values new takes start with. MARKER and
 SLICE GAP do nothing on REPITCH.
@@ -721,7 +725,18 @@ three of them. A take that isn't split is in every row, in grey, since it plays 
 At the right are the 16 pads. A split take has a bar for each stem, in the same order as the rows, filled while the take
 plays it. The bars are dimmer when the take isn't on MAIN. The line at the top names the selected take.
 
-With no stem chosen, the pads start and stop their takes as on the other pages. A tap on the screen only selects a take.
+With no stem chosen, the page turns [TRACK](#select-a-take-without-launching-it) on and a pad selects its take. Tap MUTE
+to start and stop takes from here. Knobs 1 to 4 are then the **levels** of the selected take's stems: DRUMS, BASS, VOCALS
+and OTHER. Knobs 5 and 6 are its LEVEL and FILTER.
+
+- **Turn** a knob down to lower its stem. All the way down is OFF. With SHIFT it moves in finer steps.
+- **Tap** the knob's name or value on the screen to mute its stem. Tap again to bring it back at the level it had.
+- The stem's waveform and its bar on the pad get smaller with its level.
+- On a take that isn't split, the four knobs say WHOLE. Split it first.
+
+The knobs stay the same with a stem chosen.
+
+To split a take or choose a stem:
 
 - **SHIFT + a pad** splits its take. The take keeps playing, and its pad on the screen shows how far the split is. You
   can ask for several takes. They are split one after the other.
@@ -779,9 +794,9 @@ NUDGE − undoes a swap, with everything that came in on the same beat. If the s
 off MAIN, on the LAUNCH QUANTIZE. You can't launch a take from this page while another one records. STOP calls off the
 launches that wait. The stems still change.
 
-A take can be split once it is recorded, up to 64 seconds of it. With all four stems on you hear the recording itself.
-The knobs, the variations and the effects work on the stems that are on. Snapshots and sessions keep the stems, and
-NUDGE − brings back the ones you turned off.
+A take can be split once it is recorded, up to 64 seconds of it. With all four stems on and at
+full level you hear the recording itself. The other knobs, the variations and the effects work on the stems that are on.
+Snapshots and sessions keep the stems and their levels, and NUDGE − takes back a change to them.
 
 The stems of a take need four times its memory. If there isn't enough, Rephrase forgets the oldest undo steps first.
 A split take is five times as large on the stick.

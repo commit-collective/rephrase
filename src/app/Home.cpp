@@ -507,6 +507,7 @@ void Home::setGroove(int slot, int what, const engine::Groove& g)
 void Home::pickStemType(int type)
 {
     view_.stemType = view_.stemType == type ? -1 : type;
+    askTrack();
     APP_LOG_INFO("stems", "TYPE %s",
                  view_.stemType < 0 ? "none" : gui::home::kStemLook[static_cast<std::size_t>(type)].name);
 }
@@ -524,11 +525,11 @@ void Home::selectTake(int slot)
         return;
     if (slot != view_.takes.selected)
         view_.takes.selected = slot;
-    else if (! slicePages() && ! fxPage())
+    else if (! takePage())
         view_.takes.selected = -1;
 }
 
-// With no type chosen a pad does what it does on the other pages, but SHIFT splits its take
+// With no type chosen a pad launches as on the other pages, once TRACK is off, and SHIFT splits its take
 void Home::stemPad(int slot, double nowMs)
 {
     if (slot < 0)
@@ -761,10 +762,7 @@ void Home::readSplits()
 void Home::fillStems()
 {
     if (! stemsPage())
-    {
-        view_.stemType = -1; // the page opens on what every take plays
         return;
-    }
     using State = gui::home::TakeStems::State;
     const auto now = splits_.empty() ? StemSplitter::Progress{} : splitter_->progress();
     const StemPads pads = stemPads();
@@ -783,9 +781,13 @@ void Home::fillStems()
             v.percent = now.percent;
         v.main = (pads.main >> i & 1) != 0;
         v.waiting = ((pads.main ^ pads.heard) >> i & 1) != 0;
-        const auto mask = pads.on[i];
-        for (int stem = 0; stem < engine::kStems; ++stem)
-            v.on[static_cast<std::size_t>(stem)] = (mask & engine::stemBit(static_cast<engine::Stem>(stem))) != 0;
+        const auto levels = shownControls(static_cast<int>(i)).stemLevels;
+        for (std::size_t stem = 0; stem < v.on.size(); ++stem)
+        {
+            v.on[stem] = (pads.on[i] >> stem & 1) != 0;
+            v.level[stem] = 1 - static_cast<float>(levels[stem]) / engine::kLevelOff;
+            v.gain[stem] = engine::stemGain(pads.on[i], levels, static_cast<int>(stem));
+        }
     }
 }
 
@@ -1084,10 +1086,11 @@ void Home::logMade()
 // What the knobs are on the page shown, and whose: the takes to come or the selected take
 const std::array<ParamId, 6>& Home::knobs() const noexcept
 {
-    return groovePage()                   ? kGrooveKnobs
-           : slicePages()                 ? kSliceKnobs
-           : nextTakes() && ! stemsPage() ? samplingKnobs()
-                                          : kTakeKnobs;
+    return groovePage()   ? kGrooveKnobs
+           : slicePages() ? kSliceKnobs
+           : stemsPage()  ? kStemKnobs
+           : nextTakes()  ? samplingKnobs()
+                          : kTakeKnobs;
 }
 const std::array<ParamId, 6>& Home::samplingKnobs() const noexcept
 {
@@ -1116,6 +1119,17 @@ void Home::turn(int knob, int steps)
     if (! shift_)
         steps = accelerated(param(id), steps, since);
     edit({id, knobTarget(), ParamEdit::Kind::Step, steps, shift_});
+}
+
+bool Home::stemsReady(int slot)
+{
+    if (slot < 0)
+        return false;
+    const auto asset = padAudio_[static_cast<std::size_t>(slot)].asset;
+    if (audio_.stems(asset) != nullptr)
+        return true;
+    notify(asset.valid() && splitting(asset) ? "WAIT, ITS STEMS ARE NOT READY" : "SHIFT + PAD SPLITS THE TAKE");
+    return false;
 }
 
 bool Home::beginEdit(int slot, int what)
@@ -1218,7 +1232,7 @@ void Home::edit(const ParamEdit& e)
     if (e.target != kNextTakes)
     {
         const int slot = e.target;
-        if (! beginEdit(slot, static_cast<int>(e.id)))
+        if ((stemOf(e.id) >= 0 && ! stemsReady(slot)) || ! beginEdit(slot, static_cast<int>(e.id)))
             return;
         ParamContext ctx = context();
         ctx.beats = t.cells[static_cast<std::size_t>(slot)].beats;
@@ -1291,17 +1305,20 @@ void Home::fillEncoders(double nowMs)
     if (loopPage())
         return fillLoopKnobs();
     ParamContext ctx = context();
-    if (! nextTakes() || slicePages())
+    if (! nextTakes() || takePage())
     {
         if (t.selected < 0 || t.cells[static_cast<std::size_t>(t.selected)].state == gui::home::TakeCell::State::Empty)
             return;
         const auto k = shownControls(t.selected);
         ctx.markerQuarters = k.warp.markerQuarters;
+        const bool split = audio_.stems(padAudio_[static_cast<std::size_t>(t.selected)].asset) != nullptr;
         for (int knob = 1; knob <= 6; ++knob)
             if (const ParamId id = knobParam(knobs(), knob); id != ParamId::None)
             {
                 auto& view = e[static_cast<std::size_t>(knob - 1)];
                 view = encoderView(id, takeValue(k, id), ctx, takeStart(id, ctx));
+                if (stemOf(id) >= 0 && ! split) // it plays all of its stems, and its knobs do nothing yet
+                    view.value = "WHOLE", view.dim = true;
                 view.mark =
                     id == ParamId::SliceGap && gui::home::fillsGaps(t.cells[static_cast<std::size_t>(t.selected)]);
             }
@@ -3104,6 +3121,36 @@ void Home::readSliceWave(std::uint32_t& budget)
     }
     if (id != 0)
         (void)readParts(in->buffer, in->frames, sampleRate_, wave, sliceParts_, budget);
+    readHeardWave(id != 0 ? in : nullptr, budget);
+}
+
+// The same with its stems as they are heard. Each stem is read once, while the take is whole too, so a stem that is
+// switched or turned shows on the next frame.
+void Home::readHeardWave(const engine::TakeInfo* in, std::uint32_t& budget)
+{
+    const float* stems = in != nullptr ? in->stems : nullptr;
+    auto& parts = sliceStems_;
+    if (stems != sliceStemsOf_)
+    {
+        sliceStemsOf_ = stems;
+        parts.next = 0;
+        view_.heardWave.fill({});
+    }
+    view_.partHeard = stems != nullptr && std::ranges::any_of(in->stemGains, [](float g) { return g != 1; });
+    if (stems == nullptr)
+        return;
+    const std::size_t from = parts.next;
+    if (sliceParts_.next == view_.sliceWave.size()) // the take's own comes first
+        parts.read(stems, in->frames, sampleRate_, budget);
+    if (! view_.partHeard)
+    {
+        sliceGains_ = {}; // added up afresh when it is needed
+        return;
+    }
+    const bool same = in->stemGains == sliceGains_;
+    sliceGains_ = in->stemGains;
+    for (std::size_t i = same ? from : 0; i < parts.next; ++i)
+        view_.heardWave[i] = parts.heard(i, sliceGains_, view_.sliceWave[i]);
 }
 
 // The FX page's waveform of the selected take after its effects, where each part was heard in the take's round. LEVEL

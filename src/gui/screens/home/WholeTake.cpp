@@ -16,7 +16,8 @@ void markerLine(DrawList& dl, const UiContext& ctx, float x, float y, float h, f
 }
 
 void wholeTake(DrawList& dl, const UiContext& ctx, const TakeCell& c, std::span<const base::WaveColumn> wave,
-               const RectF& r, WaveStyle style, float lineBeats, std::uint32_t headInk)
+               const RectF& r, WaveStyle style, float lineBeats, std::uint32_t headInk,
+               std::span<const base::WaveColumn> behind)
 {
     const auto& p = ctx.palette;
     const std::uint32_t colour = c.onMain ? p.on : p.text;
@@ -26,15 +27,21 @@ void wholeTake(DrawList& dl, const UiContext& ctx, const TakeCell& c, std::span<
     shade(share >= 1 ? 0 : start, std::min(share >= 1 ? 1 : start + share, 1.0f));
     if (share < 1 && start + share > 1) // over the take's end
         shade(0, start + share - 1);
-    dl.wave(r.x, r.y + r.h * 0.5f, r.h * 0.5f - 2, WaveSide::Both);
-    for (int i = 0; static_cast<float>(i) < r.w; ++i)
+    const auto draw = [&](std::span<const base::WaveColumn> columns, const WaveLook& look, float alpha)
     {
-        const float at = (static_cast<float>(i) + 0.5f) / r.w;
-        const float into = wrapShare(at - start);
-        const bool in = share >= 1 || into < share;
-        const float from = in ? playedShare(c, into / share) : at;
-        takeColumn(dl, wave, from, from + 1 / r.w, {style, colour}, in ? 1 : 0.3f);
-    }
+        dl.wave(r.x, r.y + r.h * 0.5f, r.h * 0.5f - 2, WaveSide::Both);
+        for (int i = 0; static_cast<float>(i) < r.w; ++i)
+        {
+            const float at = (static_cast<float>(i) + 0.5f) / r.w;
+            const float into = wrapShare(at - start);
+            const bool in = share >= 1 || into < share;
+            const float from = in ? playedShare(c, into / share) : at;
+            takeColumn(dl, columns, from, from + 1 / r.w, look, in ? alpha : 0.3f * alpha);
+        }
+    };
+    if (! behind.empty())
+        draw(behind, {WaveStyle::Solid, p.text}, kWaveBehind);
+    draw(wave, {style, colour}, 1);
     // The slices' markers or the steps, from the loop's start. A long take shows every second one, or fewer.
     constexpr float kGridMin = 7; // the least room between two lines
     const float beats = static_cast<float>(c.beats);

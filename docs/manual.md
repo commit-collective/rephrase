@@ -727,7 +727,7 @@ plays it. The bars are dimmer when the take isn't on MAIN. The line at the top n
 
 With no stem chosen, the page turns [TRACK](#select-a-take-without-launching-it) on and a pad selects its take. Tap MUTE
 to start and stop takes from here. Knobs 1 to 4 are then the **levels** of the selected take's stems: DRUMS, BASS, VOCALS
-and OTHER. Knobs 5 and 6 are its LEVEL and FILTER.
+and OTHER. Knobs 5 and 6 are its LEVEL and PITCH.
 
 - **Turn** a knob down to lower its stem. All the way down is OFF. With SHIFT it moves in finer steps.
 - **Tap** the knob's name or value on the screen to mute its stem. Tap again to bring it back at the level it had.

@@ -209,7 +209,7 @@ inline constexpr std::array<ParamId, 6> kSliceKnobs{ParamId::Warp,  ParamId::Mar
 inline constexpr std::array<ParamId, 6> kGrooveKnobs{ParamId::Vary,  ParamId::Step, ParamId::Disturb,
                                                      ParamId::Start, ParamId::Loop, ParamId::Position};
 inline constexpr std::array<ParamId, 6> kStemKnobs{ParamId::StemDrums, ParamId::StemBass, ParamId::StemVocals,
-                                                   ParamId::StemOther, ParamId::Level,    ParamId::Filter};
+                                                   ParamId::StemOther, ParamId::Level,    ParamId::Pitch};
 inline ParamId knobParam(const std::array<ParamId, 6>& page, int knob) noexcept
 {
     return knob >= 1 && knob <= 6 ? page[static_cast<std::size_t>(knob - 1)] : ParamId::None;

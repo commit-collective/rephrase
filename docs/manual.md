@@ -201,7 +201,9 @@ the deck on it.
 With LENGTH on LOOP, the window is on the loop the deck is in. SHIFT + a free pad and SHIFT + REC take the window too.
 
 PHONES play the deck's track while the input monitor is on, with the deck's fader down as well, so you need nothing on
-LINE IN to hear it. Move the window and PHONES go round it, in time with the deck, or on their own when it is paused. A new
+LINE IN to hear it. Move the window and PHONES go round it, in time with the deck, or on their own when it is paused. A cyan
+line shows where PHONES are in it, on the waveform and on the strip. The white one is the deck. When the deck loops, PHONES loop
+with it. A new
 place in the track can take a moment to read, and is silent until then.
 
 On the other pages, REC takes the next bars and SHIFT + REC the last ones, as with LINE IN.
@@ -230,7 +232,7 @@ Turn INPUT past LINE IN to **LIBRARY** to take parts of any track on a rekordbox
 not. Push SELECT on the sampling page to open the library.
 
 The left side lists every drive: the USB sticks and SD cards in the players, as DECK 1 USB or DECK 2 SD, then STICK, the one
-in this unit. Under the drive that is open are ALL TRACKS, its playlists and its folders. The right side lists
+in this unit. Under the drive that is open are SEARCH, ALL TRACKS, its playlists and its folders. The right side lists
 the tracks of the playlist you are on, with their BPM and length. SELECT works on one side at a time, the one with the
 violet outline.
 
@@ -239,10 +241,15 @@ violet outline.
 | Turn SELECT | Goes through the list, or through the tracks. With SHIFT, six rows at a time. |
 | Push SELECT on a drive or a folder | Opens or closes it. **+** marks a closed one and **−** an open one. Opening a drive reads it again and closes the one that was open. |
 | Push SELECT on a playlist | Goes to its tracks. |
+| Push SELECT on SEARCH | Opens the keyboard. |
 | Push SELECT on a track | Loads it and returns to the sampling page. |
 | BACK | Goes from the tracks to the playlist, then to its folder, then to the drive. From a drive it closes the library. |
 | Touch a row | The same as going there and pushing SELECT. |
 | Touch the bar on the right | Jumps through a long list. |
+
+**SEARCH** looks in the whole drive, in titles and artists. Type a part of them, or of several words in any order. Capitals
+and accents don't matter, and the top says how many tracks it found as you type. DONE goes to them. CANCEL or BACK leaves the
+search as it was. The search stays until you change it or open another drive.
 
 With a single drive, the library opens on its tracks at once. Later it opens where you left it.
 
@@ -250,7 +257,7 @@ The track then has the same red window as [a deck's track](#take-it-straight-fro
 SELECT or 5 WINDOW to move it by its own length, or with SHIFT by one step of GRID, turn 6 JUMP to move it by 32 beats, and touch the waveform or the strip to put it
 somewhere else. A free pad or REC takes what is in it, at once.
 
-PHONES go round the window while the input monitor is on. They follow the tempo master's beats, or play at the track's own
+PHONES go round the window while the input monitor is on, and a cyan line shows where they are. They follow the tempo master's beats, or play at the track's own
 tempo when there is no master. MAIN hears nothing of it until you play the take.
 
 Push SELECT again to pick another track. With INPUT on LIBRARY, REC works only on the sampling page.
@@ -265,8 +272,8 @@ or not. Use it to bounce a few takes into one, or to keep a take's pitch and fil
 take.
 
 These choices show in violet, on the knob, in the header and above the waveform. The takes are cut on the
-tempo master's beats, or on Rephrase's own clock when it leads, with the same LENGTH, GRID and OFFSET. Only LINE IN and the decks can be caught. SHIFT + REC and SHIFT + a
-free pad say so while INPUT is MAIN or a take.
+tempo master's beats, or on Rephrase's own clock when it leads, with the same LENGTH, GRID and OFFSET. While the input monitor is on, PHONES play MAIN or that take
+instead of LINE IN. SHIFT + REC and SHIFT + a free pad catch what just played there, from the moment you turned INPUT to it.
 
 While a take waits or records, INPUT can't move to or from LINE IN, MAIN or a take. It goes darker until the
 take is complete. The take INPUT records from can't be deleted or recorded again while another pad records

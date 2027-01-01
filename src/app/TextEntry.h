@@ -4,6 +4,7 @@
 #pragma once
 
 #include "gui/screens/keyboard/KeyboardLayout.h"
+#include "gui/screens/keyboard/KeyboardView.h"
 
 #include <cstddef>
 #include <string>
@@ -28,6 +29,12 @@ public:
     int focus() const noexcept { return focus_; }
     // What a letter types as now, `shift` whether SHIFT is held
     bool capitals(bool shift) const noexcept { return shift || caps_ || (first_ && text_.empty()); }
+
+    // The keyboard with it, `placeholder` while there is no text
+    gui::keyboard::KeyboardView view(std::string title, std::string placeholder, bool shift) const
+    {
+        return {std::move(title), text_, std::move(placeholder), focus_, capitals(shift)};
+    }
 
     // The browse knob: through the keys, round the ends
     void turn(int steps) noexcept

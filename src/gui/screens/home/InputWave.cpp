@@ -78,7 +78,7 @@ void inputWave(DrawList& dl, const HomeView& view, const UiContext& ctx, const R
     const bool drawn = lane != nullptr && lane->hasWave;
     const bool fromTrack = drawn && v.track;
     const auto& past = view.link.internal == kInputMain ? t.output : t.past;
-    const bool heard = (view.link.internal == 0 && ! v.track) || view.link.internal == kInputMain;
+    const bool heard = ! v.track;
     waveIn(dl, r);
     for (int px = 0; px < width; ++px)
     {
@@ -95,5 +95,7 @@ void inputWave(DrawList& dl, const HomeView& view, const UiContext& ctx, const R
     edges(more, p.danger, 2);
     if (const float x = v.window ? a.x(v.now * v.beatScale) : a.nowX; x >= r.x && x < r.x + r.w)
         playhead(dl, x, r.y, r.y + r.h, p.text);
+    if (const float x = a.x(v.phonesAt * v.beatScale); v.window && v.phones && x >= r.x && x < r.x + r.w)
+        playhead(dl, x, r.y, r.y + r.h, p.cue);
 }
 } // namespace gui::home

@@ -1,4 +1,4 @@
-// The input monitor: LINE IN mixed into the headphones, with the takes, so the DJ hears what comes in. It goes
+// The input monitor: LINE IN, or the take that is the input, mixed into the headphones so the DJ hears it. It goes
 // to PHONES only, never to MAIN: the function is given no MAIN to write to. It fades in and out over kRampFrames, and
 // the unit's PHONES level scales it with the rest of PHONES. Plain code, tested on the host (tests/monitor_test.cpp).
 #pragma once
@@ -11,7 +11,7 @@
 
 namespace engine
 {
-// Adds LINE IN (right from left when there is no right) to PHONES over `frames`. `gain` is the monitor's level now,
+// Adds the input (right from left when there is no right) to PHONES over `frames`. `gain` is the monitor's level now,
 // carried from one period to the next, moving toward 1 when `on`, else 0.
 inline void monitorInto(const float* inL, const float* inR, float* phonesL, float* phonesR, int frames, bool on,
                         float& gain) noexcept

@@ -34,7 +34,7 @@ RectF waveBox(const CaptureView& v)
     return rectOf(v.window ? kWindowWave : kCaptureWave);
 }
 
-// The whole track, with the window and the deck in it
+// The whole track, with the window, the deck and PHONES in it
 void wholeTrack(DrawList& dl, const HomeView& view, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
@@ -49,7 +49,11 @@ void wholeTrack(DrawList& dl, const HomeView& view, const UiContext& ctx)
         waveColumn(dl, v.whole[i], {view.waveStyle, p.sync}, x >= from && x < to ? 1.0f : 0.5f);
     }
     insideStroke(dl, {from, r.y, std::max(to - from, 4.0f), r.h}, p.danger, 2);
-    playhead(dl, std::min(r.x + v.wholeNow * r.w, r.x + r.w - 2), r.y, r.y + r.h, p.text);
+    const auto head = [&](float share, std::uint32_t colour)
+    { playhead(dl, std::min(r.x + share * r.w, r.x + r.w - 2), r.y, r.y + r.h, colour); };
+    head(v.wholeNow, p.text);
+    if (v.phones)
+        head(v.wholePhones, p.cue);
 }
 
 // The waveform, and what is missing to record from it

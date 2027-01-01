@@ -737,8 +737,8 @@ private:
     prolink::TrackKey heardOf_; // the track in PHONES, its analysis and its number there (engine/TrackSound.h)
     const prolink::TrackWave* heardWave_ = nullptr;
     std::uint8_t heardId_ = 0;
-    WindowRound round_;         // where PHONES are in the library's track
-    double stillMs_ = -1;       // since when the window plays with the deck stopped
+    WindowRound round_;         // where PHONES are in a window that was moved
+    double heardBeat_ = -1;     // the same, in beats of the track. -1 when they play no such window
     DirectWindow window_;       // or the part of its track that a pad takes
     prolink::TrackKey wholeOf_; // the track in view_.capture.whole
     struct Sent
@@ -835,6 +835,7 @@ private:
     std::array<float, 16> overviewPeak_{};     // the loudest sample in those parts
     std::array<CutMarks, 16> cuts_{};          // where each take was cut, for the timeline
     WaveHistory history_;                      // LINE IN's waveform, for the timeline
+    WaveHistory takeHistory_;                  // the take's that INPUT is on
     int backBars_ = 4, aheadBars_ = 8;
     std::array<DeckClock, prolink::Titles::kDeckWaves> deckClocks_{};
     ListedInput listed_;      // the library's track, no key without one

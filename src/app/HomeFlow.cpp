@@ -595,6 +595,9 @@ void Home::fillWindow()
     v.wholeFrom = share(window_.first());
     v.wholeTo = share(window_.first() + window_.beats());
     v.wholeNow = share(window_.now());
+    v.phones = heardBeat_ >= 0;
+    v.phonesAt = static_cast<float>(heardBeat_ - centre);
+    v.wholePhones = share(heardBeat_);
     if (wholeOf_ == keys_[n])
         return;
     wholeOf_ = keys_[n];
@@ -665,15 +668,12 @@ gui::home::CaptureView::Bars Home::comingBars(double nowMs) const
     return {gui::home::CaptureView::Mark::Coming, from, from + static_cast<float>(v.takeBeats)};
 }
 
-// The past can be kept from LINE IN and the decks only
+// A track of the library has no past to keep
 bool Home::pastKept()
 {
-    if (! gui::home::internalInput(picked_))
+    if (! fromLibrary())
         return true;
-    if (fromLibrary())
-        refuseTrack();
-    else
-        notify("CATCH NEEDS LINE IN OR A DECK");
+    refuseTrack();
     return false;
 }
 

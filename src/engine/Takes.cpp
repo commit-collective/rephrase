@@ -619,7 +619,8 @@ TakeBank::RetroRange TakeBank::retroRange(std::uint32_t capacityFrames, const Ca
         end > now + grid_.framesPerBeat ||
         std::llround(r.beats * r.framesPerBeat) + kSeamFrames > static_cast<std::int64_t>(capacityFrames))
         r.why = 1;
-    else if (r.start.frame < playingSince_ - r.framesPerBeat * 0.25 || r.startFrame < audioSince_)
+    else if (r.start.frame < playingSince_ - r.framesPerBeat * 0.25 ||
+             (&ring != internal_ && r.startFrame < audioSince_)) // LINE IN's own run
         r.why = 2;
     return r;
 }
@@ -645,6 +646,7 @@ bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, cons
     }
     t = {};
     t.spare = spare;
+    t.internal = &ring == internal_;
     if (! over)
     {
         scheduler_.cancelLaunch(slot);
@@ -659,7 +661,6 @@ bool TakeBank::retro(int slot, float* buffer, std::uint32_t capacityFrames, cons
         t.passedFrame = span->lastFrame + settings_.offsetFrames;
         t.passedFpb = grid_.framesPerBeat;
     }
-    (void)ring;
     return true;
 }
 

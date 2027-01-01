@@ -1012,7 +1012,7 @@ bool Home::again(int slot, engine::TakeCommand::Kind kind, bool spare, const std
     return sent;
 }
 
-// A new take on an empty slot: armed, or retro, cut from what LINE IN already played. False when it is refused
+// A new take on an empty slot: armed, or retro, cut from what the input already played. False when it is refused
 bool Home::record(int slot, bool retro, const std::optional<PastBars::Span>& bars)
 {
     if (retro && ! pastKept())
@@ -1485,6 +1485,7 @@ void Home::setInput(int number)
     if (number >= 1 && number <= 4)
         fire({"input.select", number});
     past_.letGo(); // they were the old input's
+    takeHistory_.clear();
     sendSource();
     followLink(lastFrameMs_); // before any take on the new deck
 }
@@ -3479,6 +3480,8 @@ void Home::frame(double nowMs)
     view_.lineIn = engine_.hasLineIn();
     for (base::WaveColumn c; engine_.popWaveColumn(c);)
         history_.push(c);
+    for (base::WaveColumn c; engine_.popTakeColumn(c);)
+        takeHistory_.push(c);
     for (base::WaveColumn c; engine_.popMainColumn(c);)
     {
         mainHistory_.push(c);
@@ -3514,13 +3517,13 @@ void Home::frame(double nowMs)
     in.widthPx = capture ? static_cast<int>(gui::home::kCaptureWave.w) : gui::home::kTimelineWidth;
     in.backBars = capture ? gui::home::CaptureView::kBackBars : zoomedBars(backBars_, zoom_);
     in.aheadBars = capture ? gui::home::CaptureView::kAheadBars : zoomedBars(aheadBars_, zoom_);
-    in.history = &history_;
+    in.history = picked_ >= gui::home::kInputTake ? &takeHistory_ : &history_;
     in.output = &mainHistory_;
     in.takes = &view_.takes;
     in.transport = view_.transport;
     in.cuts = cuts_;
     const auto& snap = snap_;
-    if (capture && snap.retroWhy < 0 && ! gui::home::internalInput(picked_)) // retro takes are from LINE IN
+    if (capture && snap.retroWhy < 0 && ! fromLibrary()) // it has no past
         in.retro = {nowMs - static_cast<double>(snap.retroFromAgoMs), nowMs - static_cast<double>(snap.retroToAgoMs)};
     in.switches = switches_;
     openWindow();

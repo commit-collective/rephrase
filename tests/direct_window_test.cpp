@@ -204,10 +204,25 @@ void still()
     a = r.at(p.grid, 11, 4, {true, 1, 61, false}, 0);
     CHECK(near(a.speed, 61.0 / 120));
 }
+
+// The loop a deck goes round, for PHONES to go round it too
+void loops()
+{
+    const auto grid = track();
+    const auto loop = app::loopSpan(grid, 11, 2, 12, 60000);
+    CHECK(loop && near(loop->fromMs, 5250) && near(loop->toMs, 6250));
+    CHECK(near(loop->at(5250), 5250) && near(loop->at(6249), 6249));
+    CHECK(near(loop->at(6250), 5250) && near(loop->at(6400), 5400)); // its next beat is not here yet
+    CHECK(near(loop->at(5200), 6200));
+    CHECK(! app::loopSpan(grid, 11, 2, 13, 60000) && ! app::loopSpan(grid, 11, 2, 10, 60000)); // it is not in it
+    CHECK(! app::loopSpan(grid, 0, 2, 12, 60000) && ! app::loopSpan(grid, 11, 0, 11, 60000));
+    CHECK(! app::loopSpan(grid, 11, 8, 12, 3000) && ! app::loopSpan({}, 11, 2, 12, 60000));
+}
 } // namespace
 
 int main()
 {
+    loops();
     places();
     follows();
     moves();

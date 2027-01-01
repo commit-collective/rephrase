@@ -136,7 +136,7 @@ public:
     {
         return mainPeaks_[static_cast<std::size_t>(channel & 1)].exchange(0.0f);
     }
-    // The input monitor: LINE IN in PHONES with the takes, never in MAIN (engine/Monitor.h).
+    // The input monitor: what the takes are cut from in PHONES, never LINE IN in MAIN (engine/Monitor.h).
     void setInputMonitor(bool on) noexcept { monitor_.store(on, std::memory_order_relaxed); }
     // The input deck's track in PHONES, in place of LINE IN
     TrackSound& trackSound() noexcept { return trackSound_; }
@@ -159,6 +159,8 @@ public:
 
     // The same before MAIN's effect. [UI]
     bool popMainDryColumn(base::WaveColumn& out) noexcept { return mainDryWave_.columns.pop(out); }
+    // The next of the take that is the source. None comes while the source is another. [UI]
+    bool popTakeColumn(base::WaveColumn& out) noexcept { return takeWave_.columns.pop(out); }
 
     // What the takes play, with MAIN's effect, for a file: in PHONES alone while CUE is on. From the next period on,
     // until it is turned off. popMix() gives it in order, and a gap in the blocks' numbers says that some were lost.
@@ -227,7 +229,9 @@ private:
         (void)t.columns.push(t.split.take()); // full only when the UI stalls: the column is dropped
         t.filled = 0;
     }
-    WaveTap lineWave_, mainWave_, mainDryWave_, wetWave_;
+    // What the takes of the source are cut from, as it came so far
+    const CaptureRing& sourceRing() const noexcept { return source_ == kSourceLineIn ? ring_ : internal_; }
+    WaveTap lineWave_, mainWave_, mainDryWave_, wetWave_, takeWave_;
     std::atomic<int> watched_{-1};
     std::array<std::atomic<float>, 2> peaks_{};
     std::array<std::atomic<float>, 2> mainPeaks_{};

@@ -45,6 +45,24 @@ double barPhase(std::span<const prolink::GridBeat> grid, double beat) noexcept
     return (phase < 0 ? phase + 4 : phase) + (beat - whole);
 }
 
+double LoopSpan::at(double ms) const noexcept
+{
+    const double length = toMs - fromMs;
+    return ms - length * std::floor((ms - fromMs) / length);
+}
+
+std::optional<LoopSpan> loopSpan(std::span<const prolink::GridBeat> grid, std::uint32_t loopFirst,
+                                 std::uint32_t loopBeats, std::uint32_t trackBeat, double longestMs) noexcept
+{
+    if (grid.empty() || loopFirst == 0 || loopBeats == 0 || trackBeat < loopFirst || trackBeat >= loopFirst + loopBeats)
+        return std::nullopt;
+    const LoopSpan span{msAt(grid, loopFirst), msAt(grid, static_cast<double>(loopFirst) + loopBeats)};
+    const double length = span.toMs - span.fromMs;
+    if (! (length > 0) || length > longestMs)
+        return std::nullopt;
+    return span;
+}
+
 int DirectWindow::blockOf(double beat, int from) const noexcept
 {
     return from + static_cast<int>(std::floor((beat - from) / beats_)) * beats_;

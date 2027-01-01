@@ -23,6 +23,7 @@ public:
     static constexpr int kColumns = 60 * engine::kWaveColumnsPerSecond; // a minute: 16 bars at 64 BPM
     static constexpr double kColumnMs = 1000.0 / engine::kWaveColumnsPerSecond;
     void push(const base::WaveColumn& c) noexcept;
+    void clear() noexcept { count_ = 0; }
     std::int64_t count() const noexcept { return count_; }
     // The loudest of the columns `from` up to `to`, silence for what is not held.
     base::WaveColumn loudest(std::int64_t from, std::int64_t to) const noexcept;

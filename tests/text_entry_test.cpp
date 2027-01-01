@@ -88,6 +88,15 @@ void knob()
     CHECK(t.push(false) == Outcome::Done);
 }
 
+// What the keyboard shows
+void shown()
+{
+    TextEntry t("Warm");
+    const auto v = t.view("TITLE", "NONE", false);
+    CHECK(v.title == "TITLE" && v.text == "Warm" && v.placeholder == "NONE" && v.focus == t.focus() && ! v.capitals);
+    CHECK(t.view({}, {}, true).capitals);
+}
+
 // Each key is found at its middle, and the keys leave no gap between them
 void places()
 {
@@ -108,6 +117,7 @@ int main()
     deleting();
     knob();
     places();
+    shown();
     if (failures == 0)
         std::printf("text_entry_test: ok\n");
     return failures == 0 ? 0 : 1;

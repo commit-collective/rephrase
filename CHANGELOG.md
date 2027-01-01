@@ -23,6 +23,9 @@ their track, and LINE IN is a choice on INPUT for everything else.
 - INPUT picks any of the four decks, and their tracks are opened ahead.
 - Without players, INPUT starts on LINE IN. It goes to MASTER when the first player comes, unless you turned it before.
 - View C shows LINE IN at the top while it is the input.
+- SHIFT + REC and SHIFT + a free pad also catch what MAIN or a take just played, with INPUT on it.
+- A cyan line shows where PHONES are in a window you moved.
+- LIBRARY has a SEARCH for titles and artists, over ALL TRACKS.
 
 ### Stems
 
@@ -30,6 +33,11 @@ their track, and LINE IN is a choice on INPUT for everything else.
 - A tap on a level on the screen mutes that stem, and a second tap brings it back where it was.
 - SLICE and Regroove show the stems you hear, with the whole take dim behind them. DRY on the FX page shows them too.
 - Snapshots, sessions and arrangements keep the levels.
+
+### Fixes
+
+- With INPUT on MAIN or a take, PHONES play it on the sampling page, and not LINE IN.
+- With INPUT on a take, its waveform shows.
 
 ## v0.20.0
 

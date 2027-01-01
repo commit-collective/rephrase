@@ -206,8 +206,8 @@ public:
     void attachInternal(const CaptureRing* ring) noexcept { internal_ = ring; }
     // Cuts an empty slot's take from what already played: the take's length of beats that ended on the deck's last
     // boundary. Refused (an event) without the deck's beats, when the ring does not hold them all, or when the deck
-    // has not played them all since it last started. Over a playing take, and `spare`, as arm does. `span`: these beats
-    // instead.
+    // has not played them all since it last started. `ring` is LINE IN's, or the internal one (attachInternal). Over a
+    // playing take, and `spare`, as arm does. `span`: these beats instead.
     bool retro(int slot, float* buffer, std::uint32_t capacityFrames, const CaptureRing& ring, bool spare = false,
                const std::optional<RetroSpan>& span = {}) noexcept;
     // What a retro take would take now, in a buffer of `capacityFrames`: its first beat, its beats and its frames in

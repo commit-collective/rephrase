@@ -574,10 +574,26 @@ def check_bars(r, c):
 
 
 def check_sources(r, c):
-    """With INPUT on MAIN, REC records what Rephrase plays: a take of the take on air, on the same bar."""
+    """With INPUT on MAIN or a take, PHONES play it, SHIFT + a pad catches it, and REC records it: a take of the take on
+    air, on the same bar. LINE IN is not heard."""
     p, s = Panel(r), r.session
     log, want = take_on_main(r, c, 0)
+
+    def phones(what, found):
+        loop = [k.left for k in found]
+        c.measure(what, loop)
+        c.expect(len(loop) >= 4 and set(loop) <= set(want), "%s: PHONES play %s, not %s" % (what, loop, want))
+        c.expect(*whole(found, "PHONES"))
+
     input_main(r, c, log)
+    s.pump(1)
+    main, ph = (decode(x) for x in s.record_both(3.0))
+    phones("phones_main", ph)
+    met = pairs(main, ph)
+    c.expect(len(met) >= MATCHED and all(a.left == b.left for a, b in met), "PHONES are not with MAIN: %s" % met)
+    p.shift_pad(2)
+    done = log.wait("finished:", 3, s.pump)
+    c.expect(done and "TAKE 3" in done and "4 beats" in done, "SHIFT + a pad does not catch MAIN: %s" % log.recent())
     p.press(REC)
     done = log.wait("finished:", 6, s.pump)
     c.expect(done and "TAKE 2" in done and "4 beats" in done, "REC does not record take 2 from MAIN: %s" % done)
@@ -592,6 +608,30 @@ def check_sources(r, c):
     c.measure("indices", loop)
     c.expect(len(loop) >= 4 and set(loop) <= set(want), "take 2 is not take 1's bar %s: %s" % (want, loop))
     c.expect(*whole(found, "MAIN"))
+    # Take 1, which MAIN does not play any more
+    p.press(LIVE_SAMPLING)
+    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling again")
+    s.send("enc %d 1" % KNOB_INPUT)
+    c.expect(log.wait("INPUT TAKE 1", 3, s.pump), "knob 1 does not go to TAKE 1: %s" % log.recent())
+    s.pump(5)
+    s.shot(os.path.join(OUT, "sources_take.png"))
+    phones("phones_take", decode(s.record(3.0, which=1)))
+    p.shift_pad(3)
+    done = log.wait("finished:", 3, s.pump)
+    c.expect(done and "TAKE 4" in done and "4 beats" in done, "SHIFT + a pad does not catch take 1: %s" % log.recent())
+    p.press(LIVE_SAMPLING)
+    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "SAMPLING does not leave sampling")
+    p.pad(1)
+    for pad in (2, 3):  # what was caught, one after the other
+        p.pad(pad)
+        c.expect(log.wait("TAKE %d on air" % (pad + 1), 4, s.pump), "take %d does not go on air" % (pad + 1))
+        s.pump(2.2)
+        found = decode(s.record(2.5))
+        loop = [k.left for k in found]
+        c.measure("caught_%d" % (pad + 1), loop)
+        c.expect(len(loop) >= 4 and set(loop) <= set(want), "take %d is not take 1's bar %s: %s" % (pad + 1, want, loop))
+        c.expect(*whole(found, "MAIN"))
+        p.pad(pad)
 
 
 def check_stop_play(r, c):
@@ -1416,6 +1456,9 @@ def stick_library():
     return bytes(pdb)
 
 
+KEY_Q, KEY_L, KEY_DONE = 10, 28, 45  # places on the keyboard (gui/screens/keyboard/KeyboardLayout.h)
+
+
 def check_library(r, c):
     """A track picked from the stick's library is sampled with no deck playing it: PHONES go round the window on the
     decks' beats, a pad takes it, and MAIN plays that take. LINE IN is not heard and not recorded."""
@@ -1462,6 +1505,16 @@ def check_library(r, c):
     p.press(BROWSE_PUSH)
     s.pump(0.3)
     c.expect("LIBRARY track" not in said(), "the push that goes to the tracks loads one")
+    # The same one from SEARCH, over ALL TRACKS: an L, then DONE
+    p.press(BACK)
+    s.pump(0.3)
+    for turn in (-1, KEY_L - KEY_Q, KEY_DONE - KEY_L):
+        s.send("enc %d %d" % (BROWSE, turn))
+        s.pump(0.3)
+        p.press(BROWSE_PUSH)
+        s.pump(0.3)
+        s.shot(os.path.join(OUT, "library_search_%d.png" % abs(turn)))
+    c.expect("LIBRARY closed" not in said() and "LIBRARY track" not in said(), "the search leaves the page")
     p.press(BROWSE_PUSH)
     c.expect(log.wait("LIBRARY track 7", 3, s.pump), "the track is not picked: %s" % log.recent())
     c.expect(log.wait("OPEN track 7", 5, s.pump), "the track is not opened: %s" % log.recent())
@@ -1602,6 +1655,21 @@ def check_direct(r, c):
         c.expect(log.wait("looping 1, 2 beats from", 6, s.pump), "the loop is not found: %s" % log.recent())
         s.pump(0.5)
         s.shot(os.path.join(OUT, "direct_loop.png"))
+        # PHONES go round it with the deck, and round a window that is moved off it
+        for what in ("phones_loop", "phones_loop_moved"):
+            found = decode(s.record(5.0, which=1))
+            c.measure(what, [k.left for k in found])
+            _, worst = spacing(found)
+            c.measure(what + "_ms", ms(worst))
+            c.expect(len(found) >= 8 and len({k.left for k in found}) == 2, "%s: PHONES play %s" % (what, c.measures[what]))
+            c.expect(worst < BEAT_LIMIT, "%s: a beat is off by %.1f ms" % (what, ms(worst)))
+            if what == "phones_loop":
+                s.send("enc %d 1" % BROWSE)
+                s.pump(1)
+                s.shot(os.path.join(OUT, "direct_loop_moved.png"))
+        c.expect(set(c.measures["phones_loop"]) != set(c.measures["phones_loop_moved"]), "the window does not move")
+        Panel(r).press(BROWSE_PUSH)  # back to the deck
+        s.pump(0.5)
         p.pad(4)
         c.expect(log.wait("TAKE 5 from deck %d: 2 beats, 1 parts" % deck, 3, s.pump), "LENGTH is not the loop's: %s" % log.recent())
         s.pump(0.5)

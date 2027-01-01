@@ -3,12 +3,14 @@
 // host (tests/library_tree_test.cpp).
 #pragma once
 
+#include "app/TrackSearch.h"
 #include "link/Library.h"
 #include "link/Titles.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -17,7 +19,7 @@ namespace app
 class LibraryTree
 {
 public:
-    static constexpr int kDrive = -2, kAll = -1; // a row's entry, else a place in Listing::playlists
+    static constexpr int kSearch = -3, kDrive = -2, kAll = -1; // a row's entry, else a place in Listing::playlists
     struct Row
     {
         prolink::Drive drive;
@@ -29,6 +31,7 @@ public:
         None,
         Read, // a drive opened: its list is wanted
         Load, // the track in focus
+        Type, // what to search for
     };
 
     // The drives in reach. An open one that left takes its list with it.
@@ -50,6 +53,7 @@ public:
             return;
         const bool same = listing_ && listing_->playlists.size() == listing->playlists.size();
         listing_ = std::move(listing);
+        search_.setTracks(listing_->tracks);
         if (! same)
         {
             unfolded_.assign(listing_->playlists.size(), false);
@@ -67,6 +71,7 @@ public:
         return at != rows_.end() ? static_cast<int>(at - rows_.begin()) : -1;
     }
     bool onDrive() const noexcept { return cursor_.entry == kDrive; }
+    bool onSearch() const noexcept { return cursor_.entry == kSearch; }
     bool onFolder() const noexcept { return folder(cursor_.entry); }
     bool inTracks() const noexcept { return inTracks_; }
     bool isOpen() const noexcept { return open_; }
@@ -81,11 +86,28 @@ public:
     {
         return listing_->playlists[static_cast<std::size_t>(entry)];
     }
-    // The tracks of a row that has some: every track of the drive, or a playlist's
+    // What the search row finds in the open drive
+    void search(std::string text)
+    {
+        search_.search(std::move(text));
+        focus(focus_);
+    }
+    const std::string& searched() const noexcept { return search_.text(); }
+    int found() const noexcept { return static_cast<int>(search_.found().size()); }
+    void toFound() noexcept // into the tracks it found
+    {
+        if (! open_)
+            return;
+        moveTo({opened_, kSearch});
+        focusTrack(0);
+    }
+    // The tracks of a row that has some: the ones found, every track of the drive, or a playlist's
     int tracksOf(const Row& row) const noexcept
     {
         if (! listing_ || row.entry == kDrive)
             return 0;
+        if (row.entry == kSearch)
+            return found();
         return static_cast<int>(row.entry == kAll ? listing_->tracks.size() : list(row.entry).tracks.size());
     }
     int count() const noexcept { return tracksOf(cursor_); }
@@ -97,6 +119,8 @@ public:
         auto at = static_cast<std::size_t>(n);
         if (cursor_.entry >= 0)
             at = list(cursor_.entry).tracks[at];
+        else if (cursor_.entry == kSearch)
+            at = search_.found()[at];
         return at < listing_->tracks.size() ? &listing_->tracks[at] : nullptr;
     }
 
@@ -127,6 +151,8 @@ public:
             build();
             return wasOpen ? Push::None : Push::Read;
         }
+        if (onSearch())
+            return listing_ ? Push::Type : Push::None;
         if (onFolder())
         {
             const auto at = static_cast<std::size_t>(cursor_.entry);
@@ -191,6 +217,7 @@ private:
         open_ = false;
         listing_.reset();
         unfolded_.clear();
+        search_.clear();
         if (cursor_.entry != kDrive)
             moveTo({cursor_.drive, kDrive});
     }
@@ -210,6 +237,7 @@ private:
             rows_.push_back({d, kDrive});
             if (! open_ || ! (d == opened_))
                 continue;
+            rows_.push_back({d, kSearch});
             rows_.push_back({d, kAll});
             int hidden = -1; // what is deeper than this is in a closed folder
             for (int i = 0; listing_ && i < static_cast<int>(listing_->playlists.size()); ++i)
@@ -228,6 +256,7 @@ private:
     prolink::Drive opened_{};
     std::shared_ptr<const prolink::Listing> listing_; // the open drive's, none while it is read
     std::vector<bool> unfolded_;                      // of its playlists, the folders that are open
+    TrackSearch search_;                              // of its tracks
     std::vector<Row> rows_;
     Row cursor_;
     bool inTracks_ = false; // the knob is on the tracks

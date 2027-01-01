@@ -603,6 +603,47 @@ void resampledOnTheBeat()
         CHECK(clicksAt(rig.mainL, 20, 27, kAhead, kTolerance, engine::levelGain(-60)));
     }
 }
+// The input monitor plays the source, and its last bars can be kept: a take heard nowhere, then MAIN. LINE IN comes in
+// all along, and is in neither.
+void sourceInPhones()
+{
+    using K = engine::TakeCommand::Kind;
+    for (const bool main : {false, true})
+    {
+        Rig rig;
+        rig.clicks = true;
+        std::vector<float> first(2 * rig.engine.takeCapacity()), second(first.size());
+        rig.runUntil(kFpb / 2);
+        send(rig, K::Arm, 0, &first, rig.engine.takeCapacity()); // beats 4 to 8 of LINE IN
+        rig.engine.setPhonesTakes(false);                        // as in SAMPLING
+        rig.runUntil(9.5 * kFpb);
+        rig.clicks = false; // a tone on LINE IN from here on
+        if (main)
+            send(rig, K::Main, 0); // from beat 12
+        engine::TakeCommand c;
+        c.kind = K::Source;
+        c.source = main ? engine::kSourceMain : engine::kSourceTake;
+        CHECK(rig.engine.send(c));
+        rig.runUntil(15.5 * kFpb);
+        CHECK(loudest(rig.phonesL, 10 * kFpb, 15.5 * kFpb) == 0.0f); // the monitor is off
+        rig.engine.setInputMonitor(true);
+        rig.runUntil(24.5 * kFpb);
+        CHECK(clicksAt(rig.phonesL, 16, 23, 0, 1));
+        base::WaveColumn column;
+        CHECK(rig.engine.popTakeColumn(column) == ! main);
+        send(rig, K::Retro, 1, &second, rig.engine.takeCapacity()); // beats 20 to 24 of it
+        rig.engine.setPhonesTakes(true);
+        if (! main)
+            send(rig, K::Main, 0); // both heard once, not twice
+        rig.runUntil(32.5 * kFpb);
+        CHECK(rig.engine.takes().takes[1].state == engine::TakeState::Playing);
+        CHECK(clicksAt(rig.phonesL, 28, 31, 0, 1));
+        send(rig, K::Main, 0); // off MAIN as the one that was kept comes on
+        send(rig, K::Main, 1);
+        rig.runUntil(44 * kFpb);
+        CHECK(clicksAt(rig.mainL, 36, 43, 0, 1));
+    }
+}
 // MAIN's effect: on MAIN, in PHONES and in a take of MAIN
 void effectOnMain()
 {
@@ -1144,6 +1185,7 @@ int main()
     armedFromThePress();
     clicksLandOnTheBeat();
     resampledOnTheBeat();
+    sourceInPhones();
     effectOnMain();
     loopOnMain();
     loopLetsGo();

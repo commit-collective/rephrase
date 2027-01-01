@@ -2,6 +2,7 @@
 
 #include "app/Home.h"
 #include "base/Log.h"
+#include "gui/screens/keyboard/KeyboardLayout.h"
 #include "gui/screens/library/LibraryLayout.h"
 #include "link/Link.h"
 
@@ -10,6 +11,14 @@
 
 namespace app
 {
+namespace
+{
+std::string tracksText(int n)
+{
+    return std::to_string(n) + (n == 1 ? " TRACK" : " TRACKS");
+}
+} // namespace
+
 using State = prolink::TitleAnswer::State;
 using Push = LibraryTree::Push;
 
@@ -32,6 +41,7 @@ void LibraryPage::close()
 {
     if (! open_)
         return;
+    (void)(typing_ && back());
     open_ = false;
     APP_LOG_INFO("app", "LIBRARY closed");
 }
@@ -62,6 +72,12 @@ void LibraryPage::act(Push push)
 {
     if (push == Push::Read)
         read();
+    else if (push == Push::Type)
+    {
+        before_ = tree_.searched();
+        typing_.emplace(before_);
+        home_.notify({}); // an older message would sit under the keys
+    }
     else if (push == Push::Load)
         if (const auto* t = tree_.track(tree_.focus()); t != nullptr)
         {
@@ -70,17 +86,46 @@ void LibraryPage::act(Push push)
         }
 }
 
+// The tracks are searched as it is typed
+void LibraryPage::typed(TextEntry::Outcome outcome)
+{
+    if (outcome == TextEntry::Outcome::Cancelled)
+    {
+        (void)back();
+        return;
+    }
+    if (typing_->text() != tree_.searched())
+        tree_.search(typing_->text());
+    if (outcome == TextEntry::Outcome::Typing)
+        return;
+    typing_.reset();
+    tree_.toFound();
+}
+
+bool LibraryPage::back()
+{
+    if (! typing_)
+        return open_ && tree_.back();
+    typing_.reset();
+    tree_.search(before_);
+    return true;
+}
+
 bool LibraryPage::control(const hal::ControlEvent& e, bool shift)
 {
     using K = hal::ControlEvent::Kind;
     using C = hal::Control;
     if (! open_)
         return false;
-    if (e.control == C::Selector && e.kind == K::Turn)
+    if (e.control == C::Selector && e.kind == K::Turn && typing_)
+        typing_->turn(e.value);
+    else if (e.control == C::Selector && e.kind == K::Turn)
         tree_.turn(shift ? e.value * gui::library::kVisibleRows : e.value);
     else if (e.control == C::SelectorPush)
     {
-        if (e.kind == K::Press)
+        if (e.kind == K::Press && typing_)
+            typed(typing_->push(shift));
+        else if (e.kind == K::Press)
             act(tree_.push());
     }
     else
@@ -88,8 +133,15 @@ bool LibraryPage::control(const hal::ControlEvent& e, bool shift)
     return true;
 }
 
-bool LibraryPage::touch(int x, int y)
+bool LibraryPage::touch(int x, int y, bool shift)
 {
+    if (typing_)
+    {
+        const int key = gui::keyboard::keyAt(x, y);
+        if (key >= 0)
+            typed(typing_->press(key, shift));
+        return key >= 0;
+    }
     if (const int side = gui::library::sideAt(view_, x, y); side >= 0)
         act(tree_.touchRow(side));
     else if (const int track = gui::library::trackAt(view_, x, y); track >= 0)
@@ -101,10 +153,15 @@ bool LibraryPage::touch(int x, int y)
     return true;
 }
 
-void LibraryPage::frame()
+void LibraryPage::frame(bool shift)
 {
     findDrives();
+    if (! tree_.isOpen())
+        typing_.reset(); // its drive left
     fill();
+    if (typing_)
+        keyboard_ = typing_->view(typing_->text().empty() ? "SEARCH" : "SEARCH: " + tracksText(tree_.found()),
+                                  "TITLE OR ARTIST", shift);
 }
 
 void LibraryPage::fill()
@@ -127,6 +184,8 @@ void LibraryPage::fill()
     const bool inside = tree_.cursor() >= 0 && (tree_.onDrive() || tree_.onFolder());
     if (inside && ! v.side.empty() && ! tree_.unfolded(tree_.rows()[static_cast<std::size_t>(tree_.cursor())]))
         v.hint = "PRESS SELECT TO OPEN";
+    else if (tree_.onSearch() && tree_.searched().empty() && v.status.empty())
+        v.hint = "PRESS SELECT TO SEARCH";
     else if (v.count == 0 && v.status.empty() && ! inside)
         v.hint = "NO TRACKS";
 }
@@ -138,7 +197,7 @@ void LibraryPage::fillTracks()
     v.count = tree_.count();
     v.focus = tree_.focus();
     v.top = top_ = topFor(top_, v.focus, v.count);
-    v.total = v.count == 0 ? "" : std::to_string(v.count) + (v.count == 1 ? " TRACK" : " TRACKS");
+    v.total = v.count == 0 ? "" : tracksText(v.count);
     const auto& loaded = home_.listedKey();
     for (int i = 0; i < std::min(kVisibleRows, v.count - v.top); ++i)
     {
@@ -179,6 +238,8 @@ void LibraryPage::fillSide()
             r.name =
                 std::find_if(names_.begin(), names_.end(), [&](const auto& n) { return n.first == at.drive; })->second;
         }
+        else if (at.entry == LibraryTree::kSearch)
+            r.name = tree_.searched().empty() ? "SEARCH" : "SEARCH: " + tree_.searched();
         else if (at.entry == LibraryTree::kAll)
             r.name = "ALL TRACKS";
         else

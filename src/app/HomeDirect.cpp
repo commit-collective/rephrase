@@ -259,8 +259,8 @@ void Home::openWindow()
 }
 
 // The track that takes are read from in PHONES, never LINE IN with it, while the input monitor is on: where the deck
-// is, or round a window that was moved, which a stopped deck does not silence. The library's goes round on the takes'
-// clock.
+// is, round its loop with it, or round a window that was moved. That one goes on the deck's bars, the library's on the
+// takes' clock, and a stopped deck does not silence it.
 void Home::hearTrack(double nowMs)
 {
     const auto& v = view_.link;
@@ -272,11 +272,10 @@ void Home::hearTrack(double nowMs)
     const bool moved = window_.on() && window_.pinned();
     const bool library = fromLibrary();
     const bool plays = v.direct && trackClock().playing && trackClock().positionMs >= 0;
-    if (! moved || plays)
-        stillMs_ = -1;
     const bool heard = view_.inputMonitor && v.direct && (plays || moved);
-    if (! heard || ! library)
+    if (! heard || ! moved)
         round_.stop();
+    heardBeat_ = -1;
     if (heard)
     {
         const auto n = trackPlace();
@@ -291,32 +290,32 @@ void Home::hearTrack(double nowMs)
         p.speed = plays ? trackClock().rate : 1;
         p.ms = trackClock().positionMs;
         f = {trackAt(n), heardId_, p.ms - kLeadMs, p.ms + kAheadMs, &engine_.trackSound()};
+        const std::span<const prolink::GridBeat> grid{waves_[n]->grid};
         if (moved)
         {
-            const std::span<const prolink::GridBeat> grid{waves_[n]->grid};
-            const double first = window_.first(), beats = window_.beats();
-            p.fromMs = msAt(grid, first);
-            p.toMs = msAt(grid, first + beats);
-            if (stillMs_ < 0)
-                stillMs_ = nowMs;
-            const auto wrap = [](double x, double by) { return x - by * std::floor(x / by); };
+            const auto& c = library ? masterBeats_ : beats_;
+            const WindowRound::Clock clock{c.valid && c.bpm > 0 && (library || plays),
+                                           std::max(c.barBeat, 1) - 1 + (nowMs - c.beatMs) * c.bpm / 60000, c.bpm,
+                                           library && halfDouble_};
+            const auto at = round_.at(grid, window_.first(), window_.beats(), clock, nowMs);
+            heardBeat_ = at.beat;
             if (library)
-            {
-                const auto& m = masterBeats_;
-                const auto at =
-                    round_.at(grid, window_.first(), window_.beats(),
-                              {m.valid && m.bpm > 0, std::max(m.barBeat, 1) - 1 + (nowMs - m.beatMs) * m.bpm / 60000,
-                               m.bpm, halfDouble_},
-                              nowMs);
                 window_.playing(at.beat);
-                p.ms = msAt(grid, at.beat);
-                p.speed = at.speed;
-            }
-            else
-                p.ms = plays ? msAt(grid, first + wrap(window_.now() - first, beats))
-                             : p.fromMs + wrap(nowMs - stillMs_, p.toMs - p.fromMs);
+            p.ms = msAt(grid, at.beat);
+            p.speed = at.speed;
+            p.fromMs = msAt(grid, window_.first());
+            p.toMs = msAt(grid, window_.first() + window_.beats());
             f.fromMs = p.fromMs - kLeadMs;
             f.toMs = p.toMs + kLeadMs;
+        }
+        else if (const auto loop = loopSpan(grid, beats_.loopFirst, beats_.loopBeats, beats_.trackBeat, kLongestMs))
+        {
+            p.fromMs = loop->fromMs;
+            p.toMs = loop->toMs;
+            p.ms = loop->at(p.ms);
+            f.fromMs = p.fromMs - kLeadMs;
+            // What comes after a short loop is there when the deck leaves it. With a long one it may not fit.
+            f.toMs = p.toMs + (p.toMs - p.fromMs <= kLongestMs / 4 ? kAheadMs : kLeadMs);
         }
     }
     engine_.trackSound().place(p);

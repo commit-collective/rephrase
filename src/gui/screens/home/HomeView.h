@@ -348,7 +348,10 @@ struct CaptureView
     bool window = false;            // `kept` is a window on the deck's track, and there is no `other`
     bool pinned = false;            // it was moved: the page stands still round it
     float now = 0;                  // where the deck is then. All the places here are from the middle of the page
+    bool phones = false;            // PHONES go round a window that was moved,
+    float phonesAt = 0;             // and are here in it
     std::array<base::WaveColumn, kTimelinePx> whole{}; // the whole track
+    float wholePhones = 0;                             // where PHONES are in it, as the next ones
     float wholeFrom = 0, wholeTo = 0, wholeNow = 0;    // the window and the deck in it, from 0 to 1
     bool round = false;                                // `kept` goes round it (inLoop), and there is no `other`
     int recording = -1;                                // the pad that records: 0 to 15

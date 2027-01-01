@@ -7,6 +7,7 @@
 #include "link/Titles.h"
 
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace app
@@ -17,6 +18,16 @@ double beatAt(std::span<const prolink::GridBeat> grid, double ms) noexcept;
 double msAt(std::span<const prolink::GridBeat> grid, double beat) noexcept;
 // Where beat `beat` is in its bar, from 0 up to 4
 double barPhase(std::span<const prolink::GridBeat> grid, double beat) noexcept;
+
+// The loop a deck goes round, in ms of its track
+struct LoopSpan
+{
+    double fromMs = 0, toMs = 0;
+    double at(double ms) const noexcept; // where the deck is when it would be at `ms` without the loop
+};
+// None when the deck is not in it, on beat `trackBeat`, or when it is longer than `longestMs`
+std::optional<LoopSpan> loopSpan(std::span<const prolink::GridBeat> grid, std::uint32_t loopFirst,
+                                 std::uint32_t loopBeats, std::uint32_t trackBeat, double longestMs) noexcept;
 
 class DirectWindow
 {
@@ -66,8 +77,8 @@ private:
     double now_ = 0;
 };
 
-// Where PHONES are in a window of a track that no deck plays: they go round it on the clock the takes play on, with the
-// track's bars on the clock's, or at the track's own tempo when there is no clock.
+// Where PHONES are in a window that was moved, or in one of a track that no deck plays: they go round it with the
+// track's bars on a clock's, or at the track's own tempo when there is no clock.
 class WindowRound
 {
 public:

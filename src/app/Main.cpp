@@ -500,7 +500,7 @@ int run(hal::PlatformSettings settings)
                 {
                     const bool taken = projectPage.isOpen() ? projectPage.touch(t.x, t.y, navigator.shiftHeld(), now)
                                        : snapshotsPage.isOpen() ? snapshotsPage.touch(t.x, t.y, now)
-                                                                : libraryPage.touch(t.x, t.y);
+                                                                : libraryPage.touch(t.x, t.y, navigator.shiftHeld());
                     if (! taken) // the knobs' strip is Home's
                         home.touchKnob(t.x, t.y);
                 }
@@ -516,7 +516,7 @@ int run(hal::PlatformSettings settings)
         if (snapshotsPage.isOpen())
             snapshotsPage.frame();
         if (libraryPage.isOpen())
-            libraryPage.frame();
+            libraryPage.frame(navigator.shiftHeld());
         navigator.frame();
         for (const auto& key : settingsPage.takeChanged())
         {
@@ -608,6 +608,8 @@ int run(hal::PlatformSettings settings)
                         gui::project::build(dl, projectPage.view(), home.view(), ctx);
                     else if (snapshotsPage.isOpen())
                         gui::snapshots::build(dl, snapshotsPage.focus(), home.view(), ctx);
+                    else if (libraryPage.isOpen() && libraryPage.keyboard() != nullptr)
+                        keyboardScreen.build(dl, *libraryPage.keyboard(), home.view(), ctx);
                     else if (libraryPage.isOpen())
                         gui::library::build(dl, libraryPage.view(), home.view(), ctx);
                     else

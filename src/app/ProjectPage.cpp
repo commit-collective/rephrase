@@ -240,13 +240,10 @@ void ProjectPage::buildKeyboard(bool shift)
 {
     if (! typing_)
         return;
-    const auto& entry = typing_->entry;
     const auto* info = home_.sessions().info(typing_->session);
-    keyboard_.title = "NAME OF SESSION " + sessionFolderName(typing_->session);
-    keyboard_.text = entry.text();
-    keyboard_.placeholder = info == nullptr ? std::string() : shownTitles(info->titles) + moreTitles(info->titles);
-    keyboard_.focus = entry.focus();
-    keyboard_.capitals = entry.capitals(shift);
+    keyboard_ = typing_->entry.view(
+        "NAME OF SESSION " + sessionFolderName(typing_->session),
+        info == nullptr ? std::string() : shownTitles(info->titles) + moreTitles(info->titles), shift);
 }
 
 void ProjectPage::frame(double nowMs, bool shift)

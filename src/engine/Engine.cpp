@@ -205,7 +205,7 @@ void Engine::prepare(const hal::AudioFormat& format)
 {
     sampleRate_ = format.rate > 0 ? format.rate : 44100.0;
     waveFrames_ = std::max(1, static_cast<int>(std::lround(sampleRate_ / kWaveColumnsPerSecond)));
-    for (WaveTap* t : {&lineWave_, &mainWave_, &mainDryWave_, &wetWave_})
+    for (WaveTap* t : {&lineWave_, &mainWave_, &mainDryWave_, &wetWave_, &takeWave_})
     {
         t->split = WaveSplitter(sampleRate_);
         t->filled = 0;
@@ -267,7 +267,10 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
     {
         const int source = std::clamp(c.source, kSourceLineIn, kSourceTake + kTakes - 1);
         if (source != source_)
+        {
             internal_.forget(); // what the ring held was the old source's
+            monitorGain_ = 0;   // and what the monitor played: the new one fades in
+        }
         if (source == kSourceLineIn && source_ != kSourceLineIn)
             bank_.lineInChanged(); // LINE IN may have changed decks meanwhile
         source_ = source;
@@ -282,7 +285,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
                     .beats = c.lengthBeats,
                     .lastFrame = frameAt(c.beatNs) + inputLatency_,
                     .after = c.beatsAfter};
-        (void)bank_.retro(c.slot, c.buffer, c.capacity, ring_, c.spare, span);
+        (void)bank_.retro(c.slot, c.buffer, c.capacity, sourceRing(), c.spare, span);
         break;
     }
     case K::Cancel:
@@ -499,7 +502,11 @@ void Engine::process(const hal::AudioIO& io) noexcept
                             {clock.beat + held * clock.perFrame, clock.perFrame}, sampleRate_);
         // The internal source, kept for the takes cut from it. Silence while the source is LINE IN.
         if (tap)
+        {
             internal_.write(tapL_.data(), tapR_.data(), static_cast<std::size_t>(n));
+            for (std::size_t i = 0; i < static_cast<std::size_t>(n); ++i)
+                this->tap(takeWave_, tapL_[i], tapR_[i]);
+        }
         else if (source_ == kSourceMain)
             internal_.write(mainL_.data(), mainR_.data(), static_cast<std::size_t>(n));
         else
@@ -523,11 +530,17 @@ void Engine::process(const hal::AudioIO& io) noexcept
         }
         float* pl = at(out[2], done);
         float* pr = at(out[3], done);
-        fadeTakes(phonesL_.data(), phonesR_.data(), n, takesHeard, phonesTakesGain_);
-        phonesAlign_.process(phonesL_.data(), phonesR_.data(), pl, pr, n, monitor, roundTrip_);
+        // The monitor plays the source: LINE IN, the take it is, or what the takes play on MAIN
+        const bool lineIn = source_ == kSourceLineIn;
+        fadeTakes(phonesL_.data(), phonesR_.data(), n, takesHeard || (monitor && source_ == kSourceMain),
+                  phonesTakesGain_);
+        phonesAlign_.process(phonesL_.data(), phonesR_.data(), pl, pr, n, monitor && lineIn, roundTrip_);
         if (clockSet_)
             trackSound_.process(pl, pr, n, heardNs(first + static_cast<std::uint64_t>(done)), 1e9 / sampleRate_);
-        monitorInto(atIn(in[0], done), atIn(in[1], done), pl, pr, n, monitor, monitorGain_);
+        if (lineIn)
+            monitorInto(atIn(in[0], done), atIn(in[1], done), pl, pr, n, monitor, monitorGain_);
+        else if (tap) // not twice, when it is in PHONES already
+            monitorInto(tapL_.data(), tapR_.data(), pl, pr, n, monitor && ! takesHeard, monitorGain_);
         done += n;
     }
     // MAIN's meter, for the screen
@@ -544,7 +557,7 @@ void Engine::process(const hal::AudioIO& io) noexcept
     publishTakes(bank_, snapshot_, events_,
                  [&](TakesSnapshot& s)
                  {
-                     const auto r = bank_.retroRange(takeCapacity(), ring_);
+                     const auto r = bank_.retroRange(takeCapacity(), sourceRing());
                      const double end = static_cast<double>(first) + io.frames;
                      s.retroWhy = r.why;
                      s.applied = applied_;

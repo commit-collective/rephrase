@@ -82,7 +82,8 @@ const std::vector<SettingDef>& defs()
         {G::Takes,
          "capture",
          "CAPTURE",
-         "Where a deck's takes come from: LINE IN, or the track itself read from the player (DIRECT)",
+         "Where a deck's takes come from: the track on the player (DIRECT), LINE IN, or LINE IN only without a track "
+         "(AUTO)",
          K::Choice,
          "auto",
          false,

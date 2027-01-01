@@ -105,7 +105,7 @@ The pads that hold a take show a bin: keep one pressed to delete its take.
 
 | Knob | What to set |
 |---|---|
-| 1 INPUT | Choose player 1–4. Turn below 1 for MASTER to follow changes of tempo master. Turn past 4 for LIBRARY, [a track from a stick](#sample-a-track-no-deck-is-playing), then MAIN and TAKE 1–16, [Rephrase's own sound](#record-rephrases-own-sound). |
+| 1 INPUT | Choose player 1–4. Turn below 1 for MASTER to follow the tempo master. Turn past 4 for LIBRARY, [a track from a stick](#sample-a-track-no-deck-is-playing), then MAIN and TAKE 1–16, [Rephrase's own sound](#record-rephrases-own-sound). |
 | 2 LENGTH | Choose 1, 2, 4, 8, 16 or 32 beats. Turn below 1 to return to LOOP. |
 | 3 GRID | Choose a recording boundary every 1, 2, 4, 8 or 16 beats. |
 | 4 OFFSET | Move the cut up to 500 ms either way. Positive cuts later. Each click is 5 ms, or 1 ms with SHIFT. |
@@ -176,9 +176,12 @@ before the change, into the previous source. A stop or load between two tracks d
 
 ### Take it straight from the track
 
-Without a way to switch what LINE IN hears, only one deck at a time can be recorded from there. Rephrase can instead
-read the phrase from the track on the player's USB stick or SD card, over LINK. The header then says **DIRECT** in
-blue above the input deck. It says **LINE IN** there when the takes come from LINE IN, as they do until the track is read.
+Rephrase reads the phrase from the track on the player's USB stick or SD card, over LINK. Nothing needs to be connected
+to LINE IN, and nothing has to be switched: turn INPUT to any of the four decks and take from it. The header says
+**DIRECT** in blue above the input deck, and **LINE IN** when the takes come from LINE IN.
+
+The tracks of all the decks are opened ahead, so you can go from one to another at once. A track that was just loaded
+takes a few seconds to open. The page says READING THE TRACK until then, and a pad takes nothing.
 
 The sampling page then has one red **window** on the track instead of NEXT and LAST. What is in it is what a pad takes, all
 at once, with the bars the deck has not played yet too. The strip under the waveform is the whole track, with the window and
@@ -207,13 +210,11 @@ On the other pages, REC takes the next bars and SHIFT + REC the last ones, as on
 
 | Choice | Where a deck's takes come from |
 |---|---|
-| AUTO | The track, unless a [MIDI mapping](#midi) switches the input for you, as with a BufferBox. Then LINE IN. |
+| DIRECT | The track, and never LINE IN. When the track can't be read, the page says why and a pad takes nothing. |
 | LINE IN | Always LINE IN. |
-| DIRECT | The track, even with a mapping. |
+| AUTO | The track, or LINE IN when the track can't be read. With a [MIDI mapping](#midi) that switches the input for you, as with a BufferBox, always LINE IN. |
 
-With INPUT on MASTER, Rephrase compares LINE IN with the decks' tracks and follows the deck it hears. The knob
-shows that deck in gray. When it can't tell, it follows the tempo master. Tap a deck on the screen to pick it
-yourself, even one LINE IN doesn't hear. The knob then only reaches MASTER, MAIN and the takes.
+INPUT on MASTER is the tempo master's deck. It changes only when another deck becomes the master.
 
 What to expect:
 
@@ -227,24 +228,30 @@ What to expect:
   jumped there with a hot cue.
 - OFFSET isn't on the knobs, as the cut is on the track's own beat grid.
 
-It works with MP3, WAV, AIFF and FLAC files analyzed by rekordbox. Rephrase records LINE IN instead for anything
-else, such as M4A files, streaming, vinyl, a track with no beat grid, or LENGTH on LOOP while MAIN
-[loops](#loop-main).
+It works with MP3, WAV, AIFF and FLAC files analyzed by rekordbox. M4A files, streaming, vinyl and a track with no beat
+grid can't be read. Use LINE IN for those, which AUTO does by itself.
 
 ### Sample a track no deck is playing
 
 Turn INPUT past the decks to **LIBRARY** to take parts of any track on a rekordbox stick, whether a deck plays it or
-not. Push SELECT on the sampling page to open the library. Its left side lists the drives in the players, the stick in this
-unit, and the playlists of the drive you picked. Its right side lists the tracks, with their BPM and length.
+not. Push SELECT on the sampling page to open the library.
+
+The left side lists every drive: the USB sticks and SD cards in the players, as DECK 1 USB or DECK 2 SD, then STICK, the one
+in this unit. Under the drive that is open are ALL TRACKS, its playlists and its folders. The right side lists
+the tracks of the playlist you are on, with their BPM and length. SELECT works on one side at a time, the one with the
+violet outline.
 
 | Do this | What happens |
 |---|---|
-| Turn SELECT | Goes through the tracks. |
-| SHIFT + turn SELECT | Goes through the drives and playlists. |
-| Push SELECT, or touch a track | Loads the track and returns to the sampling page. |
+| Turn SELECT | Goes through the list, or through the tracks. With SHIFT, six rows at a time. |
+| Push SELECT on a drive or a folder | Opens or closes it. **+** marks a closed one and **−** an open one. Opening a drive reads it again and closes the one that was open. |
+| Push SELECT on a playlist | Goes to its tracks. |
+| Push SELECT on a track | Loads it and returns to the sampling page. |
+| BACK | Goes from the tracks to the playlist, then to its folder, then to the drive. From a drive it closes the library. |
+| Touch a row | The same as going there and pushing SELECT. |
 | Touch the bar on the right | Jumps through a long list. |
-| Touch the drive you are on | Reads it again. |
-| BACK | Closes the library. |
+
+With a single drive, the library opens on its tracks at once. Later it opens where you left it.
 
 The track then has the same red window as [DIRECT](#take-it-straight-from-the-track). It starts on the first bar. Turn
 SELECT or 5 WINDOW to move it by its own length, or with SHIFT by one step of GRID, turn 6 JUMP to move it by 32 beats, and touch the waveform or the strip to put it
@@ -1010,8 +1017,8 @@ the view you used last. **SHIFT + HOME** opens the [start page](#the-start-page)
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
 paused or about to start, the bar and the beat, the master's tempo or the own clock's, the deck the input follows and
 whether CUE is on. The box on the right reads PERFORM or SAMPLING, or TRACK in violet while the pads only select. SAMPLING is
-filled red. While the deck the input follows is in a loop, an orange box beside LINE IN or DIRECT reads **LOOP** and how many beats it
-is, on every page. C has the same box on the lane of each deck in a loop. It reads LOOP alone until Rephrase knows the length.
+filled red. In C, an orange box on the lane of each deck in a loop reads **LOOP** and how many beats it is. It reads LOOP
+alone until Rephrase knows the length.
 The bar is Rephrase's own count of the master's bars
 since it started following them, not the bar of the master's track. The beat is the master's beat in the
 bar.
@@ -1284,6 +1291,7 @@ The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and t
 | You hear a take but OUT doesn't show it | Turn CUE off with SCENE. |
 | The wrong track was recorded | Check the mixer send and INPUT together. LINK carries no audio. |
 | No waveform ahead of the playhead | Check whether the player's media has a readable rekordbox export with analysis. |
+| NO REKORDBOX TRACK ON THE DECK | The track isn't from a rekordbox stick or card. Set CAPTURE to AUTO or LINE IN to record it from LINE IN. |
 | REKORDBOX HAS NO BEATS FOR IT | Analyze the track in rekordbox and export it again. |
 | THE TRACK CANNOT BE READ | Check that the drive is still in, and that the file is an MP3, WAV, AIFF or FLAC. |
 | STEMS NEED A COMPUTER | Set `stems_host` as in [Connect a computer](#connect-a-computer) and start Rephrase again. |

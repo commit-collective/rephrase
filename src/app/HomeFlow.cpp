@@ -481,9 +481,12 @@ void Home::fillStart(double nowMs)
     using Input = gui::home::StartView::Input;
     constexpr double kQuietMs = 5000; // a break in the track is not silence yet
     auto& v = view_.start;
-    const bool sound =
-        view_.link.direct || gui::home::internalInput(picked_) || (soundMs_ >= 0 && nowMs - soundMs_ < kQuietMs);
-    v.input = ! sound                 ? view_.link.playerCount > 0 ? Input::Silent : Input::NoPlayers
+    const bool sound = view_.link.fromTrack
+                           ? view_.link.direct
+                           : gui::home::internalInput(picked_) || (soundMs_ >= 0 && nowMs - soundMs_ < kQuietMs);
+    v.input = ! sound                 ? view_.link.playerCount == 0 ? Input::NoPlayers
+                                        : view_.link.fromTrack      ? Input::NoTrack
+                                                                    : Input::Silent
               : ! view_.capture.beats ? Input::NoBeats
                                       : Input::Ready;
     v.progress = sessions_.progress();
@@ -515,9 +518,9 @@ void Home::fillCapture(double nowMs)
     using View = gui::home::CaptureView;
     auto& v = view_.capture;
     past_.fill(v);
-    v.track = view_.link.direct;
+    v.track = view_.link.fromTrack;
     v.heard = v.track || view_.lineIn || gui::home::internalInput(picked_);
-    v.missing = fromLibrary() && ! window_.on() ? missingTrack() : std::string{};
+    v.missing = v.track && ! window_.on() ? trackState().why : "";
     const auto* lane =
         gui::home::internalInput(picked_) && ! fromLibrary() ? nullptr : gui::home::inputLane(view_.timeline);
     v.beatScale = lane != nullptr ? lane->beatScale : 1.0f;

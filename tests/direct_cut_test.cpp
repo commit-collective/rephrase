@@ -177,10 +177,31 @@ void reads(const std::string& folder)
     track.wave = wave;
     app::TrackReader reader(base::threads::unitThreadMap());
     assert(reader.state(track) == State::Unknown);
-    reader.prepare(track);
-    for (int i = 0; i < 1000 && reader.state(track) == State::Unknown; ++i)
+    // The input's and those of the other decks, one of which does not open
+    app::TrackReader::Track second = track, lost = track;
+    second.key.id = 8;
+    lost.key.id = 9;
+    auto nowhere = std::make_shared<prolink::TrackWave>(*wave);
+    nowhere->file = folder + "/nothing.wav";
+    lost.wave = nowhere;
+    reader.prepare({track, lost, second});
+    for (int i = 0; i < 1000 && reader.state(second) == State::Unknown; ++i)
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    assert(reader.state(track) == State::Ready);
+    assert(reader.state(track) == State::Ready && reader.state(second) == State::Ready);
+    assert(reader.state(lost) == State::Failed);
+    // A track that was on no deck gives way to the next ones, and those on a deck stay open
+    std::vector<app::TrackReader::Track> decks{track};
+    for (std::uint32_t id = 20; id < 24; ++id)
+    {
+        decks.push_back(track);
+        decks.back().key.id = id;
+    }
+    reader.prepare(decks);
+    for (int i = 0; i < 1000 && reader.state(decks.back()) == State::Unknown; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    for (const auto& d : decks)
+        assert(reader.state(d) == State::Ready);
+    assert(reader.state(second) == State::Unknown);
 
     const auto cut = app::directCut(deck(6), 1010, 4, 8, false, wave->grid, kLongest);
     reader.read({11, track, *cut, kRate});
@@ -205,6 +226,7 @@ void reads(const std::string& folder)
     for (std::size_t i = 200; i < 2000; i += 97)
         assert(std::fabs(l[i] - 0.5f * at(from + static_cast<std::int64_t>(i))) < 2e-3f);
     reader.feed({});
+    reader.prepare({});
     assert(std::remove(path.c_str()) == 0);
 
     // Another drive in its slot, whose track has the same key and is not there

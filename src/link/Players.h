@@ -24,6 +24,7 @@ struct Player
     bool hasStatus = false; // its status has come (a player sends it only to devices that announce themselves)
     Name name{};
     Address address{};
+    bool sd = false, usb = false; // a drive is in its slot
     int state = kNoTrack;
     bool hasTrack = false;
     // Its track: the rekordbox id (0 for none), the player whose drive has it and the slot (link/Titles.h)

@@ -39,7 +39,8 @@ struct Drive
     int slot = 0;
     bool operator==(const Drive&) const = default;
 };
-inline constexpr Drive kOwnStick{{}, 3};
+inline constexpr int kSdSlot = 2, kUsbSlot = 3;
+inline constexpr Drive kOwnStick{{}, kUsbSlot};
 
 // A track on a drive, by its rekordbox id.
 struct TrackKey

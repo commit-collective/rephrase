@@ -9,7 +9,7 @@
 namespace gui::library
 {
 inline constexpr float kListTop = 96, kRowH = 48, kRowPitch = 52;
-inline constexpr float kSideW = 186, kListX = 210, kListW = 556;
+inline constexpr float kSideW = 232, kListX = 256, kListW = 510;
 inline constexpr int kVisibleRows = 6;
 inline constexpr float kListH = (kVisibleRows - 1) * kRowPitch + kRowH;
 

@@ -86,22 +86,31 @@ TrackReader::~TrackReader()
     wake_.notify_all();
 }
 
-void TrackReader::prepare(const Track& track)
+void TrackReader::prepare(std::vector<Track> tracks)
 {
-    if (track.wave == nullptr || track.wave->file.empty())
-        return;
+    std::erase_if(tracks, [](const auto& t) { return t.wave == nullptr || t.wave->file.empty(); });
+    bool more = false;
     {
         const std::lock_guard lock(mutex_);
-        for (const auto& k : known_)
-            if (k.key == track.key && k.wave == track.wave &&
-                (k.state == State::Ready || Clock::now() - k.since < kRetry))
-                return;
-        if (wants_ && wanted_.key == track.key && wanted_.wave == track.wave)
-            return;
-        wanted_ = track;
-        wants_ = true;
+        wanted_ = std::move(tracks);
+        more = unopened() != nullptr;
     }
-    wake_.notify_all();
+    if (more)
+        wake_.notify_all();
+}
+
+const TrackReader::Track* TrackReader::unopened() const
+{
+    const auto now = Clock::now();
+    const auto at = std::find_if(
+        wanted_.begin(), wanted_.end(),
+        [&](const Track& t)
+        {
+            return std::none_of(
+                known_.begin(), known_.end(), [&](const auto& k)
+                { return k.key == t.key && k.wave == t.wave && (k.state == State::Ready || now - k.since < kRetry); });
+        });
+    return at != wanted_.end() ? &*at : nullptr;
 }
 
 TrackReader::State TrackReader::state(const Track& track) const
@@ -166,10 +175,22 @@ TrackReader::OpenTrack* TrackReader::open(const Track& track, std::string& error
             open_.splice(open_.end(), open_, it);
             return open_.back().get();
         }
-    while (open_.size() >= kKept)
+    while (open_.size() >= kKept) // one that is on no deck first, else the one used the longest ago
     {
-        forget(open_.front()->key);
-        open_.pop_front();
+        auto out = open_.begin();
+        {
+            const std::lock_guard lock(mutex_);
+            const auto idle = std::find_if(open_.begin(), open_.end(),
+                                           [&](const auto& o)
+                                           {
+                                               return std::none_of(wanted_.begin(), wanted_.end(),
+                                                                   [&](const auto& t) { return t.key == o->key; });
+                                           });
+            if (idle != open_.end())
+                out = idle;
+        }
+        forget((*out)->key);
+        open_.erase(out);
     }
     const auto since = Clock::now();
     auto o = std::make_unique<OpenTrack>();
@@ -331,10 +352,12 @@ void TrackReader::run()
     std::unique_lock lock(mutex_);
     for (;;)
     {
-        wake_.wait(lock, [this] { return stop_ || ! jobs_.empty() || wants_ || hungry(feed_); });
+        wake_.wait(lock, [this] { return stop_ || ! jobs_.empty() || unopened() != nullptr || hungry(feed_); });
         if (stop_)
             return;
-        if (jobs_.empty() && ! wants_)
+        // The takes, then the input's track, which is the first told, then PHONES, then the other decks'
+        const Track* ahead = unopened();
+        if (jobs_.empty() && hungry(feed_) && (ahead == nullptr || ahead != wanted_.data()))
         {
             const Feed f = feed_;
             lock.unlock();
@@ -364,8 +387,10 @@ void TrackReader::run()
             job = std::move(jobs_.front());
             jobs_.pop_front();
         }
+        else if (ahead != nullptr)
+            job.track = *ahead;
         else
-            job.track = wanted_;
+            continue;
         lock.unlock();
         Result r;
         r.ticket = job.ticket;
@@ -388,8 +413,6 @@ void TrackReader::run()
         lock.lock();
         if (asked)
             results_.push_back(std::move(r));
-        else if (wanted_.key == key && wanted_.wave == job.track.wave)
-            wants_ = false;
     }
 }
 } // namespace app

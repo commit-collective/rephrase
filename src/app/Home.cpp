@@ -988,13 +988,8 @@ void setBars(engine::TakeCommand& c, const std::optional<PastBars::Span>& bars) 
 
 bool Home::again(int slot, engine::TakeCommand::Kind kind, bool spare, const std::optional<PastBars::Span>& bars)
 {
-    if (fromLibrary())
-    {
-        refuseTrack();
-        return false;
-    }
-    if (direct(slot, kind == engine::TakeCommand::Kind::Retro, spare, bars))
-        return true;
+    if (view_.link.fromTrack)
+        return takePlayed(slot, kind == engine::TakeCommand::Kind::Retro, spare, bars);
     if (! inputSent()) // the engine would cut it from the old source or on the old deck's beats
     {
         notify("TOO MANY PRESSES AT ONCE");
@@ -1025,13 +1020,8 @@ bool Home::record(int slot, bool retro, const std::optional<PastBars::Span>& bar
         return false;
     if (switchWaits(slot))
         return false;
-    if (fromLibrary())
-    {
-        refuseTrack();
-        return false;
-    }
-    if (direct(slot, retro, false, bars))
-        return true;
+    if (view_.link.fromTrack)
+        return takePlayed(slot, retro, false, bars);
     if (! inputSent()) // the engine would cut it from the old source or on the old deck's beats
     {
         notify("TOO MANY PRESSES AT ONCE");
@@ -1361,11 +1351,6 @@ void Home::fillEncoders(double nowMs)
             view.dim = ! window_.pinned();
         view.internal = id == ParamId::Input && gui::home::internalInput(value); // MAIN or a take: violet
         view.held = view.internal && recording();                                // darker while it cannot move
-        if (id == ParamId::Input && value == 0 && view_.link.direct)             // it follows what LINE IN plays
-        {
-            view.value = gui::home::inputText(view_.link.followed);
-            view.dim = true;
-        }
     }
 }
 
@@ -1470,7 +1455,7 @@ bool Home::recordedFrom(int slot) const noexcept
 // KNOB 1: MASTER, the deck the input follows, 1 to 4, then LIBRARY, MAIN and the takes (app/InputPick.h).
 void Home::selectInput(int steps)
 {
-    setInput(knobInput(picked_, view_.link.followed, steps, deckDirect_));
+    setInput(knobInput(picked_, view_.link.followed, steps));
 }
 
 // The deck the input follows (0: MASTER), or a source inside Rephrase. A deck of 1 to 4 fires input.select for the
@@ -1540,6 +1525,7 @@ void Home::readLink(double nowMs)
         v = {};
         v.internal = internal;
         beats_ = masterBeats_ = {};
+        prepareDirect();
         return;
     }
     v.internal = internal;
@@ -1608,12 +1594,7 @@ void Home::readLink(double nowMs)
         d.model = p.name;
     }
     v.autoPick = picked_ == 0;
-    // A take under way keeps its deck. What LINE IN plays says little once the BufferBox or a mapping picks the input,
-    // or on a MIDI clock, whose beats are not the deck's
-    if (! recording())
-        heardDeck_ = wantsDirect() && syncSource_ == SyncSource::Link ? match_.deck() : 0;
-    const bool heard = heardDeck_ != 0 && s.link.players[static_cast<std::size_t>(heardDeck_)].present;
-    v.followed = internal != 0 ? leader : ! v.autoPick ? picked_ : heard ? heardDeck_ : leader;
+    v.followed = internal != 0 || v.autoPick ? leader : picked_;
     if (v.autoPick && ! wantsDirect())
         if (const int deck = autoSelect_.follow(leader); deck != 0)
         {
@@ -1699,8 +1680,6 @@ void Home::readLink(double nowMs)
         c.model = d.name;
     }
     masterBeats_ = beatsOf(s.link.players[static_cast<std::size_t>(leader)], leader, nowMs);
-    if (wantsDirect())
-        match_.look(nowMs, history_, deckClocks_);
     prepareDirect();
 }
 
@@ -1746,7 +1725,7 @@ void Home::leadClock(double nowMs)
     const bool waits = seenPlayer_ && ownClock_.synced() && ! fromMidi;
     const bool alone = (v.playerCount == 0 || (fromMidi && v.followed == 0)) &&
                        (clock == Clock::Midi || (clock == Clock::Own && ! waits));
-    v.lineIn = v.internal == 0 && (alone || (v.lineIn && recording()));
+    v.lineIn = v.internal == 0 && ! v.fromTrack && (alone || (v.lineIn && recording()));
     if (v.internal == 0 && ! v.lineIn)
         return;
     // Cut on the beats the takes play on, whichever deck gives them
@@ -1917,7 +1896,7 @@ void Home::event(const engine::TakeEvent& e)
         names_[static_cast<std::size_t>(e.slot)] =
             takeName(takeName_, takeFields(sources_[static_cast<std::size_t>(e.slot)], static_cast<double>(i.bpm),
                                            static_cast<int>(e.value), ++takesCut_));
-        APP_LOG_INFO("takes", "TAKE %d named %s", pad, names_[static_cast<std::size_t>(e.slot)].c_str());
+        APP_LOG_INFO("takes", "TAKE %d named", pad);
         break;
     }
     default:
@@ -2083,7 +2062,7 @@ void Home::setSampling(bool on)
 void Home::setInputMonitor(bool on)
 {
     view_.inputMonitor = on;
-    engine_.setInputMonitor(on && ! view_.link.direct && ! fromLibrary()); // a track is heard in its place (hearTrack)
+    engine_.setInputMonitor(on && ! view_.link.fromTrack); // the track is heard in its place (hearTrack)
     keptChanged_ = true;
     APP_LOG_INFO("app", "MONITOR %s", on ? "on" : "off");
 }

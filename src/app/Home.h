@@ -54,7 +54,6 @@
 #include "app/AudioPool.h"
 #include "app/Browse.h"
 #include "app/ClockIn.h"
-#include "app/DeckMatch.h"
 #include "app/DeleteHolds.h"
 #include "app/DirectCut.h"
 #include "app/DirectWindow.h"
@@ -118,7 +117,7 @@ struct Player;
 namespace app
 {
 // Where a deck's takes come from: LINE IN, or the track on the player's drive (CAPTURE, as in the settings' list).
-// AUTO reads the track unless a MIDI mapping switches what LINE IN hears.
+// AUTO reads the track when it can, unless a MIDI mapping switches what LINE IN hears.
 enum class Capture : std::uint8_t
 {
     Auto,
@@ -225,8 +224,12 @@ public:
     bool loadTrack(ListedInput track); // false when INPUT cannot change now
     bool fromLibrary() const noexcept { return picked_ == gui::home::kInputLibrary; }
     const prolink::TrackKey& listedKey() const noexcept { return listed_.key; }
-    std::vector<prolink::Drive> deckDrives() const; // the drives the decks' tracks are on, each once
-    int deckOf(const prolink::Drive& drive) const noexcept;
+    struct DeckDrive
+    {
+        prolink::Drive drive;
+        int deck = 0; // the player it is in
+    };
+    std::vector<DeckDrive> deckDrives() const; // the drives in the players, by player
     base::os::Ipv4 linkAddress() const noexcept { return base::os::Ipv4{view_.link.address}; }
     // The settings page's changes that are taken at once
     void setInputMonitor(bool on);
@@ -499,15 +502,20 @@ private:
     void keepBars(int slot); // -1: where SHIFT + REC would put them
     // Takes read from the players' tracks (HomeDirect.cpp)
     bool wantsDirect() const noexcept;
-    void prepareDirect(); // has the track that takes are read from opened, and says whether it can be read
+    void prepareDirect(); // has the tracks that takes may be read from opened, and says whether the input's can be read
     // That track: the input deck's, or the library's
     std::size_t trackPlace() const noexcept; // in keys_ and waves_, past their end for none
     const DeckClock& trackClock() const noexcept;
-    TrackReader::Track track() const;
-    std::string missingTrack() const; // why the library's track cannot be taken
+    TrackReader::Track trackAt(std::size_t place) const;
+    struct TrackState
+    {
+        TrackReader::State state; // Unknown while it is read
+        const char* why;          // why it cannot be taken, to show
+    };
+    TrackState trackState() const;
     void refuseTrack();
     engine::Grid inputGrid() const;
-    bool direct(int slot, bool retro, bool spare, const std::optional<PastBars::Span>& bars);
+    bool takePlayed(int slot, bool retro, bool spare, const std::optional<PastBars::Span>& bars);
     void readTake(int slot, bool spare, DirectCut cut, double beatsLeft);
     void openWindow();
     void moveWindow(int clicks, bool fine) noexcept;
@@ -762,10 +770,7 @@ private:
     std::unique_ptr<TrackReader> reader_;
     Capture capture_ = Capture::Auto;
     bool inputSwitched_ = false;
-    DeckMatch match_;
-    int heardDeck_ = 0; // the deck LINE IN plays, 0 when not known or not asked
     std::array<prolink::TrackKey, prolink::Titles::kWaves> keys_{}; // the decks' tracks, and the library's
-    bool deckDirect_ = false; // the input deck's track could be read, as INPUT last was on one
     struct Direct
     {
         std::uint32_t ticket = 0; // 0: none

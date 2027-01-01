@@ -1422,14 +1422,22 @@ def check_library(r, c):
     c.expect(log.wait("LIBRARY open", 3, s.pump), "SELECT does not open LIBRARY: %s" % log.recent())
     c.expect("TAKE 1" not in r.log_text(), "a pad records with no track picked")
     s.pump(0.5)
-    p.hold(SHIFT, True)
-    for _ in range(4):  # past the decks' drives, to the stick
-        s.send("enc %d 1" % BROWSE)
-        s.pump(0.2)
-    p.hold(SHIFT, False)
+    s.send("enc %d 6" % BROWSE)  # past the decks' drives, to the stick
+    s.pump(0.3)
+    s.shot(os.path.join(OUT, "library_drives.png"))
+    if "LIST this unit's stick" not in r.log_text():
+        p.press(BROWSE_PUSH)
     c.expect(log.wait("LIST this unit's stick: 1 tracks", 12, s.pump), "the stick is not listed: %s" % log.recent())
     s.pump(0.5)
-    s.shot(os.path.join(OUT, "library.png"))
+    p.press(BROWSE_PUSH)  # from ALL TRACKS to the tracks, out with BACK and in again
+    s.pump(0.3)
+    s.shot(os.path.join(OUT, "library_page.png"))
+    p.press(BACK)
+    s.pump(0.3)
+    c.expect("LIBRARY closed" not in r.log_text(), "BACK leaves the library from its tracks")
+    p.press(BROWSE_PUSH)
+    s.pump(0.3)
+    c.expect("LIBRARY track" not in r.log_text(), "the push that goes to the tracks loads one")
     p.press(BROWSE_PUSH)
     c.expect(log.wait("LIBRARY track 7", 3, s.pump), "the track is not picked: %s" % log.recent())
     c.expect(log.wait("OPEN track 7", 5, s.pump), "the track is not opened: %s" % log.recent())
@@ -1579,6 +1587,22 @@ def check_direct(r, c):
         c.expect(line and " 1 parts" in line, "a longer take is not the track's own: %s" % (line or log.recent()))
     finally:
         r.bench.post("api/deck/%d/loop/0" % deck)
+
+    # Another deck than the master, on knob 1: up from MASTER to its deck, then to the other
+    other = 3 - rig.TRACK_DECK
+    for what in ("tempo/%g" % clicks.BPM, "play/1"):
+        r.bench.post("api/deck/%d/%s" % (other, what))
+    try:
+        for step in (1, other - rig.TRACK_DECK):
+            s.send("enc %d %d" % (KNOB_INPUT, step))
+            s.pump(0.3)
+        c.expect("INPUT deck %d" % other in r.log_text(), "knob 1 does not pick the other deck: %s" % log.recent())
+        s.pump(2)
+        s.shot(os.path.join(OUT, "direct_other.png"))
+        p.pad(6)
+        c.expect(log.wait("TAKE 7 from deck %d:" % other, 3, s.pump), "no take from the other deck: %s" % log.recent())
+    finally:
+        r.bench.post("api/deck/%d/play/0" % other)
 
     start("linein")
     p, s = Panel(r), r.session

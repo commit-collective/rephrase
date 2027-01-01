@@ -10,6 +10,13 @@ Each take's stems now have levels of their own, and the waveform shows the stems
 
 - On the stem page with no stem chosen, a pad selects its take instead of starting or stopping it. Tap MUTE to start and stop takes there.
 - On the stem page, knobs 1 to 4 set the stems instead of the take's usual settings.
+- INPUT on MASTER is always the tempo master with DIRECT. It no longer compares LINE IN with the decks' tracks.
+- CAPTURE on DIRECT never records LINE IN. When the track can't be read, the page says why and a pad takes nothing.
+- The header no longer shows the input deck's loop. The decks show their own.
+
+### Sampling
+
+- With DIRECT, INPUT picks any of the four decks, and their tracks are opened ahead.
 
 ### Stems
 
@@ -28,7 +35,8 @@ You can now sample any track on a rekordbox stick, even when no deck is playing 
 
 ### Sampling
 
-- With INPUT on LIBRARY, SELECT opens the tracks and playlists on the players' drives and on the unit's own stick.
+- With INPUT on LIBRARY, SELECT opens the tracks and playlists of every drive in the players and of the unit's own stick.
+- Push SELECT to go into a drive, a folder or a playlist, and press BACK to go out. SHIFT turns six rows at a time.
 - The track you pick gets the same window as DIRECT, and PHONES go round it in time with the tempo master.
 
 ### Sessions

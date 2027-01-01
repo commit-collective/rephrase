@@ -64,8 +64,9 @@ struct Status
 {
     int number = 0;
     Name name{};
-    std::uint32_t trackId = 0; // the rekordbox id, 0 for none
-    int source = 0, slot = 0;  // the player the track came from, and its slot
+    std::uint32_t trackId = 0;    // the rekordbox id, 0 for none
+    int source = 0, slot = 0;     // the player the track came from, and its slot
+    bool sd = false, usb = false; // a drive is in its slot
     int state = kNoTrack;
     std::uint8_t flags = 0;
     std::uint32_t pitch = kPitchNormal;

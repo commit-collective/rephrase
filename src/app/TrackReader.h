@@ -59,8 +59,9 @@ public:
     TrackReader(const TrackReader&) = delete;
     TrackReader& operator=(const TrackReader&) = delete;
 
-    // UI thread. Opens the track ahead of the first take, when nothing else is asked for. Costs nothing the next times.
-    void prepare(const Track& track);
+    // UI thread, on each frame of the screen. Opens these tracks ahead of their first take, in this order, when nothing
+    // else is asked for. They replace those it was told before, and stay open as long as they are in the list.
+    void prepare(std::vector<Track> tracks);
     State state(const Track& track) const;
     // Has the job's track read. Its result comes in popResult(), whatever happens.
     void read(Job job);
@@ -89,6 +90,8 @@ private:
     static bool hungry(const Feed& f) noexcept; // a part of it is still to read
     std::string fill(const Feed& f);            // a piece more. What went wrong
     void note(const Track& track, State state); // for state()
+    // Under the lock: the first of the tracks told that is not open and did not just fail, null for none
+    const Track* unopened() const;
     void forget(const prolink::TrackKey& key);
 
     // A track of another drive in the same slot may have the same key. Its analysis is another one, read anew.
@@ -105,8 +108,7 @@ private:
     std::deque<Result> results_;
     std::deque<Known> known_; // the last few tracks, the newest at the end
     Feed feed_;
-    Track wanted_;
-    bool wants_ = false;
+    std::vector<Track> wanted_;
     std::atomic<bool> stop_{false};
     std::list<std::unique_ptr<OpenTrack>> open_; // the worker's own, the last used at the end
     base::os::Thread thread_;

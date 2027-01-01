@@ -60,6 +60,7 @@ struct Deck
     std::uint32_t beat = 133, rbid = 102;
     int barBeat = 1;
     int slot = 3;
+    int usb = 0, sd = 4; // its drives: 0 for one that is in, 4 for none
     std::size_t size = 0x124;
 };
 
@@ -74,6 +75,8 @@ Bytes status(const Deck& d)
     p[0x29] = static_cast<std::uint8_t>(d.slot);
     p[0x2a] = 1;
     put32(p, 0x2c, d.rbid);
+    p[0x6f] = static_cast<std::uint8_t>(d.usb);
+    p[0x73] = static_cast<std::uint8_t>(d.sd);
     p[0x7b] = static_cast<std::uint8_t>(d.state);
     p[0x89] = static_cast<std::uint8_t>(0x84 | (d.playing ? 0x40 : 0) | (d.onAir ? 0x08 : 0) | (d.master ? 0x20 : 0) |
                                         (d.sync ? 0x10 : 0));
@@ -135,6 +138,7 @@ void statuses()
     CHECK(s->number == 2 && std::strcmp(s->name.data(), "CDJ-2000NXS2") == 0);
     CHECK(s->trackId == 102 && s->source == 2 && s->slot == 3);
     CHECK(s->state == prolink::kPlayingState);
+    CHECK(s->usb && ! s->sd);
     CHECK((s->flags & prolink::kPlaying) && (s->flags & prolink::kOnAir) && ! (s->flags & prolink::kMaster));
     CHECK(std::fabs(s->tempo() - 128.0 * 1.02) < 0.001);
     CHECK(std::fabs(prolink::pitchPercent(s->pitch) - 2.0) < 0.001);
@@ -152,6 +156,11 @@ void statuses()
     none.barBeat = 0;
     const auto n = prolink::parseStatus(status(none));
     CHECK(n->tempo() == 0 && n->beat == 0 && n->barBeat == 0);
+
+    none.usb = 2; // on its way out
+    none.sd = 0;
+    const auto out = prolink::parseStatus(status(none));
+    CHECK(! out->usb && out->sd);
 
     Deck cdj3000; // a CDJ-3000 says where its loop is
     cdj3000.size = 0x200;

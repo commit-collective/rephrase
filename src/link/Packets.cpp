@@ -77,6 +77,8 @@ std::optional<Status> parseStatus(std::span<const std::uint8_t> p) noexcept
     s.source = p[0x28];
     s.slot = p[0x29];
     s.trackId = u32(p, 0x2c);
+    s.usb = p[0x6f] == 0; // 4 for none, others while it comes or goes
+    s.sd = p[0x73] == 0;
     s.state = p[0x7b];
     s.flags = p[0x89];
     s.pitch = u32(p, 0x8c);

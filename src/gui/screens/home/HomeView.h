@@ -95,11 +95,12 @@ struct LinkView
     std::array<Deck, 4> decks{};
     int devices = 0; // other devices: mixers, computers
 
-    bool autoPick = true; // follows the tempo master, or the deck heard on LINE IN
-    bool direct = false;  // its takes are read from the track on the player
-    bool lineIn = false;  // no player to follow: LINE IN is cut on the clock the takes play on
-    int followed = 0;     // the player it follows, 0 for none. The master while the input is internal
-    int internal = 0;     // kInputLibrary, kInputMain or kInputTake + a slot when the input is inside Rephrase, else 0
+    bool autoPick = true;   // follows the tempo master
+    bool fromTrack = false; // its takes come from the track on a drive, and never from LINE IN
+    bool direct = false;    // and that can be read now
+    bool lineIn = false;    // no player to follow: LINE IN is cut on the clock the takes play on
+    int followed = 0;       // the player it follows, 0 for none. The master while the input is internal
+    int internal = 0; // kInputLibrary, kInputMain or kInputTake + a slot when the input is inside Rephrase, else 0
 
     // The followed player.
     std::array<char, 21> model{};
@@ -303,8 +304,8 @@ struct CaptureView
     static constexpr int kBackBars = 6, kAheadBars = 6; // what shows on each side of now
     bool beats = false;                                 // the input gives beats
     bool heard = false;                                 // LINE IN, the deck's track or Rephrase itself can be recorded
-    bool track = false;                                 // takes are read from the deck's track, not from LINE IN
-    std::string missing;                                // what the library's track lacks, empty when it can be taken
+    bool track = false;                                 // takes come from a track, not from LINE IN
+    std::string missing;                                // why the track cannot be taken, empty when it can
     float beatScale = 1;
     enum class Mark : std::uint8_t // what a stretch of bars is
     {
@@ -371,6 +372,7 @@ struct StartView
         Ready,
         NoPlayers, // nothing on LINK, and nothing on LINE IN
         Silent,    // players, but nothing on LINE IN
+        NoTrack,   // the input deck's cannot be read
         NoBeats,
     };
     Input input = Input::NoPlayers;

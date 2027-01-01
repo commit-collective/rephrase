@@ -14,26 +14,49 @@ namespace
 {
 using home::rectOf;
 
-void row(DrawList& dl, const RectF& r, bool focus, const UiContext& ctx)
+// Violet where the browse knob is. The other column keeps a light row where it was.
+void row(DrawList& dl, const RectF& r, bool focus, bool active, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
     dl.fill(r, focus ? p.unlit : p.surface);
-    dl.stroke(r, focus ? p.accent : p.line, static_cast<float>(focus ? tk::borderFocus : tk::borderHairline));
+    dl.stroke(r, focus && active ? p.accent : p.line,
+              static_cast<float>(focus && active ? tk::borderFocus : tk::borderHairline));
+}
+
+// + on what opens, - on what is open
+void mark(DrawList& dl, float x, float y, bool open, std::uint32_t colour)
+{
+    constexpr float kSize = 10, kThick = 2;
+    dl.fill({x, y - kThick / 2, kSize, kThick}, colour);
+    if (! open)
+        dl.fill({x + (kSize - kThick) / 2, y - kSize / 2, kThick, kSize}, colour);
 }
 
 void side(DrawList& dl, const LibraryView& view, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
-    constexpr float kPad = 12, kIndent = 12;
+    constexpr float kPad = 12, kIndent = 12, kMark = 20;
     for (std::size_t i = 0; i < view.side.size(); ++i)
     {
         const auto& s = view.side[i];
         const RectF r = rectOf(sideBox(static_cast<int>(i)));
-        row(dl, r, s.chosen, ctx);
-        const float in = kPad + (s.drive ? 0 : kIndent * static_cast<float>(1 + s.indent));
+        row(dl, r, s.chosen, ! view.inTracks, ctx);
+        const auto colour = s.drive || s.chosen ? p.text : p.muted;
+        const float y = r.y + r.h * 0.5f;
+        float in = kPad + (s.drive ? 0 : kIndent * static_cast<float>(1 + s.indent));
+        if (s.mark != SideRow::Mark::None)
+        {
+            mark(dl, r.x + in, y, s.mark == SideRow::Mark::Open, colour);
+            in += kMark;
+        }
+        float out = kPad;
+        if (! s.count.empty())
+        {
+            dl.text(r.right() - kPad, y, Align::Right, TextStyleId::Label, p.muted, s.count);
+            out += ctx.measure(TextStyleId::Label, s.count) + 8;
+        }
         const auto style = s.drive ? TextStyleId::BodyStrong : TextStyleId::Body;
-        dl.text(r.x + in, r.y + r.h * 0.5f, Align::Left, style, s.drive || s.chosen ? p.text : p.muted,
-                fitted(ctx.measure, style, s.name, r.w - in - kPad));
+        dl.text(r.x + in, y, Align::Left, style, colour, fitted(ctx.measure, style, s.name, r.w - in - out));
     }
 }
 
@@ -45,7 +68,7 @@ void tracks(DrawList& dl, const LibraryView& view, const UiContext& ctx)
     {
         const auto& t = view.tracks[i];
         const RectF r = rectOf(trackBox(static_cast<int>(i)));
-        row(dl, r, view.top + static_cast<int>(i) == view.focus, ctx);
+        row(dl, r, view.inTracks && view.top + static_cast<int>(i) == view.focus, true, ctx);
         const float y = r.y + r.h * 0.5f, right = r.x + r.w - kPad;
         const float room = r.w - 2 * kPad - kLengthW - kBpmW - kGap;
         const bool two = ! t.artist.empty();
@@ -57,6 +80,9 @@ void tracks(DrawList& dl, const LibraryView& view, const UiContext& ctx)
         dl.text(right - kLengthW, y, Align::Right, TextStyleId::ValueS, p.text, t.bpm);
         dl.text(right, y, Align::Right, TextStyleId::ValueS, p.muted, t.length);
     }
+    if (! view.hint.empty())
+        dl.text(kListX + kListW * 0.5f, kListTop + kListH * 0.5f, Align::Centre, TextStyleId::Label, p.muted,
+                view.hint);
     if (view.count <= kVisibleRows)
         return;
     const float share = kBar.h / static_cast<float>(view.count);

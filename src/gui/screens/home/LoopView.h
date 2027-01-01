@@ -15,7 +15,6 @@ inline constexpr std::uint32_t kLoopRgb = 0xFFA020;
 // A take's playhead: in the loop's colour, and paler, while MAIN plays its loop instead of the takes
 std::uint32_t takeHeadInk(const HomeView& view, const ::gui::tokens::Palette& p);
 // A deck's loop, wherever the deck is named: LOOP and its beats, 0 when they are not known, on the loop's orange
-float deckLoopTagWidth(const UiContext& ctx, std::uint32_t beats);
 void deckLoopTag(DrawList& dl, const UiContext& ctx, float left, float middle, std::uint32_t beats);
 // The same in two lines, for a deck's tile
 void deckLoopStack(DrawList& dl, const UiContext& ctx, float right, float middle, std::uint32_t beats);

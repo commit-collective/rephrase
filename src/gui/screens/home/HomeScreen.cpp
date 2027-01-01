@@ -500,22 +500,12 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
     dl.text(tempoX, kValueY, Align::Left, TextStyleId::ValueL, tempo > 0 && ! waits ? p.text : p.muted, text);
     dl.text(tempoX + tempoW + tk::space[1], kValueY + 4, Align::Left, TextStyleId::Label, p.muted, "BPM");
 
-    // With the loop of the deck it follows beside it
     // What the takes of a deck are read from: its track, or LINE IN
-    const bool ofDeck = view.link.internal == 0 && view.link.followed != 0, direct = ofDeck && view.link.direct;
-    const char* input = direct ? "DIRECT" : ofDeck ? "LINE IN" : "INPUT";
-    const auto inputColour = direct ? p.sync : p.muted;
-    if (ofDeck && view.link.looping)
-    {
-        const float w = ctx.measure(TextStyleId::Label, input) + tk::space[2];
-        // A long one grows to the right, clear of the master's name
-        const float x =
-            std::round(std::max(kInputX - (w + deckLoopTagWidth(ctx, view.link.loopBeats)) / 2, kInputX - 64));
-        dl.text(x, kLabelY, Align::Left, TextStyleId::Label, inputColour, input);
-        deckLoopTag(dl, ctx, x + w, kLabelY, view.link.loopBeats);
-    }
-    else
-        dl.text(kInputX, kLabelY, Align::Centre, TextStyleId::Label, inputColour, input);
+    const bool ofDeck = view.link.internal == 0 && view.link.followed != 0, track = ofDeck && view.link.fromTrack;
+    dl.text(kInputX, kLabelY, Align::Centre, TextStyleId::Label, track ? p.sync : p.muted,
+            track    ? "DIRECT"
+            : ofDeck ? "LINE IN"
+                     : "INPUT");
     if (view.link.internal != 0)
         dl.text(kInputX, kValueY, Align::Centre, TextStyleId::Heading, p.accent, inputText(view.link.internal));
     else if (view.link.followed != 0)

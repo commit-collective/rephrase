@@ -35,6 +35,8 @@ Message messageOf(Input input)
         return {"No sound yet", "Connect the players with a LINK cable,", "or play into LINE IN."};
     case Input::Silent:
         return {"No sound yet", "Play a track into LINE IN.", ""};
+    case Input::NoTrack:
+        return {"No track yet", "Load a track from a rekordbox stick", "on the deck that INPUT names."};
     case Input::NoBeats:
         return {"No beats yet", "Choose a deck that plays with INPUT,", "on the sampling page."};
     case Input::Ready:

@@ -73,6 +73,8 @@ void Players::status(const Status& s, Address from, double nowMs) noexcept
     p->hasStatus = true;
     const bool wasPlaying = p->playing;
     const std::uint64_t wasTrack = p->track();
+    p->sd = s.sd;
+    p->usb = s.usb;
     p->state = s.state;
     p->hasTrack = s.trackId != 0;
     p->trackId = s.trackId;

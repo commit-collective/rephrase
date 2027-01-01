@@ -34,14 +34,6 @@ void knob()
     CHECK(knobInput(0, 0, 1) == 1);  // no master: deck 1
     CHECK(knobInput(0, 3, -1) == 0); // down from MASTER stays MASTER
     CHECK(knobInput(6, 2, -1) == 2); // a player past 4: the deck MASTER follows
-    // Takes read from the players: MASTER, LIBRARY, MAIN and the takes alone
-    CHECK(knobInput(0, 3, 1, true) == kInputLibrary);
-    CHECK(knobInput(0, 3, -1, true) == 0);
-    CHECK(knobInput(kInputLibrary, 3, -1, true) == 0);
-    CHECK(knobInput(kInputTake, 3, -1, true) == kInputMain);
-    CHECK(knobInput(kInputTake + 14, 3, 5, true) == kInputTake + 15);
-    CHECK(knobInput(2, 2, -1, true) == 0); // a deck picked on the screen
-    CHECK(knobInput(2, 2, 1, true) == kInputLibrary);
 }
 
 void autoSelect()

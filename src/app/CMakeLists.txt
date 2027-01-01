@@ -12,7 +12,6 @@ add_custom_command(
 
 add_executable(${APP_NAME}
     Arranger.cpp
-    DeckMatch.cpp
     FileWriter.cpp
     FxPictures.cpp
     Gui.cpp

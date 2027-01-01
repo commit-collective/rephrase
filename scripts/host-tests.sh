@@ -54,8 +54,6 @@ ${CXX:-c++} $flags -isystem third_party/dr_libs tests/direct_cut_test.cpp src/ap
     src/base/os/linux/File.cpp src/base/os/linux/Thread.cpp src/base/os/linux/Udp.cpp src/base/Log.cpp \
     src/base/os/posix/Memory.cpp src/base/os/posix/Time.cpp \
     -o "$out/direct_cut_test"
-${CXX:-c++} $flags tests/deck_match_test.cpp src/app/DeckMatch.cpp src/app/Timeline.cpp src/app/ShownTakes.cpp src/link/Analysis.cpp \
-    -o "$out/deck_match_test"
 ${CXX:-c++} $flags tests/track_mode_test.cpp -o "$out/track_mode_test"
 ${CXX:-c++} $flags tests/home_commands_test.cpp -o "$out/home_commands_test"
 ${CXX:-c++} $flags tests/delete_holds_test.cpp -o "$out/delete_holds_test"
@@ -90,6 +88,7 @@ ${CXX:-c++} $flags tests/take_name_test.cpp src/app/TakeName.cpp -o "$out/take_n
 ${CXX:-c++} $flags tests/analysis_test.cpp src/link/Analysis.cpp -o "$out/analysis_test"
 ${CXX:-c++} $flags tests/monitor_test.cpp -o "$out/monitor_test"
 ${CXX:-c++} $flags tests/input_pick_test.cpp -o "$out/input_pick_test"
+${CXX:-c++} $flags tests/library_tree_test.cpp -o "$out/library_tree_test"
 ${CXX:-c++} $flags tests/own_clock_test.cpp -o "$out/own_clock_test"
 ${CXX:-c++} $flags tests/clock_in_test.cpp -o "$out/clock_in_test"
 ${CXX:-c++} $flags tests/modes_test.cpp -o "$out/modes_test"
@@ -145,9 +144,9 @@ ${CXX:-c++} $flags tests/titles_test.cpp src/link/Library.cpp src/link/Nfs.cpp s
 "$out/sessions_test"
 "$out/stem_splitter_test"
 "$out/direct_cut_test"
-"$out/deck_match_test"
 "$out/monitor_test"
 "$out/input_pick_test"
+"$out/library_tree_test"
 "$out/own_clock_test"
 "$out/clock_in_test"
 "$out/modes_test"

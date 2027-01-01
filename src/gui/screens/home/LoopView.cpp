@@ -165,12 +165,12 @@ std::string deckLoopText(std::uint32_t beats)
 {
     return beats == 0 ? "LOOP" : "LOOP " + std::to_string(beats);
 }
-} // namespace
 
 float deckLoopTagWidth(const UiContext& ctx, std::uint32_t beats)
 {
     return std::round(ctx.measure(TextStyleId::Label, deckLoopText(beats))) + 2 * kTagPad;
 }
+} // namespace
 
 void deckLoopTag(DrawList& dl, const UiContext& ctx, float left, float middle, std::uint32_t beats)
 {

@@ -2,7 +2,7 @@
 
 Newest first. A release is a tagged commit.
 
-## Not yet released
+## v0.21.0
 
 Each take's stems now have levels of their own, and the waveform shows the stems you hear.
 

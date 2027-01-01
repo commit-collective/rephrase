@@ -9,19 +9,19 @@
 
 namespace app
 {
-// What knob 1 picks: MASTER (0), decks 1 to 4, then LIBRARY, MAIN and the takes' sounds 1 to 16 (HomeView.h).
+// What knob 1 picks: MASTER (0), decks 1 to 4, then LINE IN, LIBRARY, MAIN and the takes' sounds 1 to 16 (HomeView.h).
 // Below deck 1 it goes back to MASTER. From MASTER, a turn up takes the deck MASTER follows (else deck 1) and a turn
 // down stays in MASTER. From a player past 4, picked with SELECT, a turn takes the deck MASTER follows.
 inline int knobInput(int picked, int followed, int steps) noexcept
 {
-    using gui::home::kInputLibrary;
-    constexpr int kDecks = 4,
-                  kLast = kDecks + 2 + engine::kTakes; // places along the knob: MASTER, decks, LIBRARY, MAIN, takes
-    const bool internal = gui::home::internalInput(picked);
-    if ((picked < 1 || picked > kDecks) && ! internal)
+    using gui::home::kInputLine;
+    // Places along the knob: MASTER, decks, LINE IN, LIBRARY, MAIN, takes
+    constexpr int kDecks = 4, kLast = kDecks + 3 + engine::kTakes;
+    const bool pastDecks = ! gui::home::deckInput(picked);
+    if ((picked < 1 || picked > kDecks) && ! pastDecks)
         return picked == 0 && steps < 0 ? 0 : followed >= 1 && followed <= kDecks ? followed : 1;
-    const int at = std::clamp((internal ? picked - kInputLibrary + kDecks + 1 : picked) + steps, 0, kLast);
-    return at <= kDecks ? at : at - kDecks - 1 + kInputLibrary;
+    const int at = std::clamp((pastDecks ? picked - kInputLine + kDecks + 1 : picked) + steps, 0, kLast);
+    return at <= kDecks ? at : at - kDecks - 1 + kInputLine;
 }
 
 // In MASTER, input.select fires with the master each time a deck of 1 to 4 becomes the master, and once on entering

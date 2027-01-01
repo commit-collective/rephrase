@@ -20,12 +20,14 @@ void knob()
 {
     using app::knobInput;
     CHECK(knobInput(2, 3, 1) == 3);
-    using gui::home::kInputLibrary, gui::home::kInputMain, gui::home::kInputTake;
-    CHECK(knobInput(4, 3, 1) == kInputLibrary); // past deck 4: LIBRARY, MAIN, then the takes
-    CHECK(knobInput(4, 3, 2) == kInputMain);
-    CHECK(knobInput(4, 3, 3) == kInputTake);
-    CHECK(knobInput(kInputLibrary, 3, -1) == 4);
-    CHECK(knobInput(kInputTake + 2, 3, -6) == 3);
+    using gui::home::kInputLine, gui::home::kInputLibrary, gui::home::kInputMain, gui::home::kInputTake;
+    CHECK(knobInput(4, 3, 1) == kInputLine); // past deck 4: LINE IN, LIBRARY, MAIN, then the takes
+    CHECK(knobInput(4, 3, 2) == kInputLibrary);
+    CHECK(knobInput(4, 3, 3) == kInputMain);
+    CHECK(knobInput(4, 3, 4) == kInputTake);
+    CHECK(knobInput(kInputLine, 3, -1) == 4);
+    CHECK(knobInput(kInputLibrary, 3, -1) == kInputLine);
+    CHECK(knobInput(kInputTake + 2, 3, -7) == 3);
     CHECK(knobInput(kInputTake + 14, 3, 5) == kInputTake + 15); // stops at take 16
     CHECK(knobInput(kInputMain, 3, -30) == 0);
     CHECK(knobInput(1, 3, -1) == 0); // below deck 1: MASTER

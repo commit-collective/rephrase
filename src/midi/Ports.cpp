@@ -47,12 +47,6 @@ int Ports::outputCount() const noexcept
     return static_cast<int>(std::count_if(ports_.begin(), ports_.end(), [](const auto& p) { return p->info.output; }));
 }
 
-bool Ports::hasOutput(std::string_view portId) const noexcept
-{
-    return std::any_of(ports_.begin(), ports_.end(),
-                       [portId](const auto& p) { return p->info.output && (portId.empty() || p->info.id == portId); });
-}
-
 void Ports::refresh(std::vector<std::string>& log)
 {
     // Ports whose card went away (the reader saw it, or a write did).

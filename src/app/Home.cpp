@@ -146,7 +146,6 @@ Home::Home(engine::Engine& engine, prolink::Link* link, const HomeSettings& defa
     warp_ = defaults.warp;
     stemsAhead_ = defaults.stemsAhead;
     syncSource_ = defaults.syncSource;
-    capture_ = defaults.capture;
     mainFx_ = defaults.mainFx;
     // The settings' values, set as any edit sets them. LENGTH starts on the deck's loop: set, then put back to LOOP,
     // so take_length is its length without a loop. GRID and OFFSET start where a tap puts them back.
@@ -1350,7 +1349,8 @@ void Home::fillEncoders(double nowMs)
         if (id == ParamId::Window) // gray while it goes with the deck
             view.dim = ! window_.pinned();
         view.internal = id == ParamId::Input && gui::home::internalInput(value); // MAIN or a take: violet
-        view.held = view.internal && recording();                                // darker while it cannot move
+        // Darker while it cannot move
+        view.held = id == ParamId::Input && ! gui::home::deckInput(value) && recording();
     }
 }
 
@@ -1452,36 +1452,37 @@ bool Home::recordedFrom(int slot) const noexcept
 }
 
 // MASTER, then the players on the link by number. A picked player that left stays in the list until another is picked.
-// KNOB 1: MASTER, the deck the input follows, 1 to 4, then LIBRARY, MAIN and the takes (app/InputPick.h).
+// KNOB 1: MASTER, the deck the input follows, 1 to 4, then LINE IN, LIBRARY, MAIN and the takes (InputPick.h).
 void Home::selectInput(int steps)
 {
     setInput(knobInput(picked_, view_.link.followed, steps));
 }
 
-// The deck the input follows (0: MASTER), or a source inside Rephrase. A deck of 1 to 4 fires input.select for the
-// MIDI mapping. In MASTER, readLink fires it with each new master. Inside Rephrase, the takes are cut on the master's
-// beats, and the engine is told what they are cut from.
+// The deck the input follows (0: MASTER), LINE IN, or a source inside Rephrase. A deck of 1 to 4 fires input.select for
+// the MIDI mapping. In MASTER, readLink fires it with each new master. Without a deck, the takes are cut on the
+// master's beats, and the engine is told what they are cut from.
 void Home::setInput(int number)
 {
-    using gui::home::kInputMain, gui::home::kInputTake, gui::home::internalInput;
+    using gui::home::kInputMain, gui::home::kInputTake, gui::home::deckInput;
     if (number == picked_)
         return;
-    if (recording() && (internalInput(number) || internalInput(picked_)))
+    if (recording() && (! deckInput(number) || ! deckInput(picked_)))
     {
         notify("INPUT IS HELD WHILE A TAKE RECORDS");
         return;
     }
     picked_ = number;
+    startsOnLine_ = false;
     if (number == 0)
     {
         autoSelect_.enter();
         APP_LOG_INFO("takes", "INPUT MASTER: follows the tempo master");
     }
-    else if (internalInput(number))
+    else if (! deckInput(number))
         APP_LOG_INFO("takes", "INPUT %s", gui::home::inputText(number).c_str());
     else
         APP_LOG_INFO("takes", "INPUT deck %d", number);
-    if (number >= 1 && number <= 4 && ! wantsDirect())
+    if (number >= 1 && number <= 4)
         fire({"input.select", number});
     past_.letGo(); // they were the old input's
     sendSource();
@@ -1571,7 +1572,7 @@ void Home::readLink(double nowMs)
             master = n;
     }
     v.masterNumber = master;
-    // With SYNC SOURCE on a MIDI clock the tempo master gives no beats, to the takes or to INPUT in MASTER
+    // With SYNC SOURCE on a MIDI clock the tempo master gives the takes no beats
     const int leader = syncSource_ == SyncSource::Link ? master : 0;
     v.masterTempo = master != 0 ? s.link.players[static_cast<std::size_t>(master)].tempo : 0;
     for (int n = 1; n <= 4; ++n)
@@ -1594,9 +1595,9 @@ void Home::readLink(double nowMs)
         d.model = p.name;
     }
     v.autoPick = picked_ == 0;
-    v.followed = internal != 0 || v.autoPick ? leader : picked_;
-    if (v.autoPick && ! wantsDirect())
-        if (const int deck = autoSelect_.follow(leader); deck != 0)
+    v.followed = internal != 0 ? leader : v.autoPick ? master : picked_ == gui::home::kInputLine ? 0 : picked_;
+    if (v.autoPick)
+        if (const int deck = autoSelect_.follow(master); deck != 0)
         {
             APP_LOG_INFO("takes", "INPUT MASTER deck %d", deck);
             fire({"input.select", deck});
@@ -1718,14 +1719,7 @@ void Home::leadClock(double nowMs)
                      masterBeats_.bpm);
     v.clock = clock_ = clock;
     v.source = ! ownClock_.synced() ? Clock::Own : fromMidi ? Clock::Midi : Clock::Master;
-    // With no players, or none that INPUT follows, LINE IN is cut on the MIDI clock or the own one. Once there were
-    // some the own one waits for them, unless SYNC is off or on MIDI: it would drift from what they play. A take under
-    // way ends on the beats it began on.
-    seenPlayer_ = seenPlayer_ || v.playerCount > 0;
-    const bool waits = seenPlayer_ && ownClock_.synced() && ! fromMidi;
-    const bool alone = (v.playerCount == 0 || (fromMidi && v.followed == 0)) &&
-                       (clock == Clock::Midi || (clock == Clock::Own && ! waits));
-    v.lineIn = v.internal == 0 && ! v.fromTrack && (alone || (v.lineIn && recording()));
+    v.lineIn = picked_ == gui::home::kInputLine;
     if (v.internal == 0 && ! v.lineIn)
         return;
     // Cut on the beats the takes play on, whichever deck gives them
@@ -1962,7 +1956,7 @@ void Home::touch(int x, int y)
     }
     else if (const int pad = gui::home::takeAt(view_, x, y); page_.slotOf(pad) >= 0)
         selectTake(page_.slotOf(pad)); // nothing is cued or switched
-    else if (const int deck = gui::home::deckAt(shown, view_.timeline, x, y); deck != 0)
+    else if (const int deck = gui::home::deckAt(shown, view_.timeline, view_.link.lineIn, x, y); deck != 0)
         setInput(deck);
     else if (shown == gui::home::Frame::Arranger)
         touchArranger(x, y);
@@ -2058,7 +2052,8 @@ void Home::setSampling(bool on)
         setMode(samplingPress({view_.sampling, view_.inputMonitor}, false));
 }
 
-// The input monitor: LINE IN, or the track DIRECT reads, in PHONES with the takes. The engine never puts it on MAIN.
+// The input monitor: LINE IN, or the track takes are read from, in PHONES with the takes. The engine never puts it on
+// MAIN.
 void Home::setInputMonitor(bool on)
 {
     view_.inputMonitor = on;
@@ -3423,6 +3418,8 @@ void Home::frame(double nowMs)
     followCue();
     settleWaiting();
     followLink(nowMs);
+    if (startsOnLine_ && view_.link.playerCount > 0 && ! recording())
+        setInput(0);
     for (engine::TakeEvent e; engine_.popTakeEvent(e);)
         event(e);
     readTakes(nowMs);

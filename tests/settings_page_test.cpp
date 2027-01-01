@@ -61,7 +61,7 @@ void groups()
     p.turn(100);
     CHECK(gui::settings::groupInFocus(p.view) == 6);
     p.tap(gui::settings::groupBox(1));
-    CHECK(p.view.focus == p.view.groups[1].first && p.row().label == "CAPTURE");
+    CHECK(p.view.focus == p.view.groups[1].first && p.row().label == "TAKE NAME");
 }
 
 // The page takes the browse knob and BACK while it edits. The rest still plays, its releases too.

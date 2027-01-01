@@ -498,9 +498,9 @@ void deckTouch()
         const auto b = gui::home::tileBox(i);
         return std::pair{static_cast<int>(b.x + b.w / 2), static_cast<int>(b.y + b.h / 2)};
     };
-    CHECK(deckAt(Frame::Sequence, t, mid(0).first, mid(0).second) == 1);
-    CHECK(deckAt(Frame::Sequence, t, mid(2).first, mid(2).second) == 3);
-    CHECK(deckAt(Frame::Pads, t, mid(2).first, mid(2).second) == 0); // the pads take its place
+    CHECK(deckAt(Frame::Sequence, t, false, mid(0).first, mid(0).second) == 1);
+    CHECK(deckAt(Frame::Sequence, t, false, mid(2).first, mid(2).second) == 3);
+    CHECK(deckAt(Frame::Pads, t, false, mid(2).first, mid(2).second) == 0); // the pads take its place
     const auto key = gui::home::snapshotBox(15);
     const int keyX = static_cast<int>(key.x + 2), keyY = static_cast<int>(key.y + 2);
     CHECK(gui::home::snapshotAt(Frame::Pads, keyX, keyY) == 15 && key.x + key.w <= gui::home::kScreenRight);
@@ -515,17 +515,17 @@ void deckTouch()
     CHECK(gui::home::startSessionAt(Frame::Start, 100, 150) == -1 &&
           gui::home::startSessionAt(Frame::Pads, 600, 150) == -1);
     CHECK(! gui::home::startCardAt(Frame::Start, 600, 200) && ! gui::home::startCardAt(Frame::Pads, 100, 300));
-    CHECK(deckAt(Frame::Sequence, t, mid(4).first, mid(4).second) == 0); // Rephrase's own tile
-    CHECK(deckAt(Frame::Sequence, t, mid(0).first, 200) == 0);
+    CHECK(deckAt(Frame::Sequence, t, false, mid(4).first, mid(4).second) == 0); // Rephrase's own tile
+    CHECK(deckAt(Frame::Sequence, t, false, mid(0).first, 200) == 0);
     t.laneCount = 2;
     t.lanes[0].number = 2;
     t.lanes[1].number = 4;
-    CHECK(deckAt(Frame::Capture, t, mid(1).first, mid(1).second) == 2); // SAMPLING has the tiles too
-    CHECK(deckAt(Frame::Capture, t, mid(1).first, 200) == 0);
+    CHECK(deckAt(Frame::Capture, t, false, mid(1).first, mid(1).second) == 2); // SAMPLING has the tiles too
+    CHECK(deckAt(Frame::Capture, t, false, mid(1).first, 200) == 0);
     t.lanes[0].live = t.lanes[0].playing = t.lanes[1].live = t.lanes[1].playing = true;
     const auto lanes = gui::home::gridBoxes(t, false).lanes;
-    CHECK(deckAt(Frame::Grid, t, 300, static_cast<int>(lanes[1].y + 5)) == 4);
-    CHECK(deckAt(Frame::Grid, t, 300, static_cast<int>(lanes[0].y + 5)) == 2);
+    CHECK(deckAt(Frame::Grid, t, false, 300, static_cast<int>(lanes[1].y + 5)) == 4);
+    CHECK(deckAt(Frame::Grid, t, false, 300, static_cast<int>(lanes[0].y + 5)) == 2);
 }
 
 // The bars are counted as now passes them, so a bar keeps its shade as it scrolls by
@@ -570,9 +570,9 @@ void grid()
     CHECK(g.lanes[1].y < g.lanes[0].y && g.lanes[1].h > g.lanes[0].h && near(g.lanes[2].h, 0));
     CHECK(g.takes.y >= g.lanes[0].y + g.lanes[0].h && g.takes.y + g.takes.h <= g.main.y);
     const auto at = [&](const gui::home::Box& b) { return static_cast<int>(b.y + b.h / 2); };
-    CHECK(gui::home::deckAt(Frame::Grid, v, 300, at(g.lanes[1])) == 2);
-    CHECK(gui::home::deckAt(Frame::Grid, v, 300, at(g.lanes[0])) == 1);
-    CHECK(gui::home::deckAt(Frame::Grid, v, 300, at(g.main)) == 0);
+    CHECK(gui::home::deckAt(Frame::Grid, v, false, 300, at(g.lanes[1])) == 2);
+    CHECK(gui::home::deckAt(Frame::Grid, v, false, 300, at(g.lanes[0])) == 1);
+    CHECK(gui::home::deckAt(Frame::Grid, v, false, 300, at(g.main)) == 0);
     const auto home = std::make_unique<gui::home::HomeView>();
     home->layout = gui::home::Layout::Grid;
     home->timeline = v;
@@ -593,6 +593,9 @@ void grid()
     const auto full = gui::home::gridBoxes(v, false);
     CHECK(v.rowCount == gui::home::kShownRows && full.lanes[3].h > 20);
     CHECK(full.takes.y + full.takes.h <= full.main.y);
+    const auto line = gui::home::gridBoxes(v, true); // and LINE IN with them
+    CHECK(line.lineIn.h > 20 && line.lanes[0].y >= line.lineIn.y + line.lineIn.h && line.lanes[3].h > 20);
+    CHECK(line.takes.y + line.takes.h <= line.main.y);
 }
 
 void barCount()

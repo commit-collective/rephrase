@@ -99,8 +99,8 @@ void waveforms(int back, int ahead)
     eachAtItsPixel("a deck in layout C", *view, lane, t.widthPx, track);
     t.lanes[0].input = true;
     eachAtItsPixel("the input deck in layout C", *view, lane, t.widthPx, track);
-    t.lanes[0].hasWave = false;
-    eachAtItsPixel("LINE IN in layout C", *view, lane, t.nowPx, past);
+    view->link.lineIn = true;
+    eachAtItsPixel("LINE IN in layout C", *view, gui::home::gridBoxes(t, true).lineIn, t.nowPx, past);
 }
 
 // SAMPLING: the names over the bars stay on the waveform and apart, and only the one a pad does not take is touched

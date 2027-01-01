@@ -78,7 +78,7 @@ void inputWave(DrawList& dl, const HomeView& view, const UiContext& ctx, const R
     const bool drawn = lane != nullptr && lane->hasWave;
     const bool fromTrack = drawn && v.track;
     const auto& past = view.link.internal == kInputMain ? t.output : t.past;
-    const bool heard = view.link.internal == 0 || view.link.internal == kInputMain;
+    const bool heard = (view.link.internal == 0 && ! v.track) || view.link.internal == kInputMain;
     waveIn(dl, r);
     for (int px = 0; px < width; ++px)
     {

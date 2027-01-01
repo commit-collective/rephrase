@@ -40,14 +40,7 @@ void deckLane(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ti
         const RectF body{r.x, r.y + kLabelH, r.w, r.h - kLabelH};
         if (l.beats)
             beatGrid(dl, p, t, axisOf(t, r, l.intoPx), body, l.phase, l.bar, l.beatScale);
-        if (l.input)
-        {
-            inputWave(dl, view, p, &l, a, body);
-            if (showsLineIn(&l))
-                waveTag(dl, ctx, body, Align::Left, "LINE IN", ctx.palette.text);
-        }
-        else
-            trackWave(dl, view, p, l, a, body);
+        trackWave(dl, view, p, l, a, body);
         if (d.tempo > 0)
             std::snprintf(text, sizeof text, "%d  %s  %.1f", l.number, d.model.data(), d.tempo);
         else
@@ -160,7 +153,7 @@ void gridLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
         dl.fill(r, p.unlit);
         if (t.counting || (t.beats && view.sampling))
             beatGrid(dl, p, t, a, r, t.phase, t.bar);
-        inputWave(dl, view, p, nullptr, a, r);
+        pastWave(dl, view, view.timeline.past, p.text, a, r);
         waveTag(dl, ctx, r, Align::Left, "LINE IN", ctx.palette.text);
     }
     bool any = g.lineIn.h > 0;

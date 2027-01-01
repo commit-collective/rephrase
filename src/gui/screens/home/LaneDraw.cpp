@@ -51,14 +51,13 @@ void pastWave(DrawList& dl, const HomeView& view, const std::array<base::WaveCol
 }
 
 void trackWave(DrawList& dl, const HomeView& view, const tk::Palette& p, const TimelineView::Lane& l, const Axis& a,
-               const RectF& r, bool ahead)
+               const RectF& r)
 {
     const auto& t = view.timeline;
     if (! l.hasWave)
         return;
-    const float left = ahead ? a.nowX - r.x : 0;
-    waveIn(dl, {r.x + left, r.y, r.w - left, r.h});
-    for (int px = static_cast<int>(left); px < std::min(static_cast<int>(r.w), t.widthPx); ++px)
+    waveIn(dl, r);
+    for (int px = 0; px < std::min(static_cast<int>(r.w), t.widthPx); ++px)
         waveColumn(dl, l.wave[static_cast<std::size_t>(px)], {view.waveStyle, p.sync},
                    r.x + static_cast<float>(px) < a.nowX ? 0.5f : 1.0f);
 }
@@ -69,21 +68,6 @@ const TimelineView::Lane* inputLane(const TimelineView& t)
         if (t.lanes[static_cast<std::size_t>(i)].input)
             return &t.lanes[static_cast<std::size_t>(i)];
     return nullptr;
-}
-
-bool showsLineIn(const TimelineView::Lane* input)
-{
-    return input == nullptr || ! input->hasWave;
-}
-
-void inputWave(DrawList& dl, const HomeView& view, const tk::Palette& p, const TimelineView::Lane* input, const Axis& a,
-               const RectF& r)
-{
-    const bool lineIn = showsLineIn(input);
-    if (lineIn)
-        pastWave(dl, view, view.timeline.past, p.text, a, r);
-    if (input != nullptr)
-        trackWave(dl, view, p, *input, a, r, lineIn);
 }
 
 RectF rectOf(const Box& b)

@@ -43,16 +43,11 @@ void beatGrid(DrawList& dl, const ::gui::tokens::Palette& p, const TimelineView&
 void pastWave(DrawList& dl, const HomeView& view, const std::array<base::WaveColumn, kTimelinePx>& past,
               std::uint32_t ink, const Axis& a, const RectF& r);
 // A deck's track, past and ahead, from its analysis: blue without rekordbox's colours, brighter ahead of now where it
-// is still to come. `ahead` leaves the past out.
+// is still to come.
 void trackWave(DrawList& dl, const HomeView& view, const ::gui::tokens::Palette& p, const TimelineView::Lane& l,
-               const Axis& a, const RectF& r, bool ahead = false);
+               const Axis& a, const RectF& r);
 // The input deck's lane, when it is on the link.
 const TimelineView::Lane* inputLane(const TimelineView& t);
-// Whether the input's waveform is LINE IN up to now: while SAMPLING, or when its track has none
-bool showsLineIn(const TimelineView::Lane* input);
-// The input: LINE IN with the track only ahead of now, or its track alone
-void inputWave(DrawList& dl, const HomeView& view, const ::gui::tokens::Palette& p, const TimelineView::Lane* input,
-               const Axis& a, const RectF& r);
 RectF rectOf(const Box& b);
 inline constexpr float kWaveTagH = 15;
 // A word over a waveform's left or right end: which sound it is, or what the DJ has to know of it

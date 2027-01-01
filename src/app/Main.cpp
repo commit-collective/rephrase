@@ -359,7 +359,6 @@ int run(hal::PlatformSettings settings)
     homeSettings.stemsAhead = settingOf(settings, "stems_ahead") == "1";
     homeSettings.syncSource =
         static_cast<app::SyncSource>(app::settingChoice("sync_source", settingOf(settings, "sync_source")));
-    homeSettings.capture = static_cast<app::Capture>(app::settingChoice("capture", settingOf(settings, "capture")));
     homeSettings.timelineAheadBars = std::atoi(settingOf(settings, "timeline_ahead").c_str());
     homeSettings.arrangementsFolder = paths.data.empty() ? std::string{} : paths.data + "/" + kArrangementsFolder;
     homeSettings.sessionsFolder = paths.data.empty() ? std::string{} : paths.data + "/" + kSessionsFolder;
@@ -382,14 +381,6 @@ int run(hal::PlatformSettings settings)
         }
     };
     home.setActionSink(sendAction);
-    const auto findSwitch = [&] // a mapping of input.select picks what LINE IN hears
-    {
-        mapped.clear();
-        midiMap.fire("input.select", 1, mapped);
-        home.setInputSwitched(
-            midi && std::any_of(mapped.begin(), mapped.end(), [&](const auto& m) { return midi->hasOutput(m.port); }));
-    };
-    findSwitch();
     std::optional<MidiSync> midiSync; // before the ports go
     if (midi)
         midiSync.emplace(map, engine, *midi, midiSyncMode(settingOf(settings, "midi_sync")));
@@ -551,8 +542,6 @@ int run(hal::PlatformSettings settings)
                                               settingsPage.value("slice_gap")));
             else if (key == "stems_ahead")
                 home.setStemsAhead(v == "1");
-            else if (key == "capture")
-                home.setCapture(static_cast<app::Capture>(app::settingChoice(key, v)));
             else if (key == "sync_source")
                 home.setSyncSource(static_cast<app::SyncSource>(app::settingChoice(key, v)));
             else if (key == "midi_sync" && midiSync)
@@ -572,7 +561,6 @@ int run(hal::PlatformSettings settings)
                 std::vector<std::string> lines;
                 midi->refresh(lines);
                 logLines(lines);
-                findSwitch();
                 lastMidiScan = now;
             }
             midiIn.clear();

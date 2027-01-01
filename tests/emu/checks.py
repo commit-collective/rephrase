@@ -399,6 +399,27 @@ def check_first_take(r, c):
     c.expect(abs(phase) < PHASE_LIMIT, "the take is %.1f ms off the master" % ms(phase))
 
 
+def line_in(r, c):
+    """INPUT on LINE IN, which hears the track deck, then out of sampling. A start of Rephrase puts INPUT on MASTER."""
+    p, s, log = Panel(r), r.session, Log(r)
+    p.press(LIVE_SAMPLING)
+    c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling")
+    for _ in range(7):  # one click at a time: past the deck MASTER follows, to LINE IN
+        s.send("enc %d 1" % KNOB_INPUT)
+        if log.wait("INPUT LINE IN", 0.6, s.pump):
+            break
+    else:
+        c.expect(False, "knob 1 does not reach LINE IN: %s" % log.recent())
+    p.press(LIVE_SAMPLING)
+    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "SAMPLING does not leave sampling")
+
+
+def restart(r, c):
+    """Rephrase started again with what is on the stick, and INPUT on LINE IN."""
+    r.reset(keep_data=True)
+    line_in(r, c)
+
+
 def take_on_main(r, c, pad=0):
     """Records a four-beat take on `pad` and launches it on MAIN. Returns the Log, past its launch, and the take's
     indices, as MAIN plays them."""
@@ -1406,26 +1427,29 @@ def check_library(r, c):
     r.sh_data("mkdir -p %s/Contents && cp '%s' %s/Contents/track.wav" % (stick, rig.linux_path(path), stick))
     r.sh_data("printf 'bench_stick=%s/%s\\n' > rephrase/rephrase.conf" % (UNIT_DATA, stick))
     r.reset(keep_data=True)
-    p, s, log = Panel(r), r.session, Log(r)
+    p, s, log, before = Panel(r), r.session, Log(r), len(r.log_text())
+
+    def said():  # since the restart: the log goes on from the check before
+        return r.log_text()[before:]
 
     p.press(LIVE_SAMPLING)
     c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling")
     for _ in range(6):  # past the decks
         s.send("enc %d 1" % KNOB_INPUT)
         s.pump(0.2)
-        if "INPUT LIBRARY" in r.log_text():
+        if "INPUT LIBRARY" in said():
             break
     s.shot(os.path.join(OUT, "library_none.png"))
     p.pad(0)
     s.pump(0.5)
     p.press(BROWSE_PUSH)
     c.expect(log.wait("LIBRARY open", 3, s.pump), "SELECT does not open LIBRARY: %s" % log.recent())
-    c.expect("TAKE 1" not in r.log_text(), "a pad records with no track picked")
+    c.expect("TAKE 1" not in said(), "a pad records with no track picked: %s" % log.recent())
     s.pump(0.5)
     s.send("enc %d 6" % BROWSE)  # past the decks' drives, to the stick
     s.pump(0.3)
     s.shot(os.path.join(OUT, "library_drives.png"))
-    if "LIST this unit's stick" not in r.log_text():
+    if "LIST this unit's stick" not in said():
         p.press(BROWSE_PUSH)
     c.expect(log.wait("LIST this unit's stick: 1 tracks", 12, s.pump), "the stick is not listed: %s" % log.recent())
     s.pump(0.5)
@@ -1434,10 +1458,10 @@ def check_library(r, c):
     s.shot(os.path.join(OUT, "library_page.png"))
     p.press(BACK)
     s.pump(0.3)
-    c.expect("LIBRARY closed" not in r.log_text(), "BACK leaves the library from its tracks")
+    c.expect("LIBRARY closed" not in said(), "BACK leaves the library from its tracks")
     p.press(BROWSE_PUSH)
     s.pump(0.3)
-    c.expect("LIBRARY track" not in r.log_text(), "the push that goes to the tracks loads one")
+    c.expect("LIBRARY track" not in said(), "the push that goes to the tracks loads one")
     p.press(BROWSE_PUSH)
     c.expect(log.wait("LIBRARY track 7", 3, s.pump), "the track is not picked: %s" % log.recent())
     c.expect(log.wait("OPEN track 7", 5, s.pump), "the track is not opened: %s" % log.recent())
@@ -1493,19 +1517,21 @@ def check_library(r, c):
     take("moved", 1, 3)
 
 
-def check_direct(r, c):
-    """With the deck's track at hand, a pad takes the bars in the window from it and not from LINE IN: the ones playing,
-    over a take on MAIN without a gap, and others that the browse knob moves it to. PHONES play the track there.
-    CAPTURE LINE IN records as before."""
+def bench_track(r):
+    """Rephrase started again with a file and an analysis for every deck's track, so that takes are read from it."""
     path = os.path.join(OUT, "track.wav")
     clicks.make_track(path, beats=256, first=DIRECT_SHIFT)
     bench_analysis(r)
     r.sh_data("cp '%s' rephrase/bench/track.wav" % rig.linux_path(path))
+    r.sh_data("printf 'bench_analysis=%s/rephrase/bench\\n' > rephrase/rephrase.conf" % UNIT_DATA)
+    r.reset(keep_data=True)
 
-    def start(capture):
-        r.sh_data("printf 'bench_analysis=%s/rephrase/bench\\ncapture=%s\\n' > rephrase/rephrase.conf"
-                  % (UNIT_DATA, capture))
-        r.reset(keep_data=True)
+
+def check_direct(r, c):
+    """With INPUT on MASTER or a deck, a pad takes the bars in the window from its track and not from LINE IN: the ones
+    playing, over a take on MAIN without a gap, and others that the browse knob moves it to. PHONES play the track there.
+    With INPUT on LINE IN it records what comes in."""
+    bench_track(r)
 
     def heard(what, n, shift=DIRECT_SHIFT):
         s.pump(2.2)
@@ -1518,7 +1544,6 @@ def check_direct(r, c):
         _, worst = spacing(found)
         c.expect(worst < BEAT_LIMIT, "%s: a beat is off by %.1f ms" % (what, ms(worst)))
 
-    start("auto")
     p, s = Panel(r), r.session
     log, armed = record_take(r, c)
     c.expect("from deck" in r.log_text(), "the take is not read from the track")
@@ -1604,10 +1629,13 @@ def check_direct(r, c):
     finally:
         r.bench.post("api/deck/%d/play/0" % other)
 
-    start("linein")
-    p, s = Panel(r), r.session
-    log, armed = record_take(r, c)
-    launch(r, c, log)
+    p.press(LIVE_SAMPLING)
+    c.expect(log.wait("MODE PERFORMING", 3, s.pump), "SAMPLING does not leave sampling")
+    line_in(r, c)
+    p.pad(1)  # stops the take on MAIN
+    s.pump(2.5)
+    log, armed = record_take(r, c, 7, log)
+    launch(r, c, log, 7)
     heard("line_in", bar_at(armed) + 1, 0)
 
 
@@ -1617,7 +1645,7 @@ def check_waves(r, c):
     seen = {}
     for style in ("rgb", "3band", "solid"):
         r.sh_data("printf 'bench_analysis=%s/rephrase/bench\\nwaveform=%s\\n' > rephrase/rephrase.conf" % (UNIT_DATA, style))
-        r.reset(keep_data=True)
+        restart(r, c)
         s = r.session
         take_on_main(r, c)
         s.pump(2)
@@ -1638,7 +1666,7 @@ def check_stems(r, c):
     and the rest stays on the beat."""
     with r.stems_service() as setting:
         r.sh_data("mkdir -p rephrase && printf '%s' > rephrase/rephrase.conf" % setting)
-        r.reset(keep_data=True)
+        restart(r, c)
         p, s = Panel(r), r.session
         log, take = take_on_main(r, c)
         p.press(SCALE)
@@ -1698,7 +1726,7 @@ def check_stems_ahead(r, c):
     a take that undo cannot bring back any more is forgotten there."""
     with r.stems_service() as setting:
         r.sh_data("mkdir -p rephrase && printf '%sstems_ahead=1\\n' > rephrase/rephrase.conf" % setting)
-        r.reset(keep_data=True)
+        restart(r, c)
         p, s = Panel(r), r.session
 
         def asked(what, want):
@@ -1735,7 +1763,7 @@ def check_stem_swap(r, c):
     the same beat. A second stem swaps at once. Undo takes the launch back with the stems, and redo brings it again."""
     with r.stems_service() as setting:
         r.sh_data("mkdir -p rephrase && printf '%s' > rephrase/rephrase.conf" % setting)
-        r.reset(keep_data=True)
+        restart(r, c)
         p, s = Panel(r), r.session
         log, armed = record_take(r, c, 0)
         first = sorted(bar(bar_at(armed) + 1))
@@ -2071,18 +2099,17 @@ def check_own_clock(r, c):
 
 
 def check_no_decks(r, c):
-    """With no player on LINK, LINE IN is recorded on Rephrase's own clock, and MASTER taps its tempo. After the
-    players left it waits for them until SYNC goes off. All of the decks' packets are lost, while their sound stays on
+    """With no player on LINK, INPUT starts on LINE IN, which is recorded on Rephrase's own clock, and MASTER taps its
+    tempo. INPUT goes to MASTER when the players come. All of the decks' packets are lost, while their sound stays on
     LINE IN."""
-    p, s, log = Panel(r), r.session, Log(r)
+    p, s = Panel(r), r.session
     try:
+        r.bench.post("api/loss/100")
+        r.reset(keep_data=True)
+        log = Log(r)
         p.press(LIVE_SAMPLING)
         c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling")
-        r.bench.post("api/loss/100")
-        c.expect(log.wait("CLOCK its own", 15, s.pump), "no own clock without the decks: %s" % log.recent())
-        s.pump(8)  # until none is counted on the link
-        p.press(SYNC)
-        s.pump(0.5)
+        s.pump(2)
         p.pad(0)
         done = log.wait("finished:", 7, s.pump)
         c.expect(done and "4 beats" in done, "LINE IN is not recorded on the own clock: %s" % log.recent())
@@ -2092,13 +2119,17 @@ def check_no_decks(r, c):
         c.expect(log.wait("on air", 4, s.pump), "the take does not go on MAIN: %s" % log.recent())
         s.pump(0.5)
         found = decode(s.record(4.0))
-        c.expect(len(found) >= 6 and is_bar_loop([k.left for k in found]), "MAIN does not loop the bar: %s" % [k.left for k in found])
+        loop = [k.left for k in found]  # four beats in a row, from wherever the own clock has its bar
+        c.expect(len(loop) >= 6 and len(set(loop)) == 4 and all((b - a) % clicks.STEPS in (1, clicks.STEPS - 3) for a, b in zip(loop, loop[1:])),
+                 "MAIN does not loop four beats: %s" % loop)
         for _ in range(5):  # about 100 BPM: the panel's timing is loose
             p.press(MASTER)
             s.pump(0.45)
         said = log.wait("TAPPED", 2, s.pump)
         c.expect(said, "MASTER does not tap a tempo: %s" % log.recent())
         c.measure("tapped", said)
+        r.bench.post("api/loss/0")
+        c.expect(log.wait("INPUT MASTER", 10, s.pump), "INPUT stays on LINE IN with players: %s" % log.recent())
     finally:
         r.bench.post("api/loss/0")
 
@@ -2130,7 +2161,7 @@ def check_clock_in(r, c):
     """With SYNC SOURCE on MIDI, a device's clock on DIN sets the tempo, with the players on LINK too, and LINE IN is
     recorded on it. Its tempo is followed, and the own clock goes on when it ends."""
     r.sh_data("mkdir -p rephrase && printf 'sync_source=midi\\n' > rephrase/rephrase.conf")
-    r.reset(keep_data=True)
+    restart(r, c)
     p, s, log = Panel(r), r.session, Log(r)
     device = ClockDevice(s.link, 100)
     try:
@@ -2138,7 +2169,7 @@ def check_clock_in(r, c):
         c.expect(said, "the MIDI clock is not followed with players on LINK: %s" % log.recent())
         p.press(LIVE_SAMPLING)
         c.expect(log.wait("MODE SAMPLING", 3, s.pump), "SAMPLING does not enter sampling")
-        s.pump(6)  # long enough to know which deck LINE IN plays, whose beats are not the ones asked for
+        s.pump(6)
         p.pad(1)
         done = log.wait("finished:", 9, s.pump)
         c.expect(done and " at 100" in done, "with a deck on LINE IN a take is not on the MIDI clock: %s" % log.recent())
@@ -2185,7 +2216,7 @@ def check_midi_sync(r, c):
     """With MIDI SYNC on, DIN carries the clock at the deck's tempo, a start with the first beat of MAIN and the beats
     of its round, in time with the deck. A snapshot starts the round again, and STOP stops it."""
     r.sh_data("mkdir -p rephrase && printf 'midi_sync=beats\\n' > rephrase/rephrase.conf")
-    r.reset(keep_data=True)
+    restart(r, c)
     p, s, got = Panel(r), r.session, []
 
     def listen(data):  # on the link's thread, None at a new connection
@@ -2268,9 +2299,11 @@ def controls(r, c):
 
 def check_settings(r, c):
     """The monitor switch is on the stick after a restart, and gone after a reset. A restart never samples."""
+    bench_track(r)  # INPUT stays on MASTER: its track is what the monitor plays
     controls(r, c)
     p, s, log = Panel(r), r.session, Log(r)
-    c.expect(not monitor_heard(r, c), "PHONES plays LINE IN before the monitor is on")
+    s.pump(3)
+    c.expect(not monitor_heard(r, c), "PHONES plays the input before the monitor is on")
     # In performing mode the monitor is off unless switched on. Sampling turns it on by itself.
     p.shift(LIVE_SAMPLING)
     c.expect(log.wait("MONITOR on", 3, s.pump), "SHIFT + SAMPLING does not turn the monitor on")
@@ -2290,6 +2323,7 @@ def check_settings(r, c):
     c.measure("restart_seconds", round(time.monotonic() - t, 2))
     s.pump(0.5)
     c.expect(lamp_level(s.lamps, LIVE_LAMP) == 0, "the restart entered sampling mode")
+    s.pump(3)
     c.expect(monitor_heard(r, c), "the restart forgot the monitor")
     log = Log(r)
     p.press(LIVE_SAMPLING)
@@ -2301,7 +2335,8 @@ def check_settings(r, c):
     s.pump(0.5)
     c.expect(lamp_level(s.lamps, LIVE_LAMP) == 0, "the restart kept sampling mode")
     r.reset()
-    s.pump(0.5)
+    bench_track(r)
+    s.pump(3)
     c.expect(not monitor_heard(r, c), "a reset kept the monitor")
 
 
@@ -2311,10 +2346,10 @@ def deck_at(state, n):
     return pos + (state["now"] - at) * bpm / 60.0
 
 
-def phase_on_line_in(r, c, take, beats_apart, what):
-    """The take alone on MAIN against LINE IN alone in PHONES: the beats of the track they meet, `beats_apart` from
-    the take's own, and the median of MAIN's lead on LINE IN, in frames, LINE IN's lag taken out. Sampling mode is
-    left again."""
+def phase_on_input(r, c, take, beats_apart, what, lag=LINE_IN_LAG):
+    """The take alone on MAIN against the input alone in PHONES: the beats of the track they meet, `beats_apart` from
+    the take's own, and the median of MAIN's lead on the input, in frames, its `lag` taken out. That is LINE IN's, and
+    none for a deck's track. Sampling mode is left again."""
     p, s = Panel(r), r.session
     p.press(LIVE_SAMPLING)
     s.pump(0.3)
@@ -2324,14 +2359,13 @@ def phase_on_line_in(r, c, take, beats_apart, what):
     met = line_in_met(c, main, phones, take, what)
     wrong = [(a.left, b.left) for a, b in met if (b.left - a.left) % 4 != beats_apart % 4]
     c.expect(not wrong, "%s: the take's beats should meet LINE IN %d beats on: %s" % (what, beats_apart, wrong[:4]))
-    return median([a.frame - b.frame for a, b in met]) + LINE_IN_LAG
+    return median([a.frame - b.frame for a, b in met]) + lag
 
 
 def check_input_vs_master(r, c):
-    """With INPUT on a deck that is not the master, the take is cut on the input deck's bars and launched on the
-    master's, in time with it. CAPTURE on LINE IN, where MASTER follows the tempo master."""
-    r.sh_data("printf 'capture=linein\\n' > rephrase/rephrase.conf")
-    r.reset(keep_data=True)
+    """With INPUT on a deck that is not the master, the take is cut on that deck's bars and launched on the master's,
+    in time with it."""
+    bench_track(r)
     p, s, log = Panel(r), r.session, Log(r)
     # Deck 1 becomes the master, two beats ahead of the track deck in the bar and in phase with it. The deck's seek
     # lands on a whole beat: sent as the track deck reaches one, it is off by the request's way to the bench. That
@@ -2358,14 +2392,14 @@ def check_input_vs_master(r, c):
     realigned = r.log_text().count("moved back in line")
     launch(r, c, log)
     s.pump(2.2)
-    take = sorted(bar(bar_at(armed) + 1))
+    take = sorted((k + DIRECT_SHIFT) % clicks.STEPS for k in bar(bar_at(armed)))
     found = decode(s.record(2.5))
     loop = [k.left for k in found]
     c.measure("indices", loop)
-    c.expect(len(loop) >= 4 and loops_bar(loop, bar_at(armed) + 1),
-             "the take is not the input deck's bar after the press %s: %s" % (take, loop))
+    c.expect(len(loop) >= 4 and is_bar_loop(loop) and sorted(set(loop)) == take,
+             "the take is not the input deck's bar at the press %s: %s" % (take, loop))
     # On the master's bar line the track deck is two beats into its bar: the take's first beat meets its third.
-    phase = phase_on_line_in(r, c, take, 2, "against the master's bars")
+    phase = phase_on_input(r, c, take, 2, "against the master's bars", lag=0)
     want = off * BEAT
     c.measure("phase_frames", phase)
     c.measure("expected_phase_frames", round(want, 1))
@@ -2450,7 +2484,7 @@ def half_double(r, c, master, counted):
     master's, all through the recording."""
     s = r.session
     r.sh_data("mkdir -p rephrase && printf 'tempo_match=halfdouble\\n' > rephrase/rephrase.conf")
-    r.reset(keep_data=True)
+    restart(r, c)
     log, armed = record_take(r, c)
     take = sorted(bar(bar_at(armed) + 1))
     r.bench.post("api/deck/%d/tempo/%g" % (rig.TRACK_DECK, master))
@@ -2510,14 +2544,14 @@ def reconnect(r, c, log, take, pull):
     c.expect(len(found) >= 10, "the take does not loop on alone: %d clicks in 6 s" % len(found))
     c.expect(is_bar_loop(loop) and sorted(set(loop)) == take, "the take changes when the deck leaves: %s" % loop)
     c.expect(worst < BEAT_LIMIT, "the take jumps by %.1f ms when the deck leaves" % ms(worst))
-    c.expect(log.wait("no beats", 1, s.pump), "the deck's beats are not given up when it leaves: %s" % log.recent())
+    c.expect(log.wait("CLOCK its own", 1, s.pump), "the deck's beats are not given up when it leaves: %s" % log.recent())
     r.bench.post("api/deck/%d/plug" % rig.TRACK_DECK)
     t = time.monotonic()
-    found_again = log.wait("beats at", 10, s.pump)
+    found_again = log.wait("CLOCK the master's", 10, s.pump)
     c.measure("found_seconds", round(time.monotonic() - t, 2))
     c.expect(found_again, "the deck's beats are not found again after it is plugged in: %s" % log.recent())
     s.pump(4.5)
-    phase = phase_on_line_in(r, c, take, 0, "after the deck came back")
+    phase = phase_on_input(r, c, take, 0, "after the deck came back")
     c.measure("realigned_phase_frames", phase)
     c.expect(abs(phase) < PHASE_LIMIT, "the take is %.1f ms off after the deck came back" % ms(phase))
 
@@ -2527,7 +2561,7 @@ def with_faults(r, c, text):
     the folder, and the faults with it."""
     seen = r.log_text().count("FAULTS on purpose")
     r.sh_data("mkdir -p rephrase && printf '%s' > rephrase/faults.conf" % text)
-    r.reset(keep_data=True)
+    restart(r, c)
     c.expect(r.log_text().count("FAULTS on purpose") > seen, "Rephrase does not read the faults file")
 
 
@@ -2658,6 +2692,17 @@ CHECKS = [("reset", check_reset), ("first_take", check_first_take), ("retro", ch
           ("first_beat_loop", check_first_beat_loop), ("standby", check_standby)]  # standby last: the app does not come back after it
 
 
+# These find INPUT as Rephrase starts. The others record LINE IN.
+AS_STARTED = {"reset", "direct", "library", "input_vs_master", "no_decks", "settings"}
+
+
+def fresh(r, c, name):
+    """Rephrase as a check finds it."""
+    r.reset()
+    if name not in AS_STARTED:
+        line_in(r, c)
+
+
 def screen(r, c, name):
     """Keeps the screen as the check left it, and fails the check if it stopped drawing. The check after standby has
     no app to draw."""
@@ -2691,14 +2736,14 @@ def run(r, chosen, report):
         t = time.monotonic()
         try:
             if name != "reset":
-                r.reset()
+                fresh(r, c, name)
             try:
                 f(r, c)
             except InputSlipped as e:
                 print("%-12s again: %s" % (name, e), flush=True)
                 c = Check(name)
                 c.notes.append("run twice: %s" % e)
-                r.reset()
+                fresh(r, c, name)
                 f(r, c)
             c.ok = True
         except Failed as e:

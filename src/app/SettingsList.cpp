@@ -80,16 +80,6 @@ const std::vector<SettingDef>& defs()
          24,
          " ST"},
         {G::Takes,
-         "capture",
-         "CAPTURE",
-         "Where a deck's takes come from: the track on the player (DIRECT), LINE IN, or LINE IN only without a track "
-         "(AUTO)",
-         K::Choice,
-         "auto",
-         false,
-         {"auto", "linein", "direct"}, // app::Capture
-         {"AUTO", "LINE IN", "DIRECT"}},
-        {G::Takes,
          "take_name",
          "TAKE NAME",
          "How a new take is named: {title} {bpm} {len} {n} {deck}",

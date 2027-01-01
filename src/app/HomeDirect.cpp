@@ -1,6 +1,6 @@
-// Home's part of takes read from the players' own tracks (CAPTURE DIRECT): when a press on a pad is one, the pad while
-// its track is read, and the take going into it. What part of the track it is comes from app/DirectCut.h, and the
-// reading from app/TrackReader.h.
+// Home's part of takes read from the players' own tracks (INPUT on a deck or LIBRARY): when a press on a pad is one,
+// the pad while its track is read, and the take going into it. What part of the track it is comes from app/DirectCut.h,
+// and the reading from app/TrackReader.h.
 #include "app/Home.h"
 
 #include "base/Log.h"
@@ -25,16 +25,12 @@ constexpr double kLeadMs = 100, kAheadMs = 12000;
 constexpr double kLongestMs = engine::kLongestTake * 60000.0 / engine::kSlowestBpm;
 } // namespace
 
-bool Home::wantsDirect() const noexcept
-{
-    return reader_ != nullptr && (capture_ == Capture::Direct || (capture_ == Capture::Auto && ! inputSwitched_));
-}
-
 // The input's track first, then those INPUT can go to: they are open by the time it does
 void Home::prepareDirect()
 {
     auto& v = view_.link;
-    v.fromTrack = v.direct = false;
+    v.fromTrack = fromLibrary() || gui::home::deckInput(picked_);
+    v.direct = false;
     if (reader_ == nullptr)
         return;
     const auto now = trackPlace();
@@ -43,9 +39,7 @@ void Home::prepareDirect()
         std::vector<TrackReader::Track> tracks;
         const auto add = [&](std::size_t n)
         {
-            const bool library = n == prolink::Titles::kListedWave;
-            if ((library || wantsDirect()) && keys_[n].id != 0 && waves_[n] && ! waves_[n]->file.empty() &&
-                ! waves_[n]->grid.empty())
+            if (keys_[n].id != 0 && waves_[n] && ! waves_[n]->file.empty() && ! waves_[n]->grid.empty())
                 tracks.push_back(trackAt(n));
         };
         if (now < waves_.size())
@@ -55,11 +49,7 @@ void Home::prepareDirect()
                 add(n);
         reader_->prepare(std::move(tracks));
     }
-    using S = TrackReader::State;
-    const auto state = trackState().state;
-    v.fromTrack =
-        fromLibrary() || (v.internal == 0 && wantsDirect() && (capture_ == Capture::Direct || state != S::Failed));
-    v.direct = v.fromTrack && state == S::Ready;
+    v.direct = v.fromTrack && trackState().state == TrackReader::State::Ready;
 }
 
 std::size_t Home::trackPlace() const noexcept

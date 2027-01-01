@@ -20,19 +20,25 @@ namespace gui::home
 {
 inline constexpr float kSilentDb = -120.0f; // below the meter's range
 
-// INPUT, what takes are cut from: 0 MASTER, a player's number for LINE IN as that deck plays, or past every player's
-// number, something Rephrase plays itself: a track from a drive's library, its MAIN, or one take's sound (kInputTake +
+// INPUT, what takes are cut from: 0 MASTER or a player's number for the track on that deck, past every player's number
+// LINE IN, then what Rephrase plays itself: a track from a drive's library, its MAIN, or one take's sound (kInputTake +
 // the take's slot).
-inline constexpr int kInputLibrary = 100, kInputMain = 101, kInputTake = 102;
+inline constexpr int kInputLine = 99, kInputLibrary = 100, kInputMain = 101, kInputTake = 102;
+inline bool deckInput(int input) noexcept
+{
+    return input < kInputLine;
+}
 inline bool internalInput(int input) noexcept
 {
     return input >= kInputLibrary;
 }
-// MASTER, DECK n, LIBRARY, MAIN or TAKE n, as the strip and the header show it
+// MASTER, DECK n, LINE IN, LIBRARY, MAIN or TAKE n, as the strip and the header show it
 inline std::string inputText(int input)
 {
     if (input == 0)
         return "MASTER";
+    if (input == kInputLine)
+        return "LINE IN";
     if (input == kInputLibrary)
         return "LIBRARY";
     if (input == kInputMain)
@@ -96,10 +102,10 @@ struct LinkView
     int devices = 0; // other devices: mixers, computers
 
     bool autoPick = true;   // follows the tempo master
-    bool fromTrack = false; // its takes come from the track on a drive, and never from LINE IN
+    bool fromTrack = false; // a deck or LIBRARY: its takes come from the track on a drive
     bool direct = false;    // and that can be read now
-    bool lineIn = false;    // no player to follow: LINE IN is cut on the clock the takes play on
-    int followed = 0;       // the player it follows, 0 for none. The master while the input is internal
+    bool lineIn = false;    // LINE IN is the input, cut on the clock the takes play on
+    int followed = 0;       // the player it follows, 0 for none and for LINE IN. The master while the input is internal
     int internal = 0; // kInputLibrary, kInputMain or kInputTake + a slot when the input is inside Rephrase, else 0
 
     // The followed player.
@@ -371,7 +377,7 @@ struct StartView
     {
         Ready,
         NoPlayers, // nothing on LINK, and nothing on LINE IN
-        Silent,    // players, but nothing on LINE IN
+        Silent,    // LINE IN is the input, and has no sound
         NoTrack,   // the input deck's cannot be read
         NoBeats,
     };

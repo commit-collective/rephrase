@@ -1,4 +1,4 @@
-// The input deck's track in PHONES, played from its file: what DIRECT records from, heard without LINE IN. A worker
+// The input deck's track in PHONES, played from its file: what its takes are read from, heard without LINE IN. A worker
 // fills a ring with the track round where the deck is (app/TrackReader.h), the UI says where that is, and the audio
 // thread plays there, a little faster or slower when it drifts. Plain code, tested on the host
 // (tests/track_sound_test.cpp).

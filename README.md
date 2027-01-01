@@ -17,9 +17,9 @@ seconds, takes a link-local address made from the unit's MAC. It sets up again w
 The top right of the screen says **NO CABLE**, **ADDRESS...** while it sets up, then the address. `link_setup=0` in
 `rephrase.conf` leaves the network as it finds it.
 
-Connect the LINK port to your Pro DJ Link network and feed the deck you want to sample into LINE IN. LINE IN gives
-the sound and LINK gives the timing, so both are needed. The input is not played through, or it would be heard
-twice. Each of the 16 pads holds a take of it, cut on the input deck's beats. The takes play on the master deck's
+Connect the LINK port to your Pro DJ Link network. Takes are read from the track on the player's stick, so the decks need no
+other cable. LINE IN records anything else, such as a synth, a turntable or a streaming track. It is not played
+through, or it would be heard twice. Each of the 16 pads holds a take, cut on the bars of the input. The takes play on the master deck's
 bars, as a CDJ would. Rephrase takes the decks to be synced.
 
 ## Run it
@@ -60,19 +60,19 @@ Pulling the stick brings the official software back.
 
 ## Playing it
 
-With a synced player feeding LINE IN, light **SAMPLING** and choose that player with
-knob 1. Press an empty pad before a downbeat. When the recording finishes, the take waits on its pad.
+With a synced player on LINK, light **SAMPLING** and choose that player with knob 1. Press an empty pad to take the
+bars in the red window. The take waits on its pad.
 Turn off **SAMPLING** and press the pad to launch it on MAIN on the master's next bar. **SCENE** turns CUE on, to
 prepare the next part in the headphones while MAIN goes on.
 
-Missed the phrase? **SHIFT + REC** catches audio that just played. Takes are held in memory
+On LINE IN a pad records the next bars, and **SHIFT + REC** catches what just played. Takes are held in memory
 and disappear when you quit. See [Your first take](docs/manual.md#your-first-take) and
 [Headphones](docs/manual.md#headphones) for the full workflow.
 
 ## Limitations
 
-Recording LINE IN needs a playing input deck sending beats over LINK, synced to the tempo master, or a tempo you tap
-when there is no player.
+Recording LINE IN needs a tempo master sending beats over LINK, or a tempo you tap. Takes from a deck need a track
+analyzed by rekordbox.
 Read the [preview limits](docs/manual.md#preview-limits) before playing a set.
 
 ## Build

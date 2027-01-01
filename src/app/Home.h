@@ -116,15 +116,6 @@ struct Player;
 
 namespace app
 {
-// Where a deck's takes come from: LINE IN, or the track on the player's drive (CAPTURE, as in the settings' list).
-// AUTO reads the track when it can, unless a MIDI mapping switches what LINE IN hears.
-enum class Capture : std::uint8_t
-{
-    Auto,
-    LineIn,
-    Direct,
-};
-
 // What leads while SYNC is lit (SYNC SOURCE, as in the settings' list)
 enum class SyncSource : std::uint8_t
 {
@@ -152,7 +143,6 @@ struct HomeSettings
     engine::TakeWarp warp;                                      // a new take's WARP, MARKER and SLICE GAP
     bool stemsAhead = false;                                    // STEMS AHEAD
     SyncSource syncSource = SyncSource::Link;                   // SYNC SOURCE
-    Capture capture = Capture::Auto;                            // CAPTURE
     std::string takeName{kDefaultTakeName};                     // the takes' names (app/TakeName.h)
     std::string arrangementsFolder;                             // where their WAV files go, empty for nowhere
     std::string sessionsFolder;                                 // where sessions are saved, empty for nowhere
@@ -236,15 +226,12 @@ public:
     void setTakeName(std::string pattern) { takeName_ = std::move(pattern); }
     void setTimelineSpan(int backBars, int aheadBars);
     void setStemsAhead(bool on) noexcept { stemsAhead_ = on; } // the takes recorded from now on
-    void setCapture(Capture capture) noexcept { capture_ = capture; }
     void setSyncSource(SyncSource source) noexcept { syncSource_ = source; }
     // A message of a MIDI input, read at `ms`
     void midiIn(std::span<const std::uint8_t> bytes, int port, double ms) noexcept
     {
         clockIn_.message(bytes, port, ms);
     }
-    // Whether a mapping sends input.select to an output that is there
-    void setInputSwitched(bool on) noexcept { inputSwitched_ = on; }
     void setPitchRange(int semitones) { pitchRange_ = std::clamp(semitones, 1, 24); }
     void setTempoMatch(bool halfDouble)
     {
@@ -501,7 +488,6 @@ private:
     bool pastKept();
     void keepBars(int slot); // -1: where SHIFT + REC would put them
     // Takes read from the players' tracks (HomeDirect.cpp)
-    bool wantsDirect() const noexcept;
     void prepareDirect(); // has the tracks that takes may be read from opened, and says whether the input's can be read
     // That track: the input deck's, or the library's
     std::size_t trackPlace() const noexcept; // in keys_ and waves_, past their end for none
@@ -615,7 +601,8 @@ private:
     bool cueQuantize_ = false;
     engine::TakeWarp warp_; // the takes to come: WARP, MARKER and SLICE GAP
     void setControls(int slot, const engine::TakeControls& c);
-    int picked_ = 0; // the player picked with SELECT, 0 for MASTER
+    int picked_ = gui::home::kInputLine; // INPUT, as HomeView.h numbers it
+    bool startsOnLine_ = true;           // INPUT was not moved yet: to MASTER with the first player
     double sampleRate_ = 44100;
     std::array<double, 6> turnMs_{-1, -1, -1, -1, -1, -1}; // each knob's last turn: a fast turn moves further
     std::array<double, 16> noticeUntilMs_{};               // a pad's refusal shows until then
@@ -639,9 +626,8 @@ private:
     int startFocus_ = 0;           // the start page's session in focus
     bool noTakes_ = true;          // the first one closes the start page
     bool sessionChanged_ = false;
-    bool listAsked_ = false;  // the sessions, for the start page
-    double soundMs_ = -1;     // LINE IN last had sound, -1 for never
-    bool seenPlayer_ = false; // a player was on LINK since the start
+    bool listAsked_ = false; // the sessions, for the start page
+    double soundMs_ = -1;    // LINE IN last had sound, -1 for never
     DeleteHolds<> holds_;
     int overTold_ = -1; // the pad the panel said is deleted when let go
     GroovePads groovePads_;
@@ -768,8 +754,6 @@ private:
     std::vector<AudioPool::Handle> ahead_; // the takes the computer keeps, no reference held
     int sending_ = 0;                      // on their way there, one reference each
     std::unique_ptr<TrackReader> reader_;
-    Capture capture_ = Capture::Auto;
-    bool inputSwitched_ = false;
     std::array<prolink::TrackKey, prolink::Titles::kWaves> keys_{}; // the decks' tracks, and the library's
     struct Direct
     {

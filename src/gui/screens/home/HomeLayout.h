@@ -205,7 +205,7 @@ inline constexpr float kGridMainH = 48, kGridThinH = 26, kGridGap = 3;
 struct GridBoxes
 {
     std::array<Box, 4> lanes{}; // as TimelineView::lanes, without a height for a deck that is not shown
-    Box lineIn;                 // LINE IN when no deck is on the link, else without a height
+    Box lineIn;                 // while it is the input, else without a height
     Box takes, main;
 };
 inline GridBoxes gridBoxes(const TimelineView& t, bool lineIn) noexcept
@@ -220,12 +220,11 @@ inline GridBoxes gridBoxes(const TimelineView& t, bool lineIn) noexcept
         live += l.live ? 1 : 0;
         thin += l.playing && ! l.live ? 1 : 0;
     }
-    const bool alone = lineIn && t.laneCount == 0;
     const float rowH = t.rowCount <= 4 ? 22 : 17;
     const float takesH = static_cast<float>(t.rowCount) * rowH;
     const float room = g.main.y - all.y - 2 * kGridGap - takesH - static_cast<float>(thin) * (kGridThinH + kGridGap);
     const float laneH =
-        std::floor(std::min(90.0f, room / static_cast<float>(std::max(live + (alone ? 1 : 0), 1)) - kGridGap));
+        std::floor(std::min(90.0f, room / static_cast<float>(std::max(live + (lineIn ? 1 : 0), 1)) - kGridGap));
     float y = all.y;
     const auto next = [&](float h)
     {
@@ -233,7 +232,7 @@ inline GridBoxes gridBoxes(const TimelineView& t, bool lineIn) noexcept
         y += h + kGridGap;
         return b;
     };
-    if (alone)
+    if (lineIn)
         g.lineIn = next(laneH);
     for (const bool shown : {true, false}) // those heard first
         for (int i = 0; i < t.laneCount; ++i)
@@ -418,11 +417,11 @@ inline int layoutAt(int x, int y) noexcept
 }
 
 // The deck under a touch, 1 to 4, or 0: its tile, or its lane in C.
-inline int deckAt(Frame frame, const TimelineView& t, int x, int y) noexcept
+inline int deckAt(Frame frame, const TimelineView& t, bool lineIn, int x, int y) noexcept
 {
     if (frame == Frame::Grid)
     {
-        const GridBoxes g = gridBoxes(t, false);
+        const GridBoxes g = gridBoxes(t, lineIn);
         for (int i = 0; i < t.laneCount; ++i)
             if (g.lanes[static_cast<std::size_t>(i)].holds(x, y))
                 return t.lanes[static_cast<std::size_t>(i)].number;

@@ -1,4 +1,4 @@
-// The window SAMPLING opens on a deck's track with CAPTURE DIRECT: the beats a pad takes, at once and whether they have
+// The window SAMPLING opens on a deck's track: the beats a pad takes, at once and whether they have
 // played or not. It goes with the deck a length at a time, until it is moved. Plain code, tested on the host
 // (tests/direct_window_test.cpp).
 #pragma once

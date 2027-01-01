@@ -54,7 +54,6 @@ public:
     const std::vector<std::string>& names() const noexcept { return names_; } // every port seen, by index
     int inputCount() const noexcept;
     int outputCount() const noexcept;
-    bool hasOutput(std::string_view portId) const noexcept; // empty: any
 
 private:
     struct Port

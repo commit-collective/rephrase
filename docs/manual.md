@@ -16,8 +16,8 @@ Follow the [USB stick instructions](../README.md#run-it) to start Rephrase.
 
 | Connection | What it carries |
 |---|---|
-| LINK | Timing and track information from the players |
-| LINE IN | The sound you want to record, from a player or mixer send |
+| LINK | The players' timing, and their tracks, which takes are read from |
+| LINE IN | Any other sound you want to record: a synth, a phone, a turntable or a mixer send |
 | MAIN | The takes you launch, to a separate channel on your mixer |
 | PHONES | The same as MAIN, or what you prepare while CUE is on |
 
@@ -29,14 +29,14 @@ tells it when to launch and how fast to play. Keep the two synced. For example, 
 from deck 2 while deck 1 keeps the room in time. With no tempo master, or with SYNC off, the takes play on
 [Rephrase's own clock](#sync-and-the-own-clock).
 
-**INPUT selects timing.** If you choose deck 2 but feed deck 1 into LINE IN, you'll record deck 1 on
-deck 2's grid. Match the audio route to your selection, manually or with a [MIDI mapping](#midi).
+**INPUT selects the source.** A deck's takes are read [from its track](#take-it-straight-from-the-track), so the decks
+need no cable but LINK. Pick LINE IN for anything else.
 
 ## The start page
 
 Rephrase opens on the start page, which leads to the pages a set begins on. **SHIFT + HOME** brings it back at any time.
 
-- **Sampling** opens the [sampling page](#sampling), where you record takes. It shows what LINE IN gives, or what to
+- **Sampling** opens the [sampling page](#sampling), where you record takes. It shows the input, or what to
   connect when there is nothing to record yet.
 - **RECENT SESSIONS** lists the four sessions you last saved or loaded. Tap one to load it, or turn SELECT to it and push.
   Loading replaces the pads and stops them, and **NUDGE −** brings back what you had.
@@ -47,13 +47,13 @@ The knobs do nothing on the start page. It makes way for the view when you load 
 
 ## Your first take
 
-Start with a playing deck, a steady beat and no active CDJ loop. Check that the IN meter moves. Without players, see
+Start with a playing deck, a rekordbox track and no active CDJ loop. Without players, see
 [Use it without CDJs](#use-it-without-cdjs).
 
 1. Press **SAMPLING** so it lights up.
-2. Turn knob 1 to the player feeding LINE IN. Set **LENGTH** and **GRID** to 4 beats.
-3. Press an empty pad before the next downbeat. It blinks red while waiting and stays red for one bar.
-4. When the pad dims, the take is recorded. Press **SAMPLING** to turn it off.
+2. Leave knob 1 on MASTER, or turn it to the deck you want. Set **LENGTH** and **GRID** to 4 beats.
+3. The red window shows the bar that plays now. Press an empty pad to take it.
+4. When the pad dims, the take is ready. Press **SAMPLING** to turn it off.
 5. The take waits in silence, and the six knobs now control it. To hear it before the audience does, press
    **SCENE** to turn CUE on. See [Headphones](#headphones).
 6. Press the pad. It flashes, then turns green as the take starts from the top on the master's next bar.
@@ -69,8 +69,8 @@ from audio it already heard, even if you were performing.
 to the page you came from. A **BAR** key goes straight to a view. Opening another page, such as FX or PROJECT, leaves
 the sampling page too, and **BACK** returns to it. Leaving turns the monitor off, and a take that is armed or recording goes on. The bottom row of the screen shows what the knobs control.
 
-When a deck's track is read [straight from its stick](#take-it-straight-from-the-track), the page has one window instead of
-NEXT and LAST. The rest of this part is about LINE IN.
+With INPUT on a deck or LIBRARY, the page has [one window on the track](#take-it-straight-from-the-track) instead of NEXT
+and LAST. The rest of this part is about LINE IN.
 
 The page shows the input's waveform over 12 bars, with now in the middle. The red part is what a pad will record, and an
 orange part is the loop the input is in. A deck shows what comes next too, once its track is read. LINE IN and MAIN show
@@ -105,7 +105,7 @@ The pads that hold a take show a bin: keep one pressed to delete its take.
 
 | Knob | What to set |
 |---|---|
-| 1 INPUT | Choose player 1–4. Turn below 1 for MASTER to follow the tempo master. Turn past 4 for LIBRARY, [a track from a stick](#sample-a-track-no-deck-is-playing), then MAIN and TAKE 1–16, [Rephrase's own sound](#record-rephrases-own-sound). |
+| 1 INPUT | Choose player 1–4. Turn below 1 for MASTER to follow the tempo master. Turn past 4 for LINE IN, then LIBRARY, [a track from a stick](#sample-a-track-no-deck-is-playing), then MAIN and TAKE 1–16, [Rephrase's own sound](#record-rephrases-own-sound). |
 | 2 LENGTH | Choose 1, 2, 4, 8, 16 or 32 beats. Turn below 1 to return to LOOP. |
 | 3 GRID | Choose a recording boundary every 1, 2, 4, 8 or 16 beats. |
 | 4 OFFSET | Move the cut up to 500 ms either way. Positive cuts later. Each click is 5 ms, or 1 ms with SHIFT. |
@@ -176,9 +176,9 @@ before the change, into the previous source. A stop or load between two tracks d
 
 ### Take it straight from the track
 
-Rephrase reads the phrase from the track on the player's USB stick or SD card, over LINK. Nothing needs to be connected
-to LINE IN, and nothing has to be switched: turn INPUT to any of the four decks and take from it. The header says
-**DIRECT** in blue above the input deck, and **LINE IN** when the takes come from LINE IN.
+With INPUT on MASTER or a deck, Rephrase reads the phrase from the track on the player's USB stick or SD card, over LINK.
+Nothing needs to be connected to LINE IN, and nothing has to be switched: turn INPUT to any of the four decks and take
+from it.
 
 The tracks of all the decks are opened ahead, so you can go from one to another at once. A track that was just loaded
 takes a few seconds to open. The page says READING THE TRACK until then, and a pad takes nothing.
@@ -204,15 +204,7 @@ PHONES play the deck's track while the input monitor is on, with the deck's fade
 LINE IN to hear it. Move the window and PHONES go round it, in time with the deck, or on their own when it is paused. A new
 place in the track can take a moment to read, and is silent until then.
 
-On the other pages, REC takes the next bars and SHIFT + REC the last ones, as on LINE IN.
-
-**CAPTURE** in the settings chooses:
-
-| Choice | Where a deck's takes come from |
-|---|---|
-| DIRECT | The track, and never LINE IN. When the track can't be read, the page says why and a pad takes nothing. |
-| LINE IN | Always LINE IN. |
-| AUTO | The track, or LINE IN when the track can't be read. With a [MIDI mapping](#midi) that switches the input for you, as with a BufferBox, always LINE IN. |
+On the other pages, REC takes the next bars and SHIFT + REC the last ones, as with LINE IN.
 
 INPUT on MASTER is the tempo master's deck. It changes only when another deck becomes the master.
 
@@ -229,11 +221,12 @@ What to expect:
 - OFFSET isn't on the knobs, as the cut is on the track's own beat grid.
 
 It works with MP3, WAV, AIFF and FLAC files analyzed by rekordbox. M4A files, streaming, vinyl and a track with no beat
-grid can't be read. Use LINE IN for those, which AUTO does by itself.
+grid can't be read, and neither can players 5 and 6. The page says why, and a pad takes nothing. Connect the deck to
+LINE IN and turn INPUT there to record it.
 
 ### Sample a track no deck is playing
 
-Turn INPUT past the decks to **LIBRARY** to take parts of any track on a rekordbox stick, whether a deck plays it or
+Turn INPUT past LINE IN to **LIBRARY** to take parts of any track on a rekordbox stick, whether a deck plays it or
 not. Push SELECT on the sampling page to open the library.
 
 The left side lists every drive: the USB sticks and SD cards in the players, as DECK 1 USB or DECK 2 SD, then STICK, the one
@@ -253,7 +246,7 @@ violet outline.
 
 With a single drive, the library opens on its tracks at once. Later it opens where you left it.
 
-The track then has the same red window as [DIRECT](#take-it-straight-from-the-track). It starts on the first bar. Turn
+The track then has the same red window as [a deck's track](#take-it-straight-from-the-track). It starts on the first bar. Turn
 SELECT or 5 WINDOW to move it by its own length, or with SHIFT by one step of GRID, turn 6 JUMP to move it by 32 beats, and touch the waveform or the strip to put it
 somewhere else. A free pad or REC takes what is in it, at once.
 
@@ -265,7 +258,7 @@ The drive needs a rekordbox export, and the track an analyzed beat grid and an M
 
 ### Record Rephrase's own sound
 
-Turn INPUT past LIBRARY to record what Rephrase plays instead of LINE IN. **MAIN** records Rephrase's MAIN
+Turn INPUT past LIBRARY to record what Rephrase plays. **MAIN** records Rephrase's MAIN
 output: the takes on air, mixed as the audience hears them from Rephrase. While CUE is on it records what you hear instead.
 **TAKE 1–16** records one take as its knobs make it sound, with its LEVEL, PITCH and FILTER, whether it plays
 or not. Use it to bounce a few takes into one, or to keep a take's pitch and filter as a new
@@ -275,7 +268,7 @@ These choices show in violet, on the knob, in the header and above the waveform.
 tempo master's beats, or on Rephrase's own clock when it leads, with the same LENGTH, GRID and OFFSET. Only LINE IN and the decks can be caught. SHIFT + REC and SHIFT + a
 free pad say so while INPUT is MAIN or a take.
 
-While a take waits or records, INPUT can't move to or from MAIN or a take. Its violet goes darker until the
+While a take waits or records, INPUT can't move to or from LINE IN, MAIN or a take. It goes darker until the
 take is complete. The take INPUT records from can't be deleted or recorded again while another pad records
 from it. Recording a take over itself still works, since the old take plays on until the new one is complete.
 
@@ -306,8 +299,8 @@ keeps hearing what MAIN played before.
   CUE stays on.
 - **SHIFT + SCENE** drops your changes. The pads go back to what they were when CUE came on, and CUE stays on. MAIN's effect
   keeps its settings.
-- **SHIFT + SAMPLING** turns on the input monitor on any page, without opening the sampling page. It adds LINE IN to PHONES, or
-  the deck's track when that is read [straight from its stick](#take-it-straight-from-the-track). Tapping the IN meter does the same on
+- **SHIFT + SAMPLING** turns on the input monitor on any page, without opening the sampling page. It adds the input to PHONES:
+  LINE IN, or the [deck's track](#take-it-straight-from-the-track). Tapping the IN meter does the same on
   the views that show it. The meter lights up when monitoring is on.
 
 CUE comes on at once when MAIN has already played its takes through since the last change. If not, SCENE blinks and the
@@ -561,8 +554,8 @@ MAIN or a take use it. The own clock isn't sent to the decks.
 
 ### Use it without CDJs
 
-With no player on LINK, Rephrase records whatever plays on LINE IN on its own clock: a turntable, a groovebox, a
-phone. The header reads LINE IN under INPUT. A device that sends a MIDI clock can set the tempo and the beat for you.
+INPUT starts on LINE IN, and Rephrase records whatever plays there on its own clock: a turntable, a groovebox, a
+phone. When the first player comes on LINK, INPUT goes to MASTER, unless you turned it before. A device that sends a MIDI clock can set the tempo and the beat for you.
 See [Follow a MIDI clock](#follow-a-midi-clock).
 
 1. Tap **MASTER** in time with the music, starting on the first beat of a bar. The fourth tap sets the tempo and the
@@ -575,9 +568,8 @@ A tap sets a whole BPM, from 40 to 300. The takes on MAIN follow the new tempo a
 
 Once tapped, the clock keeps its beats after STOP, so the takes you start later still fall on the music around you.
 
-Once a player has been on LINK, LINE IN waits for the players to come back, so a pulled cable doesn't put a
-recording off the beat. Turn SYNC off to record on the own clock anyway. While a player is on LINK, recording LINE IN
-follows the input deck, even with SYNC off.
+With a tempo master on LINK, LINE IN is recorded on its bars, so a synth or a drum machine can join the set. Turn SYNC off to
+record on the own clock instead. When the players leave, the own clock goes on at their tempo.
 
 ### Follow a MIDI clock
 
@@ -597,8 +589,8 @@ Press Start on the device again to line up the beat and the bar.
 When the clock ends, Rephrase's own clock goes on at the same tempo. Turn SYNC off to leave the device's clock
 yourself. If two devices send a clock, the first one leads until it ends.
 
-With SYNC SOURCE on MIDI CLOCK, the players' tempo master no longer leads the takes. INPUT on MASTER records LINE IN on
-the device's beats. You can still pick a deck with INPUT to record it on its own beats.
+With SYNC SOURCE on MIDI CLOCK, the players' tempo master no longer leads the takes. LINE IN is
+recorded on the device's beats. INPUT on MASTER or a deck still takes from that deck's track.
 
 ### Keep takes fresh
 
@@ -1049,7 +1041,7 @@ as over the waveform on SLICE.
 C has a tall lane for each deck that is live: the ones the mixer has on air, or every deck that plays when the mixer does
 not say. A deck that plays but is not on air yet is a thin dim lane. Below them, each take on MAIN or about to be, and the selected one, is a line with
 its number and title, cut where its loop starts again. The round that plays is bright, a round that is still to come in is amber and a recording is red.
-MAIN is at the bottom. LINE IN has a lane when no deck is on the link.
+MAIN is at the bottom. LINE IN has a lane at the top while it is the input.
 
 A and C show up to eight take rows, in pad order. With more takes, the rows go first to the selected one,
 then to those recording or armed, then to those you hear. "N HIDDEN" at the top right counts
@@ -1098,8 +1090,7 @@ The **SELECT** knob follows the view:
 - On view B it goes through the four pages of snapshots, as SHIFT + BAR 1 to 4 do.
 - On view C it zooms the timeline, in to the right and out to the left. The span goes from a quarter to four times the
   one set in Settings, between 1 and 16 bars. Push the knob to go back to the span in Settings.
-- In SAMPLING it moves the window on the deck's track, when that is read
-  [straight from its stick](#take-it-straight-from-the-track). With LINE IN it does nothing.
+- In SAMPLING it moves the window on [the track](#take-it-straight-from-the-track). With LINE IN it does nothing.
 - On views A and D it does nothing.
 
 On the start page, in the settings, the projects and the snapshots page it moves through the choices, and a push takes one.
@@ -1179,7 +1170,6 @@ Settings are written to `rephrase.conf` on the USB stick.
 
 | Setting | Choices or starting value |
 |---|---|
-| CAPTURE | AUTO, LINE IN or DIRECT. See [Take it straight from the track](#take-it-straight-from-the-track). Starts at AUTO. |
 | TAKE NAME | Starts with `{title} {bpm} {n}`. Choose a preset or edit the template on USB. |
 | WARP | REPITCH or SLICE, for new takes. Starts at REPITCH. |
 | MARKER | 1/4, 1/2 or 1 BEAT, for new takes. Starts at 1/2 BEAT. |
@@ -1245,7 +1235,7 @@ input.select  cc  channel=16 controller=102 value=arg-1 out=din
 
 Choosing deck 2 sends CC 102 with value 1 on MIDI channel 16 over DIN. In MASTER mode the mapping
 also follows changes of tempo master among players 1–4. Your external device has to interpret that
-message and switch the audio route. Other actions are `play` and `stop`. The example file lists
+message and switch the audio route. Rephrase itself doesn't need it, as a deck's takes come from its track. Other actions are `play` and `stop`. The example file lists
 control change, note and program change syntax and the available outputs.
 
 ### Clock from another device
@@ -1269,10 +1259,10 @@ The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and t
 
 ## Preview limits
 
-- Rephrase doesn't detect beats from LINE IN. It needs a playing input deck sending beats over LINK, or
+- Rephrase doesn't detect beats from LINE IN. It needs a tempo master sending beats over LINK, or
   [a tapped tempo](#use-it-without-cdjs) or [a MIDI clock](#follow-a-midi-clock) when there is no player.
-- You can pick players 1–4 directly. MASTER follows the network tempo master. Keep the audio feed in sync
-  with that choice when the master changes.
+- You can pick players 1–4 directly. MASTER follows the network tempo master. Players 5 and 6 need
+  LINE IN.
 - There is no key lock for held sounds. A take either changes pitch with the tempo or plays in slices.
 - Sessions are saved on the stick but there is no export of a single take yet.
 
@@ -1281,7 +1271,7 @@ The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and t
 | What you see or hear | What to check |
 |---|---|
 | NO CABLE or ADDRESS... | Check LINK and the switch. Allow a few seconds for automatic addressing. |
-| NO BEATS | Check INPUT and start the selected deck. Rephrase needs beats over LINK to record LINE IN. |
+| NO BEATS | Check INPUT and start the selected deck. |
 | TOO SHORT | There isn't enough audio in memory yet. Wait or choose a shorter length. |
 | TOO SOON | The deck hasn't played for the requested duration. Let it play through another boundary. |
 | THE CHOSEN BARS ARE GONE | The bars you picked by touching the waveform are too old now. Touch it again to pick others. |
@@ -1289,9 +1279,9 @@ The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and t
 | IN moves but you hear nothing | Turn on the input monitor with SHIFT + SAMPLING. |
 | An empty pad starts a recording | Press it again to cancel, and turn SAMPLING off. |
 | You hear a take but OUT doesn't show it | Turn CUE off with SCENE. |
-| The wrong track was recorded | Check the mixer send and INPUT together. LINK carries no audio. |
+| The wrong track was recorded | Check the deck in INPUT. On LINE IN, check the mixer send. |
 | No waveform ahead of the playhead | Check whether the player's media has a readable rekordbox export with analysis. |
-| NO REKORDBOX TRACK ON THE DECK | The track isn't from a rekordbox stick or card. Set CAPTURE to AUTO or LINE IN to record it from LINE IN. |
+| NO REKORDBOX TRACK ON THE DECK | The track isn't from a rekordbox stick or card. Connect the deck to LINE IN and turn INPUT to LINE IN to record it. |
 | REKORDBOX HAS NO BEATS FOR IT | Analyze the track in rekordbox and export it again. |
 | THE TRACK CANNOT BE READ | Check that the drive is still in, and that the file is an MP3, WAV, AIFF or FLAC. |
 | STEMS NEED A COMPUTER | Set `stems_host` as in [Connect a computer](#connect-a-computer) and start Rephrase again. |

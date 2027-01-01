@@ -139,7 +139,8 @@ void shown()
     app::ParamContext ctx;
     ctx.beats = 8;
     CHECK(app::showParam(ParamId::Input, 0, ctx) == "MASTER" && app::showParam(ParamId::Input, 2, ctx) == "DECK 2");
-    CHECK(app::showParam(ParamId::Input, gui::home::kInputMain, ctx) == "MAIN" &&
+    CHECK(app::showParam(ParamId::Input, gui::home::kInputLine, ctx) == "LINE IN" &&
+          app::showParam(ParamId::Input, gui::home::kInputMain, ctx) == "MAIN" &&
           app::showParam(ParamId::Input, gui::home::kInputTake + 2, ctx) == "TAKE 3");
     CHECK(app::showParam(ParamId::Offset, 0, ctx) == "+0 MS" && app::showParam(ParamId::Offset, -12, ctx) == "-12 MS");
     CHECK(app::showParam(ParamId::Window, 0, ctx) == "BAR 1" && app::showParam(ParamId::Window, 128, ctx) == "BAR 33" &&

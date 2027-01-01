@@ -1,4 +1,4 @@
-// Stretches of the players' tracks, read from their drives for the takes (DIRECT). The files come over the network or
+// Stretches of the players' tracks, read from their drives for the takes. The files come over the network or
 // from this machine on the bench, and are decoded on a thread of its own (Role::Tracks), as that takes a second or so.
 // The UI thread says which track it may need, asks for the stretches and reads what became of them.
 #pragma once

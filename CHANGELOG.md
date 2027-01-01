@@ -4,19 +4,25 @@ Newest first. A release is a tagged commit.
 
 ## v0.21.0
 
-Each take's stems now have levels of their own, and the waveform shows the stems you hear.
+Each take's stems now have levels of their own, and the waveform shows the stems you hear. Decks are always sampled from
+their track, and LINE IN is a choice on INPUT for everything else.
 
 ### Compatibility changes
 
 - On the stem page with no stem chosen, a pad selects its take instead of starting or stopping it. Tap MUTE to start and stop takes there.
 - On the stem page, knobs 1 to 4 set the stems instead of the take's usual settings.
-- INPUT on MASTER is always the tempo master with DIRECT. It no longer compares LINE IN with the decks' tracks.
-- CAPTURE on DIRECT never records LINE IN. When the track can't be read, the page says why and a pad takes nothing.
+- INPUT on MASTER or a deck always takes from the deck's track, never from LINE IN. When the track can't be read, the page says why and a pad takes nothing.
+- INPUT has LINE IN between deck 4 and LIBRARY. Turn to it for a deck that can't be read, such as one that streams.
+- The CAPTURE setting is gone, and so is the DIRECT label in the header.
+- LINE IN is cut on the tempo master's bars, or on Rephrase's own clock without one. It no longer waits for players that left.
+- With SYNC SOURCE on MIDI CLOCK, INPUT on MASTER takes from the tempo master's track. Turn to LINE IN to record on the device's beats.
 - The header no longer shows the input deck's loop. The decks show their own.
 
 ### Sampling
 
-- With DIRECT, INPUT picks any of the four decks, and their tracks are opened ahead.
+- INPUT picks any of the four decks, and their tracks are opened ahead.
+- Without players, INPUT starts on LINE IN. It goes to MASTER when the first player comes, unless you turned it before.
+- View C shows LINE IN at the top while it is the input.
 
 ### Stems
 

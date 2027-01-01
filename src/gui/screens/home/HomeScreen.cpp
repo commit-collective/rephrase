@@ -264,7 +264,7 @@ void encoders(DrawList& dl, const HomeView& view, const UiContext& ctx)
         }
         const std::string value = fitted(ctx.measure, TextStyleId::Heading, e.value, width);
         dl.text(x - steadyWidth(ctx, TextStyleId::Heading, value) / 2, kEncValueY, Align::Left, TextStyleId::Heading,
-                e.held       ? withAlpha(p.accent, 0.45f)
+                e.held       ? withAlpha(e.internal ? p.accent : p.text, 0.45f)
                 : e.internal ? p.accent
                 : e.dim      ? p.muted
                              : p.text,
@@ -328,9 +328,10 @@ void titleRow(DrawList& dl, const HomeView& view, const UiContext& ctx, float y,
     char text[64];
     if (link.followed == 0)
         std::snprintf(text, sizeof text,
-                      ! link.lineIn                         ? "NO INPUT DECK"
-                      : link.clock == LinkView::Clock::Midi ? "LINE IN ON THE MIDI CLOCK"
-                                                            : "LINE IN ON THE OWN CLOCK");
+                      ! link.lineIn                           ? "NO INPUT DECK"
+                      : link.clock == LinkView::Clock::Master ? "LINE IN ON THE MASTER'S BEATS"
+                      : link.clock == LinkView::Clock::Midi   ? "LINE IN ON THE MIDI CLOCK"
+                                                              : "LINE IN ON THE OWN CLOCK");
     else
         std::snprintf(text, sizeof text, "DECK %d", link.followed);
     dl.text(kLeft, y, Align::Left, TextStyleId::Label, p.muted, text);
@@ -500,12 +501,7 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
     dl.text(tempoX, kValueY, Align::Left, TextStyleId::ValueL, tempo > 0 && ! waits ? p.text : p.muted, text);
     dl.text(tempoX + tempoW + tk::space[1], kValueY + 4, Align::Left, TextStyleId::Label, p.muted, "BPM");
 
-    // What the takes of a deck are read from: its track, or LINE IN
-    const bool ofDeck = view.link.internal == 0 && view.link.followed != 0, track = ofDeck && view.link.fromTrack;
-    dl.text(kInputX, kLabelY, Align::Centre, TextStyleId::Label, track ? p.sync : p.muted,
-            track    ? "DIRECT"
-            : ofDeck ? "LINE IN"
-                     : "INPUT");
+    dl.text(kInputX, kLabelY, Align::Centre, TextStyleId::Label, p.muted, "INPUT");
     if (view.link.internal != 0)
         dl.text(kInputX, kValueY, Align::Centre, TextStyleId::Heading, p.accent, inputText(view.link.internal));
     else if (view.link.followed != 0)

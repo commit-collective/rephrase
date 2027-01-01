@@ -269,7 +269,7 @@ void Titles::run()
         const auto reading = [this](int i)
         { return waves_[static_cast<std::size_t>(i)].answer.state == TitleAnswer::State::Reading; };
         int wave = reading(kListedWave) ? kListedWave : -1; // picked by hand
-        for (int i = 0; wave < 0 && i < kDeckWaves; ++i)    // DIRECT takes nothing without the input deck's
+        for (int i = 0; wave < 0 && i < kDeckWaves; ++i)    // no take without the input deck's
             if (reading(i) && waves_[static_cast<std::size_t>(i)].answer.key == wanted_)
                 wave = i;
         if (wave < 0 && std::exchange(titleAsked_, false))

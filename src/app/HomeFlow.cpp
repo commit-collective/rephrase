@@ -281,6 +281,8 @@ void Home::moveWindow(int clicks, bool fine) noexcept
 {
     if (window_.on())
         window_.move(clicks * (fine ? view_.takes.gridBeats : window_.beats()));
+    else if (pastWindow())
+        past_.move(clicks * (fine ? view_.takes.gridBeats : past_.beats()));
 }
 
 void Home::pickSnapshotPage(int page)
@@ -443,6 +445,39 @@ void Home::randomBack()
     }
 }
 
+bool Home::ownSound() const noexcept
+{
+    return gui::home::internalInput(picked_) && ! fromLibrary();
+}
+
+bool Home::pastWindow() const noexcept
+{
+    return ownSound() && gui::home::frameOf(view_) == gui::home::Frame::Capture;
+}
+
+// PHONES go round a window on what MAIN or a take played once it is moved, as they do on a track (hearTrack)
+void Home::hearPast()
+{
+    std::int64_t from = 0, to = 0;
+    if (view_.inputMonitor && past_.pinned())
+        if (const auto s = past_.span())
+        {
+            from = static_cast<std::int64_t>(s->startMs * 1e6);
+            to = static_cast<std::int64_t>(s->endMs * 1e6);
+        }
+    if (from == heardPastNs_ && to == heardPastEndNs_)
+        return;
+    engine::TakeCommand c;
+    c.kind = engine::TakeCommand::Kind::HearPast;
+    c.startNs = from;
+    c.endNs = to;
+    c.beatNs = to != 0 ? static_cast<std::int64_t>(past_.turnMs() * 1e6) : 0;
+    if (! engine_.send(c)) // the next frame sends it again
+        return;
+    heardPastNs_ = from;
+    heardPastEndNs_ = to;
+}
+
 void Home::followPast(double nowMs)
 {
     const auto& t = view_.takes;
@@ -456,7 +491,18 @@ void Home::followPast(double nowMs)
     in.deck = beats_.deck;
     in.track = beats_.track;
     in.lengthBeats = engine::takeBeats(t.learnLength ? static_cast<std::uint32_t>(t.loopBeats) : 0, t.lengthBeats);
+    if (pastWindow())
+    {
+        constexpr double kSpareMs = 1000; // the ring moves on while a take is cut from its oldest part
+        in.windowGrid = t.gridBeats;
+        const auto& loop = view_.loop;
+        if (picked_ == gui::home::kInputMain && t.learnLength && loop.over() &&
+            std::lround(loop.to - loop.from) == in.lengthBeats)
+            in.sinceLoop = static_cast<double>(loop.loopBeat - loop.from);
+        in.heldMs = std::max(nowMs - engine_.pastMs() + kSpareMs, sourceMs_);
+    }
     past_.follow(in);
+    hearPast();
     view_.shift = shift_;
     view_.capture.takeBeats = in.lengthBeats;
     const auto frame = gui::home::frameOf(view_);
@@ -521,11 +567,10 @@ void Home::fillCapture(double nowMs)
     v.track = view_.link.fromTrack;
     v.heard = v.track || view_.lineIn || gui::home::internalInput(picked_);
     v.missing = v.track && ! window_.on() ? trackState().why : "";
-    const auto* lane =
-        gui::home::internalInput(picked_) && ! fromLibrary() ? nullptr : gui::home::inputLane(view_.timeline);
+    const auto* lane = ownSound() ? nullptr : gui::home::inputLane(view_.timeline);
     v.beatScale = lane != nullptr ? lane->beatScale : 1.0f;
     fillLoop(nowMs);
-    v.window = v.pinned = false;
+    v.window = v.pinned = v.phones = false;
     v.now = 0;
 
     const int focus = view_.takes.focus;
@@ -537,6 +582,15 @@ void Home::fillCapture(double nowMs)
     const View::Bars next = nextBars(nowMs, focus);
     if (window_.on())
         return fillWindow();
+    if (pastWindow()) // the window alone, where past_ put it
+    {
+        v.pinned = past_.pinned();
+        v.phones = heardPastEndNs_ != 0;
+        v.phonesAt = static_cast<float>(past_.playing());
+        v.other = {};
+        v.round = false;
+        return;
+    }
     if (fromLibrary()) // nothing to take yet
     {
         v.kept = v.other = {};
@@ -677,6 +731,8 @@ bool Home::pastKept()
     return false;
 }
 
+constexpr auto kTooShort = "NOT ENOUGH AUDIO YET";
+
 // The name of the other bars chooses those. Else before now, a touch chooses the bars from there, and after it, what
 // comes next is recorded again.
 void Home::touchWave(int x, int y)
@@ -688,6 +744,13 @@ void Home::touchWave(int x, int y)
         window_.pick(gui::home::wholeTrackAt(y)
                          ? beatAt(wave.grid, static_cast<double>(gui::home::captureShareAt(x)) * seconds * 1000)
                          : window_.centre() + static_cast<double>(gui::home::captureBeatAt(view_, x)));
+        return;
+    }
+    if (pastWindow())
+    {
+        if (! past_.chosen())
+            notify(kTooShort);
+        past_.pick(static_cast<double>(gui::home::captureBeatAt(view_, x)));
         return;
     }
     if (gui::home::otherTagAt(view_, x, y))
@@ -702,13 +765,13 @@ void Home::touchWave(int x, int y)
     if (beats > 0)
         past_.letGo();
     else if (pastKept() && ! past_.touch(beats))
-        notify("NOT ENOUGH AUDIO YET");
+        notify(kTooShort);
 }
 
 void Home::chooseLast()
 {
     if (pastKept() && ! past_.last())
-        notify("NOT ENOUGH AUDIO YET");
+        notify(kTooShort);
 }
 
 bool Home::retro(int slot, const std::optional<PastBars::Span>& bars)
@@ -730,6 +793,8 @@ void Home::keepBars(int slot)
         return;
     }
     const auto bars = past_.span();
+    if (pastWindow() && ! bars)
+        return notify(kTooShort);
     bool kept = false;
     if (slot < 0)
         kept = recRetro(bars);
@@ -739,7 +804,7 @@ void Home::keepBars(int slot)
         if (kept)
             view_.takes.selected = slot;
     }
-    if (kept)
+    if (kept && ! pastWindow())
         past_.letGo();
 }
 } // namespace app

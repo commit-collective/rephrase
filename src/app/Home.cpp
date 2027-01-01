@@ -206,7 +206,10 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
         else if (onStart())
             loadShown(startFocus_);
         else
+        {
             window_.release();
+            past_.release();
+        }
         break;
     case H::Layout:
         if (fxPage())
@@ -433,7 +436,7 @@ void Home::recLetGo()
         askedMs_ = -1;
         break;
     case RecKey::Late::Retro:
-        if (window_.on()) // SHIFT or not, it is what shows
+        if (windowed()) // SHIFT or not, it is what shows
             keepBars(-1);
         else
             recRetro();
@@ -929,7 +932,7 @@ void Home::act(PadAct what, int slot)
         record(slot, false);
         return;
     case PadAct::Retro:
-        if (window_.on())
+        if (windowed())
             keepBars(slot);
         else
             retro(slot);
@@ -1083,7 +1086,7 @@ const std::array<ParamId, 6>& Home::knobs() const noexcept
 }
 const std::array<ParamId, 6>& Home::samplingKnobs() const noexcept
 {
-    return window_.on() || fromLibrary() ? kWindowKnobs : kSamplingKnobs;
+    return pastWindow() ? kPastKnobs : window_.on() || fromLibrary() ? kWindowKnobs : kSamplingKnobs;
 }
 int Home::knobTarget() const noexcept
 {
@@ -1256,11 +1259,18 @@ void Home::edit(const ParamEdit& e)
         if (e.kind == ParamEdit::Kind::Step)
             moveWindow(e.value, e.fine);
         else if (e.kind == ParamEdit::Kind::Reset)
+        {
             window_.release();
+            past_.release();
+        }
         return;
     case ParamId::Jump:
-        if (window_.on() && e.kind == ParamEdit::Kind::Step)
+        if (e.kind != ParamEdit::Kind::Step)
+            return;
+        if (window_.on())
             window_.jump(e.value, param(e.id).def);
+        else if (pastWindow())
+            past_.move(e.value * param(e.id).def);
         return;
     default:
         return;
@@ -1316,7 +1326,7 @@ void Home::fillEncoders(double nowMs)
     for (int knob = 1; knob <= 6; ++knob)
     {
         const ParamId id = knobParam(samplingKnobs(), knob);
-        if ((id == ParamId::Window || id == ParamId::Jump) && ! window_.on()) // the library has no track yet
+        if ((id == ParamId::Window || id == ParamId::Jump) && ! windowed()) // the library has no track yet
             continue;
         int value = 0, start = 0;
         switch (id)
@@ -1346,8 +1356,10 @@ void Home::fillEncoders(double nowMs)
         }
         auto& view = e[static_cast<std::size_t>(knob - 1)];
         view = encoderView(id, value, ctx, start);
-        if (id == ParamId::Window) // gray while it goes with the deck
-            view.dim = ! window_.pinned();
+        if (id == ParamId::Window) // gray while it goes with the input
+            view.dim = ! window_.pinned() && ! past_.pinned();
+        if (id == ParamId::Window && pastWindow())
+            view.value = showBack(past_.beatsBack());
         view.internal = id == ParamId::Input && gui::home::internalInput(value); // MAIN or a take: violet
         // Darker while it cannot move
         view.held = id == ParamId::Input && ! gui::home::deckInput(value) && recording();
@@ -1411,7 +1423,10 @@ void Home::sendSource()
     c.source = picked_ == kInputMain   ? engine::kSourceMain
                : picked_ >= kInputTake ? engine::kSourceTake + picked_ - kInputTake
                                        : engine::kSourceLineIn;
-    sourceSent_ = engine_.send(c); // the queue holds 64: full only if the audio stopped. frame() sends it again
+    constexpr double kTakesEffectMs = 50;
+    sourceMs_ = lastFrameMs_ + kTakesEffectMs;
+    heardPastNs_ = heardPastEndNs_ = 0; // the engine lets go of it with the source
+    sourceSent_ = engine_.send(c);      // the queue holds 64: full only if the audio stopped. frame() sends it again
     sourceAt_ = engine_.sent();
     takeColumnsStale_ = true;
 }
@@ -3555,8 +3570,11 @@ void Home::frame(double nowMs)
     const bool starts = in.frame == gui::home::Frame::Start;
     const bool capture = in.frame == gui::home::Frame::Capture || starts; // the same span and width
     in.widthPx = capture ? static_cast<int>(gui::home::kCaptureWave.w) : gui::home::kTimelineWidth;
-    in.backBars = capture ? gui::home::CaptureView::kBackBars : zoomedBars(backBars_, zoom_);
-    in.aheadBars = capture ? gui::home::CaptureView::kAheadBars : zoomedBars(aheadBars_, zoom_);
+    using Capture = gui::home::CaptureView;
+    in.backBars = pastWindow() ? Capture::kPastBars : capture ? Capture::kBackBars : zoomedBars(backBars_, zoom_);
+    in.aheadBars = pastWindow() ? Capture::kPastAheadBars
+                   : capture    ? Capture::kAheadBars
+                                : zoomedBars(aheadBars_, zoom_);
     in.history = picked_ >= gui::home::kInputTake ? &takeHistory_ : &history_;
     in.output = &mainHistory_;
     in.takes = &view_.takes;

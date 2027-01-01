@@ -574,8 +574,8 @@ def check_bars(r, c):
 
 
 def check_sources(r, c):
-    """With INPUT on MAIN or a take, PHONES play it, SHIFT + a pad catches it, and REC records it: a take of the take on
-    air, on the same bar. LINE IN is not heard."""
+    """With INPUT on MAIN or a take, PHONES play it, and a pad or REC takes the window on what it played at once, moved
+    or not: a take of the take on air, on the same bar. PHONES go round a window that was moved. LINE IN is not heard."""
     p, s = Panel(r), r.session
     log, want = take_on_main(r, c, 0)
 
@@ -591,12 +591,19 @@ def check_sources(r, c):
     phones("phones_main", ph)
     met = pairs(main, ph)
     c.expect(len(met) >= MATCHED and all(a.left == b.left for a, b in met), "PHONES are not with MAIN: %s" % met)
-    p.shift_pad(2)
-    done = log.wait("finished:", 3, s.pump)
-    c.expect(done and "TAKE 3" in done and "4 beats" in done, "SHIFT + a pad does not catch MAIN: %s" % log.recent())
+    p.pad(2)
+    done = log.wait("finished:", 1, s.pump)
+    c.expect(done and "TAKE 3" in done and "4 beats" in done, "a pad does not take MAIN's window: %s" % log.recent())
+    s.send("enc %d -2" % BROWSE)
+    s.pump(1)
+    s.shot(os.path.join(OUT, "sources_window.png"))
+    main, ph = (decode(x) for x in s.record_both(3.0))
+    phones("phones_window", ph)
+    met = pairs(main, ph)
+    c.expect(len(met) >= MATCHED and all(a.left == b.left for a, b in met), "the window is not with MAIN: %s" % met)
     p.press(REC)
-    done = log.wait("finished:", 6, s.pump)
-    c.expect(done and "TAKE 2" in done and "4 beats" in done, "REC does not record take 2 from MAIN: %s" % done)
+    done = log.wait("finished:", 1, s.pump)
+    c.expect(done and "TAKE 2" in done and "4 beats" in done, "REC does not take the moved window: %s" % log.recent())
     p.press(LIVE_SAMPLING)
     c.expect(log.wait("MODE PERFORMING", 3, s.pump), "SAMPLING does not leave sampling")
     p.pad(0)  # take 1 off and take 2 on, on the same bar

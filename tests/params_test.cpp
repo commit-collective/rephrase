@@ -128,6 +128,11 @@ void specials()
         CHECK(app::knobParam(app::kWindowKnobs, knob) == app::knobParam(app::kSamplingKnobs, knob));
     CHECK(app::knobParam(app::kWindowKnobs, 5) == ParamId::Window &&
           app::knobParam(app::kWindowKnobs, 6) == ParamId::Jump);
+    for (int knob = 1; knob <= 6; ++knob) // one on what played has both
+        CHECK(app::knobParam(app::kPastKnobs, knob) ==
+              app::knobParam(knob <= 4 ? app::kSamplingKnobs : app::kWindowKnobs, knob));
+    CHECK(app::showBack(0) == "NOW" && app::showBack(4) == "-1 BAR" && app::showBack(8) == "-2 BARS" &&
+          app::showBack(6) == "-1.2 BARS");
     for (int knob = 4; knob <= 6; ++knob) // START, LENGTH and POSITION stay under the same hand on each page
         CHECK(app::knobParam(app::kSliceKnobs, knob) == app::knobParam(app::kTakeKnobs, knob) &&
               app::knobParam(app::kGrooveKnobs, knob) == app::knobParam(app::kTakeKnobs, knob));

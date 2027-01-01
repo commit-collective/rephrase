@@ -16,6 +16,7 @@ their track, and LINE IN is a choice on INPUT for everything else.
 - The CAPTURE setting is gone, and so is the DIRECT label in the header.
 - LINE IN is cut on the tempo master's bars, or on Rephrase's own clock without one. It no longer waits for players that left.
 - With SYNC SOURCE on MIDI CLOCK, INPUT on MASTER takes from the tempo master's track. Turn to LINE IN to record on the device's beats.
+- With INPUT on MAIN or a take, a pad or REC on the sampling page takes what just played, in the window. It no longer records the next bars.
 - The header no longer shows the input deck's loop. The decks show their own.
 
 ### Sampling
@@ -23,7 +24,7 @@ their track, and LINE IN is a choice on INPUT for everything else.
 - INPUT picks any of the four decks, and their tracks are opened ahead.
 - Without players, INPUT starts on LINE IN. It goes to MASTER when the first player comes, unless you turned it before.
 - View C shows LINE IN at the top while it is the input.
-- SHIFT + REC and SHIFT + a free pad also catch what MAIN or a take just played, with INPUT on it.
+- With INPUT on MAIN or a take, the sampling page has one window on what just played. SELECT, WINDOW, JUMP or a touch moves it back, and PHONES go round it.
 - A cyan line shows where PHONES are in a window you moved.
 - LIBRARY has a SEARCH for titles and artists, over ALL TRACKS.
 

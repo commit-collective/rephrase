@@ -209,6 +209,84 @@ void jumps()
     CHECK(! l.touch(1) && l.bars.brokenMs() == 0);
 }
 
+// A window on what MAIN or a take played: it goes with the input until it is moved
+void window()
+{
+    const auto at = [](const Deck& d, double from, double to)
+    {
+        const auto v = d.view();
+        return v.kept.mark == View::Mark::Window && std::fabs(static_cast<double>(v.kept.from) - from) < 0.2 &&
+               std::fabs(static_cast<double>(v.kept.to) - to) < 0.2;
+    };
+    Deck d;
+    d.in.windowGrid = 4;
+    d.beats(4);
+    CHECK(! d.bars.chosen() && ! d.bars.span()); // nothing that long played yet
+    d.beats(1);
+    CHECK(d.bars.chosen() && ! d.bars.pinned() && at(d, -4, 0));
+    d.beats(3);
+    CHECK(at(d, -7, -3)); // up to the last boundary
+    d.beats(25);          // the first beat of bar 9
+    d.bars.move(-4);
+    CHECK(d.bars.pinned() && at(d, -8, -4) && d.bars.beatsBack() == 4);
+    d.beats(3); // it stays on its beats
+    CHECK(at(d, -11, -7) && d.bars.beatsBack() == 4 && near(d.bars.playing(), -8));
+    CHECK(near(d.bars.turnMs(), 1000 + 32 * 500));
+    const auto s = d.bars.span();
+    CHECK(s && near(s->startMs, 1000 + 24 * 500) && near(s->endMs, 1000 + 28 * 500) && s->beats == 4 &&
+          s->barBeat == 1);
+    d.bars.move(-1000); // as far as it was heard
+    CHECK(at(d, -35, -31));
+    d.bars.move(-4);
+    CHECK(at(d, -35, -31));
+    d.bars.move(1000); // back to the last ones
+    CHECK(! d.bars.pinned() && at(d, -7, -3) && d.bars.beatsBack() == 0);
+    d.bars.pick(-13); // in the bar from -15
+    CHECK(d.bars.pinned() && at(d, -15, -11));
+    d.in.lengthBeats = 8; // from there on
+    d.frame();
+    CHECK(d.bars.pinned() && at(d, -15, -7));
+    d.in.lengthBeats = 16; // no room for that
+    d.frame();
+    CHECK(! d.bars.pinned() && at(d, -19, -3));
+    d.in.lengthBeats = 1;
+    d.frame();
+    d.bars.pick(-4.5); // one beat
+    CHECK(d.bars.pinned() && at(d, -5, -4));
+    d.bars.release();
+    CHECK(! d.bars.pinned() && at(d, -4, -3));
+    d.in.windowGrid = 1; // on each beat
+    d.frame();
+    CHECK(at(d, -1, 0));
+    // Its audio goes: it is with the input again
+    d.in.lengthBeats = 4;
+    d.frame();
+    d.bars.move(-8);
+    CHECK(d.bars.pinned());
+    d.in.heldMs = d.in.nowMs - 10 * 500;
+    d.beats(1);
+    CHECK(! d.bars.pinned() && at(d, -4, 0));
+    d.bars.move(-4); // what is left
+    CHECK(d.bars.pinned() && at(d, -8, -4));
+    d.in.windowGrid = 0; // another page
+    d.frame();
+    CHECK(! d.bars.chosen() && ! d.bars.pinned());
+    // A loop from beat 2 of a bar: its last whole round
+    Deck r;
+    r.in.windowGrid = 4;
+    r.in.lengthBeats = 8;
+    r.beats(21); // beat 20
+    r.in.sinceLoop = 3;
+    r.frame();
+    CHECK(! r.bars.pinned() && at(r, -11, -3));
+    // A long one stays on the page
+    Deck l;
+    l.in.windowGrid = 4;
+    l.beats(101);
+    l.bars.move(-1000);
+    CHECK(at(l, -60, -56));
+}
+
 } // namespace
 
 int main()
@@ -218,6 +296,7 @@ int main()
     tempo();
     track();
     jumps();
+    window();
     if (failures == 0)
         std::printf("past bars: all passed\n");
     return failures == 0 ? 0 : 1;

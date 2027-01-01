@@ -25,6 +25,10 @@ public:
         int deck = 0;
         std::uint64_t track = 0;
         int lengthBeats = 4; // a take's
+        int windowGrid = 0;  // GRID for a window on them, 0 for none: then only what is touched is chosen
+        double sinceLoop =
+            -1;            // beats since the loop that sets the length came round, and the window ends there. -1: none
+        double heldMs = 0; // a window starts no earlier: the audio before it is gone
     };
     // Every frame, whatever shows: the bars are there when SAMPLING is opened
     void follow(const Input& in);
@@ -34,8 +38,25 @@ public:
     bool touch(double beats);
     // The take's length up to the last whole bar is chosen. False when that has not played.
     bool last();
-    void letGo() noexcept { chosen_ = -1; }
+    void letGo() noexcept
+    {
+        chosen_ = -1;
+        pinned_ = false;
+    }
     bool chosen() const noexcept { return chosen_ >= 0; }
+
+    // The window, as DirectWindow is one on a deck's track: the take's length up to the last boundary of GRID that
+    // played, or the loop's last round, until it is moved. It goes with the input again once it is back there, or when
+    // its audio is gone.
+    bool windowed() const noexcept { return in_.windowGrid > 0; }
+    bool pinned() const noexcept { return pinned_; }
+    void release() noexcept;
+    void move(int beats) noexcept;    // as far as there is audio
+    void pick(double beats) noexcept; // from the bar there on, in beats from now
+    int beatsBack() const noexcept;   // from its end to the last boundary
+    int beats() const noexcept { return length_; }
+    double playing() const noexcept; // where something that goes round it with the input's beat is, in beats from now
+    double turnMs() const noexcept;  // and when it last was at its start
 
     // The chosen beats, as they were heard: at the tempo they had, whatever it is now
     struct Span
@@ -70,7 +91,7 @@ private:
         double ms = 0, bpm = 0;
         std::uint32_t track = 0;
     };
-    static constexpr int kHeld = 12, kShown = gui::home::CaptureView::kBackBars;
+    static constexpr int kHeld = 20, kShown = gui::home::CaptureView::kBackBars;
     static constexpr std::int64_t kHeardBeats = std::int64_t{4} * kHeld;
 
     void clear() noexcept;
@@ -80,6 +101,11 @@ private:
     void place(std::int64_t bar, double startMs);
     bool choose(std::int64_t bar) noexcept;
     void choose() noexcept;
+    void followWindow() noexcept;
+    void pinAt(std::int64_t first) noexcept;
+    std::int64_t boundary() const noexcept; // the last one that played
+    std::int64_t oldestBeat() const noexcept;
+    double msOf(std::int64_t beat) const noexcept;
     const Bar& at(std::int64_t bar) const noexcept { return bars_[static_cast<std::size_t>(bar % kHeld)]; }
     Heard& heard(std::int64_t beat) noexcept { return beats_[static_cast<std::size_t>(beat % kHeardBeats)]; }
     const Heard& heard(std::int64_t beat) const noexcept
@@ -92,15 +118,17 @@ private:
 
     Input in_; // the last frame's
     bool running_ = false;
-    std::int64_t beat_ = 0; // the last packet's, counted from the first bar's downbeat
-    double position_ = 0;   // now, in beats
-    double sinceMs_ = 0;    // when the first beat came
-    std::int64_t bar_ = 0;  // the one that plays. It never goes back
+    std::int64_t beat_ = 0;  // the last packet's, counted from the first bar's downbeat
+    double position_ = 0;    // now, in beats
+    double sinceMs_ = 0;     // when the first beat came
+    std::int64_t first_ = 0; // and which it was
+    std::int64_t bar_ = 0;   // the one that plays. It never goes back
     std::array<Bar, kHeld> bars_{};
     std::array<Heard, kHeardBeats> beats_{};
     double brokenMs_ = 0;
     std::int64_t chosen_ = -1, touched_ = 0; // the chosen range's first beat, and the bar it was touched on
     int length_ = 0;                         // and its beats
     std::int64_t latest_ = 0;                // where it could end at most, when it was touched
+    bool pinned_ = false;                    // the window was moved
 };
 } // namespace app

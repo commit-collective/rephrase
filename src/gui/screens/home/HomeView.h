@@ -308,17 +308,19 @@ inline constexpr int kTimelinePx = 780; // its widest on the screen
 struct CaptureView
 {
     static constexpr int kBackBars = 6, kAheadBars = 6; // what shows on each side of now
-    bool beats = false;                                 // the input gives beats
-    bool heard = false;                                 // LINE IN, the deck's track or Rephrase itself can be recorded
-    bool track = false;                                 // takes come from a track, not from LINE IN
-    std::string missing;                                // why the track cannot be taken, empty when it can
+    // With a window on what Rephrase played, which has nothing ahead: what shows before now, and the most it goes back
+    static constexpr int kPastBars = 15, kPastAheadBars = 1;
+    bool beats = false;  // the input gives beats
+    bool heard = false;  // LINE IN, the deck's track or Rephrase itself can be recorded
+    bool track = false;  // takes come from a track, not from LINE IN
+    std::string missing; // why the track cannot be taken, empty when it can
     float beatScale = 1;
     enum class Mark : std::uint8_t // what a stretch of bars is
     {
         Coming, // what the next take would record, or the armed one will
         Chosen, // the past ones a pad keeps
         Recording,
-        Window, // the part of the deck's track that a pad takes at once (app/DirectWindow.h)
+        Window, // the part of the deck's track, or of what Rephrase played, that a pad takes at once
     };
     struct Bars
     {
@@ -348,7 +350,7 @@ struct CaptureView
     bool window = false;            // `kept` is a window on the deck's track, and there is no `other`
     bool pinned = false;            // it was moved: the page stands still round it
     float now = 0;                  // where the deck is then. All the places here are from the middle of the page
-    bool phones = false;            // PHONES go round a window that was moved,
+    bool phones = false;            // PHONES go round a window that was moved, on a track or not,
     float phonesAt = 0;             // and are here in it
     std::array<base::WaveColumn, kTimelinePx> whole{}; // the whole track
     float wholePhones = 0;                             // where PHONES are in it, as the next ones

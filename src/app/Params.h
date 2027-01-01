@@ -202,6 +202,9 @@ inline constexpr std::array<ParamId, 6> kSamplingKnobs{ParamId::Input,  ParamId:
 // With a window on a track, which is cut on the track's own beats
 inline constexpr std::array<ParamId, 6> kWindowKnobs{ParamId::Input, ParamId::Length, ParamId::Grid,
                                                      ParamId::None,  ParamId::Window, ParamId::Jump};
+// With one on what MAIN or a take played, which is cut on the beats as LINE IN is
+inline constexpr std::array<ParamId, 6> kPastKnobs{ParamId::Input,  ParamId::Length, ParamId::Grid,
+                                                   ParamId::Offset, ParamId::Window, ParamId::Jump};
 inline constexpr std::array<ParamId, 6> kTakeKnobs{ParamId::Level, ParamId::Pitch, ParamId::Filter,
                                                    ParamId::Start, ParamId::Loop,  ParamId::Position};
 inline constexpr std::array<ParamId, 6> kSliceKnobs{ParamId::Warp,  ParamId::Marker, ParamId::SliceGap,
@@ -569,6 +572,16 @@ inline std::string showParam(ParamId id, int value, const ParamContext& c)
         return kGapNames[static_cast<std::size_t>(std::clamp(value, p.min, p.max))];
     }
     return {};
+}
+
+// WINDOW over what just played: how far back it is, in bars and beats
+inline std::string showBack(int beats)
+{
+    if (beats <= 0)
+        return "NOW";
+    const int bars = beats / 4, rest = beats % 4;
+    return "-" + std::to_string(bars) + (rest == 0 ? "" : "." + std::to_string(rest)) +
+           (bars == 1 && rest == 0 ? " BAR" : " BARS");
 }
 
 // The encoder strip's entry for a knob's parameter at `value`. Dim where a reset puts it, from `start` for GRID and

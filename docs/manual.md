@@ -121,7 +121,8 @@ Choose a fixed length to ignore the player's loop and use your own grid. With IN
 
 Tap a knob's name or value to reset it. INPUT returns to MASTER, LENGTH to LOOP, and GRID and OFFSET
 to their startup values. A value shows gray where a tap would put it, and white once you move it. Knobs 5 and 6
-do nothing here, except with [a window on a track](#take-it-straight-from-the-track).
+do nothing here, except with a window on [a track](#take-it-straight-from-the-track) or on
+[Rephrase's own sound](#record-rephrases-own-sound).
 
 ### Record, replace or cancel
 
@@ -272,8 +273,29 @@ or not. Use it to bounce a few takes into one, or to keep a take's pitch and fil
 take.
 
 These choices show in violet, on the knob, in the header and above the waveform. The takes are cut on the
-tempo master's beats, or on Rephrase's own clock when it leads, with the same LENGTH, GRID and OFFSET. While the input monitor is on, PHONES play MAIN or that take
-instead of LINE IN. SHIFT + REC and SHIFT + a free pad catch what just played there, from the moment you turned INPUT to it.
+tempo master's beats, or on Rephrase's own clock when it leads, with the same LENGTH, GRID and OFFSET. While the input
+monitor is on, PHONES play MAIN or that take instead of LINE IN.
+
+The sampling page has one red window here, as it has on a deck's track. It is on what you just heard, and a pad takes it at
+once.
+
+| Do this | What happens |
+|---|---|
+| Nothing | The window is on the last beats that played, up to the last step of GRID, four beats at most. |
+| Turn SELECT or 5 WINDOW | Moves the window back by its own length. With SHIFT, by one step of GRID. It then stays on what it is on. |
+| Turn 6 JUMP | Moves it by 32 beats, or as far as there is sound. |
+| Touch the waveform | Puts the window on the bar you touch. |
+| Push SELECT, or tap WINDOW | Brings the window back to what just played. |
+| Press a free pad, or REC for the next one | Takes the window. SHIFT makes no difference. |
+| Hold REC and press a pad | Takes the window over that pad's take. |
+
+WINDOW shows how many bars back the window is, or NOW while it follows. It reaches back as far as the waveform shows, 15
+bars, and no more than about 30 seconds. It starts from the moment you turned INPUT to MAIN or the take. When the sound
+in a window you moved is too old, the window goes back to what just played. Until there is enough to take, the page shows
+no window and a pad says NOT ENOUGH AUDIO YET.
+
+Move the window and PHONES go round it, in time with the beat. The cyan line shows where they are. On the other pages, REC
+takes the next bars and SHIFT + REC the last ones.
 
 While a take waits or records, INPUT can't move to or from LINE IN, MAIN or a take. It goes darker until the
 take is complete. The take INPUT records from can't be deleted or recorded again while another pad records
@@ -945,7 +967,7 @@ that snapshot, its loop starts once those beats of its own takes have played. A 
 one. An arrangement does not record loops, and undo does not change the loop that plays.
 
 The loop holds what Rephrase plays, not the decks. MAIN's effect plays over it, and a recording from MAIN catches both.
-To keep a loop as a take, turn INPUT to MAIN and leave LENGTH on LOOP. A loop of 2, 4, 8 or 16 beats is recorded whole,
+To keep a loop as a take, turn INPUT to MAIN and leave LENGTH on LOOP. A loop of 2, 4, 8 or 16 beats is taken whole,
 from its IN.
 With any other length the take has LENGTH's fallback, 4 beats to begin with, and starts on your GRID.
 While a loop is on, the box at the top right shows its length on every page. The word REPEAT next to MODE blinks

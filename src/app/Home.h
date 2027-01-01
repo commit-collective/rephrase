@@ -509,8 +509,12 @@ private:
     void hearTrack(double nowMs);
     void centreOnWindow(DeckClock& deck, double nowMs) const;
     bool takeWindow(int slot, bool spare);
-    bool barsChosen() const noexcept { return window_.on() || past_.chosen(); } // what a pad or REC takes is on screen
-    bool cancelDirect(int slot);                                                // false when the pad waits for none
+    bool ownSound() const noexcept;                                         // INPUT is on MAIN or a take
+    bool pastWindow() const noexcept;                                       // and its window shows
+    bool windowed() const noexcept { return window_.on() || pastWindow(); } // a pad or REC takes what the window is on
+    void hearPast();
+    bool barsChosen() const noexcept { return windowed() || past_.chosen(); } // what a pad or REC takes is on screen
+    bool cancelDirect(int slot);                                              // false when the pad waits for none
     void takeSnapshot();
     void coverDirects();
     void liftDirects();
@@ -738,8 +742,10 @@ private:
         bool operator==(const Beats&) const noexcept = default;
     };
     static Beats beatsOf(const prolink::Player& p, int number, double nowMs);
-    Beats beats_, masterBeats_; // the input's, and those the takes play on
-    PastBars past_;             // the input's last bars
+    Beats beats_, masterBeats_;                         // the input's, and those the takes play on
+    PastBars past_;                                     // the input's last bars
+    std::int64_t heardPastNs_ = 0, heardPastEndNs_ = 0; // what PHONES go round of them, 0 for none
+    double sourceMs_ = 0;                               // when MAIN or the take became the input
     prolink::TrackKey heardOf_; // the track in PHONES, its analysis and its number there (engine/TrackSound.h)
     const prolink::TrackWave* heardWave_ = nullptr;
     std::uint8_t heardId_ = 0;

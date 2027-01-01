@@ -196,6 +196,11 @@ void Engine::publishBeat(std::uint64_t next) noexcept
     beat_.publish();
 }
 
+double Engine::pastMs() const noexcept
+{
+    return static_cast<double>(internal_.capacity()) * 1000.0 / sampleRate_;
+}
+
 std::uint32_t Engine::takeCapacity() const noexcept
 {
     return static_cast<std::uint32_t>(std::ceil(kLongestTake * framesPerBeat(kSlowestBpm, sampleRate_))) + kSeamFrames;
@@ -270,6 +275,7 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         {
             internal_.forget(); // what the ring held was the old source's
             inputMonitor_.cut();
+            heardPast_.on = false;
             (void)takeWave_.split.take(); // the column begun too
             takeWave_.filled = 0;
         }
@@ -290,6 +296,17 @@ void Engine::command(const TakeCommand& c, std::uint64_t now) noexcept
         (void)bank_.retro(c.slot, c.buffer, c.capacity, sourceRing(), c.spare, span);
         break;
     }
+    case K::HearPast:
+        if (c.endNs == 0 && ! heardPast_.on)
+            break;
+        inputMonitor_.cut();
+        heardPast_ = {};
+        if (c.endNs > c.startNs && clockSet_)
+            heardPast_ = {.on = true,
+                          .from = frameAt(c.startNs) + inputLatency_,
+                          .frames = frameAt(c.endNs) - frameAt(c.startNs),
+                          .start = frameAt(c.beatNs) + inputLatency_};
+        break;
     case K::Cancel:
         bank_.cancel(c.slot);
         break;
@@ -534,13 +551,16 @@ void Engine::process(const hal::AudioIO& io) noexcept
         float* pr = at(out[3], done);
         // The monitor plays the source: LINE IN, the take it is, or what the takes play on MAIN
         const bool lineIn = source_ == kSourceLineIn;
-        fadeTakes(phonesL_.data(), phonesR_.data(), n, takesHeard || (monitor && source_ == kSourceMain),
+        const bool past = ! lineIn && checkPast();
+        fadeTakes(phonesL_.data(), phonesR_.data(), n, takesHeard || (monitor && source_ == kSourceMain && ! past),
                   phonesTakesGain_);
         phonesAlign_.process(phonesL_.data(), phonesR_.data(), pl, pr, n, monitor && lineIn, roundTrip_);
         if (clockSet_)
             trackSound_.process(pl, pr, n, heardNs(first + static_cast<std::uint64_t>(done)), 1e9 / sampleRate_);
         if (lineIn)
             inputMonitor_.process(atIn(in[0], done), atIn(in[1], done), pl, pr, n, monitor);
+        else if (past)
+            hearPast(n, pl, pr, monitor);
         else if (tap) // not twice, when it is in PHONES already
             inputMonitor_.process(tapL_.data(), tapR_.data(), pl, pr, n,
                                   monitor && ! (takesHeard && bank_.onMain(source_ - kSourceTake)));
@@ -593,6 +613,51 @@ void Engine::process(const hal::AudioIO& io) noexcept
         loadSum_.store(loadSum_.load(std::memory_order_relaxed) + static_cast<std::uint32_t>(load * 10000.0f),
                        std::memory_order_relaxed);
         loadCount_.store(loadCount_.load(std::memory_order_relaxed) + 1, std::memory_order_release);
+    }
+}
+
+// Whether PHONES go round what the source played. Once it is gone from the ring, they play the source again.
+bool Engine::checkPast() noexcept
+{
+    auto& h = heardPast_;
+    if (! h.on)
+        return false;
+    const double from = h.from + settings_.offsetFrames;
+    if (from >= 0 && h.frames >= 1 &&
+        internal_.holds(static_cast<std::uint64_t>(from), static_cast<std::uint64_t>(from + h.frames)))
+        return true;
+    h.on = false;
+    inputMonitor_.cut();
+    return false;
+}
+
+// The block that the ring just got is where the source is now. What it played then is at the same place in its turn.
+void Engine::hearPast(int frames, float* phonesL, float* phonesR, bool on) noexcept
+{
+    const auto& h = heardPast_;
+    const auto length = static_cast<std::int64_t>(h.frames);
+    const auto from = static_cast<std::uint64_t>(h.from + settings_.offsetFrames);
+    const double since = static_cast<double>(internal_.written()) - frames - h.start - settings_.offsetFrames;
+    const double turn = std::fmod(since, h.frames);
+    auto at = std::min(static_cast<std::int64_t>(turn < 0 ? turn + h.frames : turn), length - 1);
+    for (int done = 0; done < frames;)
+    {
+        const int n = static_cast<int>(std::min<std::int64_t>(frames - done, length - at));
+        internal_.read(from + static_cast<std::uint64_t>(at), static_cast<std::size_t>(n), pastPart_.data());
+        for (std::size_t i = 0; i < static_cast<std::size_t>(n); ++i) // the take's own sound is in the ring by now
+        {
+            tapL_[i] = pastPart_[2 * i];
+            tapR_[i] = pastPart_[2 * i + 1];
+        }
+        inputMonitor_.process(tapL_.data(), tapR_.data(), phonesL != nullptr ? phonesL + done : nullptr,
+                              phonesR != nullptr ? phonesR + done : nullptr, n, on);
+        done += n;
+        at += n;
+        if (at >= length)
+        {
+            at = 0;
+            inputMonitor_.cut();
+        }
     }
 }
 

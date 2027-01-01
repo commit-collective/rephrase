@@ -63,6 +63,8 @@ struct TakeCommand
         Stop,       // the transport: the takes on MAIN stop on the next bar, at once the second time
         Controls,   // slot, controls: performing mode's knobs
         Source,     // source: what the takes armed from now on are cut from
+        HearPast,   // startNs, endNs, beatNs: PHONES go round what the source played then in its place, with the input
+                    // monitor on, and were at its start at beatNs. endNs 0: as it plays again
         Restore,    // slot, restored: a whole take put back
         Rebind,     // slot, take, buffer, stems: a whole take's audio, moved or just split
         Switch,     // slot, pad: its part of a snapshot, staged
@@ -173,6 +175,7 @@ public:
 
     // The takes. [UI]
     double rate() const noexcept { return sampleRate_; }
+    double pastMs() const noexcept;              // how long what Rephrase plays is kept, for takes of it
     std::uint32_t takeCapacity() const noexcept; // frames a take's buffer holds: 32 beats at kSlowestBpm
     bool send(const TakeCommand& c) noexcept
     {
@@ -243,10 +246,11 @@ private:
     std::atomic<bool> phonesTakes_{true};
     float phonesTakesGain_ = 1; // the audio thread's, ramps toward phonesTakes_
     static constexpr int kScratchFrames = kPeriodMax;
-    std::array<float, kScratchFrames> mainL_{}, mainR_{};     // what plays, then MAIN
-    std::array<float, kScratchFrames> phonesL_{}, phonesR_{}; // what plays, for PHONES
-    std::array<float, kScratchFrames> tapL_{}, tapR_{};       // the take recorded from, as it sounds
-    std::array<float, kScratchFrames> wetL_{}, wetR_{};       // the take watched, after its effects
+    std::array<float, kScratchFrames> mainL_{}, mainR_{};           // what plays, then MAIN
+    std::array<float, kScratchFrames> phonesL_{}, phonesR_{};       // what plays, for PHONES
+    std::array<float, kScratchFrames> tapL_{}, tapR_{};             // the take recorded from, as it sounds
+    std::array<float, kScratchFrames> wetL_{}, wetR_{};             // the take watched, after its effects
+    std::array<float, 2 * std::size_t{kScratchFrames}> pastPart_{}; // what PHONES go round, interleaved
     PhonesAlign phonesAlign_;
     TrackSound trackSound_;
     std::atomic<float> loadAvg_{0}, loadMax_{0}, meterMax_{0};
@@ -262,6 +266,14 @@ private:
     std::vector<float> internalStorage_;
     CaptureRing internal_;
     int source_ = kSourceLineIn;
+    struct
+    {
+        bool on = false;
+        double from = 0, frames = 0; // in the ring, before OFFSET
+        double start = 0;            // a frame it is at its start on
+    } heardPast_;
+    bool checkPast() noexcept;
+    void hearPast(int frames, float* phonesL, float* phonesR, bool on) noexcept;
     TakeBank bank_;
     TakeSettings settings_;
     std::vector<float> effectStorage_; // the takes' effects' and MAIN's

@@ -9,7 +9,8 @@ namespace app
 {
 namespace
 {
-constexpr double kSteady = 2e-4; // of a tempo: less is the same one, reported again
+constexpr double kSteady = 2e-4;                                    // of a tempo: less is the same one, reported again
+constexpr int kWindowBeats = 4 * gui::home::CaptureView::kPastBars; // a window stays on the page
 } // namespace
 
 void PastBars::clear() noexcept
@@ -24,6 +25,8 @@ void PastBars::follow(const Input& in)
     const auto& c = in.clock;
     if (in.source != in_.source || in.deck != in_.deck || in.track != in_.track)
         clear();
+    if ((in.windowGrid > 0) != windowed())
+        letGo();
     if (! c.valid || c.bpm <= 0 || c.barBeat < 1)
     {
         clear();
@@ -42,6 +45,7 @@ void PastBars::follow(const Input& in)
         beat_ = c.barBeat - 1;
         bar_ = 0;
         sinceMs_ = c.beatMs;
+        first_ = beat_;
         place(0, c.beatMs - static_cast<double>(beat_) * msPerBeat());
         heard(beat_) = {c.beatMs, c.bpm, in.trackBeat};
     }
@@ -52,10 +56,97 @@ void PastBars::follow(const Input& in)
         ++bar_;
         place(bar_, c.beatMs + static_cast<double>(4 * bar_ - beat_) * msPerBeat());
     }
+    if (windowed())
+        return followWindow();
     if (chosen() && in.lengthBeats != length_)
         choose();
     if (chosen() && chosen_ < 4 * oldest(length_))
         letGo();
+}
+
+void PastBars::followWindow() noexcept
+{
+    length_ = in_.lengthBeats;
+    if (pinned_)
+        pinAt(chosen_); // another LENGTH may not fit from there, and its audio goes
+    if (! pinned_)
+        release();
+}
+
+void PastBars::release() noexcept
+{
+    pinned_ = false;
+    if (! windowed() || ! running_)
+        return;
+    const auto first = boundary() - length_;
+    chosen_ = first >= oldestBeat() ? first : -1;
+}
+
+void PastBars::pinAt(std::int64_t first) noexcept
+{
+    pinned_ = first >= oldestBeat() && first < boundary() - length_;
+    chosen_ = pinned_ ? first : -1;
+    if (! pinned_)
+        release();
+}
+
+void PastBars::move(int beats) noexcept
+{
+    if (! windowed() || ! chosen() || beats == 0)
+        return;
+    const std::int64_t grid = std::clamp(in_.windowGrid, 1, 4);
+    const auto oldest = (oldestBeat() + grid - 1) / grid * grid;
+    // At its oldest already, a turn further back leaves it there
+    pinAt(beats < 0 ? std::max(chosen_ + beats, std::min(oldest, chosen_)) : chosen_ + beats);
+}
+
+void PastBars::pick(double beats) noexcept
+{
+    if (! windowed() || ! chosen())
+        return;
+    const int unit = std::clamp(length_, 1, 4);
+    const auto first = static_cast<std::int64_t>(std::floor((position_ + beats) / unit)) * unit;
+    const auto oldest = (oldestBeat() + unit - 1) / unit * unit;
+    pinAt(std::max(first, oldest));
+}
+
+int PastBars::beatsBack() const noexcept
+{
+    return pinned_ ? static_cast<int>(boundary() - chosen_) - length_ : 0;
+}
+
+double PastBars::playing() const noexcept
+{
+    return static_cast<double>(chosen_) + std::fmod(position_ - static_cast<double>(chosen_), std::max(length_, 1)) -
+           position_;
+}
+
+double PastBars::turnMs() const noexcept
+{
+    const auto turns = static_cast<std::int64_t>(position_ - static_cast<double>(chosen_)) / std::max(length_, 1);
+    return msOf(chosen_ + turns * length_);
+}
+
+std::int64_t PastBars::boundary() const noexcept
+{
+    if (in_.sinceLoop >= 0)
+        return std::llround(position_ - in_.sinceLoop);
+    const int grid = std::clamp(in_.windowGrid, 1, 4);
+    return static_cast<std::int64_t>(position_) / grid * grid;
+}
+
+std::int64_t PastBars::oldestBeat() const noexcept
+{
+    auto beat = std::max({first_, beat_ - kHeardBeats + 1,
+                          static_cast<std::int64_t>(std::ceil(position_ - static_cast<double>(kWindowBeats)))});
+    while (beat <= beat_ && heard(beat).ms < in_.heldMs)
+        ++beat;
+    return beat;
+}
+
+double PastBars::msOf(std::int64_t beat) const noexcept
+{
+    return beat <= beat_ ? heard(beat).ms : in_.clock.beatMs + static_cast<double>(beat - beat_) * msPerBeat();
 }
 
 // A beat packet: the beats since the last one, and whether they are the ones that were due.
@@ -160,8 +251,6 @@ std::optional<PastBars::Span> PastBars::span() const noexcept
     if (! chosen() || length_ > engine::kLongestTake)
         return std::nullopt;
     const auto end = chosen_ + length_;
-    const auto msOf = [&](std::int64_t beat)
-    { return beat <= beat_ ? heard(beat).ms : in_.clock.beatMs + static_cast<double>(beat - beat_) * msPerBeat(); };
     Span s;
     s.beats = length_;
     s.barBeat = static_cast<int>(chosen_ % 4) + 1;
@@ -189,6 +278,6 @@ void PastBars::fill(gui::home::CaptureView& v) const
     if (! chosen())
         return;
     const auto from = static_cast<float>(static_cast<double>(chosen_) - position_);
-    v.kept = {View::Mark::Chosen, from, from + static_cast<float>(length_)};
+    v.kept = {windowed() ? View::Mark::Window : View::Mark::Chosen, from, from + static_cast<float>(length_)};
 }
 } // namespace app

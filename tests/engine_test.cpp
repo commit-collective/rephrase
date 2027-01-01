@@ -653,6 +653,57 @@ void sourceInPhones()
         }
     }
 }
+// PHONES go round what MAIN or a take played, on the beat, then play it live again
+void pastInPhones()
+{
+    using K = engine::TakeCommand::Kind;
+    for (const bool main : {false, true})
+    {
+        Rig rig;
+        rig.clicks = true;
+        std::vector<float> first(2 * rig.engine.takeCapacity());
+        rig.runUntil(kFpb / 2);
+        send(rig, K::Arm, 0, &first, rig.engine.takeCapacity()); // beats 4 to 8 of LINE IN
+        rig.engine.setPhonesTakes(false);
+        rig.engine.setInputMonitor(true);
+        rig.runUntil(9.5 * kFpb);
+        if (main)
+            send(rig, K::Main, 0); // from beat 12
+        engine::TakeCommand c;
+        c.kind = K::Source;
+        c.source = main ? engine::kSourceMain : engine::kSourceTake;
+        CHECK(rig.engine.send(c));
+        rig.runUntil(20.5 * kFpb);
+        c = {};
+        c.kind = K::HearPast;
+        c.startNs = rig.ns(17 * kFpb); // its second and third beats
+        c.endNs = rig.ns(19 * kFpb);
+        c.beatNs = rig.ns(19 * kFpb);
+        CHECK(rig.engine.send(c));
+        rig.runUntil(28.5 * kFpb);
+        for (int beat = 22; beat < 28; ++beat)
+        {
+            const float want = kClicks[beat % 2 == 1 ? 1 : 2];
+            const double at = beat * kFpb;
+            // The fade where it comes round takes some of its first beat
+            const float heard = loudest(rig.phonesL, at - 10, at + kFpb / 2);
+            CHECK(beat % 2 == 1 ? heard <= want + 0.01f && heard > 0 : std::fabs(heard - want) < 0.01f);
+            CHECK(loudest(rig.phonesL, at + kFpb / 2, at + kFpb - 10) == 0.0f);
+        }
+        c.startNs = c.endNs = 0;
+        CHECK(rig.engine.send(c));
+        rig.runUntil(36.5 * kFpb);
+        CHECK(clicksAt(rig.phonesL, 29, 35, 0, 1)); // as it plays
+        c.startNs = rig.ns(17 * kFpb);              // gone once the ring is past it
+        c.endNs = rig.ns(19 * kFpb);
+        CHECK(rig.engine.send(c));
+        const double gone = 17 * kFpb + rig.engine.pastMs() * kRate / 1000;
+        rig.runUntil(gone + 9 * kFpb);
+        const int beat = static_cast<int>(gone / kFpb) + 2;
+        CHECK(clicksAt(rig.phonesL, beat, beat + 5, 0, 1));
+    }
+}
+
 // MAIN's effect: on MAIN, in PHONES and in a take of MAIN
 void effectOnMain()
 {
@@ -1195,6 +1246,7 @@ int main()
     clicksLandOnTheBeat();
     resampledOnTheBeat();
     sourceInPhones();
+    pastInPhones();
     effectOnMain();
     loopOnMain();
     loopLetsGo();

@@ -472,7 +472,10 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
                       std::clamp(static_cast<int>(t.phase) + 1, 1, 4));
     else
         std::snprintf(text, sizeof text, "-.-");
-    dl.text(kBarX, kValueY, Align::Centre, TextStyleId::ValueL, t.barShown > 0 ? p.text : p.muted, text);
+    constexpr std::int64_t kLong = 1000; // from here the large digits would run into the tempo
+    const bool counts = t.barShown > 0 && view.transport.state != State::Stopped; // stopped, it is only the master's
+    dl.text(kBarX, kValueY, Align::Centre, t.barShown < kLong ? TextStyleId::ValueL : TextStyleId::Heading,
+            counts ? p.text : p.muted, text);
 
     const int master = view.link.masterNumber;
     const double tempo = view.link.masterTempo;

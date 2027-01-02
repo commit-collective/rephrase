@@ -42,6 +42,7 @@ their track, and LINE IN is a choice on INPUT for everything else.
 - The waveform on the start page is closer, two bars on each side of now, scrolls evenly and shows the input's loop.
 - The USB light is on while Rephrase uses the stick, and flashes while it writes a session or a WAV.
 - USB STOP says how to take the stick out safely.
+- BAR is dim while Rephrase is stopped, and has room for more than 999 bars.
 
 ### Fixes
 

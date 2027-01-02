@@ -1036,7 +1036,7 @@ page's own key shows the view again. Only that key is lit. **HOME** closes every
 the view you used last. **SHIFT + HOME** opens the [start page](#the-start-page), and holding HOME opens the [settings](#settings).
 
 The header is the same in every view. From the left, it shows whether Rephrase is playing, stopped,
-paused or about to start, the bar and the beat, the master's tempo or the own clock's, the deck the input follows and
+paused or about to start, the bar and the beat (dim while it is stopped, as they follow the master), the master's tempo or the own clock's, the deck the input follows and
 whether CUE is on. The box on the right reads PERFORM or SAMPLING, or TRACK in violet while the pads only select. SAMPLING is
 filled red. In C, an orange box on the lane of each deck in a loop reads **LOOP** and how many beats it is. It reads LOOP
 alone until Rephrase knows the length. The loop itself is orange on the lane once Rephrase knows where it starts. MAIN's

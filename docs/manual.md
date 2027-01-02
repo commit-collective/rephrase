@@ -241,7 +241,7 @@ the tracks of the playlist you are on, with their BPM and length. SELECT works o
 violet outline.
 
 What is in an open drive or folder hangs from a line under its mark. The path beside the LIBRARY title says which drive
-and folders lead to the row you are on.
+and folders lead to the row you are on. A name too long for its row scrolls while SELECT is on it.
 
 | Do this | What happens |
 |---|---|

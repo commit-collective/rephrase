@@ -37,6 +37,7 @@ struct LibraryView
     int top = 0, count = 0;
     int focus = -1;        // of the tracks
     bool inTracks = false; // the browse knob is on them, else on the rows at the left
+    double sinceMs = 0;    // when the browse knob came to its row, whose name scrolls from then
     std::string hint;      // in the tracks' place, when there are none
     std::string status;    // READING, or why there is no list
     std::string total;     // 214 TRACKS

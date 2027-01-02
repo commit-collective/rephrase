@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <utility>
 
 namespace app
 {
@@ -27,6 +28,7 @@ void LibraryPage::open()
     if (open_)
         return;
     open_ = true;
+    on_.clear();
     loaded_ = false;
     findDrives();
     if (tree_.isOpen())
@@ -153,12 +155,13 @@ bool LibraryPage::touch(int x, int y, bool shift)
     return true;
 }
 
-void LibraryPage::frame(bool shift)
+void LibraryPage::frame(double nowMs, bool shift)
 {
     findDrives();
     if (! tree_.isOpen())
         typing_.reset(); // its drive left
     fill();
+    timeRow(nowMs);
     if (typing_)
         keyboard_ = typing_->view(typing_->text().empty() ? "SEARCH" : "SEARCH: " + tracksText(tree_.found()),
                                   "TITLE OR ARTIST", shift);
@@ -188,6 +191,20 @@ void LibraryPage::fill()
         v.hint = "PRESS SELECT TO SEARCH";
     else if (v.count == 0 && v.status.empty() && ! inside)
         v.hint = "NO TRACKS";
+}
+
+// A name scrolls from its start when the browse knob comes to it
+void LibraryPage::timeRow(double nowMs)
+{
+    const auto* t = tree_.inTracks() ? tree_.track(tree_.focus()) : nullptr;
+    std::string on = tree_.inTracks() ? "T" + std::to_string(tree_.focus()) : "S" + std::to_string(tree_.cursor());
+    on += t != nullptr ? t->title : view_.path.empty() ? std::string() : view_.path.back();
+    if (on != on_)
+    {
+        on_ = std::move(on);
+        sinceMs_ = nowMs;
+    }
+    view_.sinceMs = sinceMs_;
 }
 
 void LibraryPage::fillTracks()

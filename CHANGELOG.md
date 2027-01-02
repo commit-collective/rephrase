@@ -28,6 +28,7 @@ their track, and LINE IN is a choice on INPUT for everything else.
 - A cyan line shows where PHONES are in a window you moved.
 - LIBRARY has a SEARCH for titles and artists, over ALL TRACKS.
 - Lines in LIBRARY show what each open folder holds, and its title row shows the path to where you are.
+- A long name in LIBRARY scrolls while SELECT is on it.
 
 ### Stems
 

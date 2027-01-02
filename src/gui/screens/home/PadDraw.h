@@ -11,11 +11,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
-#include <vector>
 
 namespace gui::home
 {
@@ -107,21 +105,8 @@ inline void padName(DrawList& dl, const UiContext& ctx, const std::string& name,
         return;
     }
     constexpr TextStyleId kSmall = TextStyleId::BodyStrong;
-    if (! scroll || ctx.measure(kSmall, name) <= width)
-    {
-        dl.text(x, y, Align::Left, kSmall, colour, fittedName(ctx.measure, kSmall, name, width));
-        return;
-    }
-    std::vector<std::size_t> starts; // where each code point starts
-    for (std::size_t i = 0; i < name.size(); ++i)
-        if ((static_cast<unsigned char>(name[i]) & 0xC0) != 0x80)
-            starts.push_back(i);
-    std::size_t last = 0; // the first start whose rest fits
-    while (last + 1 < starts.size() && ctx.measure(kSmall, name.substr(starts[last])) > width)
-        ++last;
-    constexpr double kHoldMs = 1500, kStepMs = 180;
-    const double t = std::fmod(std::max(ctx.nowMs, 0.0), 2 * kHoldMs + static_cast<double>(last) * kStepMs);
-    const auto k = static_cast<std::size_t>(std::clamp((t - kHoldMs) / kStepMs, 0.0, static_cast<double>(last)));
-    dl.text(x, y, Align::Left, kSmall, colour, fitted(ctx.measure, kSmall, name.substr(starts[k]), width, ""));
+    dl.text(x, y, Align::Left, kSmall, colour,
+            scroll ? scrolled(ctx.measure, kSmall, name, width, ctx.nowMs)
+                   : fittedName(ctx.measure, kSmall, name, width));
 }
 } // namespace gui::home

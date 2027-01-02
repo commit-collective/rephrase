@@ -516,7 +516,7 @@ int run(hal::PlatformSettings settings)
         if (snapshotsPage.isOpen())
             snapshotsPage.frame();
         if (libraryPage.isOpen())
-            libraryPage.frame(navigator.shiftHeld());
+            libraryPage.frame(now, navigator.shiftHeld());
         navigator.frame();
         for (const auto& key : settingsPage.takeChanged())
         {

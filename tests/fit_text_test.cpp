@@ -48,12 +48,25 @@ void names()
           gui::fittedName(measure, kStyle, "1999 2000 2001", 120) == "1999... 2001");
     CHECK(gui::fittedName(measure, kStyle, "12345678901234567890", 100) == "1234567...");
 }
+
+// From its start to its end, held at each, then again
+void scrolls()
+{
+    const auto at = [](double ms) { return gui::scrolled(measure, kStyle, "Faded Again", 50, ms); };
+    CHECK(gui::scrolled(measure, kStyle, "Faded", 50, 5000) == "Faded");
+    CHECK(at(-10) == "Faded" && at(0) == "Faded" && at(1500) == "Faded");
+    CHECK(at(1500 + 185) == "aded ");
+    CHECK(at(1500 + 6 * 180 + 5) == "Again" && at(2 * 1500 + 6 * 180 - 5) == "Again");
+    CHECK(at(2 * 1500 + 6 * 180 + 5) == "Faded");
+    CHECK(gui::scrolled(measure, kStyle, "\xC3\xA9\xC3\xA8", 10, 1500 + 185) == "\xC3\xA8");
+}
 } // namespace
 
 int main()
 {
     cut();
     names();
+    scrolls();
     if (failures == 0)
         std::printf("fit_text_test: ok\n");
     return failures == 0 ? 0 : 1;

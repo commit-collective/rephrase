@@ -23,6 +23,14 @@ void row(DrawList& dl, const RectF& r, bool focus, bool active, const UiContext&
               static_cast<float>(focus && active ? tk::borderFocus : tk::borderHairline));
 }
 
+// A name too long for its room: it scrolls on the row the browse knob is on, and is cut on the others
+std::string nameIn(const LibraryView& view, const UiContext& ctx, TextStyleId style, const std::string& name,
+                   float width, bool here)
+{
+    return here ? scrolled(ctx.measure, style, name, width, ctx.nowMs - view.sinceMs)
+                : fitted(ctx.measure, style, name, width);
+}
+
 constexpr float kMarkSize = 10;
 
 // + on what opens, - on what is open
@@ -68,7 +76,8 @@ void side(DrawList& dl, const LibraryView& view, const UiContext& ctx)
             out += ctx.measure(TextStyleId::Label, s.count) + 8;
         }
         const auto style = s.drive ? TextStyleId::BodyStrong : TextStyleId::Body;
-        dl.text(r.x + in, y, Align::Left, style, colour, fitted(ctx.measure, style, s.name, r.w - in - out));
+        dl.text(r.x + in, y, Align::Left, style, colour,
+                nameIn(view, ctx, style, s.name, r.w - in - out, s.chosen && ! view.inTracks));
     }
 }
 
@@ -80,15 +89,16 @@ void tracks(DrawList& dl, const LibraryView& view, const UiContext& ctx)
     {
         const auto& t = view.tracks[i];
         const RectF r = rectOf(trackBox(static_cast<int>(i)));
-        row(dl, r, view.inTracks && view.top + static_cast<int>(i) == view.focus, true, ctx);
+        const bool here = view.inTracks && view.top + static_cast<int>(i) == view.focus;
+        row(dl, r, here, true, ctx);
         const float y = r.y + r.h * 0.5f, right = r.x + r.w - kPad;
         const float room = r.w - 2 * kPad - kLengthW - kBpmW - kGap;
         const bool two = ! t.artist.empty();
         dl.text(r.x + kPad, two ? y - 9 : y, Align::Left, TextStyleId::BodyStrong, t.loaded ? p.accent : p.text,
-                fitted(ctx.measure, TextStyleId::BodyStrong, t.title, room));
+                nameIn(view, ctx, TextStyleId::BodyStrong, t.title, room, here));
         if (two)
             dl.text(r.x + kPad, y + 11, Align::Left, TextStyleId::Label, p.muted,
-                    fitted(ctx.measure, TextStyleId::Label, t.artist, room));
+                    nameIn(view, ctx, TextStyleId::Label, t.artist, room, here));
         dl.text(right - kLengthW, y, Align::Right, TextStyleId::ValueS, p.text, t.bpm);
         dl.text(right, y, Align::Right, TextStyleId::ValueS, p.muted, t.length);
     }

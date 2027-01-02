@@ -33,4 +33,7 @@ std::string fittedEnd(const TextMeasure& measure, TextStyleId style, const std::
 // A take's name cut to fit `width`. The numbers it ends with, its tempo and its count, stay after the cut title while
 // they take less than half of the width: two takes of one track are told apart by them.
 std::string fittedName(const TextMeasure& measure, TextStyleId style, const std::string& name, float width);
+// What shows of `text` in `width` when it scrolls, `ms` after it began: a letter at a time from its start to its end,
+// with a pause at each, over and over. All of it when it fits.
+std::string scrolled(const TextMeasure& measure, TextStyleId style, const std::string& text, float width, double ms);
 } // namespace gui

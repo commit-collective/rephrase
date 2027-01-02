@@ -37,7 +37,7 @@ public:
     bool control(const hal::ControlEvent& e, bool shift);
     bool back();                          // closes the keyboard first. False when BACK leaves the page
     bool touch(int x, int y, bool shift); // false when there is nothing of the page's there
-    void frame(bool shift);               // once per frame while open
+    void frame(double nowMs, bool shift); // once per frame while open
     bool takeLoaded() noexcept { return std::exchange(loaded_, false); } // a track went to INPUT
     const gui::library::LibraryView& view() const noexcept { return view_; }
     // The keyboard, in place of the lists while a search is typed, else null
@@ -51,6 +51,7 @@ private:
     void fill();
     void fillTracks();
     void fillSide();
+    void timeRow(double nowMs);
     std::string nameOf(const LibraryTree::Row& row) const;
 
     Home& home_;
@@ -62,6 +63,8 @@ private:
     gui::keyboard::KeyboardView keyboard_;
     std::vector<std::pair<prolink::Drive, std::string>> names_; // of the drives
     int top_ = 0, sideTop_ = 0;
+    std::string on_;     // the row the browse knob is on
+    double sinceMs_ = 0; // and since when
     gui::library::LibraryView view_;
 };
 } // namespace app

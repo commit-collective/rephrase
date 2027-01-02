@@ -1,6 +1,7 @@
 #include "gui/core/FitText.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <vector>
 
@@ -36,6 +37,23 @@ std::string fitted(const TextMeasure& measure, TextStyleId style, const std::str
             over = mid;
     }
     return fits == 0 ? std::string(more) : text.substr(0, cuts[fits]).append(more);
+}
+
+std::string scrolled(const TextMeasure& measure, TextStyleId style, const std::string& text, float width, double ms)
+{
+    if (measure(style, text) <= width)
+        return text;
+    std::vector<std::size_t> starts; // where each code point starts
+    for (std::size_t i = 0; i < text.size(); ++i)
+        if ((static_cast<unsigned char>(text[i]) & 0xC0) != 0x80)
+            starts.push_back(i);
+    std::size_t last = 0; // the first start whose rest fits
+    while (last + 1 < starts.size() && measure(style, std::string_view(text).substr(starts[last])) > width)
+        ++last;
+    constexpr double kHoldMs = 1500, kStepMs = 180;
+    const double t = std::fmod(std::max(ms, 0.0), 2 * kHoldMs + static_cast<double>(last) * kStepMs);
+    const auto k = static_cast<std::size_t>(std::clamp((t - kHoldMs) / kStepMs, 0.0, static_cast<double>(last)));
+    return fitted(measure, style, text.substr(starts[k]), width, "");
 }
 
 std::string fittedEnd(const TextMeasure& measure, TextStyleId style, const std::string& text, float width)

@@ -39,6 +39,7 @@ their track, and LINE IN is a choice on INPUT for everything else.
 
 ### Screen
 
+- A short animation plays while Rephrase starts.
 - View C shows the loop of each deck, and MAIN's, in orange on its lane.
 - The waveform of SLICE and Regroove is ready sooner when you go to another take.
 - The waveform on the start page is closer, two bars on each side of now, scrolls evenly and shows the input's loop.

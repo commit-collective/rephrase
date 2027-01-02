@@ -34,6 +34,8 @@ need no cable but LINK. Pick LINE IN for anything else.
 
 ## The start page
 
+A short animation plays while Rephrase starts.
+
 Rephrase opens on the start page, which leads to the pages a set begins on. **SHIFT + HOME** brings it back at any time.
 
 - **Sampling** opens the [sampling page](#sampling), where you record takes. It shows two bars of the input

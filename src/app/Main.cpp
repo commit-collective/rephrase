@@ -2,8 +2,8 @@
 //
 //   1. the settings (command line, <PREFIX>_<KEY> variables, <data>/<name>.conf) and the platform (hal::createPlatform:
 //      the SP-16's i.MX6 board)
-//   2. the engine on the codecs (LINE IN kept and measured, the takes out), the panel, the strip, MIDI, Pro DJ Link,
-//   the display
+//   2. the display, with the start screen on it while the engine starts on the codecs (LINE IN kept and measured, the
+//      takes out), the panel and the strip. Then MIDI and Pro DJ Link
 //   3. every frame: control and strip events → the home screen, its model → the screen's DrawList → the renderer
 //      (GLES2, or the software fallback), the lamps
 //   4. quit on SHIFT + BACK or SIGTERM / SIGINT (the boot menu stops apps that way): exit code 0
@@ -41,6 +41,7 @@
 #include "gui/screens/project/ProjectScreen.h"
 #include "gui/screens/settings/SettingsScreen.h"
 #include "gui/screens/snapshots/SnapshotsScreen.h"
+#include "gui/screens/start/StartScreen.h"
 #include "gui/theme/Theme.h"
 #include "hal/Platform.h"
 #include "link/Link.h"
@@ -50,12 +51,14 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -67,6 +70,7 @@ namespace app
 namespace
 {
 constexpr std::size_t kLargestMidiMap = 64u << 10; // bytes
+constexpr auto kFrameNs = static_cast<std::int64_t>(1e9 / 60.0);
 
 double nowMs() noexcept
 {
@@ -125,6 +129,121 @@ std::unique_ptr<hal::RenderSurface> openSurface(hal::Display& display, Gui& gui,
         return nullptr;
     }
     return std::move(s.value());
+}
+
+// The codecs, with the engine on them. None when they are off or cannot be had: Rephrase then runs without sound.
+std::unique_ptr<hal::AudioDevice> startAudio(hal::Platform& platform, const hal::PlatformSettings& settings,
+                                             engine::Engine& engine)
+{
+    std::unique_ptr<hal::AudioDevice> audio;
+    if (get(settings, "audio", "1") != "1")
+        return audio;
+    hal::AudioRequest request;
+    request.id = "default";
+    request.rate = 44100.0;
+    request.periodFrames = std::atoi(settingOf(settings, "audio_period").c_str());
+    request.periods = std::atoi(settingOf(settings, "audio_periods").c_str());
+    // Every stream of the codec group by default (−1), as freesp16 opens them: MAIN, OUT 3-8, PHONES and the
+    // analog filter's send. LINE IN and the filter's return. The engine plays the takes on MAIN and PHONES and
+    // silence elsewhere. audio_outputs=10 / audio_inputs=0 open fewer.
+    request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", -1));
+    request.outputChannels = static_cast<int>(getNumber(settings, "audio_outputs", -1));
+    auto opened = platform.audio().open(request);
+    if (opened)
+    {
+        const auto inputs = opened.value()->inputs();
+        int left = -1, right = -1;
+        for (std::size_t i = 0; i < inputs.size(); ++i)
+        {
+            if (inputs[i].name == "LINE IN L")
+                left = static_cast<int>(i);
+            else if (inputs[i].name == "LINE IN R")
+                right = static_cast<int>(i);
+        }
+        engine.setLineIn(left, right);
+        const auto outputs = opened.value()->outputs();
+        std::array<int, 4> out{-1, -1, -1, -1};
+        static constexpr const char* kOut[] = {"MAIN L", "MAIN R", "PHONES L", "PHONES R"};
+        for (std::size_t i = 0; i < outputs.size(); ++i)
+            for (std::size_t k = 0; k < out.size(); ++k)
+                if (outputs[i].name == kOut[k])
+                    out[k] = static_cast<int>(i);
+        engine.setOutputs(out[0], out[1], out[2], out[3]);
+        // A take plays ahead by the round trip, so what leaves the unit is in time with the deck.
+        const auto st = opened.value()->stats();
+        engine.setLatency(static_cast<int>(st.inputLatencyFrames),
+                          static_cast<int>(st.inputLatencyFrames + st.outputLatencyFrames));
+        APP_LOG_INFO("audio", "AUDIO latency in %lld frames, out %lld frames",
+                     static_cast<long long>(st.inputLatencyFrames), static_cast<long long>(st.outputLatencyFrames));
+    }
+    if (! opened)
+        APP_LOG_WARN("audio", "AUDIO unavailable: %s (%s)", opened.error().message.c_str(),
+                     opened.error().detail.c_str());
+    else if (auto r = opened.value()->start(engine); ! r)
+        APP_LOG_WARN("audio", "AUDIO start failed: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
+    else
+    {
+        audio = std::move(opened.value());
+        const auto& f = audio->format();
+        APP_LOG_INFO("audio", "AUDIO ok %s: %.0f Hz, %d frames x %d, out %d, in %d", audio->info().name.c_str(), f.rate,
+                     f.periodFrames, f.periods, f.outputChannels, f.inputChannels);
+        APP_LOG_INFO("audio", "AUDIO streams: %s", audio->describe().c_str());
+        // The analog filter board sits in MAIN's path: put it in THRU with the limiter on, as freesp16 does. Left
+        // alone, its select line can be in "filter in the loop" (the line is active low), and MAIN then plays
+        // only what returns through FILTER SEND, which the app leaves silent.
+        if (auto* loop = audio->analogLoop())
+        {
+            loop->setLimiter(true);
+            loop->setRouting(false);
+            APP_LOG_INFO("audio", "analog filter board: THRU, limiter on");
+        }
+    }
+    return audio;
+}
+
+void startControls(hal::Platform& platform)
+{
+    if (auto* panel = platform.panel())
+    {
+        const auto r = panel->start(nullptr); // the pads reach the takes through the frame loop
+        APP_LOG_INFO("input", "INPUT panel %s%s", r ? "ok" : "FAILED ", r ? "" : r.error().message.c_str());
+    }
+    if (auto* strip = platform.strip())
+    {
+        const auto r = strip->start();
+        APP_LOG_INFO("input", "INPUT strip %s%s", r ? "ok" : "FAILED ", r ? "" : r.error().message.c_str());
+    }
+}
+
+// Runs `work` beside the start screen, which moves until it is done. The screen never makes the start longer.
+void startBehindScreen(const base::threads::ThreadMap& map, Gui& gui, const std::function<void()>& work)
+{
+    std::atomic<bool> done{false};
+    auto worker = base::threads::spawn(
+        map, base::threads::Role::Files,
+        [&]
+        {
+            work();
+            done.store(true, std::memory_order_release);
+        },
+        "start");
+    if (! worker)
+    {
+        work();
+        return;
+    }
+    const std::int64_t from = base::os::monotonicNs();
+    std::int64_t next = from;
+    while (! done.load(std::memory_order_acquire))
+    {
+        const std::int64_t now = base::os::monotonicNs();
+        gui.frame(
+            [&](gui::DrawList& dl)
+            { gui::start::build(dl, gui::theme::palette(), gui.measure(), static_cast<double>(now - from) / 1e6); });
+        next = std::max(next + kFrameNs, now);
+        base::os::sleepUntilNs(next);
+    }
+    worker.value().join();
 }
 
 int run(hal::PlatformSettings settings)
@@ -193,84 +312,26 @@ int run(hal::PlatformSettings settings)
 
     (void)base::threads::adopt(map, base::threads::Role::Ui, "app-main");
 
-    // 2. The parts.
+    // 2. The screen first, then the parts.
+    Gui gui;
+    std::unique_ptr<hal::RenderSurface> surface;
+    if (auto* display = platform.display())
+        surface = openSurface(*display, gui, get(settings, "render") == "soft");
+    if (! surface)
+    {
+        APP_LOG_ERROR("app", "FATAL no display");
+        return 2;
+    }
+    APP_LOG_INFO("display", "DISPLAY %s", gui.describe().c_str());
+
     engine::Engine engine;
-
     std::unique_ptr<hal::AudioDevice> audio;
-    if (get(settings, "audio", "1") == "1")
-    {
-        hal::AudioRequest request;
-        request.id = "default";
-        request.rate = 44100.0;
-        request.periodFrames = std::atoi(settingOf(settings, "audio_period").c_str());
-        request.periods = std::atoi(settingOf(settings, "audio_periods").c_str());
-        // Every stream of the codec group by default (−1), as freesp16 opens them: MAIN, OUT 3-8, PHONES and the
-        // analog filter's send. LINE IN and the filter's return. The engine plays the takes on MAIN and PHONES and
-        // silence elsewhere. audio_outputs=10 / audio_inputs=0 open fewer.
-        request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", -1));
-        request.outputChannels = static_cast<int>(getNumber(settings, "audio_outputs", -1));
-        auto opened = platform.audio().open(request);
-        if (opened)
-        {
-            const auto inputs = opened.value()->inputs();
-            int left = -1, right = -1;
-            for (std::size_t i = 0; i < inputs.size(); ++i)
-            {
-                if (inputs[i].name == "LINE IN L")
-                    left = static_cast<int>(i);
-                else if (inputs[i].name == "LINE IN R")
-                    right = static_cast<int>(i);
-            }
-            engine.setLineIn(left, right);
-            const auto outputs = opened.value()->outputs();
-            std::array<int, 4> out{-1, -1, -1, -1};
-            static constexpr const char* kOut[] = {"MAIN L", "MAIN R", "PHONES L", "PHONES R"};
-            for (std::size_t i = 0; i < outputs.size(); ++i)
-                for (std::size_t k = 0; k < out.size(); ++k)
-                    if (outputs[i].name == kOut[k])
-                        out[k] = static_cast<int>(i);
-            engine.setOutputs(out[0], out[1], out[2], out[3]);
-            // A take plays ahead by the round trip, so what leaves the unit is in time with the deck.
-            const auto st = opened.value()->stats();
-            engine.setLatency(static_cast<int>(st.inputLatencyFrames),
-                              static_cast<int>(st.inputLatencyFrames + st.outputLatencyFrames));
-            APP_LOG_INFO("audio", "AUDIO latency in %lld frames, out %lld frames",
-                         static_cast<long long>(st.inputLatencyFrames), static_cast<long long>(st.outputLatencyFrames));
-        }
-        if (! opened)
-            APP_LOG_WARN("audio", "AUDIO unavailable: %s (%s)", opened.error().message.c_str(),
-                         opened.error().detail.c_str());
-        else if (auto r = opened.value()->start(engine); ! r)
-            APP_LOG_WARN("audio", "AUDIO start failed: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
-        else
-        {
-            audio = std::move(opened.value());
-            const auto& f = audio->format();
-            APP_LOG_INFO("audio", "AUDIO ok %s: %.0f Hz, %d frames x %d, out %d, in %d", audio->info().name.c_str(),
-                         f.rate, f.periodFrames, f.periods, f.outputChannels, f.inputChannels);
-            APP_LOG_INFO("audio", "AUDIO streams: %s", audio->describe().c_str());
-            // The analog filter board sits in MAIN's path: put it in THRU with the limiter on, as freesp16 does. Left
-            // alone, its select line can be in "filter in the loop" (the line is active low), and MAIN then plays
-            // only what returns through FILTER SEND, which the app leaves silent.
-            if (auto* loop = audio->analogLoop())
-            {
-                loop->setLimiter(true);
-                loop->setRouting(false);
-                APP_LOG_INFO("audio", "analog filter board: THRU, limiter on");
-            }
-        }
-    }
-
-    if (auto* panel = platform.panel())
-    {
-        const auto r = panel->start(nullptr); // the pads reach the takes through the frame loop
-        APP_LOG_INFO("input", "INPUT panel %s%s", r ? "ok" : "FAILED ", r ? "" : r.error().message.c_str());
-    }
-    if (auto* strip = platform.strip())
-    {
-        const auto r = strip->start();
-        APP_LOG_INFO("input", "INPUT strip %s%s", r ? "ok" : "FAILED ", r ? "" : r.error().message.c_str());
-    }
+    startBehindScreen(map, gui,
+                      [&]
+                      {
+                          audio = startAudio(platform, settings, engine);
+                          startControls(platform);
+                      });
 
     std::optional<midi::Ports> midi;
     if (get(settings, "midi", "1") == "1")
@@ -400,16 +461,6 @@ int run(hal::PlatformSettings settings)
     LibraryPage libraryPage(home, link.get());
     gui::keyboard::KeyboardScreen keyboardScreen;
     Navigator navigator(home, settingsPage, projectPage, snapshotsPage, libraryPage);
-    Gui gui;
-    std::unique_ptr<hal::RenderSurface> surface;
-    if (auto* display = platform.display())
-        surface = openSurface(*display, gui, get(settings, "render") == "soft");
-    if (! surface)
-    {
-        APP_LOG_ERROR("app", "FATAL no display");
-        return 2;
-    }
-    APP_LOG_INFO("display", "DISPLAY %s", gui.describe().c_str());
     home.setStatus(upper(gui.rendererName()));
     crashContext = "running";
 
@@ -447,7 +498,6 @@ int run(hal::PlatformSettings settings)
     // 3. The frame loop: 60 Hz, paced by the clock (the GLES2 swap also waits for vsync).
     const double statMs = 1000.0 * getNumber(settings, "stat", 10);
     const double runMs = 1000.0 * getNumber(settings, "run_seconds", 0);
-    const auto frameNs = static_cast<std::int64_t>(1e9 / 60.0);
     auto next = base::os::monotonicNs();
     double lastStat = start, lastMidiScan = start, fpsFrom = start;
     long frames = 0, fpsFrames = 0;
@@ -779,9 +829,9 @@ int run(hal::PlatformSettings settings)
         }
         if (runMs > 0 && now - start >= runMs)
             break;
-        next += frameNs;
+        next += kFrameNs;
         const auto t = base::os::monotonicNs();
-        if (t - next > 4 * frameNs)
+        if (t - next > 4 * kFrameNs)
             next = t; // fell behind: do not run a burst of frames
         base::os::sleepUntilNs(next);
     }

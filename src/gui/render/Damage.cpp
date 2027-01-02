@@ -165,7 +165,7 @@ std::uint64_t FrameDiff::hash(const DrawList& list, const DrawCmd& c) noexcept
     h = mix(h, (static_cast<std::uint64_t>(bits(c.rect.w)) << 32) | bits(c.rect.h));
     h = mix(h, (static_cast<std::uint64_t>(bits(c.radius)) << 32) | bits(c.strokeWidth));
     h = mix(h, c.argb);
-    if (c.op == DrawCmd::Op::Curve)
+    if (c.op == DrawCmd::Op::Curve || c.op == DrawCmd::Op::Arc)
         for (const float y : list.curveOf(c))
             h = mix(h, bits(y));
     if (c.op == DrawCmd::Op::Wave)
@@ -207,6 +207,7 @@ RectF FrameDiff::bounds(const DrawList& list, const DrawCmd& c) const noexcept
         return {c.rect.x - aa, c.rect.y - aa, c.rect.w + 2 * aa, c.rect.h + 2 * aa};
     case DrawCmd::Op::Stroke:
     case DrawCmd::Op::Curve:
+    case DrawCmd::Op::Arc:
     {
         const float g = c.strokeWidth * 0.5f + aa;
         return {c.rect.x - g, c.rect.y - g, c.rect.w + 2 * g, c.rect.h + 2 * g};

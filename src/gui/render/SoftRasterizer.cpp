@@ -5,6 +5,7 @@
 // value a full draw gives it, so partial redraws are bit-identical. The blend loops are the integer kernels of
 // base/simd/Pixels.h. From freesp16 v2 gui/render/SoftRasterizer.cpp.
 #include "base/simd/Pixels.h"
+#include "gui/render/ArcShape.h"
 #include "gui/render/CurvePiece.h"
 #include "gui/render/GlyphAtlas.h"
 #include "gui/render/Renderer.h"
@@ -88,6 +89,9 @@ public:
                 break;
             case DrawCmd::Op::Curve:
                 curve(c, list.curveOf(c));
+                break;
+            case DrawCmd::Op::Arc:
+                arc(c, list.curveOf(c));
                 break;
             case DrawCmd::Op::Wave:
                 wave(c, list.barsOf(c));
@@ -217,6 +221,20 @@ private:
                          p.coverage(mid, static_cast<float>(row) + 0.5f), c.argb);
             }
         }
+    }
+
+    void arc(const DrawCmd& c, std::span<const float> fromSweep) noexcept
+    {
+        const ArcShape a(c, fromSweep, t_);
+        const float far = a.outside();
+        const int xa = std::max(clip_.x0, static_cast<int>(a.x - far)),
+                  xb = std::min(clip_.x1, static_cast<int>(std::ceil(a.x + far))),
+                  ya = std::max(clip_.y0, static_cast<int>(a.y - far)),
+                  yb = std::min(clip_.y1, static_cast<int>(std::ceil(a.y + far)));
+        for (int y = ya; y < yb; ++y)
+            for (int x = xa; x < xb; ++x)
+                span(y, static_cast<float>(x), static_cast<float>(x + 1),
+                     a.coverage(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f), c.argb);
     }
 
     void wave(const DrawCmd& c, std::span<const WaveBar> bars) noexcept

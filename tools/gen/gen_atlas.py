@@ -24,7 +24,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 STYLE_ORDER = ["caption", "label", "body", "body-strong", "title", "value-s", "value", "value-l", "heading",
-               "heading-s"]
+               "heading-s", "display"]
 DIRECT_FIRST, DIRECT_LAST = 0x20, 0x17F
 SS = 8  # supersampling factor
 GENERATOR = b"gen_atlas.py 1"
@@ -158,6 +158,7 @@ def build(scale: float, styles: list, faces: dict, ranges, syms) -> bytes:
         metrics.append((face.ascender * px / face.upm, -face.descender * px / face.upm, px, face.x_height(px)))
         tracking = st.get("tracking", 0.0) * px
         extended = s != STYLE_ORDER.index("value-l")
+        letters = st.get("letters")  # a style for a few words has only these
         first = len(pending)
 
         def add(cp):
@@ -170,9 +171,9 @@ def build(scale: float, styles: list, faces: dict, ranges, syms) -> bytes:
 
         for cp in range(DIRECT_FIRST, DIRECT_LAST + 1):
             in_set = any(a <= cp <= b for a, b in ranges) and (extended or not 0x100 <= cp <= 0x17F)
-            if in_set:
+            if in_set and (letters is None or chr(cp) in letters):
                 add(cp)
-        for cp in syms:
+        for cp in syms if letters is None else ():
             add(cp)
         if "tnum" in st.get("features", ""):
             digits = [p for p in pending[first:] if ord("0") <= p[1] <= ord("9")]
@@ -214,8 +215,8 @@ def build(scale: float, styles: list, faces: dict, ranges, syms) -> bytes:
                 direct[s][cp - DIRECT_FIRST] = g
         elif present:
             sym[s].append((cp, g))
-    for s in range(len(styles)):  # outside the style's set or in no font: '?'
-        q = direct[s][ord("?") - DIRECT_FIRST]
+    for s in range(len(styles)):  # outside the style's set or in no font: '?', or nothing without one
+        q = direct[s][ord("?") - DIRECT_FIRST] or (0, 0, 0, 0, 0.0, 0.0, 0.0)
         direct[s] = [g if g is not None else q for g in direct[s]]
 
     key_src = bytearray(GENERATOR) + struct.pack("<f", scale)

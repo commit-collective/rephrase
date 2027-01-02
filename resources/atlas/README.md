@@ -18,7 +18,7 @@ Provenance: written by `tools/gen/gen_atlas.py` (Python 3 and Pillow, FreeType u
 `resources/design/tokens.json` (`font.style`) and the font subsets in `resources/fonts/`. Each style is drawn in its
 family, Space Grotesk for text and JetBrains Mono for labels and values, and the other family fills in the symbols the
 first one lacks. Advances are unhinted plus tracking, digits are tabular where the style asks, glyphs have a 1 px
-margin, are shelf packed and are drawn 8× supersampled. The file is a font rendering under the fonts' licence.
+margin, are shelf packed and are drawn 8× supersampled. A style with `letters` has those alone. The file is a font rendering under the fonts' licence.
 
 The fonts, both under the SIL Open Font License 1.1 (the licence files are in `resources/fonts/`):
 

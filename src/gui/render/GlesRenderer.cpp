@@ -1,6 +1,7 @@
 #include "gui/render/GlesRenderer.h"
 
 #include "base/os/Time.h"
+#include "gui/render/ArcShape.h"
 #include "gui/render/CurvePiece.h"
 #include "gui/render/GlyphAtlas.h"
 #include "gui/render/WaveShape.h"
@@ -13,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <numbers>
 #include <vector>
 
 namespace gui
@@ -422,6 +424,43 @@ private:
         }
     }
 
+    // An arc's pieces, short enough to pass for straight. The shader's box is the way along the arc and the way across.
+    void arc(const DrawCmd& c, std::span<const float> fromSweep, const CanvasTransform& t)
+    {
+        constexpr float kPiece = 0.1f; // radians
+        const ArcShape a(c, fromSweep, t);
+        const std::uint8_t rgba[4] = {static_cast<std::uint8_t>(c.argb >> 16), static_cast<std::uint8_t>(c.argb >> 8),
+                                      static_cast<std::uint8_t>(c.argb), static_cast<std::uint8_t>(c.argb >> 24)};
+        // A pixel more at each end for the soft edge, never past the other end
+        const float most = std::min(a.half + 1.0f / std::max(a.inside(), 1.0f), std::numbers::pi_v<float>);
+        const int pieces = static_cast<int>(std::ceil(2 * most / kPiece));
+        const auto corner = [&](int i, float away)
+        {
+            const float turn = most * (2 * static_cast<float>(i) / static_cast<float>(pieces) - 1);
+            verts_.push_back({a.x + away * std::cos(a.middle + turn),
+                              a.y - away * std::sin(a.middle + turn),
+                              -1,
+                              -1,
+                              turn * away,
+                              away - a.radius,
+                              a.reach(away),
+                              a.halfWidth,
+                              0,
+                              0,
+                              {rgba[0], rgba[1], rgba[2], rgba[3]},
+                              0});
+        };
+        for (int i = 0; i < pieces; ++i)
+        {
+            corner(i, a.inside());
+            corner(i + 1, a.inside());
+            corner(i, a.outside());
+            corner(i, a.outside());
+            corner(i + 1, a.inside());
+            corner(i + 1, a.outside());
+        }
+    }
+
     // A wave's columns into the texture, the first and the last twice as each looks at its neighbours, and its quads
     void wave(const DrawCmd& c, std::span<const WaveBar> bars, const CanvasTransform& t)
     {
@@ -517,6 +556,11 @@ private:
             if (c.op == DrawCmd::Op::Curve)
             {
                 curve(c, list.curveOf(c), t);
+                continue;
+            }
+            if (c.op == DrawCmd::Op::Arc)
+            {
+                arc(c, list.curveOf(c), t);
                 continue;
             }
             if (c.op == DrawCmd::Op::Wave)

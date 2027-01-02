@@ -51,6 +51,7 @@ enum class TextStyleId : std::uint8_t
     ValueL,
     Heading,
     HeadingS,
+    Display, // the app's name alone: it has no other letters
     Count
 };
 
@@ -79,6 +80,7 @@ struct DrawCmd
         Stroke, // rounded rectangle outline of strokeWidth, centred on the rect edge
         Text,
         Curve, // a line of strokeWidth through points evenly spaced across the rect, its edges smooth
+        Arc,   // a part of a ring strokeWidth thick, its edges smooth. radius: to its middle
         Wave   // a waveform of columns side by side, one lpx each, its edges smooth. radius: its reach
     };
     Op op = Op::Fill;
@@ -87,7 +89,7 @@ struct DrawCmd
     RectF rect{}; // Text: x = anchor x, y = centre line
     float radius = 0, strokeWidth = 0;
     std::uint32_t argb = 0;
-    std::uint32_t textOffset = 0, textLength = 0; // Curve: its points. Wave: its columns
+    std::uint32_t textOffset = 0, textLength = 0; // Curve: its points. Arc: where from, how far. Wave: its columns
     WaveSide side = WaveSide::Both;               // Wave
     bool operator==(const DrawCmd&) const = default;
 };
@@ -165,6 +167,25 @@ public:
                          argb,
                          offset,
                          static_cast<std::uint32_t>(ys.size())});
+    }
+
+    // A part of a ring around a point, `width` thick. In degrees, 0 to the right and 90 up: from `from`, `sweep` on,
+    // the other way round when it is negative.
+    void arc(float x, float y, float radius, float width, float from, float sweep, std::uint32_t argb)
+    {
+        if ((argb >> 24) == 0 || width <= 0 || sweep == 0)
+            return;
+        const auto offset = static_cast<std::uint32_t>(curves_.size());
+        curves_.insert(curves_.end(), {from, sweep});
+        cmds_.push_back({DrawCmd::Op::Arc,
+                         Align::Left,
+                         TextStyleId::Body,
+                         {x - radius, y - radius, 2 * radius, 2 * radius},
+                         radius,
+                         width,
+                         argb,
+                         offset,
+                         2});
     }
 
     // A waveform from x on, up to `reach` away from its line at `middle`. waveBar() adds its columns.

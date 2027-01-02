@@ -101,6 +101,18 @@ public:
         moveTo({opened_, kSearch});
         focusTrack(0);
     }
+    // The rows that lead to the one the knob is on: its drive, the folders it is in, and itself
+    std::vector<Row> path() const
+    {
+        std::vector<Row> way;
+        if (rows_.empty())
+            return way;
+        for (int at = cursor_.entry; at != kDrive; at = parent(at))
+            way.push_back({cursor_.drive, at});
+        way.push_back({cursor_.drive, kDrive});
+        std::reverse(way.begin(), way.end());
+        return way;
+    }
     // The tracks of a row that has some: the ones found, every track of the drive, or a playlist's
     int tracksOf(const Row& row) const noexcept
     {

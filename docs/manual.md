@@ -240,6 +240,9 @@ in this unit. Under the drive that is open are SEARCH, ALL TRACKS, its playlists
 the tracks of the playlist you are on, with their BPM and length. SELECT works on one side at a time, the one with the
 violet outline.
 
+What is in an open drive or folder hangs from a line under its mark. The path beside the LIBRARY title says which drive
+and folders lead to the row you are on.
+
 | Do this | What happens |
 |---|---|
 | Turn SELECT | Goes through the list, or through the tracks. With SHIFT, six rows at a time. |

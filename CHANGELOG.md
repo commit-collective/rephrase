@@ -27,6 +27,7 @@ their track, and LINE IN is a choice on INPUT for everything else.
 - With INPUT on MAIN or a take, the sampling page has one window on what just played. SELECT, WINDOW, JUMP or a touch moves it back, and PHONES go round it.
 - A cyan line shows where PHONES are in a window you moved.
 - LIBRARY has a SEARCH for titles and artists, over ALL TRACKS.
+- Lines in LIBRARY show what each open folder holds, and its title row shows the path to where you are.
 
 ### Stems
 

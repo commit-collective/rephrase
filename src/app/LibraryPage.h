@@ -51,6 +51,7 @@ private:
     void fill();
     void fillTracks();
     void fillSide();
+    std::string nameOf(const LibraryTree::Row& row) const;
 
     Home& home_;
     prolink::Link* link_;

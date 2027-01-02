@@ -9,6 +9,7 @@
 #include "gui/render/DrawList.h"
 #include "gui/screens/home/HomeView.h"
 
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -18,9 +19,10 @@ namespace gui::home
 struct PageTitle
 {
     std::string_view title;
-    std::string status; // what is going on, before the last note
-    std::string rest;   // when there is neither
-    float right = 0;    // where the row ends
+    std::string status;                     // what is going on, before the last note
+    std::string rest;                       // when there is neither
+    float right = 0;                        // where the row ends
+    std::span<const std::string> path = {}; // beside the title, which place of the page this is
 };
 // What such a page has round its content: the header, the title row and the knobs' strip
 void pageAround(DrawList& dl, const HomeView& view, const PageTitle& title, const UiContext& ctx);

@@ -63,10 +63,14 @@ void inAndOut()
     CHECK(t.push() == Push::None && t.rows().size() == 10);
     t.turn(1);
     CHECK(t.list(t.rows()[static_cast<std::size_t>(t.cursor())].entry).name == "LATE");
+    const auto path = t.path(); // the drive, HOUSE, CLUB, LATE
+    CHECK(path.size() == 4 && path[0].entry == Tree::kDrive && path[1].entry == 0 && path[2].entry == 2 &&
+          path[3].entry == 3);
     CHECK(t.back() && t.onFolder() && t.cursor() == 6); // CLUB
     CHECK(t.back() && t.cursor() == 4);                 // HOUSE
     CHECK(t.push() == Push::None && t.rows().size() == 7);
     CHECK(t.back() && t.onDrive() && t.cursor() == 1);
+    CHECK(t.path().size() == 1);
     CHECK(! t.back()); // leaves the page
     t.turn(4);         // WARM UP, without tracks
     CHECK(t.push() == Push::None && ! t.inTracks());

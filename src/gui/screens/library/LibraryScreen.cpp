@@ -23,32 +23,44 @@ void row(DrawList& dl, const RectF& r, bool focus, bool active, const UiContext&
               static_cast<float>(focus && active ? tk::borderFocus : tk::borderHairline));
 }
 
+constexpr float kMarkSize = 10;
+
 // + on what opens, - on what is open
 void mark(DrawList& dl, float x, float y, bool open, std::uint32_t colour)
 {
-    constexpr float kSize = 10, kThick = 2;
-    dl.fill({x, y - kThick / 2, kSize, kThick}, colour);
+    constexpr float kThick = 2;
+    dl.fill({x, y - kThick / 2, kMarkSize, kThick}, colour);
     if (! open)
-        dl.fill({x + (kSize - kThick) / 2, y - kSize / 2, kThick, kSize}, colour);
+        dl.fill({x + (kMarkSize - kThick) / 2, y - kMarkSize / 2, kThick, kMarkSize}, colour);
 }
 
 void side(DrawList& dl, const LibraryView& view, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
-    constexpr float kPad = 12, kIndent = 12, kMark = 20;
+    constexpr float kPad = 12, kIndent = 14, kMark = 20;
+    const auto levelOf = [](const SideRow& s) { return s.drive ? 0 : 1 + s.indent; };
     for (std::size_t i = 0; i < view.side.size(); ++i)
     {
         const auto& s = view.side[i];
         const RectF r = rectOf(sideBox(static_cast<int>(i)));
         row(dl, r, s.chosen, ! view.inTracks, ctx);
         const auto colour = s.drive || s.chosen ? p.text : p.muted;
-        const float y = r.y + r.h * 0.5f;
-        float in = kPad + (s.drive ? 0 : kIndent * static_cast<float>(1 + s.indent));
-        if (s.mark != SideRow::Mark::None)
+        const auto line = [&](int level, float from, float to)
         {
+            const float x = r.x + kPad + kIndent * static_cast<float>(level) + kMarkSize / 2;
+            dl.fill({x, from, 1, to - from}, p.lineStrong);
+        };
+        const float y = r.y + r.h * 0.5f;
+        const int level = levelOf(s);
+        float in = kPad + kIndent * static_cast<float>(level);
+        if (s.mark != SideRow::Mark::None)
             mark(dl, r.x + in, y, s.mark == SideRow::Mark::Open, colour);
-            in += kMark;
-        }
+        in += kMark; // with a mark or not, the names of one level are in line
+        // What an open drive or folder holds hangs from its mark
+        for (int k = 0; k < level; ++k)
+            line(k, i == 0 ? r.y : r.y - (kRowPitch - kRowH), r.bottom());
+        if (i + 1 < view.side.size() && levelOf(view.side[i + 1]) > level)
+            line(level, y + kMarkSize, r.bottom());
         float out = kPad;
         if (! s.count.empty())
         {
@@ -95,7 +107,11 @@ void tracks(DrawList& dl, const LibraryView& view, const UiContext& ctx)
 
 void build(DrawList& dl, const LibraryView& view, const home::HomeView& home, const UiContext& ctx)
 {
-    home::pageAround(dl, home, {"LIBRARY", view.status, view.total, home::kScreenRight}, ctx);
+    const bool inside = view.path.size() > 1; // a drive is on the screen by itself
+    home::pageAround(dl, home,
+                     {"LIBRARY", view.status, view.total, home::kScreenRight,
+                      inside ? std::span<const std::string>(view.path) : std::span<const std::string>()},
+                     ctx);
     side(dl, view, ctx);
     tracks(dl, view, ctx);
 }

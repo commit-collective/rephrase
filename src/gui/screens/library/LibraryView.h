@@ -31,6 +31,7 @@ struct TrackRow
 struct LibraryView
 {
     std::vector<SideRow> side;
+    std::vector<std::string> path;  // the drive and the folders that lead to the chosen row, and its name
     int sideTop = 0, sideCount = 0; // the first on screen, of how many
     std::vector<TrackRow> tracks;
     int top = 0, count = 0;

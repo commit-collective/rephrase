@@ -220,33 +220,35 @@ void LibraryPage::fillTracks()
     }
 }
 
+std::string LibraryPage::nameOf(const LibraryTree::Row& row) const
+{
+    if (row.entry == LibraryTree::kDrive)
+        return std::find_if(names_.begin(), names_.end(), [&](const auto& n) { return n.first == row.drive; })->second;
+    if (row.entry == LibraryTree::kSearch)
+        return tree_.searched().empty() ? "SEARCH" : "SEARCH: " + tree_.searched();
+    if (row.entry == LibraryTree::kAll)
+        return "ALL TRACKS";
+    return tree_.list(row.entry).name;
+}
+
 void LibraryPage::fillSide()
 {
     using namespace gui::library;
     auto& v = view_;
     const auto& rows = tree_.rows();
     v.sideCount = static_cast<int>(rows.size());
+    for (const auto& at : tree_.path())
+        v.path.push_back(nameOf(at));
     v.sideTop = sideTop_ = topFor(sideTop_, tree_.cursor(), v.sideCount);
     for (int i = v.sideTop; i < std::min(v.sideTop + kVisibleRows, v.sideCount); ++i)
     {
         const auto& at = rows[static_cast<std::size_t>(i)];
         SideRow& r = v.side.emplace_back();
         r.chosen = i == tree_.cursor();
-        if (at.entry == LibraryTree::kDrive)
-        {
-            r.drive = true;
-            r.name =
-                std::find_if(names_.begin(), names_.end(), [&](const auto& n) { return n.first == at.drive; })->second;
-        }
-        else if (at.entry == LibraryTree::kSearch)
-            r.name = tree_.searched().empty() ? "SEARCH" : "SEARCH: " + tree_.searched();
-        else if (at.entry == LibraryTree::kAll)
-            r.name = "ALL TRACKS";
-        else
-        {
-            r.name = tree_.list(at.entry).name;
+        r.name = nameOf(at);
+        r.drive = at.entry == LibraryTree::kDrive;
+        if (at.entry >= 0)
             r.indent = std::min(tree_.list(at.entry).depth, 3);
-        }
         const bool holds = r.drive || tree_.folder(at.entry);
         r.mark = ! holds ? SideRow::Mark::None : tree_.unfolded(at) ? SideRow::Mark::Open : SideRow::Mark::Closed;
         if (const int n = tree_.tracksOf(at); ! holds && n > 0)

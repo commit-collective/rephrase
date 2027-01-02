@@ -610,6 +610,24 @@ void around(DrawList& dl, const HomeView& view, const UiContext& ctx, bool knobs
 }
 } // namespace
 
+namespace
+{
+// The names on one line. What is too long loses its first names, as the last says most.
+std::string pathText(const UiContext& ctx, std::span<const std::string> path, float width)
+{
+    std::string text;
+    for (std::size_t from = 0; from < path.size(); ++from)
+    {
+        text = from > 0 ? "... / " : "";
+        for (std::size_t i = from; i < path.size(); ++i)
+            text += (i > from ? " / " : "") + path[i];
+        if (ctx.measure(TextStyleId::Label, text) <= width)
+            break;
+    }
+    return fitted(ctx.measure, TextStyleId::Label, text, width);
+}
+} // namespace
+
 void pageAround(DrawList& dl, const HomeView& view, const PageTitle& title, const UiContext& ctx)
 {
     const auto& p = ctx.palette;
@@ -618,15 +636,16 @@ void pageAround(DrawList& dl, const HomeView& view, const PageTitle& title, cons
     dl.text(kLeft, kY, Align::Left, TextStyleId::Heading, p.text, title.title);
     const float left = kLeft + ctx.measure(TextStyleId::Heading, title.title) + tk::space[4];
     const bool busy = ! title.status.empty(), noted = ! view.note.empty();
-    dl.text(title.right, kY, Align::Right, TextStyleId::Label,
-            busy    ? p.accent
-            : noted ? p.warn
-                    : p.muted,
-            fitted(ctx.measure, TextStyleId::Label,
-                   busy    ? title.status
-                   : noted ? view.note
-                           : title.rest,
-                   title.right - left));
+    const std::string aside = fitted(ctx.measure, TextStyleId::Label,
+                                     busy    ? title.status
+                                     : noted ? view.note
+                                             : title.rest,
+                                     title.right - left);
+    dl.text(title.right, kY, Align::Right, TextStyleId::Label, busy ? p.accent : noted ? p.warn : p.muted, aside);
+    constexpr float kLeast = 80; // less says nothing
+    const float room = title.right - ctx.measure(TextStyleId::Label, aside) - tk::space[4] - left;
+    if (! title.path.empty() && room >= kLeast)
+        dl.text(left, kY, Align::Left, TextStyleId::Label, p.muted, pathText(ctx, title.path, room));
 }
 
 void HomeScreen::build(DrawList& dl, const HomeView& view, const UiContext& ctx) const

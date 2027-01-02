@@ -23,7 +23,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
-STYLE_ORDER = ["caption", "label", "body", "body-strong", "title", "value-s", "value", "value-l", "heading",
+STYLE_ORDER = ["caption", "label", "body", "body-strong", "title", "value-s", "value", "heading", "heading-digits",
                "heading-s", "display"]
 DIRECT_FIRST, DIRECT_LAST = 0x20, 0x17F
 SS = 8  # supersampling factor
@@ -157,7 +157,6 @@ def build(scale: float, styles: list, faces: dict, ranges, syms) -> bytes:
         symbols = face_for(faces, "mono" if st["family"] == "sans" else "sans", st["weight"])
         metrics.append((face.ascender * px / face.upm, -face.descender * px / face.upm, px, face.x_height(px)))
         tracking = st.get("tracking", 0.0) * px
-        extended = s != STYLE_ORDER.index("value-l")
         letters = st.get("letters")  # a style for a few words has only these
         first = len(pending)
 
@@ -170,7 +169,7 @@ def build(scale: float, styles: list, faces: dict, ranges, syms) -> bytes:
                 pending.append([s, cp, None, 0.0, 0.0, 0.0, False])
 
         for cp in range(DIRECT_FIRST, DIRECT_LAST + 1):
-            in_set = any(a <= cp <= b for a, b in ranges) and (extended or not 0x100 <= cp <= 0x17F)
+            in_set = any(a <= cp <= b for a, b in ranges)
             if in_set and (letters is None or chr(cp) in letters):
                 add(cp)
         for cp in syms if letters is None else ():

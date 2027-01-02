@@ -471,10 +471,8 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
                       std::clamp(static_cast<int>(t.phase) + 1, 1, 4));
     else
         std::snprintf(text, sizeof text, "-.-");
-    constexpr std::int64_t kLong = 1000; // from here the large digits would run into the tempo
     const bool counts = t.barShown > 0 && view.transport.state != State::Stopped; // stopped, it is only the master's
-    dl.text(kBarX, kValueY, Align::Centre, t.barShown < kLong ? TextStyleId::ValueL : TextStyleId::Heading,
-            counts ? p.text : p.muted, text);
+    dl.text(kBarX, kValueY, Align::Centre, TextStyleId::HeadingDigits, counts ? p.text : p.muted, text);
 
     const int master = view.link.masterNumber;
     const double tempo = view.link.masterTempo;
@@ -498,9 +496,9 @@ void header(DrawList& dl, const HomeView& view, const UiContext& ctx)
         std::snprintf(text, sizeof text, "%.1f", tempo);
     else
         std::snprintf(text, sizeof text, "--.-");
-    const float tempoW = ctx.measure(TextStyleId::ValueL, text), unitW = ctx.measure(TextStyleId::Label, "BPM");
+    const float tempoW = ctx.measure(TextStyleId::HeadingDigits, text), unitW = ctx.measure(TextStyleId::Label, "BPM");
     const float tempoX = std::round(kMasterX - (tempoW + tk::space[1] + unitW) / 2);
-    dl.text(tempoX, kValueY, Align::Left, TextStyleId::ValueL, tempo > 0 && ! waits ? p.text : p.muted, text);
+    dl.text(tempoX, kValueY, Align::Left, TextStyleId::HeadingDigits, tempo > 0 && ! waits ? p.text : p.muted, text);
     dl.text(tempoX + tempoW + tk::space[1], kValueY + 4, Align::Left, TextStyleId::Label, p.muted, "BPM");
 
     dl.text(kInputX, kLabelY, Align::Centre, TextStyleId::Label, p.muted, "INPUT");

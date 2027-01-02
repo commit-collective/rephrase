@@ -48,8 +48,8 @@ enum class TextStyleId : std::uint8_t
     Title,
     ValueS,
     Value,
-    ValueL,
     Heading,
+    HeadingDigits, // digits, a point and a dash alone
     HeadingS,
     Display, // the app's name alone: it has no other letters
     Count

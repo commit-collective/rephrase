@@ -37,7 +37,7 @@ need no cable but LINK. Pick LINE IN for anything else.
 Rephrase opens on the start page, which leads to the pages a set begins on. **SHIFT + HOME** brings it back at any time.
 
 - **Sampling** opens the [sampling page](#sampling), where you record takes. It shows two bars of the input
-  on each side of now, or what to connect when there is nothing to record yet.
+  on each side of now with its loop in orange, or what to connect when there is nothing to record yet.
 - **RECENT SESSIONS** lists the four sessions you last saved or loaded. Tap one to load it, or turn SELECT to it and push.
   Loading replaces the pads and stops them, and **NUDGE −** brings back what you had.
 - **All sessions** opens [PROJECT](#sessions).

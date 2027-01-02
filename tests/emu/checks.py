@@ -1696,6 +1696,9 @@ def check_direct(r, c):
         p.press(BAR3)
         s.pump(1)
         s.shot(os.path.join(OUT, "direct_loop_grid.png"))
+        p.shift(HOME)  # and the start page on the input
+        s.pump(1)
+        s.shot(os.path.join(OUT, "direct_loop_start.png"))
         p.press(LIVE_SAMPLING)
         s.pump(0.5)
     finally:

@@ -86,7 +86,7 @@ void samplingCard(DrawList& dl, const HomeView& view, const UiContext& ctx)
     const RectF picture = rectOf(kStartWave);
     dl.fill(picture, p.bg);
     if (view.start.input == Input::Ready)
-        inputWave(dl, view, ctx, picture, {});
+        inputWave(dl, view, ctx, picture, {}, {view.capture.loopFrom, view.capture.loopTo});
     else
     {
         const auto [title, first, second] = messageOf(view.start.input);

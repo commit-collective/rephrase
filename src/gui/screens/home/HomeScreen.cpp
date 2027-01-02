@@ -218,10 +218,9 @@ void ownTile(DrawList& dl, const HomeView& view, const UiContext& ctx, float x)
                           : link.phase == Phase::Addressing ? Words{"LINK", "WAITS"}
                           : link.phase == Phase::Listening  ? Words{"LINK", "WAITS"}
                                                             : Words{"NO", "NUM."};
-        const bool warn =
-            link.phase == Phase::NoNetwork || link.phase == Phase::NoNumber || link.phase == Phase::NoCable;
-        dl.text(x + kTilePad, mid - 7, Align::Left, TextStyleId::Label, warn ? p.warn : p.muted, why.first);
-        dl.text(x + kTilePad, mid + 8, Align::Left, TextStyleId::Label, warn ? p.warn : p.muted, why.second);
+        const auto ink = link.phase == Phase::Off ? p.muted : p.warn;
+        dl.text(x + kTilePad, mid - 7, Align::Left, TextStyleId::Label, ink, why.first);
+        dl.text(x + kTilePad, mid + 8, Align::Left, TextStyleId::Label, ink, why.second);
     }
     layoutSelector(dl, view, ctx);
 }

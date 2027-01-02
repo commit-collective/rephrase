@@ -282,6 +282,7 @@ void Link::network(double now)
             setup_.emplace(*port_, s->mac, manage);
         }
         setup_->tick(now, peerMs_, peer_);
+        state_.onTrial = setup_->onTrial();
         if (setup_->generation() != generation_)
         {
             generation_ = setup_->generation();

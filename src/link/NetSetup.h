@@ -117,6 +117,8 @@ public:
     void tick(double nowMs, double peerMs, Address peer = {});
 
     State state() const noexcept { return state_; }
+    // Ready on an address it found, which it drops unless a device speaks on its network soon.
+    bool onTrial() const noexcept { return step_ == Step::Probation; }
     Address address() const noexcept { return address_; }
     Address netmask() const noexcept { return netmask_; }
     Address broadcast() const noexcept { return broadcast_; }

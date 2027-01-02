@@ -274,8 +274,9 @@ void testFoundAddress()
         port.is.netmask = {255, 255, 255, 0};
         NetSetup s(port, kMac, true);
         run(s, 0, 2000);
-        CHECK(s.state() == State::Ready && (s.address() == Address{192, 168, 0, 10}));
+        CHECK(s.state() == State::Ready && (s.address() == Address{192, 168, 0, 10}) && s.onTrial());
         run(s, 2100, 3000, 2500); // a device spoke on its network
+        CHECK(! s.onTrial());
         run(s, 3100, 20000, 2500);
         CHECK(s.state() == State::Ready && (s.address() == Address{192, 168, 0, 10}) && port.clears == 0);
     }
@@ -285,9 +286,9 @@ void testFoundAddress()
         port.is.netmask = {255, 255, 255, 0};
         NetSetup s(port, kMac, true);
         run(s, 0, 4900);
-        CHECK(port.clears == 0);
+        CHECK(port.clears == 0 && s.onTrial());
         run(s, 5000, 12000);
-        CHECK(port.clears == 1 && s.state() == State::Ready && prolink::isLinkLocal(s.address()));
+        CHECK(port.clears == 1 && ! s.onTrial() && s.state() == State::Ready && prolink::isLinkLocal(s.address()));
     }
 }
 

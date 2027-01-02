@@ -56,6 +56,7 @@ struct LinkState
         NoNumber,   // every number from 7 to 15 is taken
     };
     Phase phase = Phase::Off;
+    bool onTrial = false; // the address may still be dropped for another (NetSetup::onTrial)
     int number = 0;
     Address address{};
 };

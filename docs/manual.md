@@ -38,6 +38,8 @@ Rephrase opens on the start page, which leads to the pages a set begins on. **SH
 
 - **Sampling** opens the [sampling page](#sampling), where you record takes. It shows two bars of the input
   on each side of now with its loop in orange, or what to connect when there is nothing to record yet.
+  After Rephrase starts it says **Connecting to the players** for up to about 15 seconds. The box at the right of the
+  decks shows LINK WAITS in amber until Rephrase has its number.
 - **RECENT SESSIONS** lists the four sessions you last saved or loaded. Tap one to load it, or turn SELECT to it and push.
   Loading replaces the pads and stops them, and **NUDGE −** brings back what you had.
 - **All sessions** opens [PROJECT](#sessions).
@@ -1300,7 +1302,7 @@ The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and t
 
 | What you see or hear | What to check |
 |---|---|
-| NO CABLE or ADDRESS... | Check LINK and the switch. Allow a few seconds for automatic addressing. |
+| NO CABLE, LINK WAITS or ADDRESS... | Check LINK and the switch. Connecting can take about 15 seconds. |
 | NO BEATS | Check INPUT and start the selected deck. |
 | TOO SHORT | There isn't enough audio in memory yet. Wait or choose a shorter length. |
 | TOO SOON | The deck hasn't played for the requested duration. Let it play through another boundary. |

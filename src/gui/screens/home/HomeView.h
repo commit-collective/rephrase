@@ -61,11 +61,12 @@ struct LinkView
         NoNetwork,  // the network has no address
         NoCable,    // the LINK port is not connected
         Addressing, // the network is getting an address
-        Listening,  // the first 2 s, before it announces itself
+        Listening,  // before it announces itself, or on an address it may still drop
         On,         // on the link as `number`
         NoNumber,   // no number free to announce itself with
     };
     Phase phase = Phase::Off;
+    bool connecting() const noexcept { return phase == Phase::Addressing || phase == Phase::Listening; }
     int number = 0;
     std::array<std::uint8_t, 4> address{};
 
@@ -381,9 +382,10 @@ struct StartView
     enum class Input : std::uint8_t
     {
         Ready,
-        NoPlayers, // nothing on LINK, and nothing on LINE IN
-        Silent,    // LINE IN is the input, and has no sound
-        NoTrack,   // the input deck's cannot be read
+        Connecting, // LINK is not up yet, and nothing on LINE IN
+        NoPlayers,  // nothing on LINK, and nothing on LINE IN
+        Silent,     // LINE IN is the input, and has no sound
+        NoTrack,    // the input deck's cannot be read
         NoBeats,
     };
     static constexpr int kBackBars = 2, kAheadBars = 2; // what its waveform shows on each side of now

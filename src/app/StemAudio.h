@@ -2,11 +2,11 @@
 // as stereo audio of its own, in and out of the buffer that holds them all (engine/Stems.h). Plain code.
 #pragma once
 
+#include "base/PcmSample.h"
 #include "engine/Stems.h"
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -30,11 +30,8 @@ inline std::unique_ptr<float[]> makeStems(std::uint32_t frames)
     return std::unique_ptr<float[]>(new (std::nothrow) float[stemFloats(frames)]);
 }
 
-// The loudest sample of a stem that is still audio
-inline constexpr float kLoudestStem = 16.0f;
-
 // Puts a stem's stereo samples, interleaved, among the others. False when they are not the take's length
-// or not audio: one that is not a number would silence the whole mix.
+// or not audio.
 inline bool putStem(float* stems, int stem, std::span<const float> samples, std::uint32_t frames) noexcept
 {
     if (samples.size() != 2 * static_cast<std::size_t>(frames))
@@ -45,7 +42,7 @@ inline bool putStem(float* stems, int stem, std::span<const float> samples, std:
     for (std::uint32_t i = 0; i < frames; ++i, from += 2, to += engine::kStemChannels)
     {
         std::copy_n(from, 2, to);
-        audio = audio && std::abs(to[0]) <= kLoudestStem && std::abs(to[1]) <= kLoudestStem;
+        audio = audio && base::isAudio(to[0]) && base::isAudio(to[1]);
     }
     return audio;
 }

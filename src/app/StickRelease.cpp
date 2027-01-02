@@ -19,6 +19,9 @@ bool movesItsLog(const std::string& menuFolder)
             return true;
     return false;
 }
+
+constexpr const char* kRecordingNote = "WAIT UNTIL THE RECORDING ENDS";
+constexpr const char* kUnsavedNote = "NOT SAVED. USB STOP AGAIN TO GO ON";
 } // namespace
 
 StickRelease::StickRelease(const std::string& menuFolder, Stick stick)
@@ -38,14 +41,17 @@ std::string StickRelease::press(Use use, double nowMs)
     }
     if (use.writing)
         return "WAIT, THE STICK IS BEING WRITTEN";
+    if (use.recording)
+        return kRecordingNote;
     if (! offered_)
         return use.unsaved ? "SAVE THE SESSION, THEN PRESS POWER" : "PRESS POWER, THEN TAKE THE STICK OUT";
     if (use.unsaved && nowMs - unsavedMs_ >= kAgainMs)
     {
         unsavedMs_ = nowMs;
-        return "NOT SAVED. USB STOP AGAIN TO GO ON";
+        return kUnsavedNote;
     }
     unsavedMs_ = -kAgainMs;
+    unsavedAgreed_ = use.unsaved;
     if (const auto r = stick_.writeWhatWaits(); ! r)
     {
         APP_LOG_WARN("app", "USB STOP refused: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
@@ -59,11 +65,19 @@ std::string StickRelease::press(Use use, double nowMs)
     return {};
 }
 
-std::string StickRelease::step(bool writing, double nowMs)
+std::string StickRelease::step(Use use, double nowMs)
 {
     if (state_ != State::LettingGo)
         return {};
-    if (writing) // a save that began since then ends first
+    if (use.recording || (use.unsaved && ! unsavedAgreed_)) // since then
+    {
+        takeBack();
+        if (use.recording)
+            return kRecordingNote;
+        unsavedMs_ = nowMs;
+        return kUnsavedNote;
+    }
+    if (use.writing) // a save that began since then ends first
     {
         askedMs_ = nowMs;
         return {};

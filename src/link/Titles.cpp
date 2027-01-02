@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <new>
 #include <optional>
 #include <utility>
 
@@ -418,13 +419,19 @@ void Titles::readList(base::os::Ipv4 own, const Drive& drive)
     a.drive = drive;
     a.state = TitleAnswer::State::Failed;
     if (const auto* pdb = database(files, drive, a.error))
-    {
-        auto listing = std::make_shared<const Listing>(listTracks(*pdb));
-        APP_LOG_INFO("titles", "LIST %s: %zu tracks, %zu playlists", nameOf(drive).c_str(), listing->tracks.size(),
-                     listing->playlists.size());
-        a.state = TitleAnswer::State::Found;
-        a.listing = std::move(listing);
-    }
+        try
+        {
+            auto listing = std::make_shared<const Listing>(listTracks(*pdb));
+            APP_LOG_INFO("titles", "LIST %s: %zu tracks, %zu playlists", nameOf(drive).c_str(), listing->tracks.size(),
+                         listing->playlists.size());
+            a.state = TitleAnswer::State::Found;
+            a.listing = std::move(listing);
+        }
+        catch (const std::bad_alloc&)
+        {
+            a.error = "Not enough memory for the library";
+            APP_LOG_WARN("titles", "LIST %s: not enough memory", nameOf(drive).c_str());
+        }
     std::lock_guard lock(mutex_);
     if (a.drive == list_.drive) // else another drive was asked for meanwhile
         list_ = std::move(a);

@@ -576,7 +576,9 @@ void keepsWhatMayBeUsed()
     fs::remove(text);
     deletes(2);
     CHECK(isShared(1) && isShared(2));
-    for (const std::string damaged : {"format=99\n", "name=no format\n", "format=3\npad.1.file=takes/../x.wav\n"})
+    for (const auto& damaged :
+         std::vector<std::string>{"format=99\n", "name=no format\n", "format=3\npad.1.file=takes/../x.wav\nend=1\n",
+                                  good.substr(0, good.find("pad.1."))})
     {
         fs::create_directories(kFolder + "/0003");
         std::ofstream(kFolder + "/0003/session.txt", std::ios::binary) << "format=1\n";
@@ -590,6 +592,42 @@ void keepsWhatMayBeUsed()
     put(good);
     deletes(3);
     CHECK(isShared(1) && ! isShared(2) && fs::exists(kFolder + "/takes/mine.wav"));
+    fs::remove_all(kFolder);
+}
+
+// A take whose file holds samples that are not audio plays silence there
+void badSamples()
+{
+    namespace fs = std::filesystem;
+    fs::remove_all(kFolder);
+    base::threads::ThreadMap map;
+    app::FileWriter w(map);
+    app::AudioPool pool;
+    app::Sessions s(kFolder, w, pool, kRate);
+    s.refresh();
+    settle(s, w);
+    app::Session pads{};
+    pads[0] = take(pool, 0.5f, 1000);
+    CHECK(s.save(pads));
+    settle(s, w);
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    std::vector<float> frames(2000, 0.5f);
+    frames[3] = nan;
+    frames[4] = 1e30f;
+    frames[5] = -std::numeric_limits<float>::infinity();
+    std::ofstream(shared(1), std::ios::binary) << app::wavBytes(frames.data(), 1000, kRate);
+    app::AudioPool other;
+    app::Sessions again(kFolder, w, other, kRate);
+    again.refresh();
+    settle(again, w);
+    CHECK(again.load(1));
+    settle(again, w);
+    CHECK(again.loaded() != nullptr);
+    if (again.loaded() == nullptr)
+        return;
+    const float* a = other.frames(again.loaded()->pads[0].asset);
+    CHECK(a[2] == 0.5f && a[3] == 0 && a[4] == 0 && a[5] == 0 && a[6] == 0.5f);
+    again.dropLoaded(0);
     fs::remove_all(kFolder);
 }
 
@@ -867,6 +905,7 @@ int main()
     savedOver();
     sharesTakes();
     keepsWhatMayBeUsed();
+    badSamples();
     ownFolder();
     neverLosesTakes();
     refused();

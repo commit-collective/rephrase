@@ -667,9 +667,9 @@ int run(hal::PlatformSettings settings)
 
         std::string stickNote;
         if (home.takeUsbStop())
-            stickNote = usbStop.press({home.writesStick(), home.unsaved()}, now);
-        if (stickNote.empty())
-            stickNote = usbStop.step(home.writesStick(), now);
+            stickNote = usbStop.press({home.writesStick(), home.records(), home.unsaved()}, now);
+        if (stickNote.empty() && usbStop.letsGo())
+            stickNote = usbStop.step({home.writesStick(), home.records(), home.changed()}, now);
         if (! stickNote.empty())
             home.notify(stickNote);
         home.setStickReleased(usbStop.released());

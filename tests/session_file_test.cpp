@@ -211,10 +211,12 @@ void arrangement()
         const auto read = app::parseSession(t);
         CHECK(read.whole && read.format == app::kSessionFormat && app::kSessionFormat > app::kArrangedSessionFormat);
         CHECK(app::sharedTakesOf(t).value_or(std::set<int>{}).contains(t.find("name=x") != std::string::npos ? 3 : 12));
+        for (std::size_t cut = 0; cut + 1 < t.size(); ++cut) // names may be missing
+            CHECK(! app::sharedTakesOf(t.substr(0, cut)));
     }
     CHECK(app::sharedTakesOf(app::sessionText({pad(0)})) == std::set<int>{});
     CHECK(! app::sharedTakesOf("format=4\n") && ! app::sharedTakesOf("") &&
-          ! app::sharedTakesOf("format=3\npad.1.file=takes/other.wav\n"));
+          ! app::sharedTakesOf("format=3\npad.1.file=takes/other.wav\nend=1\n"));
     const auto past = app::parseSession(text + "arrangement.event=16|1|1|1\n");
     CHECK(! past.whole && past.arrangement == a);
     for (const char* beats : {"0.0001", "6", "-4", "nan", "1e300"}) // damaged: no arrangement, the pads still there

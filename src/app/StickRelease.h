@@ -30,7 +30,8 @@ public:
     // What the program does with the stick now
     struct Use
     {
-        bool writing = false; // a session or a WAV
+        bool writing = false;   // a session or a WAV
+        bool recording = false; // a take or an arrangement, which would be left unsaved
         bool unsaved = false;
     };
 
@@ -39,7 +40,7 @@ public:
 
     // Each returns what to say on the screen, empty for nothing.
     std::string press(Use use, double nowMs);
-    std::string step(bool writing, double nowMs);
+    std::string step(Use use, double nowMs);
     // The program is about to write on its own account, for POWER or a quit: the stick is taken back without a word.
     void takeBack();
 
@@ -57,6 +58,7 @@ private:
     std::string ask_, answer_;
     Stick stick_;
     bool offered_ = false;
+    bool unsavedAgreed_ = false; // the second press let the session go
     State state_ = State::InUse;
     double askedMs_ = 0, unsavedMs_ = -kAgainMs;
 };

@@ -60,10 +60,7 @@ private:
     {
         const std::uint32_t v = fileNumber(p, l_.bits / 8, l_.bigEndian);
         if (l_.real)
-        {
-            const auto f = std::bit_cast<float>(v);
-            return std::isfinite(f) ? f : 0.0f;
-        }
+            return base::realSample(std::bit_cast<float>(v));
         return base::pcmSample(v, l_.bits);
     }
 

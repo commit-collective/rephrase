@@ -23,6 +23,8 @@ namespace app
 namespace
 {
 constexpr std::string_view kNameKey = "name";
+// The last line of a session with shared takes: without it some of their names may be missing
+constexpr std::string_view kEndKey = "end", kEndValue = "1";
 constexpr std::string_view kSnapshotKeys = "snapshot.", kArrangementKeys = "arrangement.";
 constexpr char kEventMark = '|'; // between the parts of an arrangement's event
 
@@ -541,6 +543,7 @@ std::optional<std::set<int>> sharedTakesOf(std::string_view text)
 {
     std::set<int> out;
     int format = 0;
+    bool ends = false;
     for (std::size_t at = 0; at < text.size();)
     {
         const auto end = std::min(text.find('\n', at), text.size());
@@ -548,6 +551,8 @@ std::optional<std::set<int>> sharedTakesOf(std::string_view text)
         at = end + 1;
         if (std::string_view(line.key) == "format")
             (void)parse(line.value, format);
+        else if (line.key == kEndKey)
+            ends = line.value == kEndValue;
         else if (std::string_view(line.key).ends_with(".file"))
         {
             const auto file = decode(line.value);
@@ -557,7 +562,7 @@ std::optional<std::set<int>> sharedTakesOf(std::string_view text)
                 return std::nullopt;
         }
     }
-    if (format < 1 || format > kSessionFormat)
+    if (format < 1 || format > kSessionFormat || (format == kSessionFormat && ! ends))
         return std::nullopt;
     return out;
 }
@@ -660,6 +665,8 @@ std::string sessionText(const std::vector<SavedPad>& pads, const std::vector<Sav
         for (const auto& e : arrangement.events)
             putEvent(out, e);
     }
+    if (shares)
+        out.append(kEndKey).append("=").append(kEndValue).append("\n");
     return out;
 }
 

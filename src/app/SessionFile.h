@@ -113,8 +113,8 @@ bool isSharedTake(std::string_view file);
 // The number of the shared take whose file, stem or half-written file `file` is, 0 for any other. The stick may give
 // names in capitals.
 int sharedTakeNumber(std::string_view file);
-// The numbers of the shared takes a session.txt names, or nothing when it cannot be told: a newer Rephrase's, or
-// damaged
+// The numbers of the shared takes a session.txt names, or nothing when it cannot be told: a newer Rephrase's, damaged,
+// or cut short
 std::optional<std::set<int>> sharedTakesOf(std::string_view text);
 // The file name of stem `stem` of the take in `file`: take01-drums.wav
 std::string stemFileName(const std::string& file, int stem);

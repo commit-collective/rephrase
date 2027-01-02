@@ -204,6 +204,8 @@ void testListing()
     CHECK(all.playlists[2].name == "Second" && (all.playlists[2].tracks == std::vector<std::uint32_t>{3}));
     for (std::size_t cut = 0; cut < pdb.size(); cut += 331)
         CHECK(prolink::listTracks(std::span(pdb).first(cut)).tracks.size() <= 4);
+    le32(pdb, 0x1c + 12, 99); // the tracks' last page is never reached: their only page leads to itself
+    CHECK(prolink::listTracks(pdb).tracks.size() == 4);
 }
 
 void testLibrary()

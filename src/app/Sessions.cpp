@@ -2,6 +2,7 @@
 
 #include "app/StemAudio.h"
 #include "base/Log.h"
+#include "base/PcmSample.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -733,6 +734,7 @@ void Sessions::loadedTake(FileWriter::Result& r, std::uint32_t sent, const std::
         return;
     }
     r.data = {};
+    std::transform(frames_.begin(), frames_.end(), frames_.begin(), base::realSample);
     const auto frames = static_cast<std::uint32_t>(frames_.size() / 2);
     AudioPool::Handle h = pool_.add(frames_.data(), frames);
     while (! h.valid() && freeMemory())

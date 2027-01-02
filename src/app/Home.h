@@ -271,6 +271,8 @@ public:
     void notify(std::string text) { view_.note = std::move(text); }
     // A session or an arrangement's WAV is on its way to the stick
     bool writesStick() const noexcept { return sessions_.writing() || mix_.running(); }
+    // A take, one still read from its track included, or the arrangement
+    bool records() const noexcept { return recording() || arranger_.recording(); }
     // USB STOP was pressed since the last call
     bool takeUsbStop() noexcept { return std::exchange(usbStop_, false); }
     // After USB STOP nothing is saved until the stick is in use again (app/StickRelease.h)

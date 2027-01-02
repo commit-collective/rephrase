@@ -4,6 +4,7 @@
 #include <map>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace prolink
 {
@@ -81,9 +82,10 @@ template <typename Row> void eachRow(Bytes pdb, std::uint32_t type, Row row)
     if (! found)
         return;
     const std::size_t pages = pdb.size() / size;
-    std::uint32_t n = first;
-    for (std::size_t visited = 0; visited < pages && n < pages; ++visited) // a chain that loops ends here
+    std::vector<bool> read(pages);
+    for (std::uint32_t n = first; n < pages && ! read[n];) // a chain that loops ends here
     {
+        read[n] = true;
         const Bytes page = pdb.subspan(n * size, size);
         if (u32(page, 4) != n || u32(page, 8) != type)
             return;

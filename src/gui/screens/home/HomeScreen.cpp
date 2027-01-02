@@ -218,7 +218,7 @@ void ownTile(DrawList& dl, const HomeView& view, const UiContext& ctx, float x)
                           : link.phase == Phase::Addressing ? Words{"LINK", "WAITS"}
                           : link.phase == Phase::Listening  ? Words{"LINK", "WAITS"}
                                                             : Words{"NO", "NUM."};
-        const auto ink = link.phase == Phase::Off ? p.muted : p.warn;
+        const auto ink = link.warns() || link.connecting() ? p.warn : p.muted;
         dl.text(x + kTilePad, mid - 7, Align::Left, TextStyleId::Label, ink, why.first);
         dl.text(x + kTilePad, mid + 8, Align::Left, TextStyleId::Label, ink, why.second);
     }

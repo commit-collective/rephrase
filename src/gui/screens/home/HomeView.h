@@ -66,7 +66,13 @@ struct LinkView
         NoNumber,   // no number free to announce itself with
     };
     Phase phase = Phase::Off;
+    bool hadCable = false; // since Rephrase started
     bool connecting() const noexcept { return phase == Phase::Addressing || phase == Phase::Listening; }
+    // Something is wrong with it. A cable that was never there is not.
+    bool warns() const noexcept
+    {
+        return phase == Phase::NoNetwork || phase == Phase::NoNumber || (phase == Phase::NoCable && hadCable);
+    }
     int number = 0;
     std::array<std::uint8_t, 4> address{};
 
@@ -383,6 +389,7 @@ struct StartView
     {
         Ready,
         Connecting, // LINK is not up yet, and nothing on LINE IN
+        NoCable,    // the LINK port is not connected, and nothing on LINE IN
         NoPlayers,  // nothing on LINK, and nothing on LINE IN
         Silent,     // LINE IN is the input, and has no sound
         NoTrack,    // the input deck's cannot be read

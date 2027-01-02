@@ -530,9 +530,13 @@ void Home::fillStart(double nowMs)
     const bool sound = view_.link.fromTrack
                            ? view_.link.direct
                            : gui::home::internalInput(picked_) || (soundMs_ >= 0 && nowMs - soundMs_ < kQuietMs);
-    v.input = ! sound ? view_.link.playerCount == 0 ? view_.link.connecting() ? Input::Connecting : Input::NoPlayers
-                        : view_.link.fromTrack      ? Input::NoTrack
-                                                    : Input::Silent
+    const auto& link = view_.link;
+    const Input nobody = link.connecting()                                   ? Input::Connecting
+                         : link.phase == gui::home::LinkView::Phase::NoCable ? Input::NoCable
+                                                                             : Input::NoPlayers;
+    v.input = ! sound                 ? link.playerCount == 0 ? nobody
+                                        : link.fromTrack      ? Input::NoTrack
+                                                              : Input::Silent
               : ! view_.capture.beats ? Input::NoBeats
                                       : Input::Ready;
     v.progress = sessions_.progress();

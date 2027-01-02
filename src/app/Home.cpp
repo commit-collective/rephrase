@@ -1582,6 +1582,7 @@ void Home::readLink(double nowMs)
     }
     if (s.state.onTrial && v.phase == Phase::On) // a number on an address it may drop is not a place on the link yet
         v.phase = Phase::Listening;
+    v.hadCable = v.hadCable || v.connecting() || v.phase == Phase::On;
     v.number = s.state.number;
     v.address = s.state.address;
     v.devices = s.link.devices;

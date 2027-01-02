@@ -40,6 +40,7 @@ Rephrase opens on the start page, which leads to the pages a set begins on. **SH
   on each side of now with its loop in orange, or what to connect when there is nothing to record yet.
   After Rephrase starts it says **Connecting to the players** for up to about 15 seconds. The box at the right of the
   decks shows LINK WAITS in amber until Rephrase has its number.
+  Without a LINK cable it shows NO CABLE in grey, and in amber when the cable came out after the start.
 - **RECENT SESSIONS** lists the four sessions you last saved or loaded. Tap one to load it, or turn SELECT to it and push.
   Loading replaces the pads and stops them, and **NUDGE −** brings back what you had.
 - **All sessions** opens [PROJECT](#sessions).

@@ -41,6 +41,7 @@ their track, and LINE IN is a choice on INPUT for everything else.
 - The waveform of SLICE and Regroove is ready sooner when you go to another take.
 - The waveform on the start page is closer, two bars on each side of now, scrolls evenly and shows the input's loop.
 - While LINK is still connecting, the start page says so and LINK WAITS is amber. Rephrase's number shows once it is settled.
+- NO CABLE is grey when nothing was ever plugged into LINK, and amber when the cable comes out.
 - The USB light is on while Rephrase uses the stick, and flashes while it writes a session or a WAV.
 - USB STOP says how to take the stick out safely.
 - BAR is dim while Rephrase is stopped, and has room for more than 999 bars.

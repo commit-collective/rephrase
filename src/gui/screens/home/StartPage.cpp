@@ -34,6 +34,8 @@ Message messageOf(Input input)
     {
     case Input::Connecting:
         return {"Connecting to the players", "This can take about 15 seconds.", ""};
+    case Input::NoCable:
+        return {"No sound yet", "Play into LINE IN, or connect", "the players with a LINK cable."};
     case Input::NoPlayers:
         return {"No sound yet", "Connect the players with a LINK cable,", "or play into LINE IN."};
     case Input::Silent:

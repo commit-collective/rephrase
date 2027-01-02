@@ -45,8 +45,7 @@ void linkStatus(DrawList& dl, const LinkView& link, float right, const UiContext
                       link.address[0], link.address[1], link.address[2], link.address[3]);
         break;
     }
-    const bool warn = link.phase == Phase::NoNetwork || link.phase == Phase::NoNumber || link.phase == Phase::NoCable;
-    dl.text(right, kLinkY, Align::Right, TextStyleId::Label, warn ? p.warn : p.muted, text);
+    dl.text(right, kLinkY, Align::Right, TextStyleId::Label, link.warns() ? p.warn : p.muted, text);
 }
 } // namespace
 

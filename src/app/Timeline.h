@@ -42,6 +42,20 @@ struct MasterClock
     double bpm = 0;
 };
 
+// The loop a deck is in, in beats of its track. 0 for what is not known.
+struct DeckLoop
+{
+    std::uint32_t trackBeat = 0; // its last beat's
+    std::uint32_t beats = 0, first = 0;
+};
+// A stretch in beats from now, none when empty
+struct BeatSpan
+{
+    double from = 0, to = 0;
+};
+// Where that loop is, in the deck's own beats. Empty without one, or when its place is not known.
+BeatSpan loopFromNow(const MasterClock& clock, const DeckLoop& loop, double nowMs) noexcept;
+
 // Where a take was cut, on the UI's clock. -1 when not known.
 struct CutMarks
 {
@@ -53,6 +67,7 @@ struct DeckClock
 {
     int number = 0; // 0: not on the link
     MasterClock clock;
+    DeckLoop loop;
     bool master = false, input = false, playing = false, onAir = false;
     std::array<char, 21> model{};
     // Its track's waveform (link/Analysis.h) and where it is in it at nowMs, in ms of the track (negative: not known).

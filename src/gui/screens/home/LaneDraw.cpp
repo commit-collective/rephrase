@@ -62,6 +62,22 @@ void trackWave(DrawList& dl, const HomeView& view, const tk::Palette& p, const T
                    r.x + static_cast<float>(px) < a.nowX ? 0.5f : 1.0f);
 }
 
+void spanFill(DrawList& dl, const Axis& a, const RectF& r, float from, float to, std::uint32_t colour)
+{
+    const float x0 = std::clamp(a.x(from), r.x, r.x + r.w), x1 = std::clamp(a.x(to), r.x, r.x + r.w);
+    if (x1 > x0)
+        dl.fill({x0, r.y, x1 - x0, r.h}, withAlpha(colour, 0.24f));
+}
+
+void spanEdges(DrawList& dl, const Axis& a, const RectF& r, float from, float to, std::uint32_t colour, float wide)
+{
+    if (to <= from)
+        return;
+    for (const float beats : {from, to})
+        if (const float x = a.x(beats); x >= r.x && x <= r.x + r.w - wide)
+            dl.fill({x, r.y, wide, r.h}, colour);
+}
+
 const TimelineView::Lane* inputLane(const TimelineView& t)
 {
     for (int i = 0; i < t.laneCount; ++i)

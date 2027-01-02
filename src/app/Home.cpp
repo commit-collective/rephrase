@@ -1703,6 +1703,7 @@ void Home::readLink(double nowMs)
         const auto b = beatsOf(d, n, nowMs);
         c.number = n;
         c.clock = {b.valid, b.beatMs, b.barBeat, b.bpm};
+        c.loop = {b.trackBeat, b.loopBeats, b.loopFirst};
         c.master = d.master;
         c.input = n == v.followed && internal == 0;
         c.playing = d.playing;

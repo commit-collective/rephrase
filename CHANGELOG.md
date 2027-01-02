@@ -37,6 +37,7 @@ their track, and LINE IN is a choice on INPUT for everything else.
 
 ### Screen
 
+- View C shows the loop of each deck, and MAIN's, in orange on its lane.
 - The waveform of SLICE and Regroove is ready sooner when you go to another take.
 
 ### Fixes

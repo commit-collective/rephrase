@@ -156,6 +156,18 @@ void barsAndPast()
     in.decks[2].clock.bpm = 128;
     app::fillTimeline(v, in);
     CHECK(near(v.lanes[1].beatScale, 120.0f / 128) && ! v.lanes[1].hasWave);
+    // It is in a 4-beat loop from beat 33, and half a second past beat 34. The next beat is not here yet after the end
+    in.decks[2].loop = {34, 4, 33};
+    app::fillTimeline(v, in);
+    CHECK(near(v.lanes[1].loopFrom, -1 - 128.0f / 120) && near(v.lanes[1].loopTo, 3 - 128.0f / 120));
+    CHECK(v.lanes[0].loopTo <= v.lanes[0].loopFrom);
+    in.decks[2].loop = {36, 4, 33};
+    app::fillTimeline(v, in);
+    CHECK(near(v.lanes[1].loopFrom, 1 - 128.0f / 120));
+    in.decks[2].loop.first = 0; // it does not say where
+    app::fillTimeline(v, in);
+    CHECK(v.lanes[1].loopTo <= v.lanes[1].loopFrom);
+    in.decks[2].loop = {};
     // Its track: one second loud from 2 s, it is at 1.5 s. Half a second ahead is one beat at 120
     prolink::TrackWave w;
     w.perSecond = 150;

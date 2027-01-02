@@ -72,6 +72,18 @@ std::int64_t steadyPixel(double at, double steady, std::int64_t& held, double sl
 }
 } // namespace
 
+BeatSpan loopFromNow(const MasterClock& clock, const DeckLoop& loop, double nowMs) noexcept
+{
+    const auto beats = static_cast<double>(loop.beats);
+    if (! clock.valid || beats <= 0 || loop.first == 0 || loop.trackBeat == 0)
+        return {};
+    const double since = std::max(nowMs - clock.beatMs, 0.0) * clock.bpm / 60000.0;
+    double from = static_cast<double>(loop.first) - static_cast<double>(loop.trackBeat) - since;
+    if (from <= -beats) // it went round, and its next beat is not here yet
+        from += beats;
+    return {from, from + beats};
+}
+
 void fillTimeline(TimelineView& v, const TimelineInput& in)
 {
     const bool beats = in.master.valid && in.master.bpm > 0 && in.master.barBeat >= 1;
@@ -140,6 +152,9 @@ void fillTimeline(TimelineView& v, const TimelineInput& in)
         l.live = d.playing && (d.onAir || ! airKnown);
         l.tempo = d.clock.bpm;
         l.beatScale = l.beats ? static_cast<float>(bpm / d.clock.bpm) : 1.0f;
+        const auto loop = loopFromNow(d.clock, d.loop, in.nowMs);
+        l.loopFrom = static_cast<float>(loop.from);
+        l.loopTo = static_cast<float>(loop.to);
         // A deck that stands still has no part in the scrolling
         l.intoPx = d.playing ? intoPixel(deck, l.bar, l.phase, perBeat * static_cast<double>(l.beatScale)) : 0.0f;
         l.model = d.model;

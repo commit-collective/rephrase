@@ -691,16 +691,12 @@ void Home::fillLoop(double nowMs)
         v.loopTo = loop.to - loop.loopBeat;
         return;
     }
-    const auto beats = static_cast<double>(beats_.loopBeats);
-    if (gui::home::internalInput(picked_) || ! beats_.valid || beats <= 0 || beats_.loopFirst == 0 ||
-        beats_.trackBeat == 0)
+    if (gui::home::internalInput(picked_))
         return;
-    const double since = std::max(nowMs - beats_.beatMs, 0.0) * beats_.bpm / 60000.0;
-    double from = static_cast<double>(beats_.loopFirst) - static_cast<double>(beats_.trackBeat) - since;
-    if (from <= -beats) // it went round, and its next beat is not here yet
-        from += beats;
-    v.loopFrom = static_cast<float>(from);
-    v.loopTo = static_cast<float>(from + beats);
+    const auto loop = loopFromNow({beats_.valid, beats_.beatMs, beats_.barBeat, beats_.bpm},
+                                  {beats_.trackBeat, beats_.loopBeats, beats_.loopFirst}, nowMs);
+    v.loopFrom = static_cast<float>(loop.from);
+    v.loopTo = static_cast<float>(loop.to);
 }
 
 // What the next take records, from the boundary it would wait for

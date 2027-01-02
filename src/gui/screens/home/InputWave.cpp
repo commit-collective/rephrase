@@ -45,17 +45,9 @@ void inputWave(DrawList& dl, const HomeView& view, const UiContext& ctx, const R
     const bool ownBeats = lane != nullptr && lane->beats;
     const Axis a = inputAxis(view, r);
     const auto region = [&](InputSpan s, std::uint32_t colour)
-    {
-        const float x0 = inputWaveX(view, r, s.from), x1 = inputWaveX(view, r, s.to);
-        if (x1 > x0)
-            dl.fill({x0, r.y, x1 - x0, r.h}, withAlpha(colour, 0.24f));
-    };
+    { spanFill(dl, a, r, s.from * v.beatScale, s.to * v.beatScale, colour); };
     const auto edges = [&](InputSpan s, std::uint32_t colour, float wide)
-    {
-        for (const float beats : {s.from, s.to})
-            if (const float x = a.x(beats * v.beatScale); s.to > s.from && x >= r.x && x <= r.x + r.w - wide)
-                dl.fill({x, r.y, wide, r.h}, colour);
-    };
+    { spanEdges(dl, a, r, s.from * v.beatScale, s.to * v.beatScale, colour, wide); };
     // Past the end of the loop, they go on from its start
     InputSpan more{};
     if (v.round && kept.to > loop.to)

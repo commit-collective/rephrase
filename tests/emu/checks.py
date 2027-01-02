@@ -1685,6 +1685,14 @@ def check_direct(r, c):
         p.pad(5)
         line = log.wait("TAKE 6 from deck %d:" % deck, 3, s.pump)
         c.expect(line and " 1 parts" in line, "a longer take is not the track's own: %s" % (line or log.recent()))
+        # View C has the loop on the deck's lane
+        p.press(LIVE_SAMPLING)
+        c.expect(log.wait("MODE PERFORMING", 3, s.pump), "SAMPLING does not leave sampling")
+        p.press(BAR3)
+        s.pump(1)
+        s.shot(os.path.join(OUT, "direct_loop_grid.png"))
+        p.press(LIVE_SAMPLING)
+        s.pump(0.5)
     finally:
         r.bench.post("api/deck/%d/loop/0" % deck)
 

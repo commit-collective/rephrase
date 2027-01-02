@@ -26,21 +26,26 @@ void deckLane(DrawList& dl, const HomeView& view, const UiContext& ctx, const Ti
     const auto& p = ctx.palette;
     const auto& t = view.timeline;
     const auto& d = view.link.decks[static_cast<std::size_t>(l.number - 1)];
-    const Axis a = axisOf(t, r, t.intoPx);
+    const Axis a = axisOf(t, r, t.intoPx), own = axisOf(t, r, l.intoPx);
+    const float loopFrom = l.loopFrom * l.beatScale, loopTo = l.loopTo * l.beatScale;
     dl.fill(r, p.unlit);
     char text[48];
     if (! l.live) // only cueing: its waveform thin, under what it is
     {
+        spanFill(dl, own, r, loopFrom, loopTo, opaque(kLoopRgb));
         trackWave(dl, view, p, l, a, r);
+        spanEdges(dl, own, r, loopFrom, loopTo, opaque(kLoopRgb), 2);
         dl.fill(r, withAlpha(p.bg, 0.55f));
         std::snprintf(text, sizeof text, "%d  CUEING, NOT LIVE YET", l.number);
     }
     else
     {
         const RectF body{r.x, r.y + kLabelH, r.w, r.h - kLabelH};
+        spanFill(dl, own, body, loopFrom, loopTo, opaque(kLoopRgb));
         if (l.beats)
-            beatGrid(dl, p, t, axisOf(t, r, l.intoPx), body, l.phase, l.bar, l.beatScale);
+            beatGrid(dl, p, t, own, body, l.phase, l.bar, l.beatScale);
         trackWave(dl, view, p, l, a, body);
+        spanEdges(dl, own, body, loopFrom, loopTo, opaque(kLoopRgb), 2);
         if (d.tempo > 0)
             std::snprintf(text, sizeof text, "%d  %s  %.1f", l.number, d.model.data(), d.tempo);
         else
@@ -168,12 +173,17 @@ void gridLanes(DrawList& dl, const HomeView& view, const UiContext& ctx)
                 t.laneCount == 0 ? "NO DECKS ON THE LINK" : "NO DECK IS PLAYING");
     takeLines(dl, view, ctx, a, g.takes);
 
+    const auto& loop = view.loop;
+    const float loopFrom = loop.over() ? loop.from - loop.loopBeat : 0,
+                loopTo = loop.over() ? loop.to - loop.loopBeat : 0;
     dl.fill(main, p.unlit);
+    spanFill(dl, a, main, loopFrom, loopTo, opaque(kLoopRgb));
     if (t.counting)
         beatGrid(dl, p, t, a, main, t.phase, t.bar);
     pastWave(dl, view, t.output, p.on, a, main);
+    spanEdges(dl, a, main, loopFrom, loopTo, opaque(kLoopRgb), 2);
     waveTag(dl, ctx, main, Align::Left, "MAIN", ctx.palette.text);
-    if (view.loop.over()) // the decks and MAIN are heard, the takes are not
+    if (loop.over()) // the decks and MAIN are heard, the takes are not
     {
         playhead(dl, a.nowX, all.y, g.takes.y, p.text);
         dl.fill({a.nowX - 1, g.takes.y, 2, g.takes.h}, takeHeadInk(view, p));

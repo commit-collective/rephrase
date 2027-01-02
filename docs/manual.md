@@ -1039,7 +1039,8 @@ The header is the same in every view. From the left, it shows whether Rephrase i
 paused or about to start, the bar and the beat, the master's tempo or the own clock's, the deck the input follows and
 whether CUE is on. The box on the right reads PERFORM or SAMPLING, or TRACK in violet while the pads only select. SAMPLING is
 filled red. In C, an orange box on the lane of each deck in a loop reads **LOOP** and how many beats it is. It reads LOOP
-alone until Rephrase knows the length.
+alone until Rephrase knows the length. The loop itself is orange on the lane once Rephrase knows where it starts. MAIN's
+lane shows MAIN's loop the same way.
 The bar is Rephrase's own count of the master's bars
 since it started following them, not the bar of the master's track. The beat is the master's beat in the
 bar.

@@ -46,6 +46,9 @@ void pastWave(DrawList& dl, const HomeView& view, const std::array<base::WaveCol
 // is still to come.
 void trackWave(DrawList& dl, const HomeView& view, const ::gui::tokens::Palette& p, const TimelineView::Lane& l,
                const Axis& a, const RectF& r);
+// A stretch of a lane, in the axis' beats from now: its fill goes under the waveform and its ends over it
+void spanFill(DrawList& dl, const Axis& a, const RectF& r, float from, float to, std::uint32_t colour);
+void spanEdges(DrawList& dl, const Axis& a, const RectF& r, float from, float to, std::uint32_t colour, float wide);
 // The input deck's lane, when it is on the link.
 const TimelineView::Lane* inputLane(const TimelineView& t);
 RectF rectOf(const Box& b);

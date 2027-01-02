@@ -465,7 +465,8 @@ struct TimelineView
         bool master = false, input = false, playing = false, onAir = false;
         bool live = false; // heard: it plays, on air when a mixer says what is
         double tempo = 0;
-        float beatScale = 1; // one of its beats, in the master's beats: its bars at its own tempo
+        float beatScale = 1;            // one of its beats, in the master's beats: its bars at its own tempo
+        float loopFrom = 0, loopTo = 0; // the loop it is in, in its own beats from now, none when empty
         std::array<char, 21> model{};
         // Its track's waveform at each pixel, past and ahead, when its analysis was read
         bool hasWave = false;

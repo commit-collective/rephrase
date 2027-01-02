@@ -22,8 +22,7 @@ Axis inputAxis(const HomeView& view, const RectF& r)
 {
     const auto& t = view.timeline;
     const auto* lane = laneOf(view);
-    const float scale = r.w / static_cast<float>(std::max(t.widthPx, 1)); // under 1 in a box smaller than the timeline
-    return axisOf(t, r, (lane != nullptr && lane->beats ? lane->intoPx : t.intoPx) * scale);
+    return axisOf(t, r, lane != nullptr && lane->beats ? lane->intoPx : t.intoPx);
 }
 } // namespace
 
@@ -38,9 +37,7 @@ void inputWave(DrawList& dl, const HomeView& view, const UiContext& ctx, const R
     const auto& p = ctx.palette;
     const auto& v = view.capture;
     const auto& t = view.timeline;
-    const int width = static_cast<int>(r.w);
-    if (width <= 0 || t.widthPx <= 0)
-        return;
+    const int width = std::min(static_cast<int>(r.w), t.widthPx); // the timeline is as wide as its box
     const auto* lane = laneOf(view);
     const bool ownBeats = lane != nullptr && lane->beats;
     const Axis a = inputAxis(view, r);
@@ -74,11 +71,10 @@ void inputWave(DrawList& dl, const HomeView& view, const UiContext& ctx, const R
     waveIn(dl, r);
     for (int px = 0; px < width; ++px)
     {
-        const int from = px * t.widthPx / width, to = std::max((px + 1) * t.widthPx / width, from + 1);
-        const bool before = from < t.nowPx, track = before ? fromTrack : drawn;
+        const bool before = px < t.nowPx, track = before ? fromTrack : drawn;
         if (! track && ! (before && heard))
             continue;
-        waveColumn(dl, base::loudest(std::span<const base::WaveColumn>(track ? lane->wave : past), from, to),
+        waveColumn(dl, (track ? lane->wave : past)[static_cast<std::size_t>(px)],
                    {view.waveStyle, track ? p.sync : p.text}, 1);
     }
     edges(loop, opaque(kLoopRgb), 2);

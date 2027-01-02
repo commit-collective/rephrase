@@ -55,6 +55,7 @@ struct HomeCommand
         TempoReset, // RESET
         Sync,       // SYNC
         Tap,        // MASTER: a tap of the own clock's tempo
+        UsbStop,    // USB STOP
         Nudge,      // SHIFT + NUDGE: value 1 (+) or -1 (-) while held, 0 once let go
         FxOn,       // FX ON
         FxPick,     // SHIFT + FX: MAIN's next effect
@@ -93,6 +94,8 @@ inline HomeCommand homeCommand(const hal::ControlEvent& e, bool shift) noexcept
         return {H::Sync};
     if (e.control == C::Master && press)
         return {H::Tap};
+    if (e.control == C::UsbStop && press)
+        return {H::UsbStop};
     if (e.control == C::FxOn && press)
         return {H::FxOn};
     if (e.control == C::FxSelect && press && shift)

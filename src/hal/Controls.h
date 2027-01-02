@@ -120,6 +120,7 @@ enum class LampKind : std::uint8_t
     X(BarPosition2, "bar.position.2", LampOnly, Mono, 0, 0, true) \
     X(BarPosition3, "bar.position.3", LampOnly, Mono, 0, 0, true) \
     X(BarPosition4, "bar.position.4", LampOnly, Mono, 0, 0, true) \
+    X(UsbConnect, "usb.connect", LampOnly, Mono, 0, 0, true) \
     X(ExtProject, "ext.project", Button, Mono, 0, 0, false) \
     X(ExtNudgeUp, "ext.nudgeUp", Button, None, 0, 0, false) \
     X(ExtNudgeDown, "ext.nudgeDown", Button, None, 0, 0, false) \

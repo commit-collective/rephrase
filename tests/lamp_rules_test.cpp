@@ -84,6 +84,12 @@ void sent()
         f.setBrightness(2);
         f.finish();
         CHECK(f.bytes()[at] == 2);
+        const auto before = f.bytes();
+        CHECK(f.setLamp(hal::Control::UsbConnect, {255, 255, 255}, 255)); // the USB light, alone
+        int changed = 0;
+        for (std::size_t i = 0; i < before.size(); ++i)
+            changed += before[i] != f.bytes()[i];
+        CHECK(changed == 1 && (! djs || (f.bytes()[0x69] & 3) == 1));
     }
 }
 } // namespace

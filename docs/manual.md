@@ -36,8 +36,8 @@ need no cable but LINK. Pick LINE IN for anything else.
 
 Rephrase opens on the start page, which leads to the pages a set begins on. **SHIFT + HOME** brings it back at any time.
 
-- **Sampling** opens the [sampling page](#sampling), where you record takes. It shows the input, or what to
-  connect when there is nothing to record yet.
+- **Sampling** opens the [sampling page](#sampling), where you record takes. It shows two bars of the input
+  on each side of now, or what to connect when there is nothing to record yet.
 - **RECENT SESSIONS** lists the four sessions you last saved or loaded. Tap one to load it, or turn SELECT to it and push.
   Loading replaces the pads and stops them, and **NUDGE −** brings back what you had.
 - **All sessions** opens [PROJECT](#sessions).
@@ -1323,3 +1323,7 @@ The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and t
 
 When you're finished, **SHIFT + BACK** returns to the start menu. **POWER** requests standby.
 Both end the session and clear the takes.
+
+Take the stick out only once the unit is off. **POWER** writes what is left and lets go of the stick first. The USB light
+is on while Rephrase uses the stick, and flashes while it writes a session or a WAV. **USB STOP** can't release the stick
+while Rephrase runs, so it says what to do instead.

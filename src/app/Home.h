@@ -269,6 +269,8 @@ public:
     const MainFx& mainFx() const noexcept { return mainFx_; }
     void setStatus(std::string status) { view_.status = std::move(status); }
     void notify(std::string text) { view_.note = std::move(text); }
+    // A session or an arrangement's WAV is on its way to the stick
+    bool writesStick() const noexcept { return sessions_.writing() || mix_.running(); }
     void setSystem(const gui::home::SystemView& s) { view_.system = s; }
 
     // The actions fired since the last call, for the MIDI mapping (midi/MidiMap.h): a name and a number.

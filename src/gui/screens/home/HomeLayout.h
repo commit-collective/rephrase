@@ -99,6 +99,10 @@ inline constexpr Box startCardBox(StartCard card) noexcept
     const auto place = static_cast<float>(static_cast<int>(card) - static_cast<int>(StartCard::View));
     return {kScreenLeft + place * 264, 414, 252, 50};
 }
+// The input's waveform on SAMPLING's card, a timeline of its own: one of its columns for each pixel
+inline constexpr float kStartInset = 14;
+inline constexpr Box kStartWave{kScreenLeft + kStartInset, kStartTop + 76,
+                                startCardBox(StartCard::Sampling).w - 2 * kStartInset, 150};
 inline constexpr Box startSessionBox(int row) noexcept
 {
     return {kStartRight, 138 + static_cast<float>(row) * 53, kScreenRight - kStartRight, 47};

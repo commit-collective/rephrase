@@ -337,6 +337,11 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::Tap:
         tapTempo(nowMs);
         break;
+    case H::UsbStop: // the boot menu holds the stick while Rephrase runs, and lets go of it on POWER
+        notify(writesStick() ? "WAIT, THE STICK IS BEING WRITTEN"
+               : unsaved()   ? "SAVE THE SESSION, THEN PRESS POWER"
+                             : "PRESS POWER, THEN TAKE THE STICK OUT");
+        break;
     case H::Nudge:
         ownClock_.nudge(c.value, nowMs);
         break;
@@ -3569,11 +3574,18 @@ void Home::frame(double nowMs)
     in.decks = deckClocks_;
     in.frame = gui::home::frameOf(view_);
     const bool starts = in.frame == gui::home::Frame::Start;
-    const bool capture = in.frame == gui::home::Frame::Capture || starts; // the same span and width
-    in.widthPx = capture ? static_cast<int>(gui::home::kCaptureWave.w) : gui::home::kTimelineWidth;
+    const bool capture = in.frame == gui::home::Frame::Capture || starts; // the input's waveform
+    in.widthPx = starts    ? static_cast<int>(gui::home::kStartWave.w)
+                 : capture ? static_cast<int>(gui::home::kCaptureWave.w)
+                           : gui::home::kTimelineWidth;
     using Capture = gui::home::CaptureView;
-    in.backBars = pastWindow() ? Capture::kPastBars : capture ? Capture::kBackBars : zoomedBars(backBars_, zoom_);
+    using Start = gui::home::StartView;
+    in.backBars = pastWindow() ? Capture::kPastBars
+                  : starts     ? Start::kBackBars
+                  : capture    ? Capture::kBackBars
+                               : zoomedBars(backBars_, zoom_);
     in.aheadBars = pastWindow() ? Capture::kPastAheadBars
+                   : starts     ? Start::kAheadBars
                    : capture    ? Capture::kAheadBars
                                 : zoomedBars(aheadBars_, zoom_);
     in.history = picked_ >= gui::home::kInputTake ? &takeHistory_ : &history_;

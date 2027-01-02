@@ -20,7 +20,8 @@ namespace
 {
 namespace tk = ::gui::tokens;
 using Input = StartView::Input;
-constexpr float kInset = 14, kKeyHigh = 20;
+static_assert(static_cast<int>(kStartWave.w) <= kTimelinePx);
+constexpr float kInset = kStartInset, kKeyHigh = 20;
 
 // What is missing before a take can be recorded, none when nothing is
 struct Message
@@ -82,7 +83,7 @@ void samplingCard(DrawList& dl, const HomeView& view, const UiContext& ctx)
     const float x = r.x + kInset;
     dl.text(x, r.y + 24, Align::Left, TextStyleId::Heading, p.text, "Sampling");
     dl.text(x, r.y + 50, Align::Left, TextStyleId::Body, p.muted, "Record new takes");
-    const RectF picture{x, r.y + 76, r.w - 2 * kInset, 150};
+    const RectF picture = rectOf(kStartWave);
     dl.fill(picture, p.bg);
     if (view.start.input == Input::Ready)
         inputWave(dl, view, ctx, picture, {});

@@ -72,6 +72,8 @@ CONTROLS, CONTROLS_SHORTCUTS = (90, 368), (640, 78)  # in the settings
 CONTROLS_SNAPSHOTS, CONTROLS_PROJECT = (690, 311), (490, 369)  # its pages
 LIVE_LAMP = 0x02
 STOP_LAMP = 0x15
+USB_LAMP = 0x00
+USB_STOP = (1, 0)
 BEAT = clicks.RATE * 60.0 / clicks.BPM  # frames
 OUT = os.path.join(rig.REPO, "build", "emu-checks")
 UNIT_DATA = "/media/usb1/sda1/data"  # the data folder, as the app sees it
@@ -1145,6 +1147,9 @@ def check_session(r, c):
     p.press(BACK)
     closed("BACK")
     p.shift(HOME)
+    s.pump(0.3)
+    c.expect(lamp_level(s.lamps, USB_LAMP) > 0, "the USB light is dark with the stick in use")
+    p.press(USB_STOP)
     s.pump(0.3)
     s.shot(os.path.join(OUT, "start_page.png"))
     p.tap(START_ROW_1)

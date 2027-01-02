@@ -128,7 +128,7 @@ struct LampRole
     std::uint8_t channel = 0;
 };
 // pads, steps, mono keys and indicators, strip LEDs, BAR keys, bar position lamps
-constexpr std::size_t kLampCount = base::kPads + base::kPads + 16 + 8 + 4 + 4; // lint-ok: mono lamp count, not pads
+constexpr std::size_t kLampCount = base::kPads + base::kPads + 17 + 8 + 4 + 4; // lint-ok: mono lamp count, not pads
 inline constexpr auto kLamps = []
 {
     std::array<LampRole, kLampCount> t{};
@@ -154,6 +154,7 @@ inline constexpr auto kLamps = []
         {Control::StripModeUser2, false, 14},
         {Control::AfsActive, false, 23},
         {Control::AfsOver, false, 34},
+        {Control::UsbConnect, false, 25},
     };
     for (const auto& m : mono)
         t[k++] = m;
@@ -243,7 +244,7 @@ inline constexpr auto kTwoBit = []
 }();
 
 // pads, steps, keys and indicators, MODE's four lamps, strip LEDs, BAR keys, bar position lamps
-constexpr std::size_t kLampCount = 16 + 16 + 17 + 4 + 8 + 4 + 4;
+constexpr std::size_t kLampCount = 16 + 16 + 18 + 4 + 8 + 4 + 4;
 inline constexpr auto kLamps = []
 {
     std::array<LampRole, kLampCount> t{};
@@ -261,7 +262,7 @@ inline constexpr auto kLamps = []
         {Control::ExtProject, false, 0x01},   {Control::LiveSampling, false, 0x02},
         {Control::FxSelect, false, 0x03},     {Control::FxOn, false, 0x06},
         {Control::Sync, false, 0x1b},         {Control::Master, false, 0x1c},
-        {Control::TempoReset, false, 0x1d},
+        {Control::TempoReset, false, 0x1d},   {Control::UsbConnect, false, 0x00},
     };
     for (const auto& m : keys)
         t[k++] = m;

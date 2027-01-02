@@ -41,6 +41,7 @@ void panel()
     CHECK(app::homeCommand(ev(Control::Shift, K::Release), s).value == 0);
     CHECK(app::homeCommand(ev(Control::Back, K::Press), s).kind == H::None); // BACK alone does nothing here
     CHECK(app::homeCommand(ev(Control::ExtNudgeDown, K::Press), s).kind == H::Undo);
+    CHECK(app::homeCommand(ev(Control::UsbStop, K::Press), s).kind == H::UsbStop);
     CHECK(app::homeCommand(ev(Control::ExtNudgeUp, K::Press), s).kind == H::Redo);
     CHECK(app::homeCommand(ev(Control::Selector, K::Turn, -2), s).kind == H::Browse);
     const auto pad = app::homeCommand(ev(hal::pad(5), K::Press), s);

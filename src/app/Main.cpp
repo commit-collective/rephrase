@@ -627,6 +627,9 @@ int run(hal::PlatformSettings settings)
         {
             home.lamps(lampFrame);
             navigator.lamps(lampFrame);
+            if (! stick.empty())
+                lampFrame[hal::Control::UsbConnect].mode =
+                    home.writesStick() ? surface::LampMode::BlinkSlow : surface::LampMode::On;
             surface::apply(lampFrame, now, lampBrightness, *panel);
         }
         base::Log::instance().drainRealtime();

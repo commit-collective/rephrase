@@ -66,10 +66,18 @@ void scrollsWhole()
     w.perSecond = 150;
     for (int i = 0; i < 150 * 60; ++i)
         w.columns.push_back(next());
-    for (const int bars : {1, 2, 4})
+    struct Zoom
+    {
+        int bars, widthPx;
+    };
+    const int start = static_cast<int>(gui::home::kStartWave.w); // the start page's narrower one
+    for (const auto [bars, widthPx] :
+         {Zoom{1, gui::home::kTimelineWidth}, Zoom{2, gui::home::kTimelineWidth}, Zoom{4, gui::home::kTimelineWidth},
+          Zoom{gui::home::StartView::kBackBars, start}})
     {
         gui::home::TimelineView before, v;
         app::TimelineInput in;
+        in.widthPx = widthPx;
         in.nowMs = 10000;
         in.master = {true, 10000, 1, 123.4};
         in.history = &h;

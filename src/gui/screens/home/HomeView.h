@@ -386,6 +386,7 @@ struct StartView
         NoTrack,   // the input deck's cannot be read
         NoBeats,
     };
+    static constexpr int kBackBars = 2, kAheadBars = 2; // what its waveform shows on each side of now
     Input input = Input::NoPlayers;
     std::vector<project::SessionRow> sessions; // those used last
     int focus = 0;                             // the one a push of SELECT loads

@@ -21,6 +21,7 @@ public:
     explicit Imx6Storage(const hal::PlatformSettings& settings);
     hal::StoragePaths paths() const override { return paths_; }
     void syncAll() noexcept override;
+    base::Result<void> setStickWritable(bool writable) override;
 
 private:
     hal::StoragePaths paths_;

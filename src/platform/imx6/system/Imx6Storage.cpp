@@ -1,6 +1,7 @@
 // The unit's storage (see Imx6Storage.h).
 #include "platform/imx6/system/Imx6Storage.h"
 
+#include "base/os/File.h"
 #include "base/os/Process.h"
 #include "platform/imx6/Settings.h"
 
@@ -38,5 +39,10 @@ Imx6Storage::Imx6Storage(const hal::PlatformSettings& settings)
 void Imx6Storage::syncAll() noexcept
 {
     ::sync();
+}
+
+base::Result<void> Imx6Storage::setStickWritable(bool writable)
+{
+    return base::os::setMountWritable(base::os::environment("BOOTMENU_STICK").value_or(""), writable);
 }
 } // namespace platform::imx6

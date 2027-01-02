@@ -1149,8 +1149,6 @@ def check_session(r, c):
     p.shift(HOME)
     s.pump(0.3)
     c.expect(lamp_level(s.lamps, USB_LAMP) > 0, "the USB light is dark with the stick in use")
-    p.press(USB_STOP)
-    s.pump(0.3)
     s.shot(os.path.join(OUT, "start_page.png"))
     p.tap(START_ROW_1)
     c.expect(log.wait("LOADED session", 10, s.pump), "the start page does not load a session: %s" % log.recent())
@@ -2746,6 +2744,20 @@ def check_standby(r, c):
     p, s, log = Panel(r), r.session, Log(r)
     p.shift(LIVE_SAMPLING)
     c.expect(log.wait("MONITOR on", 3, s.pump), "SHIFT + SAMPLING does not turn the monitor on")
+    p.press(USB_STOP)
+    s.pump(0.5)
+    p.press(USB_STOP)  # the second press that an unsaved session asks for
+    s.pump(7)
+    s.shot(os.path.join(OUT, "usb_stop.png"))
+    said = [l for l in r.log_text().splitlines() if "USB STOP" in l]
+    c.measure("usb_stop", said)
+    c.expect(any("the log stays in RAM" in l for l in said), "the boot menu does not move its log for USB STOP")
+    if any("the stick can come out" in l for l in said):
+        c.expect(lamp_level(s.lamps, USB_LAMP) == 0, "the USB light stays on once the stick is released")
+    else:  # the emulator may not let the program remount the stick's folder
+        c.expect(any("Operation not permitted" in l for l in said), "USB STOP ends otherwise: %s" % said)
+        c.expect(lamp_level(s.lamps, USB_LAMP) > 0, "the USB light is dark with the stick in use")
+        c.unavailable.append("the stick's remount for USB STOP")
     p.hold(POWER, True)
     s.pump(0.2)
     p.hold(POWER, False)

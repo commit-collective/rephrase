@@ -1330,6 +1330,10 @@ The two loops stay apart: a loop on the BufferBox changes nothing on MAIN, and t
 When you're finished, **SHIFT + BACK** returns to the start menu. **POWER** requests standby.
 Both end the session and clear the takes.
 
-Take the stick out only once the unit is off. **POWER** writes what is left and lets go of the stick first. The USB light
-is on while Rephrase uses the stick, and flashes while it writes a session or a WAV. **USB STOP** can't release the stick
-while Rephrase runs, so it says what to do instead.
+The USB light is on while Rephrase uses the stick, and flashes while it writes to it. Don't pull the stick out then.
+Press **USB STOP** first, or **POWER** and wait for the unit to go off. Both write what is left.
+
+After **USB STOP**, wait for `YOU CAN TAKE THE STICK OUT` and for the light to go off. If the session isn't saved, the
+first press says so and a second one within five seconds goes on. The takes keep playing, but nothing can be saved
+until you press **USB STOP** again to use the stick. Once the stick is out, Rephrase closes and the official software
+starts. With an older start menu, only **POWER** releases the stick, and USB STOP says so.

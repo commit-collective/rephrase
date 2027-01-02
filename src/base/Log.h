@@ -36,6 +36,7 @@ public:
     // Appends to `path` from now on (the previous file, if any, is closed). sync() writes what waits and makes the
     // file durable.
     bool openFile(const std::string& path);
+    void closeFile() noexcept; // writes what waits first. Later lines go to stderr only.
     void sync() noexcept;
 
     // For threads::LogWriter: lines wait in memory from now on, or are written at once again.

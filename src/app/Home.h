@@ -271,6 +271,10 @@ public:
     void notify(std::string text) { view_.note = std::move(text); }
     // A session or an arrangement's WAV is on its way to the stick
     bool writesStick() const noexcept { return sessions_.writing() || mix_.running(); }
+    // USB STOP was pressed since the last call
+    bool takeUsbStop() noexcept { return std::exchange(usbStop_, false); }
+    // After USB STOP nothing is saved until the stick is in use again (app/StickRelease.h)
+    void setStickReleased(bool released) noexcept { stickReleased_ = released; }
     void setSystem(const gui::home::SystemView& s) { view_.system = s; }
 
     // The actions fired since the last call, for the MIDI mapping (midi/MidiMap.h): a name and a number.
@@ -386,6 +390,7 @@ private:
     Snapshot heardNow() const;               // what a step key stores: a take on MAIN as VARY has it now
     bool freeHistory();                      // the oldest step let go for memory, false when none
     bool uncopied() const;                   // a playing take memory could not copy
+    bool stickWritable();                    // or says how to get it back after USB STOP
     bool copied(const engine::TakesSnapshot& s) const; // every playing take's audio has its own asset
     bool takeLoaded(const LoadedSession& loaded);      // a loaded session applied, false while it cannot be
     bool replaceSession(const LoadedSession& with);    // the pads and all that goes with them, as takeLoaded()
@@ -862,5 +867,6 @@ private:
     WaveHistory mainHistory_;                                            // what the takes played on MAIN
     std::array<std::shared_ptr<const prolink::TrackWave>, prolink::Titles::kWaves> waves_{}; // what the clocks point to
     bool keptChanged_ = false;
+    bool usbStop_ = false, stickReleased_ = false;
 };
 } // namespace app

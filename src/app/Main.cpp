@@ -23,6 +23,7 @@
 #include "app/SettingsPage.h"
 #include "app/SnapshotsPage.h"
 #include "app/StandbyHandoff.h"
+#include "app/StickRelease.h"
 #include "app/StripInput.h"
 #include "app/SystemMeter.h"
 #include "app/TrackReader.h"
@@ -160,8 +161,10 @@ int run(hal::PlatformSettings settings)
     if (! settingsFile.empty())
         if (auto r = mergeConfigFile(settingsFile, settings); ! r)
             APP_LOG_WARN("app", "settings file %s: %s", settingsFile.c_str(), r.error().message.c_str());
-    if (settingOf(settings, "log_file") == "1" && ! paths.logs.empty())
-        log.openFile(paths.logs + "/" APP_NAME ".log");
+    const std::string logFile =
+        settingOf(settings, "log_file") == "1" && ! paths.logs.empty() ? paths.logs + "/" APP_NAME ".log" : "";
+    if (! logFile.empty())
+        log.openFile(logFile);
     log.setLevel(levelFrom(get(settings, "log_level", "info")));
     APP_LOG_INFO("app", "START %s %s (%s) pid=%lld", APP_DISPLAY_NAME, APP_VERSION, APP_ID,
                  static_cast<long long>(base::os::processId()));
@@ -419,6 +422,24 @@ int run(hal::PlatformSettings settings)
                               home.mainFx().kept());
     };
     StandbyHandoff standby(base::os::environment(StandbyHandoff::kVariable).value_or(""));
+    // Every write that waits, each one checked, for POWER and USB STOP
+    const auto writeWhatWaits = [&]() -> base::Result<void>
+    {
+        if (home.takeLastKeptChange())
+            keep();
+        if (const auto failed = settingsPage.flush(); ! failed.empty())
+            return base::Result<void>::failure("Settings not saved", failed);
+        return {};
+    };
+    StickRelease usbStop(StickRelease::kMenuFolder, {writeWhatWaits,
+                                                     [&](bool on)
+                                                     {
+                                                         if (! on)
+                                                             base::Log::instance().closeFile();
+                                                         else if (! logFile.empty())
+                                                             base::Log::instance().openFile(logFile);
+                                                     },
+                                                     [&](bool on) { return platform.storage().setStickWritable(on); }});
     StripInput stripInput;
     gui::FocusState focus;
     surface::LampFrame lampFrame;
@@ -578,10 +599,9 @@ int run(hal::PlatformSettings settings)
             {
                 if (home.sessions().writing())
                     return base::Result<void>::failure("Wait, a session is being written", "a session is written");
-                if (home.takeLastKeptChange())
-                    keep();
-                if (const auto failed = settingsPage.flush(); ! failed.empty())
-                    return base::Result<void>::failure("Settings not saved", failed);
+                usbStop.takeBack();
+                if (auto r = writeWhatWaits(); ! r)
+                    return r;
                 platform.storage()
                     .syncAll(); // the app keeps nothing but the log, the settings and the touch calibration
                 return {};
@@ -594,6 +614,15 @@ int run(hal::PlatformSettings settings)
                 home.notify(upper(r.error().message));
             }
         }
+
+        std::string stickNote;
+        if (home.takeUsbStop())
+            stickNote = usbStop.press({home.writesStick(), home.unsaved()}, now);
+        if (stickNote.empty())
+            stickNote = usbStop.step(home.writesStick(), now);
+        if (! stickNote.empty())
+            home.notify(stickNote);
+        home.setStickReleased(usbStop.released());
 
         home.frame(now);
         if (! gui.frame(
@@ -628,8 +657,10 @@ int run(hal::PlatformSettings settings)
             home.lamps(lampFrame);
             navigator.lamps(lampFrame);
             if (! stick.empty())
-                lampFrame[hal::Control::UsbConnect].mode =
-                    home.writesStick() ? surface::LampMode::BlinkSlow : surface::LampMode::On;
+                lampFrame[hal::Control::UsbConnect].mode = usbStop.released() ? surface::LampMode::Off
+                                                           : home.writesStick() || usbStop.letsGo()
+                                                               ? surface::LampMode::BlinkSlow
+                                                               : surface::LampMode::On;
             surface::apply(lampFrame, now, lampBrightness, *panel);
         }
         base::Log::instance().drainRealtime();
@@ -778,10 +809,10 @@ int run(hal::PlatformSettings settings)
         strip->stop();
     if (auto* panel = platform.panel())
         panel->stop();
-    if (home.takeLastKeptChange())
-        keep();
-    if (const auto failed = settingsPage.flush(); ! failed.empty())
-        APP_LOG_WARN("app", "STOP with a file not written: %s", failed.c_str());
+    if (signal == 0) // a pulled stick ends the program with one
+        usbStop.takeBack();
+    if (const auto r = writeWhatWaits(); ! r)
+        APP_LOG_WARN("app", "STOP with a file not written: %s", r.error().detail.c_str());
     gui.close(); // the renderer before its surface
     surface.reset();
     if (auto* display = platform.display())

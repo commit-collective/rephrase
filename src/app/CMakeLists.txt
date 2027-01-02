@@ -39,6 +39,7 @@ add_executable(${APP_NAME}
     SettingsList.cpp
     SettingsPage.cpp
     StandbyHandoff.cpp
+    StickRelease.cpp
     SystemMeter.cpp
     TakeName.cpp
     Timeline.cpp

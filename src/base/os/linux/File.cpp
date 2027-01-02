@@ -6,6 +6,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/mman.h>
+#include <sys/mount.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <unistd.h>
@@ -167,6 +168,21 @@ bool writeOutStdioFile(std::FILE* f) noexcept
 void syncAllFileSystems() noexcept
 {
     ::sync();
+}
+
+Result<void> setMountWritable(const std::string& path, bool writable)
+{
+    struct statvfs now = {};
+    if (::statvfs(path.c_str(), &now) != 0)
+        return ioError("Cannot read the mount", path);
+    // The flags it was mounted with, which have the same values in both calls
+    unsigned long flags = now.f_flag & (ST_NOSUID | ST_NODEV | ST_NOEXEC | ST_SYNCHRONOUS | ST_NOATIME | ST_NODIRATIME);
+    flags |= MS_REMOUNT;
+    if (! writable)
+        flags |= MS_RDONLY;
+    if (::mount(nullptr, path.c_str(), nullptr, flags, nullptr) != 0)
+        return ioError("Cannot remount", path);
+    return {};
 }
 
 std::vector<std::string> folderEntries(const std::string& path)

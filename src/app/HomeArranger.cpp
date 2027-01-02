@@ -220,7 +220,7 @@ void Home::writeArrangement()
         return notify("END THE RECORDING FIRST");
     if (! mix_.available())
         return notify("NO STICK TO WRITE A WAV TO");
-    if (! startArrangement())
+    if (! stickWritable() || ! startArrangement())
         return;
     for (engine::MixBlock b; engine_.popMix(b);) // left of another file
         ;

@@ -337,10 +337,8 @@ void Home::control(const hal::ControlEvent& e, double nowMs)
     case H::Tap:
         tapTempo(nowMs);
         break;
-    case H::UsbStop: // the boot menu holds the stick while Rephrase runs, and lets go of it on POWER
-        notify(writesStick() ? "WAIT, THE STICK IS BEING WRITTEN"
-               : unsaved()   ? "SAVE THE SESSION, THEN PRESS POWER"
-                             : "PRESS POWER, THEN TAKE THE STICK OUT");
+    case H::UsbStop:
+        usbStop_ = true;
         break;
     case H::Nudge:
         ownClock_.nudge(c.value, nowMs);
@@ -2932,9 +2930,18 @@ bool Home::copied(const engine::TakesSnapshot& s) const
     return true;
 }
 
+bool Home::stickWritable()
+{
+    if (stickReleased_)
+        notify("PRESS USB STOP TO USE THE STICK AGAIN");
+    return ! stickReleased_;
+}
+
 void Home::saveSession(int over)
 {
     const auto& s = snap_;
+    if (! stickWritable())
+        return;
     if (recording())
         notify("NO SAVE WHILE A TAKE RECORDS");
     else if (arranger_.recording())
@@ -2967,13 +2974,13 @@ bool Home::unsaved()
 
 void Home::removeSession(int number)
 {
-    if (! sessions_.remove(number))
+    if (stickWritable() && ! sessions_.remove(number))
         notify(sessions_.takeNote());
 }
 
 void Home::renameSession(int number, std::string name)
 {
-    if (! sessions_.rename(number, std::move(name)))
+    if (stickWritable() && ! sessions_.rename(number, std::move(name)))
         notify(sessions_.takeNote());
 }
 

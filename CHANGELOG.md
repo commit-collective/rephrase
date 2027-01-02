@@ -45,7 +45,7 @@ their track, and LINE IN is a choice on INPUT for everything else.
 - While LINK is still connecting, the start page says so and LINK WAITS is amber. Rephrase's number shows once it is settled.
 - NO CABLE is grey when nothing was ever plugged into LINK, and amber when the cable comes out.
 - The USB light is on while Rephrase uses the stick, and flashes while it writes a session or a WAV.
-- USB STOP says how to take the stick out safely.
+- USB STOP releases the stick, so it can be taken out while the unit is on. Rephrase closes once it is out.
 - BAR is dim while Rephrase is stopped, and has room for more than 999 bars.
 
 ### Fixes

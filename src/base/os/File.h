@@ -32,6 +32,9 @@ bool syncStdioFileFully(std::FILE* f) noexcept;
 bool writeOutStdioFile(std::FILE* f) noexcept;
 // Writes every file system's pending data to its device (a stick that may be pulled).
 void syncAllFileSystems() noexcept;
+// Makes the file system mounted at `path` read-only, which the kernel refuses while a file is open for writing, or
+// writable again.
+Result<void> setMountWritable(const std::string& path, bool writable);
 // The names in a folder, without "." and "..". Empty when it does not open.
 std::vector<std::string> folderEntries(const std::string& path);
 // The file-system type holding `path` ("vfat", "ext4", "tmpfs", …), from the mount table.

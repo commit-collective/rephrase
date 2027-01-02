@@ -34,6 +34,8 @@ ${CXX:-c++} $flags tests/sync_out_test.cpp src/midi/SyncOut.cpp -o "$out/sync_ou
 ${CXX:-c++} $flags tests/lamp_rules_test.cpp src/surface/LampRules.cpp src/platform/imx6/io/PanelCodec.cpp \
     -o "$out/lamp_rules_test"
 ${CXX:-c++} $flags tests/panel_pads_test.cpp src/platform/imx6/io/PanelCodec.cpp -o "$out/panel_pads_test"
+${CXX:-c++} $flags tests/stick_release_test.cpp src/app/StickRelease.cpp src/base/Log.cpp src/base/os/linux/File.cpp \
+    src/base/os/posix/Time.cpp -o "$out/stick_release_test"
 ${CXX:-c++} $flags tests/log_test.cpp src/base/Log.cpp src/base/threads/LogWriter.cpp src/base/threads/Spawn.cpp \
     src/base/threads/ThreadMap.cpp src/base/os/linux/Thread.cpp src/base/os/linux/File.cpp src/base/os/posix/Memory.cpp \
     src/base/os/posix/Time.cpp -o "$out/log_test"

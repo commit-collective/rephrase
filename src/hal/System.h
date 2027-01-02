@@ -24,6 +24,9 @@ public:
     virtual StoragePaths paths() const = 0;
     // Flushes everything written so far to the media (before quitting or a standby).
     virtual void syncAll() noexcept {}
+    // Closes the stick the program started from, so that it can be pulled, or opens it for writing again. Everything
+    // on it can be read either way.
+    virtual base::Result<void> setStickWritable(bool) { return base::Result<void>::failure("No stick", "no stick"); }
 };
 
 class Power

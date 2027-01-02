@@ -45,6 +45,15 @@ bool Log::openFile(const std::string& path)
     return f != nullptr;
 }
 
+void Log::closeFile() noexcept
+{
+    writePending();
+    std::lock_guard lock(fileMutex_);
+    if (file_ != nullptr)
+        std::fclose(file_);
+    file_ = nullptr;
+}
+
 void Log::sync() noexcept
 {
     writePending();
